@@ -99,6 +99,8 @@ try {
   for (const feature of ['fk-referential-action', 'partial-index', 'unique-partial-index']) {
     assert.equal(sqlCapabilities[feature].support, 'native')
   }
+  const batch = await pool.query("SELECT 'go;first' AS ignored; SELECT 9007199254740993::bigint AS tally, true AS verified, NULL::text AS missing")
+  assert.deepEqual(batch.rows, [{ tally: '9007199254740993', verified: true, missing: null }])
   await applyMigrations(pool, [
     { name: '0001_create.sql', sql: 'SELECT go_should_not_replay' },
     { name: '0002_seed.sql', sql: "INSERT INTO go_pglite_records (id, label) VALUES ('go-type-seed', 'go-typescript')" },

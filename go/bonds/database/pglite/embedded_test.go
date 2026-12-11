@@ -215,3 +215,55 @@ func TestEmbeddedPGliteStartsWithLongTempDirectory(t *testing.T) {
 		t.Fatal("PGlite left an unusable socket directory behind in TMPDIR")
 	}
 }
+
+func TestEmbeddedPGliteReturnsLastSimpleQueryResult(t *testing.T) {
+	modules := os.Getenv("MOLECULE_TEST_PGLITE_NODE_DIR")
+	if modules == "" || runtime.GOOS == "windows" {
+		t.Skip("requires the pinned PGlite packages and a Unix socket")
+	}
+	ctx := t.Context()
+	pool, err := OpenEmbedded(ctx, EmbeddedConfig{DataDir: MemoryDirectory, ModulesDir: modules})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	check := func(query database.Executor) {
+		t.Helper()
+		const sql = `SELECT 'go;first' AS ignored; SELECT 9007199254740993::bigint AS tally, true AS verified, NULL::text AS missing`
+		result, err := query.Query(ctx, sql)
+		if err != nil || len(result.Fields) != 3 || result.Fields[0].Name != "tally" || len(result.Values) != 1 ||
+			result.Values[0][0] != int64(9007199254740993) || result.Values[0][1] != true || result.Values[0][2] != nil {
+			t.Fatal("the final result lost its columns, types, or null value")
+		}
+	}
+	check(pool)
+	conn, err := pool.Connect(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	check(conn)
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Close()
+	check(tx)
+	result, err := tx.Query(ctx, `SELECT 1; CREATE TABLE go_pglite_sequence (id int)`)
+	if err != nil || len(result.Fields) != 0 || len(result.Values) != 0 {
+		t.Fatal("the final non-row statement returned an earlier SELECT result")
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Query(ctx, `SELECT $1::int; SELECT $1::int`, 1); err == nil {
+		t.Fatal("a parameterized query accepted several SQL commands")
+	}
+	if _, err := pool.Query(ctx, `SELECT 1; SELECT * FROM go_pglite_sequence`); err == nil {
+		t.Fatal("the final SQL error was discarded or the rolled-back table persisted")
+	}
+	check(pool)
+}

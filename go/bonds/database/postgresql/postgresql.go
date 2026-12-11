@@ -25,7 +25,10 @@ type Config struct {
 	// AcquireTimeout limits how long an operation may wait to reserve a connection.
 	// A zero duration uses the caller's context without an additional limit.
 	AcquireTimeout time.Duration
-	ObserveFailure database.Observer
+	// LastSimpleQueryResult returns the final result when an unparameterized SQL
+	// string contains several commands. Used by the PGlite compatibility bond.
+	LastSimpleQueryResult bool
+	ObserveFailure        database.Observer
 }
 
 func (Config) String() string       { return "PostgreSQL pool configuration" }
@@ -33,9 +36,10 @@ func (cfg Config) GoString() string { return cfg.String() }
 
 // Pool owns the PostgreSQL connections and their operation observer.
 type Pool struct {
-	pool           *pgxpool.Pool
-	acquireTimeout time.Duration
-	observe        database.Observer
+	pool                  *pgxpool.Pool
+	acquireTimeout        time.Duration
+	lastSimpleQueryResult bool
+	observe               database.Observer
 }
 
 var (
@@ -103,7 +107,7 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	pool := &Pool{pool: native, acquireTimeout: cfg.AcquireTimeout, observe: cfg.ObserveFailure}
+	pool := &Pool{pool: native, acquireTimeout: cfg.AcquireTimeout, lastSimpleQueryResult: cfg.LastSimpleQueryResult, observe: cfg.ObserveFailure}
 	if err = pool.Ping(ctx); err != nil {
 		native.Close()
 		return nil, &connectionFailure{cause: err}
@@ -177,7 +181,7 @@ func (p *Pool) acquireContext(ctx context.Context) (context.Context, context.Can
 }
 
 func (p *Pool) statementConnection(ctx context.Context, operation string) (executor, func(), error) {
-	if p.acquireTimeout == 0 {
+	if p.acquireTimeout == 0 && !p.lastSimpleQueryResult {
 		return executor{p.pool, p}, func() {}, nil
 	}
 	acquire, cancel := p.acquireContext(ctx)
@@ -282,10 +286,40 @@ func (e executor) Query(ctx context.Context, statement string, args ...any) (res
 	if err = transaction.CheckSQL(statement); err != nil {
 		return result, err
 	}
+	if e.p.lastSimpleQueryResult && len(args) == 0 {
+		return e.lastQueryResult(ctx, statement)
+	}
 	rows, err := e.pg.Query(ctx, statement, args...)
 	if err != nil {
 		return result, normalizeError(err)
 	}
+	return collectRows(rows)
+}
+
+func (e executor) lastQueryResult(ctx context.Context, statement string) (database.Rows, error) {
+	dedicated, ok := e.pg.(interface{ Conn() *pgx.Conn })
+	if !ok {
+		return database.Rows{}, errors.New("postgresql: reading a sequence of results requires a dedicated connection")
+	}
+	conn := dedicated.Conn()
+	results := conn.PgConn().Exec(ctx, statement)
+	defer results.Close()
+	last := database.Rows{Fields: []database.Field{}, Values: [][]any{}}
+	for results.NextResult() {
+		rows := pgx.RowsFromResultReader(conn.TypeMap(), results.ResultReader())
+		var err error
+		last, err = collectRows(rows)
+		if err != nil {
+			return database.Rows{}, err
+		}
+	}
+	if err := results.Close(); err != nil {
+		return database.Rows{}, normalizeError(err)
+	}
+	return last, nil
+}
+
+func collectRows(rows pgx.Rows) (result database.Rows, err error) {
 	defer rows.Close()
 	fields := rows.FieldDescriptions()
 	result.Fields = make([]database.Field, len(fields))

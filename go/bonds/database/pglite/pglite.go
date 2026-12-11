@@ -64,7 +64,8 @@ func openPool(ctx context.Context, address string, acquireTimeout time.Duration,
 			callback(failure)
 		}
 	}
-	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, AcquireTimeout: acquireTimeout, ObserveFailure: observe})
+	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, AcquireTimeout: acquireTimeout,
+		LastSimpleQueryResult: true, ObserveFailure: observe})
 	if err != nil {
 		return nil, err
 	}
