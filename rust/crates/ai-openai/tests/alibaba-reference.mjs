@@ -3,11 +3,17 @@ import { pathToFileURL } from 'node:url'
 
 const [entry, baseUrl] = process.argv.slice(2)
 assert.equal(new URL(baseUrl).hostname, '127.0.0.1')
-const { createProvider } = await import(pathToFileURL(entry))
+for (const method of ['log', 'info', 'warn', 'error']) console[method] = () => {}
+const { createProvider, aiAlibabaSecretDefinitions } = await import(pathToFileURL(entry))
+const observations = []
 const provider = createProvider({
   apiKey: 'rust-dashscope-fixture',
   baseUrl,
   modelMap: { 'qwen4-max': 'rust-qwen-fixture' },
+  onRateLimit: ({ retryInMs, ...observation }) => {
+    assert.equal(retryInMs >= 0 && retryInMs < 500, true)
+    observations.push(observation)
+  },
 })
 const options = {
   requestId: 'rust-alibaba-published',
@@ -51,4 +57,25 @@ const buffered = await snapshot({
   extraBody: { top_p: 0.9, model: 'rust-ignored-override', stream: true },
   stream: false,
 })
-process.stdout.write(JSON.stringify({ streaming, buffered }))
+const rejected = []
+for (const content of ['rust-quota', 'rust-context']) {
+  for await (const event of provider.chat({ ...options, messages: [{ role: 'user', content }] })) {
+    assert.equal(event.type, 'error')
+    rejected.push(event)
+  }
+}
+const recovered = await snapshot({
+  ...options,
+  messages: [{ role: 'user', content: 'rust-overload' }],
+  stream: false,
+})
+process.stdout.write(
+  JSON.stringify({
+    streaming,
+    buffered,
+    rejected,
+    recovered,
+    observations,
+    secrets: aiAlibabaSecretDefinitions,
+  }),
+)

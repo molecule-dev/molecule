@@ -1,8 +1,12 @@
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 use std::time::Duration;
 
-use molecule_api::ai::{AiProvider, Chat, ChatStream, ToolChoice};
+use molecule_api::ai::{AiProvider, Chat, ChatStream, RateLimitCallback, ToolChoice};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
+use molecule_api_http::ai_transport::{GENERAL_ERROR, OVERLOADED, RATE_LIMITED};
+use regex_lite::Regex;
 use serde_json::{Value, json};
 
 use crate::{Api, Completions, OpenAi, Options, Vendor};
@@ -33,6 +37,13 @@ impl Default for AlibabaOptions {
 /// Qwen Chat Completions and official Model Studio Responses tools.
 pub struct Alibaba(OpenAi);
 
+const API_KEY: &str = "DASHSCOPE_API_KEY";
+
+static CONTEXT_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)prompt is too long|too many tokens|token.*limit|context.*length|range of input|InvalidParameter")
+        .expect("static Alibaba context matcher")
+});
+
 impl Alibaba {
     pub fn new(key: Option<&str>, options: AlibabaOptions) -> Result<Self, HttpError> {
         let completions = Completions::new(&options.completions_path, options.model_map)?;
@@ -50,7 +61,7 @@ impl Alibaba {
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
-        let key = std::env::var("DASHSCOPE_API_KEY")
+        let key = std::env::var(API_KEY)
             .or_else(|_| std::env::var("ALIBABA_API_KEY"))
             .ok();
         let mut options = AlibabaOptions::default();
@@ -61,6 +72,23 @@ impl Alibaba {
             options.completions_path = path;
         }
         Self::new(key.as_deref(), options)
+    }
+
+    /// Observe each upstream rate-limit or overload response before the retry decision is applied.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.0.rate_limit_observer = Some(observer);
+        self
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut definition = Definition::required(
+            API_KEY,
+            "Alibaba DashScope API key — Create an API key in Alibaba Cloud Model Studio (DashScope).",
+        );
+        definition.help_url =
+            Some("https://www.alibabacloud.com/help/en/model-studio/get-api-key".to_owned());
+        definition.example = Some("sk-...".to_owned());
+        definitions.register(definition);
     }
 }
 
@@ -81,6 +109,20 @@ pub(crate) fn is_official_host(host: &str) -> bool {
             | "cn-hongkong.dashscope.aliyuncs.com"
             | "dashscope-intl.aliyuncs.com"
     ) || host.ends_with(".maas.aliyuncs.com")
+}
+
+pub(crate) fn rejection_message(status: u16, quota: bool, detail: Option<&str>) -> &'static str {
+    match status {
+        429 if quota => "AI service is unavailable right now. Please try again later.",
+        429 => RATE_LIMITED,
+        401 => "AI service configuration error.",
+        400 if detail.is_some_and(|value| CONTEXT_ERROR.is_match(value)) => {
+            "Input too long for model context window."
+        }
+        400 => "AI request was invalid — check the model and request parameters.",
+        503 => OVERLOADED,
+        _ => GENERAL_ERROR,
+    }
 }
 
 pub(crate) fn configure_chat(body: &mut Value, params: &Chat) {

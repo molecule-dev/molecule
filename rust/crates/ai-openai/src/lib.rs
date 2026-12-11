@@ -595,6 +595,11 @@ impl OpenAi {
                     status, diagnostic,
                 )));
             }
+            if self.vendor == Vendor::Alibaba {
+                return Err(RequestError::Rejected(alibaba::rejection_message(
+                    status, quota, diagnostic,
+                )));
+            }
             let message = if status == 404 && self.vendor == Vendor::Local {
                 "Local AI endpoint or model not found. Is the server running and the model pulled?"
             } else if status == 403 && self.vendor == Vendor::Local {
@@ -752,6 +757,10 @@ fn error_code(error: &Value) -> Option<&str> {
 }
 
 fn quota_exhausted(error: &Value, vendor: Vendor) -> bool {
+    if vendor == Vendor::Alibaba {
+        return error["type"].as_str().or_else(|| error["code"].as_str())
+            == Some("BudgetLimitExceeded");
+    }
     if vendor == Vendor::Moonshot {
         return error["type"] == "exceeded_current_quota_error"
             || error["code"] == "exceeded_current_quota_error";

@@ -1,7 +1,15 @@
-use std::{collections::BTreeMap, path::Path, process::Command};
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    process::Command,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 
 use axum::extract::State;
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
@@ -10,6 +18,7 @@ use molecule_api::ai::{
     AiProvider, CacheTtl, Chat, Content, Event, Message, Role, ServerTool, Thinking, Tool,
     ToolChoice,
 };
+use molecule_api::secrets::Definitions;
 use molecule_api_ai_openai::{Alibaba, AlibabaOptions};
 use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
@@ -147,8 +156,14 @@ async fn alibaba_matches_published_chat_controls_and_usage() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base_url = format!("http://{}/compatible-mode", listener.local_addr().unwrap());
     let app = Router::new()
-        .route("/compatible-mode/v1/chat/completions", post(reply))
-        .with_state(tx);
+        .route(
+            "/compatible-mode/v1/chat/completions",
+            post(reference_reply),
+        )
+        .with_state(ReferenceState {
+            calls: tx,
+            retries: Arc::default(),
+        });
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let output = tokio::task::spawn_blocking({
         let base_url = base_url.clone();
@@ -170,8 +185,12 @@ async fn alibaba_matches_published_chat_controls_and_usage() {
         "published Alibaba chat fixture failed"
     );
     let published: Value = serde_json::from_slice(&output.stdout).unwrap();
-    let expected = [requests.try_recv().unwrap(), requests.try_recv().unwrap()];
+    let expected = (0..6)
+        .map(|_| requests.try_recv().unwrap())
+        .collect::<Vec<_>>();
+    assert!(requests.try_recv().is_err());
 
+    let (observed, mut observations) = mpsc::unbounded_channel();
     let provider = Alibaba::new(
         Some("rust-dashscope-fixture"),
         AlibabaOptions {
@@ -180,7 +199,19 @@ async fn alibaba_matches_published_chat_controls_and_usage() {
             ..AlibabaOptions::default()
         },
     )
-    .unwrap();
+    .unwrap()
+    .with_rate_limit_observer(Arc::new(move |event| {
+        assert!(event.retry_in_ms < 500);
+        let mut normalized = json!(event);
+        normalized.as_object_mut().unwrap().remove("retryInMs");
+        if let Some(error) = &event.upstream_error {
+            normalized["upstreamError"] = json!({
+                "type": error.error_type.as_ref().unwrap().expose(),
+                "message": error.message.as_ref().unwrap().expose(),
+            });
+        }
+        observed.send(normalized).unwrap();
+    }));
     let base = Chat {
         system: Some("rust system prompt".to_owned()),
         request_id: Some("rust-alibaba-published".to_owned()),
@@ -216,6 +247,29 @@ async fn alibaba_matches_published_chat_controls_and_usage() {
                 ("model".to_owned(), json!("rust-ignored-override")),
                 ("stream".to_owned(), json!(true)),
             ]),
+            ..base.clone()
+        },
+    )
+    .await;
+    let message = |content: &str| chat(content).messages;
+    let mut rejected = Vec::new();
+    for content in ["rust-quota", "rust-context"] {
+        let output = events(
+            &provider,
+            Chat {
+                messages: message(content),
+                ..base.clone()
+            },
+        )
+        .await;
+        assert!(matches!(output.as_slice(), [Event::Error { .. }]));
+        rejected.extend(output);
+    }
+    let recovered = events(
+        &provider,
+        Chat {
+            stream: false,
+            messages: message("rust-overload"),
             ..base
         },
     )
@@ -231,11 +285,72 @@ async fn alibaba_matches_published_chat_controls_and_usage() {
     assert!(requests.try_recv().is_err());
     assert_eq!(snapshot(streaming, true), published["streaming"]);
     assert_eq!(snapshot(buffered, false), published["buffered"]);
+    assert_eq!(json!(rejected), published["rejected"]);
+    assert_eq!(snapshot(recovered, false), published["recovered"]);
+    assert_eq!(
+        json!([
+            observations.try_recv().unwrap(),
+            observations.try_recv().unwrap()
+        ]),
+        published["observations"]
+    );
+    assert!(observations.try_recv().is_err());
+    let credentials = Definitions::default();
+    Alibaba::register_secrets(&credentials);
+    let key = credentials.get("DASHSCOPE_API_KEY").unwrap();
+    assert_eq!(
+        json!([{
+            "key": key.key, "description": key.description, "required": key.required,
+            "helpUrl": key.help_url, "example": key.example,
+        }]),
+        published["secrets"]
+    );
     assert_eq!(
         published["buffered"][2]["usage"]["cacheCreationInputTokens"],
         3
     );
     server.abort();
+}
+
+#[derive(Clone)]
+struct ReferenceState {
+    calls: mpsc::UnboundedSender<(HeaderMap, Value)>,
+    retries: Arc<AtomicUsize>,
+}
+
+async fn reference_reply(
+    State(state): State<ReferenceState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    let content = body["messages"].as_array().unwrap().last().unwrap()["content"]
+        .as_str()
+        .unwrap();
+    let (status, code, message) = match content {
+        "rust-quota" => (
+            StatusCode::TOO_MANY_REQUESTS,
+            "BudgetLimitExceeded",
+            "rust quota fixture",
+        ),
+        "rust-context" => (
+            StatusCode::BAD_REQUEST,
+            "InvalidParameter",
+            "Range of input exceeded",
+        ),
+        "rust-overload" if state.retries.fetch_add(1, Ordering::SeqCst) % 2 == 0 => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Overloaded",
+            "rust overload fixture",
+        ),
+        _ => return reply(State(state.calls), headers, Json(body)).await,
+    };
+    state.calls.send((headers, body)).unwrap();
+    (
+        status,
+        [(header::RETRY_AFTER, "0")],
+        Json(json!({"error": {"code": code, "message": message}})),
+    )
+        .into_response()
 }
 
 fn snapshot(events: Vec<Event>, streaming: bool) -> Value {
