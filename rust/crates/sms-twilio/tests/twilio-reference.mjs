@@ -8,6 +8,19 @@ import { pathToFileURL } from 'node:url'
 const published = pathToFileURL(process.argv[2])
 const require = createRequire(published)
 const axios = createRequire(require.resolve('twilio'))('axios')
+const { setLevel, setLogger } = await import(new URL('../../api-logger/dist/index.js', published))
+const warnings = []
+setLevel('warn')
+setLogger({
+  trace() {},
+  debug() {},
+  info() {},
+  warn(message) {
+    warnings.push(message)
+  },
+  error() {},
+  fatal() {},
+})
 const nock = require('nock')
 nock.disableNetConnect()
 nock.enableNetConnect('127.0.0.1')
@@ -26,6 +39,23 @@ const callback = 'https://example.test/rust-callback'
 const scheduledAt = new Date('2026-03-07T23:00:00.456Z')
 const dateUpdated = 'Wed, 24 Aug 2016 18:01:14 +0000'
 const basic = `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`
+const providerStates = Object.entries({
+  queued: 'queued',
+  accepted: 'queued',
+  scheduled: 'queued',
+  sending: 'sent',
+  sent: 'sent',
+  delivered: 'delivered',
+  read: 'delivered',
+  failed: 'failed',
+  undelivered: 'failed',
+  canceled: 'failed',
+  'rust-unknown-state': 'queued',
+}).map(([upstream, expected], index) => ({
+  upstream,
+  expected,
+  id: 'SM' + (index + 16).toString(16).padStart(32, '0'),
+}))
 const cases = [
   {
     method: 'POST',
@@ -40,6 +70,13 @@ const cases = [
     },
     status: 201,
     body: { sid: created, status: 'scheduled', to: 'rust-destination' },
+  },
+  {
+    method: 'POST',
+    path: `${path}.json`,
+    form: { To: 'rust-refused', From: 'rust-from', Body: 'rust refused fixture' },
+    status: 400,
+    body: { code: 21614, message: 'rust synthetic refusal' },
   },
   {
     method: 'POST',
@@ -78,6 +115,12 @@ const cases = [
     status: 404,
     body: { code: 20404, message: 'synthetic missing message' },
   },
+  ...providerStates.map(({ id, upstream }) => ({
+    method: 'GET',
+    path: `${path}/${id}.json`,
+    status: 200,
+    body: { sid: id, status: upstream, date_updated: dateUpdated },
+  })),
 ]
 let badRequest = false
 const server = createServer(async (request, response) => {
@@ -137,17 +180,19 @@ try {
   )
   assert.deepEqual(
     await provider.sendBulk([
+      { to: 'rust-refused', message: 'rust refused fixture' },
       { to: 'rust-first', message: 'rust works', options: { callbackUrl: '' } },
       { to: 'rust-second', message: 'rust canceled fixture' },
     ]),
     {
       results: [
+        { id: '', status: 'failed', to: 'rust-refused' },
         { id: created, status: 'queued', to: 'rust-first' },
         { id: created, status: 'failed', to: 'rust-second' },
       ],
-      total: 2,
+      total: 3,
       successful: 1,
-      failed: 1,
+      failed: 2,
     },
   )
   assert.deepEqual(await provider.getStatus(delivered), {
@@ -161,10 +206,19 @@ try {
     error: 'rust failure',
   })
   await assert.rejects(provider.getStatus(missing), (error) => error.status === 404)
+  for (const { id, expected } of providerStates) {
+    const status = await provider.getStatus(id)
+    assert.deepEqual(status, {
+      id,
+      status: expected,
+      ...(expected === 'delivered' ? { deliveredAt: new Date('2016-08-24T18:01:14.000Z') } : {}),
+    })
+  }
   const unconfigured = createProvider({ accountSid: '', authToken: '', defaultFrom: '' })
   await assert.rejects(unconfigured.getStatus(missing), /Twilio accountSid is required/)
   assert.equal(cases.length, 0)
   assert.equal(badRequest, false)
+  assert.deepEqual(warnings, ['Twilio SMS send failed for recipient'])
   process.stdout.write('Published Twilio transport and outcomes passed\n')
 } catch {
   process.stderr.write('Published Twilio verification failed\n')

@@ -128,9 +128,51 @@ impl Twilio {
     pub async fn verify_account(&self) -> Result<(), SmsError> {
         let account = format!("{}.json", self.account_sid);
         let data = self
-            .request(Method::GET, &["2010-04-01", "Accounts", &account], None)
+            .request(
+                Method::GET,
+                &["2010-04-01", "Accounts", &account],
+                &[],
+                None,
+            )
             .await?;
         if data["sid"].as_str() == Some(self.account_sid.as_str()) {
+            Ok(())
+        } else {
+            Err(SmsError::Unavailable)
+        }
+    }
+
+    /// Confirm that the configured default sender belongs to this account and supports SMS.
+    pub async fn verify_sender(&self) -> Result<(), SmsError> {
+        self.client()?;
+        let from = self
+            .from
+            .as_deref()
+            .filter(|number| !number.is_empty())
+            .ok_or_else(|| SmsError::NotConfigured(not_configured(FROM_NUMBER)))?;
+        let data = self
+            .request(
+                Method::GET,
+                &[
+                    "2010-04-01",
+                    "Accounts",
+                    &self.account_sid,
+                    "IncomingPhoneNumbers.json",
+                ],
+                &[("PhoneNumber", from)],
+                None,
+            )
+            .await?;
+        let owned = data["incoming_phone_numbers"]
+            .as_array()
+            .is_some_and(|numbers| {
+                numbers.iter().any(|record| {
+                    record["account_sid"].as_str() == Some(self.account_sid.as_str())
+                        && record["phone_number"].as_str() == Some(from)
+                        && record["capabilities"]["sms"].as_bool() == Some(true)
+                })
+            });
+        if owned {
             Ok(())
         } else {
             Err(SmsError::Unavailable)
@@ -141,19 +183,23 @@ impl Twilio {
         &self,
         method: Method,
         path: &[&str],
+        query: &[(&str, &str)],
         body: Option<String>,
     ) -> Result<Value, SmsError> {
         let mut request = self
             .client()?
             .request(method, path)
             .map_err(|_| SmsError::Unavailable)?;
+        if !query.is_empty() {
+            request = request.query(query);
+        }
         if let Some(body) = body {
             request = request
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(body);
         }
         let response = send(request).await.map_err(|_| SmsError::Unavailable)?;
-        if response.status().as_u16() == 404 {
+        if response.status().as_u16() == 404 && path.get(3) == Some(&"Messages") {
             return Err(SmsError::UnknownMessage);
         }
         if !response.status().is_success() {
@@ -187,6 +233,7 @@ impl SmsProvider for Twilio {
             .request(
                 Method::POST,
                 &["2010-04-01", "Accounts", &self.account_sid, "Messages.json"],
+                &[],
                 Some(body),
             )
             .await?;
@@ -207,6 +254,7 @@ impl SmsProvider for Twilio {
             .request(
                 Method::GET,
                 &["2010-04-01", "Accounts", &self.account_sid, "Messages", &id],
+                &[],
                 None,
             )
             .await?;
