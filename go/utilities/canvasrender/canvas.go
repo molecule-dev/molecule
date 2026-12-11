@@ -193,7 +193,7 @@ func (r *Renderer) renderPNG(ctx context.Context, doc Document, width, height, d
 	}
 	result, err := provider.Capture(ctx, screenshots.Source{HTML: htmlPage(contents, width, height)},
 		&screenshots.Options{Format: screenshots.PNG, Width: viewportWidth, Height: viewportHeight, Scale: scale,
-			TransparentBackground: doc.Background == ""})
+			TransparentBackground: true})
 	if err != nil {
 		return Result{}, renderError(ctx)
 	}
@@ -259,31 +259,37 @@ func (buffer *documentBuffer) Write(data []byte) (int, error) {
 	return buffer.Buffer.Write(data)
 }
 
-func (r *Renderer) svg(ctx context.Context, doc Document, width, height float64, stretch bool) ([]byte, error) {
+type svgScene struct {
+	raster bool
+	number func(float64) string
+	layers int
+}
+
+func (r *Renderer) svg(ctx context.Context, doc Document, width, height float64, raster bool) ([]byte, error) {
 	var output documentBuffer
 	encoder := xml.NewEncoder(&output)
 	formatNumber := svgNumber
-	if stretch {
+	if raster {
 		formatNumber = number
 	}
 	root := xml.StartElement{Name: xml.Name{Local: "svg"}, Attr: []xml.Attr{attribute("xmlns", "http://www.w3.org/2000/svg"),
 		attribute("width", formatNumber(width)), attribute("height", formatNumber(height)),
 		attribute("viewBox", "0 0 "+formatNumber(doc.Width)+" "+formatNumber(doc.Height))}}
-	if stretch {
+	if raster {
 		root.Attr = append(root.Attr, attribute("preserveAspectRatio", "none"))
 	}
 	if err := encoder.EncodeToken(root); err != nil {
 		return nil, ErrDocument
 	}
-	count := 0
+	scene := svgScene{raster: raster, number: formatNumber}
 	if doc.Background != "" {
 		layer := Layer{Kind: "rect", Width: doc.Width, Height: doc.Height, Fill: doc.Background}
-		if err := r.layer(ctx, encoder, formatNumber, layer, 0, &count); err != nil {
+		if err := r.layer(ctx, encoder, &scene, layer, 0, 1); err != nil {
 			return nil, err
 		}
 	}
 	for _, layer := range doc.Layers {
-		if err := r.layer(ctx, encoder, formatNumber, layer, 0, &count); err != nil {
+		if err := r.layer(ctx, encoder, &scene, layer, 0, 1); err != nil {
 			return nil, err
 		}
 		if output.Len() > 8<<20 {
@@ -300,12 +306,12 @@ var paint = regexp.MustCompile(`^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|rgba|hsl|
 var pathData = regexp.MustCompile(`^[MmZzLlHhVvCcSsQqTtAa0-9eE+., \t\r\n-]+$`)
 var fontWeight = regexp.MustCompile(`^(normal|bold|bolder|lighter|[1-9]00)$`)
 
-func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, formatNumber func(float64) string, layer Layer, depth int, count *int) error {
+func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, scene *svgScene, layer Layer, depth int, opacity float64) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	*count++
-	if depth > 32 || *count > 4096 || len(layer.Fill) > 120 || len(layer.Stroke) > 120 ||
+	scene.layers++
+	if depth > 32 || scene.layers > 4096 || len(layer.Fill) > 120 || len(layer.Stroke) > 120 ||
 		layer.Fill != "" && !paint.MatchString(layer.Fill) || layer.Stroke != "" && !paint.MatchString(layer.Stroke) {
 		return ErrDocument
 	}
@@ -320,9 +326,14 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, formatNumber
 	name := layer.Kind
 	attrs := []xml.Attr{}
 	add := func(key, value string) { attrs = append(attrs, attribute(key, value)) }
-	coord := func(key string, value float64) { add(key, formatNumber(value)) }
+	coord := func(key string, value float64) { add(key, scene.number(value)) }
 	switch layer.Kind {
 	case "rect", "image":
+		if scene.raster && layer.Kind == "rect" && layer.Radius > 0 {
+			name = "polygon"
+			add("points", rasterRectanglePoints(layer, scene.number))
+			break
+		}
 		coord("x", layer.X)
 		coord("y", layer.Y)
 		coord("width", layer.Width)
@@ -337,6 +348,9 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, formatNumber
 				return err
 			}
 			add("href", source)
+			if scene.raster {
+				add("preserveAspectRatio", "none")
+			}
 		}
 	case "ellipse":
 		coord("cx", layer.X+layer.Width/2)
@@ -380,10 +394,16 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, formatNumber
 			add("font-style", "italic")
 		}
 		anchor := map[string]string{"center": "middle", "right": "end"}[layer.Align]
+		if scene.raster && layer.Align == "end" {
+			anchor = "end"
+		}
 		if anchor == "" {
 			anchor = "start"
 		}
 		baseline := map[string]string{"top": "hanging", "middle": "middle", "bottom": "text-after-edge"}[layer.Baseline]
+		if scene.raster && (layer.Baseline == "hanging" || layer.Baseline == "ideographic") {
+			baseline = layer.Baseline
+		}
 		if baseline == "" {
 			baseline = "alphabetic"
 		}
@@ -398,7 +418,7 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, formatNumber
 		fill := layer.Fill
 		if layer.Kind == "line" || fill == "" {
 			fill = "none"
-			if layer.Kind == "text" {
+			if layer.Kind == "text" && (!scene.raster || layer.Stroke == "") {
 				fill = "#000000"
 			}
 		}
@@ -415,18 +435,36 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, formatNumber
 			coord("stroke-width", width)
 		}
 	}
-	transform, err := transforms(layer, formatNumber)
+	style := layerTransform(layer)
+	transform, err := transforms(style, scene.number)
 	if err != nil {
 		return err
 	}
 	attrs = append(attrs, transform...)
+	if style.Opacity != nil {
+		opacity = *style.Opacity
+	}
+	// Canvas globalAlpha is inherited until a layer overrides it. Unlike SVG
+	// group opacity, it applies independently to each fill and stroke operation.
+	if scene.raster && opacity != 1 {
+		switch layer.Kind {
+		case "image":
+			coord("opacity", opacity)
+		case "group":
+		default:
+			coord("fill-opacity", opacity)
+			coord("stroke-opacity", opacity)
+		}
+	} else if !scene.raster && style.Opacity != nil && opacity != 1 {
+		coord("opacity", opacity)
+	}
 	tag := xml.StartElement{Name: xml.Name{Local: name}, Attr: attrs}
 	if err := encoder.EncodeToken(tag); err != nil {
 		return ErrDocument
 	}
 	if layer.Kind == "group" {
 		for _, child := range layer.Children {
-			if err := r.layer(ctx, encoder, formatNumber, child, depth+1, count); err != nil {
+			if err := r.layer(ctx, encoder, scene, child, depth+1, opacity); err != nil {
 				return err
 			}
 		}
@@ -440,11 +478,14 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, formatNumber
 	return nil
 }
 
-func transforms(layer Layer, formatNumber func(float64) string) ([]xml.Attr, error) {
-	style := Transform{X: layer.X, Y: layer.Y, Rotation: layer.Rotation, ScaleX: layer.ScaleX, ScaleY: layer.ScaleY, Opacity: layer.Opacity}
+func layerTransform(layer Layer) Transform {
 	if layer.Transform != nil {
-		style = *layer.Transform
+		return *layer.Transform
 	}
+	return Transform{X: layer.X, Y: layer.Y, Rotation: layer.Rotation, ScaleX: layer.ScaleX, ScaleY: layer.ScaleY, Opacity: layer.Opacity}
+}
+
+func transforms(style Transform, formatNumber func(float64) string) ([]xml.Attr, error) {
 	if !bounded(style.X, -1e6, 1e6) || !bounded(style.Y, -1e6, 1e6) || !bounded(style.Rotation, -36000, 36000) {
 		return nil, ErrDocument
 	}
@@ -472,15 +513,27 @@ func transforms(layer Layer, formatNumber func(float64) string) ([]xml.Attr, err
 	if len(segments) != 0 {
 		attrs = append(attrs, attribute("transform", strings.Join(segments, " ")))
 	}
-	if style.Opacity != nil {
-		if !bounded(*style.Opacity, 0, 1) {
-			return nil, ErrDocument
-		}
-		if *style.Opacity != 1 {
-			attrs = append(attrs, attribute("opacity", formatNumber(*style.Opacity)))
-		}
+	if style.Opacity != nil && !bounded(*style.Opacity, 0, 1) {
+		return nil, ErrDocument
 	}
 	return attrs, nil
+}
+
+func rasterRectanglePoints(layer Layer, formatNumber func(float64) string) string {
+	left, top := layer.X, layer.Y
+	right, bottom := left+layer.Width, top+layer.Height
+	radius := min(layer.Radius, layer.Width/2, layer.Height/2)
+	vertices := [][2]float64{
+		{left + radius, top}, {right - radius, top},
+		{right, top + radius}, {right, bottom - radius},
+		{right - radius, bottom}, {left + radius, bottom},
+		{left, bottom - radius}, {left, top + radius},
+	}
+	points := make([]string, len(vertices))
+	for i, vertex := range vertices {
+		points[i] = formatNumber(vertex[0]) + "," + formatNumber(vertex[1])
+	}
+	return strings.Join(points, " ")
 }
 
 func (r *Renderer) image(ctx context.Context, layer Layer) (string, error) {

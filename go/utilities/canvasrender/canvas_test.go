@@ -332,3 +332,101 @@ func TestCanvasChromiumPNGAndPDFLive(t *testing.T) {
 		t.Fatalf("the canvas PDF was not a one-page print: %v", err)
 	}
 }
+
+func TestCanvasChromiumMatchesPublishedRaster(t *testing.T) {
+	bin := os.Getenv("MOLECULE_TEST_CHROMIUM_EXECUTABLE")
+	reference := os.Getenv("MOLECULE_TEST_CANVAS_NODE_DIR")
+	if bin == "" || reference == "" {
+		t.Skip("requires Chromium and the pinned TypeScript canvas package")
+	}
+	provider, err := chromeshot.New(chromeshot.Config{Executable: bin, Timeout: 20 * time.Second,
+		DisableSandbox: os.Getenv("MOLECULE_TEST_CHROMIUM_NO_SANDBOX") == "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	for y := range 2 {
+		for x := range 2 {
+			frame.SetNRGBA(x, y, color.NRGBA{G: 255, B: 255, A: 255})
+		}
+	}
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, frame); err != nil {
+		t.Fatal(err)
+	}
+	inherited, override, opaque := .25, .75, 1.0
+	doc := Document{Width: 96, Height: 64, Background: "rgba(15, 30, 45, 0.25)", Layers: []Layer{
+		{Kind: "group", Opacity: &inherited, Children: []Layer{
+			{Kind: "rect", X: 4, Y: 4, Width: 10, Height: 10, Fill: "#ff0000"},
+			{Kind: "rect", X: 13, Y: 4, Width: 10, Height: 10, Fill: "#00ff00", Opacity: &override},
+			{Kind: "rect", X: 18, Y: 4, Width: 10, Height: 10, Fill: "#0000ff", Opacity: &opaque},
+		}},
+		{Kind: "rect", X: 4, Y: 16, Width: 20, Height: 20, Radius: 9, Fill: "#ff00ff"},
+		{Kind: "image", X: 29, Y: 3, Width: 16, Height: 4, Buffer: encoded.Bytes()},
+	}}
+	options := Options{Format: PNG}
+	actual, err := New(Config{Screenshots: provider}).Render(t.Context(), doc, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const program = `
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+const {renderPng} = await import(pathToFileURL(join(process.argv[1], 'node_modules/@molecule/api-canvas-render/dist/index.js')));
+const doc = JSON.parse(readFileSync(0, 'utf8'));
+for (const layer of doc.layers) {
+  if (layer.kind === 'image') layer.buffer = Buffer.from(layer.buffer, 'base64');
+}
+process.stdout.write(await renderPng(doc, { format: 'png' }));
+`
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, reference)
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	command.Stdin = bytes.NewReader(input)
+	expected, err := command.Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			t.Fatalf("the pinned TypeScript renderer failed: %s", exit.Stderr)
+		}
+		t.Fatal(err)
+	}
+	want, err := png.Decode(bytes.NewReader(expected))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := png.Decode(bytes.NewReader(actual.Buffer))
+	if err != nil || got.Bounds() != want.Bounds() {
+		t.Fatal("Go and the pinned TypeScript renderer did not produce identical PNG dimensions")
+	}
+	for _, pixel := range []struct {
+		name string
+		x, y int
+	}{
+		{"transparent background", 2, 2},
+		{"inherited opacity", 10, 10},
+		{"overridden opacity", 28, 10},
+		{"explicitly opaque", 39, 10},
+		{"beveled corner", 10, 36},
+		{"rectangle interior", 18, 42},
+		{"stretched image edge", 59, 8},
+	} {
+		t.Run(pixel.name, func(t *testing.T) {
+			gr, gg, gb, ga := got.At(pixel.x, pixel.y).RGBA()
+			wr, wg, wb, wa := want.At(pixel.x, pixel.y).RGBA()
+			// Allow two units of 8-bit rounding in the premultiplied channels.
+			for _, channels := range [][2]uint32{{gr, wr}, {gg, wg}, {gb, wb}, {ga, wa}} {
+				if max(channels[0], channels[1])-min(channels[0], channels[1]) > 2*257 {
+					t.Fatalf("pixel (%d, %d) differs: got (%d, %d, %d, %d), want (%d, %d, %d, %d)",
+						pixel.x, pixel.y, gr, gg, gb, ga, wr, wg, wb, wa)
+				}
+			}
+		})
+	}
+}

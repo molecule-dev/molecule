@@ -1234,7 +1234,7 @@ jobs:
         run: |
           fixture="$RUNNER_TEMP/go-chromium"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.64.1 lottie-web@5.13.0
-          npm install --prefix "$fixture/canvas" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+          npm install --prefix "$fixture/canvas" --ignore-scripts --no-audit --no-fund --include=optional --save-exact \
             @molecule/api-canvas-render@1.0.6
           npm install --prefix "$fixture/pdfkit" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-pdf-pdfkit@1.0.4
@@ -1256,7 +1256,7 @@ jobs:
             MOLECULE_TEST_PUPPETEER_PDF_NODE_DIR="$fixture/puppeteer" \
             MOLECULE_TEST_PUPPETEER_SCREENSHOT_NODE_DIR="$fixture/puppeteer" \
             go test -race -count=1 -v \
-              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive|PDFMatchesPublishedProvider|ScreenshotsMatchPublishedProvider|ReusesProcessWithoutSharingCaptureState)|Canvas(ChromiumPNGAndPDFLive|HTTPContract|PortablePDF|SVGFractionalCoordinates)|AnimationLottieSVGPaths)$' \
+              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive|PDFMatchesPublishedProvider|ScreenshotsMatchPublishedProvider|ReusesProcessWithoutSharingCaptureState)|Canvas(Chromium(PNGAndPDFLive|MatchesPublishedRaster)|HTTPContract|PortablePDF|SVGFractionalCoordinates)|AnimationLottieSVGPaths)$' \
               ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer ./internal/browsercapture \
               ./utilities/canvasrender ./utilities/animationrenderer
       - name: Prepare the TypeScript fixture client
