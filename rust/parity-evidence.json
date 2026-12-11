@@ -5243,6 +5243,12 @@
         "path": "rust/crates/database-remote/tests/postgres_contract.rs",
         "case": "postgres_remote_matches_published_read_queries_and_catalog",
         "receipt": "rust/evidence/postgres-remote-inspection-published-local-live.json"
+      },
+      {
+        "case": "postgres_abandoned_manual_transactions_are_not_reused",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/postgres-manual-transaction-pool-docker-live.json"
       }
     ],
     "implementation": [
