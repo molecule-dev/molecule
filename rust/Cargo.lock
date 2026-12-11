@@ -7992,6 +7992,7 @@ dependencies = [
  "chrono",
  "molecule-api",
  "molecule-api-auth",
+ "molecule-api-jwt-jsonwebtoken",
  "molecule-api-sqlx",
  "serde",
  "serde_json",

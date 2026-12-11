@@ -4,7 +4,8 @@ use axum::{
     Extension, Json, Router,
     extract::{Path, RawQuery, State},
     http::StatusCode,
-    middleware,
+    middleware::{self, Next},
+    response::Response,
     routing::{get, post},
 };
 use molecule_api::{
@@ -17,7 +18,7 @@ use molecule_api::{
     },
     resource::Error,
 };
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
+use molecule_api_auth::{Auth, ResourceUser, VerifiedResourceClaims, authenticate_resource};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -28,6 +29,10 @@ use crate::{RESTORE_CALLBACK, Trash, TrashFilter, TrashItem, TrashPage, TrashedI
 #[derive(Clone, Copy)]
 pub struct TrustedTrashAdmin(pub Uuid);
 
+pub const TRASH_PERMISSION_ACTION: &str = "manage";
+pub const TRASH_PERMISSION_RESOURCE: &str = "trash";
+pub const TRASH_ADMIN_PERMISSION: &str = "trash:manage";
+
 type Admin = Option<Extension<TrustedTrashAdmin>>;
 
 #[derive(Clone)]
@@ -35,6 +40,7 @@ pub struct TrashRoutes {
     store: Arc<Trash>,
     auth: Auth,
     registry: Arc<Registry>,
+    session_admin: bool,
 }
 
 impl TrashRoutes {
@@ -43,17 +49,30 @@ impl TrashRoutes {
             store: Arc::new(store),
             auth,
             registry,
+            session_admin: false,
         }
     }
 
+    /// Allow signed session admin claims on a dedicated trash router.
+    pub fn with_session_admin(mut self) -> Self {
+        self.session_admin = true;
+        self
+    }
+
     pub fn router(&self) -> Router {
-        Router::new()
+        let router = Router::new()
             .route("/{resourceType}/{resourceId}/trash", post(create))
             .route("/trash", get(list))
             .route("/trash/count", get(count))
             .route("/trash/{trashId}", get(read))
             .route("/trash/{trashId}/restore", post(restore))
-            .route("/trash/{trashId}/purge", post(purge))
+            .route("/trash/{trashId}/purge", post(purge));
+        let router = if self.session_admin {
+            router.route_layer(middleware::from_fn(session_admin))
+        } else {
+            router
+        };
+        router
             .route_layer(middleware::from_fn_with_state(
                 self.auth.clone(),
                 authenticate_resource,
@@ -113,6 +132,23 @@ impl TrashRoutes {
 
 fn is_admin(user: Uuid, admin: Admin) -> bool {
     admin.is_some_and(|Extension(TrustedTrashAdmin(verified))| verified == user)
+}
+
+/// Check administrative claims only for the authenticated actor that owns the session.
+pub fn is_trash_admin(user: Uuid, claims: &VerifiedResourceClaims) -> bool {
+    claims.grants_admin(user, TRASH_ADMIN_PERMISSION)
+}
+
+async fn session_admin(
+    Extension(ResourceUser(user)): Extension<ResourceUser>,
+    Extension(claims): Extension<VerifiedResourceClaims>,
+    mut request: axum::extract::Request,
+    next: Next,
+) -> Response {
+    if is_trash_admin(user, &claims) {
+        request.extensions_mut().insert(TrustedTrashAdmin(user));
+    }
+    next.run(request).await
 }
 
 #[derive(Deserialize)]

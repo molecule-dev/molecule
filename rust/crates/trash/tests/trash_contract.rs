@@ -14,8 +14,10 @@ use molecule_api::{
     bond::Registry,
     data_store::{DataStore, Identifier},
     database::{Database, DatabaseError, ErrorKind, Parameter},
+    jwt::{Algorithm, JwtProvider},
 };
 use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_trash::{
     RESTORE_CALLBACK, RestoreCallback, Trash, TrashItem, TrashRoutes, TrashedItem,
@@ -47,6 +49,78 @@ async fn postgres_trash_covers_restore_rollback_and_ownership() {
         .await
         .unwrap();
     contract(Arc::new(database), false).await;
+}
+
+#[tokio::test]
+async fn trash_admin_requires_an_opted_in_router_and_signed_session_claims() {
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let signer = JsonWebToken::hmac(Algorithm::HS256, &key).unwrap();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let app = auth.router().merge(
+        TrashRoutes::new(
+            Trash::open(database.clone()).await.unwrap(),
+            auth.clone(),
+            registry.clone(),
+        )
+        .router(),
+    );
+    let console = TrashRoutes::new(Trash::open(database).await.unwrap(), auth, registry)
+        .with_session_admin()
+        .router();
+    let (_, owner) = register(&app, "rust-trash-owner").await;
+    let (_, reviewer) = register(&app, "rust-trash-reviewer").await;
+    let (created, item) = call(
+        &app,
+        "POST",
+        "/document/rust-review-fixture/trash",
+        Some(&owner),
+        json!({"snapshot":{"title":"rust body"}}),
+    )
+    .await;
+    assert_eq!(created, StatusCode::CREATED);
+    let read = format!("/trash/{}", item["id"].as_str().unwrap());
+    let initial = signer.verify(&reviewer, Default::default()).unwrap().claims;
+    assert_eq!(
+        call(&console, "GET", &read, Some(&reviewer), Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    for (name, value) in [
+        ("isAdmin", json!(true)),
+        ("role", json!("admin")),
+        ("roles", json!(["member", "admin"])),
+        ("permissions", json!(["trash:manage"])),
+    ] {
+        let mut claims = initial.clone();
+        claims.insert(name.to_owned(), value);
+        let ticket = signer.sign(claims, Default::default()).unwrap();
+        assert_eq!(
+            call(&app, "GET", &read, Some(&ticket), Value::Null).await.0,
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            call(&console, "GET", &read, Some(&ticket), Value::Null).await,
+            (StatusCode::OK, item.clone())
+        );
+    }
+    let mut claims = initial;
+    claims.insert("permissions".into(), json!(["trash:read"]));
+    let ticket = signer.sign(claims, Default::default()).unwrap();
+    assert_eq!(
+        call(&console, "GET", &read, Some(&ticket), Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
 }
 
 async fn contract(database: Arc<dyn Database>, isolate_expiry: bool) {
