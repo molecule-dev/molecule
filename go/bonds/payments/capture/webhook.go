@@ -264,7 +264,7 @@ func (p *Provider) verifyWebhook(headers http.Header, payload []byte, now time.T
 		LiveMode bool `json:"livemode"`
 		Data     struct{ Object json.RawMessage }
 	}
-	values := headers.Values(SignatureHeader)
+	values := stripewire.HeaderValues(headers, SignatureHeader)
 	signed := len(values) == 1 && VerifyWebhookSignature(payload, values[0], p.secret, now, p.config.WebhookTolerance)
 	valid := signed && json.Unmarshal(payload, &input) == nil && input.Type != "" && input.ID != "" &&
 		input.Created > 0 && !input.LiveMode

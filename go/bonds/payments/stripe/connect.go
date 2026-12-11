@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/payments"
+	"github.com/molecule-dev/molecule/go/internal/stripewire"
 )
 
 type ConnectedAccountType string
@@ -257,7 +258,7 @@ func (event ConnectWebhook) GoString() string { return event.String() }
 
 // VerifyConnectWebhook derives account scope from the signed Stripe event.
 func (p *Provider) VerifyConnectWebhook(headers http.Header, payload []byte, now time.Time) (ConnectWebhook, error) {
-	signatures := webhookHeaderValues(headers, "Stripe-Signature")
+	signatures := stripewire.HeaderValues(headers, "Stripe-Signature")
 	if len(signatures) != 1 {
 		return ConnectWebhook{}, payments.ErrInvalidSignature
 	}
@@ -291,7 +292,7 @@ func (p *Provider) VerifyConnectWebhook(headers http.Header, payload []byte, now
 		verified.Type == "account.updated" && item.ID != account {
 		return ConnectWebhook{}, errors.New("stripe connect: invalid signed webhook account scope")
 	}
-	if values := webhookHeaderValues(headers, "Stripe-Account"); len(values) > 1 || len(values) == 1 && values[0] != account {
+	if values := stripewire.HeaderValues(headers, "Stripe-Account"); len(values) > 1 || len(values) == 1 && values[0] != account {
 		return ConnectWebhook{}, errors.New("stripe connect: webhook account header differs from its signed scope")
 	}
 	category := "unknown"

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/payments"
@@ -36,16 +35,6 @@ func verifyWebhook(payload []byte, signature, secret string, now time.Time) (pay
 	return payments.Webhook{ID: event.ID, Type: event.Type, Created: time.Unix(event.Created, 0).UTC(), Data: event.Data.Object}, nil
 }
 
-func webhookHeaderValues(headers http.Header, name string) []string {
-	var values []string
-	for key, entries := range headers {
-		if strings.EqualFold(key, name) {
-			values = append(values, entries...)
-		}
-	}
-	return values
-}
-
 // VerifyNotification authenticates and normalizes Stripe subscription events.
 func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, payload []byte, now time.Time) (payments.Notification, error) {
 	if err := ctx.Err(); err != nil {
@@ -54,7 +43,7 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 	if p.webhook == "" {
 		return payments.Notification{}, payments.MissingConfiguration("STRIPE_WEBHOOK_SECRET", "payment webhook verification")
 	}
-	signatures := webhookHeaderValues(headers, "Stripe-Signature")
+	signatures := stripewire.HeaderValues(headers, "Stripe-Signature")
 	if len(signatures) != 1 {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}

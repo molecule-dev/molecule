@@ -5,10 +5,22 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 )
+
+// HeaderValues includes all spellings so callers can reject ambiguous duplicates.
+func HeaderValues(headers http.Header, name string) []string {
+	var values []string
+	for key, entries := range headers {
+		if strings.EqualFold(key, name) {
+			values = append(values, entries...)
+		}
+	}
+	return values
+}
 
 // VerifySignature checks a raw Stripe v1 signature within the allowed time window.
 func VerifySignature(payload []byte, header, secret string, now time.Time, tolerance time.Duration) bool {

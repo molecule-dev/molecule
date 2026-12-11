@@ -269,23 +269,25 @@ func TestCaptureSignedNotificationBoundaries(t *testing.T) {
 	if err != nil || !strings.HasPrefix(event.ID, "go-evt_") || event.Headers.Get("Content-Type") != "application/json" {
 		t.Fatalf("signed fixture: %v", err)
 	}
-	alert, err := p.VerifyNotification(ctx, event.Headers, event.Body, *now)
+	signature := event.Headers.Get(SignatureHeader)
+	alert, err := p.VerifyNotification(ctx, http.Header{"sTrIpE-sIgNaTuRe": {signature}}, event.Body, *now)
 	if err != nil || alert.ID != event.ID || alert.TransactionID != proof.TransactionID || alert.CustomerID != proof.CustomerID ||
 		alert.ProductID != proof.ProductID || alert.PriceID != proof.PriceID || !alert.AutoRenews || alert.ExpiresAt == nil ||
 		!alert.ExpiresAt.Equal(*proof.ExpiresAt) || alert.Status != payments.Active {
 		t.Fatalf("verified normalized notification: %+v %v", alert, err)
 	}
 	mutated := append(append([]byte(nil), event.Body...), ' ')
+	duplicate := http.Header{"Stripe-Signature": {signature}, "stripe-signature": {signature}}
 	for _, failed := range []struct {
 		header http.Header
 		body   []byte
 		at     time.Time
-	}{{event.Headers, mutated, *now}, {event.Headers, event.Body, now.Add(6 * time.Minute)}, {nil, event.Body, *now}} {
+	}{{event.Headers, mutated, *now}, {event.Headers, event.Body, now.Add(6 * time.Minute)}, {nil, event.Body, *now}, {duplicate, event.Body, *now}} {
 		if _, err := p.VerifyNotification(ctx, failed.header, failed.body, failed.at); !errors.Is(err, payments.ErrInvalidSignature) {
 			t.Fatalf("forged, stale or unsigned test webhook accepted: %v", err)
 		}
 	}
-	if len(p.Snapshot().Deliveries) != 4 {
+	if len(p.Snapshot().Deliveries) != 5 {
 		t.Fatal("capture did not record all webhook attempts")
 	}
 	redirects, err := payments.NewRedirects(payments.RedirectConfig{AppOrigin: "https://go-app.example.test"})
