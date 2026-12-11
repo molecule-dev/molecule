@@ -23,6 +23,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"payments-stripe", "bonds/payments/stripe"},
 		{"payments-paypal", "bonds/payments/paypal"},
 		{"payments-capture", "bonds/payments/capture"},
+		{"payments-revenuecat", "bonds/payments/revenuecat"},
 		{"kyc-stripe-identity", "bonds/kyc/stripeidentity"},
 		{"deploy-target-s3", "bonds/deploytarget/s3"},
 		{"deploy-rollout-default", "bonds/deployrollout/defaultrollout"},
@@ -39,9 +40,11 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"database-duckdb", "bonds/database/duckdb"},
 		{"project-archive-external-state-sqlite", "bonds/projectarchive/sqlite"},
 		{"database-d1", "bonds/database/d1"},
+		{"database-pglite", "bonds/database/pglite"},
 		{"reporting-database", "bonds/reporting/database"},
 		{"database-remote", "utilities/databaseremote"},
 		{"code-sandbox", "core/codesandbox"},
+		{"code-sandbox-e2b", "bonds/codesandbox/e2b"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
 		{"resource", "infrastructure/resource"},
 		{"resource-notification", "resources/notification"},
@@ -311,8 +314,14 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					// The in-process cache initializes before the rate provider.
 					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only")
 				}
-				if name == "payments-stripe" || name == "payments-paypal" || name == "payments-capture" || name == "resource-payment" || name == "resource-payment-method" {
+				if strings.HasPrefix(name, "payments-") || name == "resource-payment" || name == "resource-payment-method" {
 					guarded = guarded || strings.Contains(string(output), "molecule payments is server-only")
+				}
+				if name == "database-pglite" {
+					guarded = guarded || strings.Contains(string(output), "molecule database-postgresql is server-only")
+				}
+				if name == "code-sandbox-e2b" {
+					guarded = guarded || strings.Contains(string(output), "molecule code-sandbox is server-only")
 				}
 				if name == "content-moderation-molecule" || name == "content-moderation-openai" {
 					guarded = guarded || strings.Contains(string(output), "molecule content-moderation is server-only")

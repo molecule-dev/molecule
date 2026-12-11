@@ -4547,7 +4547,8 @@
       "go/bonds/codesandbox/e2b/exec.go",
       "go/bonds/codesandbox/e2b/volumes.go",
       "go/bonds/codesandbox/e2b/templates.go",
-      "go/bonds/codesandbox/e2b/readonly.go"
+      "go/bonds/codesandbox/e2b/readonly.go",
+      "go/bonds/codesandbox/e2b/browser_js.go"
     ],
     "checks": [
       {
@@ -4643,6 +4644,11 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BReadOnlyLive",
         "receipt": "go/evidence/vendor-live-e2b-readonly-20c73cfbe9.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/code-sandbox-e2b"
       }
     ]
   },
@@ -5412,7 +5418,8 @@
       "go/bonds/database/pglite/pglite.go",
       "go/bonds/database/pglite/embedded.go",
       "go/bonds/database/pglite/embedded.mjs",
-      "go/bonds/database/pglite/settings.go"
+      "go/bonds/database/pglite/settings.go",
+      "go/bonds/database/pglite/browser_js.go"
     ],
     "checks": [
       {
@@ -5591,6 +5598,11 @@
         "path": "go/bonds/database/pglite/published_typescript_test.go",
         "case": "TestPGlitePublishedTypeScriptRoundTrip",
         "receipt": "go/evidence/local-live-pglite-last-result-eab6df2e24.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/database-pglite"
       }
     ]
   },
@@ -12852,7 +12864,8 @@
       "go/bonds/payments/revenuecat/webhook.go",
       "go/core/payments/payments.go",
       "go/app/user_billing.go",
-      "go/bonds/payments/revenuecat/secrets.go"
+      "go/bonds/payments/revenuecat/secrets.go",
+      "go/bonds/payments/revenuecat/browser_js.go"
     ],
     "checks": [
       {
@@ -12917,6 +12930,11 @@
         "path": "go/bonds/payments/revenuecat/published_typescript_test.go",
         "case": "TestPublishedRevenueCatSubscriberContract",
         "receipt": "go/evidence/stub-server-revenuecat-subscriber-430b904933.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/payments-revenuecat"
       }
     ]
   },
