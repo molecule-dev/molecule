@@ -5646,7 +5646,9 @@
       "go/bonds/database/pglite/embedded.go",
       "go/bonds/database/pglite/embedded.mjs",
       "go/bonds/database/pglite/settings.go",
-      "go/bonds/database/pglite/browser_js.go"
+      "go/bonds/database/pglite/browser_js.go",
+      "go/bonds/database/pglite/instances.go",
+      "go/bonds/database/postgresql/lease.go"
     ],
     "checks": [
       {
@@ -5830,6 +5832,30 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/database-pglite"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/embedded_test.go",
+        "case": "TestEmbeddedPGliteBoundsConnectionWait",
+        "receipt": "go/evidence/local-live-pglite-shared-b966480de7.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/embedded_test.go",
+        "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+        "receipt": "go/evidence/local-live-pglite-shared-b966480de7.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/embedded_test.go",
+        "case": "TestEmbeddedPGliteRollsBackCanceledTransaction",
+        "receipt": "go/evidence/local-live-pglite-shared-b966480de7.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/published_typescript_test.go",
+        "case": "TestPGlitePublishedTypeScriptRoundTrip",
+        "receipt": "go/evidence/local-live-pglite-shared-b966480de7.json"
       }
     ]
   },
@@ -26976,6 +27002,24 @@
         "path": "go/bonds/image/sharp/sharp_test.go",
         "case": "TestNativeImageMagickAndAVIFLive",
         "receipt": "go/evidence/local-live-sharp-metadata-25efa497cd.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/sharp/sharp_test.go",
+        "case": "TestNativeImageMagickAndAVIFLive",
+        "receipt": "go/evidence/local-live-sharp-avif-408df69b4d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/sharp/published_typescript_test.go",
+        "case": "TestPublishedSharpRasterAndOrientation",
+        "receipt": "go/evidence/local-live-sharp-avif-408df69b4d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/sharp/published_typescript_test.go",
+        "case": "TestPublishedSharpRasterAndOrientation/avif-metadata-retention",
+        "receipt": "go/evidence/local-live-sharp-avif-408df69b4d.json"
       }
     ]
   },
