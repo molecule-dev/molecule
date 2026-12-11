@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "a98ca256acb4dd3324f424823e67df707a71121a",
+  "sourceTree": "4eb28868cef029f0652ec5e35889bcbce52f8907",
+  "reference": {
+    "npm": "@molecule/api-ai-vector-store-pgvector@1.0.5",
+    "fixture": "rust/crates/vector/tests/pgvector_reference.mjs"
+  },
+  "scope": "The Rust and published providers shared a custom rust-prefixed schema and collection table prefix on PostgreSQL 16 with the pgvector extension in Docker. Both implementations agreed on all seven metadata operators, mixed number and string membership and absent metadata, exact persisted vectors and scores, idempotent collection startup, dimension conflict, and bidirectional record and collection changes. The native default-schema test also covered all three metrics, literal metadata keys, empty membership, missing entries, atomic wrong-dimension writes and concurrent schema and collection startup. The isolated database and schema were cleaned up, and strict Clippy passed.",
+  "services": {
+    "PostgreSQL with pgvector": {
+      "cases": [
+        {
+          "case": "pgvector_live_collection_and_similarity_contract",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "pgvector_native_and_published_providers_share_live_collections",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
