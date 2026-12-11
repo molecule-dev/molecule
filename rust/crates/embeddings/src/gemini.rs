@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::LazyLock;
 use std::time::Duration;
 use std::{fmt, num::NonZeroUsize};
@@ -10,7 +11,8 @@ use molecule_api::embeddings::{
     Batch, Content, Embedder, InputType, Media, MediaSource, Modality, Options, Task, Usage,
 };
 use molecule_api::http::HttpError;
-use molecule_api::middleware::validation::trim_coercion_whitespace;
+use molecule_api::middleware::validation::{is_javascript_whitespace, trim_coercion_whitespace};
+use molecule_api::secrets::{Definition, Definitions};
 use molecule_api::vector::Embedding;
 use molecule_api_http::{ServiceClient, json_with_limit};
 use regex_lite::Regex;
@@ -120,7 +122,7 @@ impl Default for GeminiOptions {
             task: Task::Search,
             apply_prefixes: true,
             batch_size: NonZeroUsize::new(100).expect("fixed batch size is positive"),
-            timeout: Duration::from_secs(30),
+            timeout: Duration::from_secs(60),
         }
     }
 }
@@ -132,6 +134,17 @@ pub struct Gemini {
 }
 
 impl Gemini {
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(Definition {
+            help_url: Some("https://aistudio.google.com/apikey".to_owned()),
+            example: Some("AIza...".to_owned()),
+            ..Definition::required(
+                "GOOGLE_AI_API_KEY",
+                "Google AI (Gemini) API key — Create a Gemini API key in Google AI Studio.",
+            )
+        });
+    }
+
     /// Configure an explicit key, or omit it when using a custom keyless gateway.
     pub fn new(key: Option<&str>, options: GeminiOptions) -> Result<Self> {
         let endpoint = Url::parse(options.base_url.trim_end_matches('/'))
@@ -179,12 +192,9 @@ impl Gemini {
     }
 
     fn parts(&self, input: &Content, options: &Options) -> Result<Vec<Part>> {
-        static PLACEHOLDERS: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(r"\s*<\|(image|audio|video)\|>").expect("valid media placeholder pattern")
-        });
         let mut parts = Vec::new();
         if let Some(text) = input.text.as_deref() {
-            let text = PLACEHOLDERS.replace_all(text, "");
+            let text = strip_placeholders(text);
             let text = trim_coercion_whitespace(&text);
             if !text.is_empty() {
                 parts.push(self.text(text, options));
@@ -289,6 +299,24 @@ impl Gemini {
         }
         Ok(batch)
     }
+}
+
+fn strip_placeholders(text: &str) -> Cow<'_, str> {
+    static PLACEHOLDERS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"<\|(image|audio|video)\|>").expect("valid media placeholder pattern")
+    });
+    let mut placeholders = PLACEHOLDERS.find_iter(text).peekable();
+    if placeholders.peek().is_none() {
+        return Cow::Borrowed(text);
+    }
+    let mut stripped = String::with_capacity(text.len());
+    let mut end = 0;
+    for item in placeholders {
+        stripped.push_str(text[end..item.start()].trim_end_matches(is_javascript_whitespace));
+        end = item.end();
+    }
+    stripped.push_str(&text[end..]);
+    Cow::Owned(stripped)
 }
 
 /// Apply Google's documented embedding task prefix without duplicating an existing prefix.

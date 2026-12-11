@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 
 const [module, baseUrl, phase] = process.argv.slice(2)
-const { createProvider } = await import(pathToFileURL(module).href)
+const { createProvider, aiEmbeddingsGeminiSecretDefinitions } = await import(
+  pathToFileURL(module).href
+)
 const provider = createProvider({
   apiKey: 'rust-gemini-fixture',
   baseUrl,
@@ -28,11 +30,11 @@ if (phase === 'errors') {
   const multimodal = await provider.embedContent({
     inputs: [
       {
-        text: '\uFEFFrust-caption <|image|> <|audio|>\uFEFF',
+        text: '\uFEFFrust-caption <|image|> \u0085<|audio|>\uFEFF',
         image: { mimeType: 'image/png', data: new Uint8Array([1, 2, 3]) },
         audio: { mimeType: 'audio/wav', data: 'gs://rust-fixture/rust-sample.wav' },
       },
     ],
   })
-  process.stdout.write(JSON.stringify([query, multimodal]))
+  process.stdout.write(JSON.stringify([[query, multimodal], aiEmbeddingsGeminiSecretDefinitions]))
 }

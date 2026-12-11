@@ -12,6 +12,7 @@ use molecule_api::embeddings::{
     Batch, Content, Embedder, InputType, Media, MediaSource, Modality, Options, Task,
 };
 use molecule_api::http::HttpError;
+use molecule_api::secrets::Definitions;
 use molecule_api_embeddings::{
     Gemini, GeminiError, GeminiOptions, Molecule, MoleculeOptions, OpenAi, OpenAiOptions, prefix,
 };
@@ -697,7 +698,7 @@ async fn gemini_multimodal_payload_and_usage_match_the_published_provider() {
     let multimodal = provider
         .embed_content(
             &[Content {
-                text: Some("\u{feff}rust-caption <|image|> <|audio|>\u{feff}".to_owned()),
+                text: Some("\u{feff}rust-caption <|image|> \u{0085}<|audio|>\u{feff}".to_owned()),
                 image: Some(Media {
                     mime_type: "image/png".to_owned(),
                     source: MediaSource::Bytes(vec![1, 2, 3]),
@@ -714,13 +715,23 @@ async fn gemini_multimodal_payload_and_usage_match_the_published_provider() {
         )
         .await
         .unwrap();
-    let reference: Vec<Batch> = published_embeddings(
+    let (reference, secrets): (Vec<Batch>, Vec<Value>) = published_embeddings(
         "gemini-embeddings-reference.mjs",
         Path::new(&module),
         &endpoint,
         &[],
     )
     .await;
+    let definitions = Definitions::default();
+    Gemini::register_secrets(&definitions);
+    assert_eq!(secrets.len(), 1);
+    let secret = &secrets[0];
+    let definition = definitions.get(secret["key"].as_str().unwrap()).unwrap();
+    assert_eq!(secret["description"], definition.description);
+    assert_eq!(secret["required"], definition.required);
+    assert_eq!(secret["helpUrl"], json!(definition.help_url));
+    assert_eq!(secret["example"], json!(definition.example));
+    assert_eq!(GeminiOptions::default().timeout, Duration::from_secs(60));
     assert_eq!(reference.len(), 2);
     for (actual, expected) in [query, multimodal].into_iter().zip(reference) {
         assert_eq!(actual.model, expected.model);
@@ -856,4 +867,72 @@ async fn gemini_embeddings_live_rust_inputs() {
             .iter()
             .all(|vector| vector.as_slice().len() == 128)
     );
+}
+
+#[tokio::test]
+#[ignore = "requires configured Google AI sandbox credentials with multimodal embedding access"]
+async fn gemini_embeddings_live_accepts_synthetic_image_and_audio() {
+    let provider = Gemini::from_env().expect("Gemini sandbox configuration unavailable");
+    let batch = provider
+        .embed_content_detailed(
+            &[
+                Content {
+                    text: Some("rust fixture with an orange square".to_owned()),
+                    image: Some(Media {
+                        mime_type: "image/png".to_owned(),
+                        source: MediaSource::Bytes(
+                            include_bytes!("rust-embedding-reference.png").to_vec(),
+                        ),
+                    }),
+                    ..Content::default()
+                },
+                Content {
+                    text: Some("rust fixture with a short tone".to_owned()),
+                    audio: Some(Media {
+                        mime_type: "audio/wav".to_owned(),
+                        source: MediaSource::Bytes(synthetic_wave()),
+                    }),
+                    ..Content::default()
+                },
+            ],
+            Options {
+                dimensions: NonZeroUsize::new(128),
+                ..Options::default()
+            },
+        )
+        .await
+        .expect("Gemini multimodal embedding failed");
+    assert_eq!(batch.model, "gemini-embedding-2");
+    assert_eq!(batch.embeddings.len(), 2);
+    for vector in &batch.embeddings {
+        let values = vector.as_slice();
+        assert_eq!(values.len(), 128);
+        assert!(values.iter().all(|value| value.is_finite()));
+        assert!(values.iter().any(|value| *value != 0.0));
+    }
+    assert_ne!(batch.embeddings[0], batch.embeddings[1]);
+}
+
+fn synthetic_wave() -> Vec<u8> {
+    const SAMPLE_RATE: u32 = 16_000;
+    const SAMPLES: u32 = SAMPLE_RATE / 2;
+    const DATA_BYTES: u32 = SAMPLES * 2;
+    let mut wave = Vec::with_capacity((44 + DATA_BYTES) as usize);
+    wave.extend_from_slice(b"RIFF");
+    wave.extend_from_slice(&(36 + DATA_BYTES).to_le_bytes());
+    wave.extend_from_slice(b"WAVEfmt ");
+    wave.extend_from_slice(&16u32.to_le_bytes());
+    wave.extend_from_slice(&1u16.to_le_bytes());
+    wave.extend_from_slice(&1u16.to_le_bytes());
+    wave.extend_from_slice(&SAMPLE_RATE.to_le_bytes());
+    wave.extend_from_slice(&(SAMPLE_RATE * 2).to_le_bytes());
+    wave.extend_from_slice(&2u16.to_le_bytes());
+    wave.extend_from_slice(&16u16.to_le_bytes());
+    wave.extend_from_slice(b"data");
+    wave.extend_from_slice(&DATA_BYTES.to_le_bytes());
+    for index in 0..SAMPLES {
+        let sample = if index % 36 < 18 { 1024i16 } else { -1024i16 };
+        wave.extend_from_slice(&sample.to_le_bytes());
+    }
+    wave
 }
