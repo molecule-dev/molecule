@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"reflect"
@@ -214,3 +215,51 @@ for await (const event of provider.chat({messages:[{role:'user',content:'Go fixt
 assert.ok(completed&&tool);
 process.stdout.write(JSON.stringify(tool));
 `
+
+func TestMiniMaxChatStreamingLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_LIVE_AI") != "1" {
+		t.Skip("live MiniMax streaming verification is opt-in")
+	}
+	config, err := opencompat.Configuration("minimax")
+	if err != nil {
+		t.Fatal("could not resolve the MiniMax configuration")
+	}
+	if config.APIKey == "" {
+		t.Skip("the MiniMax credential is absent")
+	}
+	endpoint, err := url.Parse(config.Endpoint)
+	if err != nil || endpoint.Scheme != "https" || endpoint.Port() != "" && endpoint.Port() != "443" ||
+		endpoint.Hostname() != "api.minimax.io" && endpoint.Hostname() != "api.minimaxi.com" {
+		t.Skip("the streaming check requires the vendor's HTTPS endpoint")
+	}
+	config.Timeout = 25 * time.Second
+	config.Retry.MaxRetries = 0
+	provider, err := opencompat.New(config)
+	if err != nil {
+		t.Fatal("could not initialize the MiniMax provider")
+	}
+	var text strings.Builder
+	var completion ai.Event
+	input := ai.Chat{RequestID: "go-live-minimax-sse", MaxTokens: 128,
+		Messages: []ai.Message{{Role: ai.User, Text: new("Reply only with the word OK.")}}}
+	err = provider.Chat(t.Context(), input, func(event ai.Event) error {
+		if event.Type == "text" {
+			text.WriteString(event.Content)
+		}
+		if event.Type == "done" {
+			completion = event
+		}
+		return nil
+	})
+	if err != nil {
+		var response *httpclient.Error
+		if errors.As(err, &response) {
+			t.Fatalf("MiniMax streaming returned status %d", response.Status)
+		}
+		t.Fatalf("MiniMax streaming failed (%T)", err)
+	}
+	if !strings.EqualFold(strings.TrimSpace(text.String()), "OK") || completion.Usage == nil ||
+		completion.Usage.InputTokens <= 0 || completion.Usage.OutputTokens <= 0 || completion.Provider == nil || completion.Provider.ResponseID == "" {
+		t.Fatal("MiniMax did not stream the bounded answer with metering and a response identity")
+	}
+}
