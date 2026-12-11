@@ -2060,6 +2060,7 @@ jobs:
           npm install --prefix "$smtp_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-smtp@1.0.7
           export MOLECULE_TEST_SMTP_JS_MODULE="$smtp_fixture/node_modules/@molecule/api-smtp/dist/index.js"
           cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
+          cargo +stable test -p molecule-api-email --locked --test email_contract smtp_delivers_once_to_accepted_recipients_and_preserves_refusals -- --exact
           cargo +stable test -p molecule-api-auth --locked --test password_reset_contract postgres_and_mailpit_deliver_password_reset_and_revoke_the_live_session -- --ignored --exact
           cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract mailpit_delivery_applies_preferences_and_keeps_critical_email_enabled -- --ignored --exact
           cat > "$RUNNER_TEMP/rust-mailpit-sendmail" <<'SH'

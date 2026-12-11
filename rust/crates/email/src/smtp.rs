@@ -8,8 +8,13 @@ use base64::engine::general_purpose::STANDARD;
 use lettre::message::{
     Attachment, Mailbox, MessageBuilder, MultiPart, SinglePart, header::ContentType,
 };
-use lettre::transport::smtp::authentication::{Credentials, Mechanism};
-use lettre::transport::smtp::client::{Tls, TlsParameters};
+use lettre::transport::smtp::{
+    authentication::{Credentials, DEFAULT_MECHANISMS, Mechanism},
+    client::{AsyncSmtpConnection, Tls, TlsParameters},
+    commands::{Data, Mail, Rcpt},
+    extension::{ClientId, Extension, MailBodyParameter, MailParameter},
+    response::Response,
+};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
 use molecule_api::email::{
     Address, Attachment as EmailAttachment, Content, EmailError, EmailTransport, Message,
@@ -72,7 +77,16 @@ impl From<EmailError> for SmtpError {
 /// Direct SMTP mail delivery with bounded timeouts and explicit TLS policy.
 pub struct Smtp {
     connection: Mutex<Option<AsyncSmtpTransport<Tokio1Executor>>>,
+    relay: Relay,
     reply_redactions: Vec<SecretValue>,
+}
+
+struct Relay {
+    host: String,
+    port: u16,
+    timeout: Duration,
+    tls: Tls,
+    auth: Option<(Credentials, &'static [Mechanism])>,
 }
 
 impl Smtp {
@@ -104,30 +118,41 @@ impl Smtp {
                 Tls::None
             }
             Security::StartTls => Tls::Required(
-                TlsParameters::new(config.host).map_err(|_| EmailError::InvalidConfig)?,
+                TlsParameters::new(config.host.clone()).map_err(|_| EmailError::InvalidConfig)?,
             ),
             Security::ImplicitTls => Tls::Wrapper(
-                TlsParameters::new(config.host).map_err(|_| EmailError::InvalidConfig)?,
+                TlsParameters::new(config.host.clone()).map_err(|_| EmailError::InvalidConfig)?,
             ),
         };
-        builder = builder.tls(tls);
+        builder = builder.tls(tls.clone());
         let reply_redactions = config
             .auth
             .as_ref()
             .map(Authentication::reply_redactions)
             .unwrap_or_default();
-        if let Some(auth) = config.auth {
-            builder = match auth {
-                Authentication::Password { user, password } => {
-                    builder.credentials(Credentials::new(user, password))
-                }
-                Authentication::OAuth2 { user, access_token } => builder
-                    .authentication(vec![Mechanism::Xoauth2])
-                    .credentials(Credentials::new(user, access_token)),
-            };
+        let auth = config.auth.map(|auth| match auth {
+            Authentication::Password { user, password } => {
+                (Credentials::new(user, password), DEFAULT_MECHANISMS)
+            }
+            Authentication::OAuth2 { user, access_token } => (
+                Credentials::new(user, access_token),
+                &[Mechanism::Xoauth2][..],
+            ),
+        });
+        if let Some((credentials, mechanisms)) = &auth {
+            builder = builder
+                .credentials(credentials.clone())
+                .authentication(mechanisms.to_vec());
         }
         Ok(Self {
             connection: Mutex::new(Some(builder.build())),
+            relay: Relay {
+                host: config.host,
+                port: config.port,
+                timeout: config.timeout,
+                tls,
+                auth,
+            },
             reply_redactions,
         })
     }
@@ -161,16 +186,23 @@ impl Smtp {
         let message_id = format!("<{}@molecule.local>", Uuid::new_v4());
         let mut encoded = mime_message(message, &message_id)?;
         apply_headers(&mut encoded, headers)?;
-        let accepted = encoded
-            .envelope()
-            .to()
-            .iter()
-            .map(ToString::to_string)
-            .collect();
-        let result = transport
-            .send(encoded)
-            .await
-            .map_err(|error| classify(&error, EmailError::SendFailed))?;
+        let (result, accepted, rejected) = if encoded.envelope().to().len() > 1 {
+            tokio::time::timeout(self.relay.timeout, self.relay.send_recipients(&encoded))
+                .await
+                .map_err(|_| EmailError::Timeout)??
+        } else {
+            let accepted = encoded
+                .envelope()
+                .to()
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            let result = transport
+                .send(encoded)
+                .await
+                .map_err(|error| classify(&error, EmailError::SendFailed))?;
+            (result, accepted, Vec::new())
+        };
         let response = format!(
             "{} {}",
             result.code(),
@@ -178,7 +210,7 @@ impl Smtp {
         );
         Ok(SendResult {
             accepted,
-            rejected: Vec::new(),
+            rejected,
             message_id: Some(message_id),
             response: Some(redact_reply(response, &self.reply_redactions)),
         })
@@ -202,6 +234,128 @@ impl Smtp {
             .expect("SMTP transport lock poisoned")
             .clone()
             .ok_or(EmailError::Disconnected)
+    }
+}
+
+impl Relay {
+    async fn connect(&self) -> Result<AsyncSmtpConnection, SmtpError> {
+        let hello = ClientId::default();
+        let wrapped = match &self.tls {
+            Tls::Wrapper(parameters) => Some(parameters.clone()),
+            _ => None,
+        };
+        let mut connection = AsyncSmtpConnection::connect_tokio1(
+            (self.host.as_str(), self.port),
+            Some(self.timeout),
+            &hello,
+            wrapped,
+            None,
+        )
+        .await
+        .map_err(|error| classify(&error, EmailError::ConnectionFailed))?;
+        if let Tls::Required(parameters) = &self.tls {
+            if !connection.can_starttls() {
+                return Err(EmailError::TlsRequired.into());
+            }
+            connection
+                .starttls(parameters.clone(), &hello)
+                .await
+                .map_err(|error| classify(&error, EmailError::TlsRequired))?;
+        }
+        if let Some((credentials, mechanisms)) = &self.auth {
+            connection
+                .auth(mechanisms, credentials)
+                .await
+                .map_err(|error| classify(&error, EmailError::AuthFailed))?;
+        }
+        Ok(connection)
+    }
+
+    async fn send_recipients(
+        &self,
+        message: &lettre::Message,
+    ) -> Result<(Response, Vec<String>, Vec<String>), SmtpError> {
+        let mut connection = self.connect().await?;
+        let envelope = message.envelope();
+        let bytes = message.formatted();
+        let mut parameters = Vec::new();
+        if envelope
+            .from()
+            .into_iter()
+            .chain(envelope.to())
+            .any(|address| !address.to_string().is_ascii())
+        {
+            if !connection
+                .server_info()
+                .supports_feature(Extension::SmtpUtfEight)
+            {
+                return Err(EmailError::InvalidMessage.into());
+            }
+            parameters.push(MailParameter::SmtpUtfEight);
+        }
+        if !bytes.is_ascii() {
+            if !connection
+                .server_info()
+                .supports_feature(Extension::EightBitMime)
+            {
+                return Err(EmailError::InvalidMessage.into());
+            }
+            parameters.push(MailParameter::Body(MailBodyParameter::EightBitMime));
+        }
+        let failed = |error| classify(&error, EmailError::SendFailed);
+        let sender = connection
+            .command(Mail::new(envelope.from().cloned(), parameters))
+            .await
+            .map_err(failed)?;
+        if !matches!(u16::from(sender.code()), 200..=299) {
+            return Err(unexpected_reply(&sender));
+        }
+        let mut accepted = Vec::new();
+        let mut rejected = Vec::new();
+        let mut last_rejection = None;
+        for recipient in envelope.to() {
+            match connection
+                .command(Rcpt::new(recipient.clone(), Vec::new()))
+                .await
+            {
+                Ok(reply) if matches!(u16::from(reply.code()), 200..=299) => {
+                    accepted.push(recipient.to_string());
+                }
+                Ok(reply) => return Err(unexpected_reply(&reply)),
+                Err(error) => {
+                    let failure = failed(error);
+                    match failure.response_code {
+                        Some(421 | 503 | 530 | 535) | None => return Err(failure),
+                        Some(code) => {
+                            rejected.push(recipient.to_string());
+                            last_rejection = Some(code);
+                        }
+                    }
+                }
+            }
+        }
+        if accepted.is_empty() {
+            return Err(SmtpError {
+                code: EmailError::SendFailed,
+                response_code: last_rejection,
+            });
+        }
+        let data = connection.command(Data).await.map_err(failed)?;
+        if !data.has_code(354) {
+            return Err(unexpected_reply(&data));
+        }
+        let response = connection.message(&bytes).await.map_err(failed)?;
+        if !matches!(u16::from(response.code()), 200..=299) {
+            return Err(unexpected_reply(&response));
+        }
+        Ok((response, accepted, rejected))
+    }
+}
+
+fn unexpected_reply(reply: &Response) -> SmtpError {
+    SmtpError {
+        code: EmailError::SendFailed,
+        response_code: Some(u16::from(reply.code())),
     }
 }
 
