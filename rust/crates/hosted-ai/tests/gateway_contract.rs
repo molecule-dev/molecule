@@ -311,8 +311,9 @@ async fn hosted_ocr_encodes_exact_image_payload_and_preserves_stable_refusals() 
         Some("hostedServices.error.inputTooLarge")
     );
     assert_eq!(fixture.requests.lock().unwrap().len(), 1);
-    let unavailable = ocr
-        .recognize_image(
+    let provider: &dyn OcrProvider = &ocr;
+    let unavailable = provider
+        .recognize_with_details(
             Input {
                 data: image,
                 mime_type: "image/png",

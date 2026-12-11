@@ -125,6 +125,14 @@ impl OcrProvider for Ocr {
             .await
             .map_err(|error| error.kind)
     }
+
+    async fn recognize_with_details(
+        &self,
+        input: Input<'_>,
+        options: &Options,
+    ) -> Result<OcrResult, ServiceError> {
+        self.recognize_image(input, options).await
+    }
 }
 
 #[derive(Serialize)]
