@@ -1136,6 +1136,8 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-ai-tools@2.2.4
           printf 'MOLECULE_TEST_GO_AI_TOOLS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_GO_PLAYWRIGHT_TRACE=%s\n' \
+            "$GITHUB_WORKSPACE/packages/api/core/ai-tools/src/__tests__/fixtures/trace-follow-401.zip" >> "$GITHUB_ENV"
       - name: Install the pinned Yjs clients and published collaboration provider
         run: |
           fixture="$RUNNER_TEMP/go-yjs-reference"
