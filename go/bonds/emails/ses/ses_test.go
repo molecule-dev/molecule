@@ -24,6 +24,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sesv2/types"
 
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/emailwire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
@@ -161,6 +162,27 @@ func TestSESRejectsUnscopedEndpointAndRedactsConfiguration(t *testing.T) {
 	encoded, err := json.Marshal(options)
 	if err != nil || strings.Contains(string(encoded), explicitEndpoint) || strings.Contains(fmt.Sprintf("%v %#v %#v", options, options, provider), "go-fixture-secret") {
 		t.Fatal("SES diagnostics exposed an endpoint or credential")
+	}
+}
+
+func TestSESMissingCredentialsFailBeforeDelivery(t *testing.T) {
+	var deliveries atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { deliveries.Add(1) }))
+	defer server.Close()
+	provider, err := Open(t.Context(), Config{Endpoint: server.URL, Credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+		return aws.Credentials{}, errors.New("go-private-chain-diagnostic")
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := mail.Address{Address: "go-fixture@example.test"}
+	message := emails.Message{From: addr, To: []mail.Address{addr}, Subject: "go-unconfigured", Text: "Go fixture"}
+	_, err = provider.SendMail(t.Context(), message)
+	var unavailable *secrets.ConfigError
+	if !errors.As(err, &unavailable) || unavailable.StatusCode() != http.StatusServiceUnavailable ||
+		unavailable.ErrorKey() != "config.notConfigured" || !strings.Contains(err.Error(), "AWS_ACCESS_KEY_ID") ||
+		strings.Contains(err.Error(), "go-private-chain-diagnostic") || deliveries.Load() != 0 {
+		t.Fatal("missing SES credentials did not produce a safe setup error before delivery")
 	}
 }
 

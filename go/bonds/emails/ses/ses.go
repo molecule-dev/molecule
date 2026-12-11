@@ -18,6 +18,7 @@ import (
 	smithyhttp "github.com/aws/smithy-go/transport/http"
 
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/emailwire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
@@ -37,8 +38,9 @@ func (Config) String() string     { return "Amazon SES configuration" }
 func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
-	client *sesv2.Client
-	region string
+	client      *sesv2.Client
+	region      string
+	credentials aws.CredentialsProvider
 }
 
 func (*Provider) String() string     { return "Amazon SES provider" }
@@ -90,7 +92,7 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 			o.BaseEndpoint = aws.String(config.Endpoint)
 		}
 	})
-	return &Provider{client: client, region: config.Region}, nil
+	return &Provider{client: client, region: config.Region, credentials: settings.Credentials}, nil
 }
 
 func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
@@ -123,6 +125,19 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 	}
 	if raw.Len() > maxMessageBytes {
 		return emails.Result{}, errors.New("ses: message exceeds the size limit")
+	}
+	// The SDK and this preflight use the same credential cache. Resolve it here
+	// so an unavailable credential chain yields actionable setup information.
+	credentials, err := p.credentials.Retrieve(ctx)
+	if err != nil || !credentials.HasKeys() {
+		if ctx.Err() != nil {
+			return emails.Result{}, ctx.Err()
+		}
+		settings := secrets.New(nil)
+		if err := settings.Register(SecretDefinitions()...); err != nil {
+			return emails.Result{}, err
+		}
+		return emails.Result{}, settings.NotConfigured("AWS_ACCESS_KEY_ID", "SES email delivery")
 	}
 	response, err := p.client.SendEmail(ctx, &sesv2.SendEmailInput{
 		FromEmailAddress: aws.String(message.From.String()),
