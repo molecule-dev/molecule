@@ -34,11 +34,15 @@ const compact = (records) =>
     if (!Number.isFinite(Date.parse(timestamp))) throw new Error('Missing valid logger timestamp')
     return record
   })
-process.stdout.write(
-  JSON.stringify({
-    inherited: compact(inherited),
-    overridden: compact(overridden),
-    console: console.map((line) => line.slice(9)),
-    silent: silent.length,
-  }),
-)
+if (process.argv[3] === 'clock') {
+  process.stdout.write(console[0])
+} else {
+  process.stdout.write(
+    JSON.stringify({
+      inherited: compact(inherited),
+      overridden: compact(overridden),
+      console: console.map((line) => line.slice(9)),
+      silent: silent.length,
+    }),
+  )
+}

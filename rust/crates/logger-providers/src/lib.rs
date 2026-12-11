@@ -16,7 +16,7 @@ use std::{
     },
 };
 
-use chrono::{SecondsFormat, Utc};
+use chrono::{Local, SecondsFormat, Utc};
 use molecule_api::{
     config::ConfigProvider,
     logger::{Entry, Level, LogUnavailable, Logger},
@@ -181,6 +181,7 @@ pub struct PinoOptions {
     pub name: Option<String>,
     pub minimum: Option<Level>,
     pub pretty: bool,
+    /// An unset threshold in a multi-target configuration defaults to `Info`.
     pub transports: Vec<Transport>,
     pub destination: Option<Arc<dyn Destination>>,
 }
@@ -367,7 +368,7 @@ impl StructuredLogger {
     }
 
     /// Use a destination first, then pretty output, then configured transports.
-    pub fn with_pino_options(options: PinoOptions) -> Self {
+    pub fn with_pino_options(mut options: PinoOptions) -> Self {
         let output = |destination| Transport {
             destination,
             minimum: None,
@@ -379,6 +380,11 @@ impl StructuredLogger {
         } else if options.transports.is_empty() {
             (Format::PinoJson, vec![output(Arc::new(Stdout))])
         } else {
+            if options.transports.len() > 1 {
+                for transport in &mut options.transports {
+                    transport.minimum.get_or_insert(Level::Info);
+                }
+            }
             (Format::PinoJson, options.transports)
         };
         Self::new(Options {
@@ -553,7 +559,7 @@ fn format_line(
             };
             let mut line = format!(
                 "{} \x1b[{color}m{level}\x1b[39m: {}",
-                now.format("%H:%M:%S"),
+                now.with_timezone(&Local).format("%H:%M:%S"),
                 one_line(entry.message)
             );
             if !fields.is_empty() {

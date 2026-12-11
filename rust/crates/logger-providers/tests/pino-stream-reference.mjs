@@ -11,7 +11,7 @@ if (process.argv[3] === 'pretty') {
     pid: 42,
   })
 } else if (process.argv[3] === 'transports') {
-  const [all, errors] = process.argv.slice(4)
+  const [all, errors, defaults, single] = process.argv.slice(4)
   const logger = createLogger({
     transport: {
       targets: [
@@ -21,12 +21,17 @@ if (process.argv[3] === 'pretty') {
           level: 'error',
           options: { destination: errors },
         },
+        { target: 'pino/file', options: { destination: defaults } },
       ],
     },
   })
   logger.trace('rust-transport-trace')
+  logger.debug('rust-transport-debug')
   logger.info('rust-transport-info')
   logger.error('rust-transport-error')
+  createLogger({
+    transport: { targets: [{ target: 'pino/file', options: { destination: single } }] },
+  }).trace('rust-single-target-trace')
 } else if (process.argv[3] === 'shared') {
   process.env.NODE_ENV = 'production'
   const child = createChildLogger({ request: 'rust-pino-request' })

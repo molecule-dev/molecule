@@ -625,11 +625,23 @@ fn published_pino(format: &str, arguments: &[&Path]) -> String {
 #[ignore = "requires installing the exact published Pino provider"]
 fn pino_matches_published_file_targets_and_initialized_children() {
     let directory = tempfile::tempdir().unwrap();
-    let [native_all, native_errors, published_all, published_errors] = [
+    let [native_all, native_errors, native_default, native_single] = [
         "rust-native-all.ndjson",
         "rust-native-errors.ndjson",
+        "rust-native-default.ndjson",
+        "rust-native-single.ndjson",
+    ]
+    .map(|name| directory.path().join(name));
+    let [
+        published_all,
+        published_errors,
+        published_default,
+        published_single,
+    ] = [
         "rust-published-all.ndjson",
         "rust-published-errors.ndjson",
+        "rust-published-default.ndjson",
+        "rust-published-single.ndjson",
     ]
     .map(|name| directory.path().join(name));
     let logger = StructuredLogger::with_pino_options(PinoOptions {
@@ -642,11 +654,16 @@ fn pino_matches_published_file_targets_and_initialized_children() {
                 destination: Arc::new(Stream::append(&native_errors).unwrap()),
                 minimum: Some(Level::Error),
             },
+            Transport {
+                destination: Arc::new(Stream::append(&native_default).unwrap()),
+                minimum: None,
+            },
         ],
         ..Default::default()
     });
     for (level, message) in [
         (Level::Trace, "rust-transport-trace"),
+        (Level::Debug, "rust-transport-debug"),
         (Level::Info, "rust-transport-info"),
         (Level::Error, "rust-transport-error"),
     ] {
@@ -658,7 +675,31 @@ fn pino_matches_published_file_targets_and_initialized_children() {
             })
             .unwrap();
     }
-    assert!(published_pino("transports", &[&published_all, &published_errors]).is_empty());
+    StructuredLogger::with_pino_options(PinoOptions {
+        transports: vec![Transport {
+            destination: Arc::new(Stream::append(&native_single).unwrap()),
+            minimum: None,
+        }],
+        ..Default::default()
+    })
+    .try_emit(Entry {
+        level: Level::Trace,
+        message: "rust-single-target-trace",
+        fields: &Map::new(),
+    })
+    .unwrap();
+    assert!(
+        published_pino(
+            "transports",
+            &[
+                &published_all,
+                &published_errors,
+                &published_default,
+                &published_single
+            ]
+        )
+        .is_empty()
+    );
     let records = |output: &str| {
         output
             .lines()
@@ -673,8 +714,10 @@ fn pino_matches_published_file_targets_and_initialized_children() {
             .collect::<Vec<_>>()
     };
     for (native, published, count) in [
-        (native_all, published_all, 3),
+        (native_all, published_all, 4),
         (native_errors, published_errors, 1),
+        (native_default, published_default, 2),
+        (native_single, published_single, 1),
     ] {
         let expected = records(&fs::read_to_string(published).unwrap());
         assert_eq!(expected.len(), count);
@@ -1062,6 +1105,72 @@ fn winston_matches_published_stream_formats_and_level_overrides() {
         }),
         reference
     );
+}
+
+#[test]
+#[ignore = "requires installing the exact published Winston bond"]
+fn winston_console_clock_matches_published_logger_outside_utc() {
+    const CHILD: &str = "MOLECULE_RUST_WINSTON_CLOCK_CHILD";
+    const ZONE: &str = "Asia/Kolkata";
+    if std::env::var_os(CHILD).is_some() {
+        StructuredLogger::with_winston_options(WinstonOptions {
+            pretty: true,
+            ..Default::default()
+        })
+        .try_emit(Entry {
+            level: Level::Trace,
+            message: "rust-trace",
+            fields: &object(json!({"fixture": "rust-stream"})),
+        })
+        .unwrap();
+        return;
+    }
+
+    let before = chrono::Utc::now().timestamp();
+    let native = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "winston_console_clock_matches_published_logger_outside_utc",
+            "--ignored",
+            "--nocapture",
+        ])
+        .env_clear()
+        .env("TZ", ZONE)
+        .env(CHILD, "1")
+        .output()
+        .unwrap();
+    let published = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("TZ", ZONE)
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/winston-reference.mjs"))
+        .arg(std::env::var_os("MOLECULE_TEST_WINSTON_JS_MODULE").unwrap())
+        .arg("clock")
+        .output()
+        .unwrap();
+    let after = chrono::Utc::now().timestamp();
+    assert!(native.status.success() && published.status.success());
+
+    let native = String::from_utf8(native.stdout).unwrap();
+    let native = native
+        .lines()
+        .find(|line| line.contains("\x1b[35msilly"))
+        .unwrap();
+    let published = String::from_utf8(published.stdout).unwrap();
+    let (native_time, native_message) = native.split_once(" \x1b[").unwrap();
+    let (published_time, published_message) = published.split_once(" \x1b[").unwrap();
+    let offset = chrono::FixedOffset::east_opt(5 * 3600 + 30 * 60).unwrap();
+    for time in [native_time, published_time] {
+        assert!((before..=after).any(|second| {
+            chrono::DateTime::from_timestamp_secs(second)
+                .unwrap()
+                .with_timezone(&offset)
+                .format("%H:%M:%S")
+                .to_string()
+                == time
+        }));
+    }
+    assert_eq!(native_message, published_message);
 }
 
 #[tokio::test]
