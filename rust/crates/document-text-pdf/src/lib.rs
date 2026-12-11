@@ -8,6 +8,7 @@ use molecule_api::document_text::{
     Document, DocumentTextError, DocumentTextProvider, Extraction, Info, MAX_PAGES, MAX_TEXT_CHARS,
     Options, Page, PageLimit,
 };
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use tokio::sync::Semaphore;
 
 const MAX_PAGE_TEXT_BYTES: usize = 8 * 1024 * 1024;
@@ -167,8 +168,15 @@ fn metadata(document: &lopdf::Document) -> Option<Info> {
         .ok()?;
     let read = |name: &[u8]| {
         let text = decode_text_string(info.get_deref(name, document).ok()?).ok()?;
-        let text = text.trim();
-        (!text.is_empty()).then(|| text.chars().take(MAX_META_CHARACTERS).collect::<String>())
+        let text = trim_coercion_whitespace(&text);
+        if text.is_empty() {
+            return None;
+        }
+        let mut bounded = String::new();
+        let mut remaining = MAX_META_CHARACTERS;
+        let mut truncated = false;
+        append_bounded(&mut bounded, text, &mut remaining, &mut truncated);
+        Some(bounded)
     };
     let info = Info {
         title: read(b"Title"),

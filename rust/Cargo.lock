@@ -5649,6 +5649,8 @@ dependencies = [
  "async-trait",
  "lopdf",
  "molecule-api",
+ "serde_json",
+ "tempfile",
  "tokio",
 ]
 

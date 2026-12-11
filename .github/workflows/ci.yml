@@ -1512,6 +1512,14 @@ jobs:
           printf '#!/bin/sh\nexec "%s" --no-sandbox "$@"\n' "$shell_path" > "$MOLECULE_TEST_CHROMIUM"
           chmod 700 "$MOLECULE_TEST_CHROMIUM"
           cargo +stable test -p molecule-api-render-hosted --locked --test chromium_pdf_contract --test chromium_screenshot_contract -- --ignored
+      - name: Compare native PDF extraction with the published PDF.js provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-document-text-pdfjs@1.1.2
+          export MOLECULE_TEST_DOCUMENT_TEXT_PDFJS_JS_MODULE="$fixture/node_modules/@molecule/api-document-text-pdfjs/dist/index.js"
+          cargo +stable test -p molecule-api-document-text-pdfjs --locked --test pdf_text_contract native_pdf_text_matches_published_extraction_and_password_handling -- --exact --ignored
       - name: Run native Tesseract OCR contract
         working-directory: rust
         run: |

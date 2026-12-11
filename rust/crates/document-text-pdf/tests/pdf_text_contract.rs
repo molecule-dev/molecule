@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, num::NonZeroUsize, sync::Arc};
+use std::{collections::BTreeMap, fs, num::NonZeroUsize, process::Command, sync::Arc};
 
 use lopdf::{
     Document as Pdf, EncryptionState, EncryptionVersion, Object, Permissions, Stream,
@@ -8,9 +8,11 @@ use lopdf::{
     text_string,
 };
 use molecule_api::document_text::{
-    Document, DocumentTextError, DocumentTextProvider, Options, PageLimit,
+    Document, DocumentTextError, DocumentTextProvider, MAX_PAGES, MAX_PASSWORD_CHARS,
+    MAX_TEXT_CHARS, Options, PageLimit,
 };
 use molecule_api_document_text_pdfjs::PdfText;
+use serde_json::{Value, json};
 
 #[tokio::test]
 async fn native_pdf_extracts_ordered_text_metadata_and_page_limits() {
@@ -59,21 +61,7 @@ async fn native_pdf_extracts_ordered_text_metadata_and_page_limits() {
 
 #[tokio::test]
 async fn native_pdf_decrypts_a_real_aes_fixture_and_refuses_invalid_documents() {
-    let mut document = sample();
-    let filter: Arc<dyn CryptFilter> = Arc::new(Aes128CryptFilter);
-    let settings = EncryptionVersion::V4 {
-        document: &document,
-        encrypt_metadata: true,
-        crypt_filters: BTreeMap::from([(b"StdCF".to_vec(), filter)]),
-        stream_filter: b"StdCF".to_vec(),
-        string_filter: b"StdCF".to_vec(),
-        owner_password: "rust-fixture-owner",
-        user_password: "rust-fixture-reader",
-        permissions: Permissions::all(),
-    };
-    let state = EncryptionState::try_from(settings).unwrap();
-    document.encrypt(&state).unwrap();
-    let bytes = serialize(document);
+    let bytes = encrypted_sample();
     let provider = PdfText::default();
     for password in [None, Some("rust-fixture-wrong")] {
         let result = provider
@@ -112,6 +100,182 @@ async fn native_pdf_decrypts_a_real_aes_fixture_and_refuses_invalid_documents() 
         )
         .await;
     assert!(matches!(invalid, Err(DocumentTextError::Parse)));
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published PDF.js document text provider"]
+async fn native_pdf_text_matches_published_extraction_and_password_handling() {
+    let fixture = tempfile::Builder::new()
+        .prefix("rust-pdf-text-")
+        .tempdir()
+        .unwrap();
+    let plain = serialize(sample());
+    let encrypted = encrypted_sample();
+    let mut metadata_sample = sample();
+    let info = metadata_sample.add_object(dictionary! {
+        "Title"=>text_string(&format!("\u{feff}{}x", "🚀".repeat(1000))),
+        "Subject"=>text_string("\u{feff} Rust UTF-16 metadata \u{feff}"),
+    });
+    metadata_sample.trailer.set("Info", info);
+    let bounded = serialize(metadata_sample);
+    let paths = [
+        fixture.path().join("plain.pdf"),
+        fixture.path().join("encrypted.pdf"),
+        fixture.path().join("bounded.pdf"),
+    ];
+    for (path, bytes) in paths.iter().zip([&plain, &encrypted, &bounded]) {
+        fs::write(path, bytes).unwrap();
+    }
+    let module = std::env::var_os("MOLECULE_TEST_DOCUMENT_TEXT_PDFJS_JS_MODULE").unwrap();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/pdfjs-reference.mjs"
+            ))
+            .arg(module)
+            .args(paths)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        reference["limits"],
+        json!({
+            "maxTextChars":MAX_TEXT_CHARS,"maxPages":MAX_PAGES,"maxPasswordChars":MAX_PASSWORD_CHARS,
+        })
+    );
+    let provider = PdfText::default();
+    let within = PdfText::new(
+        PageLimit::new(1).unwrap(),
+        NonZeroUsize::new(10).unwrap(),
+        NonZeroUsize::MIN,
+    )
+    .unwrap();
+    let input = || Document {
+        data: &plain,
+        password: None,
+    };
+    let results = [
+        provider.extract(input(), Options::default()).await.unwrap(),
+        provider
+            .extract(
+                input(),
+                Options {
+                    max_pages: Some(PageLimit::new(1).unwrap()),
+                    include_pages: Some(false),
+                },
+            )
+            .await
+            .unwrap(),
+        within.extract(input(), Options::default()).await.unwrap(),
+        provider
+            .extract(
+                Document {
+                    data: &encrypted,
+                    password: Some("rust-fixture-reader"),
+                },
+                Options::default(),
+            )
+            .await
+            .unwrap(),
+        provider
+            .extract(
+                Document {
+                    data: &bounded,
+                    password: None,
+                },
+                Options::default(),
+            )
+            .await
+            .unwrap(),
+    ];
+    assert_eq!(json!(results), reference["results"]);
+    let invalid_password = "🚀".repeat(MAX_PASSWORD_CHARS / 2 + 1);
+    let failures = [
+        provider
+            .extract(
+                Document {
+                    data: &encrypted,
+                    password: None,
+                },
+                Options::default(),
+            )
+            .await
+            .unwrap_err(),
+        provider
+            .extract(
+                Document {
+                    data: &encrypted,
+                    password: Some("rust-fixture-wrong"),
+                },
+                Options::default(),
+            )
+            .await
+            .unwrap_err(),
+        provider
+            .extract(
+                Document {
+                    data: b"Rust plain text",
+                    password: None,
+                },
+                Options::default(),
+            )
+            .await
+            .unwrap_err(),
+        provider
+            .extract(
+                Document {
+                    data: &plain,
+                    password: Some(""),
+                },
+                Options::default(),
+            )
+            .await
+            .unwrap_err(),
+        provider
+            .extract(
+                Document {
+                    data: &plain,
+                    password: Some(&invalid_password),
+                },
+                Options::default(),
+            )
+            .await
+            .unwrap_err(),
+    ];
+    let failures = failures.map(|error| match error {
+        DocumentTextError::Encrypted => "encrypted",
+        DocumentTextError::Parse => "parse",
+        DocumentTextError::InvalidInput => "invalid",
+        other => panic!("unexpected extraction error: {other}"),
+    });
+    assert_eq!(json!(failures), reference["failures"]);
+}
+
+fn encrypted_sample() -> Vec<u8> {
+    let mut document = sample();
+    let filter: Arc<dyn CryptFilter> = Arc::new(Aes128CryptFilter);
+    let settings = EncryptionVersion::V4 {
+        document: &document,
+        encrypt_metadata: true,
+        crypt_filters: BTreeMap::from([(b"StdCF".to_vec(), filter)]),
+        stream_filter: b"StdCF".to_vec(),
+        string_filter: b"StdCF".to_vec(),
+        owner_password: "rust-fixture-owner",
+        user_password: "rust-fixture-reader",
+        permissions: Permissions::all(),
+    };
+    let state = EncryptionState::try_from(settings).unwrap();
+    document.encrypt(&state).unwrap();
+    serialize(document)
 }
 
 fn sample() -> Pdf {

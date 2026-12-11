@@ -11,5 +11,9 @@ lopdf = { version = "=0.36.0", default-features = false, features = ["chrono"] }
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 tokio = { workspace = true, features = ["sync"] }
 
+[dev-dependencies]
+serde_json.workspace = true
+tempfile = "=3.27.0"
+
 [lints]
 workspace = true
