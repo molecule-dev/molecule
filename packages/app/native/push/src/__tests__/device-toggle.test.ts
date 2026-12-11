@@ -12,6 +12,7 @@ import {
   disablePushOnCurrentDevice,
   enablePushOnCurrentDevice,
   findCurrentDevice,
+  pushPlatformFromToken,
   readCurrentDevicePushEnabled,
   subscriptionFromToken,
 } from '../device-toggle.js'
@@ -198,6 +199,63 @@ describe('enablePushOnCurrentDevice', () => {
     })
 
     expect(result).toEqual({ ok: false, reason: 'persist-failed' })
+  })
+
+  it('skips VAPID key fetch on native Android and persists pushPlatform="fcm"', async () => {
+    const { http, calls } = makeHttp({ publicKey: null })
+    const register = vi.fn(async (): Promise<PushToggleToken> => ({
+      value: 'fcm-device-token',
+      platform: 'android',
+    }))
+
+    const result = await enablePushOnCurrentDevice({
+      http,
+      requestPermission: async () => 'granted',
+      register,
+      platform: 'android',
+    })
+
+    expect(result).toEqual({ ok: true })
+    expect(calls.some((c) => c.url === '/api/devices/push/public-key')).toBe(false)
+    expect(register).toHaveBeenCalledWith()
+    const patch = calls.find((c) => c.method === 'patch')
+    expect(patch?.data).toEqual({
+      pushPlatform: 'fcm',
+      pushSubscription: { registrationId: 'fcm-device-token', registrationType: 'FCM' },
+      hasPushSubscription: true,
+    })
+  })
+
+  it('skips VAPID key fetch on native iOS and persists pushPlatform="apn"', async () => {
+    const { http, calls } = makeHttp({ publicKey: null })
+    const register = vi.fn(async (): Promise<PushToggleToken> => ({
+      value: 'apns-device-token',
+      platform: 'ios',
+    }))
+
+    const result = await enablePushOnCurrentDevice({
+      http,
+      requestPermission: async () => 'granted',
+      register,
+      isNative: true,
+    })
+
+    expect(result).toEqual({ ok: true })
+    expect(calls.some((c) => c.url === '/api/devices/push/public-key')).toBe(false)
+    const patch = calls.find((c) => c.method === 'patch')
+    expect(patch?.data).toEqual({
+      pushPlatform: 'apn',
+      pushSubscription: { registrationId: 'apns-device-token' },
+      hasPushSubscription: true,
+    })
+  })
+})
+
+describe('pushPlatformFromToken', () => {
+  it('maps android -> fcm, ios -> apn, web -> web', () => {
+    expect(pushPlatformFromToken({ value: 'a', platform: 'android' })).toBe('fcm')
+    expect(pushPlatformFromToken({ value: 'b', platform: 'ios' })).toBe('apn')
+    expect(pushPlatformFromToken({ value: '{}', platform: 'web' })).toBe('web')
   })
 })
 

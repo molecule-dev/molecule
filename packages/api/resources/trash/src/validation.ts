@@ -27,8 +27,8 @@ export const trashItemSchema = z.object({
   snapshot: jsonValueSchema,
   /** Optional human-readable reason. */
   reason: z.string().max(2_000).optional().nullable(),
-  /** Optional retention window in milliseconds. */
-  ttlMs: z.number().int().positive().optional().nullable(),
+  /** Optional retention window in milliseconds (capped at 100 years). */
+  ttlMs: z.number().int().positive().max(3_153_600_000_000).optional().nullable(),
 })
 
 /**

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "e89fbedeafe6cd4b47c11bff3c24d34037fed3db",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T17:54:33Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESCredentialLive",
+      "status": "failed",
+      "blockedOperation": "GetAccount",
+      "httpStatus": 403
+    },
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESMailboxSimulatorLive",
+      "status": "failed",
+      "blockedOperation": "ListEmailIdentities",
+      "httpStatus": 403
+    }
+  ]
+}

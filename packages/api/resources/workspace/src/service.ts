@@ -416,12 +416,17 @@ export async function inviteMember(
       return existing
     }
 
+    const MAX_INVITE_TTL_MS = 3_153_600_000_000
+    const safeTtlMs =
+      typeof ttlMs === 'number' && Number.isFinite(ttlMs) && ttlMs > 0
+        ? Math.min(ttlMs, MAX_INVITE_TTL_MS)
+        : DEFAULT_INVITE_TTL_MS
     const result = await dbCreate<WorkspaceInvite>(INVITES, {
       workspaceId,
       email,
       role,
       token: generateInviteToken(),
-      expiresAt: new Date(now + ttlMs).toISOString(),
+      expiresAt: new Date(now + safeTtlMs).toISOString(),
       acceptedAt: null,
     })
     return result.data!

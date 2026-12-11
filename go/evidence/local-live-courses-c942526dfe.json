@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c942526dfeaca0163fd68e9386bd406eaceaa021",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T19:51:24Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/courses_test.go",
+      "case": "TestPostgreSQLCourseService",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/courses_test.go",
+      "case": "TestSQLiteCourseService",
+      "status": "passed"
+    }
+  ]
+}

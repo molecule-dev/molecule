@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "fed31884cc2a29126e19586bfe5a8d1a511ec788",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T15:14:16Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaultbonds/portable_test.go",
+      "case": "TestPortableDefaultAccountRoutes/postgresql",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaultbonds/portable_test.go",
+      "case": "TestPortableDefaultAccountRoutes/sqlite",
+      "status": "passed"
+    }
+  ]
+}

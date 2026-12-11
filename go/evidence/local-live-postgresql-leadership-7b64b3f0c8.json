@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7b64b3f0c8a6d6666dde4c57c71380e8c7604a1b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T03:25:31Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+      "case": "TestPostgreSQLLeadershipFailover",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+      "case": "TestPostgreSQLLeadershipDedicatedFactoryLive",
+      "status": "passed"
+    }
+  ]
+}

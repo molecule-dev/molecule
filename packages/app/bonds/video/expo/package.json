@@ -45,8 +45,8 @@
     "react-native": "0.79.6"
   },
   "devDependencies": {
-    "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-video": "2.0.0",
+    "@molecule/app-i18n": "1.4.1",
+    "@molecule/app-video": "2.0.1",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "expo": "53.0.27",

@@ -30,8 +30,11 @@ export async function listMeetingsForOwner(
     limit?: number
   } = {},
 ): Promise<{ data: MeetingRow[]; total: number }> {
-  const page = opts.page ?? 1
-  const limit = opts.limit ?? 50
+  const rawPage = opts.page ?? 1
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1
+  const rawLimit = opts.limit ?? 50
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(200, Math.floor(rawLimit)) : 50
   const where: WhereCondition[] = [{ field: 'owner_id', operator: '=', value: ownerId }]
   if (opts.status) where.push({ field: 'status', operator: '=', value: opts.status })
   const orderBy: OrderBy[] = [{ field: 'scheduled_at', direction: 'desc' }]

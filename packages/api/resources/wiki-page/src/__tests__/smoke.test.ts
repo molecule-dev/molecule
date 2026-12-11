@@ -51,4 +51,11 @@ describe('package smoke', () => {
     expect(mod).toBeDefined()
     expect(typeof mod).toBe('object')
   })
+
+  it('parses ?is_published=false as false instead of true', async () => {
+    const { wikiPageQuerySchema } = await import('../validation.js')
+    expect(wikiPageQuerySchema.parse({ is_published: 'false' }).is_published).toBe(false)
+    expect(wikiPageQuerySchema.parse({ is_published: 'true' }).is_published).toBe(true)
+    expect(wikiPageQuerySchema.parse({ is_published: false }).is_published).toBe(false)
+  })
 })

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9df9d62693167a71391c5ed86285b3bbf6866602",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T08:55:35Z",
+  "exitCode": 0,
+  "raceLogSha256": "a67686c5e84645c9bc8b258234bd23a0c9fe9d315816a36830fdf439bf9304c4",
+  "checks": [
+    {
+      "path": "go/bonds/reporting/database/reporting_test.go",
+      "case": "TestSQLiteReporting",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/reporting/database/reporting_test.go",
+      "case": "TestPostgreSQLReporting",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/memcached/typescript_test.go",
+      "case": "TestTypeScriptMemcachedSharedLayoutLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestMemcachedLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRemoteCacheLifecycleLive/memcached",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/d1/d1_test.go",
+      "case": "TestD1SchemaCapabilitiesOnNativeSQLite",
+      "status": "passed"
+    }
+  ],
+  "reportingReference": {
+    "service": "isolated PostgreSQL",
+    "origin": "unchanged TypeScript reporting provider",
+    "cases": [
+      "go-to-typescript-schedule",
+      "aggregate-wire-types-and-limit",
+      "csv-bytes",
+      "typescript-to-go-schedule",
+      "go-delivery-settlement",
+      "typescript-cancel"
+    ],
+    "stdoutSha256": "5a609c650e360e9c6778932548be5f7b0383cfb01a3b9ee05b05ea64d275a54b"
+  }
+}

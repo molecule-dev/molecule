@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2093c50f5205b68e6bf6090a6873559259c36023",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T18:19:45Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/calendar/conformance/calendar_test.go",
+      "case": "TestCalendarClientCredentialsLive/google",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/calendar/conformance/calendar_test.go",
+      "case": "TestCalendarClientCredentialsLive/microsoft",
+      "status": "passed"
+    }
+  ]
+}

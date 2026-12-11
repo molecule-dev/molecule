@@ -4,6 +4,7 @@
  * @module
  */
 
+import { MAX_BOOKING_DURATION_MINUTES } from './dateValidation.js'
 import type { Booking, BookingRow, TimeSlot } from './types.js'
 
 /**
@@ -46,8 +47,17 @@ export function toBooking(row: BookingRow): Booking {
  * @returns ISO 8601 end time string.
  */
 export function computeEndTime(startTime: string, durationMinutes: number): string {
-  const start = new Date(startTime)
-  return new Date(start.getTime() + durationMinutes * 60_000).toISOString()
+  const startMs = new Date(startTime).getTime()
+  const endMs = startMs + durationMinutes * 60_000
+  if (
+    !Number.isFinite(startMs) ||
+    !Number.isFinite(durationMinutes) ||
+    !Number.isFinite(endMs) ||
+    Math.abs(endMs) > 8.64e15
+  ) {
+    throw new RangeError('Invalid booking startTime or duration')
+  }
+  return new Date(endMs).toISOString()
 }
 
 /**
@@ -63,10 +73,14 @@ export function generateTimeSlots(
   existingBookings: BookingRow[],
 ): TimeSlot[] {
   const dayStart = new Date(date)
+  if (Number.isNaN(dayStart.getTime())) return []
   dayStart.setUTCHours(0, 0, 0, 0)
 
   const slots: TimeSlot[] = []
-  const slotDuration = durationMinutes > 0 ? durationMinutes : 60
+  const slotDuration =
+    Number.isFinite(durationMinutes) && durationMinutes > 0
+      ? Math.min(Math.floor(durationMinutes), MAX_BOOKING_DURATION_MINUTES)
+      : 60
 
   for (let hour = 8; hour < 20; hour++) {
     const slotStart = new Date(dayStart)

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1032a4b4f45d0ca8b2560bfe71a09819c94008b3",
+  "mode": "local-live",
+  "checks": [
+    {
+      "path": "go/bonds/templating/handlebars/handlebars_test.go",
+      "case": "TestHandlebarsNodeCompatibilityLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/templating/mjml/mjml_test.go",
+      "case": "TestMJMLNodeResponsiveHTMLLive",
+      "status": "passed"
+    }
+  ]
+}

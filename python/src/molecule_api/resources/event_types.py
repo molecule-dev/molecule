@@ -159,6 +159,17 @@ class AvailabilitySlot(TypedDict):
     available: bool
 
 
+def _is_real_calendar_date(raw: str) -> bool:
+    if _CALENDAR_DATE.fullmatch(raw) is None:
+        return False
+    year, month, day_of_month = map(int, raw.split("-"))
+    try:
+        date(year, month, day_of_month)
+    except ValueError:
+        return False
+    return True
+
+
 def _calendar_day(raw: str) -> date | None:
     year, month, day_of_month = map(int, raw.split("-"))
     if not 1 <= day_of_month <= 31:
@@ -376,18 +387,40 @@ class EventTypeRoutes:
 
     async def availability(self, request: Request, slug: str) -> Response:
         dates = request.query_params.getlist("date")
-        if len(dates) != 1 or not _CALENDAR_DATE.fullmatch(dates[0]):
-            error = (
-                ("date must be YYYY-MM-DD", "invalid_format")
-                if len(dates) == 1
-                else (
-                    "Invalid input: expected string, received "
-                    + ("array" if dates else "undefined"),
-                    "invalid_type",
-                )
-            )
+        if len(dates) != 1:
             raise RequestValidationError(
-                [{"field": "date", "message": error[0], "code": error[1]}],
+                [
+                    {
+                        "field": "date",
+                        "message": "Invalid input: expected string, received "
+                        + ("array" if dates else "undefined"),
+                        "code": "invalid_type",
+                    }
+                ],
+                ValidateOptions(),
+                self.locale.translate("validation.failed", default="Validation failed"),
+            )
+        raw_date = dates[0]
+        errors = []
+        if _CALENDAR_DATE.fullmatch(raw_date) is None:
+            errors.append(
+                {
+                    "field": "date",
+                    "message": "date must be YYYY-MM-DD",
+                    "code": "invalid_format",
+                }
+            )
+        if not _is_real_calendar_date(raw_date):
+            errors.append(
+                {
+                    "field": "date",
+                    "message": "date must be a valid calendar date",
+                    "code": "custom",
+                }
+            )
+        if errors:
+            raise RequestValidationError(
+                errors,
                 ValidateOptions(),
                 self.locale.translate("validation.failed", default="Validation failed"),
             )
@@ -395,7 +428,7 @@ class EventTypeRoutes:
         if event is None:
             return self._not_found()
         rules = await self.events.list_rules(event["owner_id"])
-        day = _calendar_day(dates[0])
+        day = _calendar_day(raw_date)
         slots = (
             generate_slots(
                 day,

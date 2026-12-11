@@ -1,0 +1,304 @@
+{
+  "source": "packages/api/resources/event-type/src/validation.ts",
+  "zodVersion": "4.6.7",
+  "cases": [
+    {
+      "method": "create",
+      "input": {
+        "name": "",
+        "slug": "",
+        "description": 8,
+        "duration_minutes": 4,
+        "location_kind": "other",
+        "max_per_day": 101
+      },
+      "issues": [
+        {
+          "field": "name",
+          "message": "Too small: expected string to have >=1 characters",
+          "code": "too_small"
+        },
+        {
+          "field": "slug",
+          "message": "Too small: expected string to have >=1 characters",
+          "code": "too_small"
+        },
+        {
+          "field": "slug",
+          "message": "slug must be lowercase kebab-case",
+          "code": "invalid_format"
+        },
+        {
+          "field": "description",
+          "message": "Invalid input: expected string, received number",
+          "code": "invalid_type"
+        },
+        {
+          "field": "duration_minutes",
+          "message": "Too small: expected number to be >=5",
+          "code": "too_small"
+        },
+        {
+          "field": "location_kind",
+          "message": "Invalid option: expected one of \"video\"|\"phone\"|\"in_person\"|\"custom\"",
+          "code": "invalid_value"
+        },
+        {
+          "field": "max_per_day",
+          "message": "Too big: expected number to be <=100",
+          "code": "too_big"
+        }
+      ]
+    },
+    {
+      "method": "create",
+      "input": {},
+      "issues": [
+        {
+          "field": "name",
+          "message": "Invalid input: expected string, received undefined",
+          "code": "invalid_type"
+        },
+        {
+          "field": "slug",
+          "message": "Invalid input: expected string, received undefined",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "method": "create",
+      "input": "go-non-object",
+      "issues": [
+        {
+          "field": "",
+          "message": "Invalid input: expected object, received string",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "method": "create",
+      "input": {
+        "name": " ",
+        "slug": "go-event",
+        "duration_minutes": 5,
+        "requires_confirmation": false,
+        "location_value": {
+          "room": "go-room"
+        },
+        "owner_id": "go-ignored"
+      },
+      "issues": []
+    },
+    {
+      "method": "create",
+      "input": {
+        "name": "go-éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "slug": "go-valid-1234",
+        "color": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "issues": [
+        {
+          "field": "name",
+          "message": "Too big: expected string to have <=120 characters",
+          "code": "too_big"
+        }
+      ]
+    },
+    {
+      "method": "update",
+      "input": {
+        "position": 1.3,
+        "buffer_before_minutes": null,
+        "is_active": null,
+        "color": 42
+      },
+      "issues": [
+        {
+          "field": "buffer_before_minutes",
+          "message": "Invalid input: expected number, received null",
+          "code": "invalid_type"
+        },
+        {
+          "field": "color",
+          "message": "Invalid input: expected string, received number",
+          "code": "invalid_type"
+        },
+        {
+          "field": "is_active",
+          "message": "Invalid input: expected boolean, received null",
+          "code": "invalid_type"
+        },
+        {
+          "field": "position",
+          "message": "Invalid input: expected int, received number",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "method": "update",
+      "input": {
+        "name": null,
+        "slug": true,
+        "location_kind": [],
+        "description": null,
+        "max_per_day": null
+      },
+      "issues": [
+        {
+          "field": "name",
+          "message": "Invalid input: expected string, received null",
+          "code": "invalid_type"
+        },
+        {
+          "field": "slug",
+          "message": "Invalid input: expected string, received boolean",
+          "code": "invalid_type"
+        },
+        {
+          "field": "location_kind",
+          "message": "Invalid option: expected one of \"video\"|\"phone\"|\"in_person\"|\"custom\"",
+          "code": "invalid_value"
+        }
+      ]
+    },
+    {
+      "method": "update",
+      "input": {
+        "buffer_before_minutes": 241,
+        "buffer_after_minutes": -1,
+        "min_notice_minutes": 10081,
+        "requires_confirmation": 0
+      },
+      "issues": [
+        {
+          "field": "buffer_before_minutes",
+          "message": "Too big: expected number to be <=240",
+          "code": "too_big"
+        },
+        {
+          "field": "buffer_after_minutes",
+          "message": "Too small: expected number to be >=0",
+          "code": "too_small"
+        },
+        {
+          "field": "min_notice_minutes",
+          "message": "Too big: expected number to be <=10080",
+          "code": "too_big"
+        },
+        {
+          "field": "requires_confirmation",
+          "message": "Invalid input: expected boolean, received number",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "method": "rules",
+      "input": [
+        {
+          "day_of_week": 7,
+          "start_minute": 3.1,
+          "timezone": ""
+        },
+        false
+      ],
+      "issues": [
+        {
+          "field": "0.day_of_week",
+          "message": "Too big: expected number to be <=6",
+          "code": "too_big"
+        },
+        {
+          "field": "0.start_minute",
+          "message": "Invalid input: expected int, received number",
+          "code": "invalid_type"
+        },
+        {
+          "field": "0.end_minute",
+          "message": "Invalid input: expected number, received undefined",
+          "code": "invalid_type"
+        },
+        {
+          "field": "0.timezone",
+          "message": "Too small: expected string to have >=1 characters",
+          "code": "too_small"
+        },
+        {
+          "field": "1",
+          "message": "Invalid input: expected object, received boolean",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "method": "rules",
+      "input": [
+        {
+          "day_of_week": 1,
+          "start_minute": 0,
+          "end_minute": 1440,
+          "timezone": "Europe/Tallinn"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "method": "rules",
+      "input": {},
+      "issues": [
+        {
+          "field": "",
+          "message": "Invalid input: expected array, received object",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "method": "query",
+      "input": {
+        "date": ["2026-12-07", "2026-12-08"]
+      },
+      "issues": [
+        {
+          "field": "date",
+          "message": "Invalid input: expected string, received array",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "method": "query",
+      "input": {
+        "date": "go-invalid"
+      },
+      "issues": [
+        {
+          "field": "date",
+          "message": "date must be YYYY-MM-DD",
+          "code": "invalid_format"
+        }
+      ]
+    },
+    {
+      "method": "query",
+      "input": {},
+      "issues": [
+        {
+          "field": "date",
+          "message": "Invalid input: expected string, received undefined",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "method": "query",
+      "input": {
+        "date": "2026-02-30"
+      },
+      "issues": []
+    }
+  ]
+}

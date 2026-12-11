@@ -51,4 +51,18 @@ describe('package smoke', () => {
     expect(mod).toBeDefined()
     expect(typeof mod).toBe('object')
   })
+
+  it('rejects invalid calendar dates and timestamps in medication schemas', async () => {
+    const { logCreateSchema, medicationCreateSchema } = await import('../validation.js')
+    expect(
+      medicationCreateSchema.safeParse({ name: 'Med', dosage: '5mg', start_date: '2026-02-31' })
+        .success,
+    ).toBe(false)
+    expect(
+      medicationCreateSchema.safeParse({ name: 'Med', dosage: '5mg', start_date: '2026-05-01' })
+        .success,
+    ).toBe(true)
+    expect(logCreateSchema.safeParse({ taken_at: 'not-a-timestamp' }).success).toBe(false)
+    expect(logCreateSchema.safeParse({ taken_at: '2026-05-01T08:00:00Z' }).success).toBe(true)
+  })
 })

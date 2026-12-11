@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c7ac0bd34da550b029f77c01e7fdd62143f47057",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T23:19:08Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/reporting/database/reporting_test.go",
+      "case": "TestPostgreSQLReporting",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/reporting/database/reporting_test.go",
+      "case": "TestSQLiteReporting",
+      "status": "passed"
+    }
+  ]
+}

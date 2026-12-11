@@ -83,9 +83,34 @@ export const subscriptionFromToken = (token: PushToggleToken): unknown => {
 }
 
 /**
- * Runs the full enable chain: browser permission → runtime VAPID public key
- * (`GET /api/devices/push/public-key`) → `register({ vapidPublicKey })` →
+ * Maps an `@molecule/app-push` token platform to the server device resource's
+ * `pushPlatform` enum (`web`, `fcm`, `apn`).
+ *
+ * @param token - The push token returned by `register()`.
+ * @returns `'fcm'` for Android, `'apn'` for iOS, or `'web'` for browsers.
+ */
+export const pushPlatformFromToken = (token: PushToggleToken): 'web' | 'fcm' | 'apn' => {
+  if (token.platform === 'android') return 'fcm'
+  if (token.platform === 'ios') return 'apn'
+  return 'web'
+}
+
+/** Whether the current runtime is a native Capacitor WebView. */
+const isCapacitorNativeRuntime = (): boolean => {
+  if (typeof window === 'undefined') return false
+  const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+  return typeof cap?.isNativePlatform === 'function' && cap.isNativePlatform() === true
+}
+
+/**
+ * Runs the full enable chain: permission → (on web: runtime VAPID public key
+ * `GET /api/devices/push/public-key`) → `register({ vapidPublicKey })` →
  * persist the subscription on the current device row.
+ *
+ * On native mobile runtimes (`isNative: true`, `platform: 'ios' | 'android'`,
+ * or an active Capacitor native WebView), the Web Push VAPID key fetch is
+ * skipped because FCM/APNs registration uses the OS push service directly, and
+ * `pushPlatform` (`'fcm'` or `'apn'`) is included in the device PATCH.
  *
  * Every failure is returned as a typed reason (never thrown) so the UI can
  * show an honest, specific message instead of hanging or silently reverting.
@@ -94,34 +119,45 @@ export const subscriptionFromToken = (token: PushToggleToken): unknown => {
  * @param deps.http - Authenticated http client (`useHttpClient()`).
  * @param deps.requestPermission - `usePush().requestPermission`.
  * @param deps.register - `usePush().register`.
+ * @param deps.platform - Optional platform override (`'web' | 'ios' | 'android'`).
+ * @param deps.isNative - Explicit native-runtime flag (auto-detected under Capacitor when omitted).
  * @returns `{ ok: true }` or a typed failure.
  */
 export const enablePushOnCurrentDevice = async (deps: {
   http: PushToggleHttp
   requestPermission: () => Promise<string>
   register: (options?: { vapidPublicKey?: string }) => Promise<PushToggleToken>
+  platform?: 'web' | 'ios' | 'android'
+  isNative?: boolean
 }): Promise<PushToggleResult> => {
   const permission = await deps.requestPermission()
   if (permission !== 'granted') {
     return { ok: false, reason: 'permission-denied' }
   }
 
+  const nativeRuntime =
+    deps.isNative ?? (deps.platform ? deps.platform !== 'web' : isCapacitorNativeRuntime())
+
   let publicKey: string | undefined
-  try {
-    const response = await deps.http.get<{ publicKey?: string }>('/api/devices/push/public-key')
-    publicKey = response.data?.publicKey
-  } catch (_error) {
-    // 404/503 from the bond-gated route — push is not configured server-side.
-    // Reported to the user as 'server-unconfigured'; nothing else to log here.
-    publicKey = undefined
-  }
-  if (!publicKey) {
-    return { ok: false, reason: 'server-unconfigured' }
+  if (!nativeRuntime) {
+    try {
+      const response = await deps.http.get<{ publicKey?: string }>('/api/devices/push/public-key')
+      publicKey = response.data?.publicKey
+    } catch (_error) {
+      // 404/503 from the bond-gated route — push is not configured server-side.
+      // Reported to the user as 'server-unconfigured'; nothing else to log here.
+      publicKey = undefined
+    }
+    if (!publicKey) {
+      return { ok: false, reason: 'server-unconfigured' }
+    }
   }
 
   let token: PushToggleToken
   try {
-    token = await deps.register({ vapidPublicKey: publicKey })
+    token = nativeRuntime
+      ? await deps.register()
+      : await deps.register({ vapidPublicKey: publicKey })
   } catch (error) {
     // The provider throws already-localized messages (not supported / no
     // service worker in dev builds / push-service rejection) — surface them.
@@ -138,10 +174,14 @@ export const enablePushOnCurrentDevice = async (deps: {
     if (!device) {
       return { ok: false, reason: 'persist-failed' }
     }
-    await deps.http.patch(`/api/devices/${device.id}`, {
+    const patchBody: Record<string, unknown> = {
       pushSubscription: subscriptionFromToken(token),
       hasPushSubscription: true,
-    })
+    }
+    if (token.platform !== 'web') {
+      patchBody.pushPlatform = pushPlatformFromToken(token)
+    }
+    await deps.http.patch(`/api/devices/${device.id}`, patchBody)
   } catch (error) {
     return {
       ok: false,

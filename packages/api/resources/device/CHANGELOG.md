@@ -1,5 +1,11 @@
 # @molecule/api-resource-device
 
+## 1.3.1
+
+### Patch Changes
+
+- Accept `'web'` alongside `'fcm'` and `'apn'` in `pushPlatform` validation schemas.
+
 ## 1.3.0
 
 ### Minor Changes

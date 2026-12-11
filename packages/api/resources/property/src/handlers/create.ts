@@ -21,9 +21,9 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     return
   }
 
-  const input = req.body as CreatePropertyInput
+  const input = (req.body ?? {}) as CreatePropertyInput
 
-  if (!input.name?.trim()) {
+  if (typeof input.name !== 'string' || !input.name.trim()) {
     res.status(400).json({
       error: t('property.error.nameRequired', undefined, {
         defaultValue: 'Property name is required',
@@ -33,12 +33,42 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     return
   }
 
-  if (!input.addressLine1?.trim() || !input.city?.trim() || !input.countryCode?.trim()) {
+  if (
+    typeof input.addressLine1 !== 'string' ||
+    !input.addressLine1.trim() ||
+    typeof input.city !== 'string' ||
+    !input.city.trim() ||
+    typeof input.countryCode !== 'string' ||
+    !/^[A-Za-z]{2}$/.test(input.countryCode.trim())
+  ) {
     res.status(400).json({
       error: t('property.error.addressRequired', undefined, {
         defaultValue: 'Address line 1, city, and country code are required',
       }),
       errorKey: 'property.error.addressRequired',
+    })
+    return
+  }
+
+  if (
+    (input.latitude !== undefined &&
+      input.latitude !== null &&
+      (typeof input.latitude !== 'number' ||
+        !Number.isFinite(input.latitude) ||
+        input.latitude < -90 ||
+        input.latitude > 90)) ||
+    (input.longitude !== undefined &&
+      input.longitude !== null &&
+      (typeof input.longitude !== 'number' ||
+        !Number.isFinite(input.longitude) ||
+        input.longitude < -180 ||
+        input.longitude > 180))
+  ) {
+    res.status(400).json({
+      error: t('resource.error.badRequest', undefined, {
+        defaultValue: 'Bad request.',
+      }),
+      errorKey: 'resource.error.badRequest',
     })
     return
   }

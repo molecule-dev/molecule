@@ -93,7 +93,9 @@ export const PUSH_SW_SOURCE = `/**
     if (typeof raw !== 'string') return '/'
     var trimmed = raw.trim()
     if (!trimmed) return '/'
-    if (trimmed.charAt(0) === '/' && trimmed.charAt(1) !== '/') return trimmed
+    if (trimmed.charAt(0) === '/' && trimmed.charAt(1) !== '/' && trimmed.charAt(1) !== '\\\\') {
+      return trimmed
+    }
     if (/^https?:\\/\\//i.test(trimmed)) return trimmed
     return '/'
   }

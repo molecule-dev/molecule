@@ -226,6 +226,24 @@ describe('@molecule/api-resource-workspace service', () => {
       expect(mockCreate).not.toHaveBeenCalled()
     })
 
+    it('falls back to default expiry when ttlMs is NaN or overflowing instead of throwing RangeError', async () => {
+      mockFindOne.mockResolvedValueOnce(null)
+      mockCreate.mockResolvedValueOnce({ data: { id: 'i-nan' } })
+      await inviteMember('w1', 'nan@b.com', 'admin', 'member', Number.NaN)
+      expect(mockCreate).toHaveBeenCalledWith(
+        'workspace_invites',
+        expect.objectContaining({ expiresAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) }),
+      )
+
+      mockFindOne.mockResolvedValueOnce(null)
+      mockCreate.mockResolvedValueOnce({ data: { id: 'i-big' } })
+      await inviteMember('w1', 'big@b.com', 'admin', 'member', 1e16)
+      expect(mockCreate).toHaveBeenLastCalledWith(
+        'workspace_invites',
+        expect.objectContaining({ expiresAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) }),
+      )
+    })
+
     it('allows an owner to invite an owner', async () => {
       mockFindOne.mockResolvedValueOnce(null)
       mockCreate.mockResolvedValueOnce({ data: { id: 'i3', role: 'owner' } })

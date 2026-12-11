@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "baca540d9b4711e475c2d0ae90a7c72b0084c37c",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T12:00:03Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+      "case": "TestGrowRolloutBoundsListingAndCapacityProbes/protect-old-capacity",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+      "case": "TestGrowRolloutBoundsListingAndCapacityProbes/resume-fallback",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/deployrollout/defaultrollout/published_test.go",
+      "case": "TestPublishedRolloutContract",
+      "status": "passed"
+    }
+  ]
+}

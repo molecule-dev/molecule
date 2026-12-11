@@ -667,6 +667,7 @@ export class PianoRoll implements OnInit, OnDestroy {
    */
   handleGridKeyDown(event: KeyboardEvent): void {
     if (!this.onNoteAdd) return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     // Only the grid surface itself drives the cell cursor — a keydown
     // bubbling from a focused note child belongs to that note.
     if (event.target !== event.currentTarget) return

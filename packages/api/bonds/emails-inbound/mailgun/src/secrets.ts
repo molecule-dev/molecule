@@ -33,6 +33,13 @@ export const mailgunInboundSecretDefinitions: SecretDefinition[] = [
     example: 'mg.example.com',
   },
   {
+    key: 'MAILGUN_WEBHOOK_SIGNING_KEY',
+    description:
+      'Mailgun HTTP webhook signing key — Mailgun dashboard → Settings → API Security → HTTP webhook signing key (optional; falls back to MAILGUN_API_KEY when unset).',
+    helpUrl: 'https://app.mailgun.com/settings/api_security',
+    required: false,
+  },
+  {
     key: 'MAILGUN_INBOUND_REPLAY_WINDOW_SECONDS',
     description:
       'Mailgun inbound replay window — Max age (seconds) of accepted inbound webhook signatures — replay protection; the default is fine.',

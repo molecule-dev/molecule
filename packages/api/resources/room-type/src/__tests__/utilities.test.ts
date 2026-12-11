@@ -181,4 +181,16 @@ describe('validateCreateInput', () => {
   it('allows zero totalUnits (placeholder before inventory is loaded)', () => {
     expect(validateCreateInput({ ...baseInput, totalUnits: 0 })).toBeNull()
   })
+
+  it('rejects fractional capacity, baseRateCents, and totalUnits', () => {
+    expect(validateCreateInput({ ...baseInput, capacity: 2.5 })).toBe(
+      'roomType.error.invalidCapacity',
+    )
+    expect(validateCreateInput({ ...baseInput, baseRateCents: 19.99 })).toBe(
+      'roomType.error.invalidRate',
+    )
+    expect(validateCreateInput({ ...baseInput, totalUnits: 1.5 })).toBe(
+      'roomType.error.invalidTotalUnits',
+    )
+  })
 })

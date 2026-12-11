@@ -17,6 +17,11 @@ registerSecrets([
   { key: 'APP_ORIGIN', description: 'Application origin URL', required: false },
   { key: 'SITE_ORIGIN', description: 'Marketing site origin URL', required: false },
   { key: 'APP_URL_SCHEME', description: 'Custom URL scheme for mobile apps', required: false },
+  {
+    key: 'CAPACITOR_ANDROID',
+    description: 'Set to "true" to allow Capacitor Android WebView origin (https://localhost)',
+    required: false,
+  },
 ])
 
 /**

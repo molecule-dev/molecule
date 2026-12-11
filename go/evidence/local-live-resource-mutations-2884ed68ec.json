@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2884ed68ec7e95e3adfdc4d696f56da2f611475c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T08:36:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/resource/query_typescript_test.go",
+      "case": "TestPublishedResourceMutationsSharePostgreSQL",
+      "status": "passed"
+    }
+  ]
+}

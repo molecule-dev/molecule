@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b8bd57a5caabcb5b3d9b0f3511d6dc44d4c60c8c",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/resources/firmware/request_test.go",
+      "case": "TestPublishedFirmwareValidationWire",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "de467cc5a10b3f0435c7c7719548a444bbf6c77c37623475cecd1b09b52f5b53"
+}

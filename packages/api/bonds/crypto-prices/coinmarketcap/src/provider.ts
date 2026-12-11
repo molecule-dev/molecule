@@ -439,7 +439,9 @@ const buildQuotesHistoricalUrl = (
   vsCurrency: VsCurrency,
 ): string => {
   const now = Date.now()
-  const start = new Date(now - days * 24 * 60 * 60 * 1000).toISOString()
+  const safeDays = typeof days === 'number' && Number.isFinite(days) && days > 0 ? days : 1
+  const startMs = Math.max(-8.64e15, now - safeDays * 24 * 60 * 60 * 1000)
+  const start = new Date(startMs).toISOString()
   const end = new Date(now).toISOString()
   const params = new URLSearchParams({
     [cmcLookupParam(id)]: id,

@@ -34,7 +34,7 @@ import { authenticateWebhook, parseWebhookEvent } from './webhook.js'
  * @returns An ISO 8601 date string, or `undefined` if the input is missing or not a valid number.
  */
 const toISOExpires = (ms: number | undefined): string | undefined => {
-  if (ms === undefined || isNaN(ms)) return undefined
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || Math.abs(ms) > 8.64e15) return undefined
   return new Date(ms).toISOString()
 }
 

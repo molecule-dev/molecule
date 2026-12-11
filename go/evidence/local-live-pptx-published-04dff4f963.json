@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "04dff4f9635ee542196cd36a8d933e11f0e7a834",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T06:53:59Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/exportpptx/published_typescript_test.go",
+      "case": "TestPublishedPowerPointHandlerContract",
+      "status": "passed"
+    }
+  ],
+  "scope": "The published TypeScript PowerPoint handler and native Go returned equal status codes, validation messages, and filename and content-type metadata. Both editable documents contained linked slide, notes, and chart parts."
+}

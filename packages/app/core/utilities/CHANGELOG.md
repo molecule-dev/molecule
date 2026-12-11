@@ -1,5 +1,12 @@
 # @molecule/app-utilities
 
+## 1.1.2
+
+### Patch Changes
+
+- Harden file size, number, string, query-string, and internal-URL utilities against invalid and edge-case inputs
+- Guard invalid dates in `timeAgo` so it returns an empty string instead of `NaN` output, and support an options object with custom `now` and `invalidFallback`.
+
 ## 1.1.1
 
 ### Patch Changes

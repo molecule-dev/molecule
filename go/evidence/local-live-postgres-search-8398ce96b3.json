@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8398ce96b3a5bbe734a5737a1164dce5fcd7a6f3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T17:46:33Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/search/postgres/postgres_test.go",
+      "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/postgres/published_typescript_test.go",
+      "case": "TestPublishedTypeScriptPostgreSQLSearchBidirectionalLive",
+      "status": "passed"
+    }
+  ],
+  "service": "PostgreSQL 16",
+  "typescriptReference": "@molecule/api-search-postgres@1.0.5",
+  "goTestJSONSHA256": "38387d86d64a258d29ea8f38b537ada7c1e82bc7207cb2a5ae117a3c2ff41ec1"
+}

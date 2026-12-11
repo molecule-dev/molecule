@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "45a4bdc6447720a93248dcc33dc570a7c20b9959",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T22:59:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestSQLiteDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/migrations_test.go",
+      "case": "TestSQLitePostgreSQLDDLTranslationLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/sqlite/values_test.go",
+      "case": "TestSQLiteValueRoundTrip",
+      "status": "passed"
+    }
+  ]
+}

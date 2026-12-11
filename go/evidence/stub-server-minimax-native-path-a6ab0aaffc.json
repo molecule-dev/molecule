@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "a6ab0aaffcee0cf52704284904e1c1ba51b6ecb2",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T10:09:53Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/china/published",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/escaped-prefix/published",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/international/published",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/rehost/published",
+      "status": "passed"
+    }
+  ]
+}

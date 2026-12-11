@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "fe85d1d113de9ee4b55e8dbf1a98a639fceb492e",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T14:06:10Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/conformance/native_test.go",
+      "case": "TestNativeVendorsLive/anthropic",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/conformance/native_test.go",
+      "case": "TestNativeVendorsLive/google",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/alibaba",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/deepseek",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/minimax",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/moonshot",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/openai",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/xai",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/zhipu",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/analytics/conformance/analytics_test.go",
+      "case": "TestAnalyticsVendorsLive/axiom",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/analytics/conformance/analytics_test.go",
+      "case": "TestAnalyticsVendorsLive/mixpanel",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/analytics/conformance/analytics_test.go",
+      "case": "TestAnalyticsVendorsLive/posthog",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/channel/conformance/channel_test.go",
+      "case": "TestChannelCredentialsLive/discord",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/channel/conformance/channel_test.go",
+      "case": "TestChannelCredentialsLive/slack",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/channel/conformance/channel_test.go",
+      "case": "TestChannelCredentialsLive/telegram",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+      "case": "TestCryptoVendorsLive/coingecko",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+      "case": "TestCryptoVendorsLive/coinmarketcap",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+      "case": "TestEmbeddingsVendorsLive/gemini",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+      "case": "TestEmbeddingsVendorsLive/openai",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/equityprices/conformance/providers_test.go",
+      "case": "TestEquityVendorsLive/alpha-vantage",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/equityprices/conformance/providers_test.go",
+      "case": "TestEquityVendorsLive/polygon",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+      "case": "TestGeolocationVendorsLive/mapbox",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/notifications/conformance/notifications_test.go",
+      "case": "TestNotificationsVendorsLive/slack",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/stripe/stripe_test.go",
+      "case": "TestStripeSandboxLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/stripe/stripe_test.go",
+      "case": "TestStripeSavedCardSandbox",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/sqs/sqs_test.go",
+      "case": "TestSQSLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/sms/twilio/twilio_test.go",
+      "case": "TestTwilioSMSCredentialsLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/amazon/amazon_test.go",
+      "case": "TestAmazonTranslationLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/conformance/translation_test.go",
+      "case": "TestDeepLUsageLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/conformance/translation_test.go",
+      "case": "TestTranslationVendorsLive/google",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+      "case": "TestOpenMeteoLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/websearch/brave/brave_test.go",
+      "case": "TestBraveSearchLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/breachcheck/check_test.go",
+      "case": "TestPublicPasswordRangeLive",
+      "status": "passed"
+    }
+  ]
+}

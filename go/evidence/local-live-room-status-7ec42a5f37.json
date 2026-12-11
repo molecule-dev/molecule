@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7ec42a5f3792401a9474dd1876bb17a09b38a36b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T19:06:28Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/room_types_test.go",
+      "case": "TestPostgreSQLRoomTypeHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/status_page_test.go",
+      "case": "TestPostgreSQLStatusPageHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/room_types_test.go",
+      "case": "TestSQLiteRoomTypeHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/status_page_test.go",
+      "case": "TestSQLiteStatusPageHTTP",
+      "status": "passed"
+    }
+  ]
+}

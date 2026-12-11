@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ui-solid",
-  "version": "1.12.6",
+  "version": "1.12.7",
   "description": "Solid UI components for molecule.dev",
   "type": "module",
   "sideEffects": false,
@@ -51,9 +51,9 @@
     "solid-js": "^1.8.0"
   },
   "devDependencies": {
-    "@molecule/app-filesystem": "1.1.1",
+    "@molecule/app-filesystem": "1.1.2",
     "@molecule/app-framework-conformance": "0.0.0",
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-solid": "4.0.3",
     "@testing-library/dom": "10.4.2",

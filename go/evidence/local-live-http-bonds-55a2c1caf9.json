@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "55a2c1caf918dc03c3e080ba4248c27e4d128174",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T21:16:00Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/http/nethttp/client_test.go",
+      "case": "TestHTTPCompatibilityProvidersOnMailpit/axios",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/http/nethttp/client_test.go",
+      "case": "TestHTTPCompatibilityProvidersOnMailpit/fetch",
+      "status": "passed"
+    }
+  ]
+}

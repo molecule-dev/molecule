@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "922ad4ad44d543e745acf176996865643462ec6a",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T00:24:08Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/fxrates/ecb/ecb_test.go",
+      "case": "TestECBLiveRates",
+      "status": "passed"
+    }
+  ]
+}

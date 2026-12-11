@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5b0845f20f242e0f38f57c8834164f9e5a0c1822",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T10:38:19Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/pdf/puppeteer/published_typescript_test.go",
+      "case": "TestChromiumPDFMatchesPublishedProvider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/screenshots/puppeteer/published_typescript_test.go",
+      "case": "TestChromiumScreenshotsMatchPublishedProvider",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/browsercapture/reuse_test.go",
+      "case": "TestChromiumReusesProcessWithoutSharingCaptureState",
+      "status": "passed"
+    }
+  ]
+}

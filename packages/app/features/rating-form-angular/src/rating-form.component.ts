@@ -262,6 +262,7 @@ export class RatingForm implements OnInit {
    * @param event - The key event on a star button.
    */
   onStarKey(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const current = this.tabStop()
     let next: number
     switch (event.key) {

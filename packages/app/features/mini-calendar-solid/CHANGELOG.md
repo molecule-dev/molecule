@@ -1,5 +1,11 @@
 # @molecule/app-mini-calendar-solid
 
+## 1.1.3
+
+### Patch Changes
+
+- Guard non-finite numbers and invalid dates across countdown, currency, amount-input, mini-calendar, and settings-actions-bar components
+
 ## 1.1.2
 
 ### Patch Changes

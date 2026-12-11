@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d678e5bd7daa72b89ca75c474418f8859e25c5bf",
+  "mode": "vendor-live",
+  "configuredCredentialCount": 1,
+  "configuredCredentialBindings": 2,
+  "recordedAt": "2026-12-11T04:12:41Z",
+  "exitCode": 1,
+  "baselineAccountProbeRevision": "7f75aeb871d3e6762f7950dd50fa42b4821cbdde",
+  "baselineAccountProbeStatus": 403,
+  "checks": [
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESCredentialLive",
+      "status": "blocked",
+      "blockedOperation": "GetAccount",
+      "httpStatus": 403,
+      "errorCode": "ACCESS_DENIED"
+    },
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESMailboxSimulatorLive",
+      "status": "blocked",
+      "blockedOperation": "ListEmailIdentities",
+      "httpStatus": 403,
+      "errorCode": "ACCESS_DENIED"
+    }
+  ],
+  "testLogSHA256": "366100bd7563c719d9d239350439feeb29b4d546b4c533dc25109660e9ad699c"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7d7b766469144a61605d29233e047dacc7b330c7",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T13:57:29Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaulthttp/published_test.go",
+      "case": "TestPublishedExpressServerLifecycleAndResponses",
+      "status": "passed"
+    }
+  ]
+}

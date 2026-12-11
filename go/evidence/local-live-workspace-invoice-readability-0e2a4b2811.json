@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0e2a4b281131e3274fe6499522fe9c98f83fd34c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T23:50:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/invoices_test.go",
+      "case": "TestPostgreSQLInvoiceHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/workspaces_test.go",
+      "case": "TestPostgreSQLWorkspaceHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/invoice_typescript_test.go",
+      "case": "TestPublishedInvoiceWritersSharePostgreSQLLocks",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/workspace_typescript_test.go",
+      "case": "TestPublishedWorkspaceWritersSharePostgreSQLSlugLock",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/invoices_test.go",
+      "case": "TestSQLiteInvoiceHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/workspaces_test.go",
+      "case": "TestSQLiteWorkspaceHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/webcontent/readability/readability_test.go",
+      "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/resources/invoice/request_test.go",
+      "case": "TestInvoicePagePreservesWireLimitAndBoundsRead",
+      "status": "passed"
+    }
+  ]
+}

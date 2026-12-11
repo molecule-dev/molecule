@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "edd61dccb59d42515034aa507081c37157358197",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T21:27:19Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/activity_capture_test.go",
+      "case": "TestActivityCaptureRoutesPasswordResetEmail",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_profiles_test.go",
+      "case": "TestPostgreSQLUserProfilesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/password_reset_typescript_test.go",
+      "case": "TestPublishedPasswordResetWithoutEmailTransport",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_profiles_test.go",
+      "case": "TestSQLiteUserProfilesHTTP",
+      "status": "passed"
+    }
+  ]
+}

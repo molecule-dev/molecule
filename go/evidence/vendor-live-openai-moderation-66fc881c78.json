@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "66fc881c78a4c291bfed6f0f72f2b770b875d528",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T15:59:31Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/moderation/openai/openai_test.go",
+      "case": "TestOpenAIModerationCredentialLive",
+      "status": "passed"
+    }
+  ]
+}

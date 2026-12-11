@@ -26,6 +26,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({
   limits: {} as Record<string, unknown>,
   rawResponse: undefined as unknown,
+  checkoutResponse: null as { checkoutUrl?: string; updated?: boolean } | null,
 }))
 
 // A ClassMap mock echoing each accessed member back as its token. The
@@ -93,7 +94,11 @@ vi.mock('../hooks.js', () => ({
     loading: () => false,
     error: () => null,
   }),
-  useStartCheckout: () => ({ start: async () => null, loading: () => false, error: () => null }),
+  useStartCheckout: () => ({
+    start: async () => state.checkoutResponse,
+    loading: () => false,
+    error: () => null,
+  }),
 }))
 
 const { PricingPage } = await import('../pricing-page.component.js')
@@ -151,6 +156,7 @@ async function mountPage(): Promise<Mounted> {
 
 afterEach(async () => {
   state.rawResponse = undefined
+  state.checkoutResponse = null
   for (const m of mounted.splice(0)) await m.destroy()
   document.body.innerHTML = ''
   vi.restoreAllMocks()
@@ -182,5 +188,38 @@ describe('PricingPage default limits text', () => {
     state.rawResponse = '<!doctype html><html></html>'
     const m = await mountPage()
     expect(m.host.textContent).toContain('«billing.pricing.error»')
+  })
+
+  it('ignores unsafe checkout redirect URLs', async () => {
+    const assign = vi.fn()
+    const reload = vi.fn()
+    const originalLocation = window.location
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, assign, reload },
+    })
+    try {
+      const m = await mountPage()
+      const btn = m.host.querySelector(
+        '[data-mol-id="pricing-tier-pro"] button',
+      ) as HTMLButtonElement | null
+      expect(btn).toBeTruthy()
+      for (const badUrl of ['javascript:alert(1)', '//evil.example/pay', '/\\evil.example/pay']) {
+        state.checkoutResponse = { checkoutUrl: badUrl }
+        btn?.click()
+        await Promise.resolve()
+      }
+      expect(assign).not.toHaveBeenCalled()
+
+      state.checkoutResponse = { checkoutUrl: 'https://checkout.stripe.com/pay/cs_123' }
+      btn?.click()
+      await Promise.resolve()
+      expect(assign).toHaveBeenCalledWith('https://checkout.stripe.com/pay/cs_123')
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      })
+    }
   })
 })

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d6003d4cd91c14eae9299b88624328747c8cafec",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T12:46:09Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/ai_bonds_test.go",
+      "case": "TestAppAIProviderBonds",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+      "case": "TestPGVectorLive",
+      "status": "passed"
+    }
+  ]
+}

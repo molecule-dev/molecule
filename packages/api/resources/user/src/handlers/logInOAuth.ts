@@ -70,9 +70,15 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
   })
 
   return async (req: LogInOAuthRequest, res: MoleculeResponse) => {
-    const { body } = req
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
 
-    if (!body.server || !body.code) {
+    if (
+      typeof body.server !== 'string' ||
+      !body.server ||
+      typeof body.code !== 'string' ||
+      !body.code
+    ) {
       return {
         statusCode: 400,
         body: { error: t('user.error.badRequest'), errorKey: 'user.error.badRequest' },
@@ -120,6 +126,7 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
         }
       }
       if (
+        typeof body.state !== 'string' ||
         !body.state ||
         typeof cookieState !== 'string' ||
         !cookieState ||

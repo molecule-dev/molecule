@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8cbf30b4344c8327b66bde7e05e72e83684d1dd8",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T06:53:42Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/app_test.go",
+      "case": "TestPGliteHTTPContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/lifecycle_test.go",
+      "case": "TestDatabaseBondLifecycle/PGlite",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/conformance_test.go",
+      "case": "TestPGliteConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestPGliteDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/migrations_test.go",
+      "case": "TestPGliteLiveMigrationLedger",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/embedded_test.go",
+      "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+      "status": "passed"
+    }
+  ],
+  "scope": "The managed Go pool ran the real PGlite WASM engine on private Unix sockets. It passed durable restart, directory locking, memory isolation, database CRUD and transaction conformance, migration history, ordered lifecycle shutdown, and the shared HTTP auth, session and device contract."
+}

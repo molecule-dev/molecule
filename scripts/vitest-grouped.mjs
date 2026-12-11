@@ -132,16 +132,47 @@ export function absoluteFilter(root, path) {
   return fs.existsSync(full) && fs.statSync(full).isDirectory() ? `${full}/` : full
 }
 
+/** Config filenames a package uses when it participates in Vitest. */
+const VITEST_CONFIG_NAMES = [
+  'vitest.config.ts',
+  'vitest.config.mts',
+  'vitest.config.cts',
+  'vitest.config.js',
+  'vitest.config.mjs',
+  'vitest.config.cjs',
+]
+
+/**
+ * Whether `rel` is a workspace package directory that declares no Vitest config of its own
+ * (e.g. a runtime-only Hono or WebCrypto bond verified by an integration harness). Such a
+ * directory stays in `affected-projects.mjs` so ESLint checks it, and selects zero Vitest
+ * projects instead of forcing the ungrouped single-process fallback. A package that DOES have a
+ * Vitest config missing from the root `test.projects` globs returns false so it is never
+ * silently skipped.
+ *
+ * @param root - Repository root.
+ * @param rel - Repo-relative POSIX path.
+ * @returns True when `rel` is a package directory with no Vitest config.
+ */
+export function isVitestlessPackage(root, rel) {
+  if (!rel) return false
+  const dir = join(root, rel)
+  if (!fs.existsSync(join(dir, 'package.json'))) return false
+  return !VITEST_CONFIG_NAMES.some((name) => fs.existsSync(join(dir, name)))
+}
+
 /**
  * Which projects each path argument names: the project itself, the projects under a
  * directory, or the one project that contains a path.
  *
  * @param dirs - Project directories.
  * @param args - Path arguments, repo-relative.
+ * @param [options] - Optional selection behavior.
+ * @param [options.ignore] - Predicate for a path that legitimately selects zero projects.
  * @returns Selected directories with the arguments that selected each, or null when an
  *   argument names no project (the caller then runs Vitest unchanged).
  */
-export function selectProjects(dirs, args) {
+export function selectProjects(dirs, args, { ignore = () => false } = {}) {
   if (!args.length) return new Map(dirs.map((dir) => [dir, []]))
   const selected = new Map()
   for (const arg of args) {
@@ -150,7 +181,10 @@ export function selectProjects(dirs, args) {
       (dir) =>
         path === '' || dir === path || dir.startsWith(`${path}/`) || path.startsWith(`${dir}/`),
     )
-    if (!hits.length) return null
+    if (!hits.length) {
+      if (ignore(path)) continue
+      return null
+    }
     for (const dir of hits) selected.set(dir, [...(selected.get(dir) ?? []), arg])
   }
   return new Map([...selected].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
@@ -422,7 +456,16 @@ export async function runGrouped(args, options = {}) {
   const patterns = options.patterns ?? (await rootProjectPatterns(root))
   const configs = projectConfigs(patterns, root, globSync)
   const paths = positionals.map((arg) => repoPath(arg, root))
-  const selected = paths.includes(null) ? null : selectProjects([...configs.keys()], paths)
+  const skippedPackages = []
+  const selected = paths.includes(null)
+    ? null
+    : selectProjects([...configs.keys()], paths, {
+        ignore: (rel) => {
+          if (!isVitestlessPackage(root, rel)) return false
+          skippedPackages.push(rel)
+          return true
+        },
+      })
   const unchanged = async (why) => {
     if (shard)
       throw new Error('test sharding requires project path filters, not flags or unknown paths')
@@ -441,6 +484,10 @@ export async function runGrouped(args, options = {}) {
   if (oneProcess.length)
     return unchanged(`${oneProcess.map((name) => `--${name}`).join(', ')} needs one Vitest process`)
   if (!selected) return unchanged('a filter names no project path')
+  if (skippedPackages.length)
+    log(
+      `[vitest-grouped] skipped ${skippedPackages.length} package dir(s) with no Vitest config: ${skippedPackages.join(', ')}`,
+    )
   if (!Array.isArray(priority) || priority.some((dir) => typeof dir !== 'string'))
     throw new Error('test priority must be a JSON array of project directories')
   const preferred = new Set(priority)

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1c79599d618e6ce9ffe182f8b557619718debcbd",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T22:39:26Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/gitworkspace/workspace_test.go",
+      "case": "TestLivePolyrepoReconstruction",
+      "status": "passed"
+    }
+  ]
+}

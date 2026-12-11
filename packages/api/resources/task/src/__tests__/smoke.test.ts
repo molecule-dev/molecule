@@ -42,4 +42,14 @@ describe('@molecule/api-resource-task smoke', () => {
     expect(typeof mod.updateTaskForOwner).toBe('function')
     expect(typeof mod.deleteTaskForOwner).toBe('function')
   })
+
+  it('parses ?completed=false as false and rejects invalid due_date values', async () => {
+    const { taskCreateSchema, taskListQuerySchema } = await import('../validation.js')
+    expect(taskListQuerySchema.parse({ completed: 'false' }).completed).toBe(false)
+    expect(taskListQuerySchema.parse({ completed: 'true' }).completed).toBe(true)
+    expect(taskListQuerySchema.parse({ completed: false }).completed).toBe(false)
+    expect(taskCreateSchema.safeParse({ title: 'T', due_date: '2026-02-31' }).success).toBe(false)
+    expect(taskCreateSchema.safeParse({ title: 'T', due_date: 'not-a-date' }).success).toBe(false)
+    expect(taskCreateSchema.safeParse({ title: 'T', due_date: '2026-05-15' }).success).toBe(true)
+  })
 })

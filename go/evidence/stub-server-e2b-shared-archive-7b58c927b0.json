@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7b58c927b03936f11ce3d2f221047f3c6d142bbc",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T05:56:15Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/e2b/archive_import_test.go",
+      "case": "TestE2BArchiveImportSanitizesMetadataAndPaths",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/e2b/archive_test.go",
+      "case": "TestE2BArchiveStreamsBoundedBytesAndCleansScratch",
+      "status": "passed"
+    }
+  ]
+}

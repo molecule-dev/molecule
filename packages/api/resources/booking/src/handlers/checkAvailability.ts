@@ -3,6 +3,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { isValidDateString, MAX_BOOKING_DURATION_MINUTES } from '../dateValidation.js'
 import type { BookingRow } from '../types.js'
 import { generateTimeSlots } from '../utilities.js'
 
@@ -27,9 +28,13 @@ export async function checkAvailability(
 
   const { resourceType, resourceId } = req.params
   const date = req.query.date as string | undefined
-  const duration = parseInt(req.query.duration as string, 10) || 60
+  const parsedDuration = parseInt(req.query.duration as string, 10)
+  const duration =
+    Number.isFinite(parsedDuration) && parsedDuration > 0
+      ? Math.min(parsedDuration, MAX_BOOKING_DURATION_MINUTES)
+      : 60
 
-  if (!date) {
+  if (!isValidDateString(date)) {
     res.status(400).json({
       error: t('booking.error.dateRequired', undefined, {
         defaultValue: 'Query parameter "date" is required',

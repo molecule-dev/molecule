@@ -31,6 +31,39 @@ export interface TaggedError {
 }
 
 /**
+ * Express `body-parser` client-error `type` strings mapped to safe HTTP client
+ * statuses even when a route mounts `express.json()` directly without the
+ * Molecule body-parser bond.
+ */
+const BODY_PARSER_CLIENT_ERRORS: Record<string, TaggedError> = {
+  'entity.parse.failed': {
+    statusCode: 400,
+    errorKey: 'middleware.error.badRequest',
+    message: 'Bad request.',
+  },
+  'request.aborted': {
+    statusCode: 400,
+    errorKey: 'middleware.error.badRequest',
+    message: 'Bad request.',
+  },
+  'entity.too.large': {
+    statusCode: 413,
+    errorKey: 'middleware.error.payloadTooLarge',
+    message: 'The request is too large.',
+  },
+  'encoding.unsupported': {
+    statusCode: 415,
+    errorKey: 'middleware.error.badRequest',
+    message: 'Unsupported content encoding.',
+  },
+  'charset.unsupported': {
+    statusCode: 415,
+    errorKey: 'middleware.error.badRequest',
+    message: 'Unsupported charset.',
+  },
+}
+
+/**
  * Classify a thrown value for the API error middleware. Returns a {@link TaggedError}
  * ONLY for values deliberately tagged by molecule with BOTH a numeric `statusCode`
  * AND a string `errorKey` — e.g. a provider's config-missing throw (`statusCode: 503`,
@@ -58,6 +91,12 @@ export function classifyTaggedError(error: unknown): TaggedError | null {
       statusCode: e.statusCode,
       errorKey: e.errorKey,
       message: typeof e.message === 'string' ? e.message : 'Error',
+    }
+  }
+  if (typeof error === 'object' && error !== null) {
+    const type = (error as { type?: unknown }).type
+    if (typeof type === 'string' && Object.hasOwn(BODY_PARSER_CLIENT_ERRORS, type)) {
+      return BODY_PARSER_CLIENT_ERRORS[type]
     }
   }
   return null

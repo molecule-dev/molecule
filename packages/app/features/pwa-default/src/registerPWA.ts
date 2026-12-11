@@ -7,6 +7,7 @@ import { getUpdateSummary, type UpdateSummary } from '@molecule/app-version'
 
 const CHECK_INTERVAL = 5 * 60 * 1000 // 5 minutes
 const registeredPages = new WeakSet<Window>()
+const summaryResizeListeners = new WeakMap<Window, () => void>()
 
 /**
  * Registers the service worker with full PWA lifecycle management:
@@ -48,6 +49,8 @@ export function registerPWA(): void {
     window.location.reload()
   })
 
+  let updateTimer: ReturnType<typeof setInterval> | undefined
+
   const updateSW = registerSW({
     immediate: true,
     onNeedRefresh() {
@@ -66,7 +69,12 @@ export function registerPWA(): void {
     onRegisteredSW(_swUrl, registration) {
       // Check for updates every 5 minutes
       if (registration) {
-        setInterval(() => registration.update(), CHECK_INTERVAL)
+        if (updateTimer !== undefined) clearInterval(updateTimer)
+        updateTimer = setInterval(() => {
+          void Promise.resolve(registration.update()).catch((_error) => {
+            // Transient offline/network update-check failures are expected and retried next tick.
+          })
+        }, CHECK_INTERVAL)
       }
     },
     onRegisterError(error) {
@@ -130,9 +138,9 @@ function showUpdateBanner(onUpdate: () => void): void {
       min-height: 55px;
       padding: 8px 16px;
       padding-bottom: max(8px, env(safe-area-inset-bottom));
-      background: var(--color-surface, #1c1c1c);
-      border-top: 1px solid var(--color-border, #292929);
-      color: var(--color-foreground, #e0e0e0);
+      background: var(--color-surface, var(--mol-color-surface, #1c1c1c));
+      border-top: 1px solid var(--color-border, var(--mol-color-border, #292929));
+      color: var(--color-foreground, var(--mol-color-text, #e0e0e0));
       font-family: var(--font-sans, inherit);
       font-size: 18px;
       box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.3);
@@ -173,8 +181,8 @@ function showUpdateBanner(onUpdate: () => void): void {
       border: none;
       border-radius: 6px;
       cursor: pointer;
-      background: var(--color-success, #309000);
-      color: #fff;
+      background: var(--color-success, var(--mol-color-success, #309000));
+      color: var(--color-foreground-inverse, var(--mol-color-text-inverse, #fff));
       font-size: 16px;
       font-weight: 600;
       line-height: 24px;
@@ -278,5 +286,8 @@ function showUpdateSummary(lines: UpdateSummary): void {
     if (summary.scrollWidth > summary.clientWidth) summary.textContent = lines.compact
   }
   fit()
+  const prev = summaryResizeListeners.get(window)
+  if (prev) window.removeEventListener('resize', prev)
+  summaryResizeListeners.set(window, fit)
   window.addEventListener('resize', fit)
 }

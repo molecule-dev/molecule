@@ -1,5 +1,12 @@
 # @molecule/app-ui-react-native
 
+## 2.5.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.1.1
+
 ## 2.5.0
 
 ### Minor Changes

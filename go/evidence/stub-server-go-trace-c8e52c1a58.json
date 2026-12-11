@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c8e52c1a581c92d3b07f6cf9b1ec29e19c0aca45",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T06:51:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/core/aitools/playwright_trace_test.go",
+      "case": "TestPlaywrightTraceBoundsAndRedactsNetworkEvidence",
+      "status": "passed"
+    },
+    {
+      "path": "go/core/aitools/playwright_trace_test.go",
+      "case": "TestReadRealChromiumTraceRequests",
+      "status": "passed"
+    }
+  ]
+}

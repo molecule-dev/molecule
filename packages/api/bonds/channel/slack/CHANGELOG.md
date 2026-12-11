@@ -1,5 +1,11 @@
 # @molecule/api-channel-slack
 
+## 1.0.5
+
+### Patch Changes
+
+- Instantiate the default `provider` export lazily via a `Proxy` so env vars loaded after module import are picked up consistently.
+
 ## 1.0.4
 
 ### Patch Changes

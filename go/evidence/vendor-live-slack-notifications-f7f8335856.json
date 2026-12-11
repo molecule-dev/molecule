@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "mode": "vendor-live",
+  "revision": "f7f8335856dcba3526bdca44c62033f90e388e99",
+  "recordedAt": "2026-12-09T08:22:51Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/notifications/conformance/notifications_test.go",
+      "case": "TestNotificationsVendorsLive/slack",
+      "status": "passed"
+    }
+  ],
+  "configuredCredentialCount": 1,
+  "scope": "Sandbox notification through the configured secret binding"
+}

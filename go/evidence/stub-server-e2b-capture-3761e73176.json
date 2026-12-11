@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3761e73176b3d0ebf5362ac8f8501ce5bb0b87d2",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T05:02:48Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/e2b/templates_test.go",
+      "case": "TestE2BCaptureWaitsOnlyForAffectedSandbox",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/e2b/network_test.go",
+      "case": "TestE2BNetworkScopeAndEgressObservations",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+      "case": "TestE2BScopedControlPlaneAndProcessProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/e2b/templates_test.go",
+      "case": "TestE2BScopedSnapshotProtocol",
+      "status": "passed"
+    }
+  ]
+}

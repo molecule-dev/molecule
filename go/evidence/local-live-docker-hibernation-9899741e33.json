@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9899741e33ab38d40f460f2b5b7d2582b634dad4",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/docker/volumes_test.go",
+      "case": "TestLiveDockerVolumes/HibernatePersistentWorkspace",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "0a473cc395816ea14e06d22f9a7196af667149f89412e04dbf9b00cc55844ddc"
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4ecdc622e162e56a938849099c5bffbbe1d5d87a",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T10:12:04Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/weather/openweather/openweather_test.go",
+      "case": "TestOpenWeatherCurrentProductCredentialLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/weather/openweather/openweather_test.go",
+      "case": "TestOpenWeatherLive",
+      "status": "failed"
+    }
+  ]
+}

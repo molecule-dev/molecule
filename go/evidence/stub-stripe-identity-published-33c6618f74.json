@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "33c6618f7413e5a9d30b16273ed43222e81eccec",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T20:27:44Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/kyc/stripeidentity/published_test.go",
+      "case": "TestPublishedStripeIdentityProjection",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+      "case": "TestStripeIdentityProtocol",
+      "status": "passed"
+    }
+  ]
+}

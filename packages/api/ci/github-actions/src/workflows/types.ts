@@ -82,6 +82,46 @@ export interface WorkflowJob {
 }
 
 /**
+ * Options for {@link workflows.mobileRelease}.
+ */
+export interface MobileReleaseOptions {
+  /**
+   * Relative path to the web/Capacitor frontend workspace (default: `'app'` for
+   * Molecule monorepos; pass `'.'` for single-package projects).
+   */
+  appDir?: string
+  /**
+   * Platforms to include jobs for (default: `['android', 'ios']`).
+   */
+  platforms?: Array<'android' | 'ios'>
+  /**
+   * Node.js version to install on both runners (default: `'22'`).
+   */
+  nodeVersion?: string
+  /**
+   * Java JDK major version for Android Gradle builds (default: `'21'`).
+   */
+  javaVersion?: string
+  /**
+   * Ruby version for Fastlane steps (default: `'3.3'`).
+   */
+  rubyVersion?: string
+  /**
+   * GitHub Actions macOS runner for iOS builds (default: `'macos-15'`).
+   */
+  macosRunner?: string
+  /**
+   * Default Google Play release track (`'internal'`, `'alpha'`, `'beta'`, `'production'`).
+   * Defaults to `'internal'` so automated builds stage safely before production rollout.
+   */
+  androidTrack?: 'internal' | 'alpha' | 'beta' | 'production'
+  /**
+   * Tag pattern that triggers automated store builds (default: `'mobile-v*'`).
+   */
+  tagPattern?: string
+}
+
+/**
  * Complete workflow configuration that maps to a `.github/workflows/*.yml` file.
  * Contains the workflow name, trigger rules, optional global environment variables,
  * concurrency settings, and one or more jobs.

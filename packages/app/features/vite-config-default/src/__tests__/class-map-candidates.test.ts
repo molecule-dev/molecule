@@ -196,7 +196,7 @@ describe("the classes of an app's class-map calls in a real build", () => {
     expect(classesOf(seen).filter((className) => !classRules(css).includes(className))).toEqual([])
     // A class no call names is not written.
     expect(classRules(css)).not.toContain(classMap.opacity(45))
-  })
+  }, 20_000)
 
   it('come from a value the call does not write out, for every value the member takes', async () => {
     const card = `${SETUP}export const card = cm.cn(cm.cornerRadius(size), cm.when({ on: state }).textColor('primary'))\n`

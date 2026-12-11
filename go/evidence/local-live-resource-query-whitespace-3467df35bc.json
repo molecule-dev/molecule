@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3467df35bc27a99a425a329a9d059056461280a4",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T14:05:47Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/resource/query_typescript_test.go",
+      "case": "TestPublishedBaseResourceSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/resource/query_typescript_test.go",
+      "case": "TestPublishedResourceMutationsSharePostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/resource/query_typescript_test.go",
+      "case": "TestPublishedResourceQuerySharesPostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/resource/handler_test.go",
+      "case": "TestStructuredResourceRouteHelpers",
+      "status": "passed"
+    }
+  ]
+}

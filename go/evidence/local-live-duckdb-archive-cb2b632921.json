@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "cb2b63292101f88b3f0eb98f5919f2dea5c28e28",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T22:38:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/projectarchive/duckdb/duckdb_test.go",
+      "case": "TestDuckDBWalReplayLive/PublishedTypeScriptRoundTrip",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "e3db95ae31b07b24566c5b3a3d2f8804a58aac0dabd4dd5a979cc689bb8e980a"
+}

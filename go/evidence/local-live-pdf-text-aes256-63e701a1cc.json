@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "63e701a1ccc0b94e72c81690a1bc327d392f9f00",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T23:10:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/aes256-missing-password",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/aes256-owner",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/aes256-password",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/aes256-wrong-password",
+      "status": "passed"
+    }
+  ]
+}

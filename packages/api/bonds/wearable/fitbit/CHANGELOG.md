@@ -1,5 +1,11 @@
 # @molecule/api-wearable-fitbit
 
+## 1.0.6
+
+### Patch Changes
+
+- Guard non-string credentials and bcrypt password-length errors in user auth handlers without orphaning rows, and guard out-of-range timestamps before calling `toISOString()` across payment, e-signature, wearable, and crypto price bonds.
+
 ## 1.0.5
 
 ### Patch Changes

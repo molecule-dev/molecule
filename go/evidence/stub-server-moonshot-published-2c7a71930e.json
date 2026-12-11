@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2c7a71930e16abfda5fa5ff164c58e7ff710699f",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T21:50:02Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/moonshot_typescript_test.go",
+      "case": "TestMoonshotMatchesPublishedChatCompletions",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/moonshot_responses_test.go",
+      "case": "TestMoonshotNativeResponsesSearchAndReplay/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/moonshot_test.go",
+      "case": "TestMoonshotQuotaAndCallerCancellation",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b5ae6667b6da5d58054140b327db6551a316d51a",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T19:08:15Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/bookings_test.go",
+      "case": "TestPostgreSQLBookingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/bookings_test.go",
+      "case": "TestSQLiteBookingHTTP",
+      "status": "passed"
+    }
+  ]
+}

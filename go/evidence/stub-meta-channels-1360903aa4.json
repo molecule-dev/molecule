@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1360903aa4416576a56656c652e55e4156669132",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T17:00:21Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/channel/conformance/published_meta_test.go",
+      "case": "TestPublishedMetaChannels/messenger",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/channel/conformance/published_meta_test.go",
+      "case": "TestPublishedMetaChannels/whatsapp",
+      "status": "passed"
+    }
+  ]
+}

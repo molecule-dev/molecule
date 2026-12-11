@@ -33,9 +33,9 @@
     "directory": "packages/app/bonds/native/keyboard/react-native"
   },
   "devDependencies": {
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@molecule/app-keyboard": "1.0.4",
-    "@molecule/app-logger": "1.1.0",
+    "@molecule/app-logger": "1.1.1",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

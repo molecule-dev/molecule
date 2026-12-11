@@ -367,6 +367,18 @@ describe('<AudioEffectsRack>', () => {
     fireEvent.pointerDown(handles[1])
     fireEvent.pointerUp(root)
     expect(onReorder).not.toHaveBeenCalled()
+
+    // Modifier-held arrow keys on the drag handle are left to the browser.
+    for (const init of [
+      { key: 'ArrowLeft', altKey: true },
+      { key: 'ArrowRight', metaKey: true },
+      { key: 'ArrowUp', ctrlKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
+      handles[1].dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    expect(onReorder).not.toHaveBeenCalled()
   })
 
   it('exposes effect ids and kinds via data-* attributes', () => {

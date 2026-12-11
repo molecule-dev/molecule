@@ -260,7 +260,11 @@ export function renderPlatformEnv(env: Record<string, string>): string {
  * @param status - The status observed when the facade was built.
  * @returns The facade.
  */
-function buildSandbox(sprite: SpriteLike, status: Sandbox['status']): Sandbox {
+function buildSandbox(
+  sprite: SpriteLike,
+  status: Sandbox['status'],
+  onUnsupportedFileWatch?: () => void,
+): Sandbox {
   const url = sprite.url ?? ''
   const sandbox: Sandbox = {
     id: sprite.name,
@@ -359,9 +363,11 @@ function buildSandbox(sprite: SpriteLike, status: Sandbox['status']): Sandbox {
     getPreviewUrl: (_port?: number): string => url,
 
     // Not implemented: the SDK has a FilesystemWatcher, but nothing in the
-    // platform consumes provider-level file events yet. Returns a no-op
-    // unsubscribe rather than throwing so optional callers degrade quietly.
+    // platform consumes provider-level file events yet. Warn once per provider
+    // and return a no-op unsubscribe so callers notice the capability gap
+    // without crashing optional watchers.
     onFileChange: (_cb): (() => void) => {
+      onUnsupportedFileWatch?.()
       return () => {}
     },
 
@@ -397,6 +403,19 @@ export class SpritesSandboxProvider implements SandboxProvider {
   private readonly config: SpritesConfig
   private readonly client: SpritesClientLike
   private readonly prefix: string
+  /** Emit the `onFileChange` unsupported warning once per provider, not once per sandbox. */
+  private warnedNoFileWatch = false
+
+  /**
+   * Logs a one-time warning when a caller registers `onFileChange` on a sprite sandbox.
+   */
+  private warnNoFileWatch(): void {
+    if (this.warnedNoFileWatch) return
+    this.warnedNoFileWatch = true
+    logger.warn(
+      'onFileChange is not supported by the Fly Sprites sandbox provider — the callback will never fire; poll with readDir/readFile if you need change detection.',
+    )
+  }
 
   /**
    * Creates the provider.
@@ -490,7 +509,9 @@ export class SpritesSandboxProvider implements SandboxProvider {
     // command IS the dev server, so the bond deliberately registers nothing —
     // it does not know the app's directory or start command.
 
-    return buildSandbox(sprite, mapSpriteStatus(sprite.status ?? 'running'))
+    return buildSandbox(sprite, mapSpriteStatus(sprite.status ?? 'running'), () =>
+      this.warnNoFileWatch(),
+    )
   }
 
   /**
@@ -565,7 +586,7 @@ export class SpritesSandboxProvider implements SandboxProvider {
   async get(id: string): Promise<Sandbox | null> {
     try {
       const sprite = await this.client.getSprite(id)
-      return buildSandbox(sprite, mapSpriteStatus(sprite.status))
+      return buildSandbox(sprite, mapSpriteStatus(sprite.status), () => this.warnNoFileWatch())
     } catch (error) {
       if (isNotFound(error)) return null
       throw error
@@ -594,7 +615,11 @@ export class SpritesSandboxProvider implements SandboxProvider {
       })
       for (const info of page.sprites) {
         const sprite = this.client.sprite(info.name)
-        out.push(buildSandbox(sprite, mapSpriteStatus((info as { status?: string }).status)))
+        out.push(
+          buildSandbox(sprite, mapSpriteStatus((info as { status?: string }).status), () =>
+            this.warnNoFileWatch(),
+          ),
+        )
       }
       continuationToken = page.hasMore ? page.nextContinuationToken : undefined
     } while (continuationToken)

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2c491fd319b567521b49c1ce5b22c158529f092e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T00:28:35Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/mediastreaming/hls/hls_test.go",
+      "case": "TestFFmpegHLSLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6b79e51371dda32ce224fb43b66ecf64d7cef99d",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T10:03:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxFinishedToolCallsUseEmptyArgumentsForInvalidJSON/published",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxRetryAfterDeltaOrExponentialBackoff",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxUnknownModelsFailBeforeEitherTransport",
+      "status": "passed"
+    }
+  ]
+}

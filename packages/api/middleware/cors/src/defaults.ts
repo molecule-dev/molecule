@@ -26,7 +26,25 @@ function parseEnvOrigins(raw: string | undefined): string[] {
 }
 
 /**
+ * Standard Capacitor / Electron WebView origins:
+ * - iOS Capacitor WebView (`capacitor://localhost`)
+ * - Android Capacitor 4+ WebView (`https://localhost`, default `androidScheme: 'https'`)
+ * - Electron Capacitor shell (`capacitor-electron://-`)
+ */
+export const CAPACITOR_ORIGINS = [
+  'capacitor://localhost',
+  'https://localhost',
+  'capacitor-electron://-',
+] as const
+
+/**
  * Builds the standard CORS allowlist from explicit application configuration.
+ *
+ * Includes `capacitor://localhost` and `capacitor-electron://-` by default. Set
+ * `CAPACITOR_ANDROID=true` (or `CAPACITOR_ANDROID_HOSTNAME=<host>`) to also allow
+ * Capacitor Android's `https://localhost` (or custom `https://<host>`) WebView
+ * origin in production without exposing localhost on web-only deployments.
+ *
  * @param env - Runtime configuration containing optional origin overrides.
  * @returns The allowed origins and auth headers for browser clients.
  */
@@ -38,6 +56,15 @@ export function createDefaultCorsOptions(
     origins.push(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/)
   }
   const seen = new Set<string>(origins.filter((o): o is string => typeof o === 'string'))
+  if (env.CAPACITOR_ANDROID === 'true' || env.CAPACITOR_ANDROID === '1') {
+    const rawHost = env.CAPACITOR_ANDROID_HOSTNAME?.trim()
+    const host = rawHost && /^[a-z0-9.-]+$/i.test(rawHost) ? rawHost : 'localhost'
+    const androidOrigin = `https://${host}`
+    if (!seen.has(androidOrigin)) {
+      seen.add(androidOrigin)
+      origins.push(androidOrigin)
+    }
+  }
   for (const raw of [env.APP_ORIGIN, env.SITE_ORIGIN, env.CORS_ORIGIN, env.APP_URL]) {
     for (const origin of parseEnvOrigins(raw)) {
       if (!seen.has(origin)) {

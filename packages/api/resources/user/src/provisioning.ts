@@ -455,6 +455,17 @@ const completeProvisioning = async ({
     try {
       passwordHash = await hash(password)
     } catch (error) {
+      if (error instanceof RangeError) {
+        return failed(
+          'invalidPassword',
+          'user.error.passwordTooLong',
+          t(
+            'user.error.passwordTooLong',
+            { max: 72 },
+            { defaultValue: 'Password must be at most {{max}} characters' },
+          ),
+        )
+      }
       logger.error('Failed to hash a provisioned user password', { error, userId: completeId })
       return failed(
         'credentialsFailed',
@@ -781,6 +792,17 @@ export const provisionUser = async (
     try {
       passwordHash = await hash(password)
     } catch (error) {
+      if (error instanceof RangeError) {
+        return failed(
+          'invalidPassword',
+          'user.error.passwordTooLong',
+          t(
+            'user.error.passwordTooLong',
+            { max: 72 },
+            { defaultValue: 'Password must be at most {{max}} characters' },
+          ),
+        )
+      }
       logger.error('Failed to hash a provisioned user password', { error })
       return failed(
         'credentialsFailed',

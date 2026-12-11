@@ -39,7 +39,47 @@ export async function update(req: MoleculeRequest, res: MoleculeResponse): Promi
   }
 
   const id = req.params.id as string
-  const input = req.body as UpdateProductInput
+  const input = (req.body ?? {}) as UpdateProductInput
+
+  if (input.name !== undefined && (typeof input.name !== 'string' || !input.name.trim())) {
+    res.status(400).json({
+      error: t('product.error.nameRequired', undefined, {
+        defaultValue: 'Product name is required',
+      }),
+      errorKey: 'product.error.nameRequired',
+    })
+    return
+  }
+
+  if (
+    input.price !== undefined &&
+    (typeof input.price !== 'number' || !Number.isSafeInteger(input.price) || input.price < 0)
+  ) {
+    res.status(400).json({
+      error: t('product.error.invalidPrice', undefined, {
+        defaultValue: 'A valid price is required',
+      }),
+      errorKey: 'product.error.invalidPrice',
+    })
+    return
+  }
+
+  if (
+    input.inventory !== undefined &&
+    input.inventory !== null &&
+    (typeof input.inventory !== 'number' ||
+      !Number.isInteger(input.inventory) ||
+      input.inventory < 0 ||
+      input.inventory > 2_147_483_647)
+  ) {
+    res.status(400).json({
+      error: t('resource.error.badRequest', undefined, {
+        defaultValue: 'Bad request.',
+      }),
+      errorKey: 'resource.error.badRequest',
+    })
+    return
+  }
 
   const product = await findById<Product>('products', id)
   if (!product || product.deletedAt) {

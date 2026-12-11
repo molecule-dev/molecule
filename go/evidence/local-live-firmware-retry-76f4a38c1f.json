@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "76f4a38c1f6f4c096d2be92a6104806ebd4b2c06",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestSQLiteFirmwareHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestPostgreSQLFirmwareHTTP",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "1bb3ace240e8139ee7951201c46c1c44a90d771c2b6c4be30a174a923a9ae644"
+}

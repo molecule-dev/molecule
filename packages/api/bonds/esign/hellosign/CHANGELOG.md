@@ -1,5 +1,12 @@
 # @molecule/api-esign-hellosign
 
+## 1.0.7
+
+### Patch Changes
+
+- Guard non-string credentials and bcrypt password-length errors in user auth handlers without orphaning rows, and guard out-of-range timestamps before calling `toISOString()` across payment, e-signature, wearable, and crypto price bonds.
+- Throw tagged `config.notConfigured` errors when secrets are missing, preserve error tags through HelloSign error sanitization, and harden Stripe Identity signature parsing for whitespace, strict timestamps, uppercase hex, and raw Buffers.
+
 ## 1.0.6
 
 ### Patch Changes

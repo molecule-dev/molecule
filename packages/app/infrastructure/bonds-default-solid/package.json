@@ -127,12 +127,12 @@
     }
   },
   "devDependencies": {
-    "@molecule/app-bonds-default": "1.2.2",
+    "@molecule/app-bonds-default": "1.2.3",
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-routing": "1.5.3",
     "@molecule/app-routing-solid-router": "1.4.1",
     "@molecule/app-solid": "4.0.3",
-    "@molecule/app-video": "2.0.0",
+    "@molecule/app-video": "2.0.1",
     "@solidjs/router": "0.16.1",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

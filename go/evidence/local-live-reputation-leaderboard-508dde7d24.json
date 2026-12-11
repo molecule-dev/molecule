@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "508dde7d2422f44fd0a23761351b64f4627c3bfa",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T15:23:22Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/reputation_test.go",
+      "case": "TestPostgreSQLReputationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/leaderboard/leaderboard_test.go",
+      "case": "TestPostgreSQLLeaderboardStore",
+      "status": "passed"
+    }
+  ]
+}

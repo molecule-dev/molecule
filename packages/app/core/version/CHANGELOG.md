@@ -1,5 +1,11 @@
 # @molecule/app-version
 
+## 1.1.4
+
+### Patch Changes
+
+- Guard keyboard handlers against modified shortcuts and interactive descendants, clean up event listeners and timers across app packages, and preserve Angular icon DOM and sanitized SVG rendering.
+
 ## 1.1.3
 
 ### Patch Changes

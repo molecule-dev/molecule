@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1be963683f48c71707e4bf547cdb36a19f67e770",
+  "mode": "vendor-live",
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/responses_test.go",
+      "case": "TestOpenAIResponsesLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/openai/openai_test.go",
+      "case": "TestOpenAIEmbeddingConvenienceLive",
+      "status": "passed"
+    }
+  ]
+}

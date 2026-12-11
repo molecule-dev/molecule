@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "dd114f047b24654db1f3ef0611afb2bd097638ad",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T19:00:39Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/event_types_test.go",
+      "case": "TestPostgreSQLEventTypeHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/event_types_test.go",
+      "case": "TestSQLiteEventTypeHTTP",
+      "status": "passed"
+    }
+  ]
+}

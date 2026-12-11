@@ -1,5 +1,11 @@
 # @molecule/app-class-schedule-solid
 
+## 1.1.3
+
+### Patch Changes
+
+- Guard invalid timestamps, non-finite numbers, and browser modifier shortcuts across notification-feed, day-timeline, class-schedule, video-scrubber, and video-timeline components
+
 ## 1.1.2
 
 ### Patch Changes

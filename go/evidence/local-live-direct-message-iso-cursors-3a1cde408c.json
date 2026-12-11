@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3a1cde408c05178c5af72eccadf6cf542761a7e3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T12:27:15Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/direct_messages_realtime_test.go",
+      "case": "TestDirectMessagesRealtimeDelivery/postgresql",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_realtime_test.go",
+      "case": "TestDirectMessagesRealtimeDelivery/sqlite",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_test.go",
+      "case": "TestPostgreSQLDirectMessagesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_typescript_test.go",
+      "case": "TestPublishedDirectMessagesSharePostgreSQL/Go",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_typescript_test.go",
+      "case": "TestPublishedDirectMessagesSharePostgreSQL/Published",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_test.go",
+      "case": "TestSQLiteDirectMessagesHTTP",
+      "status": "passed"
+    }
+  ]
+}

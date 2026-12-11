@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4c99b03ffa3337968de49a40ffcba65af1f50485",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T14:28:25Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/zhipu_test.go",
+      "case": "TestZhipuQuotaAndCorrelation",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/zhipu_test.go",
+      "case": "TestZhipuServerSearch",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/zhipu_test.go",
+      "case": "TestZhipuServerSearch/published_provider",
+      "status": "passed"
+    }
+  ]
+}

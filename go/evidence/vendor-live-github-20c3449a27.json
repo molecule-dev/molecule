@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "20c3449a272da5e8b6c7755bf07429afc5c242ba",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T03:35:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/gitprovider/github/live_test.go",
+      "case": "TestGitHubReadOnlyVendorLive",
+      "status": "passed"
+    }
+  ]
+}

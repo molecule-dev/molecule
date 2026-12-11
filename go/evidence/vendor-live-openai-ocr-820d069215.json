@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "820d069215a52d6392955835b20cd834ea3a5bde",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T08:15:44Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ocr/llm/llm_test.go",
+      "case": "TestOpenAIOCRLive",
+      "status": "passed"
+    }
+  ]
+}

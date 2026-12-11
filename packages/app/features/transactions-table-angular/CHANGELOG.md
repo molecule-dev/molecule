@@ -1,5 +1,11 @@
 # @molecule/app-transactions-table-angular
 
+## 1.1.2
+
+### Patch Changes
+
+- Guard media time and financial delta/date/amount formatters against negative, invalid, and non-finite inputs across all framework bindings.
+
 ## 1.1.1
 
 ### Patch Changes

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "12afcc03be75b7c4f52052bb27cdcae00885d4e4",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T02:10:25Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+      "case": "TestChromiumLiveScreenshotFullPageLimits",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+      "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/canvasrender/canvas_test.go",
+      "case": "TestCanvasChromiumPNGAndPDFLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/canvasrender/canvas_test.go",
+      "case": "TestCanvasHTTPContract/published_handler",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/canvasrender/canvas_test.go",
+      "case": "TestCanvasPortablePDF",
+      "status": "passed"
+    }
+  ]
+}

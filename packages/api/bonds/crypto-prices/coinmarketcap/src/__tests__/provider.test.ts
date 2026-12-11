@@ -371,6 +371,14 @@ describe('coinmarketcap crypto-prices provider', () => {
       expect(calledUrl).not.toMatch(/[?&]id=/)
     })
 
+    it('should guard non-finite or out-of-range days in getHistorical instead of throwing RangeError', async () => {
+      const mockFetch = vi.fn().mockResolvedValue(mockFetchResponse(QUOTES_HISTORICAL_FIXTURE))
+      vi.stubGlobal('fetch', mockFetch)
+
+      await expect(provider.getHistorical('BTC', Number.NaN as unknown as 7)).resolves.toBeDefined()
+      await expect(provider.getHistorical('BTC', 1e15 as unknown as 7)).resolves.toBeDefined()
+    })
+
     it('should dispatch a numeric id to id= for getMarketStats', async () => {
       const mockFetch = vi.fn().mockResolvedValue(
         mockFetchResponse({

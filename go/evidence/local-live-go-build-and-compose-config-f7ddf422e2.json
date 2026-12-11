@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f7ddf422e2298c181fd68e0423f71d19a0137ffe",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T16:48:57Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/staging/dockercompose/deployment_test.go",
+      "case": "TestAPIDeploymentBuildScriptCompilesStandalone",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/driver_test.go",
+      "case": "TestLiveDockerComposeConfig",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/offline_embeddings_test.go",
+      "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "39b0e7f7022335f460ff4ad625ffe0e449e8bc415937fbc45de2f2a92dbe29b7",
+  "browserImportGuardJSONSHA256": "c7c0d4bee0141b37d136bba49bbccbdd2694b115a6195d9be6f13db309ecc67d"
+}

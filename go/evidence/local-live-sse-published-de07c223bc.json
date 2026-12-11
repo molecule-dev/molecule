@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "de07c223bccd2d95019152566d6f41c9c121ebad",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T07:16:16Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/realtime/conformance/sse_published_test.go",
+      "case": "TestSSEWireContract/Go",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/sse_published_test.go",
+      "case": "TestSSEWireContract/Published",
+      "status": "passed"
+    }
+  ],
+  "scope": "The same wire contract passed on attached Go and published SSE 1.0.4 loopback servers. It covers shared API routing, credentialed CORS, ordered room joins, presence, credential binding, exact JSON POST errors and acknowledgements, application message dispatch, idempotent leave, and keepalive comments."
+}

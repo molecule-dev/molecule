@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "082e290ed187b4608395b6ac90f70549af4c2765",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T02:26:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaultbonds/portable_test.go",
+      "case": "TestPortableDefaultsWireSQLiteSessionsAndServer",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "ad00d6ada55932138d360dac6528c567ae35c581",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T14:23:37Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/emails/conformance/http_test.go",
+      "case": "TestMailgunCredentialLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/emails/conformance/http_test.go",
+      "case": "TestMailgunSandboxLive",
+      "status": "failed"
+    },
+    {
+      "path": "go/bonds/emails/conformance/http_test.go",
+      "case": "TestSendGridCredentialLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/emails/conformance/http_test.go",
+      "case": "TestSendGridSandboxLive",
+      "status": "failed"
+    }
+  ]
+}

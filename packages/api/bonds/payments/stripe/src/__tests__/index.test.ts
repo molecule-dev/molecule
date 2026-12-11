@@ -90,6 +90,13 @@ describe('index exports', () => {
     expect(typeof module.normalizeSubscription).toBe('function')
   })
 
+  it('registers optional STRIPE_CONNECT_WEBHOOK_SECRET in stripeSecretDefinitions', async () => {
+    const { stripeSecretDefinitions } = await import('../secrets.js')
+    const def = stripeSecretDefinitions.find((d) => d.key === 'STRIPE_CONNECT_WEBHOOK_SECRET')
+    expect(def).toBeDefined()
+    expect(def!.required).toBe(false)
+  })
+
   it('should export all expected members', async () => {
     const module = await import('../index.js')
     const exportedKeys = Object.keys(module)

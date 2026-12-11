@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9a3ca76923df820bc7f02f268e1c243f654f8b9b",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T15:27:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/anthropic/protocol_test.go",
+      "case": "TestAnthropicWebSearchLive",
+      "status": "passed"
+    }
+  ]
+}

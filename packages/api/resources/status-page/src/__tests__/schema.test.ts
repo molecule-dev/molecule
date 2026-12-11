@@ -74,8 +74,10 @@ describe('updateServicePropsSchema', () => {
     expect(updateServicePropsSchema.safeParse({ url: 'not a url' }).success).toBe(false)
   })
 
-  it('accepts a partial update with just the enabled flag', () => {
-    expect(updateServicePropsSchema.safeParse({ enabled: false }).success).toBe(true)
+  it('accepts a partial update with just the enabled flag and does not inject create defaults', () => {
+    const parsed = updateServicePropsSchema.parse({ name: 'Renamed' })
+    expect(parsed).toEqual({ name: 'Renamed' })
+    expect(updateServicePropsSchema.parse({ enabled: false })).toEqual({ enabled: false })
   })
 })
 

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6605c92be59b9c6afaf95d786f1669046c4c06e3",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSSEVerifiesHandshakeCredentialsAndBodyLimit",
+      "status": "passed",
+      "iterations": 3
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/process_test.go",
+      "case": "TestStandardProcessCanLeaveLifecycleWithCaller",
+      "status": "passed",
+      "iterations": 3
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/process_test.go",
+      "case": "TestStandardProcessServesLiveReadinessAndDrains/https",
+      "status": "passed",
+      "iterations": 3
+    }
+  ],
+  "goTestJSONSHA256": "ea2e2eead132fa9e0950fb81dc9402f622c0b67c4915315a61e5cc532d0abfd0"
+}

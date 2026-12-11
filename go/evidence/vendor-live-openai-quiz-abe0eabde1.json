@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "abe0eabde1f6e332828d553f28b3b332ec8b1ae1",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T20:03:44Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/quizgeneration/quiz_test.go",
+      "case": "TestOpenAIQuizGenerationLive",
+      "status": "passed"
+    }
+  ]
+}

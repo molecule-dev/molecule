@@ -433,6 +433,30 @@ describe('Stripe Bond Adapter', () => {
       expect(result!.type).toBe('created')
     })
 
+    it('should omit expiresAt instead of throwing on out-of-range current_period_end', async () => {
+      mockVerifyWebhookSignature.mockReturnValue({
+        type: 'customer.subscription.updated',
+        data: {
+          object: {
+            customer: 'cus_123',
+            status: 'active',
+            items: { data: [{ price: { product: 'prod_123' }, current_period_end: 1e16 }] },
+          },
+        },
+      })
+
+      const { paymentProvider } = await import('../bondAdapter.js')
+
+      const result = await paymentProvider.handleWebhookEvent!({
+        body: '{}',
+        headers: { 'stripe-signature': 'sig_valid' },
+      })
+
+      expect(result).not.toBeNull()
+      expect(result!.subscription).toBeDefined()
+      expect(result!.subscription!.expiresAt).toBeUndefined()
+    })
+
     it('should surface BOTH the product and price ids from the subscription item', async () => {
       // Apps register plans by PRICE id (env-configured STRIPE_<APP>_* values),
       // while Stripe reports the parent product id — plan resolution needs both.

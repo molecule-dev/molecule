@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9c07f0ac0d71b37ad2bf18964da43cfe51779a6b",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-11T10:05:29Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxChatStreamingLive",
+      "status": "passed"
+    }
+  ]
+}

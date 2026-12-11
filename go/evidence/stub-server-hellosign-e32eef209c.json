@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "e32eef209c5913b370dfb8147eb48250035722c0",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T12:12:18Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/esign/hellosign/hellosign_test.go",
+      "case": "TestHelloSignDocumentModesAndRegistry",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/esign/hellosign/hellosign_test.go",
+      "case": "TestHelloSignLifecycleAndSignedWebhook",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/esign/hellosign/published_typescript_test.go",
+      "case": "TestPublishedHelloSignWireAndResultsMatchGo",
+      "status": "passed"
+    }
+  ]
+}

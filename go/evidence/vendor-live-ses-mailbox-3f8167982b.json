@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3f8167982bd5f12288d8d87d797baeafa69d1560",
+  "mode": "vendor-live",
+  "exitCode": 0,
+  "recordedAt": "2026-12-09T11:47:13Z",
+  "checks": [
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESMailboxSimulatorLive",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "ea2bd18a06115bfa03b904e07889e26e7e258d09df403f5c9c7eaef03f65f24e",
+  "target": "AWS mailbox simulator",
+  "senderScope": "Project-domain test sender using the go- prefix"
+}

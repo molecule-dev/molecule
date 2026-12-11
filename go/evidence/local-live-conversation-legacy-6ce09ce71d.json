@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6ce09ce71dd67c5219a570ab19e2027fe0fbc9ab",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T07:50:19Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/conversations_test.go",
+      "case": "TestPostgreSQLConversationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/conversations_test.go",
+      "case": "TestSQLiteConversationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/conversations_test.go",
+      "case": "TestSQLiteConversationUnconfigured",
+      "status": "passed"
+    }
+  ]
+}

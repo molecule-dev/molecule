@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7a2170fad7122a501127e9eab4d2b08f515b96c3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T20:29:55Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/shares_test.go",
+      "case": "TestPostgreSQLShareHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/shares_test.go",
+      "case": "TestSQLiteShareHTTP",
+      "status": "passed"
+    }
+  ]
+}

@@ -368,6 +368,23 @@ describe('@molecule/api-resource-activity-feed handlers', () => {
       expect(res.end).toHaveBeenCalled()
     })
 
+    it('should return 400 when Postgres rejects a non-UUID upToId with 22P02', async () => {
+      mockFindMany.mockResolvedValue([])
+      mockCreate.mockRejectedValue(
+        Object.assign(new Error('invalid input syntax for type uuid: "bad"'), { code: '22P02' }),
+      )
+
+      const req = mockReq({ body: { upToId: 'bad' } })
+      const res = mockRes()
+
+      await seen(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(400)
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ errorKey: 'activityFeed.error.validationFailed' }),
+      )
+    })
+
     it('should return 500 on error', async () => {
       mockFindMany.mockRejectedValue(new Error('DB error'))
 

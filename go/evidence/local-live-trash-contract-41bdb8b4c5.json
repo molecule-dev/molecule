@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "41bdb8b4c5f0d521a8feb7e04335e98cb7028510",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T12:08:08Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/trash_test.go",
+      "case": "TestPostgreSQLTrashHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/trash_test.go",
+      "case": "TestSQLiteTrashHTTP",
+      "status": "passed"
+    }
+  ]
+}

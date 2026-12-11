@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "ca45287693fdfa306279c2304c5ee9d2a248022a",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T14:15:56Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestPostgreSQLArticlesHTTP",
+      "status": "passed"
+    }
+  ]
+}

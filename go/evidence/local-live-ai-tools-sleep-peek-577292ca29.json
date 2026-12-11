@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "577292ca293481d17a7298ab91ad99768f4785c8",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T09:15:55Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/core/aitools/sleep_peek_test.go",
+      "case": "TestPublishedLeadingSleepPeekMatchesGo",
+      "status": "passed"
+    }
+  ]
+}

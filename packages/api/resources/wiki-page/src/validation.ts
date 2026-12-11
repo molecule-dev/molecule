@@ -37,6 +37,6 @@ export const wikiPageUpdateSchema = z.object({
 export const wikiPageQuerySchema = z.object({
   space_id: z.string().uuid().optional(),
   parent_id: z.string().uuid().nullable().optional(),
-  is_published: z.coerce.boolean().optional(),
+  is_published: z.union([z.boolean(), z.stringbool()]).optional(),
   q: z.string().min(1).max(200).optional(),
 })

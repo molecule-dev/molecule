@@ -58,7 +58,10 @@ export function mountJournalEntryRoutes(router: MoleculeRouter): void {
     const userId = getUserId(res)
     if (!userId) return unauthorized(res)
     try {
-      const limit = Math.max(1, Math.min(200, Number(req.query.limit) || 100))
+      const parsedLimit = Number(req.query.limit)
+      const limit = Number.isFinite(parsedLimit)
+        ? Math.max(1, Math.min(200, Math.floor(parsedLimit)))
+        : 100
       res.json(await listEntriesForOwner(userId, limit))
     } catch (error) {
       logger.error('listEntriesForOwner failed', { error })

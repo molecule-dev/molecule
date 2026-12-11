@@ -9,6 +9,8 @@ import { Component, ElementRef, inject, type OnChanges } from '@angular/core'
 
 import { getIcon, type IconData, type IconName } from '@molecule/app-icons'
 
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
 /**
  * The icon data plus the resolved class name, precomputed so the template
  * only binds (recomputing `getIcon` per CD pass would be wasteful and can
@@ -72,15 +74,7 @@ export function resolveIcon(name: IconName, className?: string): ResolvedIcon {
     '[attr.stroke-linecap]': 'strokeAttrs.strokeLinecap',
     '[attr.stroke-linejoin]': 'strokeAttrs.strokeLinejoin',
   },
-  template: `@for (p of paths; track $index) {
-    <svg:path
-      [attr.d]="p.d"
-      [attr.fill]="p.fill"
-      [attr.fill-rule]="p.fillRule"
-      [attr.clip-rule]="p.clipRule"
-      [attr.opacity]="p.opacity"
-    />
-  }`,
+  template: '',
 })
 export class MolIconSvg implements OnChanges {
   /** The resolved icon data (plain field input, JIT-visible). */
@@ -128,14 +122,42 @@ export class MolIconSvg implements OnChanges {
   }
 
   /**
-   * Injects raw `icon.svg` markup into the svg host when the icon carries it.
+   * Syncs raw `icon.svg` markup or `<path>` children into the svg host whenever
+   * `data` changes without destroying Angular view anchors.
    *
    * @param changes - The changed inputs.
    */
-  ngOnChanges(changes: { data?: { currentValue: ResolvedIcon } }): void {
+  ngOnChanges(changes: { data?: { currentValue?: ResolvedIcon } }): void {
     if (!changes.data) return
-    const svg = changes.data.currentValue.icon.svg
-    if (svg) (this.host.nativeElement as SVGSVGElement).innerHTML = svg
+    const el = this.host.nativeElement
+    const doc = el.ownerDocument
+    // Use `textContent = ''` rather than `el.innerHTML = ''`: Domino (Angular SSR)
+    // implements `textContent` on SVGElement, whereas `SVGElement.innerHTML` throws NotYetImplemented.
+    el.textContent = ''
+    const icon = changes.data.currentValue?.icon
+    if (!icon) return
+    if (icon.svg) {
+      // Domino implements `innerHTML` on HTMLElement, not SVGElement.
+      const wrapper = doc.createElement('div')
+      wrapper.innerHTML = `<svg xmlns="${SVG_NS}">${icon.svg}</svg>`
+      const parsed = wrapper.firstElementChild
+      if (parsed) {
+        for (const child of Array.from(parsed.childNodes)) {
+          const clone = child.cloneNode(true)
+          el.appendChild(clone)
+        }
+      }
+      return
+    }
+    for (const p of icon.paths) {
+      const path = doc.createElementNS(SVG_NS, 'path')
+      path.setAttribute('d', p.d)
+      if (p.fill !== undefined) path.setAttribute('fill', p.fill)
+      if (p.fillRule !== undefined) path.setAttribute('fill-rule', p.fillRule)
+      if (p.clipRule !== undefined) path.setAttribute('clip-rule', p.clipRule)
+      if (p.opacity !== undefined) path.setAttribute('opacity', String(p.opacity))
+      el.appendChild(path)
+    }
   }
 
   private readonly host: ElementRef<SVGSVGElement> = inject(ElementRef)

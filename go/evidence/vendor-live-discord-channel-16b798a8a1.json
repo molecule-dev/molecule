@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "16b798a8a1b2ca42fdec3c73a57eb5a89243d602",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T16:53:47Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/channel/conformance/channel_test.go",
+      "case": "TestChannelCredentialsLive/discord",
+      "status": "passed"
+    }
+  ]
+}

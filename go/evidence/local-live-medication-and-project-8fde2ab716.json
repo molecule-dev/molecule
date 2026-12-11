@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8fde2ab716a76d09b6a356ab76ca089bad353c8e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T14:38:08Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/medications_test.go",
+      "case": "TestPostgreSQLMedicationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/projects_test.go",
+      "case": "TestPostgreSQLProjectsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/project_typescript_test.go",
+      "case": "TestPublishedProjectHandlersSharePostgreSQL/go-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/project_typescript_test.go",
+      "case": "TestPublishedProjectHandlersSharePostgreSQL/typescript-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/medication_typescript_test.go",
+      "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/legacy-go-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/medication_typescript_test.go",
+      "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/published-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/medications_test.go",
+      "case": "TestSQLiteMedicationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/projects_test.go",
+      "case": "TestSQLiteProjectsHTTP",
+      "status": "passed"
+    }
+  ]
+}

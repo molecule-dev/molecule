@@ -1,5 +1,12 @@
 # @molecule/app-ui-angular
 
+## 1.13.8
+
+### Patch Changes
+
+- Guard keyboard handlers against modified shortcuts and interactive descendants, clean up event listeners and timers across app packages, and preserve Angular icon DOM and sanitized SVG rendering.
+- Avoid `SVGElement.innerHTML` in `MolIconSvg` so path- and SVG-backed icons render cleanly under Angular SSR (Domino).
+
 ## 1.13.7
 
 ### Patch Changes

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "mode": "local-live",
+  "revision": "f4f9f2f5946cccdbc88dad266ddf1e17fcfab05a",
+  "recordedAt": "2026-12-09T18:12:45Z",
+  "exitCode": 0,
+  "databases": [
+    "SQLite",
+    "PostgreSQL 16"
+  ],
+  "typescriptReference": "@molecule/api-workflow-database@1.0.5",
+  "goTestJSONSHA256": "87df9ecdd889355ccc6e133f60316e6648fcfa0a8f45b8de181ef9318d60b006",
+  "checks": [
+    {
+      "path": "go/bonds/workflow/database/published_typescript_test.go",
+      "case": "TestPublishedTypeScriptWorkflowBidirectionalLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/workflow/database/workflow_test.go",
+      "case": "TestSQLiteWorkflow",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/workflow/database/workflow_test.go",
+      "case": "TestPostgreSQLWorkflow",
+      "status": "passed"
+    }
+  ]
+}

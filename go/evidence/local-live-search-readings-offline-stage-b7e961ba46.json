@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b7e961ba46c37d84e41030b6bdbc3cb142680512",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T08:04:07Z",
+  "exitCode": 0,
+  "scope": {
+    "compose": "Docker Compose configuration with a verified synthetic read-only model bind",
+    "search": "live local Typesense and Meilisearch",
+    "resources": "live SQLite and PostgreSQL"
+  },
+  "checks": [
+    {
+      "path": "go/staging/dockercompose/offline_embeddings_test.go",
+      "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRemoteCacheLifecycleLive/redis",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRemoteCacheLifecycleLive/memcached",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestMeilisearchLive/caller-task-budget",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive/cluster-failover",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive/nested",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/event_types_test.go",
+      "case": "TestSQLiteEventTypeHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/event_types_test.go",
+      "case": "TestPostgreSQLEventTypeHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/journal_test.go",
+      "case": "TestSQLiteJournalHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/journal_test.go",
+      "case": "TestPostgreSQLJournalHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/readings_test.go",
+      "case": "TestSQLiteReadingsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/readings_test.go",
+      "case": "TestPostgreSQLReadingsHTTP",
+      "status": "passed"
+    }
+  ]
+}

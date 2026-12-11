@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "917e51825bb0702078e319f350524230f27adee8",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T00:27:30Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/emails/ses/published_test.go",
+      "case": "TestPublishedSESMail/attachment-only",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/emails/ses/published_test.go",
+      "case": "TestPublishedSESMail/attachments-only",
+      "status": "passed"
+    }
+  ]
+}

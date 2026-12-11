@@ -1,5 +1,11 @@
 # @molecule/app-audio-player-vue
 
+## 1.1.4
+
+### Patch Changes
+
+- Guard media time and financial delta/date/amount formatters against negative, invalid, and non-finite inputs across all framework bindings.
+
 ## 1.1.3
 
 ### Patch Changes

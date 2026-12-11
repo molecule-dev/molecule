@@ -6435,6 +6435,29 @@
         ]
       }
     },
+    "@molecule/api-push-notifications-fcm": {
+      "path": "packages/api/bonds/push-notifications/fcm",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-push-notifications-molecule": {
       "path": "packages/api/bonds/push-notifications/molecule",
       "runtimes": {

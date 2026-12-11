@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "39f76f9256d1105517449b7ac38c6ef4f05e6f80",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T13:33:48Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/device_contract_test.go",
+      "case": "TestPostgreSQLDeviceResourceContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/device_contract_test.go",
+      "case": "TestPostgreSQLDeviceResourceContract/web_push",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/device_contract_test.go",
+      "case": "TestSQLiteDeviceResourceContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/device_contract_test.go",
+      "case": "TestSQLiteDeviceResourceContract/web_push",
+      "status": "passed"
+    }
+  ]
+}

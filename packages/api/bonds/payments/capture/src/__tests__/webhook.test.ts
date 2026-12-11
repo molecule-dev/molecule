@@ -141,5 +141,12 @@ describe('parseCaptureWebhookEvent', () => {
     })
     expect(topLevel.subscription?.expiresAt).toBe(new Date(200_000).toISOString())
     expect(topLevel.subscription?.autoRenews).toBe(false)
+
+    const overflow = parseCaptureWebhookEvent({
+      type: 'customer.subscription.updated',
+      data: { object: { status: 'active', current_period_end: 1e16, items: { data: [] } } },
+    })
+    expect(overflow.subscription).toBeDefined()
+    expect(overflow.subscription!.expiresAt).toBeUndefined()
   })
 })

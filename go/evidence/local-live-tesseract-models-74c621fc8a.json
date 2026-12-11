@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "74c621fc8af59a5302c62a52c8f6bb05f6bb8158",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T18:52:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractRasterFormatsLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/published_typescript_test.go",
+      "case": "TestPublishedTesseractWithSharedTrainedData",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/traineddata_test.go",
+      "case": "TestTesseractConfiguredTrainedDataLive",
+      "status": "passed"
+    }
+  ]
+}

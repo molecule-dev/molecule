@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-network-react-native",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "React Native network status provider",
   "homepage": "https://www.molecule.dev/packages/app-network-react-native",
   "type": "module",
@@ -34,8 +34,8 @@
     "directory": "packages/app/bonds/native/network/react-native"
   },
   "devDependencies": {
-    "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-logger": "1.1.0",
+    "@molecule/app-i18n": "1.4.1",
+    "@molecule/app-logger": "1.1.1",
     "@molecule/app-network": "1.0.6",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "e23031a19bc23094128db3b7ff3481e68e8a18f4",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T02:48:31Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/videorender/jobs_test.go",
+      "case": "TestVideoQueueWorkerLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/videorender/video_test.go",
+      "case": "TestVideoFFmpegCompositionLive",
+      "status": "passed"
+    }
+  ]
+}

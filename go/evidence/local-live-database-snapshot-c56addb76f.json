@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c56addb76fc80064ce3ad2afa8c0c0664132ea7c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T04:02:28Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+      "case": "TestMySQLProjectDatabaseSnapshotLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+      "case": "TestPostgreSQLProjectDatabaseSnapshotLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+      "case": "TestSQLitePortableSnapshotLive",
+      "status": "passed"
+    }
+  ]
+}

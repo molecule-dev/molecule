@@ -462,6 +462,42 @@ describe('@molecule/app-version', () => {
 
       expect(mockWaiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
     })
+
+    it('detaches service worker listeners on re-register and unregister', async () => {
+      const updateState = vi.fn()
+      const emit = vi.fn()
+      const removeRegListener = vi.fn()
+      const removeSwListener = vi.fn()
+      Object.assign(mockRegistration, { removeEventListener: removeRegListener })
+      Object.assign(mockServiceWorker, { removeEventListener: removeSwListener })
+
+      const { controller } = createServiceWorkerController(updateState, emit)
+      await controller.register()
+      await controller.register()
+      expect(removeRegListener).toHaveBeenCalledWith('updatefound', expect.any(Function))
+      expect(removeSwListener).toHaveBeenCalledWith('controllerchange', expect.any(Function))
+
+      removeRegListener.mockClear()
+      removeSwListener.mockClear()
+      await controller.unregister()
+      expect(removeRegListener).toHaveBeenCalledWith('updatefound', expect.any(Function))
+      expect(removeSwListener).toHaveBeenCalledWith('controllerchange', expect.any(Function))
+    })
+
+    it('returns null when navigator is unavailable', async () => {
+      const savedNavigator = globalThis.navigator
+      Object.defineProperty(globalThis, 'navigator', { value: undefined, configurable: true })
+      try {
+        const { controller } = createServiceWorkerController(vi.fn(), vi.fn())
+        await expect(controller.register()).resolves.toBeNull()
+        expect(() => controller.postMessage({ type: 'PING' })).not.toThrow()
+      } finally {
+        Object.defineProperty(globalThis, 'navigator', {
+          value: savedNavigator,
+          configurable: true,
+        })
+      }
+    })
   })
 
   describe('createWebVersionProvider', () => {

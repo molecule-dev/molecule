@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4433f0deef0cf1ce921210ce7b2f7d9303385026",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T02:26:00Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/apple/apple_test.go",
+      "case": "TestAppleIdentityProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/sms/twilio/published_test.go",
+      "case": "TestPublishedTwilioDeliveryStates",
+      "status": "passed"
+    }
+  ]
+}

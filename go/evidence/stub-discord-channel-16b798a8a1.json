@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "16b798a8a1b2ca42fdec3c73a57eb5a89243d602",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T16:53:45Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/channel/discord/discord_test.go",
+      "case": "TestDiscordCredentialBoundary",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/channel/discord/discord_test.go",
+      "case": "TestDiscordPublishedChannel/published_provider",
+      "status": "passed"
+    }
+  ]
+}

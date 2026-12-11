@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3520657c538371d00f726cc6edd7e844f7ad02f6",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T23:53:24Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/image/sharp/sharp_test.go",
+      "case": "TestNativeImageMagickAndAVIFLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/image/sharp/published_typescript_test.go",
+      "case": "TestPublishedSharpRasterAndOrientation",
+      "status": "passed"
+    }
+  ]
+}

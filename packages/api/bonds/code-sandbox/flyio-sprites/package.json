@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-code-sandbox-flyio-sprites",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "Fly Sprites (persistent hardware-isolated microVM) code sandbox provider",
   "type": "module",
   "main": "dist/index.js",

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b03dcb5a8dc6f56db6316f4d551a042ef06ea2c1",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T18:54:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/meetings_test.go",
+      "case": "TestPostgreSQLMeetingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/meetings_test.go",
+      "case": "TestSQLiteMeetingHTTP",
+      "status": "passed"
+    }
+  ]
+}

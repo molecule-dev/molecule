@@ -185,19 +185,7 @@ jobs:
       - name: Prepare the pinned offline BGE model and CPU runtime
         timeout-minutes: 5
         run: |
-          directory="$RUNNER_TEMP/molecule-models/Xenova/bge-small-en-v1.5"
-          base=https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/ea104dacec62c0de699686887e3f920caeb4f3e3
-          mkdir -p "$directory/onnx"
-          while read -r checksum file; do
-            curl --fail --silent --show-error --location --retry 2 --max-time 90 \
-              "$base/$file" -o "$directory/$file"
-            printf '%s  %s\n' "$checksum" "$directory/$file" | sha256sum --check --status
-          done <<'MODEL_FILES'
-          fa73f90bf92c8cace1fbcb709626306f2bdbc9ea3e5b5f94b440df9b6aa56350 config.json
-          d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66 tokenizer.json
-          9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3 tokenizer_config.json
-          828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35 onnx/model.onnx
-          MODEL_FILES
+          bash scripts/download-bge-onnx.sh "$RUNNER_TEMP/molecule-models"
           npm install --prefix "$RUNNER_TEMP/molecule-embeddings-test" --package-lock=false \
             --ignore-scripts --no-audit --no-fund \
             @huggingface/transformers@4.3.1 @huggingface/tokenizers@0.2.0 sharp@0.35.5
@@ -207,30 +195,7 @@ jobs:
           key: molecule-embeddinggemma-q8-daa72c51243991dfcaf9f9137d2c573d8f7790c0
       - name: Verify the pinned offline EmbeddingGemma CPU model
         timeout-minutes: 10
-        run: |
-          directory="$RUNNER_TEMP/molecule-models/onnx-community/embeddinggemma-2-ONNX"
-          base=https://huggingface.co/onnx-community/embeddinggemma-2-ONNX/resolve/daa72c51243991dfcaf9f9137d2c573d8f7790c0
-          mkdir -p "$directory/onnx"
-          while read -r checksum file; do
-            if ! test -f "$directory/$file" ||
-              ! printf '%s  %s\n' "$checksum" "$directory/$file" | sha256sum --check --status; then
-              curl --fail --silent --show-error --location --retry 2 --max-time 120 \
-                "$base/$file" -o "$directory/$file"
-              printf '%s  %s\n' "$checksum" "$directory/$file" | sha256sum --check --status
-            fi
-          done <<'MODEL_FILES'
-          8d011bfe08b5e345bbe0b81e5c6fd02c381920b345b986047bc2a33ce7b90d1d config.json
-          17bd5d6e9364ca49a534e1502076593317c298d4a663623091ed45388f004874 tokenizer_config.json
-          168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c processor_config.json
-          9344893f8d0573a46ebb2ca54c03f56d044cea194c8dcfb1f4d652240ac21daa preprocessor_config.json
-          4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4 tokenizer.json
-          d06edd601f851c633a2519304cbeb8dc6170d7ceb61b436625c17fb9b6e74953 onnx/model_quantized.onnx
-          278a7ff1248c3618e4bd11a607fc54f7bdc7778854230f3956d3f86bd9db4f3b onnx/model_quantized.onnx_data
-          04a9a9094ba76fb169e4c69be45a4b621580188654d6be59eab860eadcd42d3c onnx/audio_encoder_quantized.onnx
-          aa6361d898e1f1d6303f8dd2b5fabf4fd3629e15fd709e9cb06ac5cb9416a030 onnx/audio_encoder_quantized.onnx_data
-          bb0de2df53a2448a32dc7908a187c168c8afd514d4d6f674f7f46024875fa4e3 onnx/vision_encoder_quantized.onnx
-          3dabd69c0a36e9a8771ad82030dde74daa5a0e02b7047a5d3f3382b1137bab89 onnx/vision_encoder_quantized.onnx_data
-          MODEL_FILES
+        run: bash scripts/download-embeddinggemma-onnx.sh "$RUNNER_TEMP/molecule-models"
       - name: Install Tesseract OCR and English traineddata
         timeout-minutes: 5
         run: bash scripts/install-tesseract-ci.sh
@@ -2177,3 +2142,833 @@ jobs:
           curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "$MOLECULE_TEST_MINIO_URL/minio/health/ready" >/dev/null
           cargo +stable test -p molecule-api-s3 --locked --test s3_contract minio_live_ -- --ignored
           cargo +stable test -p molecule-api-project-archive-object-storage --locked --test archive_contract archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive -- --ignored --exact
+
+  go-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Go package inventory and evidence
+        run: python3 go/scripts/parity.py --check
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.4'
+      - name: Check embedded Go data against TypeScript
+        run: |
+          node go/scripts/sync-locales.mjs --check
+          node go/scripts/sync-locale-formats.mjs --check
+          node go/scripts/sync-ai-models.mjs --check
+          node go/scripts/sync-email-templates.mjs --check
+          node go/scripts/sync-api-contracts.mjs --check
+          node go/scripts/sync-resource-routes.mjs --check
+
+  go-contract:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: molecule_go
+          POSTGRES_PASSWORD: molecule_go_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U molecule_go"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: molecule_go_ci
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli PING"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211:11211
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: molecule_go
+          RABBITMQ_DEFAULT_PASS: molecule_go_ci
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      chroma:
+        image: chromadb/chroma:1.5.5@sha256:0771874eaffc80fb4a66ba4de41a8fadf0447240b08d92353450e26ee43c9355
+        ports:
+          - 8000:8000
+      meilisearch:
+        image: getmeili/meilisearch:v1.36@sha256:203a0854738be101bfdada825ac3cbf95e5681bc849757b6bc199e4cfae98faa
+        env:
+          MEILI_MASTER_KEY: go-ci-meili-test-only
+        ports:
+          - 7700:7700
+      typesense:
+        image: typesense/typesense:30.0@sha256:297dc401dc19d634726b1191b20d4d2adb7cbf1435273fff71f6b69691f6548f
+        env:
+          TYPESENSE_API_KEY: go-ci-typesense-test-only
+          TYPESENSE_DATA_DIR: /data
+        ports:
+          - 8108:8108
+        options: --tmpfs /data
+      mailpit:
+        image: axllent/mailpit:v1.29@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_go:molecule_go_ci@localhost:5432/postgres?sslmode=disable
+      MOLECULE_TEST_MYSQL_URL: mysql://root:molecule_go_ci@localhost:3306/
+      REDIS_URL: redis://localhost:6379/0
+      MEMCACHED_SERVERS: localhost:11211
+      RABBITMQ_URL: amqp://molecule_go:molecule_go_ci@localhost:5672/
+      MOLECULE_TEST_CHROMA_URL: http://127.0.0.1:8000
+      MEILISEARCH_URL: http://127.0.0.1:7700
+      MEILISEARCH_API_KEY: go-ci-meili-test-only
+      TYPESENSE_HOST: 127.0.0.1
+      TYPESENSE_API_KEY: go-ci-typesense-test-only
+      MOLECULE_TEST_MAILPIT_URL: http://127.0.0.1:8025
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+      - name: Install pinned TypeScript mailbox provider
+        run: |
+          MOLECULE_TEST_PARACRINE_NODE_DIR="$RUNNER_TEMP/go-paracrine-typescript"
+          mkdir -p "$MOLECULE_TEST_PARACRINE_NODE_DIR"
+          npm install --prefix "$MOLECULE_TEST_PARACRINE_NODE_DIR" --ignore-scripts --no-audit \
+            --no-fund --save-exact @molecule/api-paracrine-file@1.3.3 @molecule/api-paracrine@1.1.0
+          printf 'MOLECULE_TEST_PARACRINE_NODE_DIR=%s\n' "$MOLECULE_TEST_PARACRINE_NODE_DIR" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Mailgun reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-mailgun-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-emails-mailgun@1.0.12
+          printf 'MOLECULE_TEST_MAILGUN_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Moonshot reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-moonshot-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-moonshot@1.4.0
+          printf 'MOLECULE_TEST_MOONSHOT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Prepare the pinned offline Go and TypeScript embeddings reference
+        timeout-minutes: 5
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-embeddings-reference"
+          model_root="$RUNNER_TEMP/go-models"
+          bash ../scripts/download-bge-onnx.sh "$model_root"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-embeddings-local@1.0.5 @molecule/api-ai-embeddings-embeddinggemma@1.0.4 \
+            @huggingface/transformers@4.3.1 \
+            @huggingface/tokenizers@0.2.0 sharp@0.35.5
+          printf 'MOLECULE_TEST_LOCAL_EMBEDDINGS_NODE_DIR=%s\nMOLECULE_TEST_EMBEDDINGS_NODE_DIR=%s\nMOLECULE_TEST_LOCAL_EMBEDDINGS_MODEL_PATH=%s\n' \
+            "$fixture" "$fixture" "$model_root" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_EMBEDDINGGEMMA_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/molecule-models/onnx-community/embeddinggemma-2-ONNX
+          key: molecule-embeddinggemma-q8-daa72c51243991dfcaf9f9137d2c573d8f7790c0
+      - name: Verify the pinned Go EmbeddingGemma CPU model
+        timeout-minutes: 10
+        run: |
+          bash ../scripts/download-embeddinggemma-onnx.sh "$RUNNER_TEMP/molecule-models"
+          printf 'MOLECULE_TEST_EMBEDDINGGEMMA_MODEL_PATH=%s\n' "$RUNNER_TEMP/molecule-models" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_EMBEDDINGGEMMA_REFERENCE=%s\n' \
+            "$GITHUB_WORKSPACE/packages/api/bonds/ai-embeddings/embeddinggemma/src/__tests__/fixtures/python-reference.json" >> "$GITHUB_ENV"
+      - name: Install pinned SQLite archive interoperability fixtures
+        run: |
+          fixture="$RUNNER_TEMP/go-sqlite-archive"
+          mkdir -p "$fixture"
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --output "$fixture/sqlite.zip" https://sqlite.org/2025/sqlite-tools-linux-x64-3500400.zip
+          printf '%s  %s\n' 2c61fe3f6bfcf4ab0cad6c4edf1fa1cae93bbb816b744bef52a4bdde5bf7bf38 \
+            "$fixture/sqlite.zip" | sha256sum --check --status
+          unzip -q "$fixture/sqlite.zip" sqlite3 -d "$fixture"
+          chmod +x "$fixture/sqlite3"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-project-archive-external-state-sqlite@1.0.4
+          entry="$fixture/node_modules/@molecule/api-project-archive-external-state-sqlite/dist/index.js"
+          test -x "$fixture/sqlite3"
+          test -f "$entry"
+          printf 'MOLECULE_TEST_SQLITE_ARCHIVE_BIN=%s\nMOLECULE_TEST_SQLITE_ARCHIVE_TS_ENTRY=%s\n' \
+            "$fixture/sqlite3" "$entry" >> "$GITHUB_ENV"
+      - name: Install pinned PGlite engine and socket
+        run: |
+          MOLECULE_TEST_PGLITE_NODE_DIR="$RUNNER_TEMP/go-pglite"
+          mkdir -p "$MOLECULE_TEST_PGLITE_NODE_DIR"
+          npm install --prefix "$MOLECULE_TEST_PGLITE_NODE_DIR" --ignore-scripts --no-audit \
+            --no-fund --save-exact @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14 \
+            @electric-sql/pglite-pgvector@0.0.12 \
+            @molecule/api-project-archive-external-state-pglite@1.0.3 \
+            @molecule/api-database-pglite@1.3.3 @molecule/api-database@1.4.0
+          pglite_archive="$MOLECULE_TEST_PGLITE_NODE_DIR/node_modules/@molecule/api-project-archive-external-state-pglite/dist/index.js"
+          test -f "$pglite_archive"
+          printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\nMOLECULE_TEST_PGLITE_ARCHIVE_TS_ENTRY=%s\n' \
+            "$MOLECULE_TEST_PGLITE_NODE_DIR" "$pglite_archive" >> "$GITHUB_ENV"
+      - name: Install the published OCR providers and shared English model
+        run: |
+          if ! command -v tesseract >/dev/null || ! dpkg-query -L tesseract-ocr-eng 2>/dev/null | rg -q '/eng\.traineddata$'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          fi
+          data=$(dpkg-query -L tesseract-ocr-eng | sed -n 's,/eng\.traineddata$,,p')
+          test -r "$data/eng.traineddata"
+          fixture="$RUNNER_TEMP/go-tesseract"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ocr-tesseract@1.1.2 @molecule/api-ocr-teleocr@1.0.2 @molecule/api-ocr-llm@1.1.2 \
+            @molecule/api-ocr-textract@1.1.0 @molecule/api-ocr@1.1.1 @molecule/api-ai@1.6.3
+          printf 'MOLECULE_TEST_TESSERACT_NODE_DIR=%s\nMOLECULE_TEST_TESSERACT_DATA_DIR=%s\nMOLECULE_TEST_TELEOCR_NODE_DIR=%s\n' \
+            "$fixture" "$data" "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_LLM_OCR_NODE_DIR=%s\nMOLECULE_TEST_TEXTRACT_NODE_DIR=%s\n' "$fixture" "$fixture" >> "$GITHUB_ENV"
+      - name: Prepare FFmpeg and the published audio and video references
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          fixture="$RUNNER_TEMP/go-video-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-media-streaming-hls@1.1.3 @molecule/api-video-render@2.0.4 \
+            @molecule/api-audio-render@2.0.5 @molecule/api-animation-renderer@1.0.7
+          printf 'MOLECULE_TEST_FFMPEG=1\nMOLECULE_TEST_HLS_NODE_DIR=%s\nMOLECULE_TEST_VIDEO_NODE_DIR=%s\nMOLECULE_TEST_AUDIO_NODE_DIR=%s\n' \
+            "$fixture" "$fixture" "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_ANIMATION_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published SSE wire reference
+        run: |
+          fixture="$RUNNER_TEMP/go-sse"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-realtime-sse@1.0.4 @molecule/api-realtime@1.0.4 @molecule/api-bond@1.0.5
+          printf 'MOLECULE_TEST_SSE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Supabase authentication reference
+        run: |
+          fixture="$RUNNER_TEMP/go-supabase-auth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-external-auth-supabase@1.0.5 @supabase/supabase-js@2.118.0
+          printf 'MOLECULE_TEST_SUPABASE_AUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Prepare the TypeScript TOTP reference
+        run: |
+          fixture="$RUNNER_TEMP/go-totp-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact otplib@13.5.0 qrcode@1.5.4
+          node --input-type=module - "$fixture" <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          import { stripTypeScriptTypes } from 'node:module'
+          import { join } from 'node:path'
+          const source = join(process.env.GITHUB_WORKSPACE, 'packages/api/bonds/two-factor/otplib/src/provider.ts')
+          writeFileSync(join(process.argv[2], 'provider.mjs'), stripTypeScriptTypes(readFileSync(source, 'utf8')))
+          JS
+          printf 'MOLECULE_TEST_TOTP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published GitHub OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-github-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-oauth-github@1.2.5 @molecule/api-http-fetch@1.0.4
+          printf 'MOLECULE_TEST_GITHUB_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Google OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-google-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-oauth-google@1.2.4 @molecule/api-http-fetch@1.0.4
+          printf 'MOLECULE_TEST_GOOGLE_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published GitLab OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-gitlab-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-oauth-gitlab@1.2.4 @molecule/api-http-fetch@1.0.4
+          printf 'MOLECULE_TEST_GITLAB_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Microsoft OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-microsoft-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-oauth-microsoft@1.0.6 @molecule/api-http-fetch@1.0.4
+          printf 'MOLECULE_TEST_MICROSOFT_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published X OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-twitter-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-oauth-twitter@1.2.4 @molecule/api-http-fetch@1.0.4
+          printf 'MOLECULE_TEST_TWITTER_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published XAI chat reference
+        run: |
+          fixture="$RUNNER_TEMP/go-xai-chat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-xai@1.1.0
+          printf 'MOLECULE_TEST_XAI_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Alibaba and MiniMax chat references
+        run: |
+          fixture="$RUNNER_TEMP/go-hosted-tool-responses-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-alibaba@1.3.1 @molecule/api-ai-minimax@1.4.0
+          printf 'MOLECULE_TEST_HOSTED_TOOL_RESPONSES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Zhipu chat reference
+        run: |
+          fixture="$RUNNER_TEMP/go-zhipu-chat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-zhipu@1.3.4
+          printf 'MOLECULE_TEST_ZHIPU_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published DeepSeek chat reference
+        run: |
+          fixture="$RUNNER_TEMP/go-deepseek-chat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-deepseek@1.2.6
+          printf 'MOLECULE_TEST_DEEPSEEK_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published MiniMax image and video references
+        run: |
+          fixture="$RUNNER_TEMP/go-minimax-media-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-image-generation-minimax@1.1.2 @molecule/api-ai-video-generation-minimax@1.1.0
+          printf 'MOLECULE_TEST_MINIMAX_IMAGES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_MINIMAX_VIDEO_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published OpenAI chat reference
+        run: |
+          fixture="$RUNNER_TEMP/go-openai-chat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-openai@1.5.5
+          printf 'MOLECULE_TEST_OPENAI_CHAT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published LLM agent reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-agent-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-agents-llm@1.1.2 @molecule/api-ai@1.6.3 \
+            @molecule/api-ai-agents@1.0.4 @molecule/api-i18n@1.0.6
+          printf 'MOLECULE_TEST_AI_AGENT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published OpenAI image reference
+        run: |
+          fixture="$RUNNER_TEMP/go-openai-image-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-image-generation-openai@1.0.4
+          printf 'MOLECULE_TEST_OPENAI_IMAGES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Discord channel reference
+        run: |
+          fixture="$RUNNER_TEMP/go-discord-channel"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-channel-discord@1.0.4
+          printf 'MOLECULE_TEST_DISCORD_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Telegram channel reference
+        run: |
+          fixture="$RUNNER_TEMP/go-telegram-channel"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-channel-telegram@1.0.5
+          printf 'MOLECULE_TEST_TELEGRAM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Messenger and WhatsApp references
+        run: |
+          fixture="$RUNNER_TEMP/go-meta-channel"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-channel-messenger@1.0.4 @molecule/api-channel-whatsapp@1.0.5
+          printf 'MOLECULE_TEST_META_CHANNEL_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Amazon SES transport reference
+        run: |
+          fixture="$RUNNER_TEMP/go-ses-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-emails-ses@1.0.12
+          printf 'MOLECULE_TEST_SES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-emails-mailgun@1.0.12 @molecule/api-emails-sendgrid@1.0.9
+          printf 'MOLECULE_TEST_EMAIL_DELIVERY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published EasyPost and Shippo shipping references
+        run: |
+          fixture="$RUNNER_TEMP/go-shipping-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-shipping-easypost@1.0.4 @molecule/api-shipping-shippo@1.0.4
+          printf 'MOLECULE_TEST_EASYPOST_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_SHIPPO_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published RevenueCat payment reference
+        run: |
+          fixture="$RUNNER_TEMP/go-revenuecat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-payments-revenuecat@1.0.6
+          printf 'MOLECULE_TEST_REVENUECAT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published deployment rollout references
+        run: |
+          fixture="$RUNNER_TEMP/go-deploy-rollout-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-deploy-rollout-default@1.1.4 @molecule/api-deploy-rollout-fly@2.0.3
+          printf 'MOLECULE_TEST_ROLLOUT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_ROLLOUT_FLY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Stability image reference
+        run: |
+          fixture="$RUNNER_TEMP/go-stability-image-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-image-generation-stability@1.0.5
+          printf 'MOLECULE_TEST_STABILITY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Gemini chat reference
+        run: |
+          fixture="$RUNNER_TEMP/go-gemini-chat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-google@1.3.10
+          printf 'MOLECULE_TEST_GEMINI_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Anthropic Messages reference
+        run: |
+          fixture="$RUNNER_TEMP/go-anthropic-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-anthropic@1.3.11
+          printf 'MOLECULE_TEST_ANTHROPIC_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published thread and project resource references
+        run: |
+          fixture="$RUNNER_TEMP/go-thread-project-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-resource-thread@1.0.10 @molecule/api-resource-project@1.0.15 \
+            @molecule/api-database-postgresql@1.4.5 \
+            @molecule/api-database@1.4.0 express@5.3.0
+          printf 'MOLECULE_TEST_THREAD_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_PROJECT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Compile the TypeScript Slack OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-slack-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            typescript@6.0.3 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 \
+            @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4 @molecule/api-secrets@1.0.2
+          node - "$fixture" "$GITHUB_WORKSPACE/packages/api/bonds/oauth/slack/src" <<'NODE'
+          const { mkdirSync, readdirSync, readFileSync, writeFileSync } = require('node:fs')
+          const { join } = require('node:path')
+          const [fixture, source] = process.argv.slice(2)
+          const ts = require(join(fixture, 'node_modules/typescript'))
+          const output = join(fixture, 'reference')
+          mkdirSync(output, { recursive: true })
+          writeFileSync(join(output, 'package.json'), '{"type":"module"}\n')
+          for (const name of readdirSync(source).filter((name) => name.endsWith('.ts'))) {
+            const js = ts.transpileModule(readFileSync(join(source, name), 'utf8'), {
+              compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+            }).outputText
+            writeFileSync(join(output, name.replace(/\.ts$/, '.js')), js)
+          }
+          NODE
+          printf 'MOLECULE_TEST_SLACK_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Dropbox Sign reference
+        run: |
+          fixture="$RUNNER_TEMP/go-hellosign-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-esign-hellosign@1.0.6
+          printf 'MOLECULE_TEST_HELLOSIGN_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Amadeus travel references
+        run: |
+          fixture="$RUNNER_TEMP/go-amadeus-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-flights-amadeus@1.0.3 @molecule/api-hotels-amadeus@1.0.3 @molecule/api-travel-amadeus@1.0.3
+          printf 'MOLECULE_TEST_AMADEUS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published agent and suite summary references
+        run: |
+          fixture="$RUNNER_TEMP/go-ai-tools-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-tools@2.2.4 @molecule/api-agent-runtime-pi@1.0.11
+          printf 'MOLECULE_TEST_GO_AI_TOOLS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_PI_RUNTIME_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_GO_PLAYWRIGHT_TRACE=%s\n' \
+            "$GITHUB_WORKSPACE/packages/api/core/ai-tools/src/__tests__/fixtures/trace-follow-401.zip" >> "$GITHUB_ENV"
+      - name: Install the pinned Yjs clients and published collaboration provider
+        run: |
+          fixture="$RUNNER_TEMP/go-yjs-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-realtime-yjs@1.0.3 yjs@13.6.33 y-protocols@1.0.7
+          printf 'MOLECULE_TEST_YJS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published remote database query references
+        run: |
+          fixture="$RUNNER_TEMP/go-remote-database-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-database-remote@1.1.0 pg@8.23.1 mysql2@3.24.6 better-sqlite3@13.0.3
+          npm rebuild --prefix "$fixture" better-sqlite3
+          printf 'MOLECULE_TEST_REMOTE_DATABASE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install published DuckDB, MotherDuck, and archive references
+        run: |
+          fixture="$RUNNER_TEMP/go-duckdb-archive"
+          mkdir -p "$fixture"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-project-archive-external-state-duckdb@1.1.0 \
+            @molecule/api-database-duckdb@1.2.0 @molecule/api-database-motherduck@1.1.5 @duckdb/node-api@2.0.0-r.1
+          entry="$fixture/node_modules/@molecule/api-project-archive-external-state-duckdb/dist/index.js"
+          test -f "$entry"
+          printf 'MOLECULE_TEST_DUCKDB_ARCHIVE_TS_ENTRY=%s\nMOLECULE_TEST_DUCKDB_NODE_DIR=%s\n' \
+            "$entry" "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_MOTHERDUCK_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install published PostgreSQL and MySQL archive references
+        run: |
+          fixture="$RUNNER_TEMP/go-relational-archive"
+          mkdir -p "$fixture"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-project-archive-external-state-postgresql@1.0.5 \
+            @molecule/api-project-archive-external-state-mysql@1.0.5 \
+            @molecule/api-database-mysql@1.6.0 @molecule/api-database@1.4.0 mysql2@3.24.6
+          postgres="$fixture/node_modules/@molecule/api-project-archive-external-state-postgresql/dist/index.js"
+          mysql="$fixture/node_modules/@molecule/api-project-archive-external-state-mysql/dist/index.js"
+          test -f "$postgres"
+          test -f "$mysql"
+          printf 'MOLECULE_TEST_ARCHIVE_POSTGRES_TS_ENTRY=%s\nMOLECULE_TEST_ARCHIVE_MYSQL_TS_ENTRY=%s\n' \
+            "$postgres" "$mysql" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_MYSQL_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install pinned BullMQ cron and queue references
+        run: |
+          MOLECULE_TEST_BULLMQ_NODE_DIR="$RUNNER_TEMP/go-bullmq"
+          mkdir -p "$MOLECULE_TEST_BULLMQ_NODE_DIR"
+          npm install --prefix "$MOLECULE_TEST_BULLMQ_NODE_DIR" --ignore-scripts --no-audit \
+            --no-fund --save-exact bullmq@5.81.3 ioredis@5.11.1 @molecule/api-cron-bullmq@1.0.4 \
+            @molecule/api-queue-redis@1.1.4 @molecule/api-queue@1.1.2 @molecule/api-bond@1.0.5
+          printf 'MOLECULE_TEST_BULLMQ_NODE_DIR=%s\n' "$MOLECULE_TEST_BULLMQ_NODE_DIR" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_BULLMQ_REDIS_URL=%s\n' "$REDIS_URL" >> "$GITHUB_ENV"
+      - name: Install pinned Cloudflare Workers D1 runtime
+        run: |
+          d1_runtime="$RUNNER_TEMP/go-d1"
+          mkdir -p "$d1_runtime"
+          npm install --prefix "$d1_runtime" --ignore-scripts --no-audit --no-fund --save-exact \
+            miniflare@4.20260730.0 wrangler@4.171.1
+          test -x "$d1_runtime/node_modules/.bin/wrangler"
+          printf 'MOLECULE_TEST_D1_NODE_DIR=%s\nMOLECULE_TEST_ARCHIVE_D1_WRANGLER=%s\n' \
+            "$d1_runtime/node_modules" "$d1_runtime/node_modules/.bin/wrangler" >> "$GITHUB_ENV"
+      - name: Check Go formatting
+        run: test -z "$(gofmt -l .)"
+      - name: Check concurrent Sprites WebSocket shutdown
+        run: go test -race -count=50 ./bonds/codesandbox/sprites
+      - name: Install the published Sprites and Fly Machines contract references
+        run: |
+          fixture="$RUNNER_TEMP/go-sprites-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-code-sandbox-flyio-sprites@1.0.11 @molecule/api-code-sandbox-flyio@1.5.6
+          printf 'MOLECULE_TEST_SPRITES_NODE_DIR=%s\nMOLECULE_TEST_FLYIO_NODE_DIR=%s\n' \
+            "$fixture" "$fixture" >> "$GITHUB_ENV"
+      - name: Pull the pinned Docker sandbox fixture
+        run: docker pull alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+      - name: Verify live Docker sandbox and durable volume contracts
+        env:
+          MOLECULE_TEST_DOCKER_SANDBOX: '1'
+        run: go test -race -count=1 -v -run '^TestLiveDocker(Sandbox|Volumes)$' ./bonds/codesandbox/docker
+      - name: Verify live local Docker model hosting
+        env:
+          MOLECULE_TEST_DOCKER_MODEL: '1'
+        run: go test -race -count=1 -v -run '^TestLiveDockerModelEndpointLifecycle$' ./bonds/modelhosting/docker
+      - name: Verify live standalone and full-stack Compose staging
+        env:
+          MOLECULE_TEST_STAGING_DOCKER: '1'
+          MOLECULE_TEST_STAGING_UP: '1'
+          MOLECULE_TEST_STAGE_NGINX: '1'
+        run: |
+          docker pull nginx@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+          go test -race -count=1 -v \
+            -run '^TestLive(DockerCompose(UpAndDown|APIOnlyUpAndDown|Config|OfflineEmbeddingsConfig|ManagedPGlite(Config)?)|APIDeploymentArtifact|StagingFrontendRoutingAndCache)$' \
+            ./staging/dockercompose
+      - name: Wait for vector, search and mail fixtures
+        run: |
+          for health in \
+            "$MOLECULE_TEST_CHROMA_URL/api/v2/heartbeat" \
+            "$MEILISEARCH_URL/health" \
+            "http://$TYPESENSE_HOST:8108/health" \
+            "$MOLECULE_TEST_MAILPIT_URL/readyz"; do
+            curl --fail --silent --show-error --output /dev/null \
+              --connect-timeout 2 --max-time 5 --retry 10 --retry-connrefused --retry-delay 1 "$health"
+          done
+      - name: Verify OAuth, screenshots, PDFs and animation with Chromium
+        run: |
+          fixture="$RUNNER_TEMP/go-chromium"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.64.1 lottie-web@5.13.0
+          npm install --prefix "$fixture/canvas" --ignore-scripts --no-audit --no-fund --include=optional --save-exact \
+            @molecule/api-canvas-render@1.0.6
+          npm install --prefix "$fixture/pdfkit" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-pdf-pdfkit@1.0.4
+          npm install --prefix "$fixture/puppeteer" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-pdf-puppeteer@1.1.1 @molecule/api-screenshots-puppeteer@1.2.0
+          printf 'MOLECULE_TEST_PDFKIT_NODE_DIR=%s\n' "$fixture/pdfkit" >> "$GITHUB_ENV"
+          PLAYWRIGHT_BROWSERS_PATH="$fixture/browsers" "$fixture/node_modules/.bin/playwright" install chromium --only-shell
+          if ! command -v pdftoppm >/dev/null || ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          chromium=$(find "$fixture/browsers" -type f -name chrome-headless-shell -print -quit)
+          test -x "$chromium"
+          MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_OAUTH_FORM_NODE_DIR="$fixture" \
+            go test -race -count=1 -v -run '^TestOAuthFormPostChromium$' ./app
+          MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_CHROMIUM_NO_SANDBOX=1 \
+            MOLECULE_TEST_CANVAS_NODE_DIR="$fixture/canvas" \
+            MOLECULE_TEST_LOTTIE_NODE_DIR="$fixture" \
+            MOLECULE_TEST_PUPPETEER_PDF_NODE_DIR="$fixture/puppeteer" \
+            MOLECULE_TEST_PUPPETEER_SCREENSHOT_NODE_DIR="$fixture/puppeteer" \
+            go test -race -count=1 -v \
+              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive|PDFMatchesPublishedProvider|ScreenshotsMatchPublishedProvider|ReusesProcessWithoutSharingCaptureState)|Canvas(Chromium(PNGAndPDFLive|MatchesPublishedRaster)|HTTPContract|PortablePDF|SVGFractionalCoordinates)|AnimationLottieSVGPaths)$' \
+              ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer ./internal/browsercapture \
+              ./utilities/canvasrender ./utilities/animationrenderer
+      - name: Prepare the TypeScript fixture client
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-fixture-fetch"
+          node --input-type=module - "$fixture" <<'JS'
+          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+          import { stripTypeScriptTypes } from 'node:module'
+          import { dirname, join } from 'node:path'
+
+          const destination = process.argv[2]
+          const source = '../packages/api/testing/mock-server/src'
+          for (const name of ['browser/fixture-fetch', 'router/router', 'states/states']) {
+            const output = join(destination, name + '.js')
+            mkdirSync(dirname(output), { recursive: true })
+            writeFileSync(output, stripTypeScriptTypes(readFileSync(join(source, name + '.ts'), 'utf8')))
+          }
+          writeFileSync(join(destination, 'package.json'), '{"type":"module"}')
+          JS
+          printf 'MOLECULE_TEST_MOCK_FIXTURE_FETCH_TS_ENTRY=%s\n' \
+            "$fixture/browser/fixture-fetch.js" >> "$GITHUB_ENV"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-mock-server@1.2.2
+          printf 'MOLECULE_TEST_MOCK_SERVER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript RAG reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-rag-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-rag-qa@1.0.4 @molecule/api-ai@1.6.3 \
+            @molecule/api-ai-embeddings@1.1.1 @molecule/api-ai-vector-store@1.0.3
+          printf 'MOLECULE_TEST_RAG_QA_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Memcached reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-memcached-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-cache-memcached@1.1.3
+          printf 'MOLECULE_TEST_MEMCACHED_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript runtime references
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-search-references"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-search-postgres@1.0.5 @molecule/api-search-sqlite@1.0.2 @molecule/api-search@1.0.5 \
+            @molecule/api-search-typesense@1.0.6 \
+            @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 \
+            @molecule/api-workflow-database@1.0.5 @molecule/api-workflow@1.0.4 @molecule/api-i18n@1.0.6 \
+            @molecule/api-ai-workflow-engine@1.0.4 @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4 \
+            @molecule/api-permissions-custom@1.0.5 @molecule/api-permissions-casbin@1.0.5 @molecule/api-permissions@1.0.4 casbin@5.51.1 \
+            @molecule/api-payments-capture@1.0.5 @molecule/api-payments-revenuecat@1.0.6 @molecule/api-payments@1.2.4 \
+            @molecule/api-payments-google@2.0.2 \
+            @molecule/api-compliance-gdpr@1.0.4 \
+            @molecule/api-image-jimp@1.0.4 \
+            @molecule/api-resource-medication@1.1.0 @molecule/api-resource-invoice@1.1.1 express@5.3.0 \
+            @molecule/app-realtime-socketio@1.1.3 @molecule/app-realtime@1.0.4 @molecule/app-logger@1.1.0
+          printf 'MOLECULE_TEST_POSTGRES_SEARCH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_SQLITE_SEARCH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_TYPESENSE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_WORKFLOW_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_WORKFLOW_ENGINE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_PERMISSIONS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_PAYMENT_CAPTURE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_REVENUECAT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_GOOGLE_PAYMENTS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_GDPR_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_JIMP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_MEDICATION_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_INVOICE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_SOCKETIO_APP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published resource template HTTP reference
+        run: |
+          fixture="$RUNNER_TEMP/go-template-http-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-resource-template@1.1.1 @molecule/api-database@1.4.0 \
+            @molecule/api-database-postgresql@1.4.5 @molecule/api-resource@1.6.0 express@5.3.0
+          printf 'MOLECULE_TEST_TEMPLATE_HTTP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published comment and activity resource references
+        run: |
+          fixture="$RUNNER_TEMP/go-comments"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-resource-comment@1.7.2 @molecule/api-resource-user@1.12.0 @molecule/api-resource-activity-feed@1.0.8 \
+            @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.3.0 express@5.3.0
+          printf 'MOLECULE_TEST_COMMENT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_ACTIVITY_FEED_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_USER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript PDF text reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-pdf-text-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            @molecule/api-document-text-pdfjs@1.1.2 @molecule/api-document-text@1.1.0 pdfjs-dist@6.5.438 unpdf@2.2.2
+          printf 'MOLECULE_TEST_PDF_TEXT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install pinned TypeScript templating references
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-templating-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-templating-mjml@1.0.6 @molecule/api-templating-handlebars@1.0.5 \
+            handlebars@4.7.10 mjml@5.4.1
+          printf 'MOLECULE_TEST_TEMPLATING_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Express server and middleware
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-express-server-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            express@5.2.1 @molecule/api-server-default-express@1.2.11 \
+            @molecule/api-middleware-body-parser-express@2.1.2 \
+            @molecule/api-middleware-cookie-parser-express@1.0.5 @molecule/api-middleware-cors-express@1.0.6
+          printf 'MOLECULE_TEST_EXPRESS_SERVER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Hono account server and database provider
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-hono-account-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @hono/node-server@2.1.11 @molecule/api-bonds-default-hono@1.0.0 \
+            @molecule/api-server-default-hono@1.0.1 @molecule/api-database-postgresql@1.4.5 \
+            @molecule/api-resource-user@1.12.0 @molecule/api-resource-device@1.3.0
+          printf 'MOLECULE_TEST_HONO_DEFAULTS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Twilio SMS bond
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-twilio-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-sms-twilio@1.0.3 axios@1.22.0
+          printf 'MOLECULE_TEST_TWILIO_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published PowerPoint exporter
+        run: |
+          fixture="$RUNNER_TEMP/go-pptx-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-export-pptx@2.0.0
+          printf 'MOLECULE_TEST_PPTX_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Sentry reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-sentry-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-error-tracking-sentry@1.0.3 @sentry/node@10.69.0
+          printf 'MOLECULE_TEST_SENTRY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript encrypted upload reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-encrypted-upload-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-uploads-encrypted@1.1.4 @molecule/api-uploads-filesystem@1.2.2 \
+            @molecule/api-encryption-aes@1.1.2
+          printf 'MOLECULE_TEST_ENCRYPTED_UPLOADS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Pinecone reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-pinecone-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-vector-store-pinecone@1.0.3 @pinecone-database/pinecone@8.1.0
+          printf 'MOLECULE_TEST_PINECONE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Slack reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-slack-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-channel-slack@1.0.4 @slack/web-api@8.2.0
+          printf 'MOLECULE_TEST_SLACK_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript OpenWeather reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-weather-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-weather-openweather@1.0.3
+          printf 'MOLECULE_TEST_OPENWEATHER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript WebSocket reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-ws-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-realtime-ws@1.0.5 ws@8.23.1
+          printf 'MOLECULE_TEST_WS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Zoom reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-zoom-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-video-meetings-zoom@1.0.3
+          printf 'MOLECULE_TEST_ZOOM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install pinned TypeScript video room references
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-video-rooms-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-video-rooms-daily-co@1.0.4 @molecule/api-video-rooms-livekit@1.0.6 livekit-server-sdk@2.19.2
+          printf 'MOLECULE_TEST_DAILY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_LIVEKIT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install pinned TypeScript wearable references
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-wearable-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-wearable-oura@1.0.5 @molecule/api-wearable-fitbit@1.0.5 @molecule/api-http@1.0.6
+          printf 'MOLECULE_TEST_OURA_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_FITBIT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript OAuth client reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-oauth-client-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-oauth-client-generic@1.0.4
+          printf 'MOLECULE_TEST_GENERIC_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript firmware reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-firmware-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            @molecule/api-resource-firmware@1.1.1 @molecule/api-database@1.4.0 \
+            @molecule/api-database-postgresql@1.4.5 zod@4.6.7 express@5.3.0
+          printf 'MOLECULE_TEST_FIRMWARE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript workspace reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-workspace-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            @molecule/api-resource-workspace@1.0.12 @molecule/api-database@1.4.0 \
+            @molecule/api-database-postgresql@1.4.5 zod@4.6.7
+          printf 'MOLECULE_TEST_WORKSPACE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Readability reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-readability-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            @molecule/api-web-content-readability@1.2.0 @molecule/api-web-content@1.1.1
+          printf 'MOLECULE_TEST_READABILITY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript RabbitMQ reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-rabbitmq-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-queue-rabbitmq@1.1.4
+          printf 'MOLECULE_TEST_RABBITMQ_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript model hosting references
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-docker-model-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-model-hosting-docker@1.0.4 @molecule/api-model-hosting-cloud-run@1.0.4 \
+            @molecule/api-model-hosting-koyeb@1.0.5 @molecule/api-model-hosting-modal@1.0.4 \
+            @molecule/api-model-hosting-runpod@1.0.5
+          printf 'MOLECULE_TEST_DOCKER_MODEL_NODE_DIR=%s\nMOLECULE_TEST_MODEL_HOSTING_NODE_DIR=%s\n' "$fixture" "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript resource references
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-template-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-resource-template@1.1.1 @molecule/api-resource-project@1.0.15 \
+            @molecule/api-resource-share@1.0.12 @molecule/api-resource-meeting@1.1.1 \
+            @molecule/api-resource-article@1.10.1 @molecule/api-resource-reaction@1.1.2 \
+            @molecule/api-resource-cart@1.0.7 @molecule/api-resource-order@1.1.10 @molecule/api-resource@1.6.0 \
+            @molecule/api-resource-thread@1.0.10 @molecule/api-resource-message@1.0.13 \
+            @molecule/api-resource-ai-conversation@1.0.10 @molecule/api-ai@1.6.3 \
+            @molecule/api-resource-payment-method@1.0.8 @molecule/api-resource-payment@1.0.10 @molecule/api-bond@1.0.5 \
+            @molecule/api-payments-paypal@1.0.10 @molecule/api-kyc-stripe-identity@1.0.6 \
+            @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 express@5.3.0 zod@4.6.7
+          for reference in TEMPLATE PROJECT SHARE MEETING ARTICLE CART ORDER THREAD MESSAGE CONVERSATION PAYMENT_METHOD PAYMENT BASE_RESOURCE PAYPAL STRIPE_IDENTITY; do
+            printf 'MOLECULE_TEST_%s_NODE_DIR=%s\n' "$reference" "$fixture" >> "$GITHUB_ENV"
+          done
+      - name: Install the pinned TypeScript forum reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-forum-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-resource-forum-thread@1.1.1 @molecule/api-database@1.4.0 \
+            @molecule/api-database-postgresql@1.4.5 express@5.3.0
+          printf 'MOLECULE_TEST_FORUM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install ImageMagick, libavif and the TypeScript Sharp reference
+        run: |
+          if ! command -v avifenc >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libavif-bin
+          fi
+          fixture="$RUNNER_TEMP/go-typescript-sharp-reference"
+          mkdir -p "$fixture/bin"
+          cd "$fixture"
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --output magick.AppImage \
+            https://github.com/ImageMagick/ImageMagick/releases/download/7.1.1-43/ImageMagick-a2d96f4-gcc-x86_64.AppImage
+          printf '%s  %s\n' 945eaba92f0d94fb4d54b45cfd67c2bdd163b987d66c6ca108d470b09049bfe0 \
+            magick.AppImage | sha256sum --check --status
+          chmod +x magick.AppImage
+          ./magick.AppImage --appimage-extract > /dev/null
+          ln -s "$fixture/squashfs-root/AppRun" "$fixture/bin/magick"
+          "$fixture/bin/magick" -version
+          printf '%s\n' "$fixture/bin" >> "$GITHUB_PATH"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-image-sharp@1.0.5
+          printf 'MOLECULE_TEST_SHARP_NODE_DIR=%s\nMOLECULE_TEST_AVIF_ENCODER=1\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Verify providers and HTTP contracts
+        env:
+          MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
+          MOLECULE_TEST_CLOUDFLARE_D1: '1'
+          MOLECULE_TEST_ARCHIVE_DOCKER: '1'
+          MOLECULE_TEST_ARCHIVE_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          MOLECULE_TEST_ARCHIVE_MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: go test -race -count=1 ./...
+      - name: Check Go module metadata
+        run: go mod tidy -diff

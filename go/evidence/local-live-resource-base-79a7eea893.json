@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "79a7eea89350e9fe14f657f3cdf926bf83610283",
+  "mode": "local-live",
+  "checks": [
+    {
+      "path": "go/infrastructure/resource/crud_test.go",
+      "case": "TestSQLiteBaseResourceCRUD",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/resource/crud_test.go",
+      "case": "TestPostgreSQLBaseResourceCRUD",
+      "status": "passed"
+    }
+  ]
+}

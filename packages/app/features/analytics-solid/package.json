@@ -51,11 +51,11 @@
   "devDependencies": {
     "@molecule/app-analytics": "1.1.4",
     "@molecule/app-framework-conformance": "0.0.0",
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-solid": "4.0.3",
     "@molecule/app-ui": "1.19.0",
-    "@molecule/app-ui-solid": "1.12.6",
+    "@molecule/app-ui-solid": "1.12.7",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "solid-js": "1.9.17",

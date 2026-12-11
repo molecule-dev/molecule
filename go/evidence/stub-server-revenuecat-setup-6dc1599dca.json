@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6dc1599dca02e023ffbcd270e5fda2cbe5e26b16",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T03:20:28Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/revenuecat_billing_test.go",
+      "case": "TestRevenueCatBillingRouteBindsBuyer",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/revenuecat/revenuecat_test.go",
+      "case": "TestRevenueCatDoesNotFollowCredentialRedirects",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/revenuecat/revenuecat_test.go",
+      "case": "TestRevenueCatMissingCredentialsHaveSetupGuidance",
+      "status": "passed"
+    }
+  ]
+}

@@ -462,6 +462,34 @@ describe('classifyTaggedError', () => {
       message: 'Error',
     })
   })
+
+  it('maps untagged Express body-parser client errors (entity.parse.failed / entity.too.large) to 400 / 413', () => {
+    expect(
+      classifyTaggedError(
+        Object.assign(new SyntaxError('Unexpected token'), {
+          type: 'entity.parse.failed',
+          status: 400,
+        }),
+      ),
+    ).toEqual({
+      statusCode: 400,
+      errorKey: 'middleware.error.badRequest',
+      message: 'Bad request.',
+    })
+
+    expect(
+      classifyTaggedError(
+        Object.assign(new Error('request entity too large'), {
+          type: 'entity.too.large',
+          status: 413,
+        }),
+      ),
+    ).toEqual({
+      statusCode: 413,
+      errorKey: 'middleware.error.payloadTooLarge',
+      message: 'The request is too large.',
+    })
+  })
 })
 
 describe('errorMiddleware (terminal sanitizing handler — L1-1 stack-leak fix)', () => {

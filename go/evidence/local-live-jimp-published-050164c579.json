@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "050164c579d7faf40772f6793b3038be0c11e72b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T03:55:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/image/jimp/published_typescript_test.go",
+      "case": "TestJimpMatchesPublishedRasterOperations",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/image/jimp/jimp_test.go",
+      "case": "TestNativeImageTransformContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/image/jimp/jimp_test.go",
+      "case": "TestJimpTransformsPreserveBMPInputFormat",
+      "status": "passed"
+    }
+  ]
+}

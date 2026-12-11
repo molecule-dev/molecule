@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6d0c4477b448604b145f665a7b3fa238d126fcc3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T13:36:08Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/device_push_test.go",
+      "case": "TestDevicePushPublicKey",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/pushnotifications/capture/capture_test.go",
+      "case": "TestCaptureConfiguredVAPIDPublicKeyLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+      "case": "TestConfiguredVAPIDKeysSignLocalPush",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "82b215f344b8f8c9a8950186ab79ae7ec4994af7",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T22:20:13Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/follows_test.go",
+      "case": "TestPostgreSQLFollowConcurrentHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/follows_test.go",
+      "case": "TestSQLiteFollowConcurrentHTTP",
+      "status": "passed"
+    }
+  ]
+}

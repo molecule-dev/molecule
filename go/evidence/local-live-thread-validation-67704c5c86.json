@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "67704c5c86a4b024a85009ccd645791bec2df2f1",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T13:35:09Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/threads_test.go",
+      "case": "TestSQLiteThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/threads_test.go",
+      "case": "TestPostgreSQLThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_test.go",
+      "case": "TestSQLiteActivityFeedHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_test.go",
+      "case": "TestPostgreSQLActivityFeedHTTP",
+      "status": "passed"
+    }
+  ],
+  "importChecks": [
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/resource-thread/browser",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/resource-thread/node",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/resource-activity-feed/browser",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/resource-activity-feed/node",
+      "status": "passed"
+    }
+  ],
+  "logSha256": {
+    "app": "964cad1dddb18718063c023872761e2a602beb8650c528dd31669b8f9511636b",
+    "import": "a2f3ffe919c66a48b93ea40ff133a53eced90348ad719e9a05a2899d7ae7f427"
+  },
+  "typescriptOracle": {
+    "path": "packages/api/resources/thread/src/validation.ts",
+    "zod": "4.6.7",
+    "sourceSHA256": "d92801d9df81844e770227a5970ec3c12f2c5d8264e456812eee4691f4f0b088",
+    "outputSHA256": "1ea3df171a80f103877439521b07d943c40a1228ff6ced1f31fd44b55b1bb0ad"
+  }
+}

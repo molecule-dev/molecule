@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8563b3e060f95cf3a24f59016e41037239bdf7b5",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T02:45:01Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/pdf/puppeteer/pdf_test.go",
+      "case": "TestChromiumPopplerPDFLive",
+      "status": "passed"
+    }
+  ]
+}

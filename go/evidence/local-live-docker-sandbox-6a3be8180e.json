@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6a3be8180e572402fb8c9409edf816b1c7d3d457",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T03:18:21Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/docker/docker_test.go",
+      "case": "TestLiveDockerSandbox",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "564f56f9a438a30e6e02a628300c1ba989eb879c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T07:08:10Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestPostgreSQLFirmwareHTTP/invalid_fleet_reference",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestPostgreSQLFirmwareHTTP/published_interoperability",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestSQLiteFirmwareHTTP/invalid_fleet_reference",
+      "status": "passed"
+    }
+  ]
+}

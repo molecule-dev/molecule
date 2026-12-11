@@ -524,4 +524,25 @@ describe('constructor', () => {
       if (token !== undefined) process.env.SPRITE_TOKEN = token
     }
   })
+
+  it('warns once per provider when onFileChange is called', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const sprite = fakeSprite('mol-watch')
+      const client = fakeClient({ sprites: { 'mol-watch': sprite } })
+      const provider = new SpritesSandboxProvider({}, client)
+      const sandbox = await provider.get('mol-watch')
+      expect(sandbox).not.toBeNull()
+      const unsub1 = sandbox!.onFileChange(() => {})
+      const unsub2 = sandbox!.onFileChange(() => {})
+      unsub1()
+      unsub2()
+      const matching = warnSpy.mock.calls.filter((args) =>
+        String(args[0]).includes('onFileChange is not supported'),
+      )
+      expect(matching).toHaveLength(1)
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
 })

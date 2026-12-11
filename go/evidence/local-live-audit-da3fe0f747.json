@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "da3fe0f74736eb2bb91cdc227323d5ad92a95165",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T21:00:25Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/audit/conformance/audit_test.go",
+      "case": "TestPostgreSQLAuditDatabase",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/audit/conformance/audit_test.go",
+      "case": "TestSQLiteAuditDatabase",
+      "status": "passed"
+    }
+  ]
+}

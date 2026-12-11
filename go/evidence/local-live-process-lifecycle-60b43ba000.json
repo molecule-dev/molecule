@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "60b43ba00059e1c2a307a397133b6c2dad7c109f",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T00:59:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+      "case": "TestProcessLifecycleHTTPDrainLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+      "case": "TestProcessLifecycleSignalLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8ac1ca509ed36d0b03b6cf858650d594db762b29",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T01:33:57Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/emails/sendmail/mailpit_test.go",
+      "case": "TestSendmailMailpitLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d902f20745b8feaa1800b531e202af41547d4410",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T09:19:35Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/payments/google/google_test.go",
+      "case": "TestGooglePlayPurchaseVerificationAndAcknowledgement",
+      "status": "passed"
+    }
+  ]
+}

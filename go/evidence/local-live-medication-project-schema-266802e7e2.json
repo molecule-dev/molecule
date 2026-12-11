@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "266802e7e239a675cbad3f1c5e3727fe32d93d2f",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T12:57:08Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/medications_test.go",
+      "case": "TestSQLiteMedicationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/medications_test.go",
+      "case": "TestPostgreSQLMedicationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/projects_test.go",
+      "case": "TestSQLiteProjectsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/projects_test.go",
+      "case": "TestPostgreSQLProjectsHTTP",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "64bd99e2a9850a91591d0534c0b41bf5e99016b8390b995a701b67f47d72408e",
+  "typescriptOracles": [
+    {
+      "path": "packages/api/resources/medication/src/validation.ts",
+      "sourceSHA256": "78960d46ba98eaaf5d1e2862878d099a3902c5800231e675aee64aeacd11bdce",
+      "outputSHA256": "688bd623295dff14b69983c0b24b70446a5fd6ea348f2f8783912503d8955a6e"
+    },
+    {
+      "path": "packages/api/resources/project/src/handlers/create.ts",
+      "sourceSHA256": "64a9cd7aee11a0055fbaf0f7b0824966ead290c0e37daaffb486fb13ac6d1ccb",
+      "outputSHA256": "7150cafa4d21035d8be7a56c329a39ef31ee6c4630de20edff42922223fbdb29"
+    },
+    {
+      "path": "packages/api/resources/project/src/handlers/update.ts",
+      "sourceSHA256": "eb6c139b54ba99e0a081e5214f2883fe833a382e186c11495776064bc3a6a41e",
+      "outputSHA256": "7150cafa4d21035d8be7a56c329a39ef31ee6c4630de20edff42922223fbdb29"
+    }
+  ]
+}

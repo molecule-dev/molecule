@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "524b9b052f112a2ea39a045b814a37fa43bf1456",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T15:12:14Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoCredentialLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoSyntheticTrackingLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoSandboxLabelLive",
+      "status": "failed",
+      "outcome": "The live sandbox quote was accepted and the vendor did not complete the label transaction."
+    }
+  ],
+  "goTestJSONSHA256": "15c1e418ed7a8e68044b6a98d79f67599c959fb9c1edd3d7b5a35b91fbb5d159",
+  "scope": "Shippo sandbox credential with live carrier account and synthetic tracking, and a separate test-mode label attempt"
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "a72da784e3e26b774cd719704066e3b9e28d250a",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-11T14:58:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/agentruntime/conformance/vendor_live_test.go",
+      "case": "TestHostedAgentProducesScopedPatch/claude-code",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/agentruntime/conformance/vendor_live_test.go",
+      "case": "TestHostedAgentProducesScopedPatch/pi",
+      "status": "passed"
+    }
+  ]
+}

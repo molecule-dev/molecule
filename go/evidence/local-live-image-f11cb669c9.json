@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f11cb669c964bd5005928838024914fa360f882b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T02:00:24Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/image/sharp/sharp_test.go",
+      "case": "TestNativeImageMagickAndAVIFLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@molecule/app-audio": "1.0.3",
-    "@molecule/app-logger": "1.1.0",
+    "@molecule/app-logger": "1.1.1",
     "@types/node": "26.6.5",
     "expo-audio": "0.4.9",
     "expo-modules-core": "2.5.0",

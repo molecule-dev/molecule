@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8537a2f5f043ae0f3f2af83e7cc44692b2a1a04e",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T13:48:19Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/calendar/conformance/calendar_test.go",
+      "case": "TestCalendarClientCredentialsLive/microsoft",
+      "status": "passed"
+    }
+  ]
+}

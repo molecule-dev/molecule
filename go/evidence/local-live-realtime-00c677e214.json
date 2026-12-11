@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "00c677e21451a7a5bba7873fedb65ca91b4554bc",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T14:31:25Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/realtime_config_test.go",
+      "case": "TestAppRealtimeStartupGuards",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_test.go",
+      "case": "TestPostgreSQLDirectMessagesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_test.go",
+      "case": "TestSQLiteDirectMessagesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSSEProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSocketIOProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestWebSocketProtocol",
+      "status": "passed"
+    }
+  ]
+}

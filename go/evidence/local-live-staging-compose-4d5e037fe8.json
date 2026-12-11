@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4d5e037fe8c3a752bf3431b5a8cb4489b7b07631",
+  "mode": "local-live",
+  "run": 48245520678,
+  "job": 148102922408,
+  "attempt": 1,
+  "checks": [
+    {
+      "path": "go/staging/dockercompose/up_test.go",
+      "case": "TestLiveDockerComposeUpAndDown",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/up_test.go",
+      "case": "TestLiveDockerComposeAPIOnlyUpAndDown",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/driver_test.go",
+      "case": "TestLiveDockerComposeConfig",
+      "status": "passed"
+    }
+  ]
+}

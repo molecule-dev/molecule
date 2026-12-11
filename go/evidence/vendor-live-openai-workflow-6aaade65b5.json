@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6aaade65b50e171c5f36b0ddc566c676eef3da4b",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T20:17:28Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/workflowengine/engine_test.go",
+      "case": "TestWorkflowOpenAILive",
+      "status": "passed"
+    }
+  ]
+}

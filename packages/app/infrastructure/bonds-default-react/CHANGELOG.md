@@ -1,5 +1,12 @@
 # @molecule/app-bonds-default-react
 
+## 3.1.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-bonds-default@1.2.3
+
 ## 3.1.2
 
 ### Patch Changes

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "afa1fbaf774eb1ae2af675e035ef43638000bd0c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T09:48:45Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/embeddings/local/published_typescript_test.go",
+      "case": "TestPublishedLocalEmbeddingsOffline",
+      "status": "passed"
+    }
+  ]
+}

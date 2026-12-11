@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "02a145e518d049b7734b519b4390473a9379352f",
+  "mode": "local-live",
+  "checks": [
+    {
+      "path": "go/app/comments_test.go",
+      "case": "TestSQLiteCommentsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/comments_test.go",
+      "case": "TestPostgreSQLCommentsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+      "case": "TestEncryptedMinIOLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/mirror/mirror_test.go",
+      "case": "TestMirrorMinIOAndFilesystemLive",
+      "status": "passed"
+    }
+  ]
+}

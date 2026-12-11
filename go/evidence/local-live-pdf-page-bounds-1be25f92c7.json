@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1be25f92c7930f0cd66b2a2135a9ed02c0b38e88",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T14:16:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/inherited-crop-and-transformed-text",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/rotated-text-past-page-edge",
+      "status": "passed"
+    }
+  ]
+}

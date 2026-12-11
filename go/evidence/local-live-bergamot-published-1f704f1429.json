@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1f704f1429cdc5cf27f54e259961cb7b0923fc0d",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T03:43:37Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/translation/bergamot/published_typescript_test.go",
+      "case": "TestBergamotMatchesPublishedCPUTranslation",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/bergamot/bergamot_test.go",
+      "case": "TestLiveBergamotGermanTranslation",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/ai-translation-bergamot",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "11589e571f355c7b837697c212e0777e34d9ffcd",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T05:45:10Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/videorooms/daily/daily_test.go",
+      "case": "TestDailySandboxLive",
+      "status": "passed"
+    }
+  ],
+  "scope": "Isolated go-prefixed private room create, read, scoped token, empty recordings, delete and absence checks."
+}

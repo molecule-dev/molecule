@@ -211,6 +211,17 @@ describe('AES-256-GCM encryption provider', () => {
       )
     })
 
+    it('should reject an oldKey with trailing garbage or non-hex characters even if prefix matches', async () => {
+      const newKey = generateKey()
+
+      await expect(provider.rotateKey(`${testKey}zzzz`, newKey)).rejects.toThrow(
+        'Old key does not match the current encryption key',
+      )
+      await expect(provider.rotateKey(`${testKey}!`, newKey)).rejects.toThrow(
+        'Old key does not match the current encryption key',
+      )
+    })
+
     it('should still decrypt pre-rotation ciphertext after rotating (transition-safe)', async () => {
       const oldCiphertext = await provider.encrypt('before-rotation')
       expect(oldCiphertext.startsWith('v1:')).toBe(true)

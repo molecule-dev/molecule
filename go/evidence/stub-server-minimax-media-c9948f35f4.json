@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c9948f35f4f7b63380605d70c3369585d2cbd894",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T21:42:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestChatProfilesReportCanonicalMissingCredentials/minimax",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aiimage/minimax/published_test.go",
+      "case": "TestMiniMaxImageLateConfigurationAndPublishedWire/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aivideo/minimax/minimax_test.go",
+      "case": "TestMiniMaxVideoSubmitAndStatusLifecycle/published_provider",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 # @molecule/app-tag-input-angular
 
+## 1.2.2
+
+### Patch Changes
+
+- Guard keyboard handlers against modified shortcuts and interactive descendants, clean up event listeners and timers across app packages, and preserve Angular icon DOM and sanitized SVG rendering.
+
 ## 1.2.1
 
 ### Patch Changes

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9f9e9d897a464fc20ff1bb4e6dfb5a4ab77a551b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T14:55:45Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/middleware_bonds_test.go",
+      "case": "TestDefaultHTTPMiddlewareBonds",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/conformance/conformance_test.go",
+      "case": "TestFilesystemUploads",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/conformance/conformance_test.go",
+      "case": "TestMinIOUploadsLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+      "case": "TestEncryptedMinIOLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/mirror/mirror_test.go",
+      "case": "TestMirrorMinIOAndFilesystemLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/core/uploads/send_test.go",
+      "case": "TestSendUploadHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/middleware/httpmiddleware/body_test.go",
+      "case": "TestScopedUploadReceiveAndDiscard",
+      "status": "passed"
+    }
+  ]
+}

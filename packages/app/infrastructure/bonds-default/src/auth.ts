@@ -213,6 +213,7 @@ export function createDefaultAuthClientWithHttpSync<
   setupAuthDefault: () => void
 } {
   const authClient = createJWTAuthClient<TUser, TRegister>(authConfig)
+  let unsubscribeAuthListener: (() => void) | undefined
   return {
     authClient,
     setupAuthDefault: () => {
@@ -227,7 +228,8 @@ export function createDefaultAuthClientWithHttpSync<
       // itself on every request, so a session adopted by `setSession()` (no auth
       // event) or re-adopted for the same profile (no state change) is sent at once.
       setHttpAuthTokenSource(() => authClient.getAccessToken())
-      authClient.addEventListener((event: AuthEvent<TUser>) => {
+      unsubscribeAuthListener?.()
+      unsubscribeAuthListener = authClient.addEventListener((event: AuthEvent<TUser>) => {
         if (event.type === 'login' || event.type === 'register' || event.type === 'refresh') {
           // Mirror the auth client's token EXACTLY — including null. Cookie-session
           // APIs issue no body token (the credential is the httpOnly cookie), and
@@ -285,6 +287,7 @@ export function createDefaultAuthClientWithFetchClient<
   setupAuthDefault: () => void
 } {
   const authClient = createJWTAuthClient<TUser, TRegister>(authConfig)
+  let unsubscribeAuthListener: (() => void) | undefined
   return {
     authClient,
     setupAuthDefault: () => {
@@ -303,7 +306,8 @@ export function createDefaultAuthClientWithFetchClient<
       setHttpClient(httpClient)
       setClient(authClient)
       registerAuthGate(authClient)
-      authClient.addEventListener((event: AuthEvent<TUser>) => {
+      unsubscribeAuthListener?.()
+      unsubscribeAuthListener = authClient.addEventListener((event: AuthEvent<TUser>) => {
         // The client bonded NOW, resolved per event: an app that bonds its own client after
         // this setup sends through that one, never through the client created above.
         if (event.type === 'login' || event.type === 'register' || event.type === 'refresh') {

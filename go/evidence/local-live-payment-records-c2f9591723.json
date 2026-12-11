@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c2f95917232729cdcc19324910f9aa1c94c2ff2b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T09:59:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/payment_records_test.go",
+      "case": "TestPostgreSQLPaymentRecords",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/payment_records_typescript_test.go",
+      "case": "TestPublishedPaymentRecordsSharePostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/payment_records_test.go",
+      "case": "TestSQLitePaymentRecords",
+      "status": "passed"
+    }
+  ]
+}

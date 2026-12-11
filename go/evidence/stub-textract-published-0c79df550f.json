@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0c79df550f41a0cb160c60198aff9693053fef1c",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T19:31:57Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ocr/textract/textract_test.go",
+      "case": "TestTextractAcceptsJPEGAliasAndEmptyResult",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/textract/textract_test.go",
+      "case": "TestTextractLateSettingsAndPublishedResult/published",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/textract/textract_test.go",
+      "case": "TestTextractSendsSignedDocumentAndUsesOnlyLineBlocks",
+      "status": "passed"
+    }
+  ]
+}

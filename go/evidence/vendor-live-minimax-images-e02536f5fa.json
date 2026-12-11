@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "e02536f5fadc9d8edb132e62a743370424d5d2a1",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T16:43:21Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aiimage/minimax/minimax_test.go",
+      "case": "TestMiniMaxImagesLive",
+      "status": "passed"
+    }
+  ]
+}

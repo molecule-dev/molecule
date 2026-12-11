@@ -4,7 +4,15 @@
  * @module
  */
 
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core'
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  inject,
+  Input,
+  Output,
+} from '@angular/core'
+import { DomSanitizer, type SafeHtml } from '@angular/platform-browser'
 
 import { useTranslation } from '@molecule/app-angular'
 import type { InputType, KitFieldChangeEvent, Size, UIClassMap } from '@molecule/app-ui'
@@ -204,11 +212,13 @@ export class MoleculeInput {
     )
   }
 
+  private readonly sanitizer = inject(DomSanitizer)
+
   /**
    * Generates the SVG markup for the clear button icon.
-   * @returns The SVG string for the clear icon.
+   * @returns The sanitized SVG for the clear icon.
    */
-  get clearIconSvg(): string {
-    return getIconSvg('x-mark', this.cm.iconSm)
+  get clearIconSvg(): SafeHtml {
+    return this.sanitizer.bypassSecurityTrustHtml(getIconSvg('x-mark', this.cm.iconSm))
   }
 }

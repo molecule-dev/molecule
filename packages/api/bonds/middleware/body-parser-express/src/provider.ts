@@ -238,6 +238,61 @@ const urlEncodedParser: express.RequestHandler = async (req, res, next) => {
 }
 
 /**
+ * Express `body-parser` error types that represent client-side malformed,
+ * oversized, or unsupported JSON requests rather than internal server faults.
+ */
+const JSON_BODY_CLIENT_ERROR_TYPES = new Set([
+  'entity.parse.failed',
+  'entity.too.large',
+  'encoding.unsupported',
+  'charset.unsupported',
+  'request.aborted',
+])
+
+/**
+ * Tags Express JSON body-parser client errors with Molecule's `statusCode` and
+ * `errorKey` so terminal error middleware returns 400/413/415 JSON instead of
+ * treating malformed JSON or oversized bodies as 500 server errors.
+ *
+ * @param error - The error passed by `express.json()` to `next`.
+ * @returns The same error (tagged in place when it is a client body error).
+ */
+const tagJsonBodyError = (error: unknown): unknown => {
+  if (typeof error !== 'object' || error === null) return error
+  const candidate = error as {
+    type?: unknown
+    status?: unknown
+    statusCode?: unknown
+    errorKey?: unknown
+  }
+  if (typeof candidate.errorKey === 'string') return error
+  const type = typeof candidate.type === 'string' ? candidate.type : ''
+  const rawStatus =
+    typeof candidate.statusCode === 'number'
+      ? candidate.statusCode
+      : typeof candidate.status === 'number'
+        ? candidate.status
+        : undefined
+  const isClientError =
+    JSON_BODY_CLIENT_ERROR_TYPES.has(type) ||
+    rawStatus === 400 ||
+    rawStatus === 413 ||
+    rawStatus === 415
+  if (!isClientError) return error
+
+  const statusCode =
+    type === 'entity.too.large' || rawStatus === 413
+      ? 413
+      : type === 'encoding.unsupported' || type === 'charset.unsupported' || rawStatus === 415
+        ? 415
+        : 400
+  const answer = statusCode === 413 ? URL_ENCODED_ANSWER[413] : URL_ENCODED_ANSWER[400]
+  candidate.statusCode = statusCode
+  candidate.errorKey = answer.errorKey
+  return error
+}
+
+/**
  * Express body parser middleware provider.
  *
  * Routes requests to the appropriate parser: `busboy` for URL-encoded bodies, or Express's
@@ -270,7 +325,7 @@ export const provider: Middleware = (req, res, next) => {
   } else {
     jsonParser(expressReq, expressRes, (error?: unknown) => {
       if (!error) expressReq.body ??= {}
-      next(error)
+      next(error ? tagJsonBodyError(error) : error)
     })
   }
 }
@@ -282,5 +337,8 @@ export const provider: Middleware = (req, res, next) => {
  */
 export const jsonParserFactory = (options?: JsonParserOptions): Middleware => {
   const middleware = express.json(options)
-  return (req, res, next) => middleware(req as express.Request, res as express.Response, next)
+  return (req, res, next) =>
+    middleware(req as express.Request, res as express.Response, (error?: unknown) => {
+      next(error ? tagJsonBodyError(error) : error)
+    })
 }

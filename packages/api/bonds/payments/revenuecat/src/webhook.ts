@@ -249,10 +249,11 @@ export const parseWebhookEvent = (
   }
 
   const status = mapEventStatus(event, now)
+  const expMs = event.expiration_at_ms
   const expiresAt =
-    event.expiration_at_ms === null || event.expiration_at_ms === undefined
-      ? undefined
-      : new Date(event.expiration_at_ms).toISOString()
+    typeof expMs === 'number' && Number.isFinite(expMs) && Math.abs(expMs) <= 8.64e15
+      ? new Date(expMs).toISOString()
+      : undefined
 
   return {
     type,

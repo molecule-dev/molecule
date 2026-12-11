@@ -312,10 +312,19 @@ export class PricingPage implements OnInit, PricingPageProps {
       await this.onCheckout(tier, price)
       return
     }
+    const isSafeRedirectUrl = (url: string): boolean => {
+      const trimmed = url.trim()
+      if (!trimmed) return false
+      if (trimmed.startsWith('/')) {
+        return trimmed.charAt(1) !== '/' && trimmed.charAt(1) !== '\\'
+      }
+      return /^https?:\/\//i.test(trimmed)
+    }
     const response = await this.startState.start(price.stripePriceId)
-    if (response?.checkoutUrl && typeof window !== 'undefined') {
+    if (typeof window === 'undefined') return
+    if (response?.checkoutUrl && isSafeRedirectUrl(response.checkoutUrl)) {
       window.location.assign(response.checkoutUrl)
-    } else if (response?.updated && typeof window !== 'undefined') {
+    } else if (response?.updated) {
       window.location.reload()
     }
   }

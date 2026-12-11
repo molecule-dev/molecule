@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "bc5cfbe5db7f45fb4fd347c6fdde40a46154a5ab",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T10:59:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/positioned-text-on-one-line",
+      "status": "passed"
+    }
+  ]
+}

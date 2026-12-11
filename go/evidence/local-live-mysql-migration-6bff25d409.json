@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "mode": "local-live",
+  "revision": "6bff25d40909c99aaedba4debca3846889ef2752",
+  "recordedAt": "2026-12-09T16:20:04Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/mysql/migrate_test.go",
+      "case": "TestMySQLLiveMigrationLedger",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "c84748e23c0af58ecabb4ed70e74838fe79e1a2cb8b01a11abd1ea2a3361b93a"
+}

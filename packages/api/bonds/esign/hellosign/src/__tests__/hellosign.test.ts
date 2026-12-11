@@ -542,6 +542,26 @@ describe('HelloSign provider', () => {
       const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>
       expect(headers.Authorization).toMatch(/^Basic /)
     })
+
+    it('omits signedAt instead of throwing when HelloSign returns an out-of-range signed_at timestamp', async () => {
+      fetchMock.mockResolvedValue(
+        mockResponse({
+          signature_request: helloSignSignatureRequest({
+            signatures: [
+              {
+                signer_email_address: 'alice@example.com',
+                signer_name: 'Alice',
+                status_code: 'signed',
+                signed_at: 1e16,
+              },
+            ],
+          }),
+        }),
+      )
+      const { provider } = await import('../provider.js')
+      const result = await provider.getSignatureRequest('sig_abc123')
+      expect(result.signers[0].signedAt).toBeUndefined()
+    })
   })
 
   describe('index exports', () => {

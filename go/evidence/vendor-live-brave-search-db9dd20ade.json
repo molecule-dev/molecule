@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "db9dd20adedf217a45f8b29ec326f77d69132871",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T00:56:31Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/websearch/brave/brave_test.go",
+      "case": "TestBraveSearchLive",
+      "status": "passed"
+    }
+  ]
+}

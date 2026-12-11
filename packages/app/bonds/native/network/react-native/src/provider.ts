@@ -131,47 +131,71 @@ export function createReactNativeNetworkProvider(
   const onlineListeners: Array<() => void> = []
   const offlineListeners: Array<() => void> = []
   let unsubscribeNetInfo: (() => void) | undefined
+  let listeningPromise: Promise<void> | undefined
+
+  /** Whether any subscriber is currently registered. */
+  const hasListeners = (): boolean =>
+    changeListeners.length > 0 || onlineListeners.length > 0 || offlineListeners.length > 0
+
+  /** Tears down the underlying NetInfo subscription once no subscribers remain. */
+  const stopListeningIfIdle = (): void => {
+    if (!hasListeners() && unsubscribeNetInfo) {
+      const unsub = unsubscribeNetInfo
+      unsubscribeNetInfo = undefined
+      unsub()
+    }
+  }
 
   /**
-   * Initializes the NetInfo event listener.
+   * Initializes the NetInfo event listener, coalescing concurrent callers.
    */
   async function ensureListening(): Promise<void> {
     if (unsubscribeNetInfo) return
+    if (listeningPromise) return listeningPromise
 
-    const NetInfo = await getNetInfo()
-    const initialState = await NetInfo.fetch()
-    lastStatus = toNetworkStatus(initialState)
+    listeningPromise = (async () => {
+      try {
+        const NetInfo = await getNetInfo()
+        const initialState = await NetInfo.fetch()
+        lastStatus = toNetworkStatus(initialState)
+        if (!hasListeners() || unsubscribeNetInfo) return
 
-    unsubscribeNetInfo = NetInfo.addEventListener((state) => {
-      const previous = lastStatus ?? toNetworkStatus(state)
-      const current = toNetworkStatus(state)
-      lastStatus = current
+        unsubscribeNetInfo = NetInfo.addEventListener((state) => {
+          const previous = lastStatus ?? toNetworkStatus(state)
+          const current = toNetworkStatus(state)
+          lastStatus = current
 
-      const event: NetworkChangeEvent = {
-        previous,
-        current,
-        connectivityChanged: previous.connected !== current.connected,
-        connectionTypeChanged: previous.connectionType !== current.connectionType,
+          const event: NetworkChangeEvent = {
+            previous,
+            current,
+            connectivityChanged: previous.connected !== current.connected,
+            connectionTypeChanged: previous.connectionType !== current.connectionType,
+          }
+
+          for (const listener of [...changeListeners]) {
+            listener(event)
+          }
+
+          if (current.connected && !previous.connected) {
+            logger.debug('Network online', current.connectionType)
+            for (const listener of [...onlineListeners]) {
+              listener()
+            }
+          }
+
+          if (!current.connected && previous.connected) {
+            logger.debug('Network offline')
+            for (const listener of [...offlineListeners]) {
+              listener()
+            }
+          }
+        })
+      } finally {
+        listeningPromise = undefined
       }
+    })()
 
-      for (const listener of changeListeners) {
-        listener(event)
-      }
-
-      if (current.connected && !previous.connected) {
-        logger.debug('Network online', current.connectionType)
-        for (const listener of onlineListeners) {
-          listener()
-        }
-      }
-
-      if (!current.connected && previous.connected) {
-        logger.debug('Network offline')
-        for (const listener of offlineListeners) {
-          listener()
-        }
-      }
-    })
+    return listeningPromise
   }
 
   const provider: NetworkProvider = {
@@ -194,45 +218,49 @@ export function createReactNativeNetworkProvider(
 
     onChange(callback: (event: NetworkChangeEvent) => void): () => void {
       changeListeners.push(callback)
-      void ensureListening()
+      void ensureListening().catch((err) => logger.debug('Failed to start network listener', err))
       return () => {
         const index = changeListeners.indexOf(callback)
         if (index >= 0) changeListeners.splice(index, 1)
+        stopListeningIfIdle()
       }
     },
 
     onOnline(callback: () => void): () => void {
       onlineListeners.push(callback)
-      void ensureListening()
+      void ensureListening().catch((err) => logger.debug('Failed to start network listener', err))
       return () => {
         const index = onlineListeners.indexOf(callback)
         if (index >= 0) onlineListeners.splice(index, 1)
+        stopListeningIfIdle()
       }
     },
 
     onOffline(callback: () => void): () => void {
       offlineListeners.push(callback)
-      void ensureListening()
+      void ensureListening().catch((err) => logger.debug('Failed to start network listener', err))
       return () => {
         const index = offlineListeners.indexOf(callback)
         if (index >= 0) offlineListeners.splice(index, 1)
+        stopListeningIfIdle()
       }
     },
 
     async checkConnectivity(url?: string): Promise<boolean> {
       const targetUrl = url ?? connectivityCheckUrl
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), connectivityCheckTimeout)
       try {
-        const controller = new AbortController()
-        const timeoutId = setTimeout(() => controller.abort(), connectivityCheckTimeout)
         const response = await fetch(targetUrl, {
           method: 'HEAD',
           signal: controller.signal,
         })
-        clearTimeout(timeoutId)
         return response.ok || response.status === 204
       } catch (err) {
         logger.debug('Connectivity check failed', err)
         return false
+      } finally {
+        clearTimeout(timeoutId)
       }
     },
 

@@ -43,12 +43,46 @@ export async function createUnit(req: MoleculeRequest, res: MoleculeResponse): P
       return
     }
 
-    if (!input.name?.trim()) {
+    if (typeof input.name !== 'string' || !input.name.trim()) {
       res.status(400).json({
         error: t('property.error.unitNameRequired', undefined, {
           defaultValue: 'Unit name is required',
         }),
         errorKey: 'property.error.unitNameRequired',
+      })
+      return
+    }
+
+    const isNonNegInt = (v: unknown): boolean =>
+      v === undefined ||
+      v === null ||
+      (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 2_147_483_647)
+    const isValidFloor =
+      input.floor === undefined ||
+      input.floor === null ||
+      (typeof input.floor === 'number' &&
+        Number.isInteger(input.floor) &&
+        input.floor >= -2_147_483_648 &&
+        input.floor <= 2_147_483_647)
+    const isValidArea =
+      input.areaSquareMetres === undefined ||
+      input.areaSquareMetres === null ||
+      (typeof input.areaSquareMetres === 'number' &&
+        Number.isFinite(input.areaSquareMetres) &&
+        input.areaSquareMetres >= 0)
+
+    if (
+      !isValidFloor ||
+      !isNonNegInt(input.bedrooms) ||
+      !isNonNegInt(input.bathrooms) ||
+      !isNonNegInt(input.maxOccupancy) ||
+      !isValidArea
+    ) {
+      res.status(400).json({
+        error: t('resource.error.badRequest', undefined, {
+          defaultValue: 'Bad request.',
+        }),
+        errorKey: 'resource.error.badRequest',
       })
       return
     }

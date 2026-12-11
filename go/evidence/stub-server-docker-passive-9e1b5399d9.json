@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9e1b5399d9c9db9092fd076f0373a8a01463c1fd",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T05:48:55Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/docker/readonly_test.go",
+      "case": "TestDockerPassiveWorkspaceArchiveUsesNoExec",
+      "status": "passed"
+    }
+  ]
+}

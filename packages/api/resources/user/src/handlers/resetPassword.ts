@@ -60,9 +60,11 @@ export const resetPassword = ({
 }: types.HandlerResource) => {
   return async (req: ResetPasswordRequest) => {
     try {
-      const { token, password } = req.body
+      const rawBody =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+      const { token, password } = rawBody
 
-      if (!token) {
+      if (typeof token !== 'string' || !token) {
         return {
           statusCode: 400,
           body: {
@@ -72,7 +74,7 @@ export const resetPassword = ({
         }
       }
 
-      if (!password) {
+      if (typeof password !== 'string' || !password) {
         return {
           statusCode: 400,
           body: {
@@ -166,7 +168,27 @@ export const resetPassword = ({
         }
       }
 
-      const passwordHash = await hash(password)
+      let passwordHash: string
+      try {
+        passwordHash = await hash(password)
+      } catch (error) {
+        if (error instanceof RangeError) {
+          return {
+            statusCode: 400,
+            body: {
+              error: t(
+                'user.error.passwordTooLong',
+                { max: 72 },
+                {
+                  defaultValue: 'Password must be at most {{max}} characters',
+                },
+              ),
+              errorKey: 'user.error.passwordTooLong',
+            },
+          }
+        }
+        throw error
+      }
       // Consume the link ATOMICALLY: the password write and the token clear
       // are one WHERE-guarded update matching the very token hash that was
       // just verified, so of two concurrent requests holding the same link

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7a6a0acd9c00627388928041dc1d9ae4ab29bfde",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T02:10:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/grades_test.go",
+      "case": "TestSQLiteGradeHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/grades_test.go",
+      "case": "TestPostgreSQLGradeHTTP",
+      "status": "passed"
+    }
+  ]
+}

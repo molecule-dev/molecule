@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "a419a9c9cd8fc9e7d14f4d20a7a1c557caaf7047",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/testing/mockserver/discovery_test.go",
+      "case": "TestFixtureDiscoveryFromLiveMountedRoutes",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "486e7361b3320f3fce2f003bfeeb1ac4fa5e29a292ffb224f7c60699d7c42f23"
+}

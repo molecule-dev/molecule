@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3af2481b1b4f36743eae7a4f8b9fd476ed08afb6",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T23:19:03Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/pglite/embedded_test.go",
+      "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/published_typescript_test.go",
+      "case": "TestPGlitePublishedTypeScriptRoundTrip",
+      "status": "passed"
+    }
+  ]
+}

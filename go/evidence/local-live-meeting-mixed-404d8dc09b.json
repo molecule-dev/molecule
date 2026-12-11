@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "404d8dc09b9bc6913ed7ee37949eb1988b533260",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T04:09:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/meeting_typescript_test.go",
+      "case": "TestPublishedMeetingHTTPSharedPostgreSQL/typescript-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/meeting_typescript_test.go",
+      "case": "TestPublishedMeetingHTTPSharedPostgreSQL/go-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/meetings_test.go",
+      "case": "TestSQLiteMeetingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/meetings_test.go",
+      "case": "TestPostgreSQLMeetingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/project_typescript_test.go",
+      "case": "TestPublishedProjectHandlersSharePostgreSQL/typescript-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/project_typescript_test.go",
+      "case": "TestPublishedProjectHandlersSharePostgreSQL/go-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/share_typescript_test.go",
+      "case": "TestPublishedShareServiceSharesPostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/template_typescript_test.go",
+      "case": "TestPublishedTemplateServiceSharesPostgreSQL",
+      "status": "passed"
+    }
+  ]
+}

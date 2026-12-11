@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "38a7d280a15866ab7bb1458706166811095ad032",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T12:55:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaMultimodalONNXMatchesPublishedProvider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaONNXPythonReferenceLive",
+      "status": "passed"
+    }
+  ]
+}

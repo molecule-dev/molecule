@@ -118,9 +118,10 @@ describe('propsSchema', () => {
     expect(result.success).toBe(true)
   })
 
-  it('should reject invalid platformKey', () => {
-    const result = propsSchema.safeParse({ ...validProps, platformKey: 'paypal' })
-    expect(result.success).toBe(false)
+  it('should accept additional payment providers (paypal, revenuecat) and reject non-string platformKey', () => {
+    expect(propsSchema.safeParse({ ...validProps, platformKey: 'paypal' }).success).toBe(true)
+    expect(propsSchema.safeParse({ ...validProps, platformKey: 'revenuecat' }).success).toBe(true)
+    expect(propsSchema.safeParse({ ...validProps, platformKey: 123 }).success).toBe(false)
   })
 
   it('should accept optional transactionId', () => {

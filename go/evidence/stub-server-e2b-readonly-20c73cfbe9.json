@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "20c73cfbe933a57445bd3b7af91a1618393f6bca",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T03:42:26Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/e2b/readonly_test.go",
+      "case": "TestE2BReadOnlyDoesNotConnectOrWake",
+      "status": "passed"
+    }
+  ]
+}

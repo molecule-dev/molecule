@@ -66,6 +66,7 @@ export const Tabs = withDisplayName<WithRef<TabsProps<string>, HTMLDivElement>>(
   }
 
   const handleKeyDown = (event: KeyboardEvent & { currentTarget: HTMLButtonElement }): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     // A disabled Tabs disables every tab.
     const enabled = local.disabled ? [] : local.items.filter((item) => !item.disabled)
     if (enabled.length === 0) return

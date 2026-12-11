@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c13158dc2fe7f305cc2bc9ea0e040702251b0e2e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T07:58:34Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/translation/bergamot/bergamot_test.go",
+      "case": "TestLiveBergamotGermanTranslation",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaultbonds/standard_test.go",
+      "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
+      "status": "passed"
+    }
+  ]
+}

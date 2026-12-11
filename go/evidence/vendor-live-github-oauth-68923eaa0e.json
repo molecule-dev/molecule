@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "68923eaa0e445d7ff3c02f9964389eac4e6e656f",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T07:35:33Z",
+  "exitCode": 0,
+  "configuredCredentialCount": 2,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/conformance/live_test.go",
+      "case": "TestOAuthClientCredentialsLive/github",
+      "status": "passed"
+    }
+  ]
+}

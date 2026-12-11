@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d0ad26b22a264851bb1e3f514aa20ff07a08e5f1",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T04:59:24Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/uploads/encrypted/published_typescript_test.go",
+      "case": "TestEncryptedFilesMatchPublishedTypeScript",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+      "case": "TestEncryptedUploadPreservesContextsAndRejectsTampering",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+      "case": "TestEncryptedMinIOLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/uploads-encrypted",
+      "status": "passed"
+    }
+  ]
+}

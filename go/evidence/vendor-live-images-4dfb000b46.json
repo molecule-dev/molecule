@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4dfb000b46e70b7b4ca6a2d4bbabd52f69b069cf",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T16:37:52Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/aiimage/minimax/minimax_test.go",
+      "case": "TestMiniMaxImagesLive",
+      "status": "failed"
+    },
+    {
+      "path": "go/bonds/aiimage/openai/openai_test.go",
+      "case": "TestOpenAIImagesLive",
+      "status": "failed"
+    }
+  ]
+}

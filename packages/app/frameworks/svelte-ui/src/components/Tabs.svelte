@@ -62,6 +62,7 @@
   }
 
   const handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     // A disabled Tabs disables every tab, whatever its item says.
     const enabled = disabled ? [] : items.filter((item) => !item.disabled)
     if (enabled.length === 0) return

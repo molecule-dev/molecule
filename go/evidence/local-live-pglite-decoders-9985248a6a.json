@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9985248a6a01bdd1db3bf3b4dd4a953f91d7b1b4",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T06:47:03Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/pglite/decoder_test.go",
+      "case": "TestEmbeddedPGliteColumnDecodersMatchPublishedOverrides",
+      "status": "passed"
+    }
+  ]
+}

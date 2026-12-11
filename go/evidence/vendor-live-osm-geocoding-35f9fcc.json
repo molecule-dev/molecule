@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "revision": "35f9fcc4bc296ae2b58214e16f54cb8599e2f485",
+  "recordedAt": "2026-12-07T22:53:28Z",
+  "checks": [
+    {
+      "case": "TestOSMPublicGeocodingLive/Nominatim",
+      "path": "go/bonds/geolocation/conformance/osm_test.go",
+      "status": "passed"
+    },
+    {
+      "case": "TestOSMPublicGeocodingLive/Photon",
+      "path": "go/bonds/geolocation/conformance/osm_test.go",
+      "status": "passed"
+    }
+  ]
+}

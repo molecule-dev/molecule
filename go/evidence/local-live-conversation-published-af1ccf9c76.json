@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "af1ccf9c762865e03eb8370cdf7e543a950aeb81",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T07:56:32Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/conversation_typescript_test.go",
+      "case": "TestPublishedConversationHistorySharesPostgreSQL",
+      "status": "passed"
+    }
+  ]
+}

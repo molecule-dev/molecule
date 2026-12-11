@@ -242,7 +242,12 @@ export const paymentProvider: PaymentProvider = {
       const subscriptionItem = (items?.data?.[0] ?? {}) as Record<string, unknown>
       const periodEnd = (subscriptionItem.current_period_end ??
         subscriptionData.current_period_end) as number | undefined
-      const expiresAt = periodEnd ? new Date(periodEnd * 1000).toISOString() : undefined
+      const periodEndMs =
+        typeof periodEnd === 'number' && periodEnd !== 0 ? periodEnd * 1000 : Number.NaN
+      const expiresAt =
+        Number.isFinite(periodEndMs) && Math.abs(periodEndMs) <= 8.64e15
+          ? new Date(periodEndMs).toISOString()
+          : undefined
 
       const autoRenews =
         event.type !== 'customer.subscription.deleted' &&

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "414756e66735f43efcab36bb9b7a5c2d9dfa7918",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T18:33:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/payments/google/google_test.go",
+      "case": "TestGooglePlayConfiguredCredentialLive/OAuthToken",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/google/google_test.go",
+      "case": "TestGooglePlayConfiguredCredentialLive/PublisherCatalog",
+      "status": "passed"
+    }
+  ]
+}

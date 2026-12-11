@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "cad038ba902d0d1ca2c4ed3e971f60a6d7ba3f07",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T08:26:26Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxBadRequestIsTerminalAndSafe/context/published",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxBadRequestIsTerminalAndSafe/parameter/published",
+      "status": "passed"
+    }
+  ]
+}
