@@ -296,6 +296,8 @@ fn handlebars_matches_published_provider_for_config_and_rendering() {
         .expect("set MOLECULE_TEST_HANDLEBARS_JS_MODULE to the pinned package entry");
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/handlebars-reference.mjs");
     let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
         .arg(fixture)
         .arg(reference)
         .output()
@@ -332,6 +334,79 @@ fn mjml_renders_dynamic_responsive_content_with_no_include_loader() {
         &data,
         &RenderOptions::default(),
     ), Err(TemplateError::Invalid));
+}
+
+#[test]
+#[ignore = "requires installing the exact published MJML provider"]
+fn mjml_matches_published_constructor_bindings_and_compiled_validation() {
+    let source = concat!(
+        "<mjml><mj-body><mj-section><mj-column><mj-text>{{> notice}}</mj-text>",
+        "<mj-button href=\"{{link}}\">Open fixture</mj-button>",
+        "</mj-column></mj-section></mj-body></mjml>",
+    );
+    let warned = source.replacen(
+        "<mjml>",
+        "<mjml><mj-head><mj-breakpoint width=\"480px\" rust-extra=\"ignored\" /></mj-head>",
+        1,
+    );
+    let data: TemplateData = serde_json::from_value(json!({
+        "recipient":"<strong>Rust</strong>", "link":"https://example.invalid/rust-action",
+    }))
+    .unwrap();
+    let markers = [
+        "rust-shared &lt;strong&gt;Rust&lt;/strong&gt;",
+        "rust-local <strong>Rust</strong>",
+        "href=\"https://example.invalid/rust-action\"",
+        "Open fixture",
+        "@media",
+    ];
+    let project = |html: &str| markers.map(|marker| html.contains(marker));
+    let partials = [("notice".to_owned(), "{{badge}} {{recipient}}".to_owned())].into();
+    let mut options = RenderOptions {
+        partials,
+        ..Default::default()
+    };
+    options
+        .helpers
+        .insert("badge".into(), Arc::new(|_| "rust-shared".into()));
+    let provider = Templates::mjml_with_options(ValidationLevel::Strict, &options).unwrap();
+    options.escape = Some(false);
+    options
+        .helpers
+        .insert("badge".into(), Arc::new(|_| "rust-local".into()));
+    let render =
+        |options: &RenderOptions| project(&provider.render(source, &data, options).unwrap());
+    let defaults = RenderOptions::default();
+    let baseline = render(&defaults);
+    let local = render(&options);
+    let compiled = provider.compile(&warned).unwrap();
+    assert_eq!(baseline, [true, false, true, true, true]);
+    assert_eq!(local, [false, true, true, true, true]);
+    let native = json!({
+        "baseline": baseline,
+        "local": local,
+        "afterLocal": render(&defaults),
+        "compiled": project(&provider.render_compiled(&compiled, &data).unwrap()),
+        "compiledId": compiled.id().starts_with("mjml-"),
+        "rejected": matches!(provider.render(&warned, &data, &defaults), Err(TemplateError::Invalid)),
+    });
+    let reference = std::env::var_os("MOLECULE_TEST_MJML_JS_MODULE").unwrap();
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/mjml-reference.mjs"))
+        .arg(reference)
+        .arg(
+            json!({ "source": source, "warned": warned, "data": data, "markers": markers })
+                .to_string(),
+        )
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "published MJML fixture failed");
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    );
 }
 
 #[test]

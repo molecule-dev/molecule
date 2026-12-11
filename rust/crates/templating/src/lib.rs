@@ -77,19 +77,26 @@ impl Templates {
 
     /// Initialize a Handlebars provider with its default escape policy and shared bindings.
     pub fn handlebars_with_options(options: &RenderOptions) -> Result<Self> {
-        let mut provider = Self::handlebars(options.escape.unwrap_or(true));
-        configure(
-            provider
-                .engine
-                .get_mut()
-                .map_err(|_| TemplateError::Unavailable)?,
-            options,
-        )?;
-        Ok(provider)
+        Self::handlebars(options.escape.unwrap_or(true)).with_bindings(options)
     }
 
     pub fn mjml(validation: ValidationLevel) -> Self {
         Self::new(true, Format::Mjml(validation))
+    }
+
+    /// Initialize MJML rendering with shared Handlebars helpers and partials.
+    pub fn mjml_with_options(validation: ValidationLevel, options: &RenderOptions) -> Result<Self> {
+        Self::mjml(validation).with_bindings(options)
+    }
+
+    fn with_bindings(mut self, options: &RenderOptions) -> Result<Self> {
+        configure(
+            self.engine
+                .get_mut()
+                .map_err(|_| TemplateError::Unavailable)?,
+            options,
+        )?;
+        Ok(self)
     }
 
     fn new(escape: bool, format: Format) -> Self {
@@ -113,6 +120,7 @@ impl Templates {
         parsed: Template,
         data: &TemplateData,
         options: &RenderOptions,
+        format: Format,
     ) -> Result<String> {
         let mut engine = self
             .engine
@@ -133,7 +141,7 @@ impl Templates {
         }
         result.map_err(|_| TemplateError::Invalid)?;
         let html = String::from_utf8(rendered.bytes).map_err(|_| TemplateError::Unavailable)?;
-        match self.format {
+        match format {
             Format::Html => Ok(html),
             Format::Mjml(validation) => render_mjml(html, validation),
         }
@@ -142,7 +150,7 @@ impl Templates {
 
 impl TemplateProvider for Templates {
     fn render(&self, source: &str, data: &TemplateData, options: &RenderOptions) -> Result<String> {
-        self.render_template(Self::parsed(source)?, data, options)
+        self.render_template(Self::parsed(source)?, data, options, self.format)
     }
 
     fn compile(&self, source: &str) -> Result<CompiledTemplate> {
@@ -166,7 +174,16 @@ impl TemplateProvider for Templates {
             .state::<Parsed>()
             .filter(|parsed| Arc::ptr_eq(&self.owner, &parsed.owner))
             .ok_or(TemplateError::MismatchedProvider)?;
-        self.render_template(state.parsed.clone(), data, &RenderOptions::default())
+        let format = match self.format {
+            Format::Mjml(ValidationLevel::Strict) => Format::Mjml(ValidationLevel::Soft),
+            format => format,
+        };
+        self.render_template(
+            state.parsed.clone(),
+            data,
+            &RenderOptions::default(),
+            format,
+        )
     }
 
     fn register_helper(&self, name: &str, helper: TemplateHelper) -> Result<()> {

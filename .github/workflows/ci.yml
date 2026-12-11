@@ -890,14 +890,16 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-push-capture@1.2.1 @molecule/api-activity@1.0.2
           export MOLECULE_TEST_PUSH_CAPTURE_JS_MODULE="$fixture/node_modules/@molecule/api-push-capture/dist/index.js"
           cargo +stable test -p molecule-api-activity-capture --locked --test push_capture_published -- --ignored
-      - name: Compare Handlebars rendering with the published provider
+      - name: Compare Handlebars and MJML rendering with the published providers
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-templating-handlebars@1.0.5
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-templating-handlebars@1.0.5 @molecule/api-templating-mjml@1.0.6
           export MOLECULE_TEST_HANDLEBARS_JS_MODULE="$fixture/node_modules/@molecule/api-templating-handlebars/dist/index.js"
+          export MOLECULE_TEST_MJML_JS_MODULE="$fixture/node_modules/@molecule/api-templating-mjml/dist/index.js"
           cargo +stable test -p molecule-api-templating-providers --locked --test templating_contract handlebars_matches_published_provider_for_config_and_rendering -- --exact --ignored
+          cargo +stable test -p molecule-api-templating-providers --locked --test templating_contract mjml_matches_published_constructor_bindings_and_compiled_validation -- --exact --ignored
       - name: Compare exhausted deliveries with the published memory queue
         working-directory: rust
         run: |
