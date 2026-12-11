@@ -266,9 +266,14 @@ func (p *Provider) descriptor(input fly.SpriteInfo) (codesandbox.Descriptor, boo
 	if !p.ownedName(input.Name) {
 		return codesandbox.Descriptor{}, false
 	}
-	row := codesandbox.Descriptor{ID: input.Name, Status: codesandbox.Sleeping, CreatedAt: input.CreatedAt, Labels: make(map[string]string)}
-	if input.Status == "running" {
+	row := codesandbox.Descriptor{ID: input.Name, Status: codesandbox.Creating, CreatedAt: input.CreatedAt, Labels: make(map[string]string)}
+	switch strings.ToLower(input.Status) {
+	case "running":
 		row.Status = codesandbox.Running
+	case "warm":
+		row.Status = codesandbox.Sleeping
+	case "cold":
+		row.Status = codesandbox.Stopped
 	}
 	for _, label := range input.Labels {
 		if len(label) > 128 {

@@ -28,9 +28,20 @@ var (
 type Status string
 
 const (
+	Creating Status = "creating"
 	Running  Status = "running"
 	Sleeping Status = "sleeping"
+	Stopped  Status = "stopped"
 )
+
+func (s Status) valid() bool {
+	switch s {
+	case Creating, Running, Sleeping, Stopped:
+		return true
+	default:
+		return false
+	}
+}
 
 type Create struct {
 	ProjectID       string
@@ -179,11 +190,11 @@ type Query struct {
 
 // Validate checks lifecycle states before a provider requests the remote inventory.
 func (q Query) Validate() error {
-	if q.Status != "" && q.Status != Running && q.Status != Sleeping {
+	if q.Status != "" && !q.Status.valid() {
 		return ErrInput
 	}
 	for _, status := range q.Statuses {
-		if status != Running && status != Sleeping {
+		if !status.valid() {
 			return ErrInput
 		}
 	}
