@@ -7243,7 +7243,8 @@
     "status": "partial",
     "implementation": [
       "rust/crates/git-workspace/src/lib.rs",
-      "rust/crates/git-workspace/src/restore.rs"
+      "rust/crates/git-workspace/src/restore.rs",
+      "rust/crates/git-workspace/src/remote.rs"
     ],
     "checks": [
       {
@@ -7296,6 +7297,12 @@
         "mode": "contract",
         "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
         "receipt": "rust/evidence/git-workspace-published-restore-contract.json"
+      },
+      {
+        "case": "remote_head_checks_match_live_offsite_and_workspace_mirror_behavior",
+        "mode": "contract",
+        "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+        "receipt": "rust/evidence/git-workspace-published-remote-tip-contract.json"
       }
     ]
   },
