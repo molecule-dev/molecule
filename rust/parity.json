@@ -3508,6 +3508,24 @@
           "mode": "vendor-live",
           "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
           "receipt": "rust/evidence/posthog-event-privacy-current-vendor-live.json"
+        },
+        {
+          "case": "buffered_posthog_delivers_threshold_tick_flush_and_shutdown_events",
+          "mode": "contract",
+          "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+          "receipt": "rust/evidence/posthog-buffer-deadline-published-contract.json"
+        },
+        {
+          "case": "posthog_buffered_provider_matches_published_event_privacy_and_identity",
+          "mode": "contract",
+          "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+          "receipt": "rust/evidence/posthog-buffer-deadline-published-contract.json"
+        },
+        {
+          "case": "posthog_live_rust_sandbox_event",
+          "mode": "vendor-live",
+          "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+          "receipt": "rust/evidence/posthog-buffer-deadline-vendor-live.json"
         }
       ],
       "implementation": [

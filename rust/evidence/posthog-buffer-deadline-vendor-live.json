@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "mode": "vendor-live",
+  "environment": "saved molecule Codex Cloud",
+  "runtimeCommit": "47abb59f4a12d50a70a37d5ac7d46bc886e2031e",
+  "sourceTree": "4dfad53d9ac042805d50618be7f604c6c38e3454",
+  "case": "posthog_live_rust_sandbox_event",
+  "scope": {
+    "credentialBindings": 1,
+    "isolationPrefix": "rust-",
+    "operation": "queued one synthetic tracking event and confirmed live vendor acceptance during buffered shutdown"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
