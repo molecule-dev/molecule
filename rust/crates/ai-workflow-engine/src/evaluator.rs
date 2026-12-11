@@ -1,6 +1,7 @@
-use std::cmp::Ordering;
+use std::{borrow::Cow, cmp::Ordering};
 
-use serde_json::{Map, Number, Value};
+use molecule_api::middleware::validation::{coerce_number, coerce_numeric_text};
+use serde_json::{Map, Value};
 
 const MAX_EXPRESSION_BYTES: usize = 8192;
 const MAX_DEPTH: usize = 64;
@@ -35,6 +36,7 @@ enum Token {
     Symbol(char),
     Word(String),
     Literal(Value),
+    Number(f64),
 }
 
 /// Interpret conditions as bounded expressions over application data.
@@ -63,7 +65,7 @@ fn tokenize(source: &str) -> Option<Vec<Token>> {
     let mut tokens = Vec::new();
     while let Some(character) = input.next() {
         let token = match character {
-            c if c.is_ascii_whitespace() => continue,
+            ' ' | '\t' | '\n' | '\r' => continue,
             c if c.is_ascii_digit() => {
                 let mut value = String::from(c);
                 while input
@@ -72,8 +74,7 @@ fn tokenize(source: &str) -> Option<Vec<Token>> {
                 {
                     value.push(input.next()?);
                 }
-                let number = value.parse::<f64>().ok().and_then(Number::from_f64)?;
-                Token::Literal(Value::Number(number))
+                Token::Number(coerce_numeric_text(&value))
             }
             c if c.is_ascii_alphabetic() || c == '_' => {
                 let mut word = String::from(c);
@@ -138,6 +139,7 @@ fn tokenize(source: &str) -> Option<Vec<Token>> {
 enum Datum {
     Undefined,
     Value(Value),
+    Number(f64),
 }
 
 impl Datum {
@@ -152,30 +154,50 @@ impl Datum {
             Self::Value(Value::Number(number)) => {
                 number.as_f64().is_some_and(|number| number != 0.0)
             }
+            Self::Number(number) => *number != 0.0 && !number.is_nan(),
             Self::Value(Value::String(text)) => !text.is_empty(),
             Self::Value(_) => true,
         }
     }
 
-    fn number(&self) -> Option<f64> {
+    fn number(&self) -> f64 {
         match self {
-            Self::Value(Value::Null) => Some(0.0),
-            Self::Value(Value::Bool(flag)) => Some(u8::from(*flag).into()),
+            Self::Undefined => f64::NAN,
+            Self::Number(number) => *number,
+            Self::Value(value @ (Value::Array(_) | Value::Object(_))) => {
+                coerce_numeric_text(&stringify(value))
+            }
+            Self::Value(value) => coerce_number(value),
+        }
+    }
+
+    fn strict_number(&self) -> Option<f64> {
+        match self {
+            Self::Number(number) => Some(*number),
             Self::Value(Value::Number(number)) => number.as_f64(),
-            Self::Value(Value::String(text)) if text.trim().is_empty() => Some(0.0),
-            Self::Value(Value::String(text)) => text
-                .trim()
-                .parse::<f64>()
-                .ok()
-                .filter(|number| number.is_finite()),
             _ => None,
         }
+    }
+
+    fn primitive_string(&self) -> Option<Cow<'_, str>> {
+        match self {
+            Self::Value(Value::String(text)) => Some(Cow::Borrowed(text)),
+            Self::Value(value @ (Value::Array(_) | Value::Object(_))) => {
+                Some(Cow::Owned(stringify(value)))
+            }
+            _ => None,
+        }
+    }
+
+    fn compound(&self) -> bool {
+        matches!(self, Self::Value(Value::Array(_) | Value::Object(_)))
     }
 
     fn key(&self) -> String {
         match self {
             Self::Undefined => "undefined".into(),
             Self::Value(value) => stringify(value),
+            Self::Number(number) => ryu_js::Buffer::new().format(*number).to_owned(),
         }
     }
 
@@ -203,9 +225,10 @@ pub(crate) fn stringify(value: &Value) -> String {
             .collect::<Vec<_>>()
             .join(","),
         Value::Object(_) => "[object Object]".into(),
-        Value::Number(number) => number
-            .as_f64()
-            .map_or_else(|| number.to_string(), |number| number.to_string()),
+        Value::Number(number) => number.as_f64().map_or_else(
+            || number.to_string(),
+            |number| ryu_js::Buffer::new().format(number).to_owned(),
+        ),
         _ => value.to_string(),
     }
 }
@@ -263,21 +286,14 @@ impl Parser<'_> {
         }
         match self.items.next()? {
             Token::Symbol('!') => Some(Datum::boolean(!self.primary(depth + 1)?.truthy())),
-            Token::Symbol('-') => {
-                let value = self
-                    .primary(depth + 1)?
-                    .number()
-                    .and_then(|number| Number::from_f64(-number));
-                Some(value.map_or(Datum::Undefined, |number| {
-                    Datum::Value(Value::Number(number))
-                }))
-            }
+            Token::Symbol('-') => Some(Datum::Number(-self.primary(depth + 1)?.number())),
             Token::Symbol('(') => {
                 let value = self.expression(1, depth + 1)?;
                 self.consume(')').then_some(value)
             }
             Token::Symbol('$') => self.path(depth + 1),
             Token::Literal(value) => Some(Datum::Value(value)),
+            Token::Number(number) => Some(Datum::Number(number)),
             Token::Word(word) => match word.as_str() {
                 "true" => Some(Datum::boolean(true)),
                 "false" => Some(Datum::boolean(false)),
@@ -354,12 +370,12 @@ fn apply(operator: Operator, left: Datum, right: Datum) -> Datum {
             let exact = match (&left, &right) {
                 (Datum::Undefined, Datum::Undefined)
                 | (Datum::Value(Value::Null), Datum::Value(Value::Null)) => true,
-                (Datum::Value(Value::Number(a)), Datum::Value(Value::Number(b))) => {
-                    a.as_f64() == b.as_f64()
-                }
                 (Datum::Value(Value::String(a)), Datum::Value(Value::String(b))) => a == b,
                 (Datum::Value(Value::Bool(a)), Datum::Value(Value::Bool(b))) => a == b,
-                _ => false,
+                _ => left
+                    .strict_number()
+                    .zip(right.strict_number())
+                    .is_some_and(|(a, b)| a == b),
             };
             let nullish = matches!(
                 (&left, &right),
@@ -368,32 +384,21 @@ fn apply(operator: Operator, left: Datum, right: Datum) -> Datum {
             );
             let comparable = !matches!(left, Datum::Value(Value::Null))
                 && !matches!(right, Datum::Value(Value::Null))
-                && !matches!(
-                    (&left, &right),
-                    (
-                        Datum::Value(Value::String(_)),
-                        Datum::Value(Value::String(_))
-                    )
-                );
+                && !(left.compound() && right.compound());
             let loose = !strict
                 && (nullish
                     || comparable
-                        && left
-                            .number()
-                            .zip(right.number())
-                            .is_some_and(|(a, b)| a == b));
+                        && match (left.primitive_string(), right.primitive_string()) {
+                            (Some(a), Some(b)) => a == b,
+                            _ => left.number() == right.number(),
+                        });
             let negative = matches!(operator, Operator::NotEqual | Operator::StrictNotEqual);
             Datum::boolean((exact || loose) != negative)
         }
         Operator::Less | Operator::LessEqual | Operator::Greater | Operator::GreaterEqual => {
-            let comparison = match (&left, &right) {
-                (Datum::Value(Value::String(a)), Datum::Value(Value::String(b))) => {
-                    Some(a.encode_utf16().cmp(b.encode_utf16()))
-                }
-                _ => left
-                    .number()
-                    .zip(right.number())
-                    .and_then(|(a, b)| a.partial_cmp(&b)),
+            let comparison = match (left.primitive_string(), right.primitive_string()) {
+                (Some(a), Some(b)) => Some(a.encode_utf16().cmp(b.encode_utf16())),
+                _ => left.number().partial_cmp(&right.number()),
             };
             Datum::boolean(comparison.is_some_and(|order| match operator {
                 Operator::Less => order == Ordering::Less,

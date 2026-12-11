@@ -1623,6 +1623,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-link-preview@1.0.6
           cp crates/page-metadata/tests/link-preview-reference.mjs "$fixture/reference.mjs"
           MOLECULE_TEST_LINK_PREVIEW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-page-metadata --locked --test link_preview_contract --test oembed_contract
+      - name: Compare safe workflow conditions and templates with the published engine
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-workflow-engine@1.0.4
+          cp crates/ai-workflow-engine/tests/workflow-safe-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_WORKFLOW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-ai-workflow-engine --locked --test workflow_engine_contract workflow_safe_numeric_and_template_coercion_matches_the_published_engine -- --ignored --exact
       - name: Compare resource HTTP contracts with published Express packages
         working-directory: rust
         env:

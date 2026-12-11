@@ -1,4 +1,6 @@
 use std::{
+    path::PathBuf,
+    process::Command,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -46,6 +48,91 @@ fn workflow_conditions_support_data_access_and_reject_unsupported_syntax() {
         &format!("{}true{}", "(".repeat(100), ")".repeat(100)),
         context
     ));
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published workflow engine fixture"]
+async fn workflow_safe_numeric_and_template_coercion_matches_the_published_engine() {
+    let fixture = PathBuf::from(std::env::var_os("MOLECULE_TEST_WORKFLOW_JS_FIXTURE").unwrap());
+    let context = json!({"number":16,"single":[1],"zero":0,"empty":[],"compound":{},
+        "large":1e21,"tiny":1e-7,"status":"rust-ready"});
+    let expressions = [
+        "$.number == '0x10'",
+        "$.number !== '0x10'",
+        "-$.missing !== undefined",
+        "-undefined === -undefined",
+        "-undefined !== -undefined",
+        "-'Infinity' < -1000",
+        "$.single == '1'",
+        "$.single == '01'",
+        "$.single == true",
+        "$.empty == 0",
+        "$.compound == '[object Object]'",
+        "$.empty < 'a'",
+        "$.zero == '+0'",
+        "1.2.3 != 1.2.3",
+        "$.number == '\u{feff}16'",
+        "$.status.length === 10",
+        "$.status()",
+        "$.number = 1",
+        "$.constructor !== undefined",
+    ];
+    let definition = json!({"trigger":"rust-fixture-trigger","steps":[
+        {"type":"condition","expression":"$.number == '0x10'"},
+        {"type":"action","action":"rust-fixture-capture","output":"report.values","params":{
+            "large":"${$.large}","tiny":"${$.tiny}","items":["${$.single}","${$.missing}","${$.compound}"]}}
+    ]});
+    let context_text = context.to_string();
+    let definition_text = definition.to_string();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture.join("reference.mjs"))
+            .arg(context_text)
+            .arg(json!(expressions).to_string())
+            .arg(definition_text)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(output.status.success(), "published workflow fixture failed");
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let conditions =
+        expressions.map(|expression| evaluate(expression, context.as_object().unwrap()));
+    assert_eq!(reference["conditions"], json!(conditions));
+    assert!(!conditions[3], "NaN has no equality with itself");
+    assert!(
+        !conditions[7],
+        "array-to-string comparison preserves textual equality"
+    );
+
+    let engine = Engine::new(
+        Arc::new(Registry::default()),
+        Options {
+            triggers: [(
+                "rust-fixture-trigger".into(),
+                handler(move |_| {
+                    let output = context.clone();
+                    async move { Ok(output) }
+                }),
+            )]
+            .into(),
+            actions: [(
+                "rust-fixture-capture".into(),
+                handler(|params| async move { Ok(Value::Object(params)) }),
+            )]
+            .into(),
+            ..Options::default()
+        },
+    );
+    let run = engine
+        .execute(serde_json::from_value(definition).unwrap())
+        .await;
+    assert_eq!(reference["run"], json!(run));
+    assert_eq!(run.context["report"]["values"]["large"], "1e+21");
+    assert_eq!(run.context["report"]["values"]["tiny"], "1e-7");
 }
 
 #[tokio::test]

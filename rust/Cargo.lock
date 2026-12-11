@@ -4977,6 +4977,7 @@ dependencies = [
  "molecule-api",
  "molecule-api-http",
  "regex-lite",
+ "ryu-js",
  "serde",
  "serde_json",
  "tokio",
