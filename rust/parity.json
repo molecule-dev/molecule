@@ -20832,6 +20832,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "mjml_matches_published_constructor_bindings_and_compiled_validation",
+          "mode": "contract",
+          "path": "rust/crates/templating/tests/templating_contract.rs",
+          "receipt": "rust/evidence/mjml-published-bindings-and-validation-contract.json"
+        },
+        {
           "case": "mjml_renders_dynamic_responsive_content_with_no_include_loader",
           "mode": "contract",
           "path": "rust/crates/templating/tests/templating_contract.rs"
