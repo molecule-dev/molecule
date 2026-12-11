@@ -10688,12 +10688,19 @@
         "mode": "local-live",
         "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs",
         "receipt": "rust/evidence/tesseract-native-wasm-local-live.json"
+      },
+      {
+        "case": "tesseract_downloads_gzip_and_plain_models_and_reuses_the_cache",
+        "mode": "local-live",
+        "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs",
+        "receipt": "rust/evidence/tesseract-traineddata-sources-cache-live.json"
       }
     ],
     "implementation": [
-      "rust/crates/ocr-tesseract/src/lib.rs"
+      "rust/crates/ocr-tesseract/src/lib.rs",
+      "rust/crates/ocr-tesseract/src/traineddata.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ocr-textract": {
     "checks": [
