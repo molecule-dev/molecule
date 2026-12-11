@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f624bb71ca20714cfaed43adaddce9bb4a6b9b7b",
+  "sourceTree": "bd1cb4ddb7165a23ca8df65756bdfc404e5eb983",
+  "reference": {
+    "npm": "@molecule/api-proxy-agent@1.1.2",
+    "fixture": "rust/crates/http/tests/proxy-agent-socket-reference.mjs"
+  },
+  "cases": [
+    "proxy_agent_authenticates_http_requests_and_honors_socket_pooling",
+    "proxy_resolution_and_pool_options_match_the_published_provider"
+  ],
+  "scope": "The published provider and Rust each reused an idle HTTP proxy socket, closed that socket when resetting cached agents, and opened a fresh connection when the caller reused the retained agent. Both fixtures exercised real loopback TCP connections. Native checks also covered HTTPS CONNECT, disabled pooling, and proxy authentication with synthetic credentials. The HTTP crate's 16 native tests and strict Clippy passed.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

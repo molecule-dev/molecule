@@ -4391,6 +4391,14 @@
           "runtimeCommit": "7f5876065a683be45f1e6b3a4f3f035962300f8f",
           "url": "https://github.com/molecule-dev/mlcl/blob/7f8c889437af26cf35ef70ae55bd03da5c7f80f0/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-7f8c-ci-live.json"
+        },
+        {
+          "case": "Hosted Chromium replayed Redis comment CRUD and live presence through the generated apps on both databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48796342704/job/150022387165",
+          "runtimeCommit": "0924fef52be6204e624ac0113d6d9c8eda842ece",
+          "url": "https://github.com/molecule-dev/mlcl/blob/9c7c893e29d8285043283ea22159e299a384ea3d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-9c7c-ci-live.json"
         }
       ],
       "implementation": [
@@ -14816,6 +14824,12 @@
           "mode": "contract",
           "path": "rust/crates/http/tests/proxy_agent_contract.rs",
           "receipt": "rust/evidence/proxy-agent-published-selection-contract.json"
+        },
+        {
+          "case": "proxy_resolution_and_pool_options_match_the_published_provider",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/proxy_agent_contract.rs",
+          "receipt": "rust/evidence/proxy-agent-published-idle-socket-reset-contract.json"
         }
       ],
       "implementation": [
@@ -19071,6 +19085,14 @@
           "runtimeCommit": "7f5876065a683be45f1e6b3a4f3f035962300f8f",
           "url": "https://github.com/molecule-dev/mlcl/blob/7f8c889437af26cf35ef70ae55bd03da5c7f80f0/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-7f8c-ci-live.json"
+        },
+        {
+          "case": "Hosted Chromium replayed signup, session renewal, settings, logout, and valid and invalid login on both generated database configurations",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48796342704/job/150022387165",
+          "runtimeCommit": "0924fef52be6204e624ac0113d6d9c8eda842ece",
+          "url": "https://github.com/molecule-dev/mlcl/blob/9c7c893e29d8285043283ea22159e299a384ea3d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-9c7c-ci-live.json"
         }
       ],
       "implementation": [
