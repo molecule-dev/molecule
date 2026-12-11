@@ -12476,13 +12476,13 @@
           "case": "postgres_notifications_are_shared_with_the_published_database_provider",
           "mode": "local-live",
           "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
-          "receipt": "rust/evidence/postgres-notification-provider-published-interoperability.json"
+          "receipt": "rust/evidence/notification-application-tables-published-local-live.json"
         },
         {
           "case": "sqlite_notifications_are_shared_with_the_published_database_provider",
           "mode": "local-live",
           "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
-          "receipt": "rust/evidence/sqlite-notification-provider-published-interoperability.json"
+          "receipt": "rust/evidence/notification-application-tables-published-local-live.json"
         },
         {
           "case": "notification_bulk_is_atomic_on_sqlite_and_sequential_on_d1",
