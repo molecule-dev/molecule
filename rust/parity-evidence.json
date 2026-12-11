@@ -4073,6 +4073,12 @@
   "@molecule/api-database": {
     "checks": [
       {
+        "case": "postgres_geometry_matches_published_objects_and_opaque_text",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/postgres-published-geometry-types-local-live.json"
+      },
+      {
         "case": "postgres_identifiers_match_published_scalar_and_array_values",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
@@ -4578,6 +4584,12 @@
   },
   "@molecule/api-database-postgresql": {
     "checks": [
+      {
+        "case": "postgres_geometry_matches_published_objects_and_opaque_text",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/postgres-published-geometry-types-local-live.json"
+      },
       {
         "case": "postgres_identifiers_match_published_scalar_and_array_values",
         "mode": "local-live",
