@@ -1581,6 +1581,18 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "minimax_images_match_published_requests_and_failure_statuses",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/minimax_contract.rs",
+          "receipt": "rust/evidence/minimax-images-published-requests-and-statuses.json"
+        },
+        {
+          "case": "minimax_live_edits_a_synthetic_image",
+          "mode": "vendor-live",
+          "path": "rust/crates/image-generation/tests/minimax_contract.rs",
+          "receipt": "rust/evidence/minimax-image-edit-vendor-live.json"
+        },
+        {
           "case": "minimax_images_preserves_reference_order_filters_failures_and_never_retries",
           "mode": "stub-server",
           "path": "rust/crates/image-generation/tests/minimax_contract.rs"
