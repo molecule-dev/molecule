@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{path::Path, process::Command, sync::Arc};
 
 use axum::{
     Router,
@@ -72,7 +72,7 @@ async fn register(api: &Router) -> (Uuid, String) {
     )
 }
 
-async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
+async fn native_api(database: Arc<dyn Database>, dialect: Dialect) -> Router {
     let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
     let auth = Auth::with_password_provider(
         database.clone(),
@@ -83,9 +83,12 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     .await
     .unwrap();
     let meetings = MeetingStore::open(database.clone(), dialect).await.unwrap();
-    let api = auth
-        .router()
-        .merge(Meetings::new(meetings, auth, Arc::new(Registry::default())).router());
+    auth.router()
+        .merge(Meetings::new(meetings, auth, Arc::new(Registry::default())).router())
+}
+
+async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
+    let api = native_api(database.clone(), dialect).await;
     let (owner, token) = register(&api).await;
     let (other, other_token) = register(&api).await;
     let owner_token = Some(token.as_str());
@@ -499,4 +502,133 @@ async fn postgres_meetings_scope_records_and_action_items() {
         .await
         .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture"));
     contract(Arc::new(database), Dialect::Postgres).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the published Express meeting package and a disposable rust-prefixed PostgreSQL database"]
+async fn meetings_share_http_contract_and_database_with_the_published_provider() {
+    let modules = std::env::var_os("MOLECULE_TEST_MEETING_JS_MODULES").unwrap();
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    let target = url::Url::parse(&address).unwrap();
+    assert!(matches!(
+        target.host_str(),
+        Some("127.0.0.1" | "localhost" | "[::1]")
+    ));
+    assert!(target.path().starts_with("/rust-"));
+    let database = Arc::new(
+        Postgres::open(&address, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let api = native_api(database.clone(), Dialect::Postgres).await;
+    let (owner, token) = register(&api).await;
+    let (stranger, stranger_token) = register(&api).await;
+    let owner_token = Some(token.as_str());
+    let stranger_token = Some(stranger_token.as_str());
+    let root = "/meetings";
+    let (status, seeded) = call(
+        &api,
+        "POST",
+        root,
+        owner_token,
+        json!({"title":"rust-meeting-from-axum", "scheduled_at":"2026-06-01T09:30:00+02:00"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let seeded_id = seeded["id"].as_str().unwrap().to_owned();
+    let meeting = format!("{root}/{seeded_id}");
+    let actions = format!("{meeting}/action-items");
+    let (status, action) = call(
+        &api,
+        "POST",
+        &actions,
+        owner_token,
+        json!({"description":"rust action from Axum", "due_date":"2026-06-03"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let seeded_action = action["id"].as_str().unwrap().to_owned();
+    let native_action = format!("{actions}/{seeded_action}");
+
+    let reference = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/meeting-reference.mjs");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("TZ", "Etc/UTC")
+            .env("MOLECULE_TEST_POSTGRESQL_URL", address)
+            .arg(reference)
+            .arg(modules)
+            .arg(owner.to_string())
+            .arg(stranger.to_string())
+            .arg(seeded_id)
+            .arg(seeded_action)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Express meeting fixture failed"
+    );
+    let published: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(published["native"], json!([200, seeded]));
+    assert_eq!(published["nativeActions"], json!([200, [action]]));
+    let created_id = published["created"][1]["id"].as_str().unwrap();
+    let created_meeting = format!("{root}/{created_id}");
+    let created_action_id = published["createdAction"][1]["id"].as_str().unwrap();
+    let created_actions = format!("{created_meeting}/action-items");
+    let created_action = format!("{created_actions}/{created_action_id}");
+    let nested_mismatch = format!("{created_actions}/{}", action["id"].as_str().unwrap());
+    let invalid = json!({"title":"", "attendees":[{"name":"rust","email":"invalid"}]});
+    for (field, method, path, actor, body) in [
+        ("unauthorized", "GET", root, None, Value::Null),
+        (
+            "isolated",
+            "GET",
+            meeting.as_str(),
+            stranger_token,
+            Value::Null,
+        ),
+        ("invalid", "POST", root, owner_token, invalid),
+        ("updated", "GET", meeting.as_str(), owner_token, Value::Null),
+        (
+            "nestedMismatch",
+            "PUT",
+            nested_mismatch.as_str(),
+            owner_token,
+            json!({"is_completed":true}),
+        ),
+        (
+            "list",
+            "GET",
+            "/meetings?status=scheduled&page=1&limit=1",
+            owner_token,
+            Value::Null,
+        ),
+    ] {
+        let (status, data) = call(&api, method, path, actor, body).await;
+        assert_eq!(
+            json!([status.as_u16(), data]),
+            published[field],
+            "published meeting response for {field}"
+        );
+    }
+    let (status, data) = call(&api, "GET", &created_meeting, owner_token, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(data, published["created"][1]);
+    let (status, data) = call(&api, "GET", &created_actions, owner_token, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(data, json!([published["createdAction"][1]]));
+    let (status, data) = call(&api, "GET", &actions, owner_token, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(data, json!([published["updatedAction"][1]]));
+    for route in [&created_action, &native_action, &created_meeting, &meeting] {
+        assert_eq!(
+            call(&api, "DELETE", route, owner_token, Value::Null).await,
+            (StatusCode::NO_CONTENT, Value::Null)
+        );
+    }
+    database.close().await;
 }
