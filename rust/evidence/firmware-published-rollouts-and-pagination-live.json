@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "85686c3d30a5d431e67fa880f1ea21ef716511f0",
+  "sourceTree": "bd5712a9c163fe3552799fe7f583c4758d39bd7d",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
+          "path": "rust/crates/firmware/tests/firmware_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "package": "@molecule/api-resource-firmware@1.1.1",
+    "fixture": "rust/crates/firmware/tests/firmware-reference.mjs"
+  },
+  "scope": "The published Express resource and native Axum resource passed owner scopes, draft publication, update commands, device identity checks, duplicate identical terminal reports, progress, and query pagination on isolated Docker PostgreSQL. Both accepted exponent and hexadecimal pagination and returned the same validation issue for repeated limits. Native SQLite and strict Clippy passed.",
+  "observedDifference": {
+    "case": "A device reports completion after the same task reached failed and the rollout is terminal",
+    "published": "The rollout becomes completed with two completed tasks",
+    "rust": "The original failed task and rollout state remain terminal"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

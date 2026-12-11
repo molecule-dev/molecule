@@ -16342,6 +16342,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
+          "mode": "local-live",
+          "path": "rust/crates/firmware/tests/firmware_contract.rs",
+          "receipt": "rust/evidence/firmware-published-rollouts-and-pagination-live.json"
+        },
+        {
           "case": "sqlite_firmware_owner_scopes_commands_and_idempotent_reports",
           "mode": "local-live",
           "path": "rust/crates/firmware/tests/firmware_contract.rs",
