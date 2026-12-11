@@ -5694,12 +5694,18 @@
         "case": "document_text_keeps_error_keys_and_omits_upstream_payloads_from_errors",
         "mode": "stub-server",
         "path": "rust/crates/document-text/tests/document_contract.rs"
+      },
+      {
+        "case": "hosted_document_text_matches_published_requests_refusals_and_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/document-text/tests/document_contract.rs",
+        "receipt": "rust/evidence/molecule-document-text-published-broker-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/document-text/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-document-text-pdfjs": {
     "checks": [
