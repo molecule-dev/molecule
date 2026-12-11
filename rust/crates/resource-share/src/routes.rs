@@ -96,6 +96,7 @@ impl ShareRoutes {
                 "/resource-share-links/{id}",
                 axum::routing::delete(revoke_link),
             )
+            .route_layer(middleware::map_response(no_store))
             .route_layer(middleware::from_fn_with_state(
                 self.auth.clone(),
                 authenticate_resource,

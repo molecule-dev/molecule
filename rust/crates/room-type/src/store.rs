@@ -5,11 +5,11 @@ use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order, query_integer},
     database::{Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row},
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::{
-    RoomType, RoomTypePage,
+    POSTGRESQL_SCHEMA_SQL, RoomType, RoomTypePage, SQLITE_SCHEMA_SQL,
     input::{CreateInput, ListQuery, UpdateInput},
 };
 
@@ -31,8 +31,8 @@ pub struct RoomTypeStore {
 impl RoomTypeStore {
     pub async fn open(database: Arc<dyn Database>, dialect: Dialect) -> Result<Self> {
         let schema = match dialect {
-            Dialect::Sqlite => include_str!("../schema/sqlite.sql"),
-            Dialect::Postgres => include_str!("../schema/postgresql.sql"),
+            Dialect::Sqlite => SQLITE_SCHEMA_SQL,
+            Dialect::Postgres => POSTGRESQL_SCHEMA_SQL,
         };
         let mut transaction = database.begin().await?;
         for statement in schema
@@ -46,7 +46,7 @@ impl RoomTypeStore {
         Ok(Self { database })
     }
 
-    pub(crate) async fn create(&self, input: &CreateInput) -> Result<RoomType> {
+    pub async fn create(&self, input: &CreateInput) -> Result<RoomType> {
         let now = Utc::now();
         let columns = [
             ("id", Parameter::Uuid(Uuid::new_v4())),
@@ -79,7 +79,7 @@ impl RoomTypeStore {
         decode(row)
     }
 
-    pub(crate) async fn read(&self, id: Uuid) -> Result<Option<RoomType>> {
+    pub async fn read(&self, id: Uuid) -> Result<Option<RoomType>> {
         self.data()
             .find_by_id(&TABLE, Parameter::Uuid(id))
             .await?
@@ -87,7 +87,7 @@ impl RoomTypeStore {
             .transpose()
     }
 
-    pub(crate) async fn list(&self, options: &ListQuery) -> Result<RoomTypePage> {
+    pub async fn list(&self, options: &ListQuery) -> Result<RoomTypePage> {
         let mut filters = Vec::new();
         if let Some(property_id) = options.property_id.as_deref().filter(|id| !id.is_empty()) {
             filters.push(filter(
@@ -134,7 +134,7 @@ impl RoomTypeStore {
         })
     }
 
-    pub(crate) async fn patch(&self, id: Uuid, input: &UpdateInput) -> Result<Option<RoomType>> {
+    pub async fn patch(&self, id: Uuid, input: &UpdateInput) -> Result<Option<RoomType>> {
         let proposed = [
             ("name", input.name.as_deref().map(Parameter::Text)),
             (
@@ -188,7 +188,7 @@ impl RoomTypeStore {
             .transpose()
     }
 
-    pub(crate) async fn delete(&self, id: Uuid) -> Result<bool> {
+    pub async fn delete(&self, id: Uuid) -> Result<bool> {
         self.data()
             .delete_count(
                 &TABLE,
@@ -203,15 +203,48 @@ impl RoomTypeStore {
     }
 }
 
+/// Parses a stored JSON value (or JSON-encoded string) into a list of strings.
+pub fn parse_string_array(raw: Option<&Value>) -> Vec<String> {
+    let parsed;
+    let candidate = match raw {
+        Some(Value::String(text)) => {
+            parsed = serde_json::from_str::<Value>(text).ok();
+            parsed.as_ref()
+        }
+        other => other,
+    };
+    match candidate {
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|item| item.as_str().map(str::to_owned))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Parses a stored JSON value (or JSON-encoded string) into a metadata object map.
+pub fn parse_metadata(raw: Option<&Value>) -> Option<Map<String, Value>> {
+    match raw {
+        Some(Value::String(text)) => serde_json::from_str::<Value>(text)
+            .ok()
+            .and_then(|value| value.as_object().cloned()),
+        Some(Value::Object(map)) => Some(map.clone()),
+        _ => None,
+    }
+}
+
 fn decode(mut row: Row) -> Result<RoomType> {
     let id = text(&mut row, "id")?.parse().map_err(|_| decode_error())?;
     let description = optional_text(row.remove("description")).filter(|value| !value.is_empty());
-    let metadata = json(row.remove("metadata")).and_then(|value| value.as_object().cloned());
+    let metadata_val = json(row.remove("metadata"));
+    let metadata = parse_metadata(metadata_val.as_ref());
     let active = match row.remove("active") {
         Some(Cell::Boolean(value)) => value,
         Some(Cell::Integer(value)) => value != 0,
         _ => return Err(decode_error()),
     };
+    let amenities_val = json(row.remove("amenities"));
+    let photos_val = json(row.remove("photos"));
     Ok(RoomType {
         id,
         property_id: text(&mut row, "propertyId")?,
@@ -220,8 +253,8 @@ fn decode(mut row: Row) -> Result<RoomType> {
         capacity: integer(&mut row, "capacity")?,
         base_rate_cents: integer(&mut row, "baseRateCents")?,
         currency: text(&mut row, "currency")?,
-        amenities: list(row.remove("amenities")),
-        photos: list(row.remove("photos")),
+        amenities: parse_string_array(amenities_val.as_ref()),
+        photos: parse_string_array(photos_val.as_ref()),
         total_units: integer(&mut row, "totalUnits")?,
         active,
         metadata,
@@ -233,7 +266,8 @@ fn decode(mut row: Row) -> Result<RoomType> {
 fn timestamp(row: &mut Row, key: &str) -> Result<String> {
     let value = text(row, key)?;
     Ok(DateTime::parse_from_rfc3339(&value).map_or(value, |date| {
-        date.to_rfc3339_opts(SecondsFormat::Millis, true)
+        date.with_timezone(&Utc)
+            .to_rfc3339_opts(SecondsFormat::Millis, true)
     }))
 }
 
@@ -262,16 +296,6 @@ fn json(raw: Option<Cell>) -> Option<Value> {
         }
         Some(Cell::Json(value)) => Some(value),
         _ => None,
-    }
-}
-
-fn list(raw: Option<Cell>) -> Vec<String> {
-    match json(raw) {
-        Some(Value::Array(items)) => items
-            .into_iter()
-            .filter_map(|item| item.as_str().map(str::to_owned))
-            .collect(),
-        _ => Vec::new(),
     }
 }
 

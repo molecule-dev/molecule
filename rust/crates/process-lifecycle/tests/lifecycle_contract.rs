@@ -484,3 +484,102 @@ async fn tcp_shutdown_keeps_health_available_before_graceful_close() {
     assert_eq!(report.reason.as_deref(), Some("rust-signal"));
     assert!(TcpStream::connect(addr).await.is_err());
 }
+
+#[tokio::test]
+async fn flip_wait_consistency_draining_headers_and_warmup_gate_match_express_contract() {
+    use molecule_api_process_lifecycle_axum::{
+        DEFAULT_CONSECUTIVE_READY_PASSES, DEFAULT_SHUTDOWN_TIMEOUT_MS, DEFAULT_WARMUP_TIMEOUT_MS,
+        HEALTHCHECK_MARGIN_MS, HealthcheckDeclaration, WarmupGate, apply_draining_response_headers,
+        check_healthcheck_consistency, derived_flip_wait_ms, resolve_flip_wait_ms,
+    };
+
+    assert_eq!(DEFAULT_WARMUP_TIMEOUT_MS, 45_000);
+    assert_eq!(DEFAULT_CONSECUTIVE_READY_PASSES, 2);
+    assert_eq!(DEFAULT_SHUTDOWN_TIMEOUT_MS, 25_000);
+    assert_eq!(HEALTHCHECK_MARGIN_MS, 2_000);
+
+    // Healthcheck flip-wait derivation and consistency warnings
+    let decl = HealthcheckDeclaration {
+        interval_ms: Some(10_000),
+        timeout_ms: Some(2_000),
+    };
+    assert_eq!(derived_flip_wait_ms(decl), 34_000);
+    assert_eq!(derived_flip_wait_ms(HealthcheckDeclaration::default()), 0);
+    assert_eq!(
+        resolve_flip_wait_ms(Some(7_000), Some(decl), None, true),
+        7_000
+    );
+    assert_eq!(resolve_flip_wait_ms(None, Some(decl), None, false), 34_000);
+    assert_eq!(
+        resolve_flip_wait_ms(None, Some(HealthcheckDeclaration::default()), None, true),
+        5_000
+    );
+    assert_eq!(
+        resolve_flip_wait_ms(None, Some(HealthcheckDeclaration::default()), None, false),
+        0
+    );
+
+    let warning = check_healthcheck_consistency(decl, 10_000).unwrap();
+    assert!(warning.contains("22000ms"));
+    assert!(warning.contains("SHUTDOWN_LB_FLIP_WAIT_MS=34000"));
+    assert!(check_healthcheck_consistency(decl, 22_000).is_none());
+    assert!(check_healthcheck_consistency(HealthcheckDeclaration::default(), 0).is_none());
+
+    // apply_draining_response_headers is a no-op before drain and adds Connection: close + extra during drain
+    let lifecycle = Arc::new(Lifecycle::default());
+    let mut headers = HeaderMap::new();
+    let mut extra = HeaderMap::new();
+    extra.insert("fly-replay", HeaderValue::from_static("elsewhere=true"));
+    apply_draining_response_headers(lifecycle.as_ref(), &mut headers, Some(&extra));
+    assert!(headers.is_empty());
+
+    lifecycle.start_draining(Some(Arc::from("SIGTERM")));
+    apply_draining_response_headers(lifecycle.as_ref(), &mut headers, Some(&extra));
+    assert_eq!(headers["fly-replay"], "elsewhere=true");
+    assert_eq!(headers[header::CONNECTION], "close");
+
+    // Draining readiness routes carry custom handoff header only during drain
+    let app = process_lifecycle::mount_with_draining_headers(
+        Router::new().route("/api/ping", get(|| async { "ok" })),
+        lifecycle.clone(),
+        |_| {
+            let mut h = HeaderMap::new();
+            h.insert("x-handoff", HeaderValue::from_static("elsewhere"));
+            h
+        },
+    );
+    let ready_resp = app.clone().oneshot(request("/health/ready")).await.unwrap();
+    assert_eq!(ready_resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(ready_resp.headers()["x-handoff"], "elsewhere");
+    assert_eq!(ready_resp.headers()[header::CONNECTION], "close");
+    let api_resp = app.oneshot(request("/api/ping")).await.unwrap();
+    assert!(api_resp.headers().get("x-handoff").is_none());
+    assert_eq!(api_resp.headers()[header::CONNECTION], "close");
+
+    // Standalone WarmupGate: consecutive passes, reset invalidating in-flight pass
+    let gate = WarmupGate::new(Duration::from_secs(1), 2);
+    assert!(!gate.is_settled());
+    assert!(!gate.observe(true));
+    let _u = gate.register_step(Hook {
+        name: "preload".into(),
+        order: 0,
+        timeout: None,
+        run: Arc::new(|_| Box::pin(async { Ok(()) })),
+    });
+    let report = gate.run(Vec::new(), None).await;
+    assert!(report.ok);
+    assert!(gate.is_settled());
+    assert!(!gate.observe(true));
+    assert!(gate.observe(true));
+    assert!(!gate.observe(false));
+    assert!(!gate.observe(true));
+    assert!(gate.observe(true));
+
+    gate.reset();
+    assert!(!gate.is_settled());
+    assert!(!gate.observe(true));
+    gate.mark_settled();
+    assert!(gate.is_settled());
+    assert!(!gate.observe(true));
+    assert!(gate.observe(true));
+}

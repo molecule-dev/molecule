@@ -64,17 +64,14 @@ impl Default for StreamOptions {
 }
 
 impl StreamOptions {
-    fn from_core(params: TranscribeStreamParams) -> Result<Self> {
-        if params.diarize == Some(true) {
-            return Err(HttpError::InvalidRequest);
-        }
-        Ok(Self {
+    fn from_core(params: TranscribeStreamParams) -> Self {
+        Self {
             sample_rate: params.sample_rate_hz().get(),
             language: params.language,
             model: params.model,
             prompt: params.prompt,
             cancellation: params.cancellation,
-        })
+        }
     }
 }
 
@@ -186,15 +183,19 @@ async fn connect(
     };
     let (publisher, receiver) = mpsc::channel(16);
     tokio::spawn(async move {
-        tokio::select! {
-            biased;
-            _ = publisher.closed() => {},
-            _ = cancel.cancelled() => {},
-            result = drive(socket, audio, pcm, protocol, block_bytes, final_timeout, &publisher) => {
-                if let Err(error) = result {
-                    let _ = publisher.send(Err(error)).await;
-                }
-            },
+        let result = drive(
+            socket,
+            audio,
+            pcm,
+            protocol,
+            block_bytes,
+            final_timeout,
+            cancel,
+            &publisher,
+        )
+        .await;
+        if let Err(error) = result {
+            let _ = publisher.send(Err(error)).await;
         }
     });
     Ok(Box::pin(stream::unfold(receiver, |mut receiver| async {
@@ -202,6 +203,7 @@ async fn connect(
     })))
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn drive(
     socket: Socket,
     mut audio: AudioStream,
@@ -209,6 +211,7 @@ async fn drive(
     mut protocol: impl Protocol,
     block_size: usize,
     final_timeout: Duration,
+    cancel: CancellationToken,
     publisher: &Publisher,
 ) -> Result<()> {
     let (mut write, mut read) = socket.split();
@@ -225,20 +228,22 @@ async fn drive(
         let mut buffer = Vec::new();
         while let Some(chunk) = audio.next().await {
             let chunk = chunk?;
-            if chunk.len() > MAX_PCM_CHUNK {
+            if chunk.len() > molecule_api::ai_speech::pcm::MAX_AUDIO {
                 return Err(HttpError::InvalidRequest);
             }
-            pcm.push(&chunk, &mut buffer);
-            let full_bytes = buffer.len() / block_size * block_size;
-            for block in buffer[..full_bytes].chunks_exact(block_size) {
-                write
-                    .send(encoding.frame(block))
-                    .await
-                    .map_err(|_| HttpError::Unavailable)?;
+            for slice in chunk.chunks(MAX_PCM_CHUNK) {
+                pcm.push(slice, &mut buffer);
+                let full_bytes = buffer.len() / block_size * block_size;
+                for block in buffer[..full_bytes].chunks_exact(block_size) {
+                    write
+                        .send(encoding.frame(block))
+                        .await
+                        .map_err(|_| HttpError::Unavailable)?;
+                }
+                buffer.drain(..full_bytes);
             }
-            buffer.drain(..full_bytes);
         }
-        pcm.finish(&mut buffer)?;
+        pcm.finish_complete_samples(&mut buffer);
         for block in buffer.chunks(block_size) {
             write
                 .send(encoding.frame(block))
@@ -263,13 +268,27 @@ async fn drive(
         Err(HttpError::Unavailable)
     });
     let result = tokio::select! {
+        biased;
+        _ = publisher.closed() => Ok(()),
+        _ = cancel.cancelled() => Ok(()),
+        result = &mut receiver => result,
         sent = send => match sent {
-            Ok(()) => timeout(final_timeout, receiver)
-                .await
-                .unwrap_or(Err(HttpError::TimedOut)),
+            Ok(()) => tokio::select! {
+                biased;
+                _ = publisher.closed() => Ok(()),
+                _ = cancel.cancelled() => Ok(()),
+                waited = timeout(final_timeout, &mut receiver) => waited.unwrap_or(Err(HttpError::TimedOut)),
+            },
+            Err(HttpError::Unavailable) => {
+                // The server may have closed with a structured error or close code (e.g. 4401)
+                // while we were still writing audio; let the reader surface that reason first.
+                match timeout(Duration::from_millis(500), &mut receiver).await {
+                    Ok(received) => received,
+                    Err(_) => Err(HttpError::Unavailable),
+                }
+            }
             Err(error) => Err(error),
         },
-        result = &mut receiver => result,
     };
     let _ = timeout(Duration::from_secs(1), write.close()).await;
     result

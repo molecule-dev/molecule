@@ -1,5 +1,9 @@
 //! Application-scoped defaults for starting a typed Molecule API.
 
+pub mod billing;
+pub mod handlers;
+pub mod setup;
+
 use std::{
     collections::VecDeque,
     fmt,
@@ -27,7 +31,7 @@ use molecule_api::{
         upload::{AxumUploadParser, UPLOAD_PARSER_FACTORY},
     },
     password::{PASSWORD, PasswordProvider},
-    payments::PAYMENT_RECORDS,
+    payments::{PAYMENT_RECORDS, PLANS},
     rate_limit::{Limiter, Options as RateOptions, RATE_LIMIT},
     secrets::{SECRETS, SecretValue, SecretsProvider},
     server::{self, Readiness},
@@ -38,7 +42,7 @@ use molecule_api_email::Capture;
 use molecule_api_jwt_jsonwebtoken::{JsonWebToken, WebCryptoJwt};
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_password_scrypt::Scrypt;
-use molecule_api_payment_resource::{PaymentRecords, RecordError, verification_router};
+use molecule_api_payment_resource::{PaymentRecords, Plans, RecordError, verification_router};
 use molecule_api_rate_limit::Memory;
 use molecule_api_secrets_env::{Env as EnvironmentSecrets, Options as SecretOptions};
 use molecule_api_two_factor::Totp;
@@ -251,6 +255,7 @@ impl App {
                 .await
                 .map_err(Error::Payments)?,
         );
+        self.bonds.get_or_bond(PLANS, Arc::new(Plans::from_env()));
         self.bonds.get_or_bond(PAYMENT_RECORDS, records.clone());
         let payments = verification_router(auth, self.bonds.clone(), records)
             .await
@@ -346,7 +351,7 @@ pub struct CapturedEmail {
 }
 
 impl CapturedEmail {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             messages: Mutex::new(VecDeque::new()),
         }

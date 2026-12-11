@@ -417,3 +417,389 @@ async fn amadeus_combines_requested_trip_categories_and_limits_activity_results(
     assert_eq!(state.activity_lookups.load(Ordering::Relaxed), 2);
     server.abort();
 }
+
+#[tokio::test]
+async fn amadeus_hotels_surfaces_error_envelopes_re_mints_stale_tokens_and_validates_criteria() {
+    use molecule_api::{hotels::HotelsProvider, http::HttpError};
+    use molecule_api_amadeus::{
+        BOOKING_NOT_SUPPORTED, TOKEN_MINT_FAILED, UPSTREAM_ERROR, sanitize_error_message,
+    };
+    use std::time::Duration;
+
+    assert_eq!(
+        sanitize_error_message("Invalid hotel id"),
+        "Invalid hotel id"
+    );
+    assert_eq!(
+        TravelError::BookingNotSupported.code(),
+        BOOKING_NOT_SUPPORTED
+    );
+
+    let mints = Arc::new(AtomicUsize::new(0));
+    let offer_calls = Arc::new(AtomicUsize::new(0));
+    let mints_route = mints.clone();
+    let offer_calls_route = offer_calls.clone();
+
+    let app = Router::new()
+        .route(
+            "/v1/security/oauth2/token",
+            post(move |axum::Form(values): axum::Form<Parameters>| {
+                let mints = mints_route.clone();
+                async move {
+                    mints.fetch_add(1, Ordering::Relaxed);
+                    if values.get("client_id").map(String::as_str) == Some("bad-client") {
+                        return StatusCode::UNAUTHORIZED.into_response();
+                    }
+                    if values.get("client_id").map(String::as_str) == Some("envelope-token-err") {
+                        return Json(json!({
+                            "errors": [{ "title": "Token mint rejected" }]
+                        }))
+                        .into_response();
+                    }
+                    Json(json!({
+                        "access_token": "skew-token",
+                        "expires_in": 1799,
+                        "token_type": "Bearer"
+                    }))
+                    .into_response()
+                }
+            }),
+        )
+        .route(
+            "/v1/reference-data/locations/hotels/by-city",
+            get(|Query(query): Query<Parameters>| async move {
+                if query.get("cityCode").map(String::as_str) == Some("EMPTY") {
+                    return Json(json!({ "data": [] })).into_response();
+                }
+                Json(json!({
+                    "errors": [{ "code": 1234, "title": "INVALID", "detail": "Bad city" }]
+                }))
+                .into_response()
+            }),
+        )
+        .route(
+            "/v3/shopping/hotel-offers",
+            get(move |Query(query): Query<Parameters>| {
+                let offer_calls = offer_calls_route.clone();
+                async move {
+                    offer_calls.fetch_add(1, Ordering::Relaxed);
+                    match query.get("hotelIds").map(String::as_str) {
+                        Some("ERR_ENVELOPE") => Json(json!({
+                            "errors": [{ "code": 1234, "status": 400, "detail": "Check-in must be in the future" }]
+                        }))
+                        .into_response(),
+                        Some("MIXED_ROWS") => Json(json!({
+                            "data": [{
+                                "hotel": { "hotelId": "MIXED_ROWS", "name": "Mixed" },
+                                "offers": [
+                                    { "id": "bad-date", "checkInDate": "not-a-date", "checkOutDate": "2027-01-10", "price": { "total": "100", "currency": "EUR" } },
+                                    { "id": "empty-cancel", "checkInDate": "2027-01-05", "checkOutDate": "2027-01-10", "price": { "total": "200.00", "currency": "EUR" }, "policies": { "cancellations": [] } }
+                                ]
+                            }]
+                        }))
+                        .into_response(),
+                        _ => Json(json!({ "data": [] })).into_response(),
+                    }
+                }
+            }),
+        );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // Token skew equal to expires_in forces re-mint on each request.
+    let skewed = AmadeusHotels::new(Arc::new(
+        AmadeusGateway::new(AmadeusConfig {
+            base_url: Some(base_url.clone()),
+            client_id: Some(SecretValue::new("skew-client")),
+            client_secret: Some(SecretValue::new("skew-secret")),
+            token_skew: Duration::from_secs(1799),
+            ..AmadeusConfig::default()
+        })
+        .unwrap(),
+    ));
+    let date = dates();
+
+    // Empty reference-data skips offers call.
+    let empty_hits = skewed
+        .search_hotels(&HotelSearch {
+            city_code: Some("EMPTY".to_owned()),
+            location: None,
+            check_in_date: date.check_in_date,
+            check_out_date: date.check_out_date,
+            adults: None,
+            rooms: None,
+            ratings: None,
+        })
+        .await
+        .unwrap();
+    assert!(empty_hits.is_empty());
+    assert_eq!(offer_calls.load(Ordering::Relaxed), 0);
+
+    // HTTP 200 structured errors[] envelope rejected with UPSTREAM_ERROR.
+    let envelope_err = skewed
+        .get_hotel_offers("ERR_ENVELOPE", &date)
+        .await
+        .unwrap_err();
+    assert_eq!(envelope_err.code(), UPSTREAM_ERROR);
+    assert_eq!(
+        envelope_err,
+        TravelError::Upstream(HttpError::Rejected(400))
+    );
+
+    // Malformed offer row is skipped while valid sibling with empty cancellations -> refundable: Some(true).
+    let mixed = skewed.get_hotel_offers("MIXED_ROWS", &date).await.unwrap();
+    assert_eq!(mixed.len(), 1);
+    assert_eq!(mixed[0].offer_id, "empty-cancel");
+    assert_eq!(mixed[0].refundable, Some(true));
+
+    // Three calls with skew=1799 minted three tokens.
+    assert_eq!(mints.load(Ordering::Relaxed), 3);
+
+    // Invalid criteria validated locally without hitting upstream.
+    assert_eq!(
+        skewed
+            .search_hotels(&HotelSearch {
+                city_code: None,
+                location: None,
+                check_in_date: date.check_in_date,
+                check_out_date: date.check_out_date,
+                adults: None,
+                rooms: None,
+                ratings: None,
+            })
+            .await
+            .unwrap_err(),
+        TravelError::InvalidCriteria
+    );
+    assert_eq!(
+        skewed
+            .search_hotels(&HotelSearch {
+                city_code: None,
+                location: Some(GeoLocation {
+                    lat: 91.0,
+                    lon: 0.0,
+                    radius: None,
+                }),
+                check_in_date: date.check_in_date,
+                check_out_date: date.check_out_date,
+                adults: None,
+                rooms: None,
+                ratings: None,
+            })
+            .await
+            .unwrap_err(),
+        TravelError::InvalidCriteria
+    );
+
+    // Token mint 401 and HTTP 200 errors[] produce TOKEN_MINT_FAILED without leaking secret.
+    let bad = AmadeusHotels::new(Arc::new(
+        AmadeusGateway::new(AmadeusConfig {
+            base_url: Some(base_url.clone()),
+            client_id: Some(SecretValue::new("bad-client")),
+            client_secret: Some(SecretValue::new("hotels-top-secret-value")),
+            ..AmadeusConfig::default()
+        })
+        .unwrap(),
+    ));
+    let auth_err = bad.get_hotel_offers("A", &date).await.unwrap_err();
+    assert_eq!(auth_err.code(), TOKEN_MINT_FAILED);
+    assert_eq!(auth_err, TravelError::TokenMintFailed(Some(401)));
+    assert!(!auth_err.to_string().contains("hotels-top-secret-value"));
+
+    let env_token = AmadeusHotels::new(Arc::new(
+        AmadeusGateway::new(AmadeusConfig {
+            base_url: Some(base_url),
+            client_id: Some(SecretValue::new("envelope-token-err")),
+            client_secret: Some(SecretValue::new("hotels-top-secret-value")),
+            ..AmadeusConfig::default()
+        })
+        .unwrap(),
+    ));
+    assert_eq!(
+        env_token.get_hotel_offers("A", &date).await.unwrap_err(),
+        TravelError::TokenMintFailed(None)
+    );
+
+    server.abort();
+}
+
+#[tokio::test]
+async fn amadeus_travel_propagates_upstream_errors_and_swallows_hotel_batch_errors() {
+    use molecule_api::{http::HttpError, travel::TravelProvider};
+    use molecule_api_amadeus::{TOKEN_MINT_FAILED, UPSTREAM_ERROR};
+
+    let app = Router::new()
+        .route(
+            "/v1/security/oauth2/token",
+            post(|axum::Form(values): axum::Form<Parameters>| async move {
+                if values.get("client_id").map(String::as_str) == Some("bad-travel") {
+                    return StatusCode::UNAUTHORIZED.into_response();
+                }
+                Json(json!({
+                    "access_token": "travel-token",
+                    "expires_in": 1799,
+                    "token_type": "Bearer"
+                }))
+                .into_response()
+            }),
+        )
+        .route(
+            "/v2/shopping/flight-offers",
+            get(|Query(query): Query<Parameters>| async move {
+                if query.get("destinationLocationCode").map(String::as_str) == Some("ERR") {
+                    return (
+                        StatusCode::BAD_GATEWAY,
+                        Json(json!({ "errors": [{ "title": "bad" }] })),
+                    )
+                        .into_response();
+                }
+                Json(json!({ "data": [] })).into_response()
+            }),
+        )
+        .route(
+            "/v1/reference-data/locations/hotels/by-city",
+            get(|| async { Json(json!({ "data": [{ "hotelId": "PAR01", "name": "H1" }] })) }),
+        )
+        .route(
+            "/v3/shopping/hotel-offers",
+            get(|| async { Json(json!({ "errors": [{ "title": "no-availability" }] })) }),
+        )
+        .route(
+            "/v1/shopping/activities",
+            get(|| async {
+                Json(json!({
+                    "data": [
+                        {
+                            "id": "act-desc",
+                            "name": "Fallback description",
+                            "description": "Longer description",
+                            "pictures": [null],
+                            "price": { "amount": "20.00", "currencyCode": "EUR" }
+                        },
+                        {
+                            "id": "act-empty-short",
+                            "name": "Empty short description",
+                            "shortDescription": "",
+                            "description": "Should not override empty shortDescription",
+                            "price": { "amount": "15.00", "currencyCode": "EUR" }
+                        }
+                    ]
+                }))
+            }),
+        );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let travel = AmadeusTravel::new(Arc::new(
+        AmadeusGateway::new(AmadeusConfig {
+            base_url: Some(base_url.clone()),
+            client_id: Some(SecretValue::new("travel-ok")),
+            client_secret: Some(SecretValue::new("travel-secret-do-not-leak")),
+            ..AmadeusConfig::default()
+        })
+        .unwrap(),
+    ));
+
+    let date = dates();
+    // HTTP 200 errors[] on hotel-offers batch is swallowed, returning hotels: [].
+    let partial = travel
+        .search_trip(&SearchTrip {
+            origin: "JFK".to_owned(),
+            destination: "PAR".to_owned(),
+            departure_date: date.check_in_date,
+            return_date: Some(date.check_out_date),
+            travelers: None,
+            include_flights: Some(false),
+            include_hotels: Some(true),
+            include_cars: None,
+            include_activities: None,
+            max_results_per_category: None,
+        })
+        .await
+        .unwrap();
+    assert!(partial.hotels.is_empty());
+
+    // Flight search upstream 502 propagates as UPSTREAM_ERROR without leaking secret.
+    let err = travel
+        .search_trip(&SearchTrip {
+            origin: "JFK".to_owned(),
+            destination: "ERR".to_owned(),
+            departure_date: date.check_in_date,
+            return_date: None,
+            travelers: None,
+            include_flights: Some(true),
+            include_hotels: Some(false),
+            include_cars: None,
+            include_activities: None,
+            max_results_per_category: None,
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), UPSTREAM_ERROR);
+    assert_eq!(err, TravelError::Upstream(HttpError::Rejected(502)));
+    assert!(!err.to_string().contains("travel-secret-do-not-leak"));
+
+    // Activity mapping: description fallback when shortDescription omitted, empty shortDescription -> None, null pictures[0] -> None.
+    let activities = travel
+        .search_activities(&SearchActivities {
+            destination: Destination::Coordinates(GeoLocation {
+                lat: 48.8566,
+                lon: 2.3522,
+                radius: None,
+            }),
+            dates: None,
+            max_results: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(activities.len(), 2);
+    assert_eq!(
+        activities[0].description.as_deref(),
+        Some("Longer description")
+    );
+    assert_eq!(activities[0].picture_url, None);
+    assert_eq!(activities[1].description, None);
+
+    // Token mint failure yields TOKEN_MINT_FAILED without leaking secret, while search_cars makes no network call.
+    let bad = AmadeusTravel::new(Arc::new(
+        AmadeusGateway::new(AmadeusConfig {
+            base_url: Some(base_url),
+            client_id: Some(SecretValue::new("bad-travel")),
+            client_secret: Some(SecretValue::new("travel-secret-do-not-leak")),
+            ..AmadeusConfig::default()
+        })
+        .unwrap(),
+    ));
+    let mint_err = bad
+        .search_activities(&SearchActivities {
+            destination: Destination::Coordinates(GeoLocation {
+                lat: 48.8566,
+                lon: 2.3522,
+                radius: None,
+            }),
+            dates: None,
+            max_results: None,
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(mint_err.code(), TOKEN_MINT_FAILED);
+    assert!(!mint_err.to_string().contains("travel-secret-do-not-leak"));
+    assert!(
+        bad.search_cars(&SearchCars {
+            pickup_location: "CDG".to_owned(),
+            pickup_date: "2027-01-05".to_owned(),
+            return_date: "2027-01-10".to_owned(),
+            dropoff_location: None,
+            max_results: None,
+        })
+        .await
+        .unwrap()
+        .is_empty()
+    );
+
+    server.abort();
+}

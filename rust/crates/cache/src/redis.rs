@@ -92,15 +92,56 @@ impl Redis {
         Self::lazy_namespace(options, typescript_namespace(key_prefix)?, true)
     }
 
+    /// Resolve Redis settings from the application's configuration provider if present.
+    pub fn lazy_in_registry(
+        options: RedisOptions,
+        prefix: &str,
+        registry: &Registry,
+    ) -> Result<Self, CacheError> {
+        Self::lazy_with_client(
+            options.raw_client_in_registry(registry)?,
+            &options,
+            namespace(prefix)?,
+            false,
+        )
+    }
+
+    /// Resolve TypeScript-compatible Redis settings from the application's configuration provider.
+    pub fn lazy_typescript_in_registry(
+        options: RedisOptions,
+        key_prefix: &str,
+        registry: &Registry,
+    ) -> Result<Self, CacheError> {
+        Self::lazy_with_client(
+            options.raw_client_in_registry(registry)?,
+            &options,
+            typescript_namespace(key_prefix)?,
+            true,
+        )
+    }
+
     fn lazy_namespace(
         options: RedisOptions,
         namespace: String,
         typescript_compatible: bool,
     ) -> Result<Self, CacheError> {
+        Self::lazy_with_client(
+            options.raw_client()?,
+            &options,
+            namespace,
+            typescript_compatible,
+        )
+    }
+
+    fn lazy_with_client(
+        client: redis::Client,
+        options: &RedisOptions,
+        namespace: String,
+        typescript_compatible: bool,
+    ) -> Result<Self, CacheError> {
         tokio::runtime::Handle::try_current().map_err(|_| CacheError::Unavailable)?;
-        let connection =
-            ConnectionManager::new_lazy_with_config(options.raw_client()?, options.manager())
-                .map_err(|_| CacheError::Unavailable)?;
+        let connection = ConnectionManager::new_lazy_with_config(client, options.manager())
+            .map_err(|_| CacheError::Unavailable)?;
         Ok(Self {
             connection: Mutex::new(Some(connection)),
             namespace,

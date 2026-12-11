@@ -83,6 +83,7 @@ impl Handler {
     pub fn into_router(self) -> Router {
         Router::new()
             .route("/qr", get(missing))
+            .route("/qr/", get(missing))
             .route("/qr/{value}", get(encode))
             .with_state(Arc::new(self))
     }

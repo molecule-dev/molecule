@@ -2,7 +2,11 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use http::{HeaderValue, Method, StatusCode, header};
-use molecule_api::{http::HttpError, secrets::SecretValue, travel::TravelError};
+use molecule_api::{
+    http::HttpError,
+    secrets::{Definition, Definitions, SecretValue},
+    travel::TravelError,
+};
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use serde::{Deserialize, de::DeserializeOwned};
 use tokio::sync::Mutex;
@@ -10,6 +14,29 @@ use url::{Url, form_urlencoded};
 
 const SANDBOX: &str = "https://test.api.amadeus.com";
 const PRODUCTION: &str = "https://api.amadeus.com";
+
+pub const AMADEUS_CLIENT_ID_KEY: &str = "AMADEUS_CLIENT_ID";
+pub const AMADEUS_CLIENT_SECRET_KEY: &str = "AMADEUS_CLIENT_SECRET";
+
+pub fn secret_definitions() -> Vec<Definition> {
+    let mut id = Definition::required(
+        AMADEUS_CLIENT_ID_KEY,
+        "Amadeus API key — Create an app in Amadeus for Developers (Self-Service) and copy the API Key.",
+    );
+    id.help_url = Some("https://developers.amadeus.com/my-apps".to_owned());
+
+    let mut secret = Definition::required(
+        AMADEUS_CLIENT_SECRET_KEY,
+        "Amadeus API secret — Copy the API Secret from your Amadeus app page.",
+    );
+    secret.help_url = Some("https://developers.amadeus.com/my-apps".to_owned());
+
+    vec![id, secret]
+}
+
+pub fn register_secrets(definitions: &Definitions) {
+    definitions.register_many(secret_definitions());
+}
 
 pub struct AmadeusConfig {
     pub client_id: Option<SecretValue>,
@@ -66,11 +93,15 @@ pub struct AmadeusGateway {
 
 impl AmadeusGateway {
     pub fn new(config: AmadeusConfig) -> Result<Self, TravelError> {
-        let endpoint = config.base_url.as_deref().unwrap_or(if config.production {
-            PRODUCTION
-        } else {
-            SANDBOX
-        });
+        let endpoint = config
+            .base_url
+            .as_deref()
+            .filter(|url| !url.is_empty())
+            .unwrap_or(if config.production {
+                PRODUCTION
+            } else {
+                SANDBOX
+            });
         let endpoint = Url::parse(endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration.into());
@@ -125,13 +156,22 @@ impl AmadeusGateway {
         let token: Token = json(response)
             .await
             .map_err(|_| TravelError::TokenMintFailed(None))?;
-        if token.access_token.is_empty() {
+        if token
+            .errors
+            .as_ref()
+            .is_some_and(|errors| !errors.is_empty())
+        {
             return Err(TravelError::TokenMintFailed(None));
         }
-        let mut authorization = HeaderValue::from_str(&format!("Bearer {}", token.access_token))
+        let access_token = token
+            .access_token
+            .filter(|value| !value.is_empty())
+            .ok_or(TravelError::TokenMintFailed(None))?;
+        let expires_in = token.expires_in.ok_or(TravelError::TokenMintFailed(None))?;
+        let mut authorization = HeaderValue::from_str(&format!("Bearer {access_token}"))
             .map_err(|_| TravelError::TokenMintFailed(None))?;
         authorization.set_sensitive(true);
-        let usable = Duration::from_secs(token.expires_in).saturating_sub(self.token_skew);
+        let usable = Duration::from_secs(expires_in).saturating_sub(self.token_skew);
         let expires_at = requested
             .checked_add(usable)
             .ok_or(TravelError::TokenMintFailed(None))?;
@@ -162,7 +202,7 @@ impl AmadeusGateway {
             .query(query);
         let request = if let Some(body) = body {
             request
-                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::CONTENT_TYPE, "application/vnd.amadeus+json")
                 .body(body)
         } else {
             request
@@ -176,9 +216,15 @@ impl AmadeusGateway {
 }
 
 #[derive(Deserialize)]
+pub(crate) struct AmadeusErrorItem {
+    pub status: Option<u16>,
+}
+
+#[derive(Deserialize)]
 struct Token {
-    access_token: String,
-    expires_in: u64,
+    access_token: Option<String>,
+    expires_in: Option<u64>,
+    errors: Option<Vec<AmadeusErrorItem>>,
 }
 
 fn rate_limit(value: Option<&HeaderValue>) -> TravelError {

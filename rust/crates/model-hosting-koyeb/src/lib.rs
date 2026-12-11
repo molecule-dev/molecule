@@ -14,6 +14,7 @@ use molecule_api::{
         Accelerator, AuthHeaders, Capabilities, DeployOptions, Endpoint, EndpointSpec,
         EndpointStatus, Error, Provider, Scaling, assert_deployable, assert_scaling,
     },
+    secrets::{Definition, Definitions},
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use serde::Deserialize;
@@ -21,12 +22,28 @@ use serde_json::{Value, json};
 use tokio::sync::Mutex;
 use url::{Host, Url};
 
-const GPUS: &[(&str, u16)] = &[
+pub const KOYEB_API: &str = "https://app.koyeb.com";
+
+pub const KOYEB_GPUS: &[(&str, u16)] = &[
     ("gpu-nvidia-l4", 24),
     ("gpu-nvidia-a100", 80),
     ("gpu-nvidia-h100", 80),
     ("gpu-nvidia-h200", 141),
 ];
+
+pub fn secret_definitions() -> Vec<Definition> {
+    let mut token = Definition::required(
+        "KOYEB_API_TOKEN",
+        "Koyeb API token — An organization API token (Settings → API). GPU instances need a paid plan and a card on file.",
+    );
+    token.help_url = Some("https://app.koyeb.com/user/settings/api".to_owned());
+    token.example = Some("koyeb-api-token".to_owned());
+    vec![token]
+}
+
+pub fn register_secrets(definitions: &Definitions) {
+    definitions.register_many(secret_definitions());
+}
 
 pub struct Config {
     pub base_url: String,
@@ -40,7 +57,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            base_url: "https://app.koyeb.com".into(),
+            base_url: KOYEB_API.into(),
             us_region: "was".into(),
             eu_region: "fra".into(),
             cpu_instance: "large".into(),
@@ -70,7 +87,7 @@ impl Koyeb {
         )
         .map_err(transport)?;
         let accelerators = std::iter::once("cpu")
-            .chain(GPUS.iter().map(|(model, _)| *model))
+            .chain(KOYEB_GPUS.iter().map(|(model, _)| *model))
             .map(str::to_owned)
             .collect();
         Ok(Self {
@@ -161,10 +178,14 @@ impl Koyeb {
                 .await?
                 .unwrap_or_default();
             let next = response["has_next"] == true;
-            if let Some(records) = field::<Vec<Service>>(Some(response), "services")? {
+            let count = if let Some(records) = field::<Vec<Service>>(Some(response), "services")? {
+                let count = records.len();
                 output.extend(records);
-            }
-            if !next {
+                count
+            } else {
+                0
+            };
+            if !next || count == 0 {
                 return Ok(output);
             }
         }
@@ -205,7 +226,7 @@ impl Koyeb {
         } else {
             let definition = self.definition(&service).await?.unwrap_or_default();
             let hardware = definition["instance_types"][0]["type"].as_str();
-            let accelerator = GPUS
+            let accelerator = KOYEB_GPUS
                 .iter()
                 .find(|(model, _)| Some(*model) == hardware)
                 .map_or(Accelerator::Cpu, |(model, vram)| Accelerator::Gpu {
@@ -328,11 +349,12 @@ impl Provider for Koyeb {
         let deadline = options.timeout.unwrap_or(Duration::from_secs(15 * 60));
         let last = tokio::time::timeout(deadline, async {
             loop {
-                if let Some(service) = self
-                    .service(&initial.id)
-                    .await?
-                    .filter(|service| status(&service.status) != EndpointStatus::Deploying)
-                {
+                if let Some(service) = self.service(&initial.id).await?.filter(|service| {
+                    matches!(
+                        status(&service.status),
+                        EndpointStatus::Ready | EndpointStatus::Failed
+                    )
+                }) {
                     return Ok(service);
                 }
                 tokio::time::sleep(self.config.poll_interval).await;
@@ -439,18 +461,22 @@ impl Provider for Koyeb {
     }
 }
 
-pub fn to_definition(spec: &EndpointSpec, region: &str, cpu: &str) -> Result<Value, Error> {
-    let hardware = match &spec.accelerator {
-        Accelerator::Cpu => cpu,
+pub fn instance_type_for<'a>(spec: &'a EndpointSpec, cpu: &'a str) -> Result<&'a str, Error> {
+    match &spec.accelerator {
+        Accelerator::Cpu => Ok(cpu),
         Accelerator::Gpu {
             model: Some(model), ..
-        } => model,
-        Accelerator::Gpu { min_vram_gb, .. } => GPUS
+        } => Ok(model.as_str()),
+        Accelerator::Gpu { min_vram_gb, .. } => KOYEB_GPUS
             .iter()
             .find(|(_, vram)| *vram >= min_vram_gb.get())
             .map(|(model, _)| *model)
-            .ok_or(Error::UnsupportedAccelerator)?,
-    };
+            .ok_or(Error::UnsupportedAccelerator),
+    }
+}
+
+pub fn to_definition(spec: &EndpointSpec, region: &str, cpu: &str) -> Result<Value, Error> {
+    let hardware = instance_type_for(spec, cpu)?;
     let environment: BTreeMap<_, _> = spec.env.iter().chain(&spec.secret_env).collect();
     let env = environment
         .into_iter()
@@ -523,6 +549,7 @@ struct Service {
     id: String,
     name: String,
     app_id: String,
+    #[serde(default)]
     status: String,
     #[serde(rename = "latest_deployment_id")]
     deployment: Option<String>,

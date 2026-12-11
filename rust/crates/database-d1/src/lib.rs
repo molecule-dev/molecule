@@ -2,7 +2,7 @@
 
 mod rest;
 
-pub use rest::{RestBinding, RestOptions};
+pub use rest::{DEFAULT_API_URL, RestBinding, RestOptions};
 
 use std::{future::Future, pin::Pin, sync::Arc};
 
@@ -11,6 +11,7 @@ use chrono::SecondsFormat;
 use molecule_api::database::{
     Cell, Connection, Database, DatabaseError, DatabaseFuture, ErrorKind, Field, Parameter,
     QueryResult, Transaction,
+    sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
     sqlite_syntax::{Placeholder, placeholders},
 };
 use serde_json::{Map, Number, Value};
@@ -38,6 +39,11 @@ pub struct D1 {
 impl D1 {
     pub fn new(binding: Arc<dyn D1Binding>) -> Self {
         Self { binding }
+    }
+
+    /// SQL constructs supported by Cloudflare D1 (SQLite with out-of-band migrations).
+    pub fn sql_capabilities() -> SqlCapabilities {
+        sql_capabilities()
     }
 
     async fn execute(&self, sql: &str, supplied: &[Parameter<'_>]) -> Result<QueryResult> {
@@ -198,6 +204,30 @@ fn cell(value: Value) -> Cell {
         }
         value => Cell::Json(value),
     }
+}
+
+/// SQL constructs supported by Cloudflare D1 (SQLite with out-of-band migrations).
+pub fn sql_capabilities() -> SqlCapabilities {
+    SqlCapabilities::from([
+        (
+            SqlFeature::FkReferentialAction,
+            SqlCapability::native(
+                "D1 runs SQLite, whose engine enforces the action; D1 schema is applied out of band with `wrangler d1 migrations apply`, so the bond itself sets no pragma.",
+            ),
+        ),
+        (
+            SqlFeature::PartialIndex,
+            SqlCapability::native(
+                "D1 runs SQLite and supports partial indexes; the statement applies as written.",
+            ),
+        ),
+        (
+            SqlFeature::UniquePartialIndex,
+            SqlCapability::native(
+                "D1 runs SQLite and supports UNIQUE partial indexes; only rows matching the predicate are constrained.",
+            ),
+        ),
+    ])
 }
 
 fn invalid_params() -> DatabaseError {

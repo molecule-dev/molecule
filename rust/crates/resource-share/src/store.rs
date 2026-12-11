@@ -1,4 +1,4 @@
-use std::{num::NonZeroU32, sync::Arc};
+use std::{fmt, num::NonZeroU32, sync::Arc};
 
 use chrono::{DateTime, Utc};
 use molecule_api::{
@@ -16,6 +16,30 @@ use crate::{Grant, Link, LinkInput, Paginated, Principal, Role, Share, Update};
 
 const GRANTS: &str = "resource-shares";
 const LINKS: &str = "resource-share-links";
+
+/// Access-check errors returned by [`ShareStore::require_role`].
+#[derive(Debug)]
+pub enum ShareError {
+    Forbidden,
+    Database(DatabaseError),
+}
+
+impl fmt::Display for ShareError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Forbidden => formatter.write_str("forbidden"),
+            Self::Database(_) => formatter.write_str("share storage operation failed"),
+        }
+    }
+}
+
+impl std::error::Error for ShareError {}
+
+impl From<DatabaseError> for ShareError {
+    fn from(error: DatabaseError) -> Self {
+        Self::Database(error)
+    }
+}
 
 #[derive(Clone)]
 pub struct ShareStore {
@@ -215,6 +239,20 @@ impl ShareStore {
             .is_some_and(|role| role.satisfies(minimum)))
     }
 
+    /// Require that the caller holds at least `minimum` on `resource`, returning `ShareError::Forbidden` otherwise.
+    pub async fn require_role(
+        &self,
+        resource: (&str, &str),
+        minimum: Role,
+        user: Option<Uuid>,
+        teams: &[String],
+    ) -> Result<Role, ShareError> {
+        match self.effective_role(resource, user, teams).await? {
+            Some(role) if role.satisfies(minimum) => Ok(role),
+            _ => Err(ShareError::Forbidden),
+        }
+    }
+
     pub async fn create_link(
         &self,
         created_by: Option<Uuid>,
@@ -302,8 +340,13 @@ pub fn generate_slug() -> Result<String, DatabaseError> {
     Ok(hex::encode(bytes))
 }
 
+/// Returns `true` when `expiry` is at or before `now` (expired).
+pub fn is_expired(expiry: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    expiry.is_some_and(|expiry| expiry <= now)
+}
+
 fn active(expiry: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
-    expiry.is_none_or(|expiry| expiry > now)
+    !is_expired(expiry, now)
 }
 
 fn field<'a>((name, value): (&str, Parameter<'a>)) -> (Identifier, Parameter<'a>) {

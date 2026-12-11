@@ -1,9 +1,12 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use http::HeaderMap;
-use molecule_api::channel::{
-    Attachment, AttachmentSource, ChannelError, ChannelProvider, Content, Features, InboundMessage,
-    OutboundMessage, SendResult,
+use molecule_api::{
+    channel::{
+        Attachment, AttachmentSource, ChannelError, ChannelProvider, Content, Features,
+        InboundMessage, OutboundMessage, SendResult,
+    },
+    secrets::{Definition, Definitions},
 };
 use serde_json::{Value, json};
 
@@ -52,6 +55,22 @@ impl Messenger {
             GraphOptions::default(),
         )
     }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut token = Definition::required(
+            "CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN",
+            "Messenger page access token — Create a Meta app with the Messenger product and generate a Page access token for your page.",
+        );
+        token.help_url = Some("https://developers.facebook.com/apps".into());
+        definitions.register(token);
+
+        let mut secret = Definition::required(
+            "CHANNEL_MESSENGER_APP_SECRET",
+            "Meta app secret — Your Meta app → App settings → Basic → App secret.",
+        );
+        secret.help_url = Some("https://developers.facebook.com/apps".into());
+        definitions.register(secret);
+    }
 }
 
 #[async_trait]
@@ -82,6 +101,12 @@ impl ChannelProvider for Messenger {
             body["tag"] = json!(tag);
         }
         let result = self.graph.post("me", body).await?;
+        if result
+            .get("error")
+            .is_some_and(|error| !error.is_null() && *error != Value::Bool(false))
+        {
+            return Err(ChannelError::Unavailable);
+        }
         receipt(&result["message_id"])
     }
 

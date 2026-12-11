@@ -121,3 +121,386 @@ async fn modal_cli_runs_the_documented_application_listing_arguments_without_a_s
         b"app list --json\n"
     );
 }
+
+#[test]
+fn modal_helpers_render_app_source_without_secret_values_and_register_secrets() {
+    use molecule_api::secrets::Definitions;
+    use molecule_api_model_hosting_modal::{
+        MODAL_FUNCTION_NAME, MODAL_GPUS, app_source, endpoint_url, gpu_for,
+        modal_secret_environment, region_multiplier, register_secrets, to_python,
+    };
+
+    assert_eq!(MODAL_FUNCTION_NAME, "serve");
+    assert_eq!(MODAL_GPUS.len(), 9);
+    assert_eq!(region_multiplier("us"), 1.15);
+    assert_eq!(region_multiplier("eu"), 1.15);
+    assert_eq!(region_multiplier("ap-southeast-1"), 1.75);
+
+    assert_eq!(to_python(&json!(null)), "None");
+    assert_eq!(to_python(&json!(true)), "True");
+    assert_eq!(to_python(&json!(false)), "False");
+    assert_eq!(to_python(&json!([1, "a"])), r#"[1, "a"]"#);
+
+    assert_eq!(
+        endpoint_url("123team", Some("Dev"), "my-model").unwrap(),
+        "https://123team-Dev--my-model.modal.run"
+    );
+    assert_eq!(endpoint_url("", None, "my-model").unwrap(), "");
+    assert_eq!(
+        endpoint_url("bad_ws", None, "my-model"),
+        Err(Error::InvalidEnvironment)
+    );
+
+    let defs = Definitions::default();
+    register_secrets(&defs);
+    Modal::register_secrets(&defs);
+    for key in ["MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET", "MODAL_WORKSPACE"] {
+        assert!(defs.get(key).expect(key).required);
+    }
+    for key in ["MODAL_PROXY_TOKEN_ID", "MODAL_PROXY_TOKEN_SECRET"] {
+        assert!(!defs.get(key).expect(key).required);
+    }
+
+    let spec: EndpointSpec = serde_json::from_value(json!({
+        "name": "llm-serve",
+        "image": "ghcr.io/example/vllm:1",
+        "port": 8000,
+        "healthPath": "/health",
+        "command": ["python3", "-m", "vllm"],
+        "env": { "LOG_LEVEL": "info" },
+        "secretEnv": { "HF_TOKEN": "hf-super-secret-value" },
+        "accelerator": { "kind": "gpu", "minVramGb": 40 },
+        "cpu": 4,
+        "memoryMb": 16384,
+        "region": "us-east-1",
+        "access": "private",
+        "scaling": { "minInstances": 0, "maxInstances": 2, "idleTimeoutSeconds": 120, "concurrency": 8 }
+    }))
+    .unwrap();
+
+    assert_eq!(gpu_for(&spec).unwrap().as_deref(), Some("A100-40GB"));
+    let secret_env = modal_secret_environment(&spec);
+    assert_eq!(
+        secret_env
+            .get("MOLECULE_MODAL_SECRET_0")
+            .map(String::as_str),
+        Some("hf-super-secret-value")
+    );
+    let py = app_source(&spec, Some("3.12"), 300).unwrap();
+    assert!(!py.contains("hf-super-secret-value"));
+    assert!(py.contains("os.environ[\"MOLECULE_MODAL_SECRET_0\"]"));
+    assert!(py.contains(r#"add_python="3.12""#));
+    assert!(py.contains(r#"gpu="A100-40GB""#));
+    assert!(py.contains("cpu=4"));
+    assert!(py.contains("memory=16384"));
+    assert!(py.contains(r#"region="us-east-1""#));
+    assert!(py.contains("@modal.concurrent(max_inputs=8)"));
+    assert!(py.contains(
+        r#"@modal.web_server(8000, startup_timeout=300, label="llm-serve", requires_proxy_auth=True)"#
+    ));
+    assert!(py.contains(r#"subprocess.Popen(["python3", "-m", "vllm"])"#));
+
+    let estimate_res = estimate(
+        &serde_json::from_value(json!({
+            "name": "t4-model",
+            "image": "img:1",
+            "port": 8000,
+            "healthPath": "/health",
+            "accelerator": { "kind": "gpu", "minVramGb": 16 },
+            "region": "ap-south-1",
+            "access": "public",
+            "scaling": { "minInstances": 0, "maxInstances": 1, "idleTimeoutSeconds": 60 }
+        }))
+        .unwrap(),
+        ExpectedLoad {
+            requests_per_day: 100,
+            busy_ms_per_request: 1000,
+        },
+    )
+    .unwrap();
+    assert!(
+        estimate_res.basis[2]
+            .source
+            .contains("Region selection 1.15 - 1.75x base prices")
+    );
+}
+
+#[tokio::test]
+async fn modal_deploys_polls_health_enriches_inventory_scales_and_stops_idempotently() {
+    use std::{
+        collections::BTreeMap,
+        num::NonZeroU32,
+        sync::atomic::{AtomicUsize, Ordering},
+    };
+
+    use http::{Request, Response, StatusCode};
+    use molecule_api::{
+        http::{HttpClient, HttpError},
+        model_hosting::{DeployOptions, EndpointStatus, Scaling},
+    };
+    use molecule_api_model_hosting_modal::{RunOptions, RunOutput};
+
+    struct RecordedCall {
+        args: Vec<String>,
+        program: Option<PathBuf>,
+        env: BTreeMap<String, String>,
+        app_py: Option<String>,
+        app_py_dir: Option<PathBuf>,
+    }
+
+    #[derive(Default)]
+    struct ScriptedRunner {
+        calls: Mutex<Vec<RecordedCall>>,
+        stop_not_found: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait]
+    impl Runner for ScriptedRunner {
+        async fn run(&self, args: &[&str]) -> Result<Vec<u8>, Error> {
+            self.calls.lock().unwrap().push(RecordedCall {
+                args: args.iter().map(|a| (*a).to_owned()).collect(),
+                program: None,
+                env: BTreeMap::new(),
+                app_py: None,
+                app_py_dir: None,
+            });
+            match args {
+                ["app", "list", "--json"] => Ok(serde_json::to_vec(&json!([
+                    { "description": "private-llm", "state": "deployed" },
+                    { "description": "public-llm", "state": "deployed" },
+                    "ignored-non-object"
+                ]))
+                .unwrap()),
+                _ => Err(Error::Unavailable),
+            }
+        }
+
+        async fn exec(&self, args: &[&str], options: &RunOptions) -> Result<RunOutput, Error> {
+            let app_py = options
+                .cwd
+                .as_ref()
+                .and_then(|dir| std::fs::read_to_string(dir.join("app.py")).ok());
+            self.calls.lock().unwrap().push(RecordedCall {
+                args: args.iter().map(|a| (*a).to_owned()).collect(),
+                program: options.program.clone(),
+                env: options.env.clone(),
+                app_py,
+                app_py_dir: options.cwd.clone(),
+            });
+            if args.first().copied() == Some("app")
+                && args.get(1).copied() == Some("stop")
+                && self.stop_not_found.load(Ordering::Relaxed)
+            {
+                return Ok(RunOutput {
+                    exit_code: 1,
+                    stdout: Vec::new(),
+                    stderr: b"App already stopped or not found".to_vec(),
+                });
+            }
+            Ok(RunOutput {
+                exit_code: 0,
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+            })
+        }
+    }
+
+    struct StubHealthClient {
+        attempts: AtomicUsize,
+        seen_headers: Mutex<Vec<(String, bool)>>,
+    }
+
+    #[async_trait]
+    impl HttpClient for StubHealthClient {
+        async fn request(
+            &self,
+            request: Request<Vec<u8>>,
+            _timeout: Option<Duration>,
+        ) -> Result<Response<Vec<u8>>, HttpError> {
+            let has_proxy = request.headers().contains_key("modal-key")
+                && request.headers().contains_key("modal-secret");
+            self.seen_headers
+                .lock()
+                .unwrap()
+                .push((request.uri().to_string(), has_proxy));
+            let n = self.attempts.fetch_add(1, Ordering::Relaxed);
+            let status = if n == 0 {
+                StatusCode::SERVICE_UNAVAILABLE
+            } else {
+                StatusCode::OK
+            };
+            Ok(Response::builder().status(status).body(Vec::new()).unwrap())
+        }
+    }
+
+    let runner = Arc::new(ScriptedRunner::default());
+    let health = Arc::new(StubHealthClient {
+        attempts: AtomicUsize::new(0),
+        seen_headers: Mutex::new(Vec::new()),
+    });
+    let modal = Modal::new(
+        runner.clone(),
+        Config {
+            workspace: "acme".into(),
+            environment_suffix: None,
+            stop_prefix: None,
+            proxy: Some(credentials()),
+        },
+    )
+    .unwrap()
+    .with_python_bin(PathBuf::from("/usr/bin/python3"))
+    .with_poll_interval(Duration::from_millis(1))
+    .with_http_client(health.clone());
+
+    let private_spec: EndpointSpec = serde_json::from_value(json!({
+        "name": "private-llm",
+        "image": "ghcr.io/acme/model:1",
+        "port": 8000,
+        "healthPath": "/health",
+        "command": ["python3", "server.py"],
+        "secretEnv": { "MODEL_KEY": "secret-val-123" },
+        "accelerator": { "kind": "gpu", "minVramGb": 16, "model": "T4" },
+        "region": "eu",
+        "access": "private",
+        "scaling": { "minInstances": 0, "maxInstances": 2, "idleTimeoutSeconds": 90 }
+    }))
+    .unwrap();
+    let deployed = modal
+        .deploy(
+            &private_spec,
+            DeployOptions {
+                progress: None,
+                timeout: Some(Duration::from_secs(2)),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(deployed.status, EndpointStatus::Ready);
+    assert_eq!(deployed.url, "https://acme--private-llm.modal.run");
+
+    // Temp directory was cleaned up after deploy and app.py held no plaintext secret.
+    {
+        let calls = runner.calls.lock().unwrap();
+        let deploy_call = &calls[0];
+        assert_eq!(deploy_call.args, ["deploy", "app.py"]);
+        assert_eq!(
+            deploy_call
+                .env
+                .get("MOLECULE_MODAL_SECRET_0")
+                .map(String::as_str),
+            Some("secret-val-123")
+        );
+        let py = deploy_call.app_py.as_deref().unwrap();
+        assert!(!py.contains("secret-val-123"));
+        assert!(!deploy_call.app_py_dir.as_ref().unwrap().exists());
+    }
+    // Health polling retried after 503 and sent proxy auth headers for private endpoint.
+    assert_eq!(health.attempts.load(Ordering::Relaxed), 2);
+    assert!(health.seen_headers.lock().unwrap()[0].1);
+
+    // Public deploy omits proxy headers even though proxy credentials exist on Config.
+    let mut public_spec = private_spec.clone();
+    public_spec.name = "public-llm".into();
+    public_spec.access = serde_json::from_value(json!("public")).unwrap();
+    modal
+        .deploy(
+            &public_spec,
+            DeployOptions {
+                progress: None,
+                timeout: Some(Duration::from_secs(2)),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        modal
+            .auth_headers("public-llm")
+            .await
+            .unwrap()
+            .into_headers()
+            .is_empty()
+    );
+    assert!(
+        modal
+            .auth_headers("private-llm")
+            .await
+            .unwrap()
+            .into_headers()
+            .contains_key("modal-key")
+    );
+
+    // list() enriches metadata from in-process deployed store and ignores non-object JSON rows.
+    let listed = modal.list().await.unwrap();
+    assert_eq!(listed.len(), 2);
+    assert_eq!(listed[0].region, "eu");
+    assert_eq!(listed[0].scaling.idle_timeout_seconds, 90);
+
+    // scale() refuses concurrency, executes update_autoscaler via python_bin, and updates cache.
+    assert_eq!(
+        modal
+            .scale(
+                "private-llm",
+                Scaling {
+                    min_instances: 1,
+                    max_instances: NonZeroU32::new(3).unwrap(),
+                    idle_timeout_seconds: 120,
+                    concurrency: NonZeroU32::new(4),
+                }
+            )
+            .await
+            .err(),
+        Some(Error::InvalidScaling)
+    );
+    let scaled = modal
+        .scale(
+            "private-llm",
+            Scaling {
+                min_instances: 1,
+                max_instances: NonZeroU32::new(3).unwrap(),
+                idle_timeout_seconds: 120,
+                concurrency: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(scaled.scaling.min_instances, 1);
+    assert_eq!(scaled.scaling.max_instances.get(), 3);
+    assert!(runner.calls.lock().unwrap().iter().any(|call| {
+        call.program.as_deref() == Some(std::path::Path::new("/usr/bin/python3"))
+            && call.args.first().map(String::as_str) == Some("-c")
+            && call.args[1].contains("update_autoscaler")
+    }));
+    assert_eq!(
+        modal
+            .get("private-llm")
+            .await
+            .unwrap()
+            .unwrap()
+            .scaling
+            .min_instances,
+        1
+    );
+
+    // remove() works without stop_prefix and treats "already stopped" stderr as idempotent success.
+    runner.stop_not_found.store(true, Ordering::Relaxed);
+    modal.remove("private-llm").await.unwrap();
+
+    // Missing proxy credentials for private endpoint fails fast BEFORE calling runner.
+    let no_proxy = Modal::new(
+        runner.clone(),
+        Config {
+            workspace: "acme".into(),
+            environment_suffix: None,
+            stop_prefix: None,
+            proxy: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        no_proxy
+            .deploy(&private_spec, DeployOptions::default())
+            .await
+            .err(),
+        Some(Error::MissingEndpointAuth)
+    );
+}

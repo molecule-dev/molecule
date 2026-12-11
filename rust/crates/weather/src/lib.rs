@@ -4,7 +4,11 @@ mod open_meteo;
 mod openweather;
 
 pub use open_meteo::{OpenMeteo, OpenMeteoConfig};
-pub use openweather::{OpenWeather, OpenWeatherConfig, openweather_code_to_wmo};
+pub use openweather::{
+    DEFAULT_BASE_URL as OPENWEATHER_DEFAULT_BASE_URL,
+    DEFAULT_TIMEOUT_MS as OPENWEATHER_DEFAULT_TIMEOUT_MS, OpenWeather, OpenWeatherConfig,
+    create_openweather_provider, openweather_code_to_wmo,
+};
 
 const DEFAULT_FORECAST_DAYS: usize = 7;
 const DEFAULT_HOURLY_HOURS: usize = 24;

@@ -4,9 +4,11 @@ mod model;
 mod routes;
 mod store;
 
+pub const SCHEMA_SQL: &str = include_str!("schema.sql");
+
 pub use model::{
-    CreateReply, CreateThread, ForumReply, ForumThread, Listing, Score, Sort, Status, Target,
-    UpdateThread, Vote,
+    CreateReply, CreateThread, ForumReply, ForumThread, ForumVote, Listing, Score, Sort, Status,
+    THREAD_STATUSES, Target, UpdateThread, Vote,
 };
 pub use routes::{ForumModerator, ForumRoutes};
 pub use store::Forum;

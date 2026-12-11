@@ -44,8 +44,8 @@ impl PowerPoint {
             media: BTreeSet::new(),
             layout: deck
                 .slides
-                .first()
-                .and_then(|slide| slide.layout)
+                .iter()
+                .find_map(|slide| slide.layout)
                 .unwrap_or_default(),
         };
         writer.text("_rels/.rels",&relationships(&[
@@ -268,9 +268,13 @@ impl PowerPoint {
             r#"{XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>"#
         );
         for extension in &self.media {
+            let content_type = match *extension {
+                "svg" => "image/svg+xml".to_owned(),
+                other => format!("image/{other}"),
+            };
             write!(
                 content,
-                r#"<Default Extension="{extension}" ContentType="image/{extension}"/>"#
+                r#"<Default Extension="{extension}" ContentType="{content_type}"/>"#
             )
             .unwrap();
         }

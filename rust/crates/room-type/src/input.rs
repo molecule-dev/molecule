@@ -6,7 +6,8 @@ use molecule_api::{
 };
 use serde_json::{Map, Value};
 
-pub(crate) struct InvalidInput {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct InvalidInput {
     pub key: &'static str,
     pub update_message: &'static str,
 }
@@ -28,7 +29,8 @@ const INVALID_UNITS: InvalidInput = InvalidInput {
     update_message: "totalUnits must be a non-negative number",
 };
 
-pub(crate) struct CreateInput {
+#[derive(Clone, Debug, PartialEq)]
+pub struct CreateInput {
     pub property_id: String,
     pub name: String,
     pub description: Option<String>,
@@ -73,7 +75,8 @@ impl CreateInput {
     }
 }
 
-pub(crate) struct UpdateInput {
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UpdateInput {
     pub name: Option<String>,
     pub description: Option<Option<String>>,
     pub capacity: Option<i32>,
@@ -89,15 +92,19 @@ pub(crate) struct UpdateInput {
 impl UpdateInput {
     pub fn parse(input: &Value) -> Result<Self, InvalidInput> {
         let fields = input.as_object().ok_or(FIELDS_REQUIRED)?;
+        let description = match fields.get("description") {
+            None => None,
+            Some(Value::Null) => Some(None),
+            Some(Value::String(text)) => Some(Some(text.clone())),
+            Some(_) => return Err(FIELDS_REQUIRED),
+        };
         Ok(Self {
             capacity: optional_number(fields.get("capacity"), 1, INVALID_CAPACITY)?,
             base_rate_cents: optional_number(fields.get("baseRateCents"), 0, INVALID_RATE)?,
             total_units: optional_number(fields.get("totalUnits"), 0, INVALID_UNITS)?,
             name: optional_text(fields, "name")?,
             currency: optional_text(fields, "currency")?,
-            description: fields
-                .get("description")
-                .map(|value| value.as_str().map(str::to_owned)),
+            description,
             amenities: fields.get("amenities").cloned(),
             photos: fields.get("photos").cloned(),
             active: fields
@@ -109,12 +116,13 @@ impl UpdateInput {
     }
 }
 
-pub(crate) struct ListQuery {
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ListQuery {
     pub property_id: Option<String>,
     pub active_only: Option<String>,
     pub min_capacity: Option<String>,
-    page: Option<String>,
-    limit: Option<String>,
+    pub page: Option<String>,
+    pub limit: Option<String>,
 }
 
 impl ListQuery {

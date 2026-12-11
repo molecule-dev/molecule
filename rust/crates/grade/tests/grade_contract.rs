@@ -12,7 +12,9 @@ use molecule_api::{
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_grade::{
-    GradeRoutes, GradeScale, GradeScaleRung, Grades, TrustedGradeClaims, resolve_letter,
+    GRADE_ADMIN_PERMISSION, GRADE_PERMISSION_ACTION, GRADE_PERMISSION_RESOURCE, GradeRoutes,
+    GradeScale, GradeScaleRung, Grades, TrustedGradeClaims, compute_course_average, compute_gpa,
+    compute_transcript, resolve_letter, resolve_rung, to_percent,
 };
 use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -369,6 +371,264 @@ async fn contract(database: Arc<dyn Database>) {
     )
     .await;
     assert_eq!(list.1["data"], json!([accepted.1]));
+}
+
+#[tokio::test]
+async fn grade_validation_scales_multi_course_aggregates_and_cross_student_denial_match_contract() {
+    assert_eq!(GRADE_PERMISSION_ACTION, "manage");
+    assert_eq!(GRADE_PERMISSION_RESOURCE, "grade");
+    assert_eq!(GRADE_ADMIN_PERMISSION, "grade:manage");
+
+    // Scale edge cases: default US 4.0 scale, unsorted rungs, empty scale, NaN, out-of-range, to_percent.
+    let default_scale = GradeScale::default();
+    assert_eq!(default_scale.name, "US 4.0 plus/minus");
+    assert_eq!(resolve_letter(93.0, &default_scale), Some("A"));
+    assert_eq!(resolve_letter(92.9, &default_scale), Some("A-"));
+    assert_eq!(resolve_letter(60.0, &default_scale), Some("D"));
+    assert_eq!(resolve_letter(59.9, &default_scale), Some("F"));
+    assert_eq!(resolve_letter(105.0, &default_scale), Some("A"));
+    assert_eq!(resolve_letter(-1.0, &default_scale), None);
+    assert_eq!(resolve_letter(f64::NAN, &default_scale), None);
+    assert_eq!(
+        resolve_rung(
+            80.0,
+            &GradeScale {
+                name: "empty".into(),
+                rungs: vec![]
+            }
+        ),
+        None
+    );
+    assert_eq!(to_percent(10.0, 0.0), None);
+    assert_eq!(to_percent(10.0, -5.0), None);
+    assert_eq!(to_percent(45.0, 50.0), Some(90.0));
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let store = Grades::open(database.clone()).await.unwrap();
+    let auth_key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database, &auth_key, AuthConfig::default())
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(GradeRoutes::new(store, auth, Arc::new(Registry::default())).router());
+    let (admin, admin_token) = register(&app, "admin-edge").await;
+    let (student, student_token) = register(&app, "student-edge").await;
+    let (_, other_token) = register(&app, "other-edge").await;
+    let operator = app.clone().layer(Extension(TrustedGradeClaims {
+        user: admin,
+        is_admin: true,
+        role: Some("admin".into()),
+        roles: vec!["admin".into()],
+        permissions: Vec::new(),
+    }));
+
+    // Missing / whitespace-only foreign keys -> 400 grade.error.foreignKeysRequired.
+    let missing_fk = call(
+        &operator,
+        "POST",
+        "/grades",
+        Some(&admin_token),
+        json!({
+            "enrollmentId": "   ",
+            "assignmentId": Uuid::new_v4(),
+            "userId": student,
+            "courseId": Uuid::new_v4(),
+            "scorePoints": 10,
+            "maxPoints": 20
+        }),
+    )
+    .await;
+    assert_eq!(
+        (missing_fk.0, missing_fk.1["errorKey"].as_str()),
+        (
+            StatusCode::BAD_REQUEST,
+            Some("grade.error.foreignKeysRequired")
+        )
+    );
+
+    // Non-positive maxPoints & negative / exceeding scorePoints -> 400.
+    let enr_a = Uuid::new_v4();
+    let course_a = Uuid::new_v4();
+    let bad_max = call(
+        &operator,
+        "POST",
+        "/grades",
+        Some(&admin_token),
+        json!({
+            "enrollmentId": enr_a,
+            "assignmentId": Uuid::new_v4(),
+            "userId": student,
+            "courseId": course_a,
+            "scorePoints": 0,
+            "maxPoints": 0
+        }),
+    )
+    .await;
+    assert_eq!(
+        (bad_max.0, bad_max.1["errorKey"].as_str()),
+        (
+            StatusCode::BAD_REQUEST,
+            Some("grade.error.maxPointsPositive")
+        )
+    );
+
+    let bad_score = call(
+        &operator,
+        "POST",
+        "/grades",
+        Some(&admin_token),
+        json!({
+            "enrollmentId": enr_a,
+            "assignmentId": Uuid::new_v4(),
+            "userId": student,
+            "courseId": course_a,
+            "scorePoints": -1,
+            "maxPoints": 10
+        }),
+    )
+    .await;
+    assert_eq!(
+        (bad_score.0, bad_score.1["errorKey"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("grade.error.scoreOutOfRange"))
+    );
+
+    // Missing resource 404s on GET / PATCH / DELETE.
+    let missing_id = format!("/grades/{}", Uuid::new_v4());
+    assert_eq!(
+        call(
+            &operator,
+            "GET",
+            &missing_id,
+            Some(&admin_token),
+            Value::Null
+        )
+        .await
+        .0,
+        404
+    );
+    assert_eq!(
+        call(
+            &operator,
+            "PATCH",
+            &missing_id,
+            Some(&admin_token),
+            json!({"scorePoints": 10})
+        )
+        .await
+        .0,
+        404
+    );
+    assert_eq!(
+        call(
+            &operator,
+            "DELETE",
+            &missing_id,
+            Some(&admin_token),
+            Value::Null
+        )
+        .await
+        .0,
+        404
+    );
+
+    // Multi-course aggregates:
+    // Course A: 10/10 quiz + 80/100 exam = 90/110 = 81.818...% -> B- (2.7)
+    // Course B: 95/100 exam = 95% -> A (4.0)
+    // Unweighted GPA = (2.7 + 4.0) / 2 = 3.35 across 2 courses.
+    let enr_b = Uuid::new_v4();
+    let course_b = Uuid::new_v4();
+    let mut posted = Vec::new();
+    for (enr, crs, score, max) in [
+        (enr_a, course_a, 10.0, 10.0),
+        (enr_a, course_a, 80.0, 100.0),
+        (enr_b, course_b, 95.0, 100.0),
+    ] {
+        let (st, row) = call(
+            &operator,
+            "POST",
+            "/grades",
+            Some(&admin_token),
+            json!({
+                "enrollmentId": enr,
+                "assignmentId": Uuid::new_v4(),
+                "userId": student,
+                "courseId": crs,
+                "scorePoints": score,
+                "maxPoints": max
+            }),
+        )
+        .await;
+        assert_eq!(st, 201);
+        posted.push(serde_json::from_value(row).unwrap());
+    }
+
+    // Cross-student course average & transcript are forbidden (403).
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            &format!("/enrollments/{enr_a}/grade-average"),
+            Some(&other_token),
+            Value::Null
+        )
+        .await
+        .0,
+        403
+    );
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            &format!("/users/{student}/transcript"),
+            Some(&other_token),
+            Value::Null
+        )
+        .await
+        .0,
+        403
+    );
+
+    // Student sees scaled course average (B-) and full scaled transcript + GPA (3.35).
+    let (avg_status, avg_body) = call(
+        &app,
+        "GET",
+        &format!("/enrollments/{enr_a}/grade-average"),
+        Some(&student_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(avg_status, 200);
+    assert_eq!(avg_body["letter"], "B-");
+    assert_eq!(avg_body["gradeCount"], 2);
+    assert_eq!(avg_body["earnedPoints"], 90.0);
+    assert_eq!(avg_body["possiblePoints"], 110.0);
+
+    let (tx_status, tx_body) = call(
+        &app,
+        "GET",
+        &format!("/users/{student}/transcript"),
+        Some(&student_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(tx_status, 200);
+    assert_eq!(tx_body["lines"].as_array().unwrap().len(), 2);
+    assert!((tx_body["gpa"].as_f64().unwrap() - 3.35).abs() < 1e-9);
+
+    // Pure aggregation helpers match HTTP responses.
+    let pure_avg = compute_course_average(&posted[0..2], Some(&default_scale)).unwrap();
+    assert_eq!(pure_avg.letter.as_deref(), Some("B-"));
+    let pure_gpa = compute_gpa(&posted, &default_scale).unwrap();
+    assert_eq!(pure_gpa.course_count, 2);
+    assert!((pure_gpa.gpa - 3.35).abs() < 1e-9);
+    let (pure_tx, counted) = compute_transcript(&posted, Some(&default_scale)).unwrap();
+    assert_eq!(counted, 2);
+    assert_eq!(pure_tx.lines.len(), 2);
 }
 
 async fn register(app: &Router, label: &str) -> (Uuid, String) {

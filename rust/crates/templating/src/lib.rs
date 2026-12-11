@@ -354,7 +354,9 @@ fn check_name(name: &str) -> Result<()> {
 
 fn render_mjml(source: String, validation: ValidationLevel) -> Result<String> {
     let parsed = mrml::parse(source).map_err(|_| TemplateError::Invalid)?;
-    if validation == ValidationLevel::Strict && !parsed.warnings.is_empty() {
+    if validation == ValidationLevel::Strict
+        && (!parsed.warnings.is_empty() || has_unknown_mjml_elements(&parsed.element))
+    {
         return Err(TemplateError::Invalid);
     }
     let result = parsed
@@ -365,6 +367,30 @@ fn render_mjml(source: String, validation: ValidationLevel) -> Result<String> {
         return Err(TemplateError::TooLarge);
     }
     Ok(result)
+}
+
+fn has_unknown_mjml_elements(document: &mrml::mjml::Mjml) -> bool {
+    let Some(body) = document.children.body.as_ref() else {
+        return false;
+    };
+    let mut stack: Vec<&mrml::mj_body::MjBodyChild> = body.children.iter().collect();
+    while let Some(child) = stack.pop() {
+        match child {
+            mrml::mj_body::MjBodyChild::Node(node) => {
+                if node.tag.len() >= 3 && node.tag[..3].eq_ignore_ascii_case("mj-") {
+                    return true;
+                }
+                stack.extend(node.children.iter());
+            }
+            mrml::mj_body::MjBodyChild::MjSection(el) => stack.extend(el.children.iter()),
+            mrml::mj_body::MjBodyChild::MjColumn(el) => stack.extend(el.children.iter()),
+            mrml::mj_body::MjBodyChild::MjGroup(el) => stack.extend(el.children.iter()),
+            mrml::mj_body::MjBodyChild::MjHero(el) => stack.extend(el.children.iter()),
+            mrml::mj_body::MjBodyChild::MjWrapper(el) => stack.extend(el.children.iter()),
+            _ => {}
+        }
+    }
+    false
 }
 
 #[derive(Default)]

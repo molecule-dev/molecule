@@ -24,7 +24,7 @@ impl Points {
     }
 }
 
-pub(crate) fn average(grades: &[Grade], scale: Option<&GradeScale>) -> Option<CourseAverage> {
+pub fn average(grades: &[Grade], scale: Option<&GradeScale>) -> Option<CourseAverage> {
     let first = grades.first()?;
     let mut points = Points::default();
     for grade in grades {
@@ -46,7 +46,7 @@ pub(crate) fn average(grades: &[Grade], scale: Option<&GradeScale>) -> Option<Co
     })
 }
 
-pub(crate) fn grade_point_average(grades: &[Grade], scale: &GradeScale) -> Option<Gpa> {
+pub fn grade_point_average(grades: &[Grade], scale: &GradeScale) -> Option<Gpa> {
     let (transcript, course_count) = transcript(grades, Some(scale))?;
     Some(Gpa {
         user_id: transcript.user_id,
@@ -55,10 +55,7 @@ pub(crate) fn grade_point_average(grades: &[Grade], scale: &GradeScale) -> Optio
     })
 }
 
-pub(crate) fn transcript(
-    grades: &[Grade],
-    scale: Option<&GradeScale>,
-) -> Option<(Transcript, usize)> {
+pub fn transcript(grades: &[Grade], scale: Option<&GradeScale>) -> Option<(Transcript, usize)> {
     let user_id = grades.first()?.user_id;
     let mut courses = IndexMap::<Uuid, (Uuid, Points)>::new();
     for grade in grades {

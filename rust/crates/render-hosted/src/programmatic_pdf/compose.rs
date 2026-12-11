@@ -158,6 +158,7 @@ fn deref<'a>(document: &'a Document, value: &'a Object) -> Option<&'a Object> {
 }
 
 fn color(value: &str) -> (f32, f32, f32, f32) {
+    let value = value.trim();
     if let Some(hex) = value
         .strip_prefix('#')
         .filter(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))

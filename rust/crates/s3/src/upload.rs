@@ -13,6 +13,7 @@ use aws_sdk_s3::{
 use bytes::Bytes;
 use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::middleware::validation::coerce_number;
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api::uploads::{
     FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type,
 };
@@ -83,12 +84,35 @@ impl ObjectRetention {
     }
 }
 
+/// Checksum policy applied to uploaded objects.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ChecksumPolicy {
+    Crc32,
+    Crc32c,
+    Sha1,
+    Sha256,
+    None,
+}
+
+impl ChecksumPolicy {
+    fn algorithm(self) -> Option<ChecksumAlgorithm> {
+        match self {
+            Self::Crc32 => Some(ChecksumAlgorithm::Crc32),
+            Self::Crc32c => Some(ChecksumAlgorithm::Crc32C),
+            Self::Sha1 => Some(ChecksumAlgorithm::Sha1),
+            Self::Sha256 => Some(ChecksumAlgorithm::Sha256),
+            Self::None => None,
+        }
+    }
+}
+
 /// S3 upload storage with bounded reads and an attachment delivery policy.
 pub struct Uploads {
     storage: Storage,
     max_bytes: NonZeroUsize,
     part_size: usize,
     storage_class: Option<StorageClass>,
+    checksum: Option<ChecksumPolicy>,
     retention: Option<ObjectRetention>,
 }
 
@@ -119,15 +143,13 @@ impl Uploads {
         prefix: String,
         options: UploadOptions,
     ) -> Result<Self> {
-        if prefix.is_empty() {
-            return Err(S3Error::InvalidConfiguration);
-        }
         let part_size = options.part_size()?;
         Ok(Self {
             storage: Storage::new(client, bucket, prefix)?,
             max_bytes: options.max_bytes,
             part_size,
             storage_class: options.storage_class,
+            checksum: None,
             retention: None,
         })
     }
@@ -162,11 +184,82 @@ impl Uploads {
         &self.storage.client
     }
 
+    /// Register the environment secret definitions for S3 uploads.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut access_key = Definition::required(
+            "AWS_ACCESS_KEY_ID",
+            "AWS access key ID — Create an IAM user with the needed policy (SES/S3/SQS) and create an access key under Security credentials.",
+        );
+        access_key.help_url = Some("https://console.aws.amazon.com/iam/".into());
+        access_key.example = Some("AKIA...".into());
+        definitions.register(access_key);
+
+        let mut secret_key = Definition::required(
+            "AWS_SECRET_ACCESS_KEY",
+            "AWS secret access key — Shown once when creating the IAM access key — store it immediately.",
+        );
+        secret_key.help_url = Some("https://console.aws.amazon.com/iam/".into());
+        definitions.register(secret_key);
+
+        let mut bucket = Definition::required(
+            "AWS_S3_BUCKET",
+            "S3 bucket name — Name of the S3 bucket to store uploads in (create one in the S3 console).",
+        );
+        bucket.help_url = Some("https://console.aws.amazon.com/s3/".into());
+        bucket.example = Some("my-app-uploads".into());
+        definitions.register(bucket);
+
+        let mut region = Definition::required(
+            "AWS_S3_REGION",
+            "S3 bucket region — The AWS region of your uploads bucket.",
+        );
+        region.required = false;
+        region.example = Some("us-east-1".into());
+        region.default = Some(SecretValue::new("us-east-1"));
+        definitions.register(region);
+
+        let mut endpoint = Definition::required(
+            "AWS_S3_ENDPOINT",
+            "S3 endpoint override — Endpoint URL for S3-compatible stores (MinIO, Cloudflare R2, DigitalOcean Spaces) — molecule's managed storage sets this automatically; leave empty for real AWS S3.",
+        );
+        endpoint.required = false;
+        endpoint.example = Some("http://localhost:9000".into());
+        definitions.register(endpoint);
+
+        let mut force_path_style = Definition::required(
+            "AWS_S3_FORCE_PATH_STYLE",
+            "S3 path-style addressing — Set to 'true' for MinIO-style path addressing (http://host/bucket instead of virtual-hosted buckets); set automatically by molecule's managed storage. Leave unset for real AWS S3.",
+        );
+        force_path_style.required = false;
+        force_path_style.example = Some("true".into());
+        definitions.register(force_path_style);
+    }
+
     /// Apply per-object retention independently of the bucket's default rule.
     pub fn with_retention(mut self, retention: ObjectRetention) -> Result<Self> {
+        if self.checksum == Some(ChecksumPolicy::None) {
+            return Err(S3Error::InvalidConfiguration);
+        }
         retention.for_upload(Utc::now())?;
         self.retention = Some(retention);
         Ok(self)
+    }
+
+    /// Configure the checksum algorithm sent on uploads; `ChecksumPolicy::None` cannot be combined with retention.
+    pub fn with_checksum(mut self, checksum: ChecksumPolicy) -> Result<Self> {
+        if checksum == ChecksumPolicy::None && self.retention.is_some() {
+            return Err(S3Error::InvalidConfiguration);
+        }
+        self.checksum = Some(checksum);
+        Ok(self)
+    }
+
+    fn effective_checksum(&self) -> Option<ChecksumAlgorithm> {
+        match self.checksum {
+            Some(policy) => policy.algorithm(),
+            None if self.retention.is_some() => Some(ChecksumAlgorithm::Crc32),
+            None => None,
+        }
     }
 
     /// Read the bucket's current versioning and default object retention policy.
@@ -186,7 +279,7 @@ impl Uploads {
         let (mode, until) = retention.map_or((None, None), |retention| {
             (Some(retention.mode), Some(retention.until))
         });
-        let include_crc32 = mode.is_some();
+        let checksum = self.effective_checksum();
         let created = self
             .client()
             .create_multipart_upload()
@@ -195,7 +288,7 @@ impl Uploads {
             .content_type(mime)
             .content_disposition("attachment")
             .set_storage_class(self.storage_class.clone())
-            .set_checksum_algorithm(include_crc32.then_some(ChecksumAlgorithm::Crc32))
+            .set_checksum_algorithm(checksum.clone())
             .set_object_lock_mode(mode)
             .set_object_lock_retain_until_date(until)
             .send()
@@ -203,7 +296,7 @@ impl Uploads {
             .map_err(|_| UploadError::Unavailable)?;
         let upload_id = created.upload_id().ok_or(UploadError::Unavailable)?;
         let (parts, total) = match self
-            .write_parts(id, upload_id, first, upload, include_crc32)
+            .write_parts(id, upload_id, first, upload, checksum.as_ref())
             .await
         {
             Ok(parts) => parts,
@@ -266,7 +359,7 @@ impl Uploads {
         upload_id: &str,
         mut initial: Vec<u8>,
         upload: &mut Upload,
-        include_crc32: bool,
+        checksum: Option<&ChecksumAlgorithm>,
     ) -> std::result::Result<(Vec<CompletedPart>, u64), UploadError> {
         let limit = self.max_bytes.get() as u64;
         let mut total = initial.len() as u64;
@@ -283,29 +376,41 @@ impl Uploads {
                 () = upload.cancel.cancelled() => return Err(UploadError::Aborted),
                 result = self.client().upload_part().bucket(self.bucket()).key(id)
                     .upload_id(upload_id).part_number(number).body(ByteStream::from(chunk))
-                    .set_checksum_algorithm(include_crc32.then_some(ChecksumAlgorithm::Crc32))
+                    .set_checksum_algorithm(checksum.cloned())
                     .send() => {
                     result.map_err(|_| UploadError::Unavailable)?
                 }
             };
             let etag = response.e_tag().ok_or(UploadError::Unavailable)?;
-            let crc32 = if include_crc32 {
-                Some(
-                    response
-                        .checksum_crc32()
-                        .ok_or(UploadError::Unavailable)?
-                        .to_owned(),
-                )
-            } else {
-                None
-            };
-            parts.push(
-                CompletedPart::builder()
-                    .part_number(number)
-                    .e_tag(etag)
-                    .set_checksum_crc32(crc32)
-                    .build(),
-            );
+            let mut part = CompletedPart::builder().part_number(number).e_tag(etag);
+            if let Some(algorithm) = checksum {
+                match algorithm {
+                    ChecksumAlgorithm::Crc32 => {
+                        part = part.checksum_crc32(
+                            response.checksum_crc32().ok_or(UploadError::Unavailable)?,
+                        );
+                    }
+                    ChecksumAlgorithm::Crc32C => {
+                        part = part.checksum_crc32_c(
+                            response
+                                .checksum_crc32_c()
+                                .ok_or(UploadError::Unavailable)?,
+                        );
+                    }
+                    ChecksumAlgorithm::Sha1 => {
+                        part = part.checksum_sha1(
+                            response.checksum_sha1().ok_or(UploadError::Unavailable)?,
+                        );
+                    }
+                    ChecksumAlgorithm::Sha256 => {
+                        part = part.checksum_sha256(
+                            response.checksum_sha256().ok_or(UploadError::Unavailable)?,
+                        );
+                    }
+                    _ => return Err(UploadError::Unavailable),
+                }
+            }
+            parts.push(part.build());
             let allowance = (self.part_size - next.len()) as u64;
             let count = read_chunk(
                 upload,
@@ -449,6 +554,7 @@ impl UploadProvider for Uploads {
                         cache_control: None,
                         attachment: true,
                         storage_class: self.storage_class.clone(),
+                        checksum: self.effective_checksum(),
                         retention,
                     },
                 )

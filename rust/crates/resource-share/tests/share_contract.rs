@@ -14,7 +14,10 @@ use molecule_api::{
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_rate_limit::Memory;
-use molecule_api_resource_share::{Role, ShareAccessPolicy, ShareRoutes, ShareStore};
+use molecule_api_resource_share::{
+    Grant, Principal, Role, SHARE_ROLES, ShareAccessPolicy, ShareError, ShareRoutes, ShareStore,
+    generate_slug, is_expired,
+};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -415,6 +418,179 @@ async fn exercise(fixture: Fixture) {
     let throttled = call(&app, "GET", &resolution, None, Value::Null).await;
     assert_eq!(throttled.0, 429);
     assert_eq!(throttled.1[header::CACHE_CONTROL], "no-store");
+}
+
+#[tokio::test]
+async fn share_management_cache_headers_validation_require_role_and_helpers_match_contract() {
+    assert_eq!(
+        SHARE_ROLES,
+        [Role::Viewer, Role::Commenter, Role::Editor, Role::Owner]
+    );
+    assert_eq!(Role::Viewer.compare(Role::Editor), std::cmp::Ordering::Less);
+    assert!(Role::Editor.satisfies(Role::Commenter));
+    assert!(!Role::Viewer.satisfies(Role::Editor));
+
+    let now = Utc::now();
+    assert!(!is_expired(None, now));
+    assert!(!is_expired(Some(now + Duration::minutes(5)), now));
+    assert!(is_expired(Some(now), now));
+    assert!(is_expired(Some(now - Duration::seconds(1)), now));
+
+    let slug = generate_slug().unwrap();
+    assert_eq!(slug.len(), 32);
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let store = ShareStore::open(database.clone()).await.unwrap();
+    let secret = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database, &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let routes = ShareRoutes::new(store.clone(), auth.clone(), registry);
+    let default = auth.router().merge(routes.router());
+    let (owner, owner_token) = register(&default, "owner-hdr").await;
+    let (member, _) = register(&default, "member-hdr").await;
+    let resource = format!("rust-doc-{}", Uuid::new_v4().simple());
+    let gated = routes.with_access_policy(Arc::new(Policy {
+        owner,
+        member,
+        resource: resource.clone(),
+    }));
+    let app = auth
+        .router()
+        .merge(gated.router())
+        .merge(gated.management_router());
+
+    // Management write responses carry Cache-Control: no-store (matching TS create/update/createLink/revokeLink).
+    let created = call(
+        &app,
+        "POST",
+        SHARE,
+        Some(&owner_token),
+        json!({
+            "resourceType": "rust-document",
+            "resourceId": resource,
+            "principalType": "user",
+            "principalId": member.to_string(),
+            "role": "commenter"
+        }),
+    )
+    .await;
+    assert_eq!(created.0, 201);
+    assert_eq!(created.1[header::CACHE_CONTROL], "no-store");
+
+    let share_id = created.2["id"].as_str().unwrap();
+    let updated = call(
+        &app,
+        "PATCH",
+        &format!("{SHARE}/{share_id}"),
+        Some(&owner_token),
+        json!({"role": "editor"}),
+    )
+    .await;
+    assert_eq!(updated.0, 200);
+    assert_eq!(updated.1[header::CACHE_CONTROL], "no-store");
+    assert_eq!(updated.2["role"], "editor");
+
+    let link = call(
+        &app,
+        "POST",
+        LINKS,
+        Some(&owner_token),
+        json!({
+            "resourceType": "rust-document",
+            "resourceId": resource,
+            "role": "viewer"
+        }),
+    )
+    .await;
+    assert_eq!(link.0, 201);
+    assert_eq!(link.1[header::CACHE_CONTROL], "no-store");
+
+    let link_id = link.2["id"].as_str().unwrap();
+    let revoked_link = call(
+        &app,
+        "DELETE",
+        &format!("{LINKS}/{link_id}"),
+        Some(&owner_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(revoked_link.0, 200);
+    assert_eq!(revoked_link.1[header::CACHE_CONTROL], "no-store");
+
+    // Validation errors: empty resourceId, invalid role, non-Z expiry -> 400 share.error.validationFailed.
+    for invalid_payload in [
+        json!({"resourceType": "rust-document", "resourceId": "", "principalType": "user", "principalId": "u", "role": "viewer"}),
+        json!({"resourceType": "rust-document", "resourceId": resource, "principalType": "user", "principalId": "u", "role": "superadmin"}),
+        json!({"resourceType": "rust-document", "resourceId": resource, "principalType": "user", "principalId": "u", "role": "viewer", "expiresAt": "2026-01-01T00:00:00+02:00"}),
+    ] {
+        let resp = request(&app, "POST", SHARE, Some(&owner_token), invalid_payload).await;
+        assert_eq!(resp.0, 400);
+        assert_eq!(resp.1["errorKey"], "share.error.validationFailed");
+    }
+
+    // require_role succeeds when role >= minimum and returns ShareError::Forbidden otherwise.
+    assert_eq!(
+        store
+            .require_role(
+                ("rust-document", &resource),
+                Role::Editor,
+                Some(member),
+                &[]
+            )
+            .await
+            .unwrap(),
+        Role::Editor
+    );
+    assert!(matches!(
+        store
+            .require_role(("rust-document", &resource), Role::Owner, Some(member), &[])
+            .await,
+        Err(ShareError::Forbidden)
+    ));
+
+    // Direct store revoke by tuple removes access immediately.
+    assert!(
+        store
+            .revoke(
+                ("rust-document", &resource),
+                Principal::User,
+                &member.to_string(),
+            )
+            .await
+            .unwrap()
+    );
+    assert!(matches!(
+        store
+            .require_role(
+                ("rust-document", &resource),
+                Role::Viewer,
+                Some(member),
+                &[]
+            )
+            .await,
+        Err(ShareError::Forbidden)
+    ));
+    let regranted = store
+        .grant(
+            Some(owner),
+            Grant {
+                resource_type: "rust-document".into(),
+                resource_id: resource.clone(),
+                principal_type: Principal::User,
+                principal_id: member.to_string(),
+                role: Role::Viewer,
+                expires_at: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(regranted.role, Role::Viewer);
 }
 
 async fn register(app: &Router, label: &str) -> (Uuid, String) {

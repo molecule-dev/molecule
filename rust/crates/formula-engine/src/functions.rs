@@ -1,8 +1,59 @@
 use std::cmp::Ordering;
 
 use chrono::{DateTime, Datelike, Days, NaiveDate, Utc};
-use molecule_api::middleware::validation::{coerce_numeric_text, trim_coercion_whitespace};
+use molecule_api::middleware::validation::{
+    coerce_numeric_text, is_javascript_whitespace, trim_coercion_whitespace,
+};
 use regex_lite::Regex;
+
+/// Canonical uppercase names of all 45 built-in spreadsheet functions.
+pub const BUILTIN_FUNCTION_NAMES: [&str; 45] = [
+    "SUM",
+    "AVERAGE",
+    "AVG",
+    "MIN",
+    "MAX",
+    "COUNT",
+    "COUNTA",
+    "COUNTIF",
+    "SUMIF",
+    "IF",
+    "AND",
+    "OR",
+    "NOT",
+    "IFS",
+    "SWITCH",
+    "IFERROR",
+    "ISERROR",
+    "ISNUMBER",
+    "ISBLANK",
+    "CONCAT",
+    "CONCATENATE",
+    "LEFT",
+    "RIGHT",
+    "MID",
+    "LEN",
+    "TRIM",
+    "UPPER",
+    "LOWER",
+    "SUBSTITUTE",
+    "ROUND",
+    "ABS",
+    "MOD",
+    "POWER",
+    "SQRT",
+    "INT",
+    "CEILING",
+    "FLOOR",
+    "DATE",
+    "TODAY",
+    "NOW",
+    "YEAR",
+    "MONTH",
+    "DAY",
+    "DATEDIFF",
+    "DATEDIF",
+];
 
 use crate::{Error, Value, compare, evaluator::finite, serial_to_date};
 
@@ -268,8 +319,15 @@ fn logic(name: &str, args: &[Argument]) -> Result<Value, Error> {
             Err(Error::Missing)
         }
         "SWITCH" if args.len() >= 3 => {
+            if let Value::Error(error) = one {
+                return Err(*error);
+            }
             for i in (1..args.len() - 1).step_by(2) {
-                if compare(one, first(args, i))? == Ordering::Equal {
+                let candidate = first(args, i);
+                if let Value::Error(error) = candidate {
+                    return Err(*error);
+                }
+                if matches!(compare(one, candidate), Ok(Ordering::Equal)) {
                     return Ok(first(args, i + 1).clone());
                 }
             }
@@ -294,11 +352,21 @@ fn text(name: &str, args: &[Argument]) -> Result<Value, Error> {
         }
         return Ok(Value::Text(output));
     }
+    if (name == "MID" && args.len() != 3)
+        || (name == "SUBSTITUTE" && !(3..=4).contains(&args.len()))
+    {
+        return Err(Error::Value);
+    }
     let input = first(args, 0).text()?;
     let number = |index| {
         first(args, index).number().and_then(|n| {
-            if (0.0..=1_048_576.0).contains(&n) {
-                Ok(n.trunc() as usize)
+            if n.is_finite() && n >= 0.0 {
+                let truncated = n.trunc();
+                if truncated >= usize::MAX as f64 {
+                    Ok(usize::MAX)
+                } else {
+                    Ok(truncated as usize)
+                }
             } else {
                 Err(Error::Value)
             }
@@ -306,7 +374,11 @@ fn text(name: &str, args: &[Argument]) -> Result<Value, Error> {
     };
     let output = match name {
         "LEN" => return finite(input.encode_utf16().count() as f64),
-        "TRIM" => input.split_whitespace().collect::<Vec<_>>().join(" "),
+        "TRIM" => input
+            .split(is_javascript_whitespace)
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" "),
         "UPPER" => input.to_uppercase(),
         "LOWER" => input.to_lowercase(),
         "LEFT" | "RIGHT" => {

@@ -16,6 +16,7 @@ use molecule_api::{
         Accelerator, Access, AuthHeaders, Capabilities, DeployOptions, Endpoint, EndpointSpec,
         EndpointStatus, Error, Provider, Scaling, assert_deployable, assert_scaling,
     },
+    secrets::{Definition, Definitions},
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use serde_json::{Value, json};
@@ -24,6 +25,9 @@ use url::Url;
 
 use tokens::TokenSource;
 
+pub const CLOUD_RUN_API: &str = "https://run.googleapis.com";
+pub const GOOGLE_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+pub const CLOUD_PLATFORM_SCOPE: &str = "https://www.googleapis.com/auth/cloud-platform";
 pub const MANAGED_LABEL: &str = "molecule-model-hosting";
 pub const CLOUD_RUN_GPU_REGIONS: &[&str] = &[
     "asia-southeast1",
@@ -47,8 +51,8 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            admin_url: "https://run.googleapis.com".into(),
-            token_url: "https://oauth2.googleapis.com/token".into(),
+            admin_url: CLOUD_RUN_API.into(),
+            token_url: GOOGLE_TOKEN_URL.into(),
             us_region: "us-central1".into(),
             eu_region: "europe-west4".into(),
             runtime_service_account: None,
@@ -109,6 +113,28 @@ impl CloudRun {
             &std::env::var("GOOGLE_SERVICE_ACCOUNT_JSON").map_err(|_| Error::Unavailable)?,
             Config::default(),
         )
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut project = Definition::required(
+            "GOOGLE_CLOUD_PROJECT",
+            "Google Cloud project — The project id the model endpoints run in (Cloud Run API enabled, billing on).",
+        );
+        project.help_url =
+            Some("https://console.cloud.google.com/projectselector2/home/dashboard".into());
+        project.example = Some("acme-models-123456".into());
+        definitions.register(project);
+
+        let mut account = Definition::required(
+            "GOOGLE_SERVICE_ACCOUNT_JSON",
+            "Google service account key — The key file contents (JSON) of a service account with the Cloud Run Admin role, and Cloud Run Invoker on the services it calls.",
+        );
+        account.help_url =
+            Some("https://console.cloud.google.com/iam-admin/serviceaccounts".into());
+        account.example = Some(
+            r#"{"type":"service_account","client_email":"…","project_id":"acme-models"}"#.into(),
+        );
+        definitions.register(account);
     }
 
     fn region<'a>(&'a self, region: &'a str) -> &'a str {
@@ -421,7 +447,7 @@ pub fn to_run_service(spec: &EndpointSpec, runtime_account: Option<&str>) -> Val
     if let Some(concurrency) = spec.scaling.concurrency {
         template["maxInstanceRequestConcurrency"] = json!(concurrency);
     }
-    if let Some(account) = runtime_account {
+    if let Some(account) = runtime_account.filter(|account| !account.is_empty()) {
         template["serviceAccount"] = json!(account);
     }
     json!({"labels":{"managed-by":MANAGED_LABEL},"ingress":"INGRESS_TRAFFIC_ALL",

@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 
 pub const CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+/// Canonical PPTX MIME type alias matching `@molecule/api-export-pptx`'s `PPTX_CONTENT_TYPE`.
+pub const PPTX_CONTENT_TYPE: &str = CONTENT_TYPE;
 const MAX_MEDIA: usize = 16 * 1024 * 1024;
 const MAX_ASSETS: usize = 64 * 1024 * 1024;
 const EMUS_PER_INCH: f64 = 914_400.0;
@@ -289,47 +291,163 @@ pub fn sanitize_filename(input: &str) -> String {
     name
 }
 
+/// Image formats explicitly refused for deck export (`icns`, `jxl`, `heif`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BlockedFormat {
+    Icns,
+    Jxl,
+    Heif,
+}
+
+const HEIF_BRANDS: [&[u8; 4]; 8] = [
+    b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1",
+];
+
+/// Identify a blocked container format from its leading bytes, or `None` when safe/other.
+pub fn sniff_blocked_format(bytes: &[u8]) -> Option<BlockedFormat> {
+    if bytes.len() >= 4 {
+        if &bytes[0..4] == b"icns" {
+            return Some(BlockedFormat::Icns);
+        }
+        if bytes[0] == 0xff && bytes[1] == 0x0a {
+            return Some(BlockedFormat::Jxl);
+        }
+    }
+    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        let brand = &bytes[8..12];
+        if brand == b"jxl " {
+            return Some(BlockedFormat::Jxl);
+        }
+        if HEIF_BRANDS.iter().any(|candidate| brand == *candidate) {
+            return Some(BlockedFormat::Heif);
+        }
+    }
+    None
+}
+
+/// Identify a blocked format implied by a MIME type or file extension/URL, if any.
+pub fn blocked_format_from_label(label: &str) -> Option<BlockedFormat> {
+    let lower = label.to_ascii_lowercase();
+    if lower.contains("image/x-icns") || has_label_token(&lower, "icns") {
+        return Some(BlockedFormat::Icns);
+    }
+    if lower.contains("image/jxl") || has_label_token(&lower, "jxl") {
+        return Some(BlockedFormat::Jxl);
+    }
+    if lower.contains("image/heic")
+        || lower.contains("image/heif")
+        || has_label_token(&lower, "heic")
+        || has_label_token(&lower, "heif")
+    {
+        return Some(BlockedFormat::Heif);
+    }
+    None
+}
+
+fn has_label_token(haystack: &str, token: &str) -> bool {
+    let bytes = haystack.as_bytes();
+    let tbytes = token.as_bytes();
+    for i in 0..=bytes.len().saturating_sub(tbytes.len()) {
+        if &bytes[i..i + tbytes.len()] != tbytes {
+            continue;
+        }
+        let start_ok = i == 0 || matches!(bytes[i - 1], b'.' | b'/');
+        let end = i + tbytes.len();
+        let end_ok =
+            end == bytes.len() || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
+        if start_ok && end_ok {
+            return true;
+        }
+    }
+    false
+}
+
+/// Reject an image when its raw bytes, declared MIME type, or source label identify a blocked format.
+pub fn assert_safe_image_format(
+    bytes: Option<&[u8]>,
+    mime_type: Option<&str>,
+    src: Option<&str>,
+) -> Result<(), Error> {
+    let blocked = bytes
+        .and_then(sniff_blocked_format)
+        .or_else(|| mime_type.and_then(blocked_format_from_label))
+        .or_else(|| src.and_then(blocked_format_from_label));
+    if blocked.is_some() {
+        return Err(Error::InvalidImage);
+    }
+    Ok(())
+}
+
+/// Identify a PowerPoint-renderable image MIME type from its leading bytes.
+pub fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {
+    image_format(bytes).map(|(_, mime)| mime)
+}
+
 async fn asset(
     image: &ImageSource,
     resolver: Option<&dyn ImageResolver>,
 ) -> Result<(Vec<u8>, &'static str), Error> {
-    let resolved = match (&image.src, &image.data, &image.buffer) {
-        (Some(src), None, None) => {
+    let (resolved, from_src) = match (&image.src, &image.data, &image.buffer) {
+        (Some(src), None, None) => (
             resolver
                 .ok_or(Error::UnresolvedImage)?
                 .resolve(src, image)
-                .await?
-        }
-        (None, Some(data), None) => ResolvedImage::DataUri(data.clone()),
-        (None, None, Some(bytes)) => ResolvedImage::Bytes(bytes.clone()),
+                .await?,
+            true,
+        ),
+        (None, Some(data), None) => (ResolvedImage::DataUri(data.clone()), false),
+        (None, None, Some(bytes)) => (ResolvedImage::Bytes(bytes.clone()), false),
         _ => return Err(Error::InvalidImage),
     };
-    let (bytes, declared) = match resolved {
-        ResolvedImage::Bytes(bytes) => (bytes, image.mime_type.as_deref().map(str::to_owned)),
+    let (bytes, declared, strict_mime) = match resolved {
+        ResolvedImage::Bytes(bytes) => {
+            assert_safe_image_format(Some(&bytes), image.mime_type.as_deref(), None)?;
+            (
+                bytes,
+                image.mime_type.as_deref().map(str::to_owned),
+                !from_src,
+            )
+        }
         ResolvedImage::DataUri(uri) => {
-            let (meta, body) = uri
-                .strip_prefix("data:")
-                .and_then(|body| body.split_once(','))
+            let trimmed = uri.strip_prefix("data:").unwrap_or(&uri);
+            let (meta, body) = trimmed.split_once(',').ok_or(Error::InvalidImage)?;
+            let declared = meta
+                .strip_suffix(";base64")
+                .or_else(|| {
+                    let lower = meta.to_ascii_lowercase();
+                    lower
+                        .ends_with(";base64")
+                        .then(|| &meta[..meta.len() - ";base64".len()])
+                })
                 .ok_or(Error::InvalidImage)?;
-            let declared = meta.strip_suffix(";base64").ok_or(Error::InvalidImage)?;
+            if !declared.to_ascii_lowercase().starts_with("image/") {
+                return Err(Error::InvalidImage);
+            }
             if body.len() > MAX_MEDIA * 2 {
                 return Err(Error::SizeLimit);
             }
             let bytes = STANDARD.decode(body).map_err(|_| Error::InvalidImage)?;
-            (bytes, Some(declared.into()))
+            assert_safe_image_format(Some(&bytes), Some(declared), None)?;
+            (bytes, Some(declared.into()), true)
         }
     };
     if bytes.len() > MAX_MEDIA {
         return Err(Error::SizeLimit);
     }
     let (extension, mime) = image_format(&bytes).ok_or(Error::InvalidImage)?;
-    if declared
-        .as_ref()
-        .is_some_and(|declared| !declared.eq_ignore_ascii_case(mime))
+    if strict_mime
+        && declared
+            .as_ref()
+            .is_some_and(|declared| !mime_matches(declared, mime))
     {
         return Err(Error::InvalidImage);
     }
     Ok((bytes, extension))
+}
+
+fn mime_matches(declared: &str, sniffed: &str) -> bool {
+    declared.eq_ignore_ascii_case(sniffed)
+        || (sniffed == "image/jpeg" && declared.eq_ignore_ascii_case("image/jpg"))
 }
 
 fn image_format(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
@@ -343,9 +461,29 @@ fn image_format(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
         Some(("webp", "image/webp"))
     } else if bytes.starts_with(b"BM") {
         Some(("bmp", "image/bmp"))
+    } else if is_svg(bytes) {
+        Some(("svg", "image/svg+xml"))
     } else {
         None
     }
+}
+
+fn is_svg(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(256)];
+    let Ok(text) = std::str::from_utf8(head) else {
+        return false;
+    };
+    let trimmed = text.trim_start();
+    if !trimmed.starts_with('<') {
+        return false;
+    }
+    let Some(pos) = trimmed.find("<svg") else {
+        return false;
+    };
+    matches!(
+        trimmed.as_bytes().get(pos + 4),
+        Some(b'>' | b' ' | b'\t' | b'\n' | b'\r')
+    )
 }
 
 fn color(value: &str) -> Result<String, Error> {

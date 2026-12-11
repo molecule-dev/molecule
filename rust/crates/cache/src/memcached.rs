@@ -21,8 +21,8 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::{cache_read, namespace};
-pub use settings::MemcachedOptions;
 use settings::Settings;
+pub use settings::{MemcachedOptions, register_memcached_definitions};
 
 const GET_BATCH_SIZE: usize = 128;
 

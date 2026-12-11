@@ -12,6 +12,13 @@ pub use document::{
 };
 pub use handler::{Handler, HandlerOptions, InvalidFilename, Validator};
 
+/// Content type for PNG canvas exports.
+pub const PNG_CONTENT_TYPE: &str = "image/png";
+/// Content type for SVG canvas exports.
+pub const SVG_CONTENT_TYPE: &str = "image/svg+xml";
+/// Content type for PDF canvas exports.
+pub const PDF_CONTENT_TYPE: &str = "application/pdf";
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -25,9 +32,9 @@ pub enum Format {
 impl Format {
     pub const fn content_type(self) -> &'static str {
         match self {
-            Self::Svg => "image/svg+xml",
-            Self::Pdf => "application/pdf",
-            Self::Png => "image/png",
+            Self::Svg => SVG_CONTENT_TYPE,
+            Self::Pdf => PDF_CONTENT_TYPE,
+            Self::Png => PNG_CONTENT_TYPE,
         }
     }
 
@@ -95,6 +102,43 @@ pub trait Rasterizer: Send + Sync {
     fn png(&self, document: &CanvasDocument, size: RasterSize) -> Result<Vec<u8>, RenderError>;
 }
 
+/// Render a canvas document to UTF-8 SVG bytes.
+pub fn render_svg(
+    document: &CanvasDocument,
+    mut options: RenderOptions,
+) -> Result<Vec<u8>, RenderError> {
+    options.format = Format::Svg;
+    svg::render(document, options).map(String::into_bytes)
+}
+
+/// Render a canvas document to PDF bytes containing an embedded SVG stream.
+pub fn render_pdf(
+    document: &CanvasDocument,
+    mut options: RenderOptions,
+) -> Result<Vec<u8>, RenderError> {
+    options.format = Format::Pdf;
+    pdf::render(document, options)
+}
+
+/// Render a canvas document to PNG bytes using the built-in native rasterizer.
+pub fn render_png(
+    document: &CanvasDocument,
+    options: RenderOptions,
+) -> Result<Vec<u8>, RenderError> {
+    render_png_with(document, options, None)
+}
+
+/// Render a canvas document to PNG bytes using an optional custom rasterizer.
+pub fn render_png_with(
+    document: &CanvasDocument,
+    mut options: RenderOptions,
+    rasterizer: Option<&dyn Rasterizer>,
+) -> Result<Vec<u8>, RenderError> {
+    options.format = Format::Png;
+    let size = raster_size(document, options)?;
+    rasterizer.unwrap_or(&raster::Native).png(document, size)
+}
+
 pub fn render_canvas_document(
     document: &CanvasDocument,
     options: RenderOptions,
@@ -110,10 +154,7 @@ pub fn render_canvas_document_with(
     let buffer = match options.format {
         Format::Svg => svg::render(document, options)?.into_bytes(),
         Format::Pdf => pdf::render(document, options)?,
-        Format::Png => {
-            let size = raster_size(document, options)?;
-            rasterizer.unwrap_or(&raster::Native).png(document, size)?
-        }
+        Format::Png => render_png_with(document, options, rasterizer)?,
     };
     Ok(RenderResult {
         buffer,

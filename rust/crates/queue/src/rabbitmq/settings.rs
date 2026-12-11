@@ -48,7 +48,11 @@ impl Settings {
         if connect_timeout.is_zero() {
             return Err(QueueError::UnsupportedOption);
         }
-        let url = match options.url.or_else(|| read("RABBITMQ_URL")) {
+        let url = match options
+            .url
+            .filter(|value| !value.expose().is_empty())
+            .or_else(|| read("RABBITMQ_URL").filter(|value| !value.expose().is_empty()))
+        {
             Some(url) => url,
             None => {
                 let mut url = Url::parse("amqp://localhost").expect("fixed RabbitMQ endpoint");

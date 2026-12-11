@@ -28,6 +28,7 @@ pub(crate) struct Object<'a> {
     pub(crate) cache_control: Option<&'a str>,
     pub(crate) attachment: bool,
     pub(crate) storage_class: Option<StorageClass>,
+    pub(crate) checksum: Option<ChecksumAlgorithm>,
     pub(crate) retention: Option<AppliedRetention>,
 }
 
@@ -104,6 +105,9 @@ impl Storage {
         let (mode, until) = object.retention.map_or((None, None), |retention| {
             (Some(retention.mode), Some(retention.until))
         });
+        let checksum = object
+            .checksum
+            .or_else(|| mode.as_ref().map(|_| ChecksumAlgorithm::Crc32));
         Ok(self
             .client
             .put_object()
@@ -115,7 +119,7 @@ impl Storage {
             .set_cache_control(object.cache_control.map(str::to_owned))
             .set_content_disposition(object.attachment.then(|| "attachment".to_owned()))
             .set_storage_class(object.storage_class)
-            .set_checksum_algorithm(mode.as_ref().map(|_| ChecksumAlgorithm::Crc32))
+            .set_checksum_algorithm(checksum)
             .set_object_lock_mode(mode)
             .set_object_lock_retain_until_date(until))
     }

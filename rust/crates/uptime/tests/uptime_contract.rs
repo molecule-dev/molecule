@@ -390,6 +390,132 @@ async fn fetch_uptime_revalidates_redirects_and_bounds_the_whole_probe() {
 }
 
 #[tokio::test]
+async fn fetch_uptime_handles_redirect_cap_non_http_redirect_allow_private_and_degraded_latency() {
+    use molecule_api_uptime_providers::DEFAULT_USER_AGENT;
+
+    let listener = Listener::start(
+        Router::new()
+            .route(
+                "/ok",
+                get(|headers: HeaderMap| async move {
+                    assert_eq!(headers[header::USER_AGENT], DEFAULT_USER_AGENT);
+                    (
+                        StatusCode::OK,
+                        [
+                            (header::CONTENT_TYPE, "application/json"),
+                            (header::SERVER, "rust-stub"),
+                        ],
+                        r#"{"ok":true}"#,
+                    )
+                }),
+            )
+            .route(
+                "/slow",
+                get(|| async {
+                    tokio::time::sleep(Duration::from_millis(60)).await;
+                    "late"
+                }),
+            )
+            .route(
+                "/loop/{step}",
+                get(|Path(step): Path<u8>| async move {
+                    Redirect::temporary(&format!("/loop/{}", step + 1))
+                }),
+            )
+            .route(
+                "/empty-location",
+                get(|| async { (StatusCode::FOUND, [(header::LOCATION, "")]) }),
+            )
+            .route(
+                "/ftp-redirect",
+                get(|| async {
+                    (
+                        StatusCode::FOUND,
+                        [(header::LOCATION, "ftp://example.invalid/x")],
+                    )
+                }),
+            ),
+    )
+    .await;
+
+    let private = FetchUptime::new(FetchOptions::default())
+        .unwrap()
+        .allow_private_targets(true);
+
+    // 200 operational with echoed headers, bodyBytesRead, expectTextMatched.
+    let ok = private
+        .probe(&ProbeSpec {
+            expect_text: Some("\"ok\"".to_owned()),
+            ..spec(listener.url("/ok"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(ok.status, Status::Operational);
+    assert_eq!(ok.http_status, Some(200));
+    assert_eq!(ok.body_bytes_read, Some(11));
+    assert_eq!(ok.expect_text_matched, Some(true));
+    assert_eq!(ok.redirects, Some(0));
+    assert!(ok.final_url.is_none());
+    let headers = ok.headers.unwrap();
+    assert_eq!(
+        headers.get("content-type").map(String::as_str),
+        Some("application/json")
+    );
+    assert_eq!(headers.get("server").map(String::as_str), Some("rust-stub"));
+
+    // Slow operational probe degrades past degraded_latency_ms.
+    let slow = private
+        .probe(&ProbeSpec {
+            degraded_latency_ms: Some(10),
+            ..spec(listener.url("/slow"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(slow.status, Status::Degraded);
+    assert!(slow.message.as_deref().unwrap().contains("10ms"));
+
+    // Redirect chain past MAX_REDIRECTS (3) ends on hop 3 and degrades on the 3xx.
+    let capped = private.probe(&spec(listener.url("/loop/0"))).await.unwrap();
+    assert_eq!(capped.redirects, Some(3));
+    assert_eq!(capped.http_status, Some(307));
+    assert_eq!(capped.status, Status::Degraded);
+    assert_eq!(
+        capped.final_url.as_deref(),
+        Some(listener.url("/loop/3").as_str())
+    );
+
+    // Empty Location header is not treated as a redirect hop.
+    let empty_loc = private
+        .probe(&spec(listener.url("/empty-location")))
+        .await
+        .unwrap();
+    assert_eq!(empty_loc.redirects, Some(0));
+    assert_eq!(empty_loc.http_status, Some(302));
+    assert_eq!(empty_loc.status, Status::Degraded);
+
+    // Non-http(s) redirect target is refused as down without incrementing redirects.
+    let ftp = private
+        .probe(&spec(listener.url("/ftp-redirect")))
+        .await
+        .unwrap();
+    assert_eq!(ftp.status, Status::Down);
+    assert_eq!(ftp.http_status, None);
+    assert!(ftp.message.as_deref().unwrap().contains("refused"));
+
+    // Connection refused on unused loopback port resolves as down (not Err).
+    let closed_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let closed_addr = closed_listener.local_addr().unwrap();
+    drop(closed_listener);
+    let refused = private
+        .probe(&spec(format!("http://{closed_addr}/")))
+        .await
+        .unwrap();
+    assert_eq!(refused.status, Status::Down);
+    assert_eq!(refused.http_status, None);
+    assert!(refused.message.is_some());
+}
+
+#[tokio::test]
 #[ignore = "requires the exact published in-process uptime provider"]
 async fn fetch_uptime_matches_the_published_probe_reports() {
     let listener = Listener::start(

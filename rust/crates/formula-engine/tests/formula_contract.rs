@@ -445,3 +445,133 @@ fn formula_logical_functions_preserve_defaults_arity_and_error_order() {
         assert_eq!(value, expected, "{formula}");
     }
 }
+
+#[test]
+fn formula_parity_fixes_error_order_identifiers_trim_switch_and_all_builtins() {
+    use molecule_api_formula_engine::{
+        BUILTIN_FUNCTION_NAMES, TokenKind, first_error, is_error, tokenize,
+    };
+
+    assert_eq!(BUILTIN_FUNCTION_NAMES.len(), 45);
+    assert!(is_error(&Value::Error(Error::Value)));
+    assert!(!is_error(&Value::Number(1.0)));
+    assert_eq!(
+        first_error(&[
+            Value::Number(1.0),
+            Value::Error(Error::DivisionByZero),
+            Value::Error(Error::Value)
+        ]),
+        Some(Error::DivisionByZero)
+    );
+
+    let toks = tokenize("=SUM(A1:B2, TRUE, \"hi\")").unwrap();
+    assert_eq!(toks[0].kind, TokenKind::Identifier);
+    assert_eq!(toks[2].kind, TokenKind::Range);
+    assert_eq!(toks[4].kind, TokenKind::Boolean);
+    assert_eq!(toks[6].kind, TokenKind::String);
+
+    let sheet = Sheet::default();
+    let eval = |formula| sheet.evaluate_formula(formula, EvaluateOptions::default());
+
+    // Left-to-right error precedence when RHS is a failing unary op.
+    assert_eq!(
+        eval(r#"=(1/0)+(-"abc")"#),
+        Value::Error(Error::DivisionByZero)
+    );
+    assert_eq!(eval(r#"=(#REF!)&(-"x")"#), Value::Error(Error::Reference));
+
+    // Bare identifiers evaluate to #NAME? (not parse error #VALUE!), while TRUE()/A1(1) are syntax errors.
+    assert_eq!(eval("=FOO"), Value::Error(Error::Name));
+    assert_eq!(eval("=IFERROR(FOO, 42)"), Value::Number(42.0));
+    assert!(parse_formula("=TRUE()").is_err());
+    assert!(parse_formula("=A1(1)").is_err());
+    assert!(parse_formula("=#div/0!").is_err());
+    assert_eq!(eval("=#DIV/0!"), Value::Error(Error::DivisionByZero));
+
+    // MID and SUBSTITUTE check arity before evaluating arg 0.
+    assert_eq!(eval("=MID(1/0, 1)"), Value::Error(Error::Value));
+    assert_eq!(eval(r#"=SUBSTITUTE(1/0, "a")"#), Value::Error(Error::Value));
+
+    // Large counts in LEFT/RIGHT/SUBSTITUTE do not fail with artificial 1M cap.
+    assert_eq!(eval(r#"=LEFT("abc", 2000000)"#), Value::Text("abc".into()));
+    assert_eq!(eval(r#"=RIGHT("abc", 2000000)"#), Value::Text("abc".into()));
+    assert_eq!(
+        eval(r#"=SUBSTITUTE("a-b", "-", "_", 2000000)"#),
+        Value::Text("a-b".into())
+    );
+
+    // SWITCH ignores comparison errors (Date vs non-numeric Text) and falls through to default.
+    assert_eq!(
+        eval(r#"=SWITCH(DATE(2026,1,1), "not-a-date", 1, "default")"#),
+        Value::Text("default".into())
+    );
+    assert_eq!(
+        eval(r#"=SWITCH(1/0, 1, "a", "default")"#),
+        Value::Error(Error::DivisionByZero)
+    );
+    assert_eq!(
+        eval(r#"=SWITCH(1, 1/0, "a", "default")"#),
+        Value::Error(Error::DivisionByZero)
+    );
+    assert_eq!(eval(r#"=SWITCH(2, 1, "a")"#), Value::Error(Error::Missing));
+
+    // TRIM uses JavaScript whitespace (\u{feff} stripped, \u{0085} preserved).
+    assert_eq!(
+        eval("=TRIM(\"\u{feff}  hello\u{00a0}\tworld \")"),
+        Value::Text("hello world".into())
+    );
+    assert_eq!(
+        eval("=TRIM(\"a\u{0085}b\")"),
+        Value::Text("a\u{0085}b".into())
+    );
+
+    // Full built-in function coverage: aggregates, conditionals, text, math, dates.
+    assert_eq!(eval("=AVERAGE(10, 20, 30)"), Value::Number(20.0));
+    assert_eq!(eval("=AVG(2, 4)"), Value::Number(3.0));
+    assert_eq!(eval("=AVERAGE()"), Value::Error(Error::DivisionByZero));
+    assert_eq!(eval("=MIN(5, 2, 9)"), Value::Number(2.0));
+    assert_eq!(eval("=MAX(5, 2, 9)"), Value::Number(9.0));
+    assert_eq!(eval("=MIN()"), Value::Number(0.0));
+    assert_eq!(eval("=MAX()"), Value::Number(0.0));
+    assert_eq!(
+        eval(r#"=COUNT(1, "x", TRUE, DATE(2026,1,1))"#),
+        Value::Number(2.0)
+    );
+    assert_eq!(eval(r#"=COUNTA(1, "", "x", A1)"#), Value::Number(2.0));
+    assert_eq!(eval(r#"=IFS(FALSE, 1, TRUE, 2)"#), Value::Number(2.0));
+    assert_eq!(eval(r#"=IFS(FALSE, 1)"#), Value::Error(Error::Missing));
+    assert_eq!(eval(r#"=IFS(TRUE)"#), Value::Error(Error::Value));
+    assert_eq!(eval("=ISNUMBER(42)"), Value::Boolean(true));
+    assert_eq!(eval(r#"=ISNUMBER("42")"#), Value::Boolean(false));
+    assert_eq!(eval("=ISBLANK(A1)"), Value::Boolean(true));
+    assert_eq!(
+        eval(r#"=CONCAT("a", 1, TRUE)"#),
+        Value::Text("a1TRUE".into())
+    );
+    assert_eq!(eval(r#"=CONCATENATE("x", "y")"#), Value::Text("xy".into()));
+    assert_eq!(eval(r#"=UPPER("abc")"#), Value::Text("ABC".into()));
+    assert_eq!(eval(r#"=LOWER("ABC")"#), Value::Text("abc".into()));
+    assert_eq!(eval("=ABS(-7.5)"), Value::Number(7.5));
+    assert_eq!(eval("=INT(-3.1)"), Value::Number(-4.0));
+    assert_eq!(eval("=CEILING(2.1, 0)"), Value::Number(0.0));
+    assert_eq!(eval("=FLOOR(2.1, 0)"), Value::Error(Error::DivisionByZero));
+    assert_eq!(eval("=POWER(2, 8)"), Value::Number(256.0));
+    assert_eq!(eval("=MOD(5, 0)"), Value::Error(Error::DivisionByZero));
+    assert_eq!(
+        eval(r#"=DATEDIFF(DATE(2026,1,1), DATE(2026,1,2), "MIN")"#),
+        Value::Number(1440.0)
+    );
+    assert_eq!(
+        eval(r#"=DATEDIFF(DATE(2026,1,1), DATE(2026,1,2), "S")"#),
+        Value::Number(86400.0)
+    );
+
+    // Direct self-cycle and stored parse error preserve get_formula.
+    let mut s = Sheet::default();
+    let opts = EvaluateOptions::default();
+    s.set_formula("A1", "=A1+1", opts).unwrap();
+    assert_eq!(s.get_value("A1").unwrap(), Value::Error(Error::Circular));
+    s.set_formula("B1", "=1+(", opts).unwrap();
+    assert_eq!(s.get_value("B1").unwrap(), Value::Error(Error::Value));
+    assert_eq!(s.get_formula("B1").unwrap(), Some("=1+("));
+}

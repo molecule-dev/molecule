@@ -131,7 +131,7 @@ impl ScreenshotProvider for MoleculeScreenshot {
     }
 }
 
-fn validate_source(source: &Source) -> Result<(), ServiceError> {
+pub(crate) fn validate_source(source: &Source) -> Result<(), ServiceError> {
     match source {
         Source::Url(url)
             if !matches!(url.scheme(), "http" | "https")

@@ -4,8 +4,10 @@ use molecule_api::{
     bond::Registry,
     permissions::{Context, CreateRole, PERMISSIONS, Permission, PermissionsProvider},
 };
-use molecule_api_permissions_custom::CustomPermissions;
-use serde_json::{Value, json};
+use molecule_api_permissions_custom::{
+    CustomPermissions, CustomPermissionsOptions, create_provider,
+};
+use serde_json::{Map, Value, json};
 
 #[tokio::test]
 async fn scoped_role_lifecycle_enforces_wildcards_and_attribute_conditions() {
@@ -347,4 +349,128 @@ async fn install_scope_role(provider: &CustomPermissions) {
         .assign("rust-person", "rust-editor", None)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn custom_permissions_options_edge_cases_and_core_reexports() {
+    let default_opts = CustomPermissionsOptions::default();
+    assert!(default_opts.wildcards);
+    let provider = create_provider(default_opts);
+    assert!(provider.wildcards());
+    assert!(format!("{provider:?}").contains("CustomPermissions"));
+
+    let strict = CustomPermissions::with_options(CustomPermissionsOptions { wildcards: false });
+    assert!(!strict.wildcards());
+
+    // Empty conditions map evaluates to true even without attributes, while array conditions return false.
+    let role = provider
+        .create_role(CreateRole {
+            name: "analyst".into(),
+            description: None,
+            permissions: vec![
+                Permission {
+                    action: "view".into(),
+                    resource: "report".into(),
+                    conditions: Some(Map::new()),
+                    ..Permission::default()
+                },
+                Permission {
+                    action: "export".into(),
+                    resource: "report".into(),
+                    conditions: json!({"tags": ["a"]}).as_object().cloned(),
+                    ..Permission::default()
+                },
+            ],
+        })
+        .await
+        .unwrap();
+    let keep_role = provider
+        .create_role(CreateRole {
+            name: "viewer".into(),
+            description: None,
+            permissions: vec![Permission {
+                action: "read".into(),
+                resource: "docs".into(),
+                ..Permission::default()
+            }],
+        })
+        .await
+        .unwrap();
+
+    // Unscoped assignment matches even when context specifies a scope.
+    provider.assign("user-1", "analyst", None).await.unwrap();
+    provider.assign("user-1", "viewer", Some("")).await.unwrap();
+    provider.assign("user-1", "viewer", None).await.unwrap();
+    assert_eq!(provider.get_roles("user-1").await.unwrap().len(), 3);
+
+    assert!(
+        provider
+            .can(
+                "user-1",
+                "view",
+                "report",
+                Context {
+                    scope: Some("org-42"),
+                    attributes: None,
+                }
+            )
+            .await
+            .unwrap()
+    );
+    let arr_attrs = json!({"tags": ["a"]});
+    assert!(
+        !provider
+            .can(
+                "user-1",
+                "export",
+                "report",
+                Context {
+                    scope: None,
+                    attributes: arr_attrs.as_object(),
+                }
+            )
+            .await
+            .unwrap()
+    );
+
+    // Revoking Some("") leaves the None assignment intact and vice versa.
+    provider.revoke("user-1", "viewer", Some("")).await.unwrap();
+    let roles = provider.get_roles("user-1").await.unwrap();
+    assert_eq!(roles.len(), 2);
+    assert!(
+        roles
+            .iter()
+            .any(|r| r.name == "viewer" && r.scope.is_none())
+    );
+
+    // Missing roles are safe no-ops across add/remove/get/delete.
+    provider
+        .add_permission(
+            "missing-role",
+            Permission {
+                action: "a".into(),
+                resource: "b".into(),
+                ..Permission::default()
+            },
+        )
+        .await
+        .unwrap();
+    provider
+        .remove_permission("missing-role", "perm-1")
+        .await
+        .unwrap();
+    assert!(
+        provider
+            .get_permissions("missing-role")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    provider.delete_role("role-9999").await.unwrap();
+
+    // Deleting analyst leaves viewer assigned to user-1.
+    provider.delete_role(&role.id).await.unwrap();
+    let remaining = provider.get_roles("user-1").await.unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].id, keep_role.id);
 }

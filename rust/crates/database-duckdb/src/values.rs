@@ -1,7 +1,9 @@
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Days, NaiveDate, SecondsFormat};
 use duckdb::types::{TimeUnit, Value};
-use molecule_api::database::{Cell, DatabaseError, ErrorKind, Parameter};
-use serde_json::Value as Json;
+use molecule_api::database::{Cell, DatabaseError, ErrorKind, Parameter, Row};
+use serde_json::{Map as JsonMap, Value as Json};
 
 pub(super) fn parameter(value: Parameter<'_>) -> Value {
     match value {
@@ -86,8 +88,38 @@ pub(super) fn cell(value: Value) -> Result<Cell, DatabaseError> {
             nanos,
         } => Cell::Text(format!("{months} months {days} days {nanos} ns")),
         Value::Time64(_, value) => Cell::Text(value.to_string()),
-        Value::Map(_) => return Err(super::failure(ErrorKind::Decode)),
+        Value::Map(entries) => {
+            let mut map = JsonMap::new();
+            for (k, v) in entries.iter() {
+                let key = match as_json(k.clone())? {
+                    Json::String(s) => s,
+                    other => other.to_string(),
+                };
+                map.insert(key, as_json(v.clone())?);
+            }
+            Cell::Json(Json::Object(map))
+        }
     })
+}
+
+/// Parse JSON-typed columns (DuckDB stores `JSON` over `VARCHAR`) back into `Cell::Json` values.
+/// Invalid JSON strings are preserved unchanged as `Cell::Text`.
+pub fn parse_json_columns(rows: &mut [Row], json_columns: &BTreeSet<String>) {
+    if json_columns.is_empty() {
+        return;
+    }
+    for row in rows {
+        for (column, cell) in row.iter_mut() {
+            if !json_columns.contains(&column.to_ascii_lowercase()) {
+                continue;
+            }
+            if let Cell::Text(raw) = cell
+                && let Ok(parsed) = serde_json::from_str::<Json>(raw)
+            {
+                *cell = Cell::Json(parsed);
+            }
+        }
+    }
 }
 
 fn as_json(value: Value) -> Result<Json, DatabaseError> {

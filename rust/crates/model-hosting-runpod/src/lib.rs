@@ -17,6 +17,7 @@ use molecule_api::{
         Accelerator, AuthHeaders, Capabilities, DeployOptions, Endpoint, EndpointSpec,
         EndpointStatus, Error, Provider, Scaling, assert_deployable, assert_scaling,
     },
+    secrets::{Definition, Definitions},
 };
 use molecule_api_http::{Fetch, ServiceClient, ai_transport::secure_endpoint};
 use serde_json::{Value, json};
@@ -24,7 +25,12 @@ use tokio::sync::Mutex;
 use url::Url;
 
 const NAME: &str = "runpod";
-const POOLS: &[(&str, u16)] = &[
+/// Default RunPod REST API base URL.
+pub const RUNPOD_REST: &str = "https://rest.runpod.io/v1";
+/// Default RunPod GraphQL API URL.
+pub const RUNPOD_GRAPHQL: &str = "https://api.runpod.io/graphql";
+/// RunPod Serverless GPU pools ordered by VRAM, smallest first.
+pub const RUNPOD_GPU_POOLS: &[(&str, u16)] = &[
     ("AMPERE_16", 16),
     ("AMPERE_24", 24),
     ("ADA_24", 24),
@@ -33,6 +39,7 @@ const POOLS: &[(&str, u16)] = &[
     ("AMPERE_80", 80),
     ("ADA_80_PRO", 80),
 ];
+const POOLS: &[(&str, u16)] = RUNPOD_GPU_POOLS;
 
 pub struct Config {
     pub rest_url: String,
@@ -71,6 +78,22 @@ pub struct Runpod {
 }
 
 impl Runpod {
+    /// Return the required secret definition for RunPod model hosting.
+    pub fn secret_definitions() -> Vec<Definition> {
+        let mut def = Definition::required(
+            "RUNPOD_API_KEY",
+            "RunPod API key — Manages templates and serverless endpoints, and authorizes calls to them (Settings → API Keys). Workers stop when the account balance reaches $0.",
+        );
+        def.help_url = Some("https://www.console.runpod.io/user/settings".into());
+        def.example = Some("rpa_XXXXXXXXXXXXXXXXXXXXXXXX".into());
+        vec![def]
+    }
+
+    /// Register RunPod's secret definition in a secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register_many(Self::secret_definitions());
+    }
+
     pub fn new(key: &str, config: Config) -> Result<Self, Error> {
         if key.trim().is_empty()
             || config.health_interval.is_zero()
@@ -401,6 +424,45 @@ pub fn gpu_ids(accelerator: &Accelerator) -> Result<String, Error> {
         .map(|(id, _)| *id)
         .collect::<Vec<_>>()
         .join(","))
+}
+
+/// Build the RunPod `TemplateCreateInput` JSON body for an endpoint spec.
+pub fn to_template(spec: &EndpointSpec, disk_gb: u16) -> Value {
+    template(spec, disk_gb)
+}
+
+/// Serialize a JSON value as a GraphQL input literal (unquoted keys, validated field names).
+pub fn to_graphql_literal(value: &Value) -> Result<String, Error> {
+    match value {
+        Value::Null => Ok("null".to_owned()),
+        Value::Bool(flag) => Ok(flag.to_string()),
+        Value::Number(num) => Ok(num.to_string()),
+        Value::String(_) => {
+            serde_json::to_string(value).map_err(|_| Error::InvalidProviderResponse)
+        }
+        Value::Array(items) => {
+            let mut rendered = Vec::with_capacity(items.len());
+            for item in items {
+                rendered.push(to_graphql_literal(item)?);
+            }
+            Ok(format!("[{}]", rendered.join(", ")))
+        }
+        Value::Object(map) => {
+            let mut fields = Vec::with_capacity(map.len());
+            for (key, val) in map {
+                let valid = key
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+                    && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+                if !valid {
+                    return Err(Error::InvalidName);
+                }
+                fields.push(format!("{key}: {}", to_graphql_literal(val)?));
+            }
+            Ok(format!("{{ {} }}", fields.join(", ")))
+        }
+    }
 }
 
 fn template(spec: &EndpointSpec, disk: u16) -> Value {

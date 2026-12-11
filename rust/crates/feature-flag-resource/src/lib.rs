@@ -6,7 +6,8 @@ mod store;
 mod validation;
 
 pub use model::{
-    CreateFlag, CreateRule, Flag, FlagPage, FlagQuery, FlagState, FlagType, PatchFlag, Rule,
+    CreateFlag, CreateRule, FLAG_STATES, FLAG_TYPES, Flag, FlagPage, FlagQuery, FlagState,
+    FlagType, PatchFlag, Rule,
 };
 pub use routes::FeatureFlagResource;
 pub use store::FeatureFlags;

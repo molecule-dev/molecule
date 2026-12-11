@@ -37,6 +37,7 @@ pub struct SubscriptionItem {
 /// Price and associated product for a billable item.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Price {
+    #[serde(default)]
     pub id: String,
     product: Option<Id>,
 }
@@ -208,7 +209,7 @@ impl Subscription {
         let price = self.first_price()?;
         Some(VerifiedSubscription {
             product_id: price.product_id().unwrap_or_default().to_owned(),
-            price_id: Some(price.id.clone()),
+            price_id: (!price.id.is_empty()).then(|| price.id.clone()),
             transaction_id: Some(self.id.clone()),
             expires_at: end
                 .and_then(|time| DateTime::from_timestamp(time, 0))

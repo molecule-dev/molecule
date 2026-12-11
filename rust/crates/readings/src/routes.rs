@@ -1,12 +1,16 @@
 //! Axum routes for authenticated sensor ingestion and queries.
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::Router;
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use molecule_api::bond::Registry;
 use molecule_api::database::DatabaseError;
+use molecule_api::i18n::{TranslateOptions, translate};
 use molecule_api::middleware::validation::{ValidatedBody, ValidatedQuery};
 use molecule_api::resource::Error;
 use molecule_api_auth::{Auth, AuthenticationError};
@@ -21,11 +25,26 @@ use crate::{Granularity, ReadingStore};
 pub struct Readings {
     auth: Auth,
     store: ReadingStore,
+    registry: Arc<Registry>,
 }
 
 impl Readings {
     pub fn new(store: ReadingStore, auth: Auth) -> Self {
-        Self { auth, store }
+        Self::with_registry(store, auth, Arc::new(Registry::default()))
+    }
+
+    /// Install the resource with the application's configured translator registry.
+    pub fn with_registry(store: ReadingStore, auth: Auth, registry: Arc<Registry>) -> Self {
+        Self {
+            auth,
+            store,
+            registry,
+        }
+    }
+
+    /// Expose the underlying reading store to application handlers.
+    pub fn store(&self) -> &ReadingStore {
+        &self.store
     }
 
     pub fn router(&self) -> Router {
@@ -39,19 +58,28 @@ impl Readings {
 }
 
 async fn authenticate_readings(
-    auth: &Auth,
+    readings: &Readings,
     headers: &HeaderMap,
     method: &Method,
 ) -> Result<Uuid, Response> {
-    auth.verify_resource_session(headers, method)
+    readings
+        .auth
+        .verify_resource_session(headers, method)
         .await
         .map(|claims| claims.user())
         .map_err(|error| match error {
-            AuthenticationError::Unauthorized => (
-                StatusCode::UNAUTHORIZED,
-                Json(json!({"error":"Unauthorized."})),
-            )
-                .into_response(),
+            AuthenticationError::Unauthorized => {
+                let message = translate(
+                    &readings.registry,
+                    "resource.error.unauthorized",
+                    None,
+                    TranslateOptions {
+                        default_value: Some("Unauthorized."),
+                        ..TranslateOptions::default()
+                    },
+                );
+                (StatusCode::UNAUTHORIZED, Json(json!({"error": message}))).into_response()
+            }
             AuthenticationError::Unavailable => {
                 Error::failed("resource.error.unknownError", "Something went wrong.")
                     .into_response()
@@ -69,7 +97,7 @@ async fn ingest(
     method: Method,
     ValidatedBody(reading): ValidatedBody<ReadingSchema>,
 ) -> Result<Response, Response> {
-    let owner = authenticate_readings(&readings.auth, &headers, &method).await?;
+    let owner = authenticate_readings(&readings, &headers, &method).await?;
     let row = readings
         .store
         .ingest(owner, &reading)
@@ -84,7 +112,7 @@ async fn ingest_bulk(
     method: Method,
     ValidatedBody(batch): ValidatedBody<BulkSchema>,
 ) -> Result<Response, Response> {
-    let owner = authenticate_readings(&readings.auth, &headers, &method).await?;
+    let owner = authenticate_readings(&readings, &headers, &method).await?;
     let inserted = readings
         .store
         .ingest_bulk(owner, &batch)
@@ -99,7 +127,7 @@ async fn list(
     method: Method,
     ValidatedQuery((granularity, query)): ValidatedQuery<QuerySchema>,
 ) -> Result<Response, Response> {
-    let owner = authenticate_readings(&readings.auth, &headers, &method).await?;
+    let owner = authenticate_readings(&readings, &headers, &method).await?;
     if granularity == Granularity::Raw {
         let data = readings
             .store

@@ -1,9 +1,25 @@
 use std::{net::Ipv6Addr, num::NonZeroU16, time::Duration};
 
 use memcache::{Client, ClientBuilder};
-use molecule_api::{cache::CacheError, secrets::SecretValue};
+use molecule_api::{
+    cache::CacheError,
+    secrets::{Definition, Definitions, SecretValue},
+};
 
 use super::typescript::Clients;
+
+/// Publish the optional Memcached servers setting in the application's secret configuration report.
+pub fn register_memcached_definitions(definitions: &Definitions) {
+    const LOCAL_SERVERS: &str = "localhost:11211";
+    let mut definition = Definition::required(
+        "MEMCACHED_SERVERS",
+        "Memcached servers — Comma-separated host:port list of memcached servers. molecule.dev runs a Memcached inside your app's container automatically (dev and production) — set this only to use an external/managed instance. Provisioned automatically in molecule.dev sandboxes.",
+    );
+    definition.required = false;
+    definition.example = Some(LOCAL_SERVERS.to_owned());
+    definition.default = Some(SecretValue::new(LOCAL_SERVERS));
+    definitions.register(definition);
+}
 
 /// Explicit servers take precedence over a host and port, which override the ambient server list.
 #[derive(Clone, Default)]
@@ -136,12 +152,23 @@ fn address(
     read: &impl Fn(&str) -> Option<SecretValue>,
 ) -> Result<SecretValue, CacheError> {
     let host = host
-        .or_else(|| read("MEMCACHED_HOST").map(|value| value.expose().to_owned()))
+        .or_else(|| {
+            read("MEMCACHED_HOST")
+                .map(|value| value.expose().trim().to_owned())
+                .filter(|value| !value.is_empty())
+        })
         .unwrap_or_else(|| "localhost".to_owned());
     let port = match port {
         Some(port) => port.get(),
         None => read("MEMCACHED_PORT")
-            .map(|value| value.expose().parse::<NonZeroU16>().map(NonZeroU16::get))
+            .filter(|value| !value.expose().trim().is_empty())
+            .map(|value| {
+                value
+                    .expose()
+                    .trim()
+                    .parse::<NonZeroU16>()
+                    .map(NonZeroU16::get)
+            })
             .transpose()
             .map_err(|_| CacheError::Unavailable)?
             .unwrap_or(11211),

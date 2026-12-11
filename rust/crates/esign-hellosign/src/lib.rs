@@ -8,8 +8,9 @@ use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::{HeaderMap, Method, header};
 use molecule_api::{
-    esign::{Document, EsignProvider, NewRequest, SignatureRequest, WebhookEvent},
+    esign::{Document, EsignProvider, NewRequest, SignatureRequest, WebhookEvent, WebhookKind},
     http::HttpError,
+    secrets::{Definition, Definitions},
 };
 use molecule_api_http::{
     ServiceClient, accepted, body, hosted_services::secure_services_endpoint, json, send,
@@ -19,7 +20,7 @@ use serde_json::Value;
 use url::Url;
 use zeroize::Zeroizing;
 
-const DEFAULT_ENDPOINT: &str = "https://api.hellosign.com/v3";
+pub const DEFAULT_ENDPOINT: &str = "https://api.hellosign.com/v3";
 const MAX_UPLOAD: usize = 24 * 1024 * 1024;
 
 pub struct HelloSignConfig {
@@ -67,6 +68,15 @@ impl HelloSign {
             std::env::var("HELLOSIGN_API_KEY").map_err(|_| HttpError::InvalidConfiguration)?,
         );
         Self::new(key.as_str(), HelloSignConfig::default())
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut key = Definition::required(
+            "HELLOSIGN_API_KEY",
+            "Dropbox Sign (HelloSign) API key — Generate an API key in Dropbox Sign → Account settings → API.",
+        );
+        key.help_url = Some("https://app.hellosign.com/home/myAccount#api".into());
+        definitions.register(key);
     }
 
     async fn request_status(&self, id: &str) -> Result<wire::RawRequest, HttpError> {
@@ -163,6 +173,14 @@ impl EsignProvider for HelloSign {
         payload: Value,
     ) -> Result<WebhookEvent, HttpError> {
         let callback = wire::Callback::verify(payload, &self.secret)?;
+        if callback.kind == WebhookKind::Unknown && callback.request_id.is_empty() {
+            return Ok(WebhookEvent {
+                kind: WebhookKind::Unknown,
+                signature_request_id: String::new(),
+                raw: callback.raw,
+                signer_email: None,
+            });
+        }
         // The official hash covers the event timestamp and kind. Use the API
         // owner's canonical state for the request and any affected signer.
         let canonical = self.request_status(&callback.request_id).await?;

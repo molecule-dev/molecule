@@ -7,25 +7,46 @@ use molecule_api::calendar::{
     Result, compute_free_slots,
 };
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::{Client, Options, RefreshFormat};
 
-const DEFAULT_SCOPE: &str = "https://graph.microsoft.com/.default offline_access";
+pub const DEFAULT_SCOPE: &str = "https://graph.microsoft.com/.default offline_access";
+
+/// Register Microsoft Calendar OAuth secret definitions with the application secrets registry.
+pub fn register_secrets(definitions: &Definitions) {
+    let mut id = Definition::required(
+        "OAUTH_MICROSOFT_CLIENT_ID",
+        "Microsoft application (client) ID — Microsoft Entra ID → App registrations → New registration; copy the Application (client) ID.",
+    );
+    id.help_url = Some("https://entra.microsoft.com/".to_owned());
+    definitions.register(id);
+
+    let mut secret = Definition::required(
+        "OAUTH_MICROSOFT_CLIENT_SECRET",
+        "Microsoft client secret — App registration → Certificates & secrets → New client secret; copy the Value.",
+    );
+    secret.help_url = Some("https://entra.microsoft.com/".to_owned());
+    definitions.register(secret);
+}
 
 pub struct MicrosoftCalendar(Client);
 
 impl MicrosoftCalendar {
+    /// Register Microsoft Calendar OAuth secret definitions with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        register_secrets(definitions);
+    }
+
     pub fn new(options: Options) -> Result<Self> {
         Self::with_scope(options, DEFAULT_SCOPE)
     }
 
     pub fn with_scope(options: Options, scope: &str) -> Result<Self> {
-        if !scope
-            .split_ascii_whitespace()
-            .any(|scope| scope == "offline_access")
-        {
+        let scope = scope.trim();
+        if scope.is_empty() {
             return Err(HttpError::InvalidConfiguration.into());
         }
         Ok(Self(Client::new(

@@ -1,7 +1,8 @@
-//! Bounded, text-only Pi CLI inference with an explicitly selected credential.
+//! Bounded Pi CLI inference and sandbox-backed Pi agent runtime.
 
 mod catalog;
 mod events;
+mod provider;
 
 use std::{
     io::{Seek, Write},
@@ -16,7 +17,15 @@ use molecule_api::{
 };
 use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
-pub use events::{RunSummary, summarize_events};
+pub use catalog::{
+    DEFAULT_MODEL_MAP, PI_PROVIDERS, PiProviderAccess, ResolvedPiModel, default_model_map,
+    default_providers, resolve_pi_model,
+};
+pub use events::{RunSummary, split_jsonl_records, summarize_events, summarize_pi_events};
+pub use provider::{
+    DEFAULT_PI_CLI_PACKAGE, NetworkEnforcer, PiAgentRuntime, PiRuntimeConfig,
+    RUNTIME_ALLOWED_HOSTS, create_provider,
+};
 
 pub const PI_CLI_PACKAGE: &str = "@earendil-works/pi-coding-agent@1.0.0";
 const MAX_PROMPT: usize = 1024 * 1024;
@@ -42,6 +51,14 @@ pub struct Model<'a> {
     pub key_environment: &'static str,
 }
 
+impl Model<'_> {
+    pub fn host(&self) -> &'static str {
+        catalog::builtin_provider_access(self.provider)
+            .map(|(_, host)| host)
+            .unwrap_or("")
+    }
+}
+
 pub fn resolve_model(model: &str) -> Result<Model<'_>, Error> {
     let qualified = catalog::catalog_model(model).unwrap_or(model);
     let (provider, model) = qualified
@@ -60,17 +77,8 @@ pub fn resolve_model(model: &str) -> Result<Model<'_>, Error> {
     {
         return Err(Error::InvalidConfiguration);
     }
-    let key_environment = match provider {
-        "anthropic" => "ANTHROPIC_API_KEY",
-        "openai" => "OPENAI_API_KEY",
-        "google" => "GEMINI_API_KEY",
-        "xai" => "XAI_API_KEY",
-        "deepseek" => "DEEPSEEK_API_KEY",
-        "moonshotai" => "MOONSHOT_API_KEY",
-        "minimax" => "MINIMAX_API_KEY",
-        "openrouter" => "OPENROUTER_API_KEY",
-        _ => return Err(Error::InvalidConfiguration),
-    };
+    let (key_environment, _) =
+        catalog::builtin_provider_access(provider).ok_or(Error::InvalidConfiguration)?;
     Ok(Model {
         qualified,
         provider,
@@ -170,6 +178,8 @@ impl PiCli {
             .current_dir(work)
             .env("PI_CODING_AGENT_DIR", work.join("pi-config"))
             .env("PI_OFFLINE", "1")
+            .env("PI_SKIP_VERSION_CHECK", "1")
+            .env("PI_TELEMETRY", "0")
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .args([
@@ -210,7 +220,7 @@ impl PiCli {
     }
 }
 
-fn without_thinking(qualified: &str) -> &str {
+pub(crate) fn without_thinking(qualified: &str) -> &str {
     let Some((model, level)) = qualified.rsplit_once(':') else {
         return qualified;
     };

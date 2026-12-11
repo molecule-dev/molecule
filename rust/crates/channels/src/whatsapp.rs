@@ -1,9 +1,12 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use http::HeaderMap;
-use molecule_api::channel::{
-    Attachment, ChannelError, ChannelProvider, Content, Features, InboundMessage, OutboundMessage,
-    SendResult,
+use molecule_api::{
+    channel::{
+        Attachment, ChannelError, ChannelProvider, Content, Features, InboundMessage,
+        OutboundMessage, SendResult,
+    },
+    secrets::{Definition, Definitions},
 };
 use serde_json::{Value, json};
 
@@ -52,6 +55,29 @@ impl WhatsApp {
             std::env::var("CHANNEL_WHATSAPP_APP_SECRET").ok().as_deref(),
             GraphOptions::default(),
         )
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut token = Definition::required(
+            "CHANNEL_WHATSAPP_ACCESS_TOKEN",
+            "WhatsApp access token — Create a Meta app with the WhatsApp product and generate a permanent access token (System User).",
+        );
+        token.help_url = Some("https://developers.facebook.com/apps".into());
+        definitions.register(token);
+
+        let mut phone_id = Definition::required(
+            "CHANNEL_WHATSAPP_PHONE_NUMBER_ID",
+            "WhatsApp phone number ID — WhatsApp → API Setup → Phone number ID (not the phone number itself).",
+        );
+        phone_id.help_url = Some("https://developers.facebook.com/apps".into());
+        definitions.register(phone_id);
+
+        let mut secret = Definition::required(
+            "CHANNEL_WHATSAPP_APP_SECRET",
+            "Meta app secret (WhatsApp) — Your Meta app → App settings → Basic → App secret (verifies webhook signatures).",
+        );
+        secret.help_url = Some("https://developers.facebook.com/apps".into());
+        definitions.register(secret);
     }
 
     pub async fn send_template(
@@ -112,15 +138,25 @@ impl ChannelProvider for WhatsApp {
     ) -> Result<SendResult, ChannelError> {
         let (kind, body) = match &message.content {
             Content::Rich { text, buttons } if !buttons.is_empty() => {
-                let buttons: Vec<_> = buttons.iter().take(3).map(|button| {
-                    json!({"type":"reply","reply":{"id":button.value,"title":button.label}})
-                }).collect();
-                (
-                    "interactive",
-                    json!({"type":"button","body":{"text":text},"action":{"buttons":buttons}}),
-                )
+                let buttons: Vec<_> = buttons
+                    .iter()
+                    .take(3)
+                    .map(|button| {
+                        json!({"type":"reply","reply":{"id":button.value,"title":button.label}})
+                    })
+                    .collect();
+                let mut interactive = json!({
+                    "type": "button",
+                    "action": {"buttons": buttons},
+                });
+                if !text.is_empty() {
+                    interactive["body"] = json!({"text": text});
+                }
+                ("interactive", interactive)
             }
-            Content::Media { text } if !message.attachments.is_empty() => {
+            Content::Media { text }
+                if !message.attachments.is_empty() && message.attachments[0].source.is_some() =>
+            {
                 let first = &message.attachments[0];
                 let kind = match mime_class(first) {
                     Some("webp") => "sticker",
@@ -128,15 +164,15 @@ impl ChannelProvider for WhatsApp {
                     None => "document",
                 };
                 let mut body = json!({"link":media_url(first)?});
-                if !matches!(kind, "audio" | "sticker") {
-                    if let Some(caption) = first.caption.as_ref().or(text.as_ref()) {
-                        body["caption"] = json!(caption);
-                    }
+                if !matches!(kind, "audio" | "sticker")
+                    && let Some(caption) = first.caption.as_ref().or(text.as_ref())
+                {
+                    body["caption"] = json!(caption);
                 }
-                if kind == "document" {
-                    if let Some(filename) = &first.filename {
-                        body["filename"] = json!(filename);
-                    }
+                if kind == "document"
+                    && let Some(filename) = &first.filename
+                {
+                    body["filename"] = json!(filename);
                 }
                 (kind, body)
             }

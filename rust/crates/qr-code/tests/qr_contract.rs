@@ -310,3 +310,144 @@ async fn qr_handler_validates_route_values_and_keeps_response_formats_and_bounds
         );
     }
 }
+
+#[tokio::test]
+async fn qr_router_serves_nested_routes_defaults_legacy_encoding_and_validation() {
+    use axum::{
+        Router,
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use molecule_api_qr_code::{Encoding, generate_with_encoding, router};
+    use tower::ServiceExt;
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new().nest(
+        "/api",
+        router(HandlerOptions {
+            default_format: Format::Svg,
+            default_size: 333,
+            max_size: 400,
+            validator: Some(Arc::new(Check(seen.clone()))),
+        }),
+    );
+
+    // Both `/api/qr` and `/api/qr/` answer 400 missing path parameter.
+    for path in ["/api/qr", "/api/qr/"] {
+        let reply = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(reply.status(), StatusCode::BAD_REQUEST, "{path}");
+        let body = to_bytes(reply.into_body(), 4096).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&body).unwrap()["error"],
+            "Missing path parameter `:value`."
+        );
+    }
+
+    // Default format + default size + URL-encoded value with `:` and `/`.
+    let default_svg = app
+        .clone()
+        .oneshot(
+            Request::get("/api/qr/https%3A%2F%2Fexample.com%2Fx%3Fy%3D1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(default_svg.status(), StatusCode::OK);
+    assert_eq!(
+        default_svg.headers()[header::CONTENT_TYPE],
+        SVG_CONTENT_TYPE
+    );
+    let svg_body = to_bytes(default_svg.into_body(), 64 * 1024).await.unwrap();
+    let svg_text = std::str::from_utf8(&svg_body).unwrap();
+    assert!(svg_text.starts_with("<svg"));
+    assert!(svg_text.contains("width=\"333\""));
+
+    // Custom PNG query + rgba SVG fill + maxSize boundary error message.
+    let png_reply = app
+        .clone()
+        .oneshot(
+            Request::get(
+                "/api/qr/ticket-42?format=png&size=128&fgColor=%23ff0000&bgColor=%230000ff",
+            )
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(png_reply.status(), StatusCode::OK);
+    assert_eq!(png_reply.headers()[header::CONTENT_TYPE], PNG_CONTENT_TYPE);
+    let content_length: usize = png_reply.headers()[header::CONTENT_LENGTH]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let png_body = to_bytes(png_reply.into_body(), 128 * 1024).await.unwrap();
+    assert_eq!(png_body.len(), content_length);
+    assert_eq!(&png_body[..8], b"\x89PNG\r\n\x1a\n");
+
+    let rgba_svg = app
+        .clone()
+        .oneshot(
+            Request::get("/api/qr/color-test?format=svg&fgColor=rgba(0%2C0%2C0%2C0.75)")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rgba_svg.status(), StatusCode::OK);
+    let rgba_body = to_bytes(rgba_svg.into_body(), 64 * 1024).await.unwrap();
+    assert!(
+        std::str::from_utf8(&rgba_body)
+            .unwrap()
+            .contains("fill=\"rgba(0,0,0,0.75)\"")
+    );
+
+    let too_big = app
+        .clone()
+        .oneshot(
+            Request::get("/api/qr/ticket-42?size=401")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(too_big.status(), StatusCode::BAD_REQUEST);
+    let err_body = to_bytes(too_big.into_body(), 4096).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&err_body).unwrap()["error"],
+        "size must be ≤ 400"
+    );
+
+    // Validator runs before query parsing.
+    let denied = app
+        .oneshot(
+            Request::get("/api/qr/rust-denied?format=invalid")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::BAD_REQUEST);
+    let denied_body = to_bytes(denied.into_body(), 4096).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&denied_body).unwrap()["error"],
+        "fixture rejected"
+    );
+
+    // LegacyByteMode produces deterministic output for non-ASCII input without error.
+    let legacy = generate_with_encoding(
+        "café",
+        &Options {
+            format: Format::Svg,
+            ..Options::default()
+        },
+        Encoding::LegacyByteMode,
+    )
+    .unwrap();
+    assert!(matches!(legacy, Output::Svg(ref s) if s.starts_with("<svg")));
+}

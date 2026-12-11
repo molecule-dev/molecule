@@ -27,6 +27,15 @@ use crate::{
     UpdateGrade,
 };
 
+/// Permission action checked against `@molecule/api-permissions` for grade administration.
+pub const GRADE_PERMISSION_ACTION: &str = "manage";
+
+/// Permission resource checked against `@molecule/api-permissions` for grade administration.
+pub const GRADE_PERMISSION_RESOURCE: &str = "grade";
+
+/// Session-claim permission string (`"grade:manage"`) granting grade administration.
+pub const GRADE_ADMIN_PERMISSION: &str = "grade:manage";
+
 /// Claims installed by trusted application authentication middleware.
 #[derive(Clone)]
 pub struct TrustedGradeClaims {
@@ -201,6 +210,50 @@ impl GradeRoutes {
             .value;
         serde_json::from_value(value).map_err(|_| invalid())
     }
+
+    fn post_body(&self, body: Result<JsonBody<Value>, BodyRejection>) -> Result<PostGrade, Error> {
+        let mut value = body
+            .map_err(|error| match error {
+                BodyRejection::TooLarge => self.error(
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    "middleware.error.payloadTooLarge",
+                    "The request is too large.",
+                ),
+                _ => self.error(
+                    StatusCode::BAD_REQUEST,
+                    "grade.error.scoreNumeric",
+                    "scorePoints and maxPoints must be numbers",
+                ),
+            })?
+            .value;
+        if let Some(object) = value.as_object_mut() {
+            for field in ["enrollmentId", "assignmentId", "userId", "courseId"] {
+                if let Some(raw) = object.get(field) {
+                    if let Some(text) = raw.as_str() {
+                        let trimmed = text.trim();
+                        if trimmed.is_empty() {
+                            object.insert(field.to_owned(), Value::Null);
+                        } else if trimmed.len() != text.len() {
+                            object.insert(field.to_owned(), Value::String(trimmed.to_owned()));
+                        }
+                    } else if !raw.is_null() {
+                        return Err(self.error(
+                            StatusCode::BAD_REQUEST,
+                            "grade.error.foreignKeysRequired",
+                            "enrollmentId, assignmentId, userId, and courseId are required",
+                        ));
+                    }
+                }
+            }
+        }
+        serde_json::from_value(value).map_err(|_| {
+            self.error(
+                StatusCode::BAD_REQUEST,
+                "grade.error.scoreNumeric",
+                "scorePoints and maxPoints must be numbers",
+            )
+        })
+    }
 }
 
 async fn create(
@@ -210,7 +263,7 @@ async fn create(
     body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Grade>), Error> {
     app.require_admin(user, claims).await?;
-    let input: PostGrade = app.body(body)?;
+    let input = app.post_body(body)?;
     let result = app.store.create(input).await.map_err(|error| {
         app.write_error(error, "grade.error.createFailed", "Failed to create grade")
     })?;

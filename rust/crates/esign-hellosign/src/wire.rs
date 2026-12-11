@@ -202,7 +202,8 @@ pub(crate) fn template_request<'a>(
 #[derive(Deserialize)]
 struct Incoming {
     event: IncomingEvent,
-    signature_request: IncomingRequest,
+    #[serde(default)]
+    signature_request: Option<IncomingRequest>,
 }
 
 #[derive(Deserialize)]
@@ -222,6 +223,7 @@ enum Timestamp {
 
 #[derive(Deserialize)]
 struct IncomingRequest {
+    #[serde(default)]
     signature_request_id: String,
 }
 
@@ -232,9 +234,9 @@ struct EventMetadata {
 
 pub(crate) struct Callback {
     pub(crate) request_id: String,
-    kind: WebhookKind,
+    pub(crate) kind: WebhookKind,
     related_signer: Option<String>,
-    raw: Value,
+    pub(crate) raw: Value,
 }
 
 impl Callback {
@@ -262,6 +264,9 @@ impl Callback {
         {
             return Err(HttpError::InvalidRequest);
         }
+        if event.event_hash.is_empty() {
+            return Err(HttpError::InvalidRequest);
+        }
         let digest: [u8; 32] = hex::decode(event.event_hash)
             .ok()
             .and_then(|bytes| bytes.try_into().ok())
@@ -273,8 +278,6 @@ impl Callback {
         expected
             .verify_slice(&digest)
             .map_err(|_| HttpError::Rejected(401))?;
-        let request_id = parsed.signature_request.signature_request_id;
-        super::validate_id(&request_id)?;
         let kind = match event.event_type.as_str() {
             "signature_request_signed" => WebhookKind::SignatureRequestSigned,
             "signature_request_all_signed" => WebhookKind::SignatureRequestAllSigned,
@@ -285,6 +288,13 @@ impl Callback {
             "signature_request_expired" => WebhookKind::SignatureRequestExpired,
             _ => WebhookKind::Unknown,
         };
+        let request_id = parsed
+            .signature_request
+            .map(|request| request.signature_request_id)
+            .unwrap_or_default();
+        if !(kind == WebhookKind::Unknown && request_id.is_empty()) {
+            super::validate_id(&request_id)?;
+        }
         Ok(Self {
             kind,
             request_id,

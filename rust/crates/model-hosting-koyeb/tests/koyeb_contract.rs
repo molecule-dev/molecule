@@ -169,6 +169,147 @@ async fn koyeb_validates_private_auth_before_writes_and_bounds_pending_polling()
     assert!(state.lock().unwrap().definition.is_none());
 }
 
+#[tokio::test]
+async fn koyeb_instance_selection_status_mapping_unhealthy_deploy_and_empty_page_stop() {
+    use molecule_api::secrets::Definitions;
+    use molecule_api_model_hosting_koyeb::{
+        KOYEB_API, KOYEB_GPUS, instance_type_for, register_secrets, status,
+    };
+
+    assert_eq!(KOYEB_API, "https://app.koyeb.com");
+    assert_eq!(KOYEB_GPUS.len(), 4);
+    let definitions = Definitions::default();
+    register_secrets(&definitions);
+    assert!(definitions.get("KOYEB_API_TOKEN").unwrap().required);
+
+    // Instance selection parity: CPU, min_vram_gb, explicit model override, unsupported VRAM.
+    let mut s = spec();
+    s.accelerator = Accelerator::Cpu;
+    assert_eq!(instance_type_for(&s, "large"), Ok("large"));
+    s.accelerator = Accelerator::Gpu {
+        min_vram_gb: NonZeroU16::new(16).unwrap(),
+        model: None,
+    };
+    assert_eq!(instance_type_for(&s, "large"), Ok("gpu-nvidia-l4"));
+    s.accelerator = Accelerator::Gpu {
+        min_vram_gb: NonZeroU16::new(40).unwrap(),
+        model: None,
+    };
+    assert_eq!(instance_type_for(&s, "large"), Ok("gpu-nvidia-a100"));
+    s.accelerator = Accelerator::Gpu {
+        min_vram_gb: NonZeroU16::new(16).unwrap(),
+        model: Some("gpu-nvidia-rtx-4000-sff-ada".into()),
+    };
+    assert_eq!(
+        instance_type_for(&s, "large"),
+        Ok("gpu-nvidia-rtx-4000-sff-ada")
+    );
+
+    // Status mapping parity.
+    assert_eq!(status("HEALTHY"), EndpointStatus::Ready);
+    assert_eq!(status("STARTING"), EndpointStatus::Deploying);
+    assert_eq!(status("DEGRADED"), EndpointStatus::Deploying);
+    assert_eq!(status("PAUSED"), EndpointStatus::ScaledToZero);
+    assert_eq!(status("UNHEALTHY"), EndpointStatus::Failed);
+    assert_eq!(status("DELETING"), EndpointStatus::Removed);
+    assert_eq!(status("DELETED"), EndpointStatus::Removed);
+    assert_eq!(status(""), EndpointStatus::Deploying);
+
+    // Env merging: secret_env overrides env; empty command omits entrypoint/args.
+    s.command.clear();
+    s.env = BTreeMap::from([("A".into(), "1".into()), ("SHARED".into(), "plain".into())]);
+    s.secret_env = BTreeMap::from([("SHARED".into(), "secret".into())]);
+    let def = to_definition(&s, "was", "large").unwrap();
+    assert!(def["docker"].get("entrypoint").is_none());
+    assert!(def["docker"].get("args").is_none());
+    assert_eq!(
+        def["env"],
+        json!([{"key":"A","value":"1"},{"key":"SHARED","value":"secret"}])
+    );
+
+    // Empty token rejected cleanly.
+    assert!(Koyeb::new("   ", Config::default()).is_err());
+
+    // Stub server: PAUSED during rollout keeps polling until UNHEALTHY; missing status on remove; empty page with has_next terminates.
+    let polls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let polls_r = polls.clone();
+    let app = Router::new().fallback(
+        move |method: Method, uri: Uri, Query(query): Query<BTreeMap<String, String>>| {
+            let polls = polls_r.clone();
+            async move {
+                let payload = match (method, uri.path()) {
+                    (Method::GET, "/v1/apps") => json!({"apps": []}),
+                    (Method::POST, "/v1/apps") => json!({"app": {"id": "a1", "name": "us-ep", "domains": [{"name": "us-ep.koyeb.app"}]}}),
+                    (Method::GET, "/v1/apps/a1") => json!({"app": {"id": "a1", "name": "us-ep", "domains": [{"name": "us-ep.koyeb.app"}]}}),
+                    (Method::DELETE, "/v1/apps/a1") => return StatusCode::NO_CONTENT.into_response(),
+                    (Method::GET, "/v1/services") if query.contains_key("app_id") => {
+                        json!({"services": [], "has_next": true})
+                    }
+                    (Method::GET, "/v1/services") => json!({"services": [], "has_next": true}),
+                    (Method::POST, "/v1/services") => {
+                        json!({"service": {"id": "s1", "app_id": "a1", "name": "us-ep", "status": "PAUSED"}})
+                    }
+                    (Method::GET, "/v1/services/s1") => {
+                        let n = polls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        if n == 0 {
+                            json!({"service": {"id": "s1", "app_id": "a1", "name": "us-ep", "status": "PAUSED"}})
+                        } else if n == 1 {
+                            json!({"service": {"id": "s1", "app_id": "a1", "name": "us-ep", "status": "UNHEALTHY"}})
+                        } else {
+                            // Omit `status` field entirely (matching Koyeb remove response in TS tests).
+                            json!({"service": {"id": "s1", "app_id": "a1", "name": "us-ep"}})
+                        }
+                    }
+                    _ => return StatusCode::NOT_FOUND.into_response(),
+                };
+                Json(payload).into_response()
+            }
+        },
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let koyeb = Koyeb::new(
+        "tok",
+        Config {
+            base_url,
+            poll_interval: Duration::from_millis(5),
+            request_timeout: Duration::from_secs(2),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+
+    // Empty page with has_next=true stops cleanly without looping 100 times.
+    assert!(koyeb.list().await.unwrap().is_empty());
+
+    // Deploy maps "us" -> "was", keeps polling past PAUSED, stops on UNHEALTHY with Failed status + error.
+    let mut us_spec = spec();
+    us_spec.name = "us-ep".into();
+    us_spec.region = "us".into();
+    us_spec.accelerator = Accelerator::Cpu;
+    let failed = koyeb
+        .deploy(
+            &us_spec,
+            DeployOptions {
+                timeout: Some(Duration::from_secs(2)),
+                progress: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(failed.region, "was");
+    assert_eq!(failed.status, EndpointStatus::Failed);
+    assert!(failed.error.is_some());
+    assert_eq!(polls.load(std::sync::atomic::Ordering::SeqCst), 2);
+
+    // Service payload omitting `status` still deserializes and removes cleanly.
+    koyeb.remove("s1").await.unwrap();
+
+    server.abort();
+}
+
 async fn server() -> (Koyeb, Shared) {
     let state = Arc::new(Mutex::new(Fixture::default()));
     let router = Router::new().fallback(handler).with_state(state.clone());

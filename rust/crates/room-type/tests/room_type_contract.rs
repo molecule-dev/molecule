@@ -16,8 +16,9 @@ use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_permissions_custom::CustomPermissions;
 use molecule_api_room_type::{
-    Dialect, ROOM_TYPE_PERMISSION_ACTION, ROOM_TYPE_PERMISSION_RESOURCE, RoomTypeResource,
-    RoomTypeStore, TrustedRoomTypeClaims,
+    CreateInput, Dialect, ListQuery, POSTGRESQL_SCHEMA_SQL, ROOM_TYPE_PERMISSION_ACTION,
+    ROOM_TYPE_PERMISSION_RESOURCE, RoomTypeResource, RoomTypeStore, SQLITE_SCHEMA_SQL,
+    TrustedRoomTypeClaims, UpdateInput, parse_metadata, parse_string_array,
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -31,6 +32,231 @@ async fn sqlite_room_type_catalog_enforces_admin_inventory_and_public_listing() 
         .unwrap();
     let fixture = format!("rust-room-type-{}", Uuid::new_v4().simple());
     contract(Arc::new(database), Dialect::Sqlite, &fixture).await;
+}
+
+#[tokio::test]
+async fn sqlite_room_type_covers_validation_bounds_claims_store_api_and_malformed_json() {
+    assert!(POSTGRESQL_SCHEMA_SQL.contains("room_types"));
+    assert!(SQLITE_SCHEMA_SQL.contains("room_types"));
+    assert_eq!(
+        parse_string_array(Some(&json!("[\"wifi\", 123, \"pool\"]"))),
+        vec!["wifi", "pool"]
+    );
+    assert!(parse_string_array(Some(&json!("{malformed"))).is_empty());
+    assert_eq!(
+        parse_metadata(Some(&json!("{\"tier\":\"gold\"}")))
+            .unwrap()
+            .get("tier"),
+        Some(&json!("gold"))
+    );
+    assert!(parse_metadata(Some(&json!("{malformed"))).is_none());
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let secret = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(Arc::clone(&database), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let store = RoomTypeStore::open(Arc::clone(&database), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let resource = RoomTypeResource::new(store.clone(), auth.clone(), Arc::clone(&registry));
+    let app = auth.router().merge(resource.router());
+    let custom_app = auth.router().merge(resource.router_at("/catalog/"));
+
+    // Programmatic RoomTypeStore CRUD + optional defaults + baseRateCents=0 / totalUnits=0.
+    let created_input = CreateInput::parse(&json!({
+        "propertyId": "prop-direct",
+        "name": "Standard",
+        "currency": "EUR",
+        "capacity": 2,
+        "baseRateCents": 0,
+        "totalUnits": 0
+    }))
+    .unwrap();
+    let direct = store.create(&created_input).await.unwrap();
+    assert_eq!(direct.base_rate_cents, 0);
+    assert_eq!(direct.total_units, 0);
+    assert!(direct.active);
+    assert!(direct.amenities.is_empty());
+    assert!(direct.photos.is_empty());
+    assert_eq!(store.read(direct.id).await.unwrap(), Some(direct.clone()));
+
+    let page = store
+        .list(&ListQuery {
+            property_id: Some("prop-direct".into()),
+            active_only: Some("true".into()),
+            ..ListQuery::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(page.total, 1);
+    assert_eq!(page.data, vec![direct.clone()]);
+
+    // Empty PATCH update leaves record intact; non-string description returns 400.
+    let empty_update = UpdateInput::parse(&json!({})).unwrap();
+    assert_eq!(
+        store.patch(direct.id, &empty_update).await.unwrap(),
+        Some(direct.clone())
+    );
+    assert_eq!(
+        UpdateInput::parse(&json!({"description": 123}))
+            .unwrap_err()
+            .key,
+        "roomType.error.fieldsRequired"
+    );
+
+    // Malformed JSON and non-UTC RFC3339 offset timestamps decode cleanly (fallback + UTC Z).
+    database
+        .query(
+            "UPDATE room_types SET amenities = '{bad', photos = '123', metadata = 'not-json', \"createdAt\" = '2026-06-01T12:00:00+02:00' WHERE id = $1",
+            &[Parameter::Uuid(direct.id)],
+        )
+        .await
+        .unwrap();
+    let healed = store.read(direct.id).await.unwrap().unwrap();
+    assert!(healed.amenities.is_empty());
+    assert!(healed.photos.is_empty());
+    assert!(healed.metadata.is_none());
+    assert_eq!(healed.created_at, "2026-06-01T10:00:00.000Z");
+
+    // Missing/empty required fields and float numbers rejected on CreateInput.
+    for (payload, expected_key) in [
+        (
+            json!({"propertyId": "p", "name": "", "currency": "USD", "capacity": 1, "baseRateCents": 0, "totalUnits": 0}),
+            "roomType.error.fieldsRequired",
+        ),
+        (
+            json!({"propertyId": "p", "name": "Suite", "currency": "", "capacity": 1, "baseRateCents": 0, "totalUnits": 0}),
+            "roomType.error.fieldsRequired",
+        ),
+        (
+            json!({"propertyId": "p", "name": "Suite", "currency": "USD", "capacity": 1.5, "baseRateCents": 0, "totalUnits": 0}),
+            "roomType.error.invalidCapacity",
+        ),
+        (
+            json!({"propertyId": "p", "name": "Suite", "currency": "USD", "capacity": 1, "baseRateCents": 9.99, "totalUnits": 0}),
+            "roomType.error.invalidRate",
+        ),
+    ] {
+        assert_eq!(CreateInput::parse(&payload).unwrap_err().key, expected_key);
+    }
+
+    // Exercise all TrustedRoomTypeClaims admin grant paths + custom mount + permissions false -> 403.
+    let (user_id, token) = signup(&app, "room-claims-user").await;
+    let payload = json!({
+        "propertyId": "prop-claims",
+        "name": "King",
+        "currency": "USD",
+        "capacity": 2,
+        "baseRateCents": 15000,
+        "totalUnits": 3
+    });
+    for claims in [
+        TrustedRoomTypeClaims {
+            user: user_id,
+            is_admin: true,
+            ..Default::default()
+        },
+        TrustedRoomTypeClaims {
+            user: user_id,
+            role: Some("admin".into()),
+            ..Default::default()
+        },
+        TrustedRoomTypeClaims {
+            user: user_id,
+            roles: vec!["admin".into()],
+            ..Default::default()
+        },
+        TrustedRoomTypeClaims {
+            user: user_id,
+            permissions: vec!["admin".into()],
+            ..Default::default()
+        },
+    ] {
+        let granted = custom_app.clone().layer(Extension(claims));
+        let (status, created) =
+            call(&granted, "POST", "/catalog", Some(&token), payload.clone()).await;
+        assert_eq!(status, StatusCode::CREATED);
+        let id = created["id"].as_str().unwrap();
+        let (status, _) = call(
+            &granted,
+            "DELETE",
+            &format!("/catalog/{id}"),
+            Some(&token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+
+    // Non-UUID GET returns 404; limit=-5 clamps to 1; unauthenticated PATCH/DELETE return 401;
+    // missing UUID PATCH/DELETE return 404.
+    assert_eq!(
+        call(&app, "GET", "/room-types/not-a-uuid", None, Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    let (status, clamped) = call(&app, "GET", "/room-types?limit=-5", None, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(clamped["limit"], 1);
+
+    let missing = format!("/room-types/{}", Uuid::new_v4());
+    assert_eq!(
+        call(&app, "PATCH", &missing, None, json!({"name": "X"}))
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        call(&app, "DELETE", &missing, None, Value::Null).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let admin_app = app.clone().layer(Extension(TrustedRoomTypeClaims {
+        user: user_id,
+        is_admin: true,
+        ..Default::default()
+    }));
+    assert_eq!(
+        call(
+            &admin_app,
+            "PATCH",
+            &missing,
+            Some(&token),
+            json!({"name": "X"})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call(&admin_app, "DELETE", &missing, Some(&token), Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+
+    // Permissions provider bonded without grant denies mutations with 403.
+    registry.bond(PERMISSIONS, Arc::new(CustomPermissions::default()));
+    assert_eq!(
+        call(
+            &app,
+            "PATCH",
+            &format!("/room-types/{}", direct.id),
+            Some(&token),
+            json!({"name": "Denied"})
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert!(store.delete(direct.id).await.unwrap());
+    assert!(!store.delete(direct.id).await.unwrap());
 }
 
 #[tokio::test]

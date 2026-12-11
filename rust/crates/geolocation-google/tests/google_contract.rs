@@ -1,13 +1,18 @@
-use std::{collections::BTreeMap, path::Path, process::Command};
+use std::{collections::BTreeMap, path::Path, process::Command, time::Duration};
 
 use axum::extract::{OriginalUri, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use chrono::Utc;
+use molecule_api::config::{ConfigProvider, Values};
 use molecule_api::geolocation::{AutocompleteOptions, DistanceUnit, GeolocationProvider, LatLng};
 use molecule_api::http::HttpError;
-use molecule_api::secrets::Definitions;
-use molecule_api_geolocation_google::{GoogleMaps, Options};
+use molecule_api::secrets::{Definitions, SecretValue};
+use molecule_api_geolocation_google::{
+    DEFAULT_BASE_URL, DEFAULT_TIMEOUT_MS, GoogleMaps, Options, create_provider,
+};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -194,6 +199,250 @@ async fn google_maps_preserves_location_bias_and_normalizes_all_provider_respons
     );
     assert!(requests.try_recv().is_err());
     task.abort();
+}
+
+struct MapConfig(Values);
+
+impl ConfigProvider for MapConfig {
+    fn get(&self, key: &str) -> Option<SecretValue> {
+        self.0.get(key).cloned()
+    }
+
+    fn get_all(&self) -> Values {
+        self.0.clone()
+    }
+}
+
+async fn edge_reply(OriginalUri(uri): OriginalUri) -> Response {
+    let query: Query = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
+        .into_owned()
+        .collect();
+    match uri.path() {
+        "/maps/api/geocode/json" => match query.get("address").map(String::as_str) {
+            Some("bounds-and-locality") => Json(json!({
+                "status": "OK",
+                "results": [{
+                    "address_components": [
+                        {"long_name": "Mountain View", "short_name": "Mountain View", "types": ["locality"]},
+                        {"long_name": "Fallback Sub", "short_name": "Sub", "types": ["sublocality_level_1"]},
+                        {"long_name": "North Bayshore", "short_name": "North Bayshore", "types": ["neighborhood"]},
+                        {"long_name": "Santa Clara County", "short_name": "Santa Clara", "types": ["administrative_area_level_2"]},
+                        {"long_name": "California", "short_name": "CA", "types": ["administrative_area_level_1"]},
+                        {"long_name": "United States", "short_name": "US", "types": ["country"]},
+                        {"long_name": "94043", "short_name": "94043", "types": ["postal_code"]}
+                    ],
+                    "formatted_address": "1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA",
+                    "geometry": {
+                        "location": {"lat": 37.4224764, "lng": -122.0842499},
+                        "bounds": {
+                            "northeast": {"lat": 37.4238, "lng": -122.0829},
+                            "southwest": {"lat": 37.4211, "lng": -122.0856}
+                        },
+                        "viewport": {
+                            "northeast": {"lat": 37.9999, "lng": -121.9999},
+                            "southwest": {"lat": 37.0000, "lng": -122.9999}
+                        }
+                    },
+                    "place_id": "ChIJ2eUgeAK6j4ARbn5u_wAGqWA"
+                }]
+            }))
+            .into_response(),
+            Some("quota") => Json(json!({"status": "OVER_QUERY_LIMIT"})).into_response(),
+            Some("bad-req") => Json(json!({"status": "INVALID_REQUEST"})).into_response(),
+            Some("unknown") => Json(json!({"status": "UNKNOWN_ERROR"})).into_response(),
+            Some("http-500") => (StatusCode::INTERNAL_SERVER_ERROR, "upstream error").into_response(),
+            Some("slow") => {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                Json(json!({"status": "OK", "results": []})).into_response()
+            }
+            _ => Json(json!({"status": "ZERO_RESULTS", "results": []})).into_response(),
+        },
+        "/maps/api/place/autocomplete/json" => match query.get("input").map(String::as_str) {
+            Some("zero") => Json(json!({"status": "ZERO_RESULTS", "predictions": []})).into_response(),
+            Some("all") => Json(json!({
+                "status": "OK",
+                "predictions": [
+                    {"place_id": "p1", "description": "A, B", "structured_formatting": {"main_text": "A", "secondary_text": "B"}},
+                    {"place_id": "p2", "description": "C, D", "structured_formatting": {"main_text": "C", "secondary_text": "D"}}
+                ]
+            }))
+            .into_response(),
+            _ => Json(json!({"status": "REQUEST_DENIED", "error_message": "bad key"})).into_response(),
+        },
+        "/maps/api/timezone/json" => match query.get("location").map(String::as_str) {
+            Some("0,0") => Json(json!({"status": "ZERO_RESULTS"})).into_response(),
+            Some("1,1") => Json(json!({"status": "INVALID_REQUEST"})).into_response(),
+            _ => Json(json!({
+                "status": "OK",
+                "timeZoneId": "America/New_York",
+                "timeZoneName": "Eastern Standard Time",
+                "rawOffset": -18000,
+                "dstOffset": 0
+            }))
+            .into_response(),
+        },
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[tokio::test]
+async fn google_maps_handles_bounds_precedence_error_statuses_distance_units_timeout_and_config() {
+    assert_eq!(DEFAULT_BASE_URL, "https://maps.googleapis.com");
+    assert_eq!(DEFAULT_TIMEOUT_MS, 10_000);
+    assert_eq!(GoogleMaps::secret_definitions().len(), 1);
+
+    // Invalid configuration checks: empty key and insecure non-loopback HTTP URL.
+    assert_eq!(
+        create_provider("", Options::default()).err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+    assert_eq!(
+        create_provider(
+            "key",
+            Options {
+                base_url: "http://maps.example.com".to_owned(),
+                ..Options::default()
+            },
+        )
+        .err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+
+    let app = Router::new()
+        .route("/maps/api/geocode/json", get(edge_reply))
+        .route("/maps/api/place/autocomplete/json", get(edge_reply))
+        .route("/maps/api/timezone/json", get(edge_reply));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let config = MapConfig(Values::from([
+        (
+            "GOOGLE_MAPS_API_KEY".to_owned(),
+            SecretValue::new("cfg-key"),
+        ),
+        (
+            "GOOGLE_MAPS_BASE_URL".to_owned(),
+            SecretValue::new(base_url.clone()),
+        ),
+    ]));
+    let provider = GoogleMaps::from_config(&config).unwrap();
+
+    // `bounds` takes precedence over `viewport`, and `locality` takes precedence over `sublocality_level_1`.
+    let results = provider.geocode("bounds-and-locality").await.unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].components.city.as_deref(), Some("Mountain View"));
+    assert_eq!(
+        results[0].components.neighborhood.as_deref(),
+        Some("North Bayshore")
+    );
+    assert_eq!(
+        results[0].components.county.as_deref(),
+        Some("Santa Clara County")
+    );
+    assert_eq!(
+        results[0].bounds.as_ref().unwrap().northeast,
+        LatLng {
+            lat: 37.4238,
+            lng: -122.0829
+        }
+    );
+
+    // API status mapping & HTTP 500 error propagation.
+    assert_eq!(
+        provider.geocode("quota").await,
+        Err(HttpError::Rejected(429))
+    );
+    assert_eq!(
+        provider.geocode("bad-req").await,
+        Err(HttpError::Rejected(400))
+    );
+    assert_eq!(
+        provider.geocode("unknown").await,
+        Err(HttpError::Unavailable)
+    );
+    assert_eq!(
+        provider.geocode("http-500").await,
+        Err(HttpError::Rejected(500))
+    );
+
+    // Autocomplete ZERO_RESULTS returns empty, limit=0 returns all, REQUEST_DENIED rejects.
+    assert!(
+        provider
+            .autocomplete("zero", None)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let all = provider
+        .autocomplete(
+            "all",
+            Some(&AutocompleteOptions {
+                limit: Some(0),
+                ..AutocompleteOptions::default()
+            }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(all.len(), 2);
+    assert_eq!(
+        provider.autocomplete("denied", None).await,
+        Err(HttpError::Rejected(403))
+    );
+
+    // Timezone rejects ZERO_RESULTS (404) and INVALID_REQUEST (400), accepts OK.
+    assert_eq!(
+        provider.timezone(LatLng { lat: 0.0, lng: 0.0 }).await,
+        Err(HttpError::Rejected(404))
+    );
+    assert_eq!(
+        provider.timezone(LatLng { lat: 1.0, lng: 1.0 }).await,
+        Err(HttpError::Rejected(400))
+    );
+    let ny_tz = provider
+        .timezone(LatLng {
+            lat: 40.7128,
+            lng: -74.006,
+        })
+        .await
+        .unwrap();
+    assert_eq!(ny_tz.time_zone_id, "America/New_York");
+    assert_eq!(ny_tz.raw_offset, -18000);
+
+    // Haversine distance parity: NYC <-> LA in km and mi, plus zero for identical point.
+    let nyc = LatLng {
+        lat: 40.7128,
+        lng: -74.006,
+    };
+    let la = LatLng {
+        lat: 34.0522,
+        lng: -118.2437,
+    };
+    let km = provider.distance(nyc, la, DistanceUnit::Km);
+    let mi = provider.distance(nyc, la, DistanceUnit::Mi);
+    assert!((3900.0..4000.0).contains(&km));
+    assert!((2400.0..2500.0).contains(&mi));
+    assert_eq!(provider.distance(nyc, nyc, DistanceUnit::Km), 0.0);
+
+    // Request timeout handling.
+    let fast_timeout = create_provider(
+        "cfg-key",
+        Options {
+            base_url,
+            timeout: Duration::from_millis(30),
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    assert!(fast_timeout.geocode("slow").await.is_err());
+
+    // Missing required key in config fails with InvalidConfiguration.
+    assert_eq!(
+        GoogleMaps::from_config(&MapConfig(Values::default())).err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+
+    server.abort();
 }
 
 #[tokio::test]

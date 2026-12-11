@@ -375,3 +375,230 @@ async fn request(
         body,
     }
 }
+
+#[tokio::test]
+async fn sqlite_review_sorting_rounding_empty_patch_and_programmatic_service() {
+    use molecule_api_review::{Rating, ReviewInput, ReviewPatch, ReviewQuery, Sort};
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let secret = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let reviews = Reviews::open(database).await.unwrap();
+    let app = auth
+        .router()
+        .merge(ReviewRoutes::new(reviews.clone(), auth, Arc::new(Registry::default())).router());
+
+    let u1 = signup(&app, "sort-u1").await;
+    let u2 = signup(&app, "sort-u2").await;
+    let u3 = signup(&app, "sort-u3").await;
+    let root = "/course/course-42/reviews";
+    let stats_url = format!("{root}/rating");
+
+    // Create three reviews with ratings 5, 4, 4 -> average = 13/3 = 4.333... -> 4.3.
+    let r1 = request(&app, "POST", root, Some(&u1), payload(5)).await;
+    let r2 = request(&app, "POST", root, Some(&u2), payload(4)).await;
+    let r3 = request(&app, "POST", root, Some(&u3), payload(4)).await;
+    assert_eq!(r1.status, StatusCode::CREATED);
+    assert_eq!(r2.status, StatusCode::CREATED);
+    assert_eq!(r3.status, StatusCode::CREATED);
+
+    let r1_id = r1.body["id"].as_str().unwrap();
+    let r2_id = r2.body["id"].as_str().unwrap();
+    let r3_id = r3.body["id"].as_str().unwrap();
+
+    assert_eq!(
+        request(&app, "GET", &stats_url, None, Value::Null)
+            .await
+            .body,
+        json!({"average": 4.3, "count": 3, "distribution": {"1": 0, "2": 0, "3": 0, "4": 2, "5": 1}})
+    );
+
+    // Edit r2 from 4 -> 5 => 5, 5, 4 -> 14/3 = 4.666... -> 4.7.
+    let edited = request(
+        &app,
+        "PUT",
+        &format!("/reviews/{r2_id}"),
+        Some(&u2),
+        json!({"rating": 5}),
+    )
+    .await;
+    assert_eq!(edited.status, StatusCode::OK);
+    assert_eq!(
+        request(&app, "GET", &stats_url, None, Value::Null)
+            .await
+            .body["average"],
+        4.7
+    );
+
+    // Empty PATCH `{}` preserves existing fields cleanly.
+    let noop = request(
+        &app,
+        "PUT",
+        &format!("/reviews/{r1_id}"),
+        Some(&u1),
+        json!({}),
+    )
+    .await;
+    assert_eq!(noop.status, StatusCode::OK);
+    assert_eq!(noop.body["rating"], 5);
+    assert_eq!(noop.body["title"], "rust rating");
+
+    // Helpful votes: r3 gets 2 votes, r2 gets 1 vote, r1 gets 0 votes.
+    for voter in [&u1, &u2] {
+        assert_eq!(
+            request(
+                &app,
+                "POST",
+                &format!("/reviews/{r3_id}/helpful"),
+                Some(voter),
+                Value::Null
+            )
+            .await
+            .status,
+            StatusCode::NO_CONTENT
+        );
+    }
+    assert_eq!(
+        request(
+            &app,
+            "POST",
+            &format!("/reviews/{r2_id}/helpful"),
+            Some(&u1),
+            Value::Null
+        )
+        .await
+        .status,
+        StatusCode::NO_CONTENT
+    );
+
+    // Sort by helpful descending and ascending.
+    let by_helpful_desc = request(
+        &app,
+        "GET",
+        &format!("{root}?sortBy=helpful&sortDirection=desc"),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(by_helpful_desc.body["data"][0]["id"], r3_id);
+    assert_eq!(by_helpful_desc.body["data"][1]["id"], r2_id);
+    assert_eq!(by_helpful_desc.body["data"][2]["id"], r1_id);
+
+    let by_helpful_asc = request(
+        &app,
+        "GET",
+        &format!("{root}?sortBy=helpful&sortDirection=asc"),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(by_helpful_asc.body["data"][0]["id"], r1_id);
+    assert_eq!(by_helpful_asc.body["data"][2]["id"], r3_id);
+
+    // Non-UUID reviewId routes: GET/PUT/DELETE return 404, POST helpful returns 204.
+    request(&app, "GET", "/reviews/not-a-uuid", None, Value::Null)
+        .await
+        .error(StatusCode::NOT_FOUND, "resource.error.notFound");
+    request(
+        &app,
+        "PUT",
+        "/reviews/not-a-uuid",
+        Some(&u1),
+        json!({"rating": 3}),
+    )
+    .await
+    .error(StatusCode::NOT_FOUND, "resource.error.notFound");
+    request(
+        &app,
+        "DELETE",
+        "/reviews/not-a-uuid",
+        Some(&u1),
+        Value::Null,
+    )
+    .await
+    .error(StatusCode::NOT_FOUND, "resource.error.notFound");
+    assert_eq!(
+        request(
+            &app,
+            "POST",
+            "/reviews/not-a-uuid/helpful",
+            Some(&u1),
+            Value::Null
+        )
+        .await
+        .status,
+        StatusCode::NO_CONTENT
+    );
+
+    // Overlong resourceId (> 255 UTF-16 code units) rejected with 400 review.error.missingResource.
+    let overlong = format!("/course/{}/reviews", "a".repeat(256));
+    request(&app, "GET", &overlong, None, Value::Null)
+        .await
+        .error(StatusCode::BAD_REQUEST, "review.error.missingResource");
+
+    // Delete r3 (4-star) -> leaves two 5-star reviews (average 5.0, count 2).
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &format!("/reviews/{r3_id}"),
+            Some(&u3),
+            Value::Null
+        )
+        .await
+        .status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        request(&app, "GET", &stats_url, None, Value::Null)
+            .await
+            .body,
+        json!({"average": 5.0, "count": 2, "distribution": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 2}})
+    );
+
+    // Programmatic service constructors validate bounds and execute CRUD cleanly.
+    assert!(ReviewInput::new(Rating::new(5).unwrap(), "", "body").is_err());
+    assert!(ReviewPatch::new(None, Some(String::new()), None).is_err());
+    let uid = Uuid::new_v4();
+    let created = reviews
+        .create(
+            "book",
+            "book-1",
+            uid,
+            ReviewInput::new(Rating::new(4).unwrap(), "Great", "Loved it").unwrap(),
+        )
+        .await
+        .unwrap();
+    let updated = reviews
+        .update(
+            created.id,
+            uid,
+            ReviewPatch::new(Some(Rating::new(5).unwrap()), None, Some("Updated".into())).unwrap(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(updated.rating.value(), 5);
+    assert_eq!(updated.body, "Updated");
+    let listed = reviews
+        .list(
+            "book",
+            "book-1",
+            ReviewQuery {
+                sort: Sort::Helpful,
+                ascending: false,
+                ..ReviewQuery::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(listed.total, 1);
+    assert!(reviews.delete(created.id, uid).await.unwrap());
+    assert!(!reviews.delete(created.id, uid).await.unwrap());
+}

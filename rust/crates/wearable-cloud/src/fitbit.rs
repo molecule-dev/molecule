@@ -5,6 +5,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Days;
 use molecule_api::{
     http::HttpError,
+    secrets::{Definition, Definitions},
     wearable::{
         CredentialsStore, DailyActivity, DateRange, HeartRateSummary, HeartRateZone, SleepSession,
         SleepStage, SleepStageSegment, SleepStageSummary, UserConnection, WearableDate,
@@ -19,6 +20,39 @@ use crate::oauth::{AuthorizationStart, CloudAuth, OAuthConfig, random_base64};
 use crate::time::{format_instant, parse_instant};
 
 pub const PROVIDER_NAME: &str = "fitbit";
+
+pub fn secret_definitions() -> Vec<Definition> {
+    let mut id = Definition::required(
+        "OAUTH_FITBIT_CLIENT_ID",
+        "Fitbit OAuth client ID — Register an application at dev.fitbit.com and copy the OAuth 2.0 Client ID.",
+    );
+    id.help_url = Some("https://dev.fitbit.com/apps".to_owned());
+
+    let mut secret = Definition::required(
+        "OAUTH_FITBIT_CLIENT_SECRET",
+        "Fitbit client secret — Shown on your registered Fitbit application page.",
+    );
+    secret.help_url = Some("https://dev.fitbit.com/apps".to_owned());
+    secret.required = false;
+
+    vec![id, secret]
+}
+
+pub fn register_secrets(definitions: &Definitions) {
+    definitions.register_many(secret_definitions());
+}
+
+pub fn map_sleep_stage(level: &str) -> SleepStage {
+    match level {
+        "wake" | "awake" => SleepStage::Awake,
+        "light" => SleepStage::Light,
+        "deep" => SleepStage::Deep,
+        "rem" => SleepStage::Rem,
+        "restless" => SleepStage::Restless,
+        "asleep" => SleepStage::Asleep,
+        _ => SleepStage::Unknown,
+    }
+}
 
 /// A short-lived, single-use PKCE store owned by the application.
 #[async_trait]
@@ -394,15 +428,7 @@ impl Segment {
         let end = start
             .checked_add_signed(duration)
             .ok_or(HttpError::InvalidResponse)?;
-        let stage = match self.level.as_str() {
-            "wake" | "awake" => SleepStage::Awake,
-            "light" => SleepStage::Light,
-            "deep" => SleepStage::Deep,
-            "rem" => SleepStage::Rem,
-            "restless" => SleepStage::Restless,
-            "asleep" => SleepStage::Asleep,
-            _ => SleepStage::Unknown,
-        };
+        let stage = map_sleep_stage(self.level.as_str());
         Ok(SleepStageSegment {
             stage,
             start: format_instant(start),

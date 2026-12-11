@@ -310,3 +310,158 @@ fn spec() -> EndpointSpec {
         "scaling":{"minInstances":0,"maxInstances":2,"idleTimeoutSeconds":5,"concurrency":1},
     })).unwrap()
 }
+
+#[tokio::test]
+async fn runpod_helpers_secrets_health_timeout_and_graphql_errors_match_contract() {
+    use std::num::NonZeroU16;
+
+    use molecule_api::secrets::Definitions;
+    use molecule_api_model_hosting_runpod::{
+        RUNPOD_GPU_POOLS, RUNPOD_GRAPHQL, RUNPOD_REST, to_graphql_literal, to_template,
+    };
+
+    assert_eq!(RUNPOD_REST, "https://rest.runpod.io/v1");
+    assert_eq!(RUNPOD_GRAPHQL, "https://api.runpod.io/graphql");
+    assert_eq!(RUNPOD_GPU_POOLS.len(), 7);
+
+    // Secret registration
+    let definitions = Definitions::default();
+    Runpod::register_secrets(&definitions);
+    let key_def = definitions
+        .get("RUNPOD_API_KEY")
+        .expect("RUNPOD_API_KEY registered");
+    assert!(key_def.required);
+    assert_eq!(
+        key_def.help_url.as_deref(),
+        Some("https://www.console.runpod.io/user/settings")
+    );
+
+    // GPU pool selection
+    assert_eq!(
+        gpu_ids(&Accelerator::Gpu {
+            min_vram_gb: NonZeroU16::new(16).unwrap(),
+            model: None
+        })
+        .unwrap(),
+        "AMPERE_16"
+    );
+    assert_eq!(
+        gpu_ids(&Accelerator::Gpu {
+            min_vram_gb: NonZeroU16::new(20).unwrap(),
+            model: None
+        })
+        .unwrap(),
+        "AMPERE_24,ADA_24"
+    );
+    assert_eq!(
+        gpu_ids(&Accelerator::Gpu {
+            min_vram_gb: NonZeroU16::new(16).unwrap(),
+            model: Some("ADA_24".into())
+        })
+        .unwrap(),
+        "ADA_24"
+    );
+    assert_eq!(
+        gpu_ids(&Accelerator::Gpu {
+            min_vram_gb: NonZeroU16::new(160).unwrap(),
+            model: None
+        }),
+        Err(Error::UnsupportedAccelerator)
+    );
+
+    // GraphQL literal serialization + field name validation
+    let literal =
+        to_graphql_literal(&json!({ "flag": true, "name": "a \"b\"", "workersMin": 0 })).unwrap();
+    assert_eq!(literal, r#"{ flag: true, name: "a \"b\"", workersMin: 0 }"#);
+    assert_eq!(
+        to_graphql_literal(&json!({ "bad-key": 1 })),
+        Err(Error::InvalidName)
+    );
+
+    // Template builder
+    let s = spec();
+    let tpl = to_template(&s, 20);
+    assert_eq!(tpl["name"], "rust-model-template");
+    assert_eq!(tpl["isServerless"], true);
+    assert_eq!(tpl["containerDiskInGb"], 20);
+    assert_eq!(tpl["ports"], json!(["8080/http"]));
+    assert_eq!(tpl["env"]["PORT"], "8080");
+    assert_eq!(tpl["env"]["PORT_HEALTH"], "8080");
+    assert_eq!(tpl["env"]["HEALTH_CHECK_PATH"], "/health");
+
+    // Stub server returning GraphQL errors cleans up newly created template, and health timeout returns Failed
+    let deleted_templates = Arc::new(Mutex::new(Vec::<String>::new()));
+    let del_srv = Arc::clone(&deleted_templates);
+    let fail_gql = Arc::new(Mutex::new(true));
+    let fail_gql_srv = Arc::clone(&fail_gql);
+    let router = Router::new()
+        .route("/v1/templates", get(|| async { Json(json!([])) }).post(|| async {
+            Json(json!({ "id": "tpl-cleanup", "name": "rust-model-template" }))
+        }))
+        .route(
+            "/v1/templates/{id}",
+            axum::routing::delete(move |Path(id): Path<String>| {
+                let del_srv = Arc::clone(&del_srv);
+                async move {
+                    del_srv.lock().unwrap().push(id);
+                    StatusCode::NO_CONTENT
+                }
+            }),
+        )
+        .route("/v1/endpoints", get(|| async { Json(json!([])) }))
+        .route(
+            "/graphql",
+            post(move || {
+                let fail_gql_srv = Arc::clone(&fail_gql_srv);
+                async move {
+                    if *fail_gql_srv.lock().unwrap() {
+                        (StatusCode::BAD_REQUEST, Json(json!({ "errors": [{ "message": "denied" }] }))).into_response()
+                    } else {
+                        Json(json!({ "data": { "saveEndpoint": { "id": "ep-slow", "name": "rust-model" } } })).into_response()
+                    }
+                }
+            }),
+        )
+        .route("/gateway/{id}/health", get(|| async { StatusCode::SERVICE_UNAVAILABLE }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let srv = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let provider = Runpod::new(
+        "rust-fixture",
+        Config {
+            rest_url: format!("{origin}/v1"),
+            graphql_url: format!("{origin}/graphql"),
+            endpoint_template: format!("{origin}/gateway/{{id}}"),
+            health_interval: Duration::from_millis(5),
+            request_timeout: Duration::from_secs(2),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+
+    // 400 on GraphQL rolls back newly created template
+    assert_eq!(
+        provider.deploy(&s, DeployOptions::default()).await.err(),
+        Some(Error::Rejected(400))
+    );
+    assert_eq!(
+        *deleted_templates.lock().unwrap(),
+        vec!["tpl-cleanup".to_owned()]
+    );
+
+    // Health timeout yields Ok(Endpoint { status: Failed, error: Some(...) })
+    *fail_gql.lock().unwrap() = false;
+    let timed_out = provider
+        .deploy(
+            &s,
+            DeployOptions {
+                timeout: Some(Duration::from_millis(30)),
+                ..DeployOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(timed_out.status, EndpointStatus::Failed);
+    assert!(timed_out.error.is_some());
+    srv.abort();
+}

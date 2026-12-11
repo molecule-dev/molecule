@@ -3,12 +3,15 @@ use std::sync::Arc;
 use axum::{Json, Router, extract::State, http::HeaderMap, routing::post};
 use molecule_api::{
     bond::Registry,
-    database::{Cell, DATABASE, Database, ErrorKind, Parameter, ParameterType},
+    database::{
+        Cell, DATABASE, Database, ErrorKind, Parameter, ParameterType,
+        sql_compatibility::{SqlFeature, SqlSupport},
+    },
     notification_center::{
         BulkNotification, CreateNotification, NotificationCenter, NotificationQuery,
     },
 };
-use molecule_api_database_d1::{D1, RestBinding, RestOptions};
+use molecule_api_database_d1::{D1, DEFAULT_API_URL, RestBinding, RestOptions, sql_capabilities};
 use molecule_api_notification_center_database::DatabaseNotificationCenter;
 use molecule_api_sqlx::{FailureReporter, Sqlite};
 use serde_json::{Map, Value, json};
@@ -283,4 +286,163 @@ async fn handle(
     Json(
         json!({"success":true,"result":[{"success":true,"results":rows,"meta":{"changes":result.row_count}}]}),
     )
+}
+
+#[tokio::test]
+async fn d1_capabilities_and_rest_error_classification_and_parameter_coercion() {
+    assert_eq!(DEFAULT_API_URL, "https://api.cloudflare.com/client/v4");
+    let d1_caps = D1::sql_capabilities();
+    assert_eq!(d1_caps, sql_capabilities());
+    let sqlite_caps = Sqlite::sql_capabilities();
+    assert_eq!(d1_caps.len(), 3);
+    for feature in [
+        SqlFeature::FkReferentialAction,
+        SqlFeature::PartialIndex,
+        SqlFeature::UniquePartialIndex,
+    ] {
+        assert_eq!(d1_caps[&feature].support, SqlSupport::Native);
+        assert_eq!(d1_caps[&feature].support, sqlite_caps[&feature].support);
+        assert_ne!(d1_caps[&feature].note, sqlite_caps[&feature].note);
+        assert!(d1_caps[&feature].note.as_deref().unwrap_or("").len() > 20);
+    }
+
+    // Invalid REST configurations rejected locally.
+    assert!(RestBinding::new("", RestOptions::new("acct", "db")).is_err());
+    assert!(RestBinding::new("tok", RestOptions::new("", "db")).is_err());
+    assert!(RestBinding::new("tok", RestOptions::new("acct", "bad/id")).is_err());
+    assert!(
+        RestBinding::new(
+            "tok",
+            RestOptions {
+                base_url: "http://example.com/client/v4".into(),
+                ..RestOptions::new("acct", "db")
+            }
+        )
+        .is_err()
+    );
+
+    // Exercise REST error classification for FK, NOT NULL, CHECK, 401 non-JSON, 500, and statement error, plus parameter coercion.
+    let router = Router::new().route(
+        "/client/v4/accounts/acct/d1/database/db/query",
+        post(error_fixture),
+    );
+    let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/client/v4", socket.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(socket, router).await.unwrap() });
+    let provider = D1::new(Arc::new(
+        RestBinding::new(
+            "rust-d1-fixture-token",
+            RestOptions {
+                base_url: origin,
+                ..RestOptions::new("acct", "db")
+            },
+        )
+        .unwrap(),
+    ));
+
+    for (sql, expected) in [
+        ("ERR_FK", ErrorKind::ForeignKeyViolation),
+        ("ERR_NOT_NULL", ErrorKind::NotNullViolation),
+        ("ERR_CHECK", ErrorKind::CheckViolation),
+        ("ERR_401_HTML", ErrorKind::Connection),
+        ("ERR_500_JSON", ErrorKind::Connection),
+        ("ERR_STMT_FAIL", ErrorKind::UniqueViolation),
+    ] {
+        let err = provider.query(sql, &[]).await.unwrap_err();
+        assert_eq!(err.kind(), expected, "unexpected ErrorKind for {sql}");
+    }
+
+    // NaN/Infinity floats rejected before sending.
+    assert_eq!(
+        provider
+            .query("SELECT ?", &[Parameter::Float(f64::NAN)])
+            .await
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidParameters
+    );
+    assert_eq!(
+        provider
+            .query("SELECT ?", &[Parameter::Float(f64::INFINITY)])
+            .await
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidParameters
+    );
+
+    // Date, Timestamp, Uuid, Json, Float coercion and SELECT with meta.changes == 0.
+    let id = Uuid::new_v4();
+    let ts = chrono::DateTime::from_timestamp_millis(1_714_560_000_123).unwrap();
+    let date = chrono::NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
+    let payload = json!({"nested": true});
+    let res = provider
+        .query(
+            "ECHO_PARAMS $1, $2, $3, $4, $5",
+            &[
+                Parameter::Uuid(id),
+                Parameter::Date(date),
+                Parameter::Timestamp(ts),
+                Parameter::Json(&payload),
+                Parameter::Float(3.5),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.row_count, Some(2));
+    assert_eq!(res.rows[0]["uuid"], Cell::Text(id.to_string()));
+    assert_eq!(res.rows[0]["date"], Cell::Text("2026-12-11".into()));
+    assert_eq!(
+        res.rows[0]["ts"],
+        Cell::Text("2024-05-01T10:40:00.123Z".into())
+    );
+    assert_eq!(res.rows[0]["json"], Cell::Text(r#"{"nested":true}"#.into()));
+    assert_eq!(res.rows[0]["float"], Cell::Float(3.5));
+}
+
+async fn error_fixture(Json(input): Json<Value>) -> (axum::http::StatusCode, String) {
+    let sql = input["sql"].as_str().unwrap_or_default();
+    match sql {
+        "ERR_FK" => (
+            axum::http::StatusCode::BAD_REQUEST,
+            json!({"success": false, "errors": [{"code": 7500, "message": "FOREIGN KEY constraint failed"}]}).to_string(),
+        ),
+        "ERR_NOT_NULL" => (
+            axum::http::StatusCode::BAD_REQUEST,
+            json!({"success": false, "errors": [{"code": 7500, "message": "NOT NULL constraint failed: users.email"}]}).to_string(),
+        ),
+        "ERR_CHECK" => (
+            axum::http::StatusCode::BAD_REQUEST,
+            json!({"success": false, "errors": [{"code": 7500, "message": "CHECK constraint failed: age > 0"}]}).to_string(),
+        ),
+        "ERR_401_HTML" => (
+            axum::http::StatusCode::UNAUTHORIZED,
+            "<html>Unauthorized</html>".to_owned(),
+        ),
+        "ERR_500_JSON" => (
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"success": false, "errors": [{"code": 10000, "message": "internal"}]}).to_string(),
+        ),
+        "ERR_STMT_FAIL" => (
+            axum::http::StatusCode::OK,
+            json!({"success": true, "result": [{"success": false, "error": "UNIQUE constraint failed: t.id"}]}).to_string(),
+        ),
+        _ => {
+            let p = input["params"].as_array().unwrap();
+            (
+                axum::http::StatusCode::OK,
+                json!({
+                    "success": true,
+                    "result": [{
+                        "success": true,
+                        "results": [
+                            {"uuid": p[0], "date": p[1], "ts": p[2], "json": p[3], "float": p[4]},
+                            {"uuid": p[0], "date": p[1], "ts": p[2], "json": p[3], "float": p[4]}
+                        ],
+                        "meta": {"changes": 0}
+                    }]
+                })
+                .to_string(),
+            )
+        }
+    }
 }

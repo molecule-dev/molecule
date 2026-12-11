@@ -1,6 +1,16 @@
-//! Bounded text-only invocation of the Claude Code CLI.
+//! Bounded text-only invocation of the Claude Code CLI and ephemeral cloud sandbox runtime.
+
+pub mod provider;
+
+pub use provider::{
+    ClaudeCodeAgentRuntime, ClaudeCodeRuntimeConfig, DEFAULT_CLI_PACKAGE, DEFAULT_MODEL,
+    DEFAULT_SETUP_SLACK_MS, DEFAULT_TIMEOUT_MS, NetworkPolicyApplier, RUNTIME_ALLOWED_HOSTS,
+    create_provider, extract_patch, is_probe_safe_host, is_valid_github_repo_url,
+    is_valid_github_token,
+};
 
 use std::{
+    collections::BTreeMap,
     io::{Seek, Write},
     path::{Path, PathBuf},
     process::Stdio,
@@ -71,6 +81,16 @@ impl ClaudeCli {
         command
             .env("ANTHROPIC_API_KEY", credential.expose())
             .stdin(Stdio::from(stdin));
+        for key in ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"] {
+            if let Some(value) = options
+                .env
+                .get(key)
+                .map(|secret| secret.expose())
+                .filter(|value| !value.is_empty())
+            {
+                command.env(key, value);
+            }
+        }
         let started = Instant::now();
         let collected = tokio::select! {
             _=options.cancellation.cancelled()=>return Ok(terminated(ExitStatus::Cancelled,started.elapsed())),
@@ -90,15 +110,32 @@ impl ClaudeCli {
         } else {
             ExitStatus::Failed
         };
+        let usage = reply
+            .model_usage
+            .as_ref()
+            .and_then(|models| {
+                models
+                    .values()
+                    .find(|entry| entry.input_tokens.saturating_add(entry.output_tokens) > 0)
+                    .map(|entry| Usage {
+                        input_tokens: entry.input_tokens,
+                        output_tokens: entry.output_tokens,
+                        cache_read_tokens: entry.cache_read_input_tokens,
+                        cache_creation_tokens: entry.cache_creation_input_tokens,
+                    })
+            })
+            .or_else(|| {
+                reply.usage.map(|usage| Usage {
+                    input_tokens: usage.input_tokens,
+                    output_tokens: usage.output_tokens,
+                    cache_read_tokens: usage.cache_read_input_tokens,
+                    cache_creation_tokens: usage.cache_creation_input_tokens,
+                })
+            });
         Ok(Invocation {
             status,
             output: redact_run_output(&reply.result, &options.env),
-            usage: reply.usage.map(|usage| Usage {
-                input_tokens: usage.input_tokens,
-                output_tokens: usage.output_tokens,
-                cache_read_tokens: usage.cache_read_input_tokens,
-                cache_creation_tokens: usage.cache_creation_input_tokens,
-            }),
+            usage,
             compute_ms: elapsed_ms(started.elapsed()),
         })
     }
@@ -205,7 +242,20 @@ struct Reply {
     is_error: bool,
     #[serde(default)]
     result: String,
+    #[serde(default, rename = "modelUsage")]
+    model_usage: Option<BTreeMap<String, ModelTokenUsage>>,
     usage: Option<TokenUsage>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ModelTokenUsage {
+    #[serde(default)]
+    input_tokens: u64,
+    #[serde(default)]
+    output_tokens: u64,
+    cache_read_input_tokens: Option<u64>,
+    cache_creation_input_tokens: Option<u64>,
 }
 
 #[derive(Deserialize)]

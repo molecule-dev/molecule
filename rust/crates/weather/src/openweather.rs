@@ -21,6 +21,13 @@ use crate::{DEFAULT_FORECAST_DAYS, DEFAULT_HOURLY_HOURS, summarize_wmo};
 const API_KEY: &str = "OPENWEATHER_API_KEY";
 const BASE_URL: &str = "OPENWEATHER_BASE_URL";
 
+/// Default OpenWeather One Call API 3.0 base URL.
+pub const DEFAULT_BASE_URL: &str = "https://api.openweathermap.org/data/3.0";
+
+/// Default OpenWeather request timeout in milliseconds.
+pub const DEFAULT_TIMEOUT_MS: u64 = 10_000;
+
+#[derive(Clone, Debug)]
 pub struct OpenWeatherConfig {
     pub base_url: String,
     pub timeout: Duration,
@@ -29,10 +36,18 @@ pub struct OpenWeatherConfig {
 impl Default for OpenWeatherConfig {
     fn default() -> Self {
         Self {
-            base_url: "https://api.openweathermap.org/data/3.0".to_owned(),
-            timeout: Duration::from_secs(10),
+            base_url: DEFAULT_BASE_URL.to_owned(),
+            timeout: Duration::from_millis(DEFAULT_TIMEOUT_MS),
         }
     }
+}
+
+/// Alias matching the TypeScript `createProvider` factory convention.
+pub fn create_openweather_provider(
+    key: Option<&str>,
+    config: OpenWeatherConfig,
+) -> Result<OpenWeather, HttpError> {
+    OpenWeather::new(key, config)
 }
 
 pub struct OpenWeather {
@@ -77,13 +92,19 @@ impl OpenWeather {
         Self::build(key, config)
     }
 
-    pub fn register_secrets(definitions: &Definitions) {
+    pub fn secret_definitions() -> Vec<Definition> {
         let mut definition = Definition::required(
             API_KEY,
             "OpenWeather API key — Sign up at OpenWeatherMap (free tier available) and copy your API key.",
         );
         definition.help_url = Some("https://home.openweathermap.org/api_keys".to_owned());
-        definitions.register(definition);
+        vec![definition]
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        for definition in Self::secret_definitions() {
+            definitions.register(definition);
+        }
     }
 
     async fn one_call(&self, location: &Location, exclude: &str) -> Result<Forecast, HttpError> {

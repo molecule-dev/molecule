@@ -7,6 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::Utc;
 use http::Method;
+use molecule_api::config::ConfigProvider;
 use molecule_api::geolocation::{
     AutocompleteOptions, GeoResult, GeolocationProvider, LatLng, PlaceSuggestion, Timezone,
 };
@@ -20,6 +21,13 @@ use url::Url;
 use wire::{Geocoded, Predictions, Reply, TimezoneReply};
 
 const API_KEY: &str = "GOOGLE_MAPS_API_KEY";
+const BASE_URL: &str = "GOOGLE_MAPS_BASE_URL";
+
+/// Default Google Maps API base URL.
+pub const DEFAULT_BASE_URL: &str = "https://maps.googleapis.com";
+
+/// Default Google Maps request timeout in milliseconds.
+pub const DEFAULT_TIMEOUT_MS: u64 = 10_000;
 
 #[derive(Clone, Debug)]
 pub struct Options {
@@ -32,12 +40,17 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            base_url: "https://maps.googleapis.com".to_owned(),
+            base_url: DEFAULT_BASE_URL.to_owned(),
             language: None,
             region: None,
-            timeout: Duration::from_secs(10),
+            timeout: Duration::from_millis(DEFAULT_TIMEOUT_MS),
         }
     }
+}
+
+/// Alias matching the TypeScript `createProvider` factory convention.
+pub fn create_provider(key: &str, options: Options) -> Result<GoogleMaps, HttpError> {
+    GoogleMaps::new(key, options)
 }
 
 pub struct GoogleMaps {
@@ -47,8 +60,8 @@ pub struct GoogleMaps {
 }
 
 impl GoogleMaps {
-    /// Register the Maps credential and setup information for value-free configuration reports.
-    pub fn register_secrets(definitions: &Definitions) {
+    /// Return the Maps credential definitions matching `@molecule/api-geolocation-google`.
+    pub fn secret_definitions() -> Vec<Definition> {
         let mut definition = Definition::required(
             API_KEY,
             "Google Maps API key — Enable the Geocoding API, Places API, and Time Zone API in Google Cloud Console and create an API key restricted to those three APIs.",
@@ -56,7 +69,14 @@ impl GoogleMaps {
         definition.help_url =
             Some("https://console.cloud.google.com/google/maps-apis/credentials".into());
         definition.example = Some("AIza...".into());
-        definitions.register(definition);
+        vec![definition]
+    }
+
+    /// Register the Maps credential and setup information for value-free configuration reports.
+    pub fn register_secrets(definitions: &Definitions) {
+        for definition in Self::secret_definitions() {
+            definitions.register(definition);
+        }
     }
 
     pub fn new(key: &str, options: Options) -> Result<Self, HttpError> {
@@ -74,10 +94,25 @@ impl GoogleMaps {
         })
     }
 
+    pub fn from_config(settings: &dyn ConfigProvider) -> Result<Self, HttpError> {
+        let key = settings
+            .get(API_KEY)
+            .filter(|value| !value.expose().is_empty())
+            .ok_or(HttpError::InvalidConfiguration)?;
+        let mut options = Options::default();
+        if let Some(url) = settings
+            .get(BASE_URL)
+            .filter(|value| !value.expose().is_empty())
+        {
+            options.base_url = url.expose().to_owned();
+        }
+        Self::new(key.expose(), options)
+    }
+
     pub fn from_environment() -> Result<Self, HttpError> {
         let key = environment(API_KEY).ok_or(HttpError::InvalidConfiguration)?;
         let mut options = Options::default();
-        if let Ok(url) = std::env::var("GOOGLE_MAPS_BASE_URL") {
+        if let Some(url) = std::env::var(BASE_URL).ok().filter(|url| !url.is_empty()) {
             options.base_url = url;
         }
         Self::new(key.expose(), options)

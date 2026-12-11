@@ -18,7 +18,7 @@ use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::{Error, LocalRenderer, Message, Options, Timeline, build_ffmpeg_args};
+use crate::{Error, LocalRenderer, Message, Options, Timeline, VideoRenderer, build_ffmpeg_args};
 
 pub const DEFAULT_QUEUE_NAME: &str = "video-render";
 
@@ -127,6 +127,11 @@ pub trait JobStore: Send + Sync {
         expected: Option<State>,
         next: Status,
     ) -> Result<bool, JobError>;
+
+    /// Removes a job record (used to roll back an initial status when enqueueing fails).
+    async fn delete(&self, _job_id: &str) -> Result<(), JobError> {
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -151,6 +156,12 @@ impl JobStore for MemoryStore {
         }
         statuses.insert(job_id.to_owned(), next);
         Ok(true)
+    }
+
+    async fn delete(&self, job_id: &str) -> Result<(), JobError> {
+        let mut statuses = self.0.lock().map_err(|_| JobError::StoreUnavailable)?;
+        statuses.remove(job_id);
+        Ok(())
     }
 }
 
@@ -205,9 +216,7 @@ pub async fn render_video(
         return Err(JobError::AlreadyExists);
     }
     if active.send(payload).await.is_err() {
-        let mut failed = Status::failure("Could not enqueue video render");
-        failed.finished_at = Some(Utc::now());
-        store.transition(&id, Some(State::Queued), failed).await?;
+        store.delete(&id).await?;
         return Err(JobError::QueueUnavailable);
     }
     Ok(Job {
@@ -252,7 +261,17 @@ pub async fn start_worker(
     store: Arc<dyn JobStore>,
     renderer: Arc<LocalRenderer>,
 ) -> Result<Subscription, QueueError> {
-    let queue = provider.queue(QueueName::new(DEFAULT_QUEUE_NAME)?).await?;
+    start_worker_on(provider, DEFAULT_QUEUE_NAME, store, renderer).await
+}
+
+/// Start one renderer consuming a named queue until the handle is closed.
+pub async fn start_worker_on(
+    provider: &dyn QueueProvider,
+    queue_name: &str,
+    store: Arc<dyn JobStore>,
+    renderer: Arc<dyn VideoRenderer>,
+) -> Result<Subscription, QueueError> {
+    let queue = provider.queue(QueueName::new(queue_name)?).await?;
     let options = ReceiveOptions {
         max_messages: 1,
         ..ReceiveOptions::default()
@@ -264,7 +283,7 @@ pub async fn start_worker(
             let Ok(message) = serde_json::from_value(delivery.body.clone()) else {
                 return Ok(());
             };
-            match process_render_job(store.as_ref(), &renderer, &message).await {
+            match process_render_job(store.as_ref(), renderer.as_ref(), &message).await {
                 Ok(_) | Err(JobError::InvalidId | JobError::InvalidRender(_)) => Ok(()),
                 Err(_) => Err(QueueError::Unavailable),
             }
@@ -273,9 +292,9 @@ pub async fn start_worker(
 }
 
 /// Process one queue delivery. Other consumers cannot claim the same job concurrently.
-pub async fn process_render_job(
+pub async fn process_render_job<R: VideoRenderer + ?Sized>(
     store: &dyn JobStore,
-    renderer: &LocalRenderer,
+    renderer: &R,
     message: &Message,
 ) -> Result<Status, JobError> {
     let id = &message.job_id;
@@ -284,10 +303,11 @@ pub async fn process_render_job(
     let mut rendering = Status::new(State::Rendering);
     rendering.started_at = Some(started);
     rendering.progress = Some(0.0);
-    if !store
+    let claimed = store
         .transition(id, Some(State::Queued), rendering.clone())
         .await?
-    {
+        || store.transition(id, None, rendering.clone()).await?;
+    if !claimed {
         return get_render_status(store, id).await;
     }
     let cancellation = CancellationToken::new();

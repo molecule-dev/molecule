@@ -51,13 +51,21 @@ impl RoomTypeResource {
     }
 
     pub fn router(&self) -> Router {
+        self.router_at("/room-types")
+    }
+
+    /// Mount the room-type catalog under an application-selected route prefix.
+    pub fn router_at(&self, base: &str) -> Router {
+        let prefix = base.trim_end_matches('/');
+        let root = if prefix.is_empty() { "/" } else { prefix };
+        let item = format!("{prefix}/{{id}}");
         let admin = Router::new()
-            .route("/room-types", post(create))
-            .route("/room-types/{id}", patch(update).delete(delete))
+            .route(root, post(create))
+            .route(&item, patch(update).delete(delete))
             .route_layer(middleware::from_fn_with_state(self.clone(), require_admin));
         Router::new()
-            .route("/room-types", get(list))
-            .route("/room-types/{id}", get(read))
+            .route(root, get(list))
+            .route(&item, get(read))
             .merge(admin)
             .with_state(self.clone())
     }

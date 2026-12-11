@@ -7,6 +7,7 @@ use molecule_api::{
         Voice,
     },
     http::HttpError,
+    secrets::{Definition, Definitions},
 };
 use serde_json::json;
 use std::time::Duration;
@@ -97,7 +98,9 @@ impl Audio8 {
     pub fn from_env() -> Result<Self> {
         let config = Audio8Config {
             endpoint: std::env::var("AUDIO8_REALTIME_URL")
-                .unwrap_or_else(|_| DEFAULT_AUDIO8_REALTIME_URL.into()),
+                .ok()
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| DEFAULT_AUDIO8_REALTIME_URL.into()),
             target_delay_ms: std::env::var("AUDIO8_TARGET_DELAY_MS")
                 .ok()
                 .filter(|value| !value.is_empty())
@@ -107,6 +110,26 @@ impl Audio8 {
             ..Audio8Config::default()
         };
         Self::new(config)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut url = Definition::required(
+            "AUDIO8_REALTIME_URL",
+            "Audio8-ASR-Infinite realtime URL — The WebSocket URL of your own Audio8 Docker Compose deployment. Defaults to ws://127.0.0.1:18191/v1/realtime.",
+        );
+        url.required = false;
+        url.help_url = Some("https://github.com/Edge0-AI/Audio8-ASR-Infinite".into());
+        url.example = Some(DEFAULT_AUDIO8_REALTIME_URL.into());
+        definitions.register(url);
+
+        let mut delay = Definition::required(
+            "AUDIO8_TARGET_DELAY_MS",
+            "Audio8-ASR-Infinite transcription delay — Milliseconds of look-ahead, 240–560 and a whole multiple of the server audio clock (80/120/160 ms). Defaults to 480.",
+        );
+        delay.required = false;
+        delay.help_url = Some("https://github.com/Edge0-AI/Audio8-ASR-Infinite".into());
+        delay.example = Some(DEFAULT_TARGET_DELAY_MS.to_string());
+        definitions.register(delay);
     }
 
     pub const fn streaming_append_only(&self) -> bool {
@@ -165,7 +188,7 @@ impl SpeechProvider for Audio8 {
         audio: AudioStream,
         params: TranscribeStreamParams,
     ) -> Result<CoreTranscriptionStream> {
-        let options = StreamOptions::from_core(params)?;
+        let options = StreamOptions::from_core(params);
         let cancellation = options.cancellation.clone();
         let events = Audio8::transcribe_stream(self, audio, options).await?;
         Ok(core_stream(events, cancellation))

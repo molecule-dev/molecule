@@ -7,7 +7,7 @@ mod lifecycle;
 mod memcached;
 mod memory;
 
-pub use memcached::{Memcached, MemcachedOptions};
+pub use memcached::{Memcached, MemcachedOptions, register_memcached_definitions};
 pub use memory::Memory;
 
 mod redis;

@@ -4,6 +4,22 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+/// Allowed value types for a feature flag, matching `@molecule/api-resource-feature-flag`'s `FLAG_TYPES`.
+pub const FLAG_TYPES: [FlagType; 4] = [
+    FlagType::Boolean,
+    FlagType::Multivariate,
+    FlagType::String,
+    FlagType::Number,
+];
+
+/// Allowed lifecycle states for a feature flag, matching `@molecule/api-resource-feature-flag`'s `FLAG_STATES`.
+pub const FLAG_STATES: [FlagState; 4] = [
+    FlagState::On,
+    FlagState::Off,
+    FlagState::Killed,
+    FlagState::Scheduled,
+];
+
 /// A kind of value served by a flag.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -16,7 +32,7 @@ pub enum FlagType {
 }
 
 impl FlagType {
-    pub(crate) fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Boolean => "boolean",
             Self::Multivariate => "multivariate",
@@ -38,7 +54,7 @@ pub enum FlagState {
 }
 
 impl FlagState {
-    pub(crate) fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::On => "on",
             Self::Off => "off",

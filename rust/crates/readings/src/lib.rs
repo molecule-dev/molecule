@@ -36,7 +36,15 @@ fn optional_metadata<'de, D: serde::Deserializer<'de>>(
     Map::deserialize(decoder).map(Some)
 }
 
-#[derive(Clone, Debug, Serialize)]
+/// Supported time-bucket granularities, matching `@molecule/api-resource-readings`'s `GRANULARITIES`.
+pub const GRANULARITIES: [Granularity; 4] = [
+    Granularity::Raw,
+    Granularity::FiveMinutes,
+    Granularity::Hour,
+    Granularity::Day,
+];
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReadingRow {
     pub id: Uuid,
     pub owner_id: Uuid,
@@ -45,7 +53,7 @@ pub struct ReadingRow {
     pub metadata: Option<Map<String, Value>>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ReadingPoint {
     pub recorded_at: String,
     pub value: f64,
@@ -54,7 +62,7 @@ pub struct ReadingPoint {
     pub unit: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct AggregatedPoint {
     pub bucket_at: String,
     pub metric: String,
@@ -67,7 +75,7 @@ pub struct AggregatedPoint {
 }
 
 /// Time windows supported by the readings aggregation contract.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Granularity {
     #[default]
     #[serde(rename = "raw")]
@@ -81,6 +89,15 @@ pub enum Granularity {
 }
 
 impl Granularity {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Raw => "raw",
+            Self::FiveMinutes => "5min",
+            Self::Hour => "hour",
+            Self::Day => "day",
+        }
+    }
+
     fn seconds(self) -> Option<i64> {
         match self {
             Self::Raw => None,

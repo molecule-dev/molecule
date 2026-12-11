@@ -32,14 +32,16 @@ impl Queue for SqsQueue {
     fn send(&self, message: Message) -> QueueFuture<'_, String> {
         Box::pin(async move {
             check_open(&self.closed)?;
-            let message = Outbound::new(message, self.name.as_str().ends_with(".fifo"))?;
+            let message = Outbound::new(message, self.url.ends_with(".fifo"))?;
             let response = self
                 .client
                 .send_message()
                 .queue_url(self.url.as_ref())
                 .message_body(message.body)
                 .set_delay_seconds(message.delay)
-                .set_message_attributes(Some(message.attributes))
+                .set_message_attributes(
+                    (!message.attributes.is_empty()).then_some(message.attributes),
+                )
                 .set_message_group_id(message.group)
                 .set_message_deduplication_id(message.deduplication)
                 .send()
@@ -52,7 +54,7 @@ impl Queue for SqsQueue {
     fn send_batch(&self, messages: Vec<Message>) -> QueueFuture<'_, Vec<String>> {
         Box::pin(async move {
             check_open(&self.closed)?;
-            let fifo = self.name.as_str().ends_with(".fifo");
+            let fifo = self.url.ends_with(".fifo");
             let entries = messages
                 .into_iter()
                 .enumerate()
@@ -62,7 +64,9 @@ impl Queue for SqsQueue {
                         .id(index.to_string())
                         .message_body(message.body)
                         .set_delay_seconds(message.delay)
-                        .set_message_attributes(Some(message.attributes))
+                        .set_message_attributes(
+                            (!message.attributes.is_empty()).then_some(message.attributes),
+                        )
                         .set_message_group_id(message.group)
                         .set_message_deduplication_id(message.deduplication)
                         .build()
@@ -195,8 +199,11 @@ impl SqsQueue {
                 .attributes()
                 .and_then(|attributes| attributes.get(&name))
         };
-        let receive_count = attribute(MessageSystemAttributeName::ApproximateReceiveCount)
-            .and_then(|value| value.parse().ok());
+        let receive_count = Some(
+            attribute(MessageSystemAttributeName::ApproximateReceiveCount)
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(1),
+        );
         let sent_at = attribute(MessageSystemAttributeName::SentTimestamp)
             .and_then(|value| value.parse().ok())
             .and_then(|millis| UNIX_EPOCH.checked_add(Duration::from_millis(millis)));
@@ -312,6 +319,15 @@ impl Receipt for SqsReceipt {
                         .map_err(|_| QueueError::InvalidReceipt)?;
                 }
             }
+            Ok(())
+        })
+    }
+
+    fn handler_failed(self: Box<Self>, _receive_count: Option<u32>) -> QueueFuture<'static, ()> {
+        Box::pin(async move {
+            check_open(&self.closed)?;
+            // Leave the message leased until the queue's visibility timeout expires so
+            // SQS redrive policy bounds retries naturally without tight retry loops.
             Ok(())
         })
     }

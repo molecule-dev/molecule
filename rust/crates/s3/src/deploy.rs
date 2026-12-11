@@ -155,6 +155,7 @@ impl StaticSite {
                     cache_control: Some(IMMUTABLE),
                     attachment: false,
                     storage_class: None,
+                    checksum: None,
                     retention: None,
                 },
             )
@@ -188,6 +189,7 @@ impl StaticSite {
                     cache_control: Some(IMMUTABLE),
                     attachment: false,
                     storage_class: None,
+                    checksum: None,
                     retention: None,
                 },
             )
@@ -291,6 +293,7 @@ impl DeployTarget for StaticSite {
                     cache_control: None,
                     attachment: true,
                     storage_class: None,
+                    checksum: None,
                     retention: None,
                 },
             )

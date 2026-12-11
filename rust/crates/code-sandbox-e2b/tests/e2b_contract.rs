@@ -6,15 +6,20 @@ use axum::{
     extract::{OriginalUri, Query as QueryParams, State},
     http::{HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, patch, post},
 };
 use molecule_api::{
     bond::Registry,
-    code_sandbox::{Query, SANDBOX_INVENTORY, SandboxError, SandboxInventory, Status},
+    code_sandbox::{
+        EgressFilterState, Query, SANDBOX_INVENTORY, SandboxError, SandboxInventory, Status,
+    },
     http::HttpError,
     secrets::SecretValue,
 };
-use molecule_api_code_sandbox_e2b::{CreateSandbox, E2b, E2bConfig};
+use molecule_api_code_sandbox_e2b::{
+    CreateSandbox, E2b, E2bConfig, EgressProbeCodes, HOSTING_CAPABILITIES, NON_PUBLIC_IPV4_CIDRS,
+    classify_egress_probe,
+};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
 use uuid::Uuid;
@@ -86,6 +91,30 @@ async fn vendor(
         }
         ("/api/sandboxes/rust-missing", _) => StatusCode::NOT_FOUND.into_response(),
         ("/api/sandboxes/rust-created", &Method::DELETE) => StatusCode::NO_CONTENT.into_response(),
+        ("/api/sandboxes/rust-created/pause", &Method::POST) => {
+            StatusCode::NO_CONTENT.into_response()
+        }
+        ("/api/sandboxes/rust-already-paused/pause", &Method::POST) => {
+            StatusCode::CONFLICT.into_response()
+        }
+        ("/api/sandboxes/rust-missing/pause", &Method::POST) => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        ("/api/sandboxes/rust-created/connect", &Method::POST) => Json(json!({
+            "sandboxID": "rust-created",
+            "domain": "e2b.app",
+            "envdVersion": "1.0.0"
+        }))
+        .into_response(),
+        ("/api/sandboxes/rust-missing/connect", &Method::POST) => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        ("/api/sandboxes/rust-created/timeout", &Method::POST) => {
+            StatusCode::NO_CONTENT.into_response()
+        }
+        ("/api/sandboxes/rust-created/network", &Method::PATCH) => {
+            StatusCode::NO_CONTENT.into_response()
+        }
         _ => (StatusCode::FORBIDDEN, "rust-credential-echo").into_response(),
     };
     observed
@@ -109,6 +138,10 @@ async fn fixture() -> (
     let router = Router::new()
         .route("/api/v2/sandboxes", get(vendor).post(vendor))
         .route("/api/sandboxes/{id}", get(vendor).delete(vendor))
+        .route("/api/sandboxes/{id}/pause", post(vendor))
+        .route("/api/sandboxes/{id}/connect", post(vendor))
+        .route("/api/sandboxes/{id}/timeout", post(vendor))
+        .route("/api/sandboxes/{id}/network", patch(vendor))
         .with_state(observed);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base_url = format!("http://{}/api", listener.local_addr().unwrap());
@@ -273,4 +306,119 @@ async fn e2b_live_creates_describes_lists_and_removes_an_isolated_sandbox() {
     assert_eq!(description.status, Status::Running);
     assert!(listed.unwrap().iter().any(|row| row.id == created.id));
     assert!(absent.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn e2b_control_plane_pause_connect_timeout_network_and_egress_verdicts_match_contract() {
+    let (provider, mut calls, server) = fixture().await;
+
+    assert!(!HOSTING_CAPABILITIES.can_host_production());
+    const {
+        assert!(!HOSTING_CAPABILITIES.long_lived);
+        assert!(!HOSTING_CAPABILITIES.routable);
+    }
+    assert_eq!(
+        provider.preview_url("sbx-1", None, None),
+        "https://5173-sbx-1.e2b.app"
+    );
+    assert_eq!(
+        provider.preview_url("sbx-1", Some(3000), Some("custom.dev")),
+        "https://3000-sbx-1.custom.dev"
+    );
+
+    // Pause: 204 -> true, 409 already paused -> false, 404 -> NotFound
+    assert!(provider.pause("rust-created").await.unwrap());
+    assert_eq!(
+        calls.try_recv().unwrap().target,
+        "/api/sandboxes/rust-created/pause"
+    );
+    assert!(!provider.pause("rust-already-paused").await.unwrap());
+    calls.try_recv().unwrap();
+    assert_eq!(
+        provider.pause("rust-missing").await.unwrap_err(),
+        SandboxError::NotFound
+    );
+    calls.try_recv().unwrap();
+
+    // Connect with and without deadline reset
+    let resumed = provider.connect("rust-created", Some(1800)).await.unwrap();
+    assert_eq!(resumed.id, "rust-created");
+    let call = calls.try_recv().unwrap();
+    assert_eq!(call.target, "/api/sandboxes/rust-created/connect");
+    assert_eq!(call.body, json!({ "timeout": 1800 }));
+
+    provider.connect("rust-created", None).await.unwrap();
+    let sweep = calls.try_recv().unwrap();
+    assert_eq!(sweep.body, Value::Null);
+    assert_eq!(
+        provider.connect("rust-missing", None).await.unwrap_err(),
+        SandboxError::NotFound
+    );
+    calls.try_recv().unwrap();
+
+    // Timeout extension
+    provider.set_timeout("rust-created", 900).await.unwrap();
+    let timeout_call = calls.try_recv().unwrap();
+    assert_eq!(timeout_call.target, "/api/sandboxes/rust-created/timeout");
+    assert_eq!(timeout_call.body, json!({ "timeout": 900 }));
+
+    // Network policy: empty non-open is a no-op, allow_out enforces deny-by-default, open denies non-public CIDRs
+    provider
+        .update_network("rust-created", &[], false)
+        .await
+        .unwrap();
+    assert!(calls.try_recv().is_err());
+
+    provider
+        .update_network(
+            "rust-created",
+            &["github.com".into(), "*.npmjs.org".into()],
+            false,
+        )
+        .await
+        .unwrap();
+    let net_deny = calls.try_recv().unwrap();
+    assert_eq!(net_deny.method, Method::PATCH);
+    assert_eq!(
+        net_deny.body,
+        json!({ "allowOut": ["github.com", "*.npmjs.org"], "denyOut": ["0.0.0.0/0"] })
+    );
+
+    provider
+        .update_network("rust-created", &["ignored.example".into()], true)
+        .await
+        .unwrap();
+    let net_open = calls.try_recv().unwrap();
+    assert_eq!(net_open.body, json!({ "denyOut": NON_PUBLIC_IPV4_CIDRS }));
+
+    // Egress verdict classification
+    let filtered = classify_egress_probe(&EgressProbeCodes {
+        allowed: "200".into(),
+        denied_host: "000".into(),
+        denied_ip: "000".into(),
+    });
+    assert_eq!(filtered.state, EgressFilterState::Filtered);
+
+    let open = classify_egress_probe(&EgressProbeCodes {
+        allowed: "200".into(),
+        denied_host: "200".into(),
+        denied_ip: "000".into(),
+    });
+    assert_eq!(open.state, EgressFilterState::Open);
+
+    let open_ip = classify_egress_probe(&EgressProbeCodes {
+        allowed: "200".into(),
+        denied_host: "000".into(),
+        denied_ip: "301".into(),
+    });
+    assert_eq!(open_ip.state, EgressFilterState::Open);
+
+    let no_net = classify_egress_probe(&EgressProbeCodes {
+        allowed: "000".into(),
+        denied_host: "000".into(),
+        denied_ip: "000".into(),
+    });
+    assert_eq!(no_net.state, EgressFilterState::Inconclusive);
+
+    server.abort();
 }

@@ -11,7 +11,9 @@ use molecule_api::{
     database::{Cell, Database, Parameter},
 };
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_forum_thread::{Forum, ForumModerator, ForumRoutes};
+use molecule_api_forum_thread::{
+    Forum, ForumModerator, ForumRoutes, SCHEMA_SQL, Status, THREAD_STATUSES,
+};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -25,6 +27,334 @@ async fn sqlite_forum_preserves_moderation_replies_votes_and_views() {
         .await
         .unwrap();
     contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+async fn sqlite_forum_covers_sorting_filters_validation_statuses_cascade_and_custom_mounts() {
+    assert!(SCHEMA_SQL.contains("forum_threads"));
+    assert_eq!(
+        THREAD_STATUSES,
+        &[
+            Status::Open,
+            Status::Closed,
+            Status::Locked,
+            Status::Archived
+        ]
+    );
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let forum = Forum::open(database.clone()).await.unwrap();
+    let secret = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let base_routes = ForumRoutes::new(forum.clone(), auth.clone(), Arc::new(Registry::default()));
+    let bootstrap = auth.router().merge(base_routes.router());
+    let (_, author_token) = register(&bootstrap, "author").await;
+    let (moderator_id, moderator_token) = register(&bootstrap, "mod").await;
+    let (_, voter_token) = register(&bootstrap, "voter").await;
+
+    let routes = base_routes.with_moderator(Arc::new(Moderator(moderator_id)));
+    let app = auth.router().merge(routes.router());
+
+    // Custom route mounts: root "/" and trailing-slash "/custom/" work without double-slash panics.
+    let root_app = routes.router_at("/");
+    let trailing_app = routes.router_at("/custom/");
+    assert_eq!(call(&root_app, "GET", "/", None, Value::Null).await.0, 200);
+    assert_eq!(
+        call(&trailing_app, "GET", "/custom", None, Value::Null)
+            .await
+            .0,
+        200
+    );
+
+    // Validation bounds on list query (too_small / too_big / multi-error collection).
+    let (status, bad_query) = call(&app, "GET", "/threads?page=0&limit=0", None, Value::Null).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let errs = bad_query["errors"].as_array().unwrap();
+    assert_eq!(errs.len(), 2);
+    assert_eq!(errs[0]["field"], "page");
+    assert_eq!(errs[0]["code"], "too_small");
+    assert_eq!(errs[1]["field"], "limit");
+    assert_eq!(errs[1]["code"], "too_small");
+
+    let (status, over_limit) = call(&app, "GET", "/threads?limit=101", None, Value::Null).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(over_limit["errors"][0]["code"], "too_big");
+
+    // Create validation: missing field reports field name; empty title+body reports both errors;
+    // length limits >255 title / >50000 body rejected.
+    let (status, missing_body) = call(
+        &app,
+        "POST",
+        ROOT,
+        Some(&author_token),
+        json!({"title": "Only title"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(missing_body["errors"][0]["field"], "body");
+
+    let (status, both_empty) = call(
+        &app,
+        "POST",
+        ROOT,
+        Some(&author_token),
+        json!({"title": "", "body": ""}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(both_empty["errors"].as_array().unwrap().len(), 2);
+
+    let (status, _) = call(
+        &app,
+        "POST",
+        ROOT,
+        Some(&author_token),
+        json!({"title": "x".repeat(256), "body": "ok"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Long title truncates slug at <= 120 chars.
+    let cat_a = Uuid::new_v4();
+    let long_title = "word ".repeat(40);
+    let (status, t1) = call(
+        &app,
+        "POST",
+        ROOT,
+        Some(&author_token),
+        json!({"title": long_title.trim(), "body": "First body", "category_id": cat_a}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(t1["slug"].as_str().unwrap().len() <= 120);
+    let t1_id = t1["id"].as_str().unwrap();
+
+    // Standalone increment_view_count updates view_count.
+    let t1_uuid: Uuid = t1_id.parse().unwrap();
+    assert!(forum.increment_view_count(t1_uuid).await.unwrap());
+    assert!(!forum.increment_view_count(Uuid::new_v4()).await.unwrap());
+    assert_eq!(forum.thread(t1_uuid).await.unwrap().unwrap().view_count, 1);
+
+    // Create a second thread, vote it up, and verify sort=top and sort=recent and status filter.
+    let (_, t2) = call(
+        &app,
+        "POST",
+        ROOT,
+        Some(&author_token),
+        json!({"title": "Top Voted", "body": "Second body", "category_id": cat_a}),
+    )
+    .await;
+    let t2_id = t2["id"].as_str().unwrap();
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &format!("{ROOT}/{t2_id}/vote"),
+            Some(&voter_token),
+            json!({"value": 1})
+        )
+        .await
+        .1["score"],
+        1
+    );
+    let (_, top) = call(
+        &app,
+        "GET",
+        &format!("{ROOT}?category_id={cat_a}&sort=top"),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(top["data"][0]["id"], t2_id);
+
+    // Author can edit title and clear category_id to null, but cannot change status -> 404.
+    let (status, edited) = call(
+        &app,
+        "PUT",
+        &format!("{ROOT}/{t1_id}"),
+        Some(&author_token),
+        json!({"title": "Renamed", "category_id": null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(edited["title"], "Renamed");
+    assert!(edited["category_id"].is_null());
+
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &format!("{ROOT}/{t1_id}"),
+            Some(&author_token),
+            json!({"status": "archived"})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+
+    // Moderator setting status="closed" still allows replies; status="archived" blocks replies.
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &format!("{ROOT}/{t1_id}"),
+            Some(&moderator_token),
+            json!({"status": "closed"})
+        )
+        .await
+        .1["status"],
+        "closed"
+    );
+    let (_, closed_list) = call(
+        &app,
+        "GET",
+        &format!("{ROOT}?status=closed"),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(closed_list["total"], 1);
+    assert_eq!(closed_list["data"][0]["id"], t1_id);
+
+    let (status, rep) = call(
+        &app,
+        "POST",
+        &format!("{ROOT}/{t1_id}/replies"),
+        Some(&author_token),
+        json!({"body": "Reply on closed thread"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let rep_id = rep["id"].as_str().unwrap();
+
+    // Reply vote flip -1 -> +1 and author self-deleting own reply -> 204.
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &format!("{ROOT}/replies/{rep_id}/vote"),
+            Some(&voter_token),
+            json!({"value": -1})
+        )
+        .await
+        .1["score"],
+        -1
+    );
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &format!("{ROOT}/replies/{rep_id}/vote"),
+            Some(&voter_token),
+            json!({"value": 1})
+        )
+        .await
+        .1["score"],
+        1
+    );
+    assert_eq!(
+        call(
+            &app,
+            "DELETE",
+            &format!("{ROOT}/replies/{rep_id}"),
+            Some(&author_token),
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+
+    // Missing parent_reply_id rejected with 400; archived thread rejects replies with 400.
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &format!("{ROOT}/{t1_id}/replies"),
+            Some(&author_token),
+            json!({"body": "Orphan", "parent_reply_id": Uuid::new_v4()})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &format!("{ROOT}/{t1_id}"),
+            Some(&moderator_token),
+            json!({"status": "archived"})
+        )
+        .await
+        .1["status"],
+        "archived"
+    );
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &format!("{ROOT}/{t1_id}/replies"),
+            Some(&author_token),
+            json!({"body": "Blocked on archived"})
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+
+    // Unauthenticated write endpoints all return 401.
+    for (method, path, body) in [
+        ("PUT", format!("{ROOT}/{t1_id}"), json!({"title": "x"})),
+        ("DELETE", format!("{ROOT}/{t1_id}"), Value::Null),
+        (
+            "POST",
+            format!("{ROOT}/{t1_id}/replies"),
+            json!({"body": "x"}),
+        ),
+        ("POST", format!("{ROOT}/{t1_id}/vote"), json!({"value": 1})),
+        ("DELETE", format!("{ROOT}/replies/{rep_id}"), Value::Null),
+        (
+            "POST",
+            format!("{ROOT}/replies/{rep_id}/vote"),
+            json!({"value": 1}),
+        ),
+    ] {
+        assert_eq!(
+            call(&app, method, &path, None, body).await.0,
+            StatusCode::UNAUTHORIZED,
+            "{method} {path}"
+        );
+    }
+
+    // Author deletes own thread and ON DELETE CASCADE removes forum_replies.
+    assert_eq!(
+        call(
+            &app,
+            "DELETE",
+            &format!("{ROOT}/{t1_id}"),
+            Some(&author_token),
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    let replies_left = database
+        .query(
+            "SELECT COUNT(*) AS total FROM forum_replies WHERE thread_id = $1",
+            &[Parameter::Uuid(t1_uuid)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(replies_left.rows[0]["total"], Cell::Integer(0));
 }
 
 #[tokio::test]

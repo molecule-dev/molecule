@@ -98,6 +98,34 @@ pub struct ReviewPatch {
 }
 
 impl ReviewInput {
+    pub fn new(
+        rating: Rating,
+        title: impl Into<String>,
+        body: impl Into<String>,
+    ) -> Result<Self, String> {
+        let title = title.into();
+        let body = body.into();
+        let mut errors = Vec::new();
+        if title.is_empty() {
+            errors.push("title: Too small: expected string to have >=1 characters".to_owned());
+        } else if title.encode_utf16().count() > 200 {
+            errors.push("title: Too big: expected string to have <=200 characters".to_owned());
+        }
+        if body.is_empty() {
+            errors.push("body: Too small: expected string to have >=1 characters".to_owned());
+        } else if body.encode_utf16().count() > 10_000 {
+            errors.push("body: Too big: expected string to have <=10000 characters".to_owned());
+        }
+        if !errors.is_empty() {
+            return Err(errors.join(", "));
+        }
+        Ok(Self {
+            rating,
+            title,
+            body,
+        })
+    }
+
     pub fn validate(value: &Value) -> Result<Self, String> {
         let validated = validate_values(value, true)?;
         Ok(Self {
@@ -109,6 +137,36 @@ impl ReviewInput {
 }
 
 impl ReviewPatch {
+    pub fn new(
+        rating: Option<Rating>,
+        title: Option<String>,
+        body: Option<String>,
+    ) -> Result<Self, String> {
+        let mut errors = Vec::new();
+        if let Some(ref title) = title {
+            if title.is_empty() {
+                errors.push("title: Too small: expected string to have >=1 characters".to_owned());
+            } else if title.encode_utf16().count() > 200 {
+                errors.push("title: Too big: expected string to have <=200 characters".to_owned());
+            }
+        }
+        if let Some(ref body) = body {
+            if body.is_empty() {
+                errors.push("body: Too small: expected string to have >=1 characters".to_owned());
+            } else if body.encode_utf16().count() > 10_000 {
+                errors.push("body: Too big: expected string to have <=10000 characters".to_owned());
+            }
+        }
+        if !errors.is_empty() {
+            return Err(errors.join(", "));
+        }
+        Ok(Self {
+            rating,
+            title,
+            body,
+        })
+    }
+
     pub fn validate(value: &Value) -> Result<Self, String> {
         validate_values(value, false)
     }

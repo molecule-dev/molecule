@@ -452,3 +452,80 @@ async fn in_place_restore_is_reverse_order_and_can_be_explicitly_disabled() {
     );
     assert_eq!((derived.replicas, derived.min_healthy), (4, 2));
 }
+
+#[tokio::test]
+async fn deploy_rollout_leave_failures_still_drain_destroy_and_soak_deadline_probes_final_tick() {
+    use molecule_api_deploy_rollout_default::{create_provider, describe_rollout_result};
+
+    let registry = Registry::default();
+    set_provider(&registry, Arc::new(create_provider()));
+
+    // 1. Retirement leave failure records Step::Leave AND still drains + destroys
+    let retire_host = Host::default();
+    retire_host.state.lock().unwrap().fail = Some((Step::Leave, "rust-old-1".into()));
+    let old = [instance("rust-old-1"), instance("rust-old-2")];
+    let outcome = run_rollout(&registry, rollout(&retire_host, &old))
+        .await
+        .unwrap();
+    assert_eq!(outcome.retired, old);
+    assert_eq!(outcome.failures.len(), 1);
+    assert_eq!(outcome.failures[0].step, Step::Leave);
+    assert!(
+        retire_host
+            .observations()
+            .iter()
+            .any(|o| o == "Destroy rust-old-1")
+    );
+
+    // 2. Rollback leave failure records rollback_failure AND still destroys the created instance
+    let abort_host = Host::default();
+    {
+        let mut s = abort_host.state.lock().unwrap();
+        s.fail = Some((Step::Leave, "rust-new-0".into()));
+    }
+    // Force capacity abort after rust-new-0 joined
+    let mut cap_opts = rollout(&abort_host, &old);
+    cap_opts.policy.replicas = NonZeroUsize::new(2);
+    cap_opts.policy.min_healthy = NonZeroUsize::new(3);
+    let Error::Aborted(abort) = run_rollout(&registry, cap_opts).await.unwrap_err() else {
+        panic!("expected capacity abort");
+    };
+    assert_eq!(abort.rolled_back, vec!["rust-new-0".to_owned()]);
+    assert_eq!(abort.rollback_failures.len(), 1);
+    assert_eq!(abort.rollback_failures[0].step, Step::Leave);
+    assert!(
+        abort_host
+            .observations()
+            .iter()
+            .any(|o| o == "Destroy rust-new-0")
+    );
+
+    // 3. Soak probe AT exact deadline (soak_ms == soak_grace_ms) completes instead of giving up early
+    let exact_host = Host::default();
+    let clock = VirtualClock::default();
+    let mut soak_opts = rollout(&exact_host, &old);
+    soak_opts.clock = Some(&clock);
+    soak_opts.policy.soak_ms = Some(2);
+    soak_opts.policy.soak_probe_ms = Some(1);
+    soak_opts.policy.soak_grace_ms = Some(2);
+    let soaked = run_rollout(&registry, soak_opts).await.unwrap();
+    assert_eq!(soaked.status, Status::Completed);
+    assert_eq!(clock.elapsed(), Duration::from_millis(2));
+
+    // 4. describe_rollout_result parity
+    assert_eq!(describe_rollout_result(&soaked, 1), None);
+    assert_eq!(
+        describe_rollout_result(&soaked, 2).as_deref(),
+        Some(
+            "Running 2 copies of this app. Replaced 2 old copies one at a time. Each was told to finish its requests first."
+        )
+    );
+    let mut one_retired = soaked.clone();
+    one_retired.retired.truncate(1);
+    assert_eq!(
+        describe_rollout_result(&one_retired, 2).as_deref(),
+        Some(
+            "Running 2 copies of this app. Replaced 1 old copy one at a time. Each was told to finish its requests first."
+        )
+    );
+}

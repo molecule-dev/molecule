@@ -52,8 +52,7 @@ impl AmadeusTravel {
             .request(&["v2", "shopping", "flight-offers"], &query, None)
             .await?;
         result
-            .data
-            .unwrap_or_default()
+            .into_data()?
             .into_iter()
             .map(|row| {
                 let offer = row.normalized()?;
@@ -166,8 +165,7 @@ impl AmadeusTravel {
                     )
                     .await?;
                 cities
-                    .data
-                    .unwrap_or_default()
+                    .into_data()?
                     .into_iter()
                     .find_map(|city| city.geo_code.and_then(point_from))
             }
@@ -194,8 +192,7 @@ impl AmadeusTravel {
             .filter(|limit| *limit > 0)
             .map_or(usize::MAX, |limit| limit as usize);
         Ok(rows
-            .data
-            .unwrap_or_default()
+            .into_data()?
             .into_iter()
             .filter_map(Activity::normalized)
             .take(count)
@@ -231,6 +228,7 @@ impl TravelProvider for AmadeusTravel {
         &self,
         options: &SearchActivities,
     ) -> Result<Vec<ActivityOffer>, TravelError> {
+        self.0.authorization().await?;
         self.activities(&options.destination, options.max_results)
             .await
     }
@@ -262,7 +260,7 @@ struct Activity {
     short_description: Option<String>,
     description: Option<String>,
     geo_code: Option<Coordinates>,
-    pictures: Option<Vec<String>>,
+    pictures: Option<Vec<Option<String>>>,
     booking_link: Option<String>,
     minimum_duration: Option<String>,
     price: Option<Price>,
@@ -282,7 +280,7 @@ impl Activity {
             location: self.geo_code.and_then(point_from),
             picture_url: nonempty(
                 self.pictures
-                    .and_then(|pictures| pictures.into_iter().next()),
+                    .and_then(|pictures| pictures.into_iter().next().flatten()),
             ),
             booking_url: nonempty(self.booking_link),
             minimum_duration: nonempty(self.minimum_duration),

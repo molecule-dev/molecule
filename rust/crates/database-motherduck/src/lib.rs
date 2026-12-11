@@ -1,13 +1,122 @@
 //! Typed native database connections through the signed MotherDuck extension.
 
 use std::{
-    env,
+    collections::BTreeMap,
+    env, fmt,
     path::{Path, PathBuf},
 };
 
 use duckdb::{Config as EngineConfig, Connection as Engine};
-use molecule_api::database::{DatabaseError, ErrorKind};
+use molecule_api::{
+    database::{
+        DatabaseError, ErrorKind,
+        sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature, SqlSupport},
+    },
+    secrets::{ConfigNotConfigured, Definition, Definitions, SecretValue},
+};
 use molecule_api_database_duckdb::DuckDb;
+
+/// Default environment variable holding the MotherDuck authentication token.
+pub const DEFAULT_TOKEN_ENV: &str = "MOTHERDUCK_TOKEN";
+
+/// Default `md:` connection string when `MOTHERDUCK_DATABASE` is unset.
+pub const DEFAULT_CONNECTION_STRING: &str = "md:";
+
+/// Register MotherDuck secret definitions with the application secrets registry.
+pub fn register_secrets(definitions: &Definitions) {
+    let mut token = Definition::required(
+        DEFAULT_TOKEN_ENV,
+        "MotherDuck token — Create one in the MotherDuck UI (app.motherduck.com): Settings → \"+ Create token\". Read/Write by default, or Read Scaling; expiry optional.",
+    );
+    token.help_url = Some(
+        "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/authenticating-to-motherduck"
+            .to_owned(),
+    );
+    token.example =
+        Some("eyJhbGciOiJSUzI1NiIs… (the token the UI shows once at creation)".to_owned());
+    definitions.register(token);
+
+    definitions.register(Definition {
+        key: "MOTHERDUCK_DATABASE".to_owned(),
+        description:
+            "MotherDuck database — The md: connection string: \"md:\" for the default database, or \"md:my_db\"."
+                .to_owned(),
+        required: false,
+        help_url: None,
+        pattern: None,
+        example: Some("md:my_db".to_owned()),
+        default: Some(SecretValue::new(DEFAULT_CONNECTION_STRING)),
+    });
+}
+
+/// MotherDuck's SQL capability declaration (identical to DuckDB's engine capabilities).
+pub fn sql_capabilities() -> SqlCapabilities {
+    let mut caps = SqlCapabilities::new();
+    caps.insert(
+        SqlFeature::FkReferentialAction,
+        SqlCapability {
+            support: SqlSupport::Unsupported,
+            note: Some(
+                "DuckDB rejects ON DELETE and ON UPDATE CASCADE, SET NULL and SET DEFAULT at \
+                 parse time and has no triggers, so a cascading or nulling delete cannot be \
+                 reproduced. Select a database provider that enforces referential actions, or \
+                 remove the resource whose schema needs them."
+                    .to_owned(),
+            ),
+        },
+    );
+    caps.insert(
+        SqlFeature::PartialIndex,
+        SqlCapability {
+            support: SqlSupport::Translated,
+            note: Some(
+                "Applied as a full index on the same columns. The WHERE clause only narrows \
+                 which rows the index covers, so query results are identical without it."
+                    .to_owned(),
+            ),
+        },
+    );
+    caps.insert(
+        SqlFeature::UniquePartialIndex,
+        SqlCapability {
+            support: SqlSupport::Translated,
+            note: Some(
+                "Applied as a UNIQUE index over CASE WHEN <predicate> THEN <column> END for each \
+                 indexed column. Rows outside the predicate get NULL keys, which DuckDB keeps \
+                 distinct, so exactly the rows PostgreSQL would constrain are constrained."
+                    .to_owned(),
+            ),
+        },
+    );
+    caps
+}
+
+/// Resolve the `md:` connection string: explicit override, then `MOTHERDUCK_DATABASE`, then `md:`.
+pub fn choose_connection_string(explicit: Option<&str>) -> String {
+    if let Some(value) = explicit.filter(|value| !value.is_empty()) {
+        return value.to_owned();
+    }
+    env::var("MOTHERDUCK_DATABASE")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| DEFAULT_CONNECTION_STRING.to_owned())
+}
+
+/// Resolve the MotherDuck token: explicit override, then `token_env` (default `MOTHERDUCK_TOKEN`),
+/// then lowercase `motherduck_token`.
+pub fn resolve_token(explicit: Option<&str>, token_env: Option<&str>) -> Option<String> {
+    if let Some(value) = explicit.filter(|value| !value.is_empty()) {
+        return Some(value.to_owned());
+    }
+    env::var(token_env.unwrap_or(DEFAULT_TOKEN_ENV))
+        .ok()
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            env::var("motherduck_token")
+                .ok()
+                .filter(|value| !value.is_empty())
+        })
+}
 
 /// A database name accepted by the MotherDuck connection and archive adapters.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -36,13 +145,32 @@ impl DatabaseName {
 }
 
 /// An explicit extension installation, remote database, and service credential.
+#[derive(Clone)]
 pub struct Config {
     extensions: PathBuf,
     name: Option<DatabaseName>,
     token: String,
+    settings: BTreeMap<String, String>,
+}
+
+impl fmt::Debug for Config {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Config")
+            .field("extensions", &self.extensions)
+            .field("name", &self.name)
+            .field("token", &"[REDACTED]")
+            .field("settings", &self.settings)
+            .finish()
+    }
 }
 
 impl Config {
+    /// Register MotherDuck secret definitions with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        register_secrets(definitions);
+    }
+
     pub fn new(
         extensions: PathBuf,
         name: Option<DatabaseName>,
@@ -61,14 +189,22 @@ impl Config {
             extensions,
             name,
             token,
+            settings: BTreeMap::new(),
         })
     }
 
     /// Resolve the same database and token bindings used by the Node adapter.
     pub fn from_env(extensions: PathBuf, token_key: Option<&str>) -> Result<Self, DatabaseError> {
-        let token = env::var(token_key.unwrap_or("MOTHERDUCK_TOKEN"))
-            .or_else(|_| env::var("motherduck_token"))
-            .map_err(|_| failure(ErrorKind::InvalidParameters))?;
+        let token = resolve_token(None, token_key).ok_or_else(|| {
+            DatabaseError::new(
+                ErrorKind::InvalidParameters,
+                None,
+                Some(Box::new(ConfigNotConfigured::new(
+                    DEFAULT_TOKEN_ENV,
+                    Some("the MotherDuck database"),
+                ))),
+            )
+        })?;
         let name = env::var("MOTHERDUCK_DATABASE").ok();
         let name = name
             .as_deref()
@@ -76,6 +212,49 @@ impl Config {
             .map(DatabaseName::new)
             .transpose()?;
         Self::new(extensions, name, token)
+    }
+
+    /// Attach an extra DuckDB/MotherDuck connection setting (e.g. `session_name`,
+    /// `dbinstance_inactivity_ttl`, `connection_timeout`).
+    pub fn with_setting(
+        mut self,
+        key: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<Self, DatabaseError> {
+        let key = key.into();
+        let value = value.into();
+        let lower = key.to_ascii_lowercase();
+        if key.is_empty()
+            || key.len() > 128
+            || value.len() > 4_096
+            || !key
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            || value.chars().any(char::is_control)
+            || matches!(
+                lower.as_str(),
+                "motherduck_token"
+                    | "extension_directory"
+                    | "autoinstall_known_extensions"
+                    | "autoload_known_extensions"
+                    | "enable_external_access"
+                    | "allowed_directories"
+            )
+        {
+            return Err(failure(ErrorKind::InvalidParameters));
+        }
+        self.settings.insert(key, value);
+        Ok(self)
+    }
+
+    /// Return the configured database name, if any.
+    pub fn database_name(&self) -> Option<&DatabaseName> {
+        self.name.as_ref()
+    }
+
+    /// Return the `md:` connection string for this configuration.
+    pub fn connection_string(&self) -> String {
+        format!("md:{}", self.name.as_ref().map_or("", DatabaseName::as_str))
     }
 
     /// Open one leased native connection using the installed signed extension.
@@ -94,9 +273,14 @@ impl Config {
     ) -> Result<DuckDb, DatabaseError> {
         DuckDb::with_native_connection(move || {
             let directory = directory.as_deref().map(canonical_directory).transpose()?;
-            let options = engine_config(&self.extensions)?
+            let mut options = engine_config(&self.extensions)?
                 .with("motherduck_token", self.token)
                 .map_err(|_| failure(ErrorKind::InvalidParameters))?;
+            for (key, value) in &self.settings {
+                options = options
+                    .with(key, value)
+                    .map_err(|_| failure(ErrorKind::InvalidParameters))?;
+            }
             let database = format!("md:{}", self.name.as_ref().map_or("", DatabaseName::as_str));
             let engine = Engine::open_with_flags(database, options)
                 .map_err(|_| failure(ErrorKind::Connection))?;

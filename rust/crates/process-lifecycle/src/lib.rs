@@ -15,20 +15,253 @@ use std::{
 };
 
 use async_trait::async_trait;
+use axum::http::{HeaderMap, HeaderValue, header};
 use futures_util::{
     FutureExt,
     future::{BoxFuture, Shared, join_all},
 };
 use indexmap::IndexMap;
-use molecule_api::process_lifecycle::{
-    Check, CheckReport, Hook, HookReport, LivenessReport, Phase, ProcessLifecycle, ReadinessReport,
-    RequestGuard, ShutdownReport, Unregister, WarmupReport,
+use molecule_api::{
+    bond::Registry,
+    config::{Config as BondedConfig, parse_number},
+    process_lifecycle::{
+        Check, CheckReport, Hook, HookReport, LivenessReport, Phase, ProcessLifecycle,
+        ReadinessReport, RequestGuard, ShutdownReport, Unregister, WarmupReport,
+    },
 };
 use tokio::{
     net::TcpListener,
     sync::Notify,
     time::{sleep, timeout},
 };
+
+/// Default per-step warm-up timeout (45 s).
+pub const DEFAULT_WARMUP_TIMEOUT_MS: u64 = 45_000;
+/// Default consecutive passing readiness probes before readiness answers 200.
+pub const DEFAULT_CONSECUTIVE_READY_PASSES: usize = 2;
+/// Default graceful request drain budget (25 s).
+pub const DEFAULT_SHUTDOWN_TIMEOUT_MS: u64 = 25_000;
+/// Safety margin added on top of `3 * interval + timeout` when deriving flip wait.
+pub const HEALTHCHECK_MARGIN_MS: u64 = 2_000;
+
+/// Load-balancer healthcheck interval and timeout declared by environment/config.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HealthcheckDeclaration {
+    pub interval_ms: Option<u64>,
+    pub timeout_ms: Option<u64>,
+}
+
+/// Read an optional numeric lifecycle setting from the bonded config provider, then env.
+pub fn read_lifecycle_number(registry: Option<&Registry>, key: &str) -> Option<u64> {
+    if let Some(reg) = registry
+        && let Ok(cfg) = BondedConfig::from_registry(reg)
+        && let Some(val) = cfg.get(key, None)
+    {
+        let raw = val.expose().trim();
+        if !raw.is_empty()
+            && let Some(parsed) = parse_number(raw)
+            && parsed.is_finite()
+            && parsed >= 0.0
+        {
+            return Some(parsed as u64);
+        }
+    }
+    let raw = std::env::var(key).ok()?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let parsed = parse_number(trimmed)?;
+    (parsed.is_finite() && parsed >= 0.0).then_some(parsed as u64)
+}
+
+/// Read a numeric lifecycle setting with fallback.
+pub fn resolve_lifecycle_number(registry: Option<&Registry>, key: &str, fallback: u64) -> u64 {
+    read_lifecycle_number(registry, key).unwrap_or(fallback)
+}
+
+/// Read `LB_HEALTHCHECK_INTERVAL_MS` and `LB_HEALTHCHECK_TIMEOUT_MS`.
+pub fn resolve_healthcheck_declaration(registry: Option<&Registry>) -> HealthcheckDeclaration {
+    HealthcheckDeclaration {
+        interval_ms: read_lifecycle_number(registry, "LB_HEALTHCHECK_INTERVAL_MS"),
+        timeout_ms: read_lifecycle_number(registry, "LB_HEALTHCHECK_TIMEOUT_MS"),
+    }
+}
+
+/// Derive the recommended load-balancer flip wait: `3 * interval + timeout + 2000`, or `0` if unset.
+pub fn derived_flip_wait_ms(declaration: HealthcheckDeclaration) -> u64 {
+    let Some(interval) = declaration.interval_ms else {
+        return 0;
+    };
+    interval
+        .saturating_mul(3)
+        .saturating_add(declaration.timeout_ms.unwrap_or(0))
+        .saturating_add(HEALTHCHECK_MARGIN_MS)
+}
+
+/// Resolve the effective load-balancer flip wait in milliseconds.
+///
+/// Precedence: explicit override, `SHUTDOWN_LB_FLIP_WAIT_MS`, derived from the
+/// declared healthcheck, then static default (`5000` in production, `0` otherwise).
+pub fn resolve_flip_wait_ms(
+    explicit: Option<u64>,
+    declaration: Option<HealthcheckDeclaration>,
+    registry: Option<&Registry>,
+    is_production: bool,
+) -> u64 {
+    if let Some(ms) = explicit {
+        return ms;
+    }
+    if let Some(ms) = read_lifecycle_number(registry, "SHUTDOWN_LB_FLIP_WAIT_MS") {
+        return ms;
+    }
+    let derived = derived_flip_wait_ms(
+        declaration.unwrap_or_else(|| resolve_healthcheck_declaration(registry)),
+    );
+    if derived > 0 {
+        return derived;
+    }
+    if is_production { 5_000 } else { 0 }
+}
+
+/// Check whether `flip_wait_ms` gives the proxy at least `2 * interval + timeout`.
+pub fn check_healthcheck_consistency(
+    declaration: HealthcheckDeclaration,
+    flip_wait_ms: u64,
+) -> Option<String> {
+    let interval = declaration.interval_ms?;
+    let timeout_ms = declaration.timeout_ms.unwrap_or(0);
+    let required_ms = interval.saturating_mul(2).saturating_add(timeout_ms);
+    if flip_wait_ms >= required_ms {
+        return None;
+    }
+    let recommended_ms = derived_flip_wait_ms(declaration);
+    Some(format!(
+        "Load-balancer health check mismatch: the check runs every {interval}ms with a {timeout_ms}ms timeout, so the proxy needs at least {required_ms}ms (2 x interval + timeout) to observe two failed checks, but the shutdown flip window is only {flip_wait_ms}ms. Requests will keep arriving after /health/ready turns 503 and be refused. Fix: set SHUTDOWN_LB_FLIP_WAIT_MS={recommended_ms} (3 x interval + timeout + {HEALTHCHECK_MARGIN_MS}ms margin), or unset LB_HEALTHCHECK_INTERVAL_MS."
+    ))
+}
+
+/// Apply optional deployment handoff headers plus `Connection: close` when draining.
+pub fn apply_draining_response_headers(
+    lifecycle: &dyn ProcessLifecycle,
+    headers: &mut HeaderMap,
+    extra: Option<&HeaderMap>,
+) {
+    if !lifecycle.phase().is_draining() {
+        return;
+    }
+    if let Some(extra) = extra {
+        for (name, value) in extra {
+            headers.insert(name, value.clone());
+        }
+    }
+    headers.insert(header::CONNECTION, HeaderValue::from_static("close"));
+}
+
+/// Standalone boot warm-up gate with consecutive passing probe tracking and resettable generation.
+pub struct WarmupGate {
+    timeout: Duration,
+    required_passes: usize,
+    steps: Registrations<Hook>,
+    state: Arc<Mutex<WarmupGateState>>,
+}
+
+#[derive(Default)]
+struct WarmupGateState {
+    settled: bool,
+    generation: u64,
+    streak: usize,
+    pass: Option<Shared<BoxFuture<'static, WarmupReport>>>,
+}
+
+impl WarmupGate {
+    pub fn new(timeout: Duration, consecutive_passes: usize) -> Self {
+        Self {
+            timeout,
+            required_passes: consecutive_passes.max(1),
+            steps: Registrations::default(),
+            state: Arc::default(),
+        }
+    }
+
+    pub fn register_step(&self, step: Hook) -> Unregister {
+        self.steps.register(step.name.clone(), step, false)
+    }
+
+    pub fn is_settled(&self) -> bool {
+        self.state.lock().expect("warmup gate state").settled
+    }
+
+    pub fn mark_settled(&self) {
+        self.state.lock().expect("warmup gate state").settled = true;
+    }
+
+    pub fn observe(&self, passing: bool) -> bool {
+        let mut state = self.state.lock().expect("warmup gate state");
+        if !state.settled || !passing {
+            state.streak = 0;
+            return false;
+        }
+        state.streak = state.streak.saturating_add(1);
+        state.streak >= self.required_passes
+    }
+
+    pub fn reset(&self) {
+        let mut state = self.state.lock().expect("warmup gate state");
+        state.settled = false;
+        state.generation = state.generation.saturating_add(1);
+        state.streak = 0;
+        state.pass = None;
+    }
+
+    pub async fn run(
+        &self,
+        extra_steps: Vec<Hook>,
+        override_timeout: Option<Duration>,
+    ) -> WarmupReport {
+        let shared = {
+            let mut state = self.state.lock().expect("warmup gate state");
+            if let Some(existing) = &state.pass {
+                existing.clone()
+            } else {
+                let pass_generation = state.generation;
+                let mut all = self.steps.snapshot();
+                all.extend(extra_steps.into_iter().map(Arc::new));
+                let limit = override_timeout.unwrap_or(self.timeout);
+                let gate_state = Arc::clone(&self.state);
+                let fut = async move {
+                    let started = Instant::now();
+                    let steps =
+                        join_all(all.into_iter().map(|step| run_hook(step, limit, None))).await;
+                    let mut guard = gate_state.lock().expect("warmup gate state");
+                    if guard.generation == pass_generation {
+                        guard.settled = true;
+                    }
+                    WarmupReport {
+                        ok: steps.iter().all(|step| step.ok),
+                        duration_ms: elapsed_ms(started),
+                        steps,
+                    }
+                }
+                .boxed()
+                .shared();
+                tokio::spawn(fut.clone());
+                state.pass = Some(fut.clone());
+                fut
+            }
+        };
+        shared.await
+    }
+}
+
+impl Default for WarmupGate {
+    fn default() -> Self {
+        Self::new(
+            Duration::from_millis(DEFAULT_WARMUP_TIMEOUT_MS),
+            DEFAULT_CONSECUTIVE_READY_PASSES,
+        )
+    }
+}
 
 /// Serve an application using the same provider installed in its health routes.
 /// Drain hooks run before routing is given time to observe the 503 readiness response.

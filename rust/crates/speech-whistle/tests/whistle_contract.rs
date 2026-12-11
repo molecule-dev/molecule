@@ -137,3 +137,403 @@ async fn whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts
     assert!(cancelled.next().await.is_none());
     drop(stalled);
 }
+
+fn find_node() -> Option<PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|dir| dir.join("node"))
+        .find(|path| path.is_absolute() && path.is_file())
+}
+
+fn build_raw_wav(
+    audio_format: u16,
+    channels: u16,
+    sample_rate: u32,
+    bits_per_sample: u16,
+    data: &[u8],
+) -> Vec<u8> {
+    let bytes_per_sample = u32::from(bits_per_sample / 8);
+    let data_bytes = data.len() as u32;
+    let mut out = Vec::with_capacity(44 + data.len());
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    out.extend_from_slice(b"WAVE");
+    out.extend_from_slice(b"fmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&audio_format.to_le_bytes());
+    out.extend_from_slice(&channels.to_le_bytes());
+    out.extend_from_slice(&sample_rate.to_le_bytes());
+    out.extend_from_slice(
+        &(sample_rate
+            .saturating_mul(u32::from(channels))
+            .saturating_mul(bytes_per_sample))
+        .to_le_bytes(),
+    );
+    out.extend_from_slice(&(channels * (bits_per_sample / 8)).to_le_bytes());
+    out.extend_from_slice(&bits_per_sample.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_bytes.to_le_bytes());
+    out.extend_from_slice(data);
+    out
+}
+
+#[test]
+fn whistle_wav_decoder_and_block_resampler_match_typescript_contract() {
+    use molecule_api_ai_speech_whistle::{
+        FloatBlockResampler, WHISTLE_SAMPLE_RATE, WhistleWavErrorCode, decode_wav_to_mono_16k,
+    };
+
+    // 16-bit mono 16 kHz
+    let pcm16: Vec<u8> = [16384i16, -32768, 0, 8192]
+        .into_iter()
+        .flat_map(i16::to_le_bytes)
+        .collect();
+    let wav16 = build_raw_wav(1, 1, 16_000, 16, &pcm16);
+    let decoded = decode_wav_to_mono_16k(&wav16).unwrap();
+    assert_eq!(decoded.sample_rate, WHISTLE_SAMPLE_RATE);
+    assert_eq!(decoded.source_sample_rate, 16_000);
+    assert_eq!(decoded.samples, vec![0.5, -1.0, 0.0, 0.25]);
+
+    // 8-bit unsigned + 32-bit float
+    let wav8 = build_raw_wav(1, 1, 16_000, 8, &[192, 0]);
+    let d8 = decode_wav_to_mono_16k(&wav8).unwrap();
+    assert!((d8.samples[0] - 0.5).abs() < 1e-4);
+    assert!((d8.samples[1] + 1.0).abs() < 1e-4);
+
+    let float_bytes: Vec<u8> = [0.123f32, -0.987]
+        .into_iter()
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    let wav_f32 = build_raw_wav(3, 1, 16_000, 32, &float_bytes);
+    let df = decode_wav_to_mono_16k(&wav_f32).unwrap();
+    assert!((df.samples[0] - 0.123).abs() < 1e-6);
+    assert!((df.samples[1] + 0.987).abs() < 1e-6);
+
+    // Typed error classifications
+    assert_eq!(
+        decode_wav_to_mono_16k(&[1, 2, 3, 4]).unwrap_err().code,
+        WhistleWavErrorCode::NotWav
+    );
+    assert_eq!(
+        decode_wav_to_mono_16k(&wav16[..36]).unwrap_err().code,
+        WhistleWavErrorCode::Truncated
+    );
+    let mulaw = build_raw_wav(0x0007, 1, 8_000, 8, &[0; 8]);
+    let mulaw_err = decode_wav_to_mono_16k(&mulaw).unwrap_err();
+    assert_eq!(mulaw_err.code, WhistleWavErrorCode::UnsupportedFormat);
+    assert!(mulaw_err.message.contains("μ-law"));
+
+    // Rejects sample rates outside 4000..=384000 Hz
+    let too_low = build_raw_wav(1, 1, 2_000, 16, &pcm16);
+    assert_eq!(
+        decode_wav_to_mono_16k(&too_low).unwrap_err().code,
+        WhistleWavErrorCode::UnsupportedFormat
+    );
+    let hostile_rate = build_raw_wav(1, 1, u32::MAX, 16, &pcm16);
+    assert_eq!(
+        decode_wav_to_mono_16k(&hostile_rate).unwrap_err().code,
+        WhistleWavErrorCode::UnsupportedFormat
+    );
+
+    // Hostile 0xFFFFFFF8 chunk size advances without looping forever
+    let mut hostile = wav16.clone();
+    hostile.extend_from_slice(b"JUNK");
+    hostile.extend_from_slice(&0xffff_fff8u32.to_le_bytes());
+    assert_eq!(decode_wav_to_mono_16k(&hostile).unwrap().samples.len(), 4);
+
+    // FloatBlockResampler: validation, flush continuity at non-integer ratio, mid-stream alignment
+    assert!(FloatBlockResampler::new(0.0, 16_000.0, 100).is_err());
+    assert!(FloatBlockResampler::new(16_000.0, f64::NAN, 100).is_err());
+    assert!(FloatBlockResampler::new(16_000.0, 16_000.0, 0).is_err());
+
+    let input: Vec<f32> = (0..4000).map(|i| i as f32 / 4000.0).collect();
+    let mut continuous = FloatBlockResampler::new(44_100.0, 16_000.0, 100).unwrap();
+    let mut flat_continuous: Vec<f32> = continuous.push(&input).into_iter().flatten().collect();
+    if let Some(tail) = continuous.flush() {
+        flat_continuous.extend(tail);
+    }
+
+    for split_at in [100usize, 111, 1500, 2003, 3000] {
+        let mut split = FloatBlockResampler::new(44_100.0, 16_000.0, 100).unwrap();
+        let mut joined: Vec<f32> = split
+            .push(&input[..split_at])
+            .into_iter()
+            .flatten()
+            .collect();
+        if let Some(mid) = split.flush() {
+            joined.extend(mid);
+        }
+        joined.extend(split.push(&input[split_at..]).into_iter().flatten());
+        if let Some(end) = split.flush() {
+            joined.extend(end);
+        }
+        assert_eq!(joined.len(), flat_continuous.len());
+        for (a, b) in joined.iter().zip(&flat_continuous) {
+            assert!((a - b).abs() < 1e-6);
+        }
+    }
+
+    // Mid-stream boundary without flush (44100 -> 16000 at 274 samples)
+    let ramp: Vec<f32> = (0..800).map(|i| (i + 1) as f32 / 1000.0).collect();
+    let mut c2 = FloatBlockResampler::new(44_100.0, 16_000.0, 100).unwrap();
+    let mut flat2: Vec<f32> = c2.push(&ramp).into_iter().flatten().collect();
+    if let Some(t) = c2.flush() {
+        flat2.extend(t);
+    }
+    let mut s2 = FloatBlockResampler::new(44_100.0, 16_000.0, 100).unwrap();
+    let mut joined2: Vec<f32> = s2.push(&ramp[..274]).into_iter().flatten().collect();
+    joined2.extend(s2.push(&ramp[274..]).into_iter().flatten());
+    if let Some(t) = s2.flush() {
+        joined2.extend(t);
+    }
+    assert_eq!(joined2.len(), flat2.len());
+    for (a, b) in joined2.iter().zip(&flat2) {
+        assert!((a - b).abs() < 1e-6);
+    }
+}
+
+#[tokio::test]
+async fn whistle_provider_contract_transcribes_windows_streams_and_registers_secrets() {
+    use molecule_api::{http::HttpError, secrets::Definitions};
+    use molecule_api_ai_speech_whistle::{
+        WHISTLE_LANGUAGES, WHISTLE_SAMPLE_RATE, normalize_keywords,
+    };
+
+    assert_eq!(
+        WHISTLE_LANGUAGES,
+        ["en", "de", "fr", "es", "it", "nl", "pl"]
+    );
+    assert_eq!(
+        normalize_keywords(&["Acme", "vialoh"]).as_deref(),
+        Some("Acme\nvialoh")
+    );
+    assert_eq!(normalize_keywords(&[]), None);
+
+    let definitions = Definitions::default();
+    Whistle::register_secrets(&definitions);
+    for key in [
+        "WHISTLE_ENGINE_URL",
+        "WHISTLE_WEIGHTS_URL",
+        "NEEDLE_WHISTLE_WEIGHTS",
+        "NEEDLE_ENGINE_PATH",
+        "NEEDLE_WASM_PATH",
+    ] {
+        let def = definitions
+            .get(key)
+            .expect("Whistle secret definition registered");
+        assert!(!def.required);
+    }
+
+    let Some(node) = find_node() else {
+        return;
+    };
+    let dir =
+        std::env::temp_dir().join(format!("molecule-whistle-contract-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let glue = dir.join("needle.js");
+    let wasm = dir.join("needle.wasm");
+    let weights = dir.join("whistle.cact");
+    // Classic Emscripten-style glue (non-ESM) to verify evaluateGlue fallback in worker.mjs!
+    std::fs::write(
+        &glue,
+        r#"
+var createNeedle = async function () {
+  var bump = 16;
+  var lastJson = '';
+  var windowIdx = 0;
+  var streamIdx = 0;
+  var mod = {
+    HEAPU8: new Uint8Array(64 * 1024 * 1024),
+    _malloc: function (n) { var p = bump; bump += n; return p; },
+    _free: function () {},
+    _needle_load: function () { return 0; },
+    _needle_models: function () { return 2; },
+    _needle_last_error: function () { return 0; },
+    UTF8ToString: function () { return lastJson; },
+    ccall: function (name, _rt, _at, args) {
+      if (name === 'needle_transcribe') {
+        windowIdx += 1;
+        var lang = args[2] || 'en';
+        var kw = args[3];
+        var wantWords = args[4];
+        if (kw === 'SILENCE_MODE') {
+          lastJson = JSON.stringify({ text: '', language: '' });
+          return 1;
+        }
+        var txt = 'chunk ' + windowIdx + (kw ? ' ' + kw : '');
+        var out = { text: ' ' + txt + ' ', language: lang };
+        if (wantWords) {
+          out.words = [{ word: 'chunk' + windowIdx, start: 0.0, end: 0.5 }];
+        }
+        lastJson = JSON.stringify(out);
+        return 1;
+      }
+      if (name === 'needle_stream_transcribe_process') {
+        streamIdx += 1;
+        if (streamIdx === 1) {
+          lastJson = JSON.stringify({ text: '', pending: 'Hello' });
+        } else if (streamIdx === 2) {
+          lastJson = JSON.stringify({ text: 'Hello world', pending: 'Hello' });
+        } else {
+          lastJson = JSON.stringify({ text: '', pending: 'Hello' });
+        }
+        return 1;
+      }
+      if (name === 'needle_stream_transcribe_stop') {
+        lastJson = JSON.stringify({ text: 'done', pending: '' });
+        return 1;
+      }
+      return -1;
+    }
+  };
+  return mod;
+};
+"#,
+    )
+    .unwrap();
+    std::fs::write(&wasm, [0u8; 32]).unwrap();
+    std::fs::write(&weights, [1u8, 2, 3, 4]).unwrap();
+
+    let provider = Whistle::new(Config {
+        node,
+        glue,
+        wasm,
+        weights,
+        language: None,
+        keywords: None,
+        deadline: Duration::from_secs(15),
+    })
+    .unwrap();
+
+    assert_eq!(provider.name(), "whistle");
+    assert!(provider.streaming_append_only());
+
+    // Unsupported language rejected before worker spawn
+    let wav1s = build_raw_wav(1, 1, WHISTLE_SAMPLE_RATE, 16, &vec![0u8; 32_000]);
+    assert_eq!(
+        provider
+            .transcribe(&TranscribeParams {
+                recording: SpeechRecording {
+                    audio: wav1s.clone(),
+                    ..SpeechRecording::default()
+                },
+                language: Some("pt".into()),
+                ..TranscribeParams::default()
+            })
+            .await
+            .err(),
+        Some(HttpError::InvalidRequest)
+    );
+
+    // Non-WAV rejected
+    assert_eq!(
+        provider
+            .transcribe(&TranscribeParams {
+                recording: SpeechRecording {
+                    audio: vec![1, 2, 3],
+                    ..SpeechRecording::default()
+                },
+                ..TranscribeParams::default()
+            })
+            .await
+            .err(),
+        Some(HttpError::InvalidRequest)
+    );
+
+    // Silence returns empty text and language: None
+    let silence = provider
+        .transcribe(&TranscribeParams {
+            recording: SpeechRecording {
+                audio: wav1s.clone(),
+                prompt: Some("SILENCE_MODE".into()),
+                ..SpeechRecording::default()
+            },
+            ..TranscribeParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(silence.text, "");
+    assert_eq!(silence.language, None);
+    assert!(silence.segments.is_none());
+
+    // 61s audio splits into 3 windows (0s, 30s, 60s) with corrected offsets & BCP-47 language
+    let wav61s = build_raw_wav(
+        1,
+        1,
+        WHISTLE_SAMPLE_RATE,
+        16,
+        &vec![0u8; 61 * WHISTLE_SAMPLE_RATE as usize * 2],
+    );
+    let multi = provider
+        .transcribe(&TranscribeParams {
+            recording: SpeechRecording {
+                audio: wav61s,
+                prompt: Some("Acme".into()),
+                ..SpeechRecording::default()
+            },
+            language: Some("de-DE".into()),
+            timestamp_granularity: Some(TimestampGranularity::Word),
+            ..TranscribeParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(multi.language.as_deref(), Some("de"));
+    assert_eq!(multi.text, "chunk 1 Acme chunk 2 Acme chunk 3 Acme");
+    let segs = multi.segments.unwrap();
+    assert_eq!(segs.len(), 3);
+    assert_eq!(
+        segs.iter().map(|s| s.start).collect::<Vec<_>>(),
+        vec![0.0, 30.0, 60.0]
+    );
+    let words = multi.words.unwrap();
+    assert_eq!(
+        words.iter().map(|w| w.start).collect::<Vec<_>>(),
+        vec![0.0, 30.0, 60.0]
+    );
+
+    // Streaming: odd-byte chunk splitting, deduped partials, delta + stop tail + final
+    let pcm = vec![0u8; 2 * WHISTLE_SAMPLE_RATE as usize * 2 + 1];
+    let frames: Vec<_> = pcm.chunks(3333).map(|c| Ok(c.to_vec())).collect();
+    let bonded: &dyn SpeechProvider = &provider;
+    let mut events = bonded
+        .transcribe_stream(
+            Box::pin(stream::iter(frames)),
+            TranscribeStreamParams::default(),
+        )
+        .await
+        .unwrap();
+    let mut collected = Vec::new();
+    while let Some(ev) = events.next().await {
+        match ev {
+            TranscriptionStreamEvent::Partial { text } => collected.push(("partial", text)),
+            TranscriptionStreamEvent::Delta { text } => collected.push(("delta", text)),
+            TranscriptionStreamEvent::Final { text, words: None } => {
+                collected.push(("final", text))
+            }
+            _ => panic!("unexpected Whistle stream event"),
+        }
+    }
+    assert_eq!(
+        collected,
+        vec![
+            ("partial", "Hello".into()),
+            ("delta", "Hello world".into()),
+            ("delta", "done".into()),
+            ("final", "Hello world done".into()),
+        ]
+    );
+
+    // Invalid sample rate (0) rejected up front
+    assert!(
+        provider
+            .transcribe_stream(
+                Box::pin(stream::empty()),
+                StreamOptions {
+                    sample_rate: 0,
+                    ..StreamOptions::default()
+                }
+            )
+            .is_err()
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

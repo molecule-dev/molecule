@@ -1,11 +1,18 @@
-use std::{collections::HashSet, ffi::OsString, path::PathBuf};
+use std::{
+    collections::HashSet,
+    ffi::OsString,
+    path::{Path, PathBuf},
+};
 
-use crate::{Channel, Effect, Error, Format, Options, Parameter, Session};
+use crate::{
+    Channel, Effect, Error, Format, Options, Parameter, Session, assert_safe_channel_id,
+    sanitize_audio_path,
+};
 
 pub(crate) struct Plan {
     pub sources: Vec<PathBuf>,
-    graph: String,
-    output: String,
+    pub graph: String,
+    pub output: String,
 }
 
 impl Plan {
@@ -62,27 +69,45 @@ pub(crate) fn plan(session: &Session, options: &Options) -> Result<Plan, Error> 
     let mut graph = Vec::new();
     let mut labels = Vec::new();
     let mut ids = HashSet::new();
-    for channel in session
-        .channels
-        .iter()
-        .filter(|channel| !channel.muted && !channel.clips.is_empty())
-    {
-        if !channel_id(&channel.id)
-            || !ids.insert(&channel.id)
+    for channel in &session.channels {
+        assert_safe_channel_id(&channel.id)?;
+        if !ids.insert(&channel.id)
             || !bounded(channel.volume, 0.0, 16.0)
             || !bounded(channel.pan, -1.0, 1.0)
             || channel.effects.len() > 32
         {
             return Err(Error::InvalidSession);
         }
+        for effect in &channel.effects {
+            effect_filter(effect)?;
+        }
+        for clip in &channel.clips {
+            sanitize_audio_path(&clip.audio_url)?;
+            if !(0.0..=86_400.0).contains(&clip.start_time)
+                || !(0.001..=86_400.0).contains(&clip.duration)
+                || !bounded(clip.source_offset, 0.0, 86_400.0)
+            {
+                return Err(Error::InvalidSession);
+            }
+        }
+        if channel.muted || channel.clips.is_empty() {
+            continue;
+        }
         labels.push(channel_graph(channel, &mut graph, &mut sources)?);
     }
     let label = "mix";
     match labels.len() {
-        0 => graph.push(format!(
-            "anullsrc=channel_layout=stereo:sample_rate={}[{label}]",
-            options.sample_rate
-        )),
+        0 => {
+            let layout = if options.channels == 1 {
+                "mono"
+            } else {
+                "stereo"
+            };
+            graph.push(format!(
+                "anullsrc=channel_layout={layout}:sample_rate={}[{label}]",
+                options.sample_rate
+            ));
+        }
         1 => graph.push(format!("{}anull[{label}]", labels[0])),
         _ => graph.push(format!(
             "{}amix=inputs={}:duration=longest:dropout_transition=0[{label}]",
@@ -100,6 +125,33 @@ pub(crate) fn plan(session: &Session, options: &Options) -> Result<Plan, Error> 
         graph: graph.join(";"),
         output: "rendered".to_owned(),
     })
+}
+
+pub(crate) fn command(
+    session: &Session,
+    options: &Options,
+    output_path: &Path,
+) -> Result<(Vec<OsString>, String, String), Error> {
+    sanitize_audio_path(output_path)?;
+    let plan = plan(session, options)?;
+    let filter_graph = plan.graph.clone();
+    let output_stream_label = plan.output.clone();
+    let mut args: Vec<OsString> = ["-nostdin", "-y", "-hide_banner", "-loglevel", "error"]
+        .map(Into::into)
+        .to_vec();
+    for source in &plan.sources {
+        args.extend([
+            "-protocol_whitelist".into(),
+            "file".into(),
+            "-format_whitelist".into(),
+            "wav,mp3,flac,ogg,aac,aiff".into(),
+            "-i".into(),
+            source.as_os_str().to_owned(),
+        ]);
+    }
+    args.extend(plan.arguments(session, options));
+    args.push(output_path.as_os_str().to_owned());
+    Ok((args, filter_graph, output_stream_label))
 }
 
 fn channel_graph(
@@ -200,13 +252,6 @@ fn effect_filter(effect: &Effect) -> Result<Option<String>, Error> {
         )),
         _ => None,
     })
-}
-
-fn channel_id(id: &str) -> bool {
-    (1..=64).contains(&id.len())
-        && id
-            .bytes()
-            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_'))
 }
 
 fn bounded(value: Option<f64>, low: f64, high: f64) -> bool {

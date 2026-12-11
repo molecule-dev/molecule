@@ -4,10 +4,14 @@ use axum::routing::post;
 use axum::{Json, Router};
 use chrono::Utc;
 use hmac::{Hmac, Mac};
-use molecule_api::channel::{
-    Attachment, AttachmentSource, Button, ChannelProvider, Content, OutboundMessage,
+use molecule_api::{
+    channel::{
+        Attachment, AttachmentSource, Button, ChannelError, ChannelProvider, Content,
+        OutboundMessage,
+    },
+    secrets::Definitions,
 };
-use molecule_api_channels::{Slack, SlackOptions};
+use molecule_api_channels::{DEFAULT_SLACK_ENDPOINT, Slack, SlackOptions};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use tokio::{net::TcpListener, sync::mpsc};
@@ -245,5 +249,140 @@ fn slack_configured_signing_key_verifies_one_synthetic_webhook() {
     assert!(provider.verify_webhook_signature(&headers, payload));
     assert!(!provider.verify_webhook_signature(&headers, b"rust-tampered"));
     assert!(!provider.verify_webhook_signature(&signed(payload, now - 301, &signing_key), payload));
+}
+
+#[tokio::test]
+async fn slack_handles_errors_auth_test_preparsed_commands_and_registers_secrets() {
+    assert_eq!(DEFAULT_SLACK_ENDPOINT, "https://slack.com/api");
+
+    let definitions = Definitions::default();
+    Slack::register_secrets(&definitions);
+    assert!(definitions.get("SLACK_BOT_TOKEN").is_some());
+    assert!(definitions.get("SLACK_SIGNING_SECRET").is_some());
+
+    // Missing bot token fails send without network.
+    let unconfigured = Slack::new(None, None, SlackOptions::default()).unwrap();
+    assert_eq!(unconfigured.name(), "slack");
+    assert!(matches!(
+        unconfigured
+            .send(
+                "C123",
+                &OutboundMessage {
+                    content: Content::Text {
+                        text: "hi".to_owned()
+                    },
+                    attachments: Vec::new(),
+                    thread_id: None,
+                }
+            )
+            .await,
+        Err(ChannelError::Unavailable)
+    ));
+    assert!(!unconfigured.verify_webhook_signature(&HeaderMap::new(), b"{}"));
+
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/api/chat.postMessage", post(slack_edge_post))
+        .route("/api/auth.test", post(slack_edge_auth))
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/api", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let provider = Slack::new(
+        Some("xoxb-rust-fixture"),
+        Some("slack-secret"),
+        SlackOptions {
+            base_url: base_url.clone(),
+            ..SlackOptions::default()
+        },
+    )
+    .unwrap();
+
+    // auth.test succeeds when user_id is present.
+    provider.verify_credentials().await.unwrap();
+
+    // Rich message with empty text omits section block; non-image attachment uses title_link.
+    let rich_no_text = OutboundMessage {
+        content: Content::Rich {
+            text: String::new(),
+            buttons: vec![Button {
+                label: "Confirm".to_owned(),
+                value: "ok".to_owned(),
+            }],
+        },
+        attachments: vec![Attachment {
+            filename: Some("spec.pdf".to_owned()),
+            content_type: Some("application/pdf".to_owned()),
+            caption: None,
+            source: Some(AttachmentSource::Url {
+                url: "https://example.test/spec.pdf".to_owned(),
+            }),
+        }],
+        thread_id: None,
+    };
+    provider.send("C_OK", &rich_no_text).await.unwrap();
+    let (_, body) = requests.try_recv().unwrap();
+    assert_eq!(body["blocks"].as_array().unwrap().len(), 1);
+    assert_eq!(body["blocks"][0]["type"], "actions");
+    assert_eq!(
+        body["attachments"][0]["title_link"],
+        "https://example.test/spec.pdf"
+    );
+    assert!(body["attachments"][0].get("image_url").is_none());
+
+    // ok:false and missing ts both surface ChannelError::Unavailable.
+    let simple = OutboundMessage {
+        content: Content::Text {
+            text: "hi".to_owned(),
+        },
+        attachments: Vec::new(),
+        thread_id: None,
+    };
+    assert!(matches!(
+        provider.send("C_FAIL", &simple).await,
+        Err(ChannelError::Unavailable)
+    ));
+    assert!(matches!(
+        provider.send("C_NO_TS", &simple).await,
+        Err(ChannelError::Unavailable)
+    ));
+    assert!(matches!(
+        provider.send("", &simple).await,
+        Err(ChannelError::InvalidMessage)
+    ));
+
+    // Pre-parsed slash command object, missing user defaults to "unknown", non-object fails.
+    let cmd = provider
+        .parse_inbound(json!({"command": "/deploy", "user_id": "U7", "text": "staging"}))
+        .unwrap();
+    assert_eq!(cmd.from, "U7");
+    assert_eq!(cmd.text.as_deref(), Some("/deploy staging"));
+    let anon = provider
+        .parse_inbound(json!({"type": "event_callback", "event": {"text": "hello"}}))
+        .unwrap();
+    assert_eq!(anon.from, "unknown");
+    assert!(provider.parse_inbound(Value::Null).is_err());
+    assert!(provider.parse_inbound(json!(42)).is_err());
+
+    server.abort();
+}
+
+async fn slack_edge_post(
+    State(sender): State<mpsc::UnboundedSender<(HeaderMap, Value)>>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let channel = body["channel"].as_str().unwrap_or_default().to_owned();
+    sender.send((headers, body)).unwrap();
+    match channel.as_str() {
+        "C_FAIL" => Json(json!({"ok": false, "error": "channel_not_found"})),
+        "C_NO_TS" => Json(json!({"ok": true})),
+        _ => Json(json!({"ok": true, "ts": "1760000000.000100"})),
+    }
+}
+
+async fn slack_edge_auth() -> Json<Value> {
+    Json(json!({"ok": true, "user_id": "U_BOT"}))
 }
 use std::{path::PathBuf, process::Command};

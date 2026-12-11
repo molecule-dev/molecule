@@ -1108,3 +1108,584 @@ fn options(profile: Profile, database: Option<Arc<dyn Database>>) -> Options {
         ..Options::default()
     }
 }
+
+#[tokio::test]
+async fn express_defaults_billing_handlers_analytics_and_dev_fallbacks_contract() {
+    use std::collections::BTreeMap;
+
+    use axum::middleware;
+    use molecule_api::{
+        analytics::{ANALYTICS, Analytics, AnalyticsError, Event, PageView, User},
+        email::{SendFuture, SendResult},
+        logger::{Entry, LOGGER, Level, Logger},
+        payments::{
+            BillingCancellation, BillingCheckout, BillingOperations, PAYMENTS, PLANS, PaymentError,
+            PaymentProvider, SubscriptionChange, UpdatedSubscription,
+        },
+    };
+    use molecule_api_runtime_defaults::{
+        billing::{BillingOptions, EffectiveTier, PricingPrice, PricingTier, billing_router},
+        handlers::{
+            AuthEventTracker, AuthzResult, internal_error_response, require_auth,
+            require_ownership, require_user_ownership, track_auth_event, validate_id_param,
+            validate_uuid_param, validation_error_response,
+        },
+        setup::{
+            dev_fallback_allowed, non_prod_default_model, setup_api_analytics_default,
+            setup_emails_mailgun_or_capture, setup_service_payment,
+        },
+    };
+
+    // 1. Recording logger + analytics + stub Stripe payment provider.
+    #[derive(Default)]
+    struct RecordedLogs(Mutex<Vec<(Level, String)>>);
+    impl Logger for RecordedLogs {
+        fn emit(&self, entry: Entry<'_>) {
+            self.0
+                .lock()
+                .unwrap()
+                .push((entry.level, entry.message.to_owned()));
+        }
+    }
+
+    #[derive(Default)]
+    struct RecordedAnalytics(Mutex<Vec<(String, Option<String>)>>);
+    #[async_trait]
+    impl Analytics for RecordedAnalytics {
+        async fn identify(&self, _user: User) -> Result<(), AnalyticsError> {
+            Ok(())
+        }
+        async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+            let method = event
+                .properties
+                .as_ref()
+                .and_then(|p| p.get("method"))
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            self.0.lock().unwrap().push((event.name, method));
+            Ok(())
+        }
+        async fn page(&self, _page: PageView) -> Result<(), AnalyticsError> {
+            Ok(())
+        }
+    }
+
+    struct StubStripe {
+        mode: Mutex<String>,
+    }
+    #[async_trait]
+    impl BillingCheckout for StubStripe {
+        async fn checkout(
+            &self,
+            _user: Uuid,
+            product: &str,
+        ) -> Result<SubscriptionChange, PaymentError> {
+            let mode = self.mode.lock().unwrap().clone();
+            match mode.as_str() {
+                "url" => Ok(SubscriptionChange::Checkout {
+                    url: format!("https://checkout.stripe.test/{product}"),
+                }),
+                "updated" => Ok(SubscriptionChange::Updated {
+                    subscription: Some(UpdatedSubscription {
+                        expires_at: Some("2027-01-01T00:00:00Z".into()),
+                        auto_renews: Some(true),
+                    }),
+                }),
+                _ => Ok(SubscriptionChange::Unchanged),
+            }
+        }
+    }
+    #[async_trait]
+    impl BillingCancellation for StubStripe {
+        async fn cancel(&self, _user: Uuid) -> Result<bool, PaymentError> {
+            Ok(self.mode.lock().unwrap().as_str() != "no-sub")
+        }
+    }
+    #[async_trait]
+    impl PaymentProvider for StubStripe {
+        fn provider_name(&self) -> &'static str {
+            "stripe"
+        }
+        fn billing(&self) -> BillingOperations<'_> {
+            BillingOperations {
+                checkout: Some(self),
+                cancellation: Some(self),
+                portal: None,
+            }
+        }
+    }
+
+    struct DummyMailgun;
+    impl EmailTransport for DummyMailgun {
+        fn send_mail(&self, _message: Message) -> SendFuture<'_> {
+            Box::pin(async {
+                Ok(SendResult {
+                    message_id: Some("mailgun-live".into()),
+                    accepted: vec![],
+                    rejected: vec![],
+                    response: None,
+                })
+            })
+        }
+    }
+
+    // 2. Development vs production fallback rules and non_prod_default_model.
+    let dev_cfg = Settings(Values::new());
+    let prod_cfg = Settings(Values::from([(
+        "NODE_ENV".into(),
+        SecretValue::new("production"),
+    )]));
+    let override_cfg = Settings(Values::from([(
+        "OPENAI_TEXT_MODEL".into(),
+        SecretValue::new("gpt-custom"),
+    )]));
+    assert!(dev_fallback_allowed(&dev_cfg));
+    assert!(!dev_fallback_allowed(&prod_cfg));
+    assert_eq!(
+        non_prod_default_model(&dev_cfg, "OPENAI_TEXT_MODEL", "gpt-4o-mini").as_deref(),
+        Some("gpt-4o-mini")
+    );
+    assert_eq!(
+        non_prod_default_model(&override_cfg, "OPENAI_TEXT_MODEL", "gpt-4o-mini").as_deref(),
+        Some("gpt-custom")
+    );
+    assert_eq!(
+        non_prod_default_model(&prod_cfg, "OPENAI_TEXT_MODEL", "gpt-4o-mini"),
+        None
+    );
+
+    let dev_bonds = Arc::new(Registry::default());
+    let dev_logs = Arc::new(RecordedLogs::default());
+    dev_bonds.bond(LOGGER, dev_logs.clone());
+    assert!(
+        setup_emails_mailgun_or_capture(&dev_bonds, &dev_cfg, Arc::new(DummyMailgun)).is_some()
+    );
+    assert!(dev_logs.0.lock().unwrap().iter().any(|(level, msg)| {
+        *level == Level::Info && msg.contains("@molecule/api-emails-capture")
+    }));
+
+    // Production NEVER swaps Mailgun to capture even when MAILGUN_* env is missing.
+    let prod_bonds = Arc::new(Registry::default());
+    assert!(
+        setup_emails_mailgun_or_capture(&prod_bonds, &prod_cfg, Arc::new(DummyMailgun)).is_none()
+    );
+    let sent = prod_bonds
+        .require(EMAILS)
+        .unwrap()
+        .send_mail(
+            serde_json::from_value(json!({
+                "from": "a@example.test",
+                "to": "b@example.test",
+                "subject": "hi",
+                "text": "hello"
+            }))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sent.message_id.as_deref(), Some("mailgun-live"));
+
+    // No-op default analytics succeeds without error.
+    setup_api_analytics_default(&dev_bonds);
+    dev_bonds
+        .require(ANALYTICS)
+        .unwrap()
+        .track(Event {
+            name: "ping".into(),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+
+    // 3. Schema validators + ownership guards (404 on missing OR non-owner, never 403) + response helpers.
+    assert!(validate_id_param("abc"));
+    assert!(!validate_id_param(""));
+    assert!(validate_uuid_param("11111111-1111-1111-1111-111111111111"));
+    assert!(!validate_uuid_param("not-a-uuid"));
+
+    let db: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    db.query(
+        "CREATE TABLE projects (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL)",
+        &[],
+    )
+    .await
+    .unwrap();
+    db.query(
+        "CREATE TABLE notes (id TEXT PRIMARY KEY, user_id TEXT NOT NULL)",
+        &[],
+    )
+    .await
+    .unwrap();
+    db.query(
+        "INSERT INTO projects (id, owner_id) VALUES ('p1', 'u1')",
+        &[],
+    )
+    .await
+    .unwrap();
+    db.query("INSERT INTO notes (id, user_id) VALUES ('n1', 'u1')", &[])
+        .await
+        .unwrap();
+
+    assert!(
+        require_ownership(db.clone(), "projects", Parameter::Text("p1"), "u1")
+            .await
+            .unwrap()
+            .is_ok()
+    );
+    assert_eq!(
+        require_ownership(db.clone(), "projects", Parameter::Text("p1"), "u2")
+            .await
+            .unwrap()
+            .status_if_denied(),
+        Some(StatusCode::NOT_FOUND)
+    );
+    assert_eq!(
+        require_ownership(db.clone(), "projects", Parameter::Text("missing"), "u1")
+            .await
+            .unwrap(),
+        AuthzResult::NotFound
+    );
+    assert!(
+        require_user_ownership(db.clone(), "notes", Parameter::Text("n1"), "u1")
+            .await
+            .unwrap()
+            .is_ok()
+    );
+    assert_eq!(
+        require_user_ownership(db.clone(), "notes", Parameter::Text("n1"), "u2")
+            .await
+            .unwrap(),
+        AuthzResult::NotFound
+    );
+
+    let val_resp = validation_error_response(&dev_bonds, r#"[{"path":"email"}]"#);
+    assert_eq!(val_resp.status(), StatusCode::BAD_REQUEST);
+    let val_body: Value =
+        serde_json::from_slice(&to_bytes(val_resp.into_body(), 4096).await.unwrap()).unwrap();
+    assert_eq!(
+        val_body,
+        json!({"error": "Validation failed", "issues": [{"path": "email"}]})
+    );
+    let int_resp = internal_error_response(&dev_bonds, Some("db down"));
+    assert_eq!(int_resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(
+        dev_logs
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(level, msg)| *level == Level::Error && msg == "db down")
+    );
+
+    // 4. Billing router: plan registration at construction + missing planKeys warning + checkout/cancel/status/tiers + auth/track middleware.
+    let app = App::new(options(Profile::Standard, Some(db.clone()))).unwrap();
+    let bonds = app.bonds();
+    let logs = Arc::new(RecordedLogs::default());
+    let analytics = Arc::new(RecordedAnalytics::default());
+    bonds.bond(LOGGER, logs.clone());
+    bonds.bond(ANALYTICS, analytics.clone());
+    setup_service_payment(&bonds, db.clone()).await.unwrap();
+    let auth = app.auth(AuthConfig::default()).await.unwrap();
+
+    // Sign up a real user to get a valid JWT.
+    let signup = auth
+        .router()
+        .oneshot(
+            Request::post("/users")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({"username": "billing-user", "password": Uuid::new_v4().to_string()})
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(signup.status(), StatusCode::CREATED);
+    let signup_json: Value =
+        serde_json::from_slice(&to_bytes(signup.into_body(), 16 * 1024).await.unwrap()).unwrap();
+    let token = signup_json["accessToken"].as_str().unwrap().to_owned();
+
+    let tiers_list = vec![
+        PricingTier {
+            key: "free".into(),
+            name: Some("Free".into()),
+            prices: vec![PricingPrice {
+                stripe_price_id: None,
+                period: Some("month".into()),
+                price: Some("$0".into()),
+            }],
+        },
+        PricingTier {
+            key: "pro".into(),
+            name: Some("Pro".into()),
+            prices: vec![
+                PricingPrice {
+                    stripe_price_id: Some("price_pro_m".into()),
+                    period: Some("month".into()),
+                    price: Some("$12".into()),
+                },
+                PricingPrice {
+                    stripe_price_id: Some("price_pro_y".into()),
+                    period: Some("year".into()),
+                    price: Some("$120".into()),
+                },
+            ],
+        },
+        PricingTier {
+            key: "orphan".into(),
+            name: Some("Orphan".into()),
+            prices: vec![PricingPrice {
+                stripe_price_id: Some("price_orphan_m".into()),
+                period: Some("month".into()),
+                price: Some("$99".into()),
+            }],
+        },
+    ];
+    let plan_keys = BTreeMap::from([
+        ("free".into(), "free".into()),
+        ("proMonthly".into(), "stripeMonthly".into()),
+        ("proYearly".into(), "stripeYearly".into()),
+    ]);
+    let billing = billing_router(
+        auth.clone(),
+        bonds.clone(),
+        BillingOptions {
+            get_pricing_tiers: Arc::new(move || tiers_list.clone()),
+            plan_keys,
+            free_plan_key: "free".into(),
+            resolve_tier: Arc::new(|_uid| {
+                Box::pin(async {
+                    EffectiveTier {
+                        plan_key: "stripeMonthly".into(),
+                        category: "pro".into(),
+                        name: "Pro".into(),
+                        limits_json: r#"{"seats":10}"#.into(),
+                    }
+                })
+            }),
+        },
+    );
+
+    // Plans registered into PLANS at construction; orphan tier warned loudly.
+    let plans = bonds.require(PLANS).unwrap();
+    assert!(plans.find("stripeMonthly").is_some());
+    assert!(plans.find("stripeYearly").is_some());
+    assert!(plans.find("free").is_none());
+    assert!(
+        logs.0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(lvl, msg)| *lvl == Level::Warn && msg.contains("orphanMonthly"))
+    );
+
+    // Public GET /tiers works without auth.
+    let tiers_res = billing
+        .clone()
+        .oneshot(Request::get("/tiers").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(tiers_res.status(), StatusCode::OK);
+    let tiers_json: Value =
+        serde_json::from_slice(&to_bytes(tiers_res.into_body(), 16 * 1024).await.unwrap()).unwrap();
+    assert_eq!(tiers_json["data"].as_array().unwrap().len(), 3);
+
+    // Unauthenticated /status returns 401; authenticated returns tier with isFree: false.
+    assert_eq!(
+        billing
+            .clone()
+            .oneshot(Request::get("/status").body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let status_res = billing
+        .clone()
+        .oneshot(
+            Request::get("/status")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(status_res.status(), StatusCode::OK);
+    let status_json: Value =
+        serde_json::from_slice(&to_bytes(status_res.into_body(), 8192).await.unwrap()).unwrap();
+    assert_eq!(
+        status_json,
+        json!({"planKey": "stripeMonthly", "category": "pro", "name": "Pro", "limits": {"seats": 10}, "isFree": false})
+    );
+
+    // Unknown priceId returns 400; missing Stripe provider returns 503.
+    let bad_price = billing
+        .clone()
+        .oneshot(
+            Request::post("/checkout")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"priceId":"price_bogus"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad_price.status(), StatusCode::BAD_REQUEST);
+
+    let no_provider = billing
+        .clone()
+        .oneshot(
+            Request::post("/checkout")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"priceId":"price_pro_m"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(no_provider.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+    // Bond Stripe provider -> checkout returns checkoutUrl, updated mode returns updated+subscription, cancel works!
+    let stripe = Arc::new(StubStripe {
+        mode: Mutex::new("url".into()),
+    });
+    bonds.bond_named(PAYMENTS, "stripe", stripe.clone());
+    let ok_checkout = billing
+        .clone()
+        .oneshot(
+            Request::post("/checkout")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"priceId":"price_pro_m"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ok_checkout.status(), StatusCode::OK);
+    let ok_checkout_json: Value =
+        serde_json::from_slice(&to_bytes(ok_checkout.into_body(), 8192).await.unwrap()).unwrap();
+    assert_eq!(
+        ok_checkout_json,
+        json!({"checkoutUrl": "https://checkout.stripe.test/price_pro_m"})
+    );
+
+    *stripe.mode.lock().unwrap() = "updated".into();
+    let updated_checkout = billing
+        .clone()
+        .oneshot(
+            Request::post("/checkout")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"priceId":"price_pro_y"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let updated_json: Value =
+        serde_json::from_slice(&to_bytes(updated_checkout.into_body(), 8192).await.unwrap())
+            .unwrap();
+    assert_eq!(updated_json["updated"], true);
+    assert_eq!(updated_json["subscription"]["autoRenews"], true);
+
+    *stripe.mode.lock().unwrap() = "unchanged".into();
+    assert_eq!(
+        billing
+            .clone()
+            .oneshot(
+                Request::post("/checkout")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"priceId":"price_pro_m"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::BAD_GATEWAY
+    );
+
+    *stripe.mode.lock().unwrap() = "cancel-ok".into();
+    let canceled = billing
+        .clone()
+        .oneshot(
+            Request::post("/cancel")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(canceled.status(), StatusCode::OK);
+    let canceled_json: Value =
+        serde_json::from_slice(&to_bytes(canceled.into_body(), 4096).await.unwrap()).unwrap();
+    assert_eq!(canceled_json, json!({"canceled": true}));
+
+    *stripe.mode.lock().unwrap() = "no-sub".into();
+    assert_eq!(
+        billing
+            .oneshot(
+                Request::post("/cancel")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    // 5. require_auth + track_auth_event middleware emit analytics on 2xx and warn on 4xx.
+    analytics.0.lock().unwrap().clear();
+    let protected = Router::new()
+        .route("/private", get(|| async { StatusCode::OK }))
+        .route_layer(middleware::from_fn_with_state(
+            (auth, bonds.clone()),
+            require_auth,
+        ))
+        .route_layer(middleware::from_fn_with_state(
+            AuthEventTracker {
+                bonds: bonds.clone(),
+                event_name: "user.private",
+            },
+            track_auth_event,
+        ));
+    assert_eq!(
+        protected
+            .clone()
+            .oneshot(Request::get("/private").body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        protected
+            .oneshot(
+                Request::get("/private")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        *analytics.0.lock().unwrap(),
+        vec![("user.private".to_owned(), Some("GET".to_owned()))]
+    );
+    assert!(
+        logs.0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(lvl, msg)| *lvl == Level::Warn && msg.contains("[auth] user.private failed"))
+    );
+}

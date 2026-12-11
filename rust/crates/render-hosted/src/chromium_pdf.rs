@@ -12,9 +12,11 @@ use serde_json::{Map, Value, json};
 use tokio::sync::Semaphore;
 
 use crate::{
-    chromium,
+    chromium::{self, LaunchOptions, Target},
     programmatic_pdf::{NativePdf, interpolate_html, units, validate_html},
 };
+
+pub use crate::chromium::{DEFAULT_LAUNCH_ARGS, DEFAULT_TIMEOUT};
 
 const OUTPUT_LIMIT: usize = 32 * 1024 * 1024;
 type Result<T> = std::result::Result<T, ServiceError>;
@@ -23,6 +25,9 @@ type Result<T> = std::result::Result<T, ServiceError>;
 pub struct ChromiumPdf {
     executable: PathBuf,
     timeout: Duration,
+    headless: bool,
+    launch_args: Vec<String>,
+    allow_private_networks: bool,
     delimiters: (String, String),
     documents: NativePdf,
     concurrency: Semaphore,
@@ -36,6 +41,12 @@ impl ChromiumPdf {
         Ok(Self {
             executable,
             timeout,
+            headless: true,
+            launch_args: DEFAULT_LAUNCH_ARGS
+                .iter()
+                .map(|arg| (*arg).to_owned())
+                .collect(),
+            allow_private_networks: false,
             delimiters: ("{{".into(), "}}".into()),
             documents: NativePdf::default(),
             concurrency: Semaphore::new(2),
@@ -49,6 +60,42 @@ impl ChromiumPdf {
         self.delimiters = (open, close);
         Ok(self)
     }
+
+    pub fn with_launch_args(mut self, launch_args: Vec<String>) -> Self {
+        self.launch_args = launch_args;
+        self
+    }
+
+    pub fn with_headless(mut self, headless: bool) -> Self {
+        self.headless = headless;
+        self
+    }
+
+    pub fn with_allow_private_networks(mut self, allow: bool) -> Self {
+        self.allow_private_networks = allow;
+        self
+    }
+
+    pub fn timeout(&self) -> Duration {
+        self.timeout
+    }
+
+    pub fn headless(&self) -> bool {
+        self.headless
+    }
+
+    pub fn launch_args(&self) -> &[String] {
+        &self.launch_args
+    }
+
+    pub fn allow_private_networks(&self) -> bool {
+        self.allow_private_networks
+    }
+}
+
+/// Creates a Chromium-backed PDF provider with the default 30-second timeout.
+pub fn create_provider(executable: PathBuf) -> Result<ChromiumPdf> {
+    ChromiumPdf::new(executable, DEFAULT_TIMEOUT)
 }
 
 #[async_trait]
@@ -60,10 +107,16 @@ impl PdfProvider for ChromiumPdf {
             .await
             .map_err(|_| HttpError::TimedOut)?
             .map_err(|_| HttpError::Unavailable)?;
-        let value = chromium::render_document(
-            &self.executable,
-            html,
-            self.timeout,
+        let launch = LaunchOptions {
+            executable: &self.executable,
+            headless: self.headless,
+            launch_args: &self.launch_args,
+            allow_private_networks: self.allow_private_networks,
+            deadline: self.timeout,
+        };
+        let value = chromium::render(
+            &launch,
+            Target::Html(html),
             chromium::Operation::Print(parameters),
         )
         .await?;
@@ -113,7 +166,8 @@ impl PdfProvider for ChromiumPdf {
     }
 }
 
-fn print_options(options: Options) -> Result<Value> {
+/// Converts Molecule PDF options into Chrome DevTools `Page.printToPDF` parameters.
+pub fn print_options(options: Options) -> Result<Value> {
     let (width, height) = match options.format.unwrap_or(PageFormat::A4) {
         PageFormat::A3 => (11.6929, 16.5354),
         PageFormat::A4 => (8.2677, 11.6929),

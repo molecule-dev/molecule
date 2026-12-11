@@ -83,6 +83,8 @@ fn native_png_rejects_external_files_and_invalid_inline_images() {
         json!({"src":"file:///rust-private-fixture.png"}),
         json!({"src":"https://example.test/rust-png-fixture"}),
         json!({"data":"data:image/png;base64,QVhVTQ=="}),
+        json!({"data":"data:image/png;base64,!!!not-base64!!!"}),
+        json!({"data":"image/png;base64,AA=="}),
     ] {
         let mut layer = json!({"kind":"image","x":0,"y":0,"width":12,"height":15});
         layer
@@ -96,4 +98,77 @@ fn native_png_rejects_external_files_and_invalid_inline_images() {
             Err(RenderError::InvalidImage)
         );
     }
+}
+
+#[test]
+fn native_png_renders_jpeg_bytes_without_mime_and_stroke_only_text() {
+    use std::io::Cursor;
+
+    use molecule_api_canvas_render::{Affine, ImageSource, Layer, ShapeStyle, render_png};
+
+    // Encode a solid red 4x4 JPEG in memory.
+    let mut jpeg = Vec::new();
+    let img = image::RgbImage::from_pixel(4, 4, image::Rgb([220, 20, 20]));
+    img.write_to(&mut Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
+        .unwrap();
+
+    // Passing JPEG bytes with mime_type: None must sniff JPEG and render red pixels.
+    let doc = CanvasDocument {
+        width: 16.0,
+        height: 16.0,
+        background: Some("#ffffff".to_owned()),
+        layers: vec![Layer::Image {
+            x: 0.0,
+            y: 0.0,
+            width: 16.0,
+            height: 16.0,
+            affine: Affine::default(),
+            source: ImageSource::Bytes {
+                buffer: jpeg,
+                mime_type: None,
+            },
+        }],
+    };
+    let png_bytes = render_png(&doc, RenderOptions::new(Format::Png)).unwrap();
+    let rendered = image::load_from_memory(&png_bytes).unwrap().to_rgba8();
+    assert_eq!(rendered.dimensions(), (16, 16));
+    let center = rendered.get_pixel(8, 8).0;
+    assert!(
+        center[0] > 180 && center[1] < 80 && center[2] < 80,
+        "expected red JPEG pixels, got {center:?}"
+    );
+
+    // Stroke-only text (fill: None, stroke: Some("#ff0000")) must NOT be filled solid black.
+    let text_doc = CanvasDocument {
+        width: 80.0,
+        height: 40.0,
+        background: Some("#ffffff".to_owned()),
+        layers: vec![Layer::Text {
+            x: 10.0,
+            y: 30.0,
+            text: "H".to_owned(),
+            font_family: None,
+            font_size: Some(28.0),
+            font_weight: None,
+            italic: None,
+            align: None,
+            baseline: None,
+            affine: Affine::default(),
+            style: ShapeStyle {
+                fill: None,
+                stroke: Some("#ff0000".to_owned()),
+                stroke_width: Some(1.5),
+            },
+        }],
+    };
+    let text_png = render_png(&text_doc, RenderOptions::new(Format::Png)).unwrap();
+    let text_img = image::load_from_memory(&text_png).unwrap().to_rgba8();
+    let black_pixels = text_img
+        .pixels()
+        .filter(|p| p.0[0] < 30 && p.0[1] < 30 && p.0[2] < 30)
+        .count();
+    assert_eq!(
+        black_pixels, 0,
+        "stroke-only text must not paint solid black fill"
+    );
 }

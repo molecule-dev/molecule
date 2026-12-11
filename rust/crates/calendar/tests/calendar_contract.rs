@@ -555,3 +555,270 @@ fn free_slots_clip_and_coalesce_busy_times_without_leaking_partial_slots() {
     options.duration_minutes = f64::INFINITY;
     assert!(compute_free_slots(&busy, &options).unwrap().is_empty());
 }
+
+#[test]
+fn calendar_providers_register_required_oauth_secrets() {
+    use molecule_api::secrets::Definitions;
+    use molecule_api_calendar_providers::{
+        MICROSOFT_DEFAULT_SCOPE, register_google_secrets, register_microsoft_secrets,
+    };
+
+    let defs = Definitions::default();
+    register_google_secrets(&defs);
+    register_microsoft_secrets(&defs);
+    GoogleCalendar::register_secrets(&defs);
+    MicrosoftCalendar::register_secrets(&defs);
+
+    for key in [
+        "OAUTH_GOOGLE_CLIENT_ID",
+        "OAUTH_GOOGLE_CLIENT_SECRET",
+        "OAUTH_MICROSOFT_CLIENT_ID",
+        "OAUTH_MICROSOFT_CLIENT_SECRET",
+    ] {
+        let def = defs.get(key).expect(key);
+        assert!(def.required);
+        assert!(def.help_url.is_some());
+    }
+    assert_eq!(
+        MICROSOFT_DEFAULT_SCOPE,
+        "https://graph.microsoft.com/.default offline_access"
+    );
+    let google_defaults = Options::google();
+    assert_eq!(
+        google_defaults.api_endpoint,
+        "https://www.googleapis.com/calendar/v3"
+    );
+    assert_eq!(
+        google_defaults.token_endpoint,
+        "https://oauth2.googleapis.com/token"
+    );
+    assert_eq!(google_defaults.timeout, Duration::from_secs(15));
+    let ms_defaults = Options::microsoft();
+    assert_eq!(ms_defaults.api_endpoint, "https://graph.microsoft.com/v1.0");
+    assert_eq!(
+        ms_defaults.token_endpoint,
+        "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+    );
+    assert_eq!(ms_defaults.timeout, Duration::from_secs(15));
+}
+
+#[tokio::test]
+async fn google_calendar_handles_timed_events_future_expiry_and_non_401_errors() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let refresh_calls = Arc::new(AtomicUsize::new(0));
+    let refresh_counter = refresh_calls.clone();
+    let fixture = Fixture::start(Router::new().fallback(move |request: Request| {
+        let refresh_counter = refresh_counter.clone();
+        async move {
+            let (parts, body) = request.into_parts();
+            let body = to_bytes(body, 4096).await.unwrap();
+            let path = parts.uri.path();
+            if path == "/token" {
+                refresh_counter.fetch_add(1, Ordering::Relaxed);
+                return json_response(json!({ "access_token": "" }));
+            }
+            if parts.headers["authorization"] == "Bearer trigger-500" {
+                return (StatusCode::INTERNAL_SERVER_ERROR, "secret-token-leak").into_response();
+            }
+            match (parts.method.as_str(), path) {
+                ("GET", "/calendar/v3/users/me/calendarList") => {
+                    json_response(json!({ "items": [{ "id": "primary" }] }))
+                }
+                ("GET", "/calendar/v3/calendars/primary/events") => {
+                    let q = query(parts.uri.query());
+                    assert_eq!(q["singleEvents"], "false");
+                    assert_eq!(q["orderBy"], "startTime");
+                    assert!(!q.contains_key("maxResults"));
+                    json_response(json!({}))
+                }
+                ("POST", "/calendar/v3/calendars/primary/events") => {
+                    let payload: Value = serde_json::from_slice(&body).unwrap();
+                    assert_eq!(
+                        payload["start"],
+                        json!({ "dateTime": START, "timeZone": "America/New_York" })
+                    );
+                    assert_eq!(
+                        payload["end"],
+                        json!({ "dateTime": END, "timeZone": "America/New_York" })
+                    );
+                    assert_eq!(payload["location"], "Room 1");
+                    assert_eq!(payload["status"], "confirmed");
+                    json_response(json!({
+                        "id": "timed-1",
+                        "summary": "Standup",
+                        "location": "Room 1",
+                        "status": "confirmed",
+                        "hangoutLink": "https://meet.google.com/abc",
+                        "start": { "dateTime": START, "timeZone": "America/New_York" },
+                        "end": { "dateTime": END, "timeZone": "America/New_York" }
+                    }))
+                }
+                _ => StatusCode::NOT_FOUND.into_response(),
+            }
+        }
+    }))
+    .await;
+
+    let google = GoogleCalendar::new(fixture.options("/calendar/v3")).unwrap();
+    let future = creds(
+        "rust-valid-access",
+        Some(chrono::Utc::now().timestamp_millis() + 60_000),
+    );
+    let cals = google.list_calendars(&future).await.unwrap();
+    assert_eq!(cals.data.len(), 1);
+    assert_eq!(cals.data[0].summary, "");
+    assert!(cals.credentials.is_none());
+    assert_eq!(refresh_calls.load(Ordering::Relaxed), 0);
+
+    let events = google
+        .list_events(
+            &future,
+            "primary",
+            &ListEventsOptions {
+                time_min: START.into(),
+                time_max: END.into(),
+                max_results: None,
+                single_events: Some(false),
+                order_by: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(events.data.is_empty());
+
+    let created = google
+        .create_event(
+            &future,
+            "primary",
+            CalendarEvent {
+                summary: "Standup".into(),
+                location: Some("Room 1".into()),
+                start: START.into(),
+                end: END.into(),
+                time_zone: Some("America/New_York".into()),
+                status: Some("confirmed".into()),
+                ..CalendarEvent::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(created.data.all_day, Some(false));
+    assert_eq!(created.data.time_zone.as_deref(), Some("America/New_York"));
+    assert_eq!(
+        created.data.hangout_link.as_deref(),
+        Some("https://meet.google.com/abc")
+    );
+
+    // Non-401 error does NOT refresh and redacts upstream body.
+    let err = google
+        .list_calendars(&creds("trigger-500", None))
+        .await
+        .unwrap_err();
+    assert_eq!(err, CalendarError::Transport(HttpError::Rejected(500)));
+    assert!(!err.to_string().contains("secret-token-leak"));
+    assert_eq!(refresh_calls.load(Ordering::Relaxed), 0);
+
+    // Empty access_token from refresh endpoint returns Refresh(InvalidResponse).
+    let empty_err = google
+        .list_calendars(&creds("rust-expired", Some(0)))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        empty_err,
+        CalendarError::Refresh(HttpError::InvalidResponse)
+    );
+    assert_eq!(refresh_calls.load(Ordering::Relaxed), 1);
+}
+
+#[tokio::test]
+async fn microsoft_calendar_handles_custom_scope_unrotated_refresh_and_graph_variants() {
+    let fixture = Fixture::start(Router::new().fallback(|request: Request| async move {
+        let (parts, body) = request.into_parts();
+        let body = to_bytes(body, 4096).await.unwrap();
+        let path = parts.uri.path();
+        if path == "/token" {
+            let fields = query(Some(std::str::from_utf8(&body).unwrap()));
+            assert_eq!(fields["scope"], "custom-scope");
+            // Omit refresh_token to verify original refresh_token is preserved.
+            return json_response(json!({
+                "access_token": "ms-fresh-token",
+                "expires_in": 3600
+            }));
+        }
+        assert_eq!(parts.headers["authorization"], "Bearer ms-fresh-token");
+        match (parts.method.as_str(), path) {
+            ("GET", "/v1.0/me/calendars") => json_response(json!({
+                "value": [{ "id": "cal-ro", "name": "Shared", "canEdit": false }]
+            })),
+            ("GET", "/v1.0/me/calendars/cal-ro/calendarView") => {
+                let q = query(parts.uri.query());
+                assert_eq!(q["$orderby"], "start/dateTime");
+                assert!(!q.contains_key("$top"));
+                json_response(json!({
+                    "value": [{
+                        "id": "ev-ms",
+                        "subject": "All Day",
+                        "body": { "contentType": "text", "content": "Full body" },
+                        "bodyPreview": "Preview",
+                        "isAllDay": true,
+                        "showAs": "free",
+                        "onlineMeetingUrl": "https://teams.example.invalid/fallback",
+                        "start": { "dateTime": "2026-05-04T00:00:00.0000000", "timeZone": "UTC" },
+                        "end": { "dateTime": "2026-05-05T00:00:00.0000000", "timeZone": "UTC" }
+                    }]
+                }))
+            }
+            _ => StatusCode::NOT_FOUND.into_response(),
+        }
+    }))
+    .await;
+
+    assert!(matches!(
+        MicrosoftCalendar::with_scope(fixture.options("/v1.0"), "   "),
+        Err(CalendarError::Transport(HttpError::InvalidConfiguration))
+    ));
+    let ms = MicrosoftCalendar::with_scope(fixture.options("/v1.0"), "custom-scope").unwrap();
+    let res = ms.list_calendars(&creds("old", Some(0))).await.unwrap();
+    assert_eq!(res.data[0].access_role.as_deref(), Some("reader"));
+    let rotated = res.credentials.unwrap();
+    assert_eq!(rotated.access_token.expose(), "ms-fresh-token");
+    assert_eq!(rotated.refresh_token.expose(), "rust-fixture-refresh");
+
+    let events = ms
+        .list_events(
+            &rotated,
+            "cal-ro",
+            &ListEventsOptions {
+                time_min: START.into(),
+                time_max: END.into(),
+                max_results: None,
+                single_events: None,
+                order_by: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(events.data.len(), 1);
+    let ev = &events.data[0];
+    assert_eq!(ev.all_day, Some(true));
+    assert_eq!(ev.start, "2026-05-04");
+    assert_eq!(ev.end, "2026-05-05");
+    assert_eq!(ev.description.as_deref(), Some("Full body"));
+    assert_eq!(ev.status.as_deref(), Some("tentative"));
+    assert_eq!(
+        ev.hangout_link.as_deref(),
+        Some("https://teams.example.invalid/fallback")
+    );
+
+    let mut missing_id = fixture.options("/v1.0");
+    missing_id.client_id = None;
+    let ms_missing = MicrosoftCalendar::new(missing_id).unwrap();
+    assert_eq!(
+        ms_missing
+            .list_calendars(&creds("old", Some(0)))
+            .await
+            .unwrap_err(),
+        CalendarError::MissingOAuthClient("OAUTH_MICROSOFT_CLIENT_ID")
+    );
+}

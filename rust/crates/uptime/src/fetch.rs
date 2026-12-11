@@ -27,7 +27,8 @@ use openssl::{
 use reqwest::{Client, Response, redirect::Policy};
 use url::{Host, Url};
 
-const AGENT: &str = "molecule-uptime-probe/1.0 (@molecule/api-uptime-fetch)";
+pub const DEFAULT_USER_AGENT: &str = "molecule-uptime-probe/1.0 (@molecule/api-uptime-fetch)";
+const AGENT: &str = DEFAULT_USER_AGENT;
 
 pub struct FetchOptions {
     pub user_agent: String,
@@ -47,6 +48,7 @@ impl Default for FetchOptions {
 pub struct FetchUptime {
     user_agent: HeaderValue,
     trusted_sockets: Vec<SocketAddr>,
+    allow_private_targets: bool,
     resolver: Option<Arc<dyn ResolveHost>>,
     #[cfg(test)]
     test_root: Option<reqwest::Certificate>,
@@ -65,10 +67,16 @@ impl FetchUptime {
         Ok(Self {
             user_agent,
             trusted_sockets: options.trusted_sockets,
+            allow_private_targets: false,
             resolver: None,
             #[cfg(test)]
             test_root: None,
         })
+    }
+
+    pub fn allow_private_targets(mut self, allow: bool) -> Self {
+        self.allow_private_targets = allow;
+        self
     }
 
     pub fn with_resolver(mut self, resolver: Arc<dyn ResolveHost>) -> Self {
@@ -106,9 +114,10 @@ impl FetchUptime {
             }
         };
         if addresses.is_empty()
-            || addresses.iter().any(|address| {
-                !is_public_address(address.ip()) && !self.trusted_sockets.contains(address)
-            })
+            || (!self.allow_private_targets
+                && addresses.iter().any(|address| {
+                    !is_public_address(address.ip()) && !self.trusted_sockets.contains(address)
+                }))
         {
             return Err(refused());
         }
@@ -146,7 +155,11 @@ impl FetchUptime {
                 .map_err(|_| "Request failed.")?;
             let status = response.status().as_u16();
             if matches!(status, 301 | 302 | 303 | 307 | 308) && progress.redirects < MAX_REDIRECTS {
-                if let Some(location) = response.headers().get(LOCATION) {
+                if let Some(location) = response
+                    .headers()
+                    .get(LOCATION)
+                    .filter(|value| !value.is_empty())
+                {
                     let location = location
                         .to_str()
                         .map_err(|_| "Redirect to an invalid URL.")?;

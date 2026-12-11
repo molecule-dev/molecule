@@ -1255,3 +1255,574 @@ fn stripe_configured_webhook_secrets_sign_and_validate_isolated_fixtures() {
         ));
     }
 }
+
+#[tokio::test]
+async fn stripe_connect_overage_off_session_and_saved_card_stub_server_contract() {
+    use molecule_api_payments_stripe::ChargeStatus;
+
+    let (observed, mut requests) = mpsc::unbounded_channel::<Recorded>();
+    let extra = Router::new()
+        .fallback(
+            |State(sender): State<mpsc::UnboundedSender<Recorded>>, request: Request| async move {
+                let path = request.uri().path().to_owned();
+                let method = request.method().clone();
+                if method == Method::GET && path == "/v1/account" {
+                    return (
+                        StatusCode::OK,
+                        Json(json!({
+                            "id": "acct_rust_platform",
+                            "charges_enabled": true,
+                            "payouts_enabled": true,
+                            "type": "standard",
+                            "requirements": {"currently_due": []}
+                        })),
+                    );
+                }
+                if method == Method::GET && path.starts_with("/v1/accounts/") {
+                    let id = path.strip_prefix("/v1/accounts/").unwrap();
+                    let body = match id {
+                        "acct_rust_ready" => json!({
+                            "id": id,
+                            "charges_enabled": true,
+                            "payouts_enabled": true,
+                            "type": "express",
+                            "requirements": {"currently_due": []}
+                        }),
+                        "acct_rust_pending" => json!({
+                            "id": id,
+                            "charges_enabled": false,
+                            "payouts_enabled": false,
+                            "type": "standard",
+                            "requirements": {"currently_due": ["business_profile.url"]}
+                        }),
+                        "acct_rust_mismatch" => json!({"id": "acct_rust_other"}),
+                        _ => return (StatusCode::NOT_FOUND, Json(json!({}))),
+                    };
+                    return (StatusCode::OK, Json(body));
+                }
+                if method == Method::GET && path == "/v1/payment_methods/pm_rust_with_customer" {
+                    return (
+                        StatusCode::OK,
+                        Json(json!({
+                            "id": "pm_rust_with_customer",
+                            "customer": {"id": "cus_rust_owner"},
+                            "card": {"brand": "mastercard", "last4": "5555", "exp_month": 6, "exp_year": 2030}
+                        })),
+                    );
+                }
+                if method == Method::GET && path == "/v1/payment_methods/pm_rust_noncard" {
+                    return (
+                        StatusCode::OK,
+                        Json(json!({"id": "pm_rust_noncard", "type": "sepa_debit"})),
+                    );
+                }
+                if method == Method::DELETE && path == "/v1/customers/cus_rust_fixture" {
+                    return (
+                        StatusCode::OK,
+                        Json(json!({"id": "cus_rust_fixture", "deleted": true})),
+                    );
+                }
+                if method == Method::POST && path == "/v1/setup_intents/seti_rust_fixture/cancel" {
+                    return (
+                        StatusCode::OK,
+                        Json(json!({"id": "seti_rust_fixture", "status": "canceled"})),
+                    );
+                }
+                serve(State(sender), request).await
+            },
+        )
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, extra).await.unwrap() });
+    let stripe = Stripe::with_endpoint("sk_test_rust_fixture", &endpoint).unwrap();
+
+    // Multi-item subscription update with seat quantity, proration, and payment behavior.
+    let updated = stripe
+        .update_subscription(
+            "sub_rust_fixture",
+            SubscriptionUpdate {
+                items: vec![
+                    UpdatedItem {
+                        id: "si_rust_fixture".into(),
+                        price_id: "price_rust_pro".into(),
+                        quantity: Some(5),
+                    },
+                    UpdatedItem {
+                        id: "si_rust_addon".into(),
+                        price_id: "price_rust_addon".into(),
+                        quantity: None,
+                    },
+                ],
+                cancel_at_period_end: Some(true),
+                proration: Some(ProrationBehavior::AlwaysInvoice),
+                payment: Some(SubscriptionPaymentBehavior::ErrorIfIncomplete),
+                idempotency_key: Some("idem-sub-update".into()),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(updated.items.data[0].quantity, Some(5));
+    assert!(updated.cancel_at_period_end);
+    let rec = requests.try_recv().unwrap();
+    assert_eq!(rec.key.as_deref(), Some("idem-sub-update"));
+    assert_eq!(rec.fields["items[0][quantity]"], "5");
+    assert!(!rec.fields.contains_key("items[1][quantity]"));
+    assert_eq!(rec.fields["proration_behavior"], "always_invoice");
+    assert_eq!(rec.fields["payment_behavior"], "error_if_incomplete");
+
+    // report_usage_overage: default USD + omitted subscription, then EUR + attached subscription + overagePriceId.
+    let item_usd = stripe
+        .report_usage_overage(UsageOverage {
+            customer_id: "cus_rust_fixture".into(),
+            amount_cents: NonZeroU64::new(424).unwrap(),
+            currency: None,
+            price_id: "price_rust_overage".into(),
+            subscription_id: None,
+            description: None,
+            metadata: BTreeMap::from([("overagePriceId".into(), "ignored".into())]),
+            idempotency_key: "idem-overage-usd".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(item_usd.id, "ii_rust_fixture");
+    assert_eq!(item_usd.amount_cents, 424);
+    let rec = requests.try_recv().unwrap();
+    assert_eq!(rec.fields["currency"], "usd");
+    assert!(!rec.fields.contains_key("subscription"));
+    assert_eq!(rec.fields["metadata[overagePriceId]"], "price_rust_overage");
+    assert_eq!(rec.key.as_deref(), Some("idem-overage-usd"));
+
+    let _ = stripe
+        .report_usage_overage(UsageOverage {
+            customer_id: "cus_rust_fixture".into(),
+            amount_cents: NonZeroU64::new(424).unwrap(),
+            currency: Some("eur".into()),
+            price_id: "price_rust_overage".into(),
+            subscription_id: Some("sub_rust_fixture".into()),
+            description: Some("Monthly overage".into()),
+            metadata: BTreeMap::from([("period".into(), "2026-12".into())]),
+            idempotency_key: "idem-overage-eur".into(),
+        })
+        .await
+        .unwrap();
+    let rec = requests.try_recv().unwrap();
+    assert_eq!(rec.fields["currency"], "eur");
+    assert_eq!(rec.fields["subscription"], "sub_rust_fixture");
+    assert_eq!(rec.fields["description"], "Monthly overage");
+
+    // charge_off_session: settled, requires_action via default PM, 402 card_error via fallback card list, and no card.
+    let settled = stripe
+        .charge_off_session(OffSessionCharge {
+            customer_id: "cus_rust_fixture".into(),
+            amount_cents: NonZeroU64::new(650).unwrap(),
+            currency: None,
+            payment_method_id: Some("pm_rust_settled".into()),
+            description: Some("Top-up".into()),
+            metadata: BTreeMap::new(),
+            idempotency_key: "idem-charge-1".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(settled.status, ChargeStatus::Succeeded);
+    assert_eq!(settled.id.as_deref(), Some("pi_rust_settled"));
+    assert_eq!(settled.amount_cents, 630);
+
+    let action = stripe
+        .charge_off_session(OffSessionCharge {
+            customer_id: "cus_rust_default".into(),
+            amount_cents: NonZeroU64::new(650).unwrap(),
+            currency: None,
+            payment_method_id: None,
+            description: None,
+            metadata: BTreeMap::new(),
+            idempotency_key: "idem-charge-2".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(action.status, ChargeStatus::RequiresAction);
+    assert_eq!(action.amount_cents, 0);
+    assert_eq!(
+        action.failure_message.as_deref(),
+        Some("Rust fixture action needed")
+    );
+
+    let declined = stripe
+        .charge_off_session(OffSessionCharge {
+            customer_id: "cus_rust_fallback".into(),
+            amount_cents: NonZeroU64::new(650).unwrap(),
+            currency: None,
+            payment_method_id: None,
+            description: None,
+            metadata: BTreeMap::new(),
+            idempotency_key: "idem-charge-3".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(declined.status, ChargeStatus::Failed);
+    assert_eq!(declined.id.as_deref(), Some("pi_rust_decline"));
+    assert_eq!(declined.decline_code.as_deref(), Some("insufficient_funds"));
+    assert_eq!(declined.amount_cents, 0);
+
+    let no_card = stripe
+        .charge_off_session(OffSessionCharge {
+            customer_id: "cus_rust_no_card".into(),
+            amount_cents: NonZeroU64::new(650).unwrap(),
+            currency: None,
+            payment_method_id: None,
+            description: None,
+            metadata: BTreeMap::new(),
+            idempotency_key: "idem-charge-4".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(no_card.status, ChargeStatus::Failed);
+    assert!(no_card.id.is_none());
+    assert_eq!(
+        no_card.failure_message.as_deref(),
+        Some("No saved card on file for this customer.")
+    );
+    while requests.try_recv().is_ok() {}
+
+    // Stripe Connect: create_connected_account, create_account_link, create_transfer, create_payout, status.
+    let acct = stripe
+        .create_connected_account(CreateConnectedAccount {
+            account_type: ConnectedAccountType::Express,
+            country: "US".into(),
+            email: "seller@example.test".into(),
+            business_profile: Some(BusinessProfile {
+                name: Some("Acme".into()),
+                url: Some(Url::parse("https://acme.example").unwrap()),
+                product_description: Some("Goods".into()),
+                support_email: Some("help@acme.example".into()),
+                support_phone: None,
+                mcc: Some("5734".into()),
+            }),
+            metadata: BTreeMap::from([("tier".into(), "gold".into())]),
+            idempotency_key: Some("idem-acct".into()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(acct.id, "acct_rust_fixture");
+    let rec = requests.try_recv().unwrap();
+    assert_eq!(rec.fields["type"], "express");
+    assert_eq!(rec.fields["business_profile[mcc]"], "5734");
+    assert!(!rec.fields.contains_key("business_profile[support_phone]"));
+
+    let link = stripe
+        .create_account_link(CreateAccountLink {
+            account_id: "acct_rust_fixture".into(),
+            return_url: Url::parse("https://app.example/return").unwrap(),
+            refresh_url: Url::parse("https://app.example/refresh").unwrap(),
+            link_type: AccountLinkType::Onboarding,
+            idempotency_key: Some("idem-link".into()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(link.expires_at, 2_000_000_000);
+    let rec = requests.try_recv().unwrap();
+    assert_eq!(rec.fields["type"], "account_onboarding");
+
+    let transfer = stripe
+        .create_transfer(CreateTransfer {
+            amount: NonZeroU64::new(1540).unwrap(),
+            currency: "usd".into(),
+            destination: "acct_rust_fixture".into(),
+            source_transaction: Some("ch_rust_source".into()),
+            transfer_group: Some("order_42".into()),
+            metadata: BTreeMap::new(),
+            idempotency_key: Some("idem-transfer".into()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(transfer.id, "tr_rust_fixture");
+    assert_eq!(transfer.destination, "acct_rust_fixture");
+    assert_eq!(transfer.transfer_group.as_deref(), Some("order_42"));
+    let rec = requests.try_recv().unwrap();
+    assert!(rec.account.is_none());
+    assert_eq!(rec.fields["source_transaction"], "ch_rust_source");
+
+    let payout = stripe
+        .create_payout(CreatePayout {
+            account_id: "acct_rust_fixture".into(),
+            amount: NonZeroU64::new(1320).unwrap(),
+            currency: "usd".into(),
+            method: Some(PayoutMethod::Instant),
+            metadata: BTreeMap::new(),
+            idempotency_key: Some("idem-payout".into()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(payout.id, "po_rust_fixture");
+    assert_eq!(payout.status, "pending");
+    let rec = requests.try_recv().unwrap();
+    assert_eq!(rec.account.as_deref(), Some("acct_rust_fixture"));
+    assert_eq!(rec.fields["method"], "instant");
+
+    let ready = stripe.get_account_status("acct_rust_ready").await.unwrap();
+    assert!(ready.charges_enabled && ready.payouts_enabled && ready.requirements_current);
+    let pending = stripe
+        .get_account_status("acct_rust_pending")
+        .await
+        .unwrap();
+    assert!(!pending.requirements_current);
+    assert_eq!(pending.currently_due, vec!["business_profile.url"]);
+    assert_eq!(
+        stripe.get_account_status("acct_rust_mismatch").await,
+        Err(PaymentError::OwnershipMismatch)
+    );
+    let platform = stripe.get_platform_account_status().await.unwrap();
+    assert_eq!(platform.id, "acct_rust_platform");
+
+    // retrieve_payment_method returns customer_id, None for non-card or 404, plus delete_customer / cancel_setup_intent.
+    let card = stripe
+        .retrieve_payment_method("pm_rust_with_customer")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(card.customer_id.as_deref(), Some("cus_rust_owner"));
+    assert_eq!(card.brand, "mastercard");
+    assert_eq!(card.last4, "5555");
+    assert!(
+        stripe
+            .retrieve_payment_method("pm_rust_noncard")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        stripe
+            .retrieve_payment_method("pm_rust_missing")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(stripe.delete_customer("cus_rust_fixture").await.unwrap());
+    stripe
+        .cancel_setup_intent("seti_rust_fixture")
+        .await
+        .unwrap();
+
+    server.abort();
+}
+
+#[tokio::test]
+async fn stripe_webhooks_connect_secrets_and_not_configured_contract() {
+    use http::{HeaderMap, HeaderValue};
+    use molecule_api::payments::NotificationEntitlement;
+    use molecule_api::secrets::{Definitions, SecretValue};
+    use molecule_api_payments_stripe::{ConnectEventType, DEFAULT_ORIGIN};
+
+    assert_eq!(DEFAULT_ORIGIN, "https://api.stripe.com");
+
+    // Secret registration matches packages/api/bonds/payments/stripe/src/secrets.ts.
+    let definitions = Definitions::default();
+    Stripe::register_secrets(&definitions);
+    let secret_key = definitions.get("STRIPE_SECRET_KEY").unwrap();
+    let webhook_key = definitions.get("STRIPE_WEBHOOK_SECRET").unwrap();
+    assert!(secret_key.required);
+    assert!(webhook_key.required);
+    assert_eq!(
+        secret_key.help_url.as_deref(),
+        Some("https://dashboard.stripe.com/apikeys")
+    );
+    assert_eq!(
+        webhook_key.help_url.as_deref(),
+        Some("https://dashboard.stripe.com/webhooks")
+    );
+
+    let sign = |secret: &[u8], ts: i64, body: &[u8]| -> String {
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret).unwrap();
+        mac.update(format!("{ts}.").as_bytes());
+        mac.update(body);
+        format!("t={ts},v1={}", hex::encode(mac.finalize().into_bytes()))
+    };
+
+    let now = Utc::now().timestamp();
+    let tolerance = Duration::from_secs(300);
+    let wh_secret = b"whsec_standard_fixture";
+    let connect_secret = b"whsec_connect_fixture";
+
+    // Missing webhook secret returns PaymentError::NotConfigured (503 config.notConfigured parity).
+    let bare = Stripe::with_endpoint("sk_test_rust_fixture", "http://127.0.0.1:9").unwrap();
+    let mut hdrs = HeaderMap::new();
+    hdrs.insert("stripe-signature", HeaderValue::from_static("t=1,v1=00"));
+    assert!(matches!(
+        bare.verify_notification(&hdrs, b"{}").await,
+        Err(PaymentError::NotConfigured(ref err)) if err.key() == "STRIPE_WEBHOOK_SECRET"
+    ));
+    assert!(matches!(
+        bare.process_connect_webhook(&hdrs, b"{}"),
+        Err(PaymentError::NotConfigured(ref err)) if err.key() == "STRIPE_WEBHOOK_SECRET"
+    ));
+
+    // All 8 subscription webhook event mappings + legacy top-level current_period_end + omitted price.id + non-subscription passthrough.
+    for (raw_type, expected_kind) in [
+        ("customer.subscription.created", "created"),
+        ("customer.subscription.updated", "renewed"),
+        ("customer.subscription.deleted", "canceled"),
+        ("customer.subscription.paused", "paused"),
+        ("customer.subscription.resumed", "renewed"),
+        ("customer.subscription.pending_update_applied", "renewed"),
+        ("customer.subscription.pending_update_expired", "expired"),
+        ("customer.subscription.trial_will_end", "trial_ending"),
+    ] {
+        let payload = json!({
+            "id": "evt_sub_1",
+            "created": now,
+            "type": raw_type,
+            "data": {
+                "object": {
+                    "id": "sub_123",
+                    "customer": "cus_123",
+                    "status": "active",
+                    "current_period_end": 2_500_000_000_i64,
+                    "cancel_at_period_end": false,
+                    "canceled_at": null,
+                    "items": {"data": [{"id": "si_1", "price": {"product": "prod_legacy_only"}}]}
+                }
+            }
+        })
+        .to_string();
+        let sig = sign(wh_secret, now, payload.as_bytes());
+        let event =
+            verify_subscription_webhook(wh_secret, payload.as_bytes(), &sig, now, tolerance)
+                .unwrap();
+        assert_eq!(event.kind, expected_kind);
+        let details = event.subscription.unwrap();
+        assert_eq!(details.product_id.as_deref(), Some("prod_legacy_only"));
+        assert!(details.price_id.is_none());
+        assert!(details.expires_at.is_some());
+        assert_eq!(
+            details.auto_renews,
+            raw_type != "customer.subscription.deleted"
+        );
+    }
+
+    // PaymentProvider::verify_notification: active -> Renew, deleted -> Revoke, past_due -> Observe, unrelated -> None.
+    let provider = Stripe::with_endpoint("sk_test_rust_fixture", "http://127.0.0.1:9")
+        .unwrap()
+        .with_webhook_secret(SecretValue::new("whsec_standard_fixture"))
+        .unwrap()
+        .with_connect_webhook_secret(SecretValue::new("whsec_connect_fixture"))
+        .unwrap();
+
+    for (raw_type, sub_status, expected) in [
+        ("customer.subscription.created", "active", "renew"),
+        ("customer.subscription.deleted", "canceled", "revoke"),
+        ("customer.subscription.updated", "past_due", "observe"),
+    ] {
+        let body = json!({
+            "id": "evt_notify_1",
+            "created": now,
+            "type": raw_type,
+            "data": {
+                "object": {
+                    "id": "sub_notify_1",
+                    "customer": "cus_notify_1",
+                    "status": sub_status,
+                    "cancel_at_period_end": false,
+                    "items": {"data": [{"id": "si_1", "price": {"id": "price_1", "product": "prod_1"}, "current_period_end": 2_500_000_000_i64}]}
+                }
+            }
+        })
+        .to_string();
+        let mut h = HeaderMap::new();
+        h.insert(
+            "stripe-signature",
+            HeaderValue::from_str(&sign(wh_secret, now, body.as_bytes())).unwrap(),
+        );
+        let note = provider
+            .verify_notification(&h, body.as_bytes())
+            .await
+            .unwrap()
+            .unwrap();
+        match expected {
+            "renew" => assert!(matches!(
+                note.entitlement,
+                NotificationEntitlement::Renew { .. }
+            )),
+            "revoke" => assert!(matches!(note.entitlement, NotificationEntitlement::Revoke)),
+            "observe" => assert!(matches!(note.entitlement, NotificationEntitlement::Observe)),
+            _ => unreachable!(),
+        }
+    }
+
+    // process_connect_webhook prefers connect_webhook_secret, falls back on empty stripe-account to data.account, and handles all 5 ConnectEventType variants.
+    for (raw_type, expected_kind, hdr_acct, expected_acct) in [
+        (
+            "account.updated",
+            ConnectEventType::AccountUpdated,
+            Some(""),
+            Some("acct_from_body"),
+        ),
+        (
+            "payout.created",
+            ConnectEventType::PayoutCreated,
+            Some("acct_from_hdr"),
+            Some("acct_from_hdr"),
+        ),
+        (
+            "transfer.created",
+            ConnectEventType::TransferCreated,
+            None,
+            Some("acct_from_body"),
+        ),
+        (
+            "application_fee.refunded",
+            ConnectEventType::ApplicationFeeRefunded,
+            None,
+            Some("acct_from_body"),
+        ),
+        (
+            "balance.available",
+            ConnectEventType::Unknown,
+            None,
+            Some("acct_from_body"),
+        ),
+    ] {
+        let body = json!({
+            "id": "evt_connect_1",
+            "type": raw_type,
+            "data": {"object": {"id": "obj_1", "account": "acct_from_body"}}
+        })
+        .to_string();
+        let mut h = HeaderMap::new();
+        h.insert(
+            "Stripe-Signature",
+            HeaderValue::from_str(&sign(connect_secret, now, body.as_bytes())).unwrap(),
+        );
+        if let Some(acct) = hdr_acct {
+            h.insert("Stripe-Account", HeaderValue::from_str(acct).unwrap());
+        }
+        let event = provider
+            .process_connect_webhook(&h, body.as_bytes())
+            .unwrap();
+        assert_eq!(event.kind, expected_kind);
+        assert_eq!(event.raw_type, raw_type);
+        assert_eq!(event.resource_id.as_deref(), Some("obj_1"));
+        assert_eq!(event.account_id.as_deref(), expected_acct);
+    }
+
+    // When only standard webhook_secret is set, process_connect_webhook falls back to it.
+    let fallback_provider = Stripe::with_endpoint("sk_test_rust_fixture", "http://127.0.0.1:9")
+        .unwrap()
+        .with_webhook_secret(SecretValue::new("whsec_standard_fixture"))
+        .unwrap();
+    let body = json!({
+        "id": "evt_connect_fallback",
+        "type": "account.updated",
+        "data": {"object": {"id": "acct_123"}}
+    })
+    .to_string();
+    let mut h = HeaderMap::new();
+    h.insert(
+        "stripe-signature",
+        HeaderValue::from_str(&sign(wh_secret, now, body.as_bytes())).unwrap(),
+    );
+    let fallback_event = fallback_provider
+        .process_connect_webhook(&h, body.as_bytes())
+        .unwrap();
+    assert_eq!(fallback_event.kind, ConnectEventType::AccountUpdated);
+    assert_eq!(fallback_event.resource_id.as_deref(), Some("acct_123"));
+}

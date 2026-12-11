@@ -1,8 +1,9 @@
 //! Amazon SQS queues with provider-owned receipts and optional name scoping.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use aws_config::{
@@ -17,8 +18,9 @@ use aws_sdk_sqs::types::QueueAttributeName;
 use aws_smithy_http_client::pool::{Client as HttpClient, ConnectionPool};
 use aws_smithy_http_client::proxy::ProxyConfig;
 use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
-use molecule_api::queue::{
-    CreateOptions, Queue, QueueError, QueueFuture, QueueName, QueueProvider,
+pub use molecule_api::queue::{
+    Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, Queue, QueueError, QueueFuture,
+    QueueName, QueueProvider, ReceiveOptions,
 };
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use serde_json::json;
@@ -65,7 +67,7 @@ pub fn register_secrets(definitions: &Definitions) {
 }
 
 /// Queue access policy for a particular SQS client.
-#[derive(Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SqsOptions {
     /// Create a queue only when a name lookup reports that it is missing.
     pub auto_create: bool,
@@ -73,10 +75,47 @@ pub struct SqsOptions {
     pub queue_prefix: Option<String>,
 }
 
+/// Programmatic configuration for creating an SQS queue provider.
+#[derive(Clone, Default)]
+pub struct SqsConfig {
+    /// AWS region (falls back to `AWS_REGION`, then `"us-east-1"`).
+    pub region: Option<String>,
+    /// Optional explicit AWS access key ID (used when paired with `secret_access_key`).
+    pub access_key_id: Option<String>,
+    /// Optional explicit AWS secret access key (used when paired with `access_key_id`).
+    pub secret_access_key: Option<String>,
+    /// Optional custom SQS endpoint URL (falls back to `SQS_ENDPOINT`).
+    pub endpoint: Option<String>,
+    /// Create a queue automatically when `GetQueueUrl` reports `QueueDoesNotExist`.
+    pub auto_create: bool,
+    /// Restrict every lookup and listing to names with this prefix.
+    pub queue_prefix: Option<String>,
+}
+
+impl fmt::Debug for SqsConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SqsConfig")
+            .field("region", &self.region)
+            .field(
+                "access_key_id",
+                &self.access_key_id.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field(
+                "secret_access_key",
+                &self.secret_access_key.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("endpoint", &self.endpoint)
+            .field("auto_create", &self.auto_create)
+            .field("queue_prefix", &self.queue_prefix)
+            .finish()
+    }
+}
+
 /// A queue provider backed by the official AWS SQS SDK.
 pub struct Sqs {
     client: Client,
     options: SqsOptions,
+    urls: RwLock<HashMap<String, String>>,
     closed: Arc<AtomicBool>,
 }
 
@@ -93,19 +132,23 @@ impl Sqs {
         Ok(Self {
             client,
             options,
+            urls: RwLock::new(HashMap::new()),
             closed: Arc::new(AtomicBool::new(false)),
         })
     }
 
-    /// Use the standard AWS credential chain and optional SQS_ENDPOINT override.
-    /// AWS_REGION defaults to us-east-1. Credential lookup waits for the first request.
-    pub fn from_environment(options: SqsOptions) -> Result<Self> {
-        let region = std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".to_owned());
+    /// Create an SQS provider from explicit configuration, falling back to environment variables.
+    pub fn from_config(config: SqsConfig) -> Result<Self> {
+        let region = config
+            .region
+            .or_else(|| std::env::var("AWS_REGION").ok())
+            .unwrap_or_else(|| "us-east-1".to_owned());
         if region.is_empty() {
             return Err(QueueError::Unavailable);
         }
-        let endpoint = std::env::var("SQS_ENDPOINT")
-            .ok()
+        let endpoint = config
+            .endpoint
+            .or_else(|| std::env::var("SQS_ENDPOINT").ok())
             .filter(|value| !value.is_empty());
         if endpoint
             .as_deref()
@@ -113,10 +156,57 @@ impl Sqs {
         {
             return Err(QueueError::Unavailable);
         }
+        let static_credentials = match (
+            config.access_key_id.filter(|v| !v.is_empty()),
+            config.secret_access_key.filter(|v| !v.is_empty()),
+        ) {
+            (Some(key), Some(secret)) => {
+                Some(Credentials::new(key, secret, None, None, "sqs-config"))
+            }
+            _ => None,
+        };
+        let options = SqsOptions {
+            auto_create: config.auto_create,
+            queue_prefix: config.queue_prefix,
+        };
         Self::new(
-            configure(region, endpoint.as_deref(), ProxyConfig::from_env())?,
+            configure_client(
+                region,
+                endpoint.as_deref(),
+                static_credentials,
+                ProxyConfig::from_env(),
+            )?,
             options,
         )
+    }
+
+    /// Use the standard AWS credential chain and optional SQS_ENDPOINT override.
+    /// AWS_REGION defaults to us-east-1. Credential lookup waits for the first request.
+    pub fn from_environment(options: SqsOptions) -> Result<Self> {
+        Self::from_config(SqsConfig {
+            auto_create: options.auto_create,
+            queue_prefix: options.queue_prefix,
+            ..SqsConfig::default()
+        })
+    }
+
+    fn cached_url(&self, name: &str) -> Option<String> {
+        self.urls
+            .read()
+            .ok()
+            .and_then(|cache| cache.get(name).cloned())
+    }
+
+    fn cache_url(&self, name: &str, url: &str) {
+        if let Ok(mut cache) = self.urls.write() {
+            cache.insert(name.to_owned(), url.to_owned());
+        }
+    }
+
+    fn evict_url(&self, name: &str) {
+        if let Ok(mut cache) = self.urls.write() {
+            cache.remove(name);
+        }
     }
 
     /// Explicitly provision a permitted queue, even when lookup-only mode is enabled.
@@ -186,11 +276,12 @@ impl Sqs {
             .client
             .create_queue()
             .queue_name(name.as_str())
-            .set_attributes(Some(attributes))
+            .set_attributes((!attributes.is_empty()).then_some(attributes))
             .send()
             .await
             .map_err(|_| QueueError::Unavailable)?;
         let url = queue_url(created.queue_url(), &name)?;
+        self.cache_url(name.as_str(), &url);
         // Newly created queues may reject operations until they have propagated.
         tokio::time::sleep(Duration::from_secs(1)).await;
         Ok(self.queue_handle(name, url))
@@ -210,6 +301,9 @@ impl Sqs {
         if !self.permitted(name.as_str()) {
             return Err(QueueError::InvalidName);
         }
+        if let Some(url) = self.cached_url(name.as_str()) {
+            return Ok(Some(url));
+        }
         match self
             .client
             .get_queue_url()
@@ -217,7 +311,11 @@ impl Sqs {
             .send()
             .await
         {
-            Ok(response) => Ok(Some(queue_url(response.queue_url(), name)?)),
+            Ok(response) => {
+                let url = queue_url(response.queue_url(), name)?;
+                self.cache_url(name.as_str(), &url);
+                Ok(Some(url))
+            }
             Err(error)
                 if error
                     .as_service_error()
@@ -230,6 +328,7 @@ impl Sqs {
                     }
                     let created = request.send().await.map_err(|_| QueueError::Unavailable)?;
                     let url = queue_url(created.queue_url(), name)?;
+                    self.cache_url(name.as_str(), &url);
                     // SQS may reject operations during the first second after creation.
                     tokio::time::sleep(Duration::from_secs(1)).await;
                     Ok(Some(url))
@@ -240,6 +339,11 @@ impl Sqs {
             Err(_) => Err(QueueError::Unavailable),
         }
     }
+}
+
+/// Creates an AWS SQS queue provider from programmatic configuration.
+pub fn create_provider(config: SqsConfig) -> Result<Sqs> {
+    Sqs::from_config(config)
 }
 
 fn queue_attributes(
@@ -284,7 +388,12 @@ fn queue_attributes(
     Ok(attributes)
 }
 
-fn configure(region: String, endpoint: Option<&str>, proxy: ProxyConfig) -> Result<Client> {
+fn configure_client(
+    region: String,
+    endpoint: Option<&str>,
+    credentials: Option<Credentials>,
+    proxy: ProxyConfig,
+) -> Result<Client> {
     tokio::runtime::Handle::try_current().map_err(|_| QueueError::Unavailable)?;
     let pool = ConnectionPool::builder()
         .proxy_config(proxy)
@@ -296,12 +405,7 @@ fn configure(region: String, endpoint: Option<&str>, proxy: ProxyConfig) -> Resu
     let mut config = aws_sdk_sqs::Config::builder()
         .behavior_version_latest()
         .region(region.clone())
-        .credentials_provider(DeferredCredentials {
-            region,
-            http: http.clone(),
-            provider: OnceCell::new(),
-        })
-        .http_client(http)
+        .http_client(http.clone())
         .retry_config(RetryConfig::standard().with_max_attempts(3))
         .timeout_config(
             TimeoutConfig::builder()
@@ -310,6 +414,15 @@ fn configure(region: String, endpoint: Option<&str>, proxy: ProxyConfig) -> Resu
                 .operation_timeout(Duration::from_secs(60))
                 .build(),
         );
+    if let Some(credentials) = credentials {
+        config = config.credentials_provider(credentials);
+    } else {
+        config = config.credentials_provider(DeferredCredentials {
+            region,
+            http,
+            provider: OnceCell::new(),
+        });
+    }
     if let Some(endpoint) = endpoint {
         config = config.endpoint_url(endpoint);
     }
@@ -413,6 +526,7 @@ impl QueueProvider for Sqs {
                     .send()
                     .await
                     .map_err(|_| QueueError::Unavailable)?;
+                self.evict_url(name.as_str());
             }
             Ok(())
         })
@@ -435,6 +549,9 @@ impl QueueProvider for Sqs {
     fn close(&self) -> QueueFuture<'_, ()> {
         Box::pin(async {
             self.closed.store(true, Ordering::Release);
+            if let Ok(mut cache) = self.urls.write() {
+                cache.clear();
+            }
             Ok(())
         })
     }

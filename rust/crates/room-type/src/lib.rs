@@ -4,10 +4,14 @@ mod input;
 mod routes;
 mod store;
 
-pub use routes::{RoomTypeResource, TrustedRoomTypeClaims};
-pub use store::{Dialect, RoomTypeStore};
+pub const POSTGRESQL_SCHEMA_SQL: &str = include_str!("../schema/postgresql.sql");
+pub const SQLITE_SCHEMA_SQL: &str = include_str!("../schema/sqlite.sql");
 
-use serde::Serialize;
+pub use input::{CreateInput, InvalidInput, ListQuery, UpdateInput};
+pub use routes::{RoomTypeResource, TrustedRoomTypeClaims};
+pub use store::{Dialect, RoomTypeStore, parse_metadata, parse_string_array};
+
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
@@ -15,7 +19,7 @@ pub const ROOM_TYPE_PERMISSION_ACTION: &str = "manage";
 pub const ROOM_TYPE_PERMISSION_RESOURCE: &str = "roomType";
 pub const ROOM_TYPE_ADMIN_PERMISSION: &str = "roomType:manage";
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RoomType {
     pub id: Uuid,
@@ -36,7 +40,7 @@ pub struct RoomType {
     pub updated_at: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct RoomTypePage {
     pub data: Vec<RoomType>,
     pub total: u64,

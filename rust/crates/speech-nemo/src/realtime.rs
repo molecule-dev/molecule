@@ -11,7 +11,11 @@ use serde_json::{Value, json};
 use tokio::{net::TcpStream, sync::mpsc, time::timeout};
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream, connect_async_with_config,
-    tungstenite::{Message, client::IntoClientRequest, protocol::WebSocketConfig},
+    tungstenite::{
+        Message,
+        client::IntoClientRequest,
+        protocol::{WebSocketConfig, frame::coding::CloseCode},
+    },
 };
 
 use crate::{NemoSpeech, RawWord, Result, SAMPLE_RATE, map_words};
@@ -114,8 +118,12 @@ async fn drive(
     loop {
         tokio::select! {
             message=socket.next()=>{
-                let frame=message.ok_or(HttpError::Unavailable)?.map_err(|_|HttpError::Unavailable)?;
-                publish(frame,send).await?;
+                let Some(frame)=message else {return Ok(());};
+                let frame=frame.map_err(|_|HttpError::Unavailable)?;
+                match publish(frame,send).await? {
+                    FrameOutcome::Continue | FrameOutcome::Final => {}
+                    FrameOutcome::NormalClose => return Ok(()),
+                }
             }
             chunk=audio.next()=>{
                 let Some(chunk)=chunk else {break;};
@@ -128,20 +136,25 @@ async fn drive(
             }
         }
     }
-    resampler.finish(&mut block)?;
+    resampler.finish_complete_samples(&mut block);
     blocks(&mut socket, &mut block).await?;
-    if !block.is_empty() {
+    let usable = block.len() - (block.len() % 2);
+    if usable > 0 {
         socket
-            .send(Message::Binary(block.into()))
+            .send(Message::Binary(block[..usable].to_vec().into()))
             .await
             .map_err(|_| HttpError::Unavailable)?;
     }
     send_json(&mut socket, json!({"type":"input_audio_buffer.commit"})).await?;
     timeout(options.final_timeout, async {
         while let Some(frame) = socket.next().await {
-            if publish(frame.map_err(|_| HttpError::Unavailable)?, send).await? {
-                let _ = socket.close(None).await;
-                return Ok(());
+            match publish(frame.map_err(|_| HttpError::Unavailable)?, send).await? {
+                FrameOutcome::Final => {
+                    let _ = socket.close(None).await;
+                    return Ok(());
+                }
+                FrameOutcome::NormalClose => return Ok(()),
+                FrameOutcome::Continue => {}
             }
         }
         Err(HttpError::Unavailable)
@@ -153,8 +166,8 @@ async fn drive(
 async fn initial(socket: &mut Socket, update: Option<Value>) -> Result<()> {
     while let Some(frame) = socket.next().await {
         let frame = frame.map_err(|_| HttpError::Unavailable)?;
-        if let Some(value) = message(frame)? {
-            if value["type"] == "session.created" {
+        match parse_message(frame)? {
+            ParsedFrame::Json(value) if value["type"] == "session.created" => {
                 if let Some(mut update) = update {
                     if !update.is_object() {
                         return Err(HttpError::InvalidConfiguration);
@@ -164,6 +177,8 @@ async fn initial(socket: &mut Socket, update: Option<Value>) -> Result<()> {
                 }
                 return Ok(());
             }
+            ParsedFrame::Json(_) | ParsedFrame::Ignore => {}
+            ParsedFrame::NormalClose => return Err(HttpError::Unavailable),
         }
     }
     Err(HttpError::Unavailable)
@@ -188,12 +203,29 @@ async fn send_json(socket: &mut Socket, value: Value) -> Result<()> {
         .map_err(|_| HttpError::Unavailable)
 }
 
-async fn publish(frame: Message, send: &mpsc::Sender<Result<TranscriptionEvent>>) -> Result<bool> {
-    let Some(value) = message(frame)? else {
-        return Ok(false);
+enum FrameOutcome {
+    Continue,
+    Final,
+    NormalClose,
+}
+
+enum ParsedFrame {
+    Json(Value),
+    Ignore,
+    NormalClose,
+}
+
+async fn publish(
+    frame: Message,
+    send: &mpsc::Sender<Result<TranscriptionEvent>>,
+) -> Result<FrameOutcome> {
+    let value = match parse_message(frame)? {
+        ParsedFrame::Json(value) => value,
+        ParsedFrame::Ignore => return Ok(FrameOutcome::Continue),
+        ParsedFrame::NormalClose => return Ok(FrameOutcome::NormalClose),
     };
     let kind = value["type"].as_str().unwrap_or_default();
-    let final_event = match kind {
+    let outcome = match kind {
         "conversation.item.input_audio_transcription.delta" => {
             if let Some(text) = value["delta"]
                 .as_str()
@@ -204,7 +236,7 @@ async fn publish(frame: Message, send: &mpsc::Sender<Result<TranscriptionEvent>>
                     .await
                     .map_err(|_| HttpError::Unavailable)?;
             }
-            false
+            FrameOutcome::Continue
         }
         "conversation.item.input_audio_transcription.completed" => {
             let text = value["transcript"]
@@ -214,31 +246,34 @@ async fn publish(frame: Message, send: &mpsc::Sender<Result<TranscriptionEvent>>
                 .to_owned();
             let words = value
                 .get("words")
-                .map(|words| serde_json::from_value::<Vec<RawWord>>(words.clone()))
-                .transpose()
-                .map_err(|_| HttpError::InvalidResponse)?
+                .filter(|words| words.is_array())
+                .and_then(|words| serde_json::from_value::<Vec<RawWord>>(words.clone()).ok())
                 .map(map_words)
                 .unwrap_or_default();
             send.send(Ok(TranscriptionEvent::Final { text, words }))
                 .await
                 .map_err(|_| HttpError::Unavailable)?;
-            true
+            FrameOutcome::Final
         }
-        _ => false,
+        _ => FrameOutcome::Continue,
     };
-    Ok(final_event)
+    Ok(outcome)
 }
 
-fn message(frame: Message) -> Result<Option<Value>> {
+fn parse_message(frame: Message) -> Result<ParsedFrame> {
     let value: Value = match frame {
-        Message::Text(text) => {
-            serde_json::from_str(&text).map_err(|_| HttpError::InvalidResponse)?
+        Message::Text(text) => match serde_json::from_str::<Value>(&text) {
+            Ok(value) if value.is_object() => value,
+            _ => return Ok(ParsedFrame::Ignore),
+        },
+        Message::Close(Some(close)) if close.code == CloseCode::Normal => {
+            return Ok(ParsedFrame::NormalClose);
         }
         Message::Close(_) => return Err(HttpError::Unavailable),
-        _ => return Ok(None),
+        _ => return Ok(ParsedFrame::Ignore),
     };
-    if value["type"] == "error" || value.get("error").is_some() {
+    if value["type"] == "error" || value.get("error").is_some_and(|error| !error.is_null()) {
         return Err(HttpError::InvalidResponse);
     }
-    Ok(Some(value))
+    Ok(ParsedFrame::Json(value))
 }

@@ -17,7 +17,8 @@ use molecule_api::{
     secrets::{Definitions, SecretValue},
 };
 use molecule_api_cache::{
-    Memcached, MemcachedOptions, Memory, Redis, RedisOptions, register_redis_definitions,
+    Memcached, MemcachedOptions, Memory, Redis, RedisOptions, register_memcached_definitions,
+    register_redis_definitions,
 };
 
 #[derive(Default)]
@@ -1318,4 +1319,1009 @@ async fn memcached_live_ambient_settings_and_lifecycle_stay_application_scoped()
     );
     unrelated.delete("rust-scope").await.unwrap();
     unrelated.close().await.unwrap();
+}
+
+#[derive(Clone)]
+struct MemcacheItem {
+    value: Vec<u8>,
+    flags: u32,
+    expiry: u32,
+    expires_at: Option<std::time::SystemTime>,
+    cas: u64,
+}
+
+fn memcache_expires_at(expiry: u32) -> Option<std::time::SystemTime> {
+    if expiry == 0 {
+        None
+    } else if expiry <= 30 * 24 * 60 * 60 {
+        Some(std::time::SystemTime::now() + Duration::from_secs(expiry as u64))
+    } else {
+        Some(std::time::UNIX_EPOCH + Duration::from_secs(expiry as u64))
+    }
+}
+
+#[derive(Default)]
+struct MemcacheStubState {
+    items: BTreeMap<String, MemcacheItem>,
+    next_cas: u64,
+}
+
+impl MemcacheStubState {
+    fn evict_if_expired(&mut self, key: &str) {
+        let expired = self
+            .items
+            .get(key)
+            .and_then(|item| item.expires_at)
+            .is_some_and(|at| at <= std::time::SystemTime::now());
+        if expired {
+            self.items.remove(key);
+        }
+    }
+}
+
+async fn start_memcached_stub() -> (
+    std::net::SocketAddr,
+    Arc<Mutex<MemcacheStubState>>,
+    tokio::task::JoinHandle<()>,
+) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let state = Arc::new(Mutex::new(MemcacheStubState {
+        items: BTreeMap::new(),
+        next_cas: 1,
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let state_accept = state.clone();
+    let handle = tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                break;
+            };
+            let state = state_accept.clone();
+            tokio::spawn(async move {
+                let mut hdr = [0u8; 24];
+                loop {
+                    if socket.read_exact(&mut hdr).await.is_err() {
+                        break;
+                    }
+                    if hdr[0] != 0x80 {
+                        break;
+                    }
+                    let opcode = hdr[1];
+                    let key_len = u16::from_be_bytes([hdr[2], hdr[3]]) as usize;
+                    let extras_len = hdr[4] as usize;
+                    let body_len = u32::from_be_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]) as usize;
+                    let opaque = [hdr[12], hdr[13], hdr[14], hdr[15]];
+                    let req_cas = u64::from_be_bytes(hdr[16..24].try_into().unwrap());
+                    let mut body = vec![0u8; body_len];
+                    if body_len > 0 && socket.read_exact(&mut body).await.is_err() {
+                        break;
+                    }
+                    let extras = &body[..extras_len];
+                    let key = String::from_utf8_lossy(&body[extras_len..extras_len + key_len])
+                        .into_owned();
+                    let val = &body[extras_len + key_len..];
+
+                    let send_resp = |status: u16,
+                                     resp_extras: &[u8],
+                                     resp_key: &[u8],
+                                     resp_val: &[u8],
+                                     cas: u64| {
+                        let total = (resp_extras.len() + resp_key.len() + resp_val.len()) as u32;
+                        let mut out = Vec::with_capacity(24 + total as usize);
+                        out.push(0x81);
+                        out.push(opcode);
+                        out.extend_from_slice(&(resp_key.len() as u16).to_be_bytes());
+                        out.push(resp_extras.len() as u8);
+                        out.push(0);
+                        out.extend_from_slice(&status.to_be_bytes());
+                        out.extend_from_slice(&total.to_be_bytes());
+                        out.extend_from_slice(&opaque);
+                        out.extend_from_slice(&cas.to_be_bytes());
+                        out.extend_from_slice(resp_extras);
+                        out.extend_from_slice(resp_key);
+                        out.extend_from_slice(resp_val);
+                        out
+                    };
+
+                    let reply: Option<Vec<u8>> = {
+                        let mut guard = state.lock().unwrap();
+                        if !key.is_empty() {
+                            guard.evict_if_expired(&key);
+                        }
+                        match opcode {
+                            // GET (0x00) / GETQ (0x09) / GETK (0x0c) / GETKQ (0x0d)
+                            0x00 | 0x09 | 0x0c | 0x0d => {
+                                let quiet = matches!(opcode, 0x09 | 0x0d);
+                                let with_key = matches!(opcode, 0x0c | 0x0d);
+                                if let Some(item) = guard.items.get(&key) {
+                                    let rk = if with_key { key.as_bytes() } else { &[] };
+                                    Some(send_resp(
+                                        0x0000,
+                                        &item.flags.to_be_bytes(),
+                                        rk,
+                                        &item.value,
+                                        item.cas,
+                                    ))
+                                } else if quiet {
+                                    None
+                                } else {
+                                    Some(send_resp(0x0001, &[], &[], b"Not found", 0))
+                                }
+                            }
+                            // SET (0x01)
+                            0x01 => {
+                                let flags = u32::from_be_bytes(extras[0..4].try_into().unwrap());
+                                let expiry = u32::from_be_bytes(extras[4..8].try_into().unwrap());
+                                if req_cas != 0 {
+                                    match guard.items.get(&key) {
+                                        Some(existing) if existing.cas == req_cas => {
+                                            guard.next_cas += 1;
+                                            let cas = guard.next_cas;
+                                            guard.items.insert(
+                                                key,
+                                                MemcacheItem {
+                                                    value: val.to_vec(),
+                                                    flags,
+                                                    expiry,
+                                                    expires_at: memcache_expires_at(expiry),
+                                                    cas,
+                                                },
+                                            );
+                                            Some(send_resp(0x0000, &[], &[], &[], cas))
+                                        }
+                                        Some(_) => {
+                                            Some(send_resp(0x0002, &[], &[], b"Key exists", 0))
+                                        }
+                                        None => Some(send_resp(0x0001, &[], &[], b"Not found", 0)),
+                                    }
+                                } else {
+                                    guard.next_cas += 1;
+                                    let cas = guard.next_cas;
+                                    guard.items.insert(
+                                        key,
+                                        MemcacheItem {
+                                            value: val.to_vec(),
+                                            flags,
+                                            expiry,
+                                            expires_at: memcache_expires_at(expiry),
+                                            cas,
+                                        },
+                                    );
+                                    Some(send_resp(0x0000, &[], &[], &[], cas))
+                                }
+                            }
+                            // ADD (0x02)
+                            0x02 => {
+                                if guard.items.contains_key(&key) {
+                                    Some(send_resp(0x0002, &[], &[], b"Key exists", 0))
+                                } else {
+                                    let flags =
+                                        u32::from_be_bytes(extras[0..4].try_into().unwrap());
+                                    let expiry =
+                                        u32::from_be_bytes(extras[4..8].try_into().unwrap());
+                                    guard.next_cas += 1;
+                                    let cas = guard.next_cas;
+                                    guard.items.insert(
+                                        key,
+                                        MemcacheItem {
+                                            value: val.to_vec(),
+                                            flags,
+                                            expiry,
+                                            expires_at: memcache_expires_at(expiry),
+                                            cas,
+                                        },
+                                    );
+                                    Some(send_resp(0x0000, &[], &[], &[], cas))
+                                }
+                            }
+                            // DELETE (0x04)
+                            0x04 => {
+                                if guard.items.remove(&key).is_some() {
+                                    Some(send_resp(0x0000, &[], &[], &[], 0))
+                                } else {
+                                    Some(send_resp(0x0001, &[], &[], b"Not found", 0))
+                                }
+                            }
+                            // NOOP (0x0a)
+                            0x0a => Some(send_resp(0x0000, &[], &[], &[], 0)),
+                            // VERSION (0x0b)
+                            0x0b => Some(send_resp(0x0000, &[], &[], b"1.6.0-stub", 0)),
+                            // APPEND (0x0e)
+                            0x0e => {
+                                if guard.items.contains_key(&key) {
+                                    guard.next_cas += 1;
+                                    let cas = guard.next_cas;
+                                    let item = guard.items.get_mut(&key).unwrap();
+                                    item.value.extend_from_slice(val);
+                                    item.cas = cas;
+                                    Some(send_resp(0x0000, &[], &[], &[], cas))
+                                } else {
+                                    Some(send_resp(0x0005, &[], &[], b"Item not stored", 0))
+                                }
+                            }
+                            _ => Some(send_resp(0x0081, &[], &[], b"Unknown command", 0)),
+                        }
+                    };
+                    if let Some(bytes) = reply
+                        && socket.write_all(&bytes).await.is_err()
+                    {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    (addr, state, handle)
+}
+
+#[tokio::test]
+async fn memcached_stub_server_covers_typescript_layout_tags_clear_ttl_and_lifecycle() {
+    let definitions = Definitions::default();
+    register_memcached_definitions(&definitions);
+    let def = definitions.get("MEMCACHED_SERVERS").unwrap();
+    assert!(!def.required);
+    assert_eq!(def.example.as_deref(), Some("localhost:11211"));
+
+    let (addr, state, server) = start_memcached_stub().await;
+    let endpoint = format!("127.0.0.1:{}", addr.port());
+    let registry = Registry::default();
+    registry.bond(
+        CONFIG,
+        Arc::new(FixtureConfig(ConfigValues::from([(
+            "MEMCACHED_SERVERS".to_owned(),
+            SecretValue::new(&endpoint),
+        )]))),
+    );
+    let logs = Arc::new(CacheReadLogs::default());
+    let cache = Arc::new(
+        Memcached::lazy_typescript(MemcachedOptions::default(), "molecule:", &registry)
+            .unwrap()
+            .with_logger(logs.clone()),
+    );
+
+    // Lifecycle integration (deferred registration -> readiness check & shutdown hook).
+    let _regs = cache.register_lifecycle_deferred(&registry);
+    let lifecycle = Arc::new(Lifecycle::default());
+    LifecycleClient::new(&registry)
+        .set_provider(lifecycle.clone())
+        .unwrap();
+    assert!(lifecycle.run_warmup().await.ok);
+    lifecycle.mark_ready();
+    let _first = lifecycle.readiness().await;
+    let ready = lifecycle.readiness().await;
+    assert!(ready.ready);
+    assert_eq!(ready.checks.len(), 1);
+    assert_eq!(ready.checks[0].name, "cache");
+    assert!(!ready.checks[0].critical);
+    assert!(ready.checks[0].ok);
+
+    // Legacy plain string written under v1 prefix is readable as Value::String.
+    cache
+        .set("init", json!(1), Options::default())
+        .await
+        .unwrap();
+    {
+        let mut guard = state.lock().unwrap();
+        guard.items.insert(
+            "molecule:v1:legacy".to_owned(),
+            MemcacheItem {
+                value: b"plain-text-value".to_vec(),
+                flags: 0,
+                expiry: 0,
+                expires_at: None,
+                cas: 99,
+            },
+        );
+    }
+    assert_eq!(
+        cache.get("legacy").await.unwrap(),
+        Some(json!("plain-text-value"))
+    );
+
+    // >30d TTL converts to absolute Unix timestamp (> 2_592_000).
+    let long_ttl = Duration::from_secs(31 * 24 * 60 * 60);
+    cache
+        .set(
+            "long-ttl",
+            json!({"days": 31}),
+            Options {
+                ttl: Some(long_ttl),
+                tags: vec!["tag-a".to_owned()],
+            },
+        )
+        .await
+        .unwrap();
+    {
+        let guard = state.lock().unwrap();
+        let stored = guard.items.get("molecule:v1:long-ttl").unwrap();
+        assert!(stored.expiry > 1_700_000_000);
+    }
+
+    // Re-setting with different tag detaches old tag so invalidate_tag("tag-a") preserves key.
+    cache
+        .set("long-ttl", json!({"days": 32}), tagged("tag-b"))
+        .await
+        .unwrap();
+    cache.invalidate_tag("tag-a").await.unwrap();
+    assert_eq!(
+        cache.get("long-ttl").await.unwrap(),
+        Some(json!({"days": 32}))
+    );
+    cache.invalidate_tag("tag-b").await.unwrap();
+    assert!(!cache.has("long-ttl").await.unwrap());
+
+    // Reserved keys rejected; get_many / delete / clear version bump work cleanly.
+    assert_eq!(
+        cache
+            .set("_tag:bad", json!(1), Options::default())
+            .await
+            .unwrap_err(),
+        CacheError::InvalidNamespace
+    );
+    assert_eq!(
+        cache
+            .set("has space", json!(1), Options::default())
+            .await
+            .unwrap_err(),
+        CacheError::InvalidNamespace
+    );
+    cache
+        .set_many(
+            vec![("k1".to_owned(), json!(1)), ("k2".to_owned(), json!(2))],
+            Options::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        cache
+            .get_many(&["k1".to_owned(), "k2".to_owned(), "missing".to_owned()])
+            .await
+            .unwrap(),
+        BTreeMap::from([("k1".to_owned(), json!(1)), ("k2".to_owned(), json!(2))])
+    );
+    assert!(cache.delete("k1").await.unwrap());
+    assert!(!cache.delete("k1").await.unwrap());
+
+    // Clear increments __version__ from 1 -> 2, isolating v1 keys without touching unrelated prefixes.
+    {
+        let mut guard = state.lock().unwrap();
+        guard.items.insert(
+            "other-app:v1:keep".to_owned(),
+            MemcacheItem {
+                value: b"true".to_vec(),
+                flags: 0,
+                expiry: 0,
+                expires_at: None,
+                cas: 100,
+            },
+        );
+    }
+    cache.clear().await.unwrap();
+    assert!(!cache.has("k2").await.unwrap());
+    cache
+        .set("after-clear", json!("v2"), Options::default())
+        .await
+        .unwrap();
+    {
+        let guard = state.lock().unwrap();
+        assert_eq!(guard.items.get("molecule:__version__").unwrap().value, b"2");
+        assert!(guard.items.contains_key("molecule:v2:after-clear"));
+        assert!(guard.items.contains_key("other-app:v1:keep"));
+    }
+
+    // Shutdown hook closes connection; subsequent reads degrade gracefully & log without key leakage.
+    let shutdown = lifecycle.run_shutdown_hooks(None).await;
+    assert_eq!(shutdown.hooks.len(), 1);
+    assert!(shutdown.hooks[0].ok);
+    assert_eq!(cache.ping().await, Err(CacheError::Unavailable));
+    assert_eq!(cache.get("secret-key-name").await.unwrap(), None);
+    assert!(!cache.has("secret-key-name").await.unwrap());
+    assert!(
+        cache
+            .get_many(&["secret-key-name".to_owned()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(!cache.delete("secret-key-name").await.unwrap());
+    cache.invalidate_tag("secret-tag").await.unwrap();
+    for entry in logs.0.lock().unwrap().iter() {
+        let serialized = entry.to_string();
+        assert!(!serialized.contains("secret-key-name"));
+        assert!(!serialized.contains("secret-tag"));
+    }
+
+    // Native Memcached mode against the same stub server.
+    let native = Memcached::open(vec![format!("memcache://{endpoint}")], "native-app")
+        .await
+        .unwrap();
+    let sibling = Memcached::open(vec![format!("memcache://{endpoint}")], "sibling-app")
+        .await
+        .unwrap();
+    cache_contract(&native, &sibling, Duration::from_secs(2)).await;
+
+    server.abort();
+}
+
+#[tokio::test]
+async fn memcached_stub_two_server_ketama_routes_and_clears_across_shards() {
+    let (addr1, state1, server1) = start_memcached_stub().await;
+    let (addr2, state2, server2) = start_memcached_stub().await;
+    let servers = vec![
+        SecretValue::new(format!("127.0.0.1:{}", addr1.port())),
+        SecretValue::new(format!("127.0.0.1:{}", addr2.port())),
+    ];
+    let cache = Memcached::lazy_typescript(
+        MemcachedOptions {
+            servers: Some(servers),
+            ..MemcachedOptions::default()
+        },
+        "shard:",
+        &Registry::default(),
+    )
+    .unwrap();
+    cache.ping().await.unwrap();
+    let keys: Vec<String> = (0..24).map(|i| format!("item-{i}")).collect();
+    for (i, key) in keys.iter().enumerate() {
+        cache.set(key, json!(i), tagged("group")).await.unwrap();
+    }
+    assert!(!state1.lock().unwrap().items.is_empty());
+    assert!(!state2.lock().unwrap().items.is_empty());
+    assert_eq!(cache.get_many(&keys).await.unwrap().len(), 24);
+    cache.invalidate_tag("group").await.unwrap();
+    assert!(cache.get_many(&keys).await.unwrap().is_empty());
+    cache.close().await.unwrap();
+    server1.abort();
+    server2.abort();
+}
+
+async fn read_resp_command<R: tokio::io::AsyncBufRead + Unpin>(
+    reader: &mut R,
+) -> Option<Vec<Vec<u8>>> {
+    use tokio::io::AsyncBufReadExt;
+    use tokio::io::AsyncReadExt;
+
+    let mut line = String::new();
+    let n = reader.read_line(&mut line).await.ok()?;
+    if n == 0 {
+        return None;
+    }
+    let trimmed = line.trim_end_matches(&['\r', '\n'][..]);
+    let count: usize = trimmed.strip_prefix('*')?.parse().ok()?;
+    let mut parts = Vec::with_capacity(count);
+    for _ in 0..count {
+        line.clear();
+        reader.read_line(&mut line).await.ok()?;
+        let len: usize = line
+            .trim_end_matches(&['\r', '\n'][..])
+            .strip_prefix('$')?
+            .parse()
+            .ok()?;
+        let mut buf = vec![0u8; len + 2];
+        reader.read_exact(&mut buf).await.ok()?;
+        buf.truncate(len);
+        parts.push(buf);
+    }
+    Some(parts)
+}
+
+fn resp_bulk(bytes: &[u8]) -> Vec<u8> {
+    let mut out = format!("${}\r\n", bytes.len()).into_bytes();
+    out.extend_from_slice(bytes);
+    out.extend_from_slice(b"\r\n");
+    out
+}
+
+fn resp_glob_matches(pattern: &str, text: &[u8]) -> bool {
+    let mut literal = Vec::new();
+    let mut chars = pattern.chars();
+    let mut wildcard_end = false;
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            if let Some(next) = chars.next() {
+                literal.extend_from_slice(next.encode_utf8(&mut [0; 4]).as_bytes());
+            }
+        } else if c == '*' {
+            wildcard_end = true;
+            break;
+        } else {
+            literal.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
+        }
+    }
+    if wildcard_end {
+        text.starts_with(&literal)
+    } else {
+        text == literal.as_slice()
+    }
+}
+
+fn sha1_hex(data: &[u8]) -> String {
+    let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
+    let bit_len = (data.len() as u64) * 8;
+    let mut padded = data.to_vec();
+    padded.push(0x80);
+    while (padded.len() % 64) != 56 {
+        padded.push(0);
+    }
+    padded.extend_from_slice(&bit_len.to_be_bytes());
+    for chunk in padded.chunks_exact(64) {
+        let mut w = [0u32; 80];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes(chunk[i * 4..i * 4 + 4].try_into().unwrap());
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e] = h;
+        for (i, &wi) in w.iter().enumerate() {
+            let (f, k) = match i {
+                0..=19 => ((b & c) | ((!b) & d), 0x5A827999u32),
+                20..=39 => (b ^ c ^ d, 0x6ED9EBA1u32),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDCu32),
+                _ => (b ^ c ^ d, 0xCA62C1D6u32),
+            };
+            let temp = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(wi);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = temp;
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+    }
+    format!(
+        "{:08x}{:08x}{:08x}{:08x}{:08x}",
+        h[0], h[1], h[2], h[3], h[4]
+    )
+}
+
+#[derive(Default)]
+struct RedisStubState {
+    strings: BTreeMap<Vec<u8>, Vec<u8>>,
+    sets: BTreeMap<Vec<u8>, std::collections::BTreeSet<Vec<u8>>>,
+    scripts: BTreeMap<String, String>,
+    scan_patterns: Vec<String>,
+    unlinked: Vec<Vec<u8>>,
+}
+
+fn eval_redis_stub_script(
+    guard: &mut RedisStubState,
+    script: &str,
+    keys: &[Vec<u8>],
+    argv: &[Vec<u8>],
+) -> Vec<u8> {
+    if script.contains("next_tags") {
+        let prefix = String::from_utf8_lossy(&argv[0]).into_owned();
+        let logical = argv[1].clone();
+        let body = argv[3].clone();
+        let next_tags: Vec<String> = serde_json::from_slice(&argv[4]).unwrap_or_default();
+        if let Some(old_raw) = guard.strings.remove(&keys[1])
+            && let Ok(old_tags) = serde_json::from_slice::<Vec<String>>(&old_raw)
+        {
+            for tag in old_tags {
+                let tk = format!("{prefix}_tag:{tag}").into_bytes();
+                if let Some(set) = guard.sets.get_mut(&tk) {
+                    set.remove(&logical);
+                }
+            }
+        }
+        guard.strings.insert(keys[0].clone(), body);
+        if !next_tags.is_empty() {
+            for tag in &next_tags {
+                let tk = format!("{prefix}_tag:{tag}").into_bytes();
+                guard.sets.entry(tk).or_default().insert(logical.clone());
+            }
+            guard.strings.insert(keys[1].clone(), argv[4].clone());
+        }
+        b":1\r\n".to_vec()
+    } else if script.contains("local deleted = 0") {
+        let prefix = String::from_utf8_lossy(&argv[0]).into_owned();
+        let mut deleted = 0usize;
+        for (idx, logical) in argv[1..].iter().enumerate() {
+            let data_k = &keys[idx * 2];
+            let index_k = &keys[idx * 2 + 1];
+            if let Some(old_raw) = guard.strings.remove(index_k)
+                && let Ok(old_tags) = serde_json::from_slice::<Vec<String>>(&old_raw)
+            {
+                for tag in old_tags {
+                    let tk = format!("{prefix}_tag:{tag}").into_bytes();
+                    if let Some(set) = guard.sets.get_mut(&tk) {
+                        set.remove(logical);
+                    }
+                }
+            }
+            if guard.strings.remove(data_k).is_some() {
+                deleted += 1;
+            }
+        }
+        format!(":{deleted}\r\n").into_bytes()
+    } else if script.contains("SMEMBERS") {
+        let prefix = String::from_utf8_lossy(&argv[0]).into_owned();
+        let current = String::from_utf8_lossy(&argv[1]).into_owned();
+        let members = guard.sets.remove(&keys[0]).unwrap_or_default();
+        for member in members {
+            let member_str = String::from_utf8_lossy(&member);
+            let index_k = format!("{prefix}_tags:{member_str}").into_bytes();
+            let matches = guard
+                .strings
+                .get(&index_k)
+                .and_then(|raw| serde_json::from_slice::<Vec<String>>(raw).ok())
+                .is_some_and(|tags| tags.contains(&current));
+            if matches {
+                if let Some(old_raw) = guard.strings.remove(&index_k)
+                    && let Ok(old_tags) = serde_json::from_slice::<Vec<String>>(&old_raw)
+                {
+                    for tag in old_tags {
+                        let tk = format!("{prefix}_tag:{tag}").into_bytes();
+                        if let Some(set) = guard.sets.get_mut(&tk) {
+                            set.remove(&member);
+                        }
+                    }
+                }
+                let data_k = format!("{prefix}{member_str}").into_bytes();
+                guard.strings.remove(&data_k);
+            }
+        }
+        b":1\r\n".to_vec()
+    } else {
+        b":1\r\n".to_vec()
+    }
+}
+
+async fn start_redis_stub() -> (
+    std::net::SocketAddr,
+    Arc<Mutex<RedisStubState>>,
+    tokio::task::JoinHandle<()>,
+) {
+    use tokio::io::{AsyncWriteExt, BufReader};
+
+    let state = Arc::new(Mutex::new(RedisStubState::default()));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let state_accept = state.clone();
+    let handle = tokio::spawn(async move {
+        loop {
+            let Ok((socket, _)) = listener.accept().await else {
+                break;
+            };
+            let state = state_accept.clone();
+            tokio::spawn(async move {
+                let (read_half, mut write_half) = socket.into_split();
+                let mut reader = BufReader::new(read_half);
+                while let Some(args) = read_resp_command(&mut reader).await {
+                    let cmd = String::from_utf8_lossy(&args[0]).to_ascii_uppercase();
+                    let reply: Vec<u8> = {
+                        let mut guard = state.lock().unwrap();
+                        match cmd.as_str() {
+                            "PING" => b"+PONG\r\n".to_vec(),
+                            "CLIENT" | "SELECT" => b"+OK\r\n".to_vec(),
+                            "GET" => match guard.strings.get(&args[1]) {
+                                Some(val) => resp_bulk(val),
+                                None => b"$-1\r\n".to_vec(),
+                            },
+                            "EXISTS" => {
+                                let count = args[1..]
+                                    .iter()
+                                    .filter(|k| {
+                                        guard.strings.contains_key(*k)
+                                            || guard.sets.contains_key(*k)
+                                    })
+                                    .count();
+                                format!(":{count}\r\n").into_bytes()
+                            }
+                            "MGET" => {
+                                let mut out = format!("*{}\r\n", args.len() - 1).into_bytes();
+                                for k in &args[1..] {
+                                    match guard.strings.get(k) {
+                                        Some(val) => out.extend_from_slice(&resp_bulk(val)),
+                                        None => out.extend_from_slice(b"$-1\r\n"),
+                                    }
+                                }
+                                out
+                            }
+                            "DEL" | "UNLINK" => {
+                                let mut deleted = 0usize;
+                                for k in &args[1..] {
+                                    if cmd == "UNLINK" {
+                                        guard.unlinked.push(k.clone());
+                                    }
+                                    if guard.strings.remove(k).is_some()
+                                        || guard.sets.remove(k).is_some()
+                                    {
+                                        deleted += 1;
+                                    }
+                                }
+                                format!(":{deleted}\r\n").into_bytes()
+                            }
+                            "SCAN" => {
+                                let mut pattern = "*".to_owned();
+                                for pair in args[2..].windows(2) {
+                                    if String::from_utf8_lossy(&pair[0])
+                                        .eq_ignore_ascii_case("MATCH")
+                                    {
+                                        pattern = String::from_utf8_lossy(&pair[1]).into_owned();
+                                    }
+                                }
+                                guard.scan_patterns.push(pattern.clone());
+                                let matched: Vec<Vec<u8>> = guard
+                                    .strings
+                                    .keys()
+                                    .chain(guard.sets.keys())
+                                    .filter(|k| resp_glob_matches(&pattern, k))
+                                    .cloned()
+                                    .collect();
+                                let mut out = b"*2\r\n$1\r\n0\r\n".to_vec();
+                                out.extend_from_slice(format!("*{}\r\n", matched.len()).as_bytes());
+                                for k in matched {
+                                    out.extend_from_slice(&resp_bulk(&k));
+                                }
+                                out
+                            }
+                            "SCRIPT" => {
+                                let sub = args
+                                    .get(1)
+                                    .map(|s| String::from_utf8_lossy(s).to_ascii_uppercase())
+                                    .unwrap_or_default();
+                                if sub == "LOAD"
+                                    && let Some(body) = args.get(2)
+                                {
+                                    let sha = sha1_hex(body);
+                                    guard.scripts.insert(
+                                        sha.clone(),
+                                        String::from_utf8_lossy(body).into_owned(),
+                                    );
+                                    resp_bulk(sha.as_bytes())
+                                } else {
+                                    b"-ERR unsupported script command\r\n".to_vec()
+                                }
+                            }
+                            "EVALSHA" => {
+                                let sha = String::from_utf8_lossy(&args[1]).into_owned();
+                                if let Some(script) = guard.scripts.get(&sha).cloned() {
+                                    let numkeys: usize =
+                                        String::from_utf8_lossy(&args[2]).parse().unwrap_or(0);
+                                    let keys = &args[3..3 + numkeys];
+                                    let argv = &args[3 + numkeys..];
+                                    eval_redis_stub_script(&mut guard, &script, keys, argv)
+                                } else {
+                                    b"-NOSCRIPT No matching script\r\n".to_vec()
+                                }
+                            }
+                            "EVAL" => {
+                                let script = String::from_utf8_lossy(&args[1]).into_owned();
+                                let numkeys: usize =
+                                    String::from_utf8_lossy(&args[2]).parse().unwrap_or(0);
+                                let keys = &args[3..3 + numkeys];
+                                let argv = &args[3 + numkeys..];
+                                eval_redis_stub_script(&mut guard, &script, keys, argv)
+                            }
+                            _ => b"-ERR unsupported\r\n".to_vec(),
+                        }
+                    };
+                    if write_half.write_all(&reply).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    (addr, state, handle)
+}
+
+#[tokio::test]
+async fn redis_stub_server_covers_precedence_read_degradation_scan_clear_and_lifecycle() {
+    // 1. Secret definition registration parity.
+    let definitions = Definitions::default();
+    register_redis_definitions(&definitions);
+    let def = definitions.get("REDIS_URL").unwrap();
+    assert!(!def.required);
+    assert_eq!(def.example.as_deref(), Some("redis://localhost:6379"));
+
+    // 2. Explicit config beats ambient REDIS_URL; discrete fields fill from ambient when omitted.
+    let ambient = |key: &str| match key {
+        "REDIS_URL" => Some(SecretValue::new("redis://ambient.invalid:6380/2")),
+        "REDIS_HOST" => Some(SecretValue::new("ambient-host.invalid")),
+        "REDIS_PORT" => Some(SecretValue::new("6381")),
+        "REDIS_PASSWORD" => Some(SecretValue::new("ambient-pass")),
+        _ => None,
+    };
+    let from_ambient_url = RedisOptions::default().raw_client_with(ambient).unwrap();
+    assert_eq!(
+        format!("{:?}", from_ambient_url.get_connection_info().addr()),
+        r#"Tcp("ambient.invalid", 6380)"#
+    );
+    assert_eq!(
+        from_ambient_url.get_connection_info().redis_settings().db(),
+        2
+    );
+
+    let explicit_host = RedisOptions {
+        host: Some("explicit-host.invalid".to_owned()),
+        ..RedisOptions::default()
+    }
+    .raw_client_with(ambient)
+    .unwrap();
+    assert_eq!(
+        format!("{:?}", explicit_host.get_connection_info().addr()),
+        r#"Tcp("explicit-host.invalid", 6381)"#
+    );
+    assert_eq!(
+        explicit_host
+            .get_connection_info()
+            .redis_settings()
+            .password(),
+        Some("ambient-pass")
+    );
+
+    let explicit_url = RedisOptions {
+        url: Some(SecretValue::new("redis://direct.invalid:6390/4")),
+        host: Some("ignored.invalid".to_owned()),
+        ..RedisOptions::default()
+    }
+    .raw_client_with(ambient)
+    .unwrap();
+    assert_eq!(
+        format!("{:?}", explicit_url.get_connection_info().addr()),
+        r#"Tcp("direct.invalid", 6390)"#
+    );
+    assert_eq!(explicit_url.get_connection_info().redis_settings().db(), 4);
+
+    // 3. Real RESP2 loopback stub server covering lazy_typescript_in_registry, tags, glob-escaped SCAN+UNLINK clear, legacy strings, lifecycle, and closed-read degradation.
+    let (addr, state, server) = start_redis_stub().await;
+    let url = format!("redis://127.0.0.1:{}/0", addr.port());
+    let registry = Registry::default();
+    registry.bond(
+        CONFIG,
+        Arc::new(FixtureConfig(ConfigValues::from([(
+            "REDIS_URL".to_owned(),
+            SecretValue::new(&url),
+        )]))),
+    );
+    let logs = Arc::new(CacheReadLogs::default());
+    let prefix = "app:[prod]*:";
+    let cache = Arc::new(
+        Redis::lazy_typescript_in_registry(RedisOptions::default(), prefix, &registry)
+            .unwrap()
+            .with_logger(logs.clone()),
+    );
+
+    let _regs = cache.register_lifecycle_deferred(&registry);
+    let lifecycle = Arc::new(Lifecycle::default());
+    LifecycleClient::new(&registry)
+        .set_provider(lifecycle.clone())
+        .unwrap();
+    assert!(lifecycle.run_warmup().await.ok);
+    lifecycle.mark_ready();
+    let _first = lifecycle.readiness().await;
+    let ready = lifecycle.readiness().await;
+    assert!(ready.ready);
+    assert_eq!(ready.checks.len(), 1);
+    assert_eq!(ready.checks[0].name, "cache");
+    assert!(!ready.checks[0].critical);
+    assert!(ready.checks[0].ok);
+
+    // Reserved keys rejected before touching Redis.
+    assert_eq!(
+        cache.get("_tag:x").await.unwrap_err(),
+        CacheError::InvalidNamespace
+    );
+    assert_eq!(
+        cache
+            .set("_tags:x", json!(1), Options::default())
+            .await
+            .unwrap_err(),
+        CacheError::InvalidNamespace
+    );
+    assert_eq!(
+        cache
+            .set(
+                "overflow-ttl",
+                json!(1),
+                Options {
+                    ttl: Some(Duration::from_millis(u64::MAX)),
+                    ..Options::default()
+                }
+            )
+            .await
+            .unwrap_err(),
+        CacheError::InvalidExpiration
+    );
+
+    // Legacy plain string + sibling prefix key seeded directly in stub store.
+    {
+        let mut guard = state.lock().unwrap();
+        guard.strings.insert(
+            format!("{prefix}legacy").into_bytes(),
+            b"raw-plain".to_vec(),
+        );
+        guard
+            .strings
+            .insert(b"other:keep".to_vec(), b"neighbor".to_vec());
+    }
+    assert_eq!(cache.get("legacy").await.unwrap(), Some(json!("raw-plain")));
+    assert!(cache.has("legacy").await.unwrap());
+
+    // Tagged set, tag replacement detaching old tag, get_many, delete_many, invalidate_tag.
+    cache
+        .set("item", json!({"v": 1}), tagged("old"))
+        .await
+        .unwrap();
+    cache
+        .set("item", json!({"v": 2}), tagged("cur"))
+        .await
+        .unwrap();
+    cache.invalidate_tag("old").await.unwrap();
+    assert_eq!(cache.get("item").await.unwrap(), Some(json!({"v": 2})));
+    cache
+        .set("second", json!(true), tagged("cur"))
+        .await
+        .unwrap();
+    assert_eq!(
+        cache
+            .get_many(&["item".to_owned(), "second".to_owned(), "absent".to_owned()])
+            .await
+            .unwrap(),
+        BTreeMap::from([
+            ("item".to_owned(), json!({"v": 2})),
+            ("second".to_owned(), json!(true)),
+        ])
+    );
+    cache.invalidate_tag("cur").await.unwrap();
+    assert!(!cache.has("item").await.unwrap());
+    assert!(!cache.has("second").await.unwrap());
+
+    // Scoped clear escapes glob metacharacters (`[`, `]`, `*`) in MATCH and preserves sibling keys.
+    cache
+        .set("stay-until-clear", json!(42), Options::default())
+        .await
+        .unwrap();
+    cache.clear().await.unwrap();
+    assert!(!cache.has("stay-until-clear").await.unwrap());
+    {
+        let guard = state.lock().unwrap();
+        assert_eq!(
+            guard.scan_patterns.last().map(String::as_str),
+            Some(r"app:\[prod\]\*:*")
+        );
+        assert_eq!(
+            guard
+                .strings
+                .get(b"other:keep".as_slice())
+                .map(Vec::as_slice),
+            Some(b"neighbor".as_slice())
+        );
+    }
+
+    // Shutdown closes client; reads degrade to None/false/empty and log without leaking keys.
+    let shutdown = lifecycle.run_shutdown_hooks(None).await;
+    assert_eq!(shutdown.hooks.len(), 1);
+    assert!(shutdown.hooks[0].ok);
+    assert_eq!(cache.ping().await, Err(CacheError::Unavailable));
+    assert_eq!(cache.get("private-redis-key").await.unwrap(), None);
+    assert!(!cache.has("private-redis-key").await.unwrap());
+    assert!(
+        cache
+            .get_many(&["private-redis-key".to_owned()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let logged = logs.0.lock().unwrap();
+    assert_eq!(logged.len(), 3);
+    for entry in logged.iter() {
+        assert!(!entry.to_string().contains("private-redis-key"));
+    }
+
+    server.abort();
 }

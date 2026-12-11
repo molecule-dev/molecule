@@ -133,6 +133,72 @@ impl fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
+/// Resolved FFmpeg argument vector and filter graph for a render session.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FfmpegCommand {
+    pub args: Vec<OsString>,
+    pub filter_graph: String,
+    pub output_stream_label: String,
+}
+
+/// Resolve the FFmpeg binary path: explicit non-empty override -> `FFMPEG_PATH` -> `"ffmpeg"`.
+pub fn resolve_ffmpeg_path(explicit: Option<&Path>) -> PathBuf {
+    if let Some(path) = explicit
+        && !path.as_os_str().is_empty()
+    {
+        return path.to_path_buf();
+    }
+    if let Some(path) = std::env::var_os("FFMPEG_PATH")
+        && !path.is_empty()
+    {
+        return PathBuf::from(path);
+    }
+    PathBuf::from("ffmpeg")
+}
+
+/// Validate a caller-supplied audio source or destination path against control characters,
+/// leading option dashes, and `..` traversal segments.
+pub fn sanitize_audio_path(path: &Path) -> Result<&Path, Error> {
+    let Some(text) = path.to_str() else {
+        return Err(Error::UnsafePath);
+    };
+    if text.is_empty()
+        || text.starts_with('-')
+        || text.chars().any(char::is_control)
+        || text.split(['/', '\\']).any(|segment| segment == "..")
+    {
+        return Err(Error::UnsafePath);
+    }
+    Ok(path)
+}
+
+/// Validate a mixer channel ID used inside FFmpeg filter-graph labels (`[A-Za-z0-9_-]{1,64}`).
+pub fn assert_safe_channel_id(id: &str) -> Result<&str, Error> {
+    if (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_'))
+    {
+        Ok(id)
+    } else {
+        Err(Error::InvalidSession)
+    }
+}
+
+/// Build the complete FFmpeg argv and filter graph for an offline mixdown without spawning FFmpeg.
+pub fn build_ffmpeg_args(
+    session: &Session,
+    options: &Options,
+    output_path: &Path,
+) -> Result<FfmpegCommand, Error> {
+    let (args, filter_graph, output_stream_label) = graph::command(session, options, output_path)?;
+    Ok(FfmpegCommand {
+        args,
+        filter_graph,
+        output_stream_label,
+    })
+}
+
 pub struct Mixdown {
     ffmpeg: PathBuf,
     media: PathBuf,
@@ -158,6 +224,11 @@ impl Mixdown {
             output,
             timeout,
         })
+    }
+
+    /// Construct a renderer resolving the FFmpeg executable from `FFMPEG_PATH` or `PATH`.
+    pub async fn from_env(media: &Path, output: &Path, timeout: Duration) -> Result<Self, Error> {
+        Self::new(resolve_ffmpeg_path(None), media, output, timeout).await
     }
 
     pub async fn render(

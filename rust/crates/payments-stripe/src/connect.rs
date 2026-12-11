@@ -213,6 +213,7 @@ pub fn verify_connect_webhook(
         Value::Object(map) => map,
         _ => Map::new(),
     };
+    let trusted_account = trusted_account.filter(|account| !account.is_empty());
     let resource_id = data.get("id").and_then(Value::as_str).map(str::to_owned);
     let account_id = trusted_account.or_else(|| data.get("account").and_then(Value::as_str));
     if let Some(account) = trusted_account {

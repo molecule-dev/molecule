@@ -15,7 +15,8 @@ use molecule_api::permissions::{
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-const DEFAULT_MODEL: &str = r#"
+/// Default RBAC Casbin model matching `@molecule/api-permissions-casbin`.
+pub const DEFAULT_MODEL: &str = r#"
 [request_definition]
 r = sub, act, obj
 

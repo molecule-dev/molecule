@@ -4,9 +4,12 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
 use http::{HeaderMap, Method, header};
-use molecule_api::channel::{
-    Attachment, AttachmentSource, ChannelError, ChannelProvider, Content, Features, InboundMessage,
-    OutboundMessage, SendResult,
+use molecule_api::{
+    channel::{
+        Attachment, AttachmentSource, ChannelError, ChannelProvider, Content, Features,
+        InboundMessage, OutboundMessage, SendResult,
+    },
+    secrets::{Definition, Definitions},
 };
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, json, send};
@@ -15,7 +18,8 @@ use serde_json::{Map, Value, json};
 use sha2::Sha256;
 use url::Url;
 
-const DEFAULT_ENDPOINT: &str = "https://slack.com/api";
+pub const DEFAULT_ENDPOINT: &str = "https://slack.com/api";
+pub const DEFAULT_TOLERANCE_SECONDS: u64 = 300;
 
 /// Slack HTTP and signed webhook configuration.
 pub struct SlackOptions {
@@ -28,7 +32,7 @@ impl Default for SlackOptions {
     fn default() -> Self {
         Self {
             base_url: DEFAULT_ENDPOINT.to_owned(),
-            signature_tolerance: Duration::from_secs(300),
+            signature_tolerance: Duration::from_secs(DEFAULT_TOLERANCE_SECONDS),
             timeout: Duration::from_secs(30),
         }
     }
@@ -82,6 +86,23 @@ impl Slack {
             signing_secret.as_deref(),
             SlackOptions::default(),
         )
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut token = Definition::required(
+            "SLACK_BOT_TOKEN",
+            "Slack bot token — Create a Slack app, add bot scopes under OAuth & Permissions, install to your workspace, and copy the Bot User OAuth Token.",
+        );
+        token.help_url = Some("https://api.slack.com/apps".into());
+        token.example = Some("xoxb-...".into());
+        definitions.register(token);
+
+        let mut secret = Definition::required(
+            "SLACK_SIGNING_SECRET",
+            "Slack signing secret — Your Slack app → Basic Information → App Credentials → Signing Secret.",
+        );
+        secret.help_url = Some("https://api.slack.com/apps".into());
+        definitions.register(secret);
     }
 
     /// Validate the installed bot credential using Slack's read-only identity operation.

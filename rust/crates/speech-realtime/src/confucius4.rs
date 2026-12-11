@@ -9,6 +9,7 @@ use molecule_api::{
         Voice,
     },
     http::HttpError,
+    secrets::{Definition, Definitions},
 };
 use serde_json::json;
 use tokio_tungstenite::tungstenite::{Message, protocol::frame::coding::CloseCode};
@@ -73,14 +74,45 @@ impl Confucius4 {
     pub fn from_env() -> Result<Self> {
         let config = Confucius4Config {
             endpoint: std::env::var("CONFUCIUS4_WS_URL")
-                .unwrap_or_else(|_| DEFAULT_CONFUCIUS4_WS_URL.into()),
-            system_prompt: std::env::var("CONFUCIUS4_SYSTEM_PROMPT").ok(),
+                .ok()
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| DEFAULT_CONFUCIUS4_WS_URL.into()),
+            system_prompt: std::env::var("CONFUCIUS4_SYSTEM_PROMPT")
+                .ok()
+                .filter(|value| !value.is_empty()),
             ..Confucius4Config::default()
         };
         let key = std::env::var("CONFUCIUS4_SECRET_KEY")
             .ok()
             .map(Zeroizing::new);
         Self::new(config, key.as_deref().map(String::as_str))
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut url = Definition::required(
+            "CONFUCIUS4_WS_URL",
+            "Confucius4-R2T2 WebSocket URL — The URL of your own ws_server.py (./run_start_server.sh start … --port 8272). Defaults to ws://127.0.0.1:8272/asr_stream_api_v1.",
+        );
+        url.required = false;
+        url.help_url = Some("https://github.com/netease-youdao/Confucius4-R2T2".into());
+        url.example = Some(DEFAULT_CONFUCIUS4_WS_URL.into());
+        definitions.register(url);
+
+        let mut key = Definition::required(
+            "CONFUCIUS4_SECRET_KEY",
+            "Confucius4-R2T2 secret key — Supply the key configured for your speech server.",
+        );
+        key.help_url = Some("https://github.com/netease-youdao/Confucius4-R2T2".into());
+        definitions.register(key);
+
+        let mut prompt = Definition::required(
+            "CONFUCIUS4_SYSTEM_PROMPT",
+            "Confucius4-R2T2 context prompt — Optional context and hotwords sent as system_prompt (at most 4000 characters).",
+        );
+        prompt.required = false;
+        prompt.help_url = Some("https://github.com/netease-youdao/Confucius4-R2T2".into());
+        prompt.example = Some("Speakers discuss molecule.dev, Synthase and Fly.io.".into());
+        definitions.register(prompt);
     }
 
     pub const fn streaming_append_only(&self) -> bool {
@@ -158,7 +190,7 @@ impl SpeechProvider for Confucius4 {
         audio: AudioStream,
         params: TranscribeStreamParams,
     ) -> Result<CoreTranscriptionStream> {
-        let options = StreamOptions::from_core(params)?;
+        let options = StreamOptions::from_core(params);
         let cancellation = options.cancellation.clone();
         let events = Confucius4::transcribe_stream(self, audio, options).await?;
         Ok(core_stream(events, cancellation))

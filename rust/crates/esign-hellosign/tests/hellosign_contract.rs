@@ -16,10 +16,14 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use hmac::{Hmac, Mac};
 use molecule_api::{
     bond::Registry,
-    esign::{self, Document, ESIGN, NewRequest, Prefill, RequestStatus, Signer, WebhookKind},
+    esign::{
+        self, Document, ESIGN, EsignProvider, NewRequest, Prefill, RequestStatus, Signer,
+        SignerStatus, WebhookKind,
+    },
     http::HttpError,
+    secrets::Definitions,
 };
-use molecule_api_esign_hellosign::{HelloSign, HelloSignConfig};
+use molecule_api_esign_hellosign::{DEFAULT_ENDPOINT, HelloSign, HelloSignConfig};
 use serde_json::{Value, json};
 use sha2::Sha256;
 
@@ -332,4 +336,221 @@ async fn document(headers: HeaderMap, Path(id): Path<String>) -> Response {
         "%PDF-1.7 rust-verified",
     )
         .into_response()
+}
+
+#[tokio::test]
+async fn hellosign_handles_callback_test_all_event_types_prefill_types_and_registers_secrets() {
+    assert_eq!(DEFAULT_ENDPOINT, "https://api.hellosign.com/v3");
+
+    let definitions = Definitions::default();
+    HelloSign::register_secrets(&definitions);
+    assert!(definitions.get("HELLOSIGN_API_KEY").is_some());
+    assert!(definitions.get("HELLOSIGN_API_KEY").unwrap().required);
+
+    assert_eq!(
+        HelloSign::new("", HelloSignConfig::default()).err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+    assert_eq!(
+        HelloSign::new("bad:key", HelloSignConfig::default()).err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+    assert_eq!(
+        HelloSign::new(
+            KEY,
+            HelloSignConfig {
+                endpoint: "http://example.com/v3".into(),
+                ..HelloSignConfig::default()
+            }
+        )
+        .err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/v3", listener.local_addr().unwrap());
+    let captured = Capture::default();
+    let app = Router::new()
+        .route("/v3/signature_request/send_with_template", post(template))
+        .route("/v3/signature_request/{id}", get(read_states))
+        .with_state(captured.clone());
+    let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let provider = HelloSign::new(
+        KEY,
+        HelloSignConfig {
+            endpoint: base,
+            timeout: Duration::from_secs(3),
+        },
+    )
+    .unwrap();
+    let headers = HeaderMap::new();
+
+    // Template prefill supports number, bool, and text values and preserves explicit signer role.
+    let mut prefill = BTreeMap::new();
+    prefill.insert(
+        "salary".to_owned(),
+        Prefill::Number(serde_json::Number::from(100_000)),
+    );
+    prefill.insert("full_time".to_owned(), Prefill::Boolean(true));
+    prefill.insert("manager".to_owned(), Prefill::Text("Carol".to_owned()));
+    let mut req = input(Document::Template {
+        template_id: "tpl_onboarding".to_owned(),
+        prefill: Some(prefill),
+    });
+    req.signers[0].role = Some("Employee".to_owned());
+    provider.create_signature_request(req).await.unwrap();
+    let sent = captured.lock().unwrap()[0].1.clone();
+    assert_eq!(sent["signers"][0]["role"], "Employee");
+    assert_eq!(
+        sent["custom_fields"],
+        json!([
+            {"name": "full_time", "value": true},
+            {"name": "manager", "value": "Carol"},
+            {"name": "salary", "value": 100000},
+        ])
+    );
+
+    // State mapping covers declined (including on_hold signer), cancelled (has_error/is_canceled), and expired.
+    let declined = provider
+        .get_signature_request("sig_declined")
+        .await
+        .unwrap();
+    assert_eq!(declined.status, RequestStatus::Declined);
+    assert_eq!(declined.signers[0].status, SignerStatus::Declined);
+    assert_eq!(
+        provider
+            .get_signature_request("sig_cancelled")
+            .await
+            .unwrap()
+            .status,
+        RequestStatus::Cancelled
+    );
+    assert_eq!(
+        provider
+            .get_signature_request("sig_expired")
+            .await
+            .unwrap()
+            .status,
+        RequestStatus::Expired
+    );
+
+    // callback_test without signature_request succeeds after HMAC verification without upstream fetch.
+    let reads_before = captured.lock().unwrap().len();
+    let time = "1790000010";
+    let mut hmac = Hmac::<Sha256>::new_from_slice(KEY.as_bytes()).unwrap();
+    hmac.update(time.as_bytes());
+    hmac.update(b"callback_test");
+    let test_event = json!({
+        "event": {
+            "event_type": "callback_test",
+            "event_time": time,
+            "event_hash": hex::encode(hmac.finalize().into_bytes()),
+        }
+    });
+    let parsed_test = provider
+        .process_webhook(&headers, json!({"json": test_event.to_string()}))
+        .await
+        .unwrap();
+    assert_eq!(parsed_test.kind, WebhookKind::Unknown);
+    assert_eq!(parsed_test.signature_request_id, "");
+    assert_eq!(parsed_test.signer_email, None);
+    assert_eq!(captured.lock().unwrap().len(), reads_before);
+
+    // All remaining webhook event types normalize cleanly against canonical state.
+    for (raw_type, id, expected) in [
+        (
+            "signature_request_declined",
+            "sig_declined",
+            WebhookKind::SignatureRequestDeclined,
+        ),
+        (
+            "signature_request_canceled",
+            "sig_cancelled",
+            WebhookKind::SignatureRequestCancelled,
+        ),
+        (
+            "signature_request_cancelled",
+            "sig_cancelled",
+            WebhookKind::SignatureRequestCancelled,
+        ),
+        (
+            "signature_request_expired",
+            "sig_expired",
+            WebhookKind::SignatureRequestExpired,
+        ),
+    ] {
+        let ev = provider
+            .process_webhook(&headers, callback(raw_type, id, None))
+            .await
+            .unwrap();
+        assert_eq!(ev.kind, expected);
+        assert_eq!(ev.signature_request_id, id);
+    }
+
+    // Malformed payloads rejected cleanly before hitting upstream.
+    assert_eq!(
+        provider
+            .process_webhook(&headers, json!({"json": "null"}))
+            .await
+            .err(),
+        Some(HttpError::InvalidRequest)
+    );
+    assert_eq!(
+        provider
+            .process_webhook(&headers, Value::String("not-an-object".into()))
+            .await
+            .err(),
+        Some(HttpError::InvalidRequest)
+    );
+    assert_eq!(
+        provider
+            .process_webhook(
+                &headers,
+                json!({
+                    "event": {"event_time": "1790000010", "event_type": "signature_request_signed", "event_hash": ""},
+                    "signature_request": {"signature_request_id": "sig_declined"}
+                })
+            )
+            .await
+            .err(),
+        Some(HttpError::InvalidRequest)
+    );
+
+    task.abort();
+}
+
+async fn read_states(headers: HeaderMap, Path(id): Path<String>) -> Response {
+    authorize(&headers);
+    let body = match id.as_str() {
+        "sig_declined" => json!({
+            "signature_request": {
+                "signature_request_id": id,
+                "is_declined": true,
+                "signatures": [
+                    {
+                        "signature_id": "s1",
+                        "signer_name": "Alice",
+                        "signer_email_address": "alice@example.test",
+                        "status_code": "on_hold"
+                    }
+                ]
+            }
+        }),
+        "sig_cancelled" => json!({
+            "signature_request": {
+                "signature_request_id": id,
+                "has_error": true,
+                "signatures": []
+            }
+        }),
+        "sig_expired" => json!({
+            "signature_request": {
+                "signature_request_id": id,
+                "is_expired": true,
+                "signatures": []
+            }
+        }),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    Json(body).into_response()
 }

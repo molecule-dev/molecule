@@ -8,16 +8,66 @@ use molecule_api::calendar::{
     Result, compute_free_slots,
 };
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::{Client, Options, RefreshFormat};
 
+/// Register Google Calendar OAuth secret definitions with the application secrets registry.
+pub fn register_secrets(definitions: &Definitions) {
+    let mut id = Definition::required(
+        "OAUTH_GOOGLE_CLIENT_ID",
+        "Google OAuth client ID — Google Cloud Console → APIs & Services → Credentials → Create OAuth 2.0 Client ID (Web application); add your app origin and {apiUrl}/api/users/log-in/oauth as an authorized redirect URI.",
+    );
+    id.help_url = Some("https://console.cloud.google.com/apis/credentials".to_owned());
+    id.example = Some("1234567890-abc.apps.googleusercontent.com".to_owned());
+    definitions.register(id);
+
+    let mut secret = Definition::required(
+        "OAUTH_GOOGLE_CLIENT_SECRET",
+        "Google OAuth client secret — Shown when creating the OAuth 2.0 Client ID in Google Cloud Console.",
+    );
+    secret.help_url = Some("https://console.cloud.google.com/apis/credentials".to_owned());
+    secret.example = Some("GOCSPX-...".to_owned());
+    definitions.register(secret);
+}
+
 pub struct GoogleCalendar(Client);
 
 impl GoogleCalendar {
+    /// Register Google Calendar OAuth secret definitions with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        register_secrets(definitions);
+    }
+
     pub fn new(options: Options) -> Result<Self> {
         Ok(Self(Client::new(options, RefreshFormat::Google)?))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GoogleCalendarListItem {
+    id: String,
+    #[serde(default)]
+    summary: String,
+    description: Option<String>,
+    time_zone: Option<String>,
+    primary: Option<bool>,
+    access_role: Option<String>,
+}
+
+impl From<GoogleCalendarListItem> for CalendarSummary {
+    fn from(item: GoogleCalendarListItem) -> Self {
+        Self {
+            id: item.id,
+            summary: item.summary,
+            description: item.description,
+            time_zone: item.time_zone,
+            primary: item.primary,
+            access_role: item.access_role,
+        }
     }
 }
 
@@ -195,13 +245,19 @@ impl CalendarProvider for GoogleCalendar {
     ) -> Result<CalendarResult<Vec<CalendarSummary>>> {
         let result = self
             .0
-            .json::<Page<CalendarSummary>>(credentials, || {
+            .json::<Page<GoogleCalendarListItem>>(credentials, || {
                 self.0
                     .api
                     .request(Method::GET, &["users", "me", "calendarList"])
             })
             .await?;
-        Ok(result.map(|page| page.items.unwrap_or_default()))
+        Ok(result.map(|page| {
+            page.items
+                .unwrap_or_default()
+                .into_iter()
+                .map(CalendarSummary::from)
+                .collect()
+        }))
     }
 
     async fn list_events(

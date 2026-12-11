@@ -20,8 +20,12 @@ use reqwest::RequestBuilder;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use url::{Host, Url};
 
-pub use google::GoogleCalendar;
-pub use microsoft::MicrosoftCalendar;
+pub use google::{GoogleCalendar, register_secrets as register_google_secrets};
+pub use microsoft::{
+    DEFAULT_SCOPE as MICROSOFT_DEFAULT_SCOPE, MicrosoftCalendar,
+    register_secrets as register_microsoft_secrets,
+};
+pub use molecule_api::calendar::compute_free_slots;
 type HttpResult<T> = std::result::Result<T, HttpError>;
 
 pub struct Options {

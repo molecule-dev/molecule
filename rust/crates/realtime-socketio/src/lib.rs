@@ -83,6 +83,33 @@ pub struct SocketRealtime {
     inner: Arc<Inner>,
 }
 
+/// Resolve the standalone Socket.IO listening port using the TS precedence:
+/// explicit port -> `SOCKETIO_PORT` -> `PORT + 1000` -> `3000`.
+pub fn resolve_port(explicit: Option<u16>) -> u16 {
+    if let Some(port) = explicit {
+        return port;
+    }
+    if let Ok(raw) = std::env::var("SOCKETIO_PORT")
+        && let Ok(port) = raw.trim().parse::<u16>()
+        && port > 0
+    {
+        return port;
+    }
+    if let Ok(raw) = std::env::var("PORT")
+        && let Ok(api_port) = raw.trim().parse::<u16>()
+        && let Some(port) = api_port.checked_add(1000)
+        && port > 0
+    {
+        return port;
+    }
+    3000
+}
+
+/// Alias matching `@molecule/api-realtime-socketio`'s `createProvider`.
+pub fn create_provider(config: Config) -> Result<(SocketIoLayer, SocketRealtime)> {
+    SocketRealtime::new(config)
+}
+
 impl SocketRealtime {
     /// Returns a Tower layer for the application's Axum HTTP server.
     pub fn new(config: Config) -> Result<(SocketIoLayer, Self)> {
@@ -153,8 +180,26 @@ fn connect(inner: &Arc<Inner>, socket: SocketRef, auth: Metadata) {
     on_leave(inner, &socket, actions);
     on_message(inner, &socket);
     on_disconnect(inner, &socket);
+    let mut metadata = Metadata::new();
+    let headers = &socket.req_parts().headers;
+    if let Some(remote) = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .or_else(|| {
+            headers
+                .get("x-real-ip")
+                .and_then(|v| v.to_str().ok())
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+        })
+    {
+        metadata.insert("remoteAddress".into(), Value::String(remote.to_owned()));
+    }
     for handler in reactions {
-        handler(&client, &Metadata::new());
+        handler(&client, &metadata);
     }
 }
 

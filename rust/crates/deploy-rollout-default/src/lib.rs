@@ -65,6 +65,28 @@ pub fn resolve_policy(policy: Policy, instance_count: usize) -> ResolvedPolicy {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DefaultRollout;
 
+/// Create a fresh default deploy-rollout provider.
+pub fn create_provider() -> DefaultRollout {
+    DefaultRollout
+}
+
+/// One plain sentence describing a finished rollout, or `None` for single-replica deploys.
+pub fn describe_rollout_result(outcome: &Outcome, replicas: usize) -> Option<String> {
+    if replicas <= 1 {
+        return None;
+    }
+    let copies = if replicas == 1 { "copy" } else { "copies" };
+    let retired_copies = if outcome.retired.len() == 1 {
+        "copy"
+    } else {
+        "copies"
+    };
+    Some(format!(
+        "Running {replicas} {copies} of this app. Replaced {} old {retired_copies} one at a time. Each was told to finish its requests first.",
+        outcome.retired.len()
+    ))
+}
+
 #[async_trait]
 impl Provider for DefaultRollout {
     fn name(&self) -> &str {
@@ -190,6 +212,9 @@ pub async fn run_grow_then_shrink(options: Rollout<'_>) -> Result<Outcome, Error
         report(options.observer, "A replacement is ready and serving.").await;
     }
 
+    if cancelled(options.observer).await {
+        return abort_growth(host, outcome, &attempted_join, Step::Cancelled, None, None).await;
+    }
     if options.current.is_empty() || outcome.upstreams.is_empty() {
         return Ok(outcome);
     }
@@ -197,14 +222,10 @@ pub async fn run_grow_then_shrink(options: Rollout<'_>) -> Result<Outcome, Error
     if healthy < policy.min_healthy {
         return abort_growth(host, outcome, &attempted_join, Step::Capacity, None, None).await;
     }
-    if cancelled(options.observer).await {
-        return abort_growth(host, outcome, &attempted_join, Step::Cancelled, None, None).await;
-    }
 
     for instance in options.current {
         if let Err(fault) = host.leave(instance).await {
             outcome.failures.push(failure(instance, Step::Leave, fault));
-            continue;
         }
         match timeout(policy.drain, host.drain(instance, policy.drain)).await {
             Ok(Ok(())) => {}
@@ -250,13 +271,12 @@ async fn abort_growth(
 ) -> Result<Outcome, Error> {
     outcome.status = Status::Aborted;
     for instance in outcome.created.iter().rev() {
-        if attempted_join.contains(&instance.id) {
-            if let Err(fault) = host.leave(instance).await {
-                outcome
-                    .rollback_failures
-                    .push(failure(instance, Step::Leave, fault));
-                continue;
-            }
+        if attempted_join.contains(&instance.id)
+            && let Err(fault) = host.leave(instance).await
+        {
+            outcome
+                .rollback_failures
+                .push(failure(instance, Step::Leave, fault));
         }
         match host.destroy(instance).await {
             Ok(()) => outcome.rolled_back.push(instance.id.clone()),
@@ -405,14 +425,11 @@ where
     let deadline = start.saturating_add(policy.soak_grace);
     let mut healthy_since = None;
     loop {
-        let remaining = deadline.saturating_sub(clock.elapsed());
-        if remaining.is_zero() {
-            return false;
-        }
-        let serving = matches!(
-            timeout(remaining.min(policy.soak_probe), probe()).await,
-            Ok(Ok(true))
-        );
+        let probe_budget = deadline
+            .saturating_sub(clock.elapsed())
+            .min(policy.soak_probe)
+            .max(Duration::from_millis(1));
+        let serving = matches!(timeout(probe_budget, probe()).await, Ok(Ok(true)));
         let now = clock.elapsed();
         if serving {
             let healthy_start = *healthy_since.get_or_insert(now);
@@ -422,9 +439,14 @@ where
         } else {
             healthy_since = None;
         }
-        clock
-            .sleep(policy.soak_probe.min(deadline.saturating_sub(now)))
-            .await;
+        if now >= deadline {
+            return false;
+        }
+        let step = policy
+            .soak_probe
+            .min(deadline.saturating_sub(now))
+            .max(Duration::from_millis(1));
+        clock.sleep(step).await;
     }
 }
 

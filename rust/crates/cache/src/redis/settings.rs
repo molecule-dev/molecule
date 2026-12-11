@@ -1,8 +1,10 @@
 use std::{num::NonZeroU16, time::Duration};
 
 use molecule_api::{
+    bond::Registry,
     cache::CacheError,
-    secrets::{Definition, Definitions, SecretValue},
+    config::CONFIG,
+    secrets::{Definition, Definitions, SecretValue, environment},
 };
 use redis::{Client, IntoConnectionInfo, aio::ConnectionManagerConfig};
 
@@ -35,6 +37,21 @@ pub struct RedisOptions {
 impl RedisOptions {
     /// Create a raw Redis client without opening a connection.
     pub fn raw_client(&self) -> Result<Client, CacheError> {
+        self.raw_client_with(environment)
+    }
+
+    /// Create a raw Redis client resolving ambient defaults from the application's config bond.
+    pub fn raw_client_in_registry(&self, registry: &Registry) -> Result<Client, CacheError> {
+        match registry.get(CONFIG) {
+            Some(config) => self.raw_client_with(|key| config.get(key)),
+            None => self.raw_client(),
+        }
+    }
+
+    pub fn raw_client_with(
+        &self,
+        read: impl Fn(&str) -> Option<SecretValue>,
+    ) -> Result<Client, CacheError> {
         if let Some(url) = &self.url {
             return Client::open(url.expose()).map_err(|_| CacheError::Unavailable);
         }
@@ -43,20 +60,27 @@ impl RedisOptions {
             || self.password.is_some()
             || self.database.is_some();
         if !explicit
-            && let Some(url) = std::env::var("REDIS_URL")
-                .ok()
-                .filter(|url| !url.is_empty())
+            && let Some(url) = read("REDIS_URL").filter(|url| !url.expose().trim().is_empty())
         {
-            return Client::open(url).map_err(|_| CacheError::Unavailable);
+            return Client::open(url.expose().trim()).map_err(|_| CacheError::Unavailable);
         }
         let host = self
             .host
             .clone()
-            .or_else(|| std::env::var("REDIS_HOST").ok())
+            .or_else(|| {
+                read("REDIS_HOST")
+                    .map(|value| value.expose().trim().to_owned())
+                    .filter(|value| !value.is_empty())
+            })
             .unwrap_or_else(|| "localhost".to_owned());
-        let port = match (self.port, std::env::var("REDIS_PORT").ok()) {
+        let port = match (
+            self.port,
+            read("REDIS_PORT").filter(|value| !value.expose().trim().is_empty()),
+        ) {
             (Some(port), _) => port.get(),
             (None, Some(port)) => port
+                .expose()
+                .trim()
                 .parse::<NonZeroU16>()
                 .map_err(|_| CacheError::Unavailable)?
                 .get(),
@@ -69,7 +93,7 @@ impl RedisOptions {
             .redis_settings()
             .clone()
             .set_db(i64::from(self.database.unwrap_or_default()));
-        let ambient = std::env::var("REDIS_PASSWORD").ok().map(SecretValue::new);
+        let ambient = read("REDIS_PASSWORD");
         if let Some(password) = self
             .password
             .as_ref()

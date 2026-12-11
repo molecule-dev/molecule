@@ -18,10 +18,12 @@ use molecule_api::deploy_target::{
     DeployContext, DeployError, DeployTarget, File, Id, Manifest, Origin, Phase, Progress, Request,
     Routing, SitePath, UnmatchedPaths,
 };
+use molecule_api::secrets::Definitions;
 use molecule_api::uploads::{SendUploadOptions, Upload, UploadError, UploadProvider, send_upload};
 use molecule_api_s3::{
-    BucketVersioning, Connection, DEFAULT_SITE_PREFIX, ObjectRetention, RetentionMode, StaticSite,
-    UploadOptions, Uploads, content_type_for,
+    BucketProtection, BucketVersioning, ChecksumPolicy, Connection, DEFAULT_SITE_PREFIX,
+    ObjectLock, ObjectRetention, RetentionMode, S3Error, StaticSite, UploadOptions, Uploads,
+    content_type_for,
 };
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
@@ -1412,4 +1414,533 @@ async fn scoped_static_release(target: StaticSite) {
     if let Err(failure) = result {
         resume_unwind(failure);
     }
+}
+
+#[test]
+fn s3_bucket_protection_meets_and_secrets_contract() {
+    let definitions = Definitions::default();
+    Uploads::register_secrets(&definitions);
+    for required in [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_S3_BUCKET",
+    ] {
+        let def = definitions.get(required).expect("required secret");
+        assert!(def.required);
+    }
+    for optional in [
+        "AWS_S3_REGION",
+        "AWS_S3_ENDPOINT",
+        "AWS_S3_FORCE_PATH_STYLE",
+    ] {
+        let def = definitions.get(optional).expect("optional secret");
+        assert!(!def.required);
+    }
+
+    let base = BucketProtection {
+        versioning: BucketVersioning::Enabled,
+        object_lock: ObjectLock {
+            enabled: true,
+            mode: Some(RetentionMode::Compliance),
+            days: Some(30),
+            years: None,
+        },
+        checked_at: "2026-10-05T00:00:00.000Z".to_owned(),
+    };
+    assert!(base.meets(RetentionMode::Compliance, 30).ok);
+    assert!(base.meets(RetentionMode::Governance, 30).ok);
+
+    let gov = BucketProtection {
+        object_lock: ObjectLock {
+            mode: Some(RetentionMode::Governance),
+            ..base.object_lock.clone()
+        },
+        ..base.clone()
+    };
+    assert!(gov.meets(RetentionMode::Governance, 30).ok);
+    let stricter = gov.meets(RetentionMode::Compliance, 30);
+    assert!(!stricter.ok);
+    assert_eq!(
+        stricter.reasons,
+        ["default retention mode is GOVERNANCE, COMPLIANCE is required"]
+    );
+
+    let years = BucketProtection {
+        object_lock: ObjectLock {
+            enabled: true,
+            mode: Some(RetentionMode::Compliance),
+            days: None,
+            years: Some(1),
+        },
+        ..base.clone()
+    };
+    assert!(years.meets(RetentionMode::Compliance, 365).ok);
+    assert!(!years.meets(RetentionMode::Compliance, 366).ok);
+
+    let bare = BucketProtection {
+        versioning: BucketVersioning::Off,
+        object_lock: ObjectLock::default(),
+        checked_at: base.checked_at.clone(),
+    };
+    assert_eq!(bare.meets(RetentionMode::Compliance, 30).reasons.len(), 2);
+
+    let suspended = BucketProtection {
+        versioning: BucketVersioning::Suspended,
+        ..base
+    };
+    assert_eq!(
+        suspended.meets(RetentionMode::Governance, 1).reasons,
+        ["versioning is Suspended, not Enabled"]
+    );
+}
+
+#[tokio::test]
+async fn s3_uploads_stub_server_covers_put_multipart_abort_head_get_delete_and_protection() {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::TcpListener;
+
+    #[derive(Default)]
+    struct State {
+        objects: HashMap<String, (Vec<u8>, HashMap<String, String>)>,
+        events: Vec<String>,
+        open_uploads: HashMap<String, Vec<(u32, Vec<u8>)>>,
+        versioning: String,
+        lock_mode: Option<String>,
+        lock_days: Option<u32>,
+        lock_404: bool,
+        bucket_exists: bool,
+    }
+
+    let state = Arc::new(Mutex::new(State {
+        versioning: "Enabled".to_owned(),
+        lock_mode: Some("COMPLIANCE".to_owned()),
+        lock_days: Some(30),
+        bucket_exists: true,
+        ..State::default()
+    }));
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server_state = Arc::clone(&state);
+    let server = tokio::spawn(async move {
+        loop {
+            let Ok((stream, _)) = listener.accept().await else {
+                break;
+            };
+            let st = Arc::clone(&server_state);
+            tokio::spawn(async move {
+                let mut reader = BufReader::new(stream);
+                let mut req_line = String::new();
+                if reader.read_line(&mut req_line).await.unwrap_or(0) == 0 {
+                    return;
+                }
+                let mut parts = req_line.split_whitespace();
+                let method = parts.next().unwrap_or_default().to_owned();
+                let target = parts.next().unwrap_or_default().to_owned();
+                let mut headers = HashMap::new();
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).await.unwrap_or(0) == 0 {
+                        break;
+                    }
+                    let trimmed = line.trim_end_matches(['\r', '\n']);
+                    if trimmed.is_empty() {
+                        break;
+                    }
+                    if let Some((k, v)) = trimmed.split_once(':') {
+                        headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_owned());
+                    }
+                }
+                if headers
+                    .get("expect")
+                    .is_some_and(|v| v.eq_ignore_ascii_case("100-continue"))
+                {
+                    let _ = reader
+                        .get_mut()
+                        .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
+                        .await;
+                }
+                let mut body = Vec::new();
+                if headers
+                    .get("transfer-encoding")
+                    .is_some_and(|v| v.to_ascii_lowercase().contains("chunked"))
+                {
+                    loop {
+                        let mut size_line = String::new();
+                        if reader.read_line(&mut size_line).await.unwrap_or(0) == 0 {
+                            break;
+                        }
+                        let hex = size_line.split(';').next().unwrap_or_default().trim();
+                        let size = usize::from_str_radix(hex, 16).unwrap_or(0);
+                        if size == 0 {
+                            let mut trailer = String::new();
+                            while reader.read_line(&mut trailer).await.unwrap_or(0) > 0 {
+                                if trailer == "\r\n" || trailer == "\n" {
+                                    break;
+                                }
+                                trailer.clear();
+                            }
+                            break;
+                        }
+                        let mut chunk = vec![0u8; size];
+                        let _ = reader.read_exact(&mut chunk).await;
+                        body.extend_from_slice(&chunk);
+                        let mut crlf = [0u8; 2];
+                        let _ = reader.read_exact(&mut crlf).await;
+                    }
+                } else if let Some(len) = headers
+                    .get("content-length")
+                    .and_then(|v| v.parse::<usize>().ok())
+                {
+                    body.resize(len, 0);
+                    let _ = reader.read_exact(&mut body).await;
+                }
+
+                let parsed = Url::parse(&format!("http://s3.local{target}")).unwrap();
+                let path = parsed.path().trim_start_matches('/');
+                let (bucket, key) = path.split_once('/').unwrap_or((path, ""));
+                let query: HashMap<String, String> = parsed.query_pairs().into_owned().collect();
+
+                let (status, resp_headers, resp_body): (u16, Vec<(String, String)>, Vec<u8>) = {
+                    let mut s = st.lock().unwrap();
+                    if !s.bucket_exists {
+                        if method == "HEAD" {
+                            (404, vec![], vec![])
+                        } else {
+                            (
+                                404,
+                                vec![("content-type".into(), "application/xml".into())],
+                                b"<?xml version=\"1.0\"?><Error><Code>NoSuchBucket</Code></Error>"
+                                    .to_vec(),
+                            )
+                        }
+                    } else if method == "HEAD" && key.is_empty() {
+                        s.events.push("head-bucket".into());
+                        (200, vec![], vec![])
+                    } else if method == "GET" && query.contains_key("versioning") {
+                        s.events.push("versioning".into());
+                        let xml = if s.versioning == "off" {
+                            "<?xml version=\"1.0\"?><VersioningConfiguration/>".to_owned()
+                        } else {
+                            format!(
+                                "<?xml version=\"1.0\"?><VersioningConfiguration><Status>{}</Status></VersioningConfiguration>",
+                                s.versioning
+                            )
+                        };
+                        (
+                            200,
+                            vec![("content-type".into(), "application/xml".into())],
+                            xml.into_bytes(),
+                        )
+                    } else if method == "GET" && query.contains_key("object-lock") {
+                        s.events.push("object-lock".into());
+                        if s.lock_404 {
+                            (
+                                404,
+                                vec![("content-type".into(), "application/xml".into())],
+                                b"<?xml version=\"1.0\"?><Error><Code>ObjectLockConfigurationNotFoundError</Code></Error>"
+                                    .to_vec(),
+                            )
+                        } else {
+                            let rule = match (&s.lock_mode, s.lock_days) {
+                                (Some(mode), Some(days)) => format!(
+                                    "<Rule><DefaultRetention><Mode>{mode}</Mode><Days>{days}</Days></DefaultRetention></Rule>"
+                                ),
+                                _ => String::new(),
+                            };
+                            let xml = format!(
+                                "<?xml version=\"1.0\"?><ObjectLockConfiguration><ObjectLockEnabled>Enabled</ObjectLockEnabled>{rule}</ObjectLockConfiguration>"
+                            );
+                            (
+                                200,
+                                vec![("content-type".into(), "application/xml".into())],
+                                xml.into_bytes(),
+                            )
+                        }
+                    } else if method == "POST" && query.contains_key("uploads") {
+                        s.events.push(format!("mpu-create:{key}"));
+                        s.open_uploads.insert("mpu-1".into(), Vec::new());
+                        let xml = format!(
+                            "<?xml version=\"1.0\"?><InitiateMultipartUploadResult><Bucket>{bucket}</Bucket><Key>{key}</Key><UploadId>mpu-1</UploadId></InitiateMultipartUploadResult>"
+                        );
+                        (
+                            200,
+                            vec![("content-type".into(), "application/xml".into())],
+                            xml.into_bytes(),
+                        )
+                    } else if method == "PUT" && query.contains_key("partNumber") {
+                        let num: u32 = query["partNumber"].parse().unwrap();
+                        s.events.push(format!("mpu-part:{num}"));
+                        if let Some(parts) = s.open_uploads.get_mut("mpu-1") {
+                            parts.push((num, body));
+                        }
+                        let mut h = vec![("etag".into(), format!("\"part-{num}\""))];
+                        if let Some(sha) = headers.get("x-amz-checksum-sha256") {
+                            h.push(("x-amz-checksum-sha256".into(), sha.clone()));
+                        }
+                        if let Some(crc) = headers.get("x-amz-checksum-crc32") {
+                            h.push(("x-amz-checksum-crc32".into(), crc.clone()));
+                        }
+                        (200, h, vec![])
+                    } else if method == "POST" && query.contains_key("uploadId") {
+                        s.events.push(format!("mpu-complete:{key}"));
+                        let mut parts = s.open_uploads.remove("mpu-1").unwrap_or_default();
+                        parts.sort_by_key(|(n, _)| *n);
+                        let full: Vec<u8> = parts.into_iter().flat_map(|(_, b)| b).collect();
+                        s.objects.insert(key.to_owned(), (full, headers.clone()));
+                        let xml = format!(
+                            "<?xml version=\"1.0\"?><CompleteMultipartUploadResult><Location>http://{addr}/{bucket}/{key}</Location><Bucket>{bucket}</Bucket><Key>{key}</Key><ETag>\"mpu-2\"</ETag></CompleteMultipartUploadResult>"
+                        );
+                        (
+                            200,
+                            vec![("content-type".into(), "application/xml".into())],
+                            xml.into_bytes(),
+                        )
+                    } else if method == "DELETE" && query.contains_key("uploadId") {
+                        s.events.push("mpu-abort".into());
+                        s.open_uploads.remove("mpu-1");
+                        (204, vec![], vec![])
+                    } else if method == "PUT" {
+                        s.events.push(format!("put:{key}"));
+                        s.objects.insert(key.to_owned(), (body, headers.clone()));
+                        (200, vec![("etag".into(), "\"etag-single\"".into())], vec![])
+                    } else if method == "HEAD" {
+                        s.events.push(format!("head:{key}"));
+                        if let Some((data, _)) = s.objects.get(key) {
+                            (
+                                200,
+                                vec![
+                                    ("content-length".into(), data.len().to_string()),
+                                    ("etag".into(), "\"etag-single\"".into()),
+                                    (
+                                        "last-modified".into(),
+                                        "Wed, 01 May 2024 08:00:00 GMT".into(),
+                                    ),
+                                ],
+                                vec![],
+                            )
+                        } else {
+                            (404, vec![], vec![])
+                        }
+                    } else if method == "GET" {
+                        s.events.push(format!("get:{key}"));
+                        if let Some((data, _)) = s.objects.get(key) {
+                            (200, vec![], data.clone())
+                        } else {
+                            (
+                                404,
+                                vec![("content-type".into(), "application/xml".into())],
+                                b"<?xml version=\"1.0\"?><Error><Code>NoSuchKey</Code></Error>"
+                                    .to_vec(),
+                            )
+                        }
+                    } else if method == "DELETE" {
+                        s.events.push(format!("delete:{key}"));
+                        s.objects.remove(key);
+                        (204, vec![], vec![])
+                    } else {
+                        (400, vec![], vec![])
+                    }
+                };
+
+                let has_cl = resp_headers
+                    .iter()
+                    .any(|(k, _)| k.eq_ignore_ascii_case("content-length"));
+                let mut head = format!("HTTP/1.1 {status} OK\r\nconnection: close\r\n");
+                if !has_cl {
+                    head.push_str(&format!("content-length: {}\r\n", resp_body.len()));
+                }
+                for (k, v) in resp_headers {
+                    head.push_str(&format!("{k}: {v}\r\n"));
+                }
+                head.push_str("\r\n");
+                let stream = reader.get_mut();
+                let _ = stream.write_all(head.as_bytes()).await;
+                if method != "HEAD" {
+                    let _ = stream.write_all(&resp_body).await;
+                }
+                let _ = stream.flush().await;
+            });
+        }
+    });
+
+    let client = Connection {
+        endpoint: Some(Url::parse(&format!("http://{addr}")).unwrap()),
+        region: "us-east-1".to_owned(),
+        credentials: Credentials::new("ak", "sk", None, None, "rust-stub"),
+        force_path_style: true,
+    }
+    .open()
+    .unwrap();
+
+    // ChecksumPolicy::None cannot be combined with ObjectRetention (in either order).
+    let base = Uploads::new(
+        client.clone(),
+        "rust-uploads".to_owned(),
+        String::new(),
+        NonZeroUsize::new(6 * 1024 * 1024).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        base.with_checksum(ChecksumPolicy::None)
+            .unwrap()
+            .with_retention(ObjectRetention {
+                mode: RetentionMode::Compliance,
+                days: NonZeroU32::new(7).unwrap(),
+            })
+            .err(),
+        Some(S3Error::InvalidConfiguration)
+    );
+    let base2 = Uploads::new(
+        client.clone(),
+        "rust-uploads".to_owned(),
+        String::new(),
+        NonZeroUsize::new(6 * 1024 * 1024).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        base2
+            .with_retention(ObjectRetention {
+                mode: RetentionMode::Compliance,
+                days: NonZeroU32::new(7).unwrap(),
+            })
+            .unwrap()
+            .with_checksum(ChecksumPolicy::None)
+            .err(),
+        Some(S3Error::InvalidConfiguration)
+    );
+
+    // Empty prefix store with SHA256 checksum + COMPLIANCE retention + STANDARD_IA storage class.
+    let store = Uploads::with_options(
+        client.clone(),
+        "rust-uploads".to_owned(),
+        String::new(),
+        UploadOptions {
+            max_bytes: NonZeroUsize::new(6 * 1024 * 1024).unwrap(),
+            part_size_bytes: None,
+            storage_class: Some(StorageClass::StandardIa),
+        },
+    )
+    .unwrap()
+    .with_retention(ObjectRetention {
+        mode: RetentionMode::Compliance,
+        days: NonZeroU32::new(30).unwrap(),
+    })
+    .unwrap()
+    .with_checksum(ChecksumPolicy::Sha256)
+    .unwrap();
+
+    // Single PutObject with long filename/encoding/mimetype truncation & headers verified.
+    let mut single_req = upload(b"hello-s3", "text/plain");
+    single_req.filename = Some("a".repeat(2000));
+    single_req.encoding = "b".repeat(2000);
+    let saved = store.upload(single_req).await.unwrap();
+    assert!(Uuid::parse_str(&saved.id).is_ok());
+    assert_eq!(saved.filename.len(), 1023);
+    assert_eq!(saved.encoding.len(), 1023);
+    assert_eq!(saved.size, 8);
+    assert!(saved.uploaded);
+    assert_eq!(
+        saved.location.as_deref(),
+        Some(format!("http://{addr}/rust-uploads/{}", saved.id).as_str())
+    );
+    {
+        let s = state.lock().unwrap();
+        let (bytes, hdrs) = &s.objects[&saved.id];
+        assert_eq!(bytes, b"hello-s3");
+        assert_eq!(
+            hdrs.get("content-disposition").map(String::as_str),
+            Some("attachment")
+        );
+        assert_eq!(
+            hdrs.get("x-amz-storage-class").map(String::as_str),
+            Some("STANDARD_IA")
+        );
+        assert_eq!(
+            hdrs.get("x-amz-object-lock-mode").map(String::as_str),
+            Some("COMPLIANCE")
+        );
+        assert!(hdrs.contains_key("x-amz-object-lock-retain-until-date"));
+        assert!(hdrs.contains_key("x-amz-checksum-sha256"));
+    }
+
+    // head_file, get_file, invalid id ignored without network, delete_file.
+    let head = store.head_file(&saved.id).await.unwrap().unwrap();
+    assert_eq!(head.bytes, 8);
+    assert_eq!(head.etag.as_deref(), Some("\"etag-single\""));
+    assert!(head.last_modified.is_some());
+    let mut stream = store.get_file(&saved.id).await.unwrap().unwrap();
+    let mut downloaded = Vec::new();
+    stream.read_to_end(&mut downloaded).await.unwrap();
+    assert_eq!(downloaded, b"hello-s3");
+
+    let events_before = state.lock().unwrap().events.len();
+    assert!(store.head_file("not-a-uuid").await.unwrap().is_none());
+    assert!(store.get_file("../escape").await.unwrap().is_none());
+    store.delete_file("not-a-uuid").await.unwrap();
+    assert_eq!(state.lock().unwrap().events.len(), events_before);
+
+    store.delete_file(&saved.id).await.unwrap();
+    assert!(store.get_file(&saved.id).await.unwrap().is_none());
+    assert!(store.head_file(&saved.id).await.unwrap().is_none());
+
+    // Multipart upload (> 5 MiB) succeeds with SHA256 checksums, and oversized (>6 MiB) aborts cleanly.
+    let multipart_bytes = vec![b'z'; 5 * 1024 * 1024 + 512];
+    let mp = store
+        .upload(upload(&multipart_bytes, "application/octet-stream"))
+        .await
+        .unwrap();
+    assert_eq!(mp.size, multipart_bytes.len() as u64);
+    assert_eq!(
+        state.lock().unwrap().objects[&mp.id].0.len(),
+        multipart_bytes.len()
+    );
+
+    let too_big = vec![b'x'; 6 * 1024 * 1024 + 16];
+    assert_eq!(
+        store
+            .upload(upload(&too_big, "application/octet-stream"))
+            .await
+            .unwrap_err(),
+        UploadError::TooLarge
+    );
+    assert!(
+        state
+            .lock()
+            .unwrap()
+            .events
+            .iter()
+            .any(|e| e == "mpu-abort")
+    );
+    assert!(state.lock().unwrap().open_uploads.is_empty());
+
+    // describe_bucket_protection: Enabled+COMPLIANCE, then no-lock 404 -> enabled:false, then missing bucket -> Unavailable.
+    let prot = store.describe_bucket_protection().await.unwrap();
+    assert_eq!(prot.versioning, BucketVersioning::Enabled);
+    assert_eq!(prot.object_lock.mode, Some(RetentionMode::Compliance));
+    assert_eq!(prot.object_lock.days, Some(30));
+    assert!(prot.meets(RetentionMode::Compliance, 30).ok);
+
+    {
+        let mut s = state.lock().unwrap();
+        s.versioning = "off".to_owned();
+        s.lock_404 = true;
+    }
+    let prot_off = store.describe_bucket_protection().await.unwrap();
+    assert_eq!(prot_off.versioning, BucketVersioning::Off);
+    assert!(!prot_off.object_lock.enabled);
+
+    state.lock().unwrap().bucket_exists = false;
+    assert_eq!(
+        store.head_file(&mp.id).await.unwrap_err(),
+        UploadError::Unavailable
+    );
+    assert_eq!(
+        store.describe_bucket_protection().await.unwrap_err(),
+        S3Error::Unavailable
+    );
+
+    server.abort();
 }

@@ -54,7 +54,7 @@ impl TokenSource {
         Ok(Self {
             issuer: fields.client_email,
             key,
-            key_id: fields.private_key_id,
+            key_id: fields.private_key_id.filter(|id| !id.is_empty()),
             audience,
             client,
             cache: Mutex::default(),

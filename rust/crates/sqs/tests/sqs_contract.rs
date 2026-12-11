@@ -15,10 +15,10 @@ use futures_util::FutureExt;
 use molecule_api::bond::Registry;
 use molecule_api::queue::{
     Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, Queue, QueueClient, QueueError,
-    QueueName, QueueProvider, ReceiveOptions,
+    QueueName, QueueProvider, ReceiveOptions, subscribe,
 };
 use molecule_api::secrets::Definitions;
-use molecule_api_sqs::{Sqs, SqsOptions, register_secrets};
+use molecule_api_sqs::{Sqs, SqsConfig, SqsOptions, create_provider, register_secrets};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use uuid::Uuid;
@@ -473,6 +473,309 @@ async fn sqs_protocol_stub_scopes_queue_lifecycle_and_receipts() {
     assert!(observed.acked);
     assert!(observed.purged);
     assert_eq!(observed.batch_count, 2);
+    server.abort();
+}
+
+#[tokio::test]
+async fn sqs_protocol_stub_covers_url_cache_batch_chunking_fifo_pagination_and_subscribe() {
+    #[derive(Default)]
+    struct StubState {
+        get_url_calls: usize,
+        batch_sizes: Vec<usize>,
+        last_send_had_attrs: bool,
+        last_send_dedup: Option<String>,
+        last_send_group: Option<String>,
+        last_receive_max: Option<i64>,
+        list_calls: usize,
+        duplicate_token_mode: bool,
+        deletes: Vec<String>,
+        visibility_changes: Vec<String>,
+        subscribe_deliveries: Vec<Value>,
+    }
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let base_url = endpoint.clone();
+    let state = Arc::new(Mutex::new(StubState::default()));
+
+    let app = Router::new()
+        .fallback(
+            move |State(state): State<Arc<Mutex<StubState>>>,
+                  headers: HeaderMap,
+                  body: Bytes| {
+                let base_url = base_url.clone();
+                async move {
+                    let target = headers
+                        .get("x-amz-target")
+                        .and_then(|value| value.to_str().ok())
+                        .unwrap_or_default();
+                    let payload: Value = serde_json::from_slice(&body).unwrap_or_default();
+                    let mut guard = state.lock().unwrap();
+                    let response = match target {
+                        "AmazonSQS.GetQueueUrl" => {
+                            guard.get_url_calls += 1;
+                            let name = payload["QueueName"].as_str().unwrap();
+                            json!({ "QueueUrl": format!("{base_url}/000000000000/{name}") })
+                        }
+                        "AmazonSQS.DeleteQueue" => json!({}),
+                        "AmazonSQS.SendMessage" => {
+                            guard.last_send_had_attrs = payload.get("MessageAttributes").is_some();
+                            guard.last_send_dedup = payload["MessageDeduplicationId"]
+                                .as_str()
+                                .map(str::to_owned);
+                            guard.last_send_group =
+                                payload["MessageGroupId"].as_str().map(str::to_owned);
+                            json!({ "MessageId": "msg-single-1" })
+                        }
+                        "AmazonSQS.SendMessageBatch" => {
+                            let entries = payload["Entries"].as_array().unwrap();
+                            guard.batch_sizes.push(entries.len());
+                            let successful: Vec<_> = entries
+                                .iter()
+                                .map(|entry| {
+                                    json!({
+                                        "Id": entry["Id"],
+                                        "MessageId": format!("batch-{}", entry["Id"].as_str().unwrap()),
+                                        "MD5OfMessageBody": "abc"
+                                    })
+                                })
+                                .collect();
+                            json!({ "Successful": successful, "Failed": [] })
+                        }
+                        "AmazonSQS.ReceiveMessage" => {
+                            guard.last_receive_max = payload["MaxNumberOfMessages"].as_i64();
+                            if let Some(next) = guard.subscribe_deliveries.pop() {
+                                json!({ "Messages": [next] })
+                            } else if payload["QueueUrl"]
+                                .as_str()
+                                .is_some_and(|u| u.ends_with("/plain-body"))
+                            {
+                                json!({
+                                    "Messages": [{
+                                        "MessageId": "raw-1",
+                                        "Body": "not valid json",
+                                        "ReceiptHandle": "rh-raw-1"
+                                    }]
+                                })
+                            } else {
+                                json!({ "Messages": [] })
+                            }
+                        }
+                        "AmazonSQS.GetQueueAttributes" => json!({ "Attributes": {} }),
+                        "AmazonSQS.ListQueues" => {
+                            guard.list_calls += 1;
+                            if guard.duplicate_token_mode {
+                                json!({
+                                    "QueueUrls": [format!("{base_url}/000000000000/q-dup")],
+                                    "NextToken": "stuck-token"
+                                })
+                            } else if payload.get("NextToken").is_none() {
+                                json!({
+                                    "QueueUrls": [format!("{base_url}/000000000000/q-b")],
+                                    "NextToken": "page-2"
+                                })
+                            } else {
+                                json!({
+                                    "QueueUrls": [format!("{base_url}/000000000000/q-a")]
+                                })
+                            }
+                        }
+                        "AmazonSQS.DeleteMessage" => {
+                            guard
+                                .deletes
+                                .push(payload["ReceiptHandle"].as_str().unwrap().to_owned());
+                            json!({})
+                        }
+                        "AmazonSQS.ChangeMessageVisibility" => {
+                            guard
+                                .visibility_changes
+                                .push(payload["ReceiptHandle"].as_str().unwrap().to_owned());
+                            json!({})
+                        }
+                        _ => json!({}),
+                    };
+                    (StatusCode::OK, Json(response))
+                }
+            },
+        )
+        .with_state(state.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // Programmatic SqsConfig redacts credentials in Debug and signs requests cleanly.
+    let cfg = SqsConfig {
+        region: Some("us-west-2".into()),
+        access_key_id: Some("stub-key-id".into()),
+        secret_access_key: Some("stub-secret-value".into()),
+        endpoint: Some(endpoint),
+        auto_create: false,
+        queue_prefix: None,
+    };
+    let dbg = format!("{cfg:?}");
+    assert!(!dbg.contains("stub-key-id"));
+    assert!(!dbg.contains("stub-secret-value"));
+    let provider = create_provider(cfg).unwrap();
+
+    // URL caching: second queue() lookup reuses cache, delete_queue evicts it.
+    let std_name = QueueName::new("plain-body").unwrap();
+    let q1 = provider.queue(std_name.clone()).await.unwrap();
+    let _q2 = provider.queue(std_name.clone()).await.unwrap();
+    assert_eq!(state.lock().unwrap().get_url_calls, 1);
+
+    // Send without attributes omits MessageAttributes; delay > 900s and dedup on standard fail.
+    let sent_id = q1.send(Message::new(json!({"ok": true}))).await.unwrap();
+    assert_eq!(sent_id, "msg-single-1");
+    assert!(!state.lock().unwrap().last_send_had_attrs);
+    let mut bad_delay = Message::new(json!({}));
+    bad_delay.delay = Duration::from_secs(901);
+    assert_eq!(q1.send(bad_delay).await, Err(QueueError::UnsupportedOption));
+    let mut bad_dedup = Message::new(json!({}));
+    bad_dedup.deduplication_id = Some("d1".into());
+    assert_eq!(q1.send(bad_dedup).await, Err(QueueError::UnsupportedOption));
+
+    // send_batch chunks > 10 messages into 10 + 2 batches and returns all 12 IDs.
+    let batch: Vec<Message> = (0..12).map(|i| Message::new(json!({"index": i}))).collect();
+    let ids = q1.send_batch(batch).await.unwrap();
+    assert_eq!(ids.len(), 12);
+    assert_eq!(state.lock().unwrap().batch_sizes, vec![10, 2]);
+
+    // receive: max_messages=0 short-circuits; max_messages=25 caps to 10; non-JSON body falls back
+    // to string; missing ApproximateReceiveCount defaults to Some(1); missing size attr returns 0.
+    assert!(
+        q1.receive(ReceiveOptions {
+            max_messages: 0,
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .is_empty()
+    );
+    let received = q1
+        .receive(ReceiveOptions {
+            max_messages: 25,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(state.lock().unwrap().last_receive_max, Some(10));
+    assert_eq!(received.len(), 1);
+    assert_eq!(received[0].body, json!("not valid json"));
+    assert_eq!(received[0].receive_count, Some(1));
+    assert_eq!(q1.size().await.unwrap(), 0);
+
+    // FIFO queue requires group_id, forbids delay, auto-populates deduplication_id when omitted.
+    let fifo_name = QueueName::new("jobs.fifo").unwrap();
+    let fifo = provider.queue(fifo_name.clone()).await.unwrap();
+    assert_eq!(
+        fifo.send(Message::new(json!({}))).await,
+        Err(QueueError::UnsupportedOption)
+    );
+    let mut fifo_msg = Message::new(json!({"step": 1}));
+    fifo_msg.group_id = Some("g1".into());
+    fifo.send(fifo_msg).await.unwrap();
+    assert_eq!(state.lock().unwrap().last_send_group.as_deref(), Some("g1"));
+    assert!(state.lock().unwrap().last_send_dedup.is_some());
+
+    // CreateOptions bounds validation.
+    for bad_opts in [
+        CreateOptions {
+            visibility_timeout: Some(43_201),
+            ..Default::default()
+        },
+        CreateOptions {
+            message_retention_seconds: Some(30),
+            ..Default::default()
+        },
+        CreateOptions {
+            max_message_size: NonZeroU32::new(512),
+            ..Default::default()
+        },
+    ] {
+        assert_eq!(
+            QueueProvider::create_queue(&provider, std_name.clone(), bad_opts)
+                .await
+                .err(),
+            Some(QueueError::UnsupportedOption)
+        );
+    }
+
+    // list_queues paginates across NextToken and sorts results; duplicate token fails closed.
+    let listed = provider.list_queues().await.unwrap();
+    assert_eq!(
+        listed.iter().map(QueueName::as_str).collect::<Vec<_>>(),
+        vec!["q-a", "q-b"]
+    );
+    state.lock().unwrap().duplicate_token_mode = true;
+    assert_eq!(provider.list_queues().await, Err(QueueError::Unavailable));
+
+    // subscribe(): successful handler deletes message; failing handler leaves lease untouched.
+    let sub_queue = provider
+        .queue(QueueName::new("sub-q").unwrap())
+        .await
+        .unwrap();
+    {
+        let mut guard = state.lock().unwrap();
+        guard.subscribe_deliveries.push(json!({
+            "MessageId": "sub-fail",
+            "Body": "{\"fail\":true}",
+            "ReceiptHandle": "rh-sub-fail"
+        }));
+        guard.subscribe_deliveries.push(json!({
+            "MessageId": "sub-ok",
+            "Body": "{\"fail\":false}",
+            "ReceiptHandle": "rh-sub-ok"
+        }));
+    }
+    let processed = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&processed);
+    let sub = subscribe(
+        sub_queue.clone(),
+        ReceiveOptions {
+            max_messages: 1,
+            wait: Duration::from_secs(1),
+            ..Default::default()
+        },
+        move |delivery| {
+            let seen = Arc::clone(&seen);
+            let id = delivery.id.clone();
+            let should_fail = delivery.body["fail"].as_bool().unwrap_or(false);
+            Box::pin(async move {
+                seen.lock().unwrap().push(id);
+                if should_fail {
+                    Err(QueueError::InvalidMessage)
+                } else {
+                    Ok(())
+                }
+            })
+        },
+    );
+    for _ in 0..40 {
+        if processed.lock().unwrap().len() >= 2 && !state.lock().unwrap().deletes.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    sub.unsubscribe().await;
+    assert_eq!(state.lock().unwrap().deletes, vec!["rh-sub-ok"]);
+    assert!(
+        state.lock().unwrap().visibility_changes.is_empty(),
+        "handler errors must not call ChangeMessageVisibility(0)"
+    );
+
+    // delete_queue evicts cached URL so the next lookup hits GetQueueUrl again.
+    let before_evict = state.lock().unwrap().get_url_calls;
+    provider.delete_queue(std_name.clone()).await.unwrap();
+    let _ = provider.queue(std_name.clone()).await.unwrap();
+    assert_eq!(state.lock().unwrap().get_url_calls, before_evict + 1);
+
+    // close() marks provider and existing queue handles closed.
+    provider.close().await.unwrap();
+    assert_eq!(
+        provider.queue(std_name).await.err(),
+        Some(QueueError::Closed)
+    );
+    assert_eq!(q1.size().await, Err(QueueError::Closed));
+    assert_eq!(q1.purge().await, Err(QueueError::Closed));
+    assert_eq!(provider.list_queues().await, Err(QueueError::Closed));
     server.abort();
 }
 

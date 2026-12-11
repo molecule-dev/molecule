@@ -5,20 +5,32 @@
 //! search path when starting the application. Hosted Linux checks use the
 //! published `@duckdb/node-bindings-linux-x64@1.4.4-r.1` library.
 
+pub mod dialect;
+pub mod migrator;
+pub mod store;
 mod values;
 
 use std::{
+    collections::BTreeMap,
     future::Future,
     path::PathBuf,
     pin::Pin,
-    sync::{Arc, Mutex as BlockingMutex},
+    sync::{
+        Arc, Mutex as BlockingMutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
-use duckdb::{Config as EngineConfig, Connection as Engine, params_from_iter};
-use molecule_api::database::{
-    Cell, Connection, Database, DatabaseError, DatabaseFuture, ErrorKind, Field, Parameter,
-    QueryResult, Row, Transaction,
+use duckdb::{AccessMode, Config as EngineConfig, Connection as Engine, params_from_iter};
+use molecule_api::{
+    bond::Registry,
+    database::{
+        Cell, Connection, Database, DatabaseError, DatabaseFuture, ErrorKind, Field, Parameter,
+        PoolStats, QueryResult, Row, Transaction,
+    },
+    process_lifecycle::{Check, Hook, LifecycleClient, PROCESS_LIFECYCLE, Unregister},
+    secrets::{Definition, Definitions, SecretValue},
 };
 use sqlparser::{
     dialect::DuckDbDialect,
@@ -26,47 +38,159 @@ use sqlparser::{
 };
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
-const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(30);
+pub use dialect::{
+    ParsedCreateIndex, SqlStatement, TranslateError, UnsupportedSqlFeature, mask_sql,
+    parse_create_index_statement, referential_actions_in, split_sql_columns, split_sql_statements,
+    sql_capabilities, translate_ddl_to_duckdb,
+};
+pub use migrator::{DuckDbMigrator, is_idempotency_error};
+pub use store::{DuckDbStore, create_store};
+pub use values::parse_json_columns;
 
-#[derive(Default)]
+const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_MEMORY_LIMIT: &str = "1GB";
+const DEFAULT_THREADS: u64 = 4;
+
+/// Secret definitions required/optional for `@molecule/api-database-duckdb`.
+pub fn secret_definitions() -> Vec<Definition> {
+    let mut path = Definition::required(
+        "DUCKDB_PATH",
+        "DuckDB database path — Filesystem path of the DuckDB database file (created on first run), or :memory:.",
+    );
+    path.required = false;
+    path.example = Some("./data/app.duckdb".to_owned());
+    path.default = Some(SecretValue::new("./data/app.duckdb"));
+    vec![path]
+}
+
+/// Publish the DuckDB secret definitions in the application's secrets registry.
+pub fn register_duckdb_definitions(definitions: &Definitions) {
+    definitions.register_many(secret_definitions());
+}
+
+#[derive(Clone, Default)]
 pub enum Location {
     #[default]
     Memory,
     File(PathBuf),
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Config {
     pub location: Location,
+}
+
+/// Full configuration options matching `@molecule/api-database-duckdb`'s `DuckdbConfig`.
+#[derive(Clone)]
+pub struct OpenOptions {
+    pub location: Location,
+    pub memory_limit: String,
+    pub threads: u64,
+    pub read_only: bool,
+    pub acquire_timeout: Duration,
+    pub extra_config: BTreeMap<String, String>,
+}
+
+impl Default for OpenOptions {
+    fn default() -> Self {
+        Self {
+            location: Location::Memory,
+            memory_limit: DEFAULT_MEMORY_LIMIT.to_owned(),
+            threads: DEFAULT_THREADS,
+            read_only: false,
+            acquire_timeout: ACQUIRE_TIMEOUT,
+            extra_config: BTreeMap::new(),
+        }
+    }
+}
+
+impl OpenOptions {
+    /// Resolve `DUCKDB_PATH`, `DUCKDB_MEMORY_LIMIT`, and `DUCKDB_THREADS` from environment variables.
+    pub fn from_env() -> Result<Self, DatabaseError> {
+        let mut options = Self::default();
+        if let Ok(path) = std::env::var("DUCKDB_PATH") {
+            let trimmed = path.trim();
+            if trimmed == ":memory:" {
+                options.location = Location::Memory;
+            } else if !trimmed.is_empty() {
+                options.location = Location::File(PathBuf::from(trimmed));
+            }
+        }
+        if let Ok(limit) = std::env::var("DUCKDB_MEMORY_LIMIT") {
+            let trimmed = limit.trim();
+            if !trimmed.is_empty() {
+                options.memory_limit = trimmed.to_owned();
+            }
+        }
+        if let Ok(threads) = std::env::var("DUCKDB_THREADS") {
+            let trimmed = threads.trim();
+            if !trimmed.is_empty() {
+                let parsed = trimmed
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|&n| n > 0)
+                    .ok_or_else(|| failure(ErrorKind::InvalidParameters))?;
+                options.threads = parsed;
+            }
+        }
+        Ok(options)
+    }
 }
 
 pub struct DuckDb {
     engine: Arc<BlockingMutex<Option<Engine>>>,
     exclusive: Arc<Mutex<()>>,
+    locked: Arc<AtomicBool>,
+    waiting: Arc<AtomicUsize>,
+    acquire_timeout: Duration,
 }
 
 impl DuckDb {
     pub async fn open(config: Config) -> Result<Self, DatabaseError> {
-        Self::with_native_connection(move || {
-            let options = EngineConfig::default()
+        Self::open_with_options(OpenOptions {
+            location: config.location,
+            ..OpenOptions::default()
+        })
+        .await
+    }
+
+    /// Open DuckDB with explicit resource limits, read-only mode, extra settings, and timeout.
+    pub async fn open_with_options(options: OpenOptions) -> Result<Self, DatabaseError> {
+        let acquire_timeout = options.acquire_timeout;
+        let database = Self::with_native_connection(move || {
+            let mut engine_opts = EngineConfig::default()
                 .enable_external_access(false)
-                .and_then(|options| options.enable_autoload_extension(false))
-                .and_then(|options| options.max_memory("1GB"))
-                .and_then(|options| options.threads(4))
+                .and_then(|opts| opts.enable_autoload_extension(false))
+                .and_then(|opts| opts.max_memory(&options.memory_limit))
+                .and_then(|opts| opts.threads(options.threads as i64))
                 .map_err(|_| failure(ErrorKind::InvalidParameters))?;
-            match config.location {
-                Location::Memory => Engine::open_in_memory_with_flags(options),
+            if options.read_only {
+                engine_opts = engine_opts
+                    .access_mode(AccessMode::ReadOnly)
+                    .map_err(|_| failure(ErrorKind::InvalidParameters))?;
+            }
+            for (key, value) in &options.extra_config {
+                engine_opts = engine_opts
+                    .with(key, value)
+                    .map_err(|_| failure(ErrorKind::InvalidParameters))?;
+            }
+            match options.location {
+                Location::Memory => Engine::open_in_memory_with_flags(engine_opts),
                 Location::File(path)
                     if path.is_absolute()
                         && path.to_str().is_some_and(|path| !path.contains('\0')) =>
                 {
-                    Engine::open_with_flags(path, options)
+                    Engine::open_with_flags(path, engine_opts)
                 }
                 Location::File(_) => return Err(failure(ErrorKind::InvalidParameters)),
             }
             .map_err(|_| failure(ErrorKind::Connection))
         })
-        .await
+        .await?;
+        Ok(Self {
+            acquire_timeout,
+            ..database
+        })
     }
 
     /// Adopt a native connection opened by a DuckDB extension provider.
@@ -80,15 +204,72 @@ impl DuckDb {
         Ok(Self {
             engine: Arc::new(BlockingMutex::new(Some(engine))),
             exclusive: Arc::new(Mutex::new(())),
+            locked: Arc::new(AtomicBool::new(false)),
+            waiting: Arc::new(AtomicUsize::new(0)),
+            acquire_timeout: ACQUIRE_TIMEOUT,
         })
     }
 
+    /// Register readiness (`SELECT 1`, critical, 2s) and shutdown (`close()`, order 40, 10s) hooks.
+    pub fn register_lifecycle(self: &Arc<Self>, registry: &Registry) -> Option<[Unregister; 2]> {
+        registry.get(PROCESS_LIFECYCLE)?;
+        Some(self.register_lifecycle_deferred(registry))
+    }
+
+    /// Queue readiness and shutdown hooks before the lifecycle provider is bonded.
+    pub fn register_lifecycle_deferred(self: &Arc<Self>, registry: &Registry) -> [Unregister; 2] {
+        let lifecycle = LifecycleClient::new(registry);
+        let check_db = Arc::downgrade(self);
+        let shutdown_db = check_db.clone();
+        let check = lifecycle.register_readiness_check(Check {
+            name: "database".into(),
+            critical: true,
+            timeout: Some(Duration::from_secs(2)),
+            run: Arc::new(move || {
+                let db = check_db.upgrade();
+                Box::pin(async move {
+                    match db {
+                        Some(db) => db.query("SELECT 1", &[]).await.is_ok(),
+                        None => false,
+                    }
+                    .into()
+                })
+            }),
+        });
+        let shutdown = lifecycle.register_shutdown_hook(Hook {
+            name: "database-pool".into(),
+            order: 40,
+            timeout: Some(Duration::from_secs(10)),
+            run: Arc::new(move |_| {
+                let db = shutdown_db.upgrade();
+                Box::pin(async move {
+                    if let Some(db) = db {
+                        db.close().await;
+                    }
+                    Ok(())
+                })
+            }),
+        });
+        [check, shutdown]
+    }
+
     async fn lease(&self) -> Result<Arc<Lease>, DatabaseError> {
-        let exclusive = tokio::time::timeout(ACQUIRE_TIMEOUT, self.exclusive.clone().lock_owned())
-            .await
-            .map_err(|_| failure(ErrorKind::Connection))?;
+        struct WaitGuard(Arc<AtomicUsize>);
+        impl Drop for WaitGuard {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::AcqRel);
+            }
+        }
+        self.waiting.fetch_add(1, Ordering::AcqRel);
+        let _wait = WaitGuard(self.waiting.clone());
+        let exclusive =
+            tokio::time::timeout(self.acquire_timeout, self.exclusive.clone().lock_owned())
+                .await
+                .map_err(|_| failure(ErrorKind::Connection))?;
+        self.locked.store(true, Ordering::Release);
         Ok(Arc::new(Lease {
             engine: self.engine.clone(),
+            locked: self.locked.clone(),
             _exclusive: exclusive,
         }))
     }
@@ -96,7 +277,14 @@ impl DuckDb {
 
 struct Lease {
     engine: Arc<BlockingMutex<Option<Engine>>>,
+    locked: Arc<AtomicBool>,
     _exclusive: OwnedMutexGuard<()>,
+}
+
+impl Drop for Lease {
+    fn drop(&mut self) {
+        self.locked.store(false, Ordering::Release);
+    }
 }
 
 impl Lease {
@@ -254,6 +442,15 @@ impl Database for DuckDb {
         })
     }
 
+    fn stats(&self) -> Option<PoolStats> {
+        let locked = self.locked.load(Ordering::Acquire);
+        Some(PoolStats {
+            total: 1,
+            idle: usize::from(!locked),
+            waiting: self.waiting.load(Ordering::Acquire),
+        })
+    }
+
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(async {
             let exclusive = self.exclusive.clone().lock_owned().await;
@@ -354,19 +551,20 @@ fn statement_kind(sql: &str, bound: bool) -> Result<String, DatabaseError> {
 }
 
 fn translate(error: duckdb::Error) -> DatabaseError {
-    let error = error.to_string().to_ascii_lowercase();
-    let (kind, code) = if error.contains("duplicate key") || error.contains("unique constraint") {
+    let raw = error.to_string();
+    let lower = raw.to_ascii_lowercase();
+    let (kind, code) = if lower.contains("duplicate key") || lower.contains("unique constraint") {
         (ErrorKind::UniqueViolation, Some("23505"))
-    } else if error.contains("foreign key constraint") {
+    } else if lower.contains("foreign key constraint") {
         (ErrorKind::ForeignKeyViolation, Some("23503"))
-    } else if error.contains("not null constraint") {
+    } else if lower.contains("not null constraint") {
         (ErrorKind::NotNullViolation, Some("23502"))
-    } else if error.contains("check constraint") {
+    } else if lower.contains("check constraint") {
         (ErrorKind::CheckViolation, Some("23514"))
     } else {
         (ErrorKind::Query, None)
     };
-    DatabaseError::new(kind, code.map(str::to_owned), None)
+    DatabaseError::new(kind, code.map(str::to_owned), Some(Box::new(error)))
 }
 
 fn failure(kind: ErrorKind) -> DatabaseError {

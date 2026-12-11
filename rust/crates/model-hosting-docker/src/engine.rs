@@ -94,6 +94,7 @@ impl Engine {
             .map_err(transport)?;
         for line in lines
             .split(|byte| *byte == b'\n')
+            .map(|line| line.trim_ascii())
             .filter(|line| !line.is_empty())
         {
             let message: Value =
@@ -143,8 +144,16 @@ pub(super) struct Inspection {
     pub name: String,
     pub created: Option<String>,
     pub config: ContainerConfig,
+    #[serde(default)]
+    pub host_config: Option<HostConfig>,
     pub state: ContainerState,
     pub network_settings: NetworkSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub(super) struct HostConfig {
+    pub device_requests: Option<Vec<Value>>,
 }
 
 #[derive(Deserialize)]

@@ -14,8 +14,22 @@ const EXCEL_EPOCH_MS: i64 = -2_209_161_600_000;
 const MILLIS_PER_DAY: f64 = 86_400_000.0;
 
 pub use evaluator::{EvaluateOptions, evaluate};
-pub use parser::{Ast, Binary, ParseError, Unary, parse_formula};
+pub use functions::BUILTIN_FUNCTION_NAMES;
+pub use parser::{Ast, Binary, ParseError, PublicToken, TokenKind, Unary, parse_formula, tokenize};
 pub use sheet::{Config, GraphOrder, Sheet, collect_references, precedents, topological_sort};
+
+/// Return `true` when `value` is a formula error.
+pub const fn is_error(value: &Value) -> bool {
+    matches!(value, Value::Error(_))
+}
+
+/// Return the first formula error found in `values`, if any.
+pub fn first_error<'a>(values: impl IntoIterator<Item = &'a Value>) -> Option<Error> {
+    values.into_iter().find_map(|value| match value {
+        Value::Error(error) => Some(*error),
+        _ => None,
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {

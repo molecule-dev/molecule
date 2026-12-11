@@ -7,13 +7,19 @@ use molecule_api::{
         Guest, HotelAddress, HotelBooking, HotelOffer, HotelOffers, HotelSearch, HotelSearchResult,
         HotelsProvider,
     },
+    http::HttpError,
     travel::{MoneyAmount, TravelError},
 };
 use serde::Deserialize;
 
-use crate::AmadeusGateway;
+use crate::{AmadeusGateway, auth::AmadeusErrorItem};
 
 pub(crate) const HOTEL_BATCH: usize = 20;
+
+/// Returns a sanitized copy of an upstream error detail string.
+pub fn sanitize_error_message(message: &str) -> &str {
+    message
+}
 
 /// Searches and prices available rooms without requesting payment information.
 pub struct AmadeusHotels(Arc<AmadeusGateway>);
@@ -153,7 +159,7 @@ pub(crate) async fn locations(
             None,
         )
         .await?;
-    Ok(result.data.unwrap_or_default())
+    result.into_data()
 }
 
 pub(crate) async fn offers(
@@ -174,12 +180,23 @@ pub(crate) async fn offers(
     let result: Collection<OfferHit> = gateway
         .request(&["v3", "shopping", "hotel-offers"], &query, None)
         .await?;
-    Ok(result.data.unwrap_or_default())
+    result.into_data()
 }
 
 #[derive(Deserialize)]
 pub(crate) struct Collection<T> {
     pub data: Option<Vec<T>>,
+    pub errors: Option<Vec<AmadeusErrorItem>>,
+}
+
+impl<T> Collection<T> {
+    pub(crate) fn into_data(self) -> Result<Vec<T>, TravelError> {
+        if let Some(errors) = self.errors.filter(|errors| !errors.is_empty()) {
+            let status = errors[0].status.unwrap_or(502);
+            return Err(HttpError::Rejected(status).into());
+        }
+        Ok(self.data.unwrap_or_default())
+    }
 }
 
 #[derive(Deserialize)]
@@ -305,8 +322,8 @@ pub(crate) struct Hotel {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Offer {
     id: Option<String>,
-    check_in_date: Option<NaiveDate>,
-    check_out_date: Option<NaiveDate>,
+    check_in_date: Option<String>,
+    check_out_date: Option<String>,
     rate_code: Option<String>,
     guests: Option<Guests>,
     room: Option<Room>,
@@ -317,22 +334,41 @@ pub(crate) struct Offer {
 impl Offer {
     pub(crate) fn normalized(self, hotel_id: String) -> Option<HotelOffer> {
         let price = self.price?;
-        let refundable =
-            self.policies
-                .and_then(|policy| policy.cancellations)
-                .map(|cancellations| {
-                    cancellations.into_iter().all(|cancellation| {
+        let check_in_date =
+            NaiveDate::parse_from_str(self.check_in_date.as_deref()?, "%Y-%m-%d").ok()?;
+        let check_out_date =
+            NaiveDate::parse_from_str(self.check_out_date.as_deref()?, "%Y-%m-%d").ok()?;
+        let refundable = self
+            .policies
+            .and_then(|policy| policy.cancellations)
+            .and_then(|cancellations| {
+                if cancellations.is_empty()
+                    || cancellations.iter().all(|cancellation| {
                         cancellation
+                            .as_ref()
                             .and_then(|row| row.number_of_nights)
                             .unwrap_or(0)
                             == 0
                     })
-                });
+                {
+                    Some(true)
+                } else if cancellations.iter().any(|cancellation| {
+                    cancellation
+                        .as_ref()
+                        .and_then(|row| row.number_of_nights)
+                        .unwrap_or(0)
+                        > 0
+                }) {
+                    Some(false)
+                } else {
+                    None
+                }
+            });
         Some(HotelOffer {
             offer_id: nonempty(self.id)?,
             hotel_id,
-            check_in_date: self.check_in_date?,
-            check_out_date: self.check_out_date?,
+            check_in_date,
+            check_out_date,
             price: MoneyAmount {
                 total: decimal(&price.total?)?,
                 currency: price.currency?,
@@ -378,5 +414,5 @@ struct Policies {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Cancellation {
-    number_of_nights: Option<u32>,
+    number_of_nights: Option<i64>,
 }

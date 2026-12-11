@@ -624,3 +624,255 @@ async fn postgres_flag_resource_owner_rules_and_wire_contract() {
         .unwrap();
     flag_resource_contract(Arc::new(database)).await;
 }
+
+#[tokio::test]
+async fn sqlite_flag_resource_filters_pagination_noop_patch_and_rule_idor() {
+    use molecule_api_feature_flag_resource::{FLAG_STATES, FLAG_TYPES, FlagState, FlagType};
+
+    assert_eq!(
+        FLAG_TYPES.map(FlagType::as_str),
+        ["boolean", "multivariate", "string", "number"]
+    );
+    assert_eq!(
+        FLAG_STATES.map(FlagState::as_str),
+        ["on", "off", "killed", "scheduled"]
+    );
+
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let resource = FeatureFlagResource::new(database.clone(), auth.clone())
+        .await
+        .unwrap();
+    let app = auth.router().nest("/flags", resource.router());
+    let (_, owner_token) = account(&app).await;
+    let (_, stranger_token) = account(&app).await;
+    let owner_token = Some(owner_token.as_str());
+    let stranger_token = Some(stranger_token.as_str());
+
+    // Create flags across environments, types, and non-boolean default values (0, "", object).
+    let (s1, f1) = request(
+        &app,
+        "POST",
+        "/flags",
+        owner_token,
+        json!({
+            "key": "flag.alpha",
+            "name": "Alpha",
+            "description": "staging multi",
+            "flag_type": "multivariate",
+            "default_value": "control",
+            "rollout_percentage": 25,
+            "is_enabled": true,
+            "environment": "staging",
+            "stale_days": 7
+        }),
+    )
+    .await;
+    assert_eq!(s1, StatusCode::CREATED);
+    assert_eq!(f1["flag_type"], "multivariate");
+    assert_eq!(f1["default_value"], "control");
+    assert_eq!(f1["rollout_percentage"], 25);
+    assert_eq!(f1["is_enabled"], true);
+    assert_eq!(f1["environment"], "staging");
+    assert_eq!(f1["stale_days"], 7);
+    assert_eq!(f1["state"], "off");
+
+    let (s2, f2) = request(
+        &app,
+        "POST",
+        "/flags",
+        owner_token,
+        json!({
+            "key": "flag-zero",
+            "name": "Zero",
+            "flag_type": "number",
+            "default_value": 0,
+            "environment": "production",
+            "stale_days": 0
+        }),
+    )
+    .await;
+    assert_eq!(s2, StatusCode::CREATED);
+    assert_eq!(f2["default_value"], 0);
+    assert_eq!(f2["stale_days"], 0);
+
+    let (s3, f3) = request(
+        &app,
+        "POST",
+        "/flags",
+        owner_token,
+        json!({
+            "key": "flag_empty_str",
+            "name": "Empty Default",
+            "flag_type": "string",
+            "default_value": "",
+            "environment": "staging"
+        }),
+    )
+    .await;
+    assert_eq!(s3, StatusCode::CREATED);
+    assert_eq!(f3["default_value"], "");
+
+    // Transition f1 to state="on" and verify environment + state filters and pagination.
+    let f1_id = f1["id"].as_str().unwrap();
+    let (st, f1_on) = request(
+        &app,
+        "PUT",
+        &format!("/flags/{f1_id}"),
+        owner_token,
+        json!({"state": "on"}),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(f1_on["state"], "on");
+
+    // Empty patch is a no-op returning the current flag for owner, 404 for stranger.
+    let (st_noop, noop_body) = request(
+        &app,
+        "PUT",
+        &format!("/flags/{f1_id}"),
+        owner_token,
+        json!({}),
+    )
+    .await;
+    assert_eq!(st_noop, StatusCode::OK);
+    assert_eq!(noop_body, f1_on);
+    assert_eq!(
+        request(
+            &app,
+            "PUT",
+            &format!("/flags/{f1_id}"),
+            stranger_token,
+            json!({}),
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+
+    // Filter by environment=staging (2 flags), environment=staging&state=on (1 flag), and paginate page=2&limit=1.
+    let (st_env, env_page) = request(
+        &app,
+        "GET",
+        "/flags?environment=staging",
+        owner_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(st_env, StatusCode::OK);
+    assert_eq!(env_page["total"], 2);
+    assert_eq!(env_page["data"].as_array().unwrap().len(), 2);
+
+    let (st_both, both_page) = request(
+        &app,
+        "GET",
+        "/flags?environment=staging&state=on",
+        owner_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(st_both, StatusCode::OK);
+    assert_eq!(both_page["total"], 1);
+    assert_eq!(both_page["data"][0]["id"], f1_id);
+
+    let (st_p2, page2) = request(
+        &app,
+        "GET",
+        "/flags?page=2&limit=1",
+        owner_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(st_p2, StatusCode::OK);
+    assert_eq!(page2["total"], 3);
+    assert_eq!(page2["page"], 2);
+    assert_eq!(page2["limit"], 1);
+    assert_eq!(page2["data"].as_array().unwrap().len(), 1);
+
+    // Targeting rules: default null value/serve_value, priority bounds (0 and 10000), description, and cross-user delete IDOR.
+    let (sr1, r1) = request(
+        &app,
+        "POST",
+        &format!("/flags/{f1_id}/rules"),
+        owner_token,
+        json!({"attribute": "email", "operator": "contains"}),
+    )
+    .await;
+    assert_eq!(sr1, StatusCode::CREATED);
+    assert_eq!(r1["priority"], 100);
+    assert_eq!(r1["value"], Value::Null);
+    assert_eq!(r1["serve_value"], Value::Null);
+    assert_eq!(r1["description"], Value::Null);
+
+    let (sr2, r2) = request(
+        &app,
+        "POST",
+        &format!("/flags/{f1_id}/rules"),
+        owner_token,
+        json!({
+            "attribute": "plan",
+            "operator": "equals",
+            "value": "pro",
+            "serve_value": true,
+            "priority": 0,
+            "description": "highest precedence"
+        }),
+    )
+    .await;
+    assert_eq!(sr2, StatusCode::CREATED);
+    assert_eq!(r2["priority"], 0);
+    assert_eq!(r2["description"], "highest precedence");
+
+    let (sr3, r3) = request(
+        &app,
+        "POST",
+        &format!("/flags/{f1_id}/rules"),
+        owner_token,
+        json!({"attribute": "tier", "operator": "eq", "priority": 10000}),
+    )
+    .await;
+    assert_eq!(sr3, StatusCode::CREATED);
+    assert_eq!(r3["priority"], 10000);
+
+    let (_, ordered_rules) = request(
+        &app,
+        "GET",
+        &format!("/flags/{f1_id}/rules"),
+        owner_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(ordered_rules, json!([r2, r1, r3]));
+
+    // Cross-user attempt to delete owner's rule returns 404 and leaves the rule intact.
+    let r2_id = r2["id"].as_str().unwrap();
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &format!("/flags/{f1_id}/rules/{r2_id}"),
+            stranger_token,
+            Value::Null,
+        )
+        .await,
+        (StatusCode::NOT_FOUND, json!({"error": "Rule not found"}))
+    );
+    let (_, still_there) = request(
+        &app,
+        "GET",
+        &format!("/flags/{f1_id}/rules"),
+        owner_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(still_there.as_array().unwrap().len(), 3);
+
+    database.close().await;
+}

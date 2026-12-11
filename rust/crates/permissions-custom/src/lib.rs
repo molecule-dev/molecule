@@ -3,24 +3,39 @@
 use std::{collections::BTreeMap, sync::RwLock};
 
 use async_trait::async_trait;
-use molecule_api::permissions::{
+pub use molecule_api::permissions::{
     Context, CreateRole, Permission, PermissionError, PermissionsProvider, Role,
 };
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
+/// Configuration options for the custom in-memory permissions provider.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CustomPermissionsOptions {
+    /// Whether `*` acts as a wildcard for actions and resources. Defaults to `true`.
+    pub wildcards: bool,
+}
+
+impl Default for CustomPermissionsOptions {
+    fn default() -> Self {
+        Self { wildcards: true }
+    }
+}
+
+#[derive(Debug)]
 pub struct CustomPermissions {
     wildcards: bool,
     state: RwLock<State>,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct State {
     next_id: u64,
     roles: Vec<Role>,
     assignments: BTreeMap<String, Vec<Assignment>>,
 }
 
+#[derive(Debug)]
 struct Assignment {
     role: String,
     scope: Option<String>,
@@ -50,9 +65,22 @@ impl CustomPermissions {
         }
     }
 
+    pub fn with_options(options: CustomPermissionsOptions) -> Self {
+        Self::new(options.wildcards)
+    }
+
+    pub fn wildcards(&self) -> bool {
+        self.wildcards
+    }
+
     fn matches(&self, actual: &str, policy: &str) -> bool {
         actual == policy || (self.wildcards && policy == "*")
     }
+}
+
+/// Creates an in-memory permissions provider with the given options.
+pub fn create_provider(options: CustomPermissionsOptions) -> CustomPermissions {
+    CustomPermissions::with_options(options)
 }
 
 fn conditions_match(conditions: Option<&Map<String, Value>>, context: Context<'_>) -> bool {

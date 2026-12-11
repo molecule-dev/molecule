@@ -95,7 +95,7 @@ pub(crate) fn shape(
         ShapeKind::Line => "line",
     };
     let fill = paint(fill)?;
-    let outline = paint(line)?;
+    let outline = paint(line.or(line_width.map(|_| "000000")))?;
     let width = line_width.unwrap_or(1.0);
     if !width.is_finite() || !(0.0..=400.0).contains(&width) {
         return Err(Error::InvalidElement);
@@ -108,10 +108,14 @@ pub(crate) fn shape(
         if !radius.is_finite() || !(0.0..=1.0).contains(&radius) {
             return Err(Error::InvalidElement);
         }
-        format!(
-            r#"<a:gd name="adj" fmla="val {}"/>"#,
-            (radius * 50_000.0).round() as u32
-        )
+        if matches!(shape, ShapeKind::RoundedRect) {
+            format!(
+                r#"<a:gd name="adj" fmla="val {}"/>"#,
+                (radius * 50_000.0).round() as u32
+            )
+        } else {
+            String::new()
+        }
     } else {
         String::new()
     };

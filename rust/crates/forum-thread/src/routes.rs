@@ -60,26 +60,28 @@ impl ForumRoutes {
 
     /// Mount the forum under an application-selected route prefix.
     pub fn router_at(&self, base: &str) -> Router {
+        let prefix = base.trim_end_matches('/');
+        let root = if prefix.is_empty() { "/" } else { prefix };
         Router::new()
-            .route(base, get(list).merge(self.protected(post(create))))
+            .route(root, get(list).merge(self.protected(post(create))))
             .route(
-                &format!("{base}/{{id}}"),
+                &format!("{prefix}/{{id}}"),
                 get(read).merge(self.protected(put(update).delete(delete))),
             )
             .route(
-                &format!("{base}/{{id}}/replies"),
+                &format!("{prefix}/{{id}}/replies"),
                 get(replies).merge(self.protected(post(reply))),
             )
             .route(
-                &format!("{base}/{{id}}/vote"),
+                &format!("{prefix}/{{id}}/vote"),
                 self.protected(post(vote_thread)),
             )
             .route(
-                &format!("{base}/replies/{{id}}"),
+                &format!("{prefix}/replies/{{id}}"),
                 self.protected(axum::routing::delete(delete_reply)),
             )
             .route(
-                &format!("{base}/replies/{{id}}/vote"),
+                &format!("{prefix}/replies/{{id}}/vote"),
                 self.protected(post(vote_reply)),
             )
             .with_state(self.clone())
@@ -130,10 +132,14 @@ impl ForumRoutes {
     }
 
     fn validation(&self, issue: ValidationIssue) -> Response {
+        self.validations(vec![issue])
+    }
+
+    fn validations(&self, issues: Vec<ValidationIssue>) -> Response {
         let message = self.message("validation.failed", "Validation failed");
         (
             StatusCode::BAD_REQUEST,
-            Json(json!({"error":message, "errors":[issue]})),
+            Json(json!({"error": message, "errors": issues})),
         )
             .into_response()
     }
@@ -157,18 +163,19 @@ async fn list(
         query.map_err(|_| app.validation(issue("query", "Invalid query", "invalid_type")))?;
     let page = query.page.unwrap_or(1);
     let limit = query.limit.unwrap_or(25);
+    let mut issues = Vec::new();
     if page == 0 {
-        return Err(app.validation(issue("page", "Page must be positive", "too_small")));
+        issues.push(issue("page", "Page must be positive", "too_small"));
     }
-    let limit = NonZeroU32::new(limit)
-        .filter(|limit| limit.get() <= 100)
-        .ok_or_else(|| {
-            app.validation(issue(
-                "limit",
-                "Limit must be between one and 100",
-                "out_of_range",
-            ))
-        })?;
+    if limit == 0 {
+        issues.push(issue("limit", "Limit must be at least 1", "too_small"));
+    } else if limit > 100 {
+        issues.push(issue("limit", "Limit must be at most 100", "too_big"));
+    }
+    if !issues.is_empty() {
+        return Err(app.validations(issues));
+    }
+    let limit = NonZeroU32::new(limit).expect("validated limit >= 1");
     let pagination = Page {
         offset: (page - 1).saturating_mul(limit.get()),
         limit,
@@ -199,8 +206,16 @@ async fn create(
     JsonBody { value, .. }: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<ForumThread>), Response> {
     let body: CreateThread = parse(value).map_err(|issue| app.validation(issue))?;
-    valid_text(&body.title, 255, "title").map_err(|issue| app.validation(issue))?;
-    valid_text(&body.body, 50_000, "body").map_err(|issue| app.validation(issue))?;
+    let mut issues = Vec::new();
+    if let Err(err) = valid_text(&body.title, 255, "title") {
+        issues.push(err);
+    }
+    if let Err(err) = valid_text(&body.body, 50_000, "body") {
+        issues.push(err);
+    }
+    if !issues.is_empty() {
+        return Err(app.validations(issues));
+    }
     app.forum
         .create(actor, body)
         .await
@@ -216,11 +231,19 @@ async fn update(
 ) -> Result<Json<ForumThread>, Response> {
     let id = id.parse().map_err(|_| app.missing(Target::Thread))?;
     let patch: UpdateThread = parse(value).map_err(|issue| app.validation(issue))?;
-    if let Some(title) = patch.title.as_deref() {
-        valid_text(title, 255, "title").map_err(|issue| app.validation(issue))?;
+    let mut issues = Vec::new();
+    if let Some(title) = patch.title.as_deref()
+        && let Err(err) = valid_text(title, 255, "title")
+    {
+        issues.push(err);
     }
-    if let Some(body) = patch.body.as_deref() {
-        valid_text(body, 50_000, "body").map_err(|issue| app.validation(issue))?;
+    if let Some(body) = patch.body.as_deref()
+        && let Err(err) = valid_text(body, 50_000, "body")
+    {
+        issues.push(err);
+    }
+    if !issues.is_empty() {
+        return Err(app.validations(issues));
     }
     app.forum
         .update(id, actor, app.moderator(actor).await, patch)
@@ -375,11 +398,18 @@ fn valid_text(value: &str, limit: usize, field: &str) -> Result<(), ValidationIs
 
 fn parse<T: DeserializeOwned>(value: Value) -> Result<T, ValidationIssue> {
     serde_path_to_error::deserialize(value).map_err(|error| {
-        issue(
-            &error.path().to_string(),
-            "Invalid or missing value",
-            "invalid_type",
-        )
+        let raw_path = error.path().to_string();
+        let field = if raw_path == "." {
+            let inner = error.inner().to_string();
+            inner
+                .strip_prefix("missing field `")
+                .and_then(|rest| rest.split('`').next())
+                .map(str::to_owned)
+                .unwrap_or(raw_path)
+        } else {
+            raw_path
+        };
+        issue(&field, "Invalid or missing value", "invalid_type")
     })
 }
 

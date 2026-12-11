@@ -9,13 +9,141 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use http::{HeaderName, Method, StatusCode};
 use molecule_api::{
-    code_sandbox::{Descriptor, Query, SandboxError, SandboxInventory, Status},
+    code_sandbox::{
+        Descriptor, EgressFilterState, EgressVerdict, ProductionHostingCapabilities, Query,
+        SandboxError, SandboxInventory, Status,
+    },
     http::HttpError,
     secrets::SecretValue,
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use serde::{Deserialize, Serialize};
 use url::Url;
+
+/// Default preview port (`5173`, matching the Vite dev server).
+pub const DEFAULT_PREVIEW_PORT: u16 = 5173;
+/// Default E2B preview domain.
+pub const DEFAULT_PREVIEW_DOMAIN: &str = "e2b.app";
+/// Catch-all IPv4 CIDR used to enforce deny-by-default egress policies.
+pub const ALL_TRAFFIC_CIDR: &str = "0.0.0.0/0";
+
+/// Non-public IPv4 ranges denied under an open-internet E2B network policy.
+pub const NON_PUBLIC_IPV4_CIDRS: [&str; 13] = [
+    "10.0.0.0/8",
+    "100.64.0.0/10",
+    "127.0.0.0/8",
+    "169.254.0.0/16",
+    "172.16.0.0/12",
+    "192.0.0.0/24",
+    "192.0.2.0/24",
+    "192.168.0.0/16",
+    "198.18.0.0/15",
+    "198.51.100.0/24",
+    "203.0.113.0/24",
+    "224.0.0.0/4",
+    "240.0.0.0/4",
+];
+
+/// E2B sandboxes are bounded-lifetime dev sandboxes, not long-lived routable production hosts.
+pub const HOSTING_CAPABILITIES: ProductionHostingCapabilities = ProductionHostingCapabilities {
+    long_lived: false,
+    routable: false,
+};
+
+/// The three curl `%{http_code}` outputs observed by an egress verification probe.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EgressProbeCodes {
+    pub allowed: String,
+    pub denied_host: String,
+    pub denied_ip: String,
+}
+
+/// Classify observed curl status codes into an [`EgressVerdict`].
+pub fn classify_egress_probe(codes: &EgressProbeCodes) -> EgressVerdict {
+    fn answered(code: &str) -> bool {
+        let bytes = code.as_bytes();
+        bytes.len() == 3
+            && (b'1'..=b'5').contains(&bytes[0])
+            && bytes[1].is_ascii_digit()
+            && bytes[2].is_ascii_digit()
+    }
+    fn blocked(code: &str) -> bool {
+        code.is_empty() || code.bytes().all(|byte| byte == b'0')
+    }
+    if answered(&codes.denied_host) || answered(&codes.denied_ip) {
+        return EgressVerdict {
+            state: EgressFilterState::Open,
+            detail: format!(
+                "Non-allow-listed egress was reachable (host={}, rawIP={}, allowed={}).",
+                codes.denied_host, codes.denied_ip, codes.allowed
+            ),
+            remediation: Some(
+                "Ensure updateNetwork applies allowOut + denyOut:[0.0.0.0/0]; check the E2B account supports network policy."
+                    .to_owned(),
+            ),
+        };
+    }
+    if !answered(&codes.allowed) {
+        return EgressVerdict {
+            state: EgressFilterState::Inconclusive,
+            detail: format!(
+                "probe sandbox had no network (allowed={}; host={}, rawIP={}).",
+                codes.allowed, codes.denied_host, codes.denied_ip
+            ),
+            remediation: Some(
+                "The allow-listed control host did not answer, so the probe observed nothing. Check the sandbox template / E2B networking."
+                    .to_owned(),
+            ),
+        };
+    }
+    if blocked(&codes.denied_host) && blocked(&codes.denied_ip) {
+        return EgressVerdict {
+            state: EgressFilterState::Filtered,
+            detail: format!(
+                "deny-by-default verified: registry.npmjs.org={} reachable; example.com={} and raw IP={} blocked.",
+                codes.allowed, codes.denied_host, codes.denied_ip
+            ),
+            remediation: None,
+        };
+    }
+    EgressVerdict {
+        state: EgressFilterState::Inconclusive,
+        detail: format!(
+            "Egress probe output was unreadable (host={}, rawIP={}, allowed={}).",
+            codes.denied_host, codes.denied_ip, codes.allowed
+        ),
+        remediation: None,
+    }
+}
+
+/// Network policy update payload for E2B sandboxes.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkPolicy {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub allow_out: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub deny_out: Vec<String>,
+}
+
+impl NetworkPolicy {
+    pub fn deny_by_default(allow_out: Vec<String>) -> Self {
+        Self {
+            allow_out,
+            deny_out: vec![ALL_TRAFFIC_CIDR.to_owned()],
+        }
+    }
+
+    pub fn public_internet_only() -> Self {
+        Self {
+            allow_out: Vec::new(),
+            deny_out: NON_PUBLIC_IPV4_CIDRS
+                .iter()
+                .map(|cidr| (*cidr).to_owned())
+                .collect(),
+        }
+    }
+}
 
 pub struct E2bConfig {
     pub base_url: String,
@@ -163,6 +291,116 @@ impl E2b {
         }
         Ok(())
     }
+
+    /// Suspend a sandbox (filesystem + memory snapshot). Returns `Ok(false)` when
+    /// E2B responds `409 Conflict` (already paused), matching the TS contract.
+    pub async fn pause(&self, id: &str) -> Result<bool, SandboxError> {
+        if id.is_empty() {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let response = send(
+            self.client
+                .request(Method::POST, &["sandboxes", id, "pause"])?,
+        )
+        .await?;
+        match response.status() {
+            StatusCode::CONFLICT => Ok(false),
+            StatusCode::NOT_FOUND => Err(SandboxError::NotFound),
+            _ => {
+                accepted(response)?;
+                Ok(true)
+            }
+        }
+    }
+
+    /// Connect to (and resume if paused) a sandbox. Pass `timeout_seconds = None`
+    /// for sweeps that must not rewrite the sandbox deadline.
+    pub async fn connect(
+        &self,
+        id: &str,
+        timeout_seconds: Option<u32>,
+    ) -> Result<CreatedSandbox, SandboxError> {
+        if id.is_empty() || timeout_seconds == Some(0) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let mut request = self
+            .client
+            .request(Method::POST, &["sandboxes", id, "connect"])?;
+        if let Some(timeout) = timeout_seconds {
+            request = request.json(&ConnectWire { timeout });
+        }
+        let response = send(request).await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(SandboxError::NotFound);
+        }
+        let sandbox: CreatedSandbox = json(accepted(response)?).await?;
+        if sandbox.id.is_empty() {
+            return Err(HttpError::InvalidResponse.into());
+        }
+        Ok(sandbox)
+    }
+
+    /// Extend a running sandbox's timeout deadline in seconds.
+    pub async fn set_timeout(&self, id: &str, timeout_seconds: u32) -> Result<(), SandboxError> {
+        if id.is_empty() || timeout_seconds == 0 {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let request = self
+            .client
+            .request(Method::POST, &["sandboxes", id, "timeout"])?
+            .json(&ConnectWire {
+                timeout: timeout_seconds,
+            });
+        let response = send(request).await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(SandboxError::NotFound);
+        }
+        accepted(response)?;
+        Ok(())
+    }
+
+    /// Apply a per-sandbox network egress policy (`open = true` allows public internet while
+    /// denying `NON_PUBLIC_IPV4_CIDRS`; otherwise `allow_out` is enforced deny-by-default).
+    pub async fn update_network(
+        &self,
+        id: &str,
+        allow_out: &[String],
+        open: bool,
+    ) -> Result<(), SandboxError> {
+        if id.is_empty() {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        if !open && allow_out.is_empty() {
+            return Ok(());
+        }
+        let policy = if open {
+            NetworkPolicy::public_internet_only()
+        } else {
+            NetworkPolicy::deny_by_default(allow_out.to_vec())
+        };
+        let request = self
+            .client
+            .request(Method::PATCH, &["sandboxes", id, "network"])?
+            .json(&policy);
+        let response = send(request).await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(SandboxError::NotFound);
+        }
+        accepted(response)?;
+        Ok(())
+    }
+
+    /// Compute the HTTPS preview URL for a sandbox port (`https://<port>-<id>.<domain>`).
+    pub fn preview_url(&self, id: &str, port: Option<u16>, domain: Option<&str>) -> String {
+        let port = port.unwrap_or(DEFAULT_PREVIEW_PORT);
+        let domain = domain.unwrap_or(DEFAULT_PREVIEW_DOMAIN);
+        format!("https://{port}-{id}.{domain}")
+    }
+}
+
+#[derive(Serialize)]
+struct ConnectWire {
+    timeout: u32,
 }
 
 #[derive(Serialize)]
@@ -215,15 +453,8 @@ struct DescribeWire {
     template_id: Option<String>,
     metadata: Option<BTreeMap<String, String>>,
     started_at: Option<DateTime<Utc>>,
-    state: E2bState,
+    state: Option<String>,
     volume_mounts: Option<Vec<DescribeVolume>>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum E2bState {
-    Running,
-    Paused,
 }
 
 impl From<DescribeWire> for Descriptor {
@@ -232,9 +463,9 @@ impl From<DescribeWire> for Descriptor {
         Self {
             id: row.sandbox_id,
             project_id: labels.get("projectId").cloned(),
-            status: match row.state {
-                E2bState::Running => Status::Running,
-                E2bState::Paused => Status::Sleeping,
+            status: match row.state.as_deref() {
+                Some("paused") => Status::Sleeping,
+                _ => Status::Running,
             },
             labels,
             created_at: row.started_at,

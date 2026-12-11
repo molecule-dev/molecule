@@ -136,7 +136,9 @@ pub fn verify_subscription_webhook(
         subscription: Some(SubscriptionWebhookDetails {
             customer_id: wire.customer.map(|value| value.as_str().to_owned()),
             product_id: price.and_then(|price| price.product_id().map(str::to_owned)),
-            price_id: price.map(|price| price.id.clone()),
+            price_id: price
+                .filter(|price| !price.id.is_empty())
+                .map(|price| price.id.clone()),
             expires_at,
             auto_renews: event.kind != "customer.subscription.deleted"
                 && wire.canceled_at.unwrap_or_default() == 0

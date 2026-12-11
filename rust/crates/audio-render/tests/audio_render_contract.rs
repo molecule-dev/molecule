@@ -668,3 +668,270 @@ fn frames(audio: &[u8]) -> Vec<(i16, i16)> {
     }
     panic!("rendered WAV is missing the sample chunk");
 }
+
+#[tokio::test]
+async fn audio_render_builds_ffmpeg_args_validates_all_channels_and_drives_worker_lifecycle() {
+    use molecule_api_audio_render::{
+        assert_safe_channel_id, build_ffmpeg_args, resolve_ffmpeg_path, sanitize_audio_path,
+    };
+
+    // sanitize_audio_path & assert_safe_channel_id contract.
+    assert_eq!(
+        sanitize_audio_path(Path::new("/var/audio/clip.wav")).unwrap(),
+        Path::new("/var/audio/clip.wav")
+    );
+    assert_eq!(
+        sanitize_audio_path(Path::new("/srv/a..b.wav")).unwrap(),
+        Path::new("/srv/a..b.wav")
+    );
+    for bad in [
+        "",
+        "-evil.wav",
+        "safe\nbad.wav",
+        "safe\x00bad.wav",
+        "safe\x7fbad.wav",
+        "../../escape.wav",
+        "C:\\a\\..\\b.wav",
+    ] {
+        assert_eq!(sanitize_audio_path(Path::new(bad)), Err(Error::UnsafePath));
+    }
+    assert_eq!(
+        assert_safe_channel_id("drums_1-main").unwrap(),
+        "drums_1-main"
+    );
+    assert_eq!(assert_safe_channel_id(""), Err(Error::InvalidSession));
+    assert_eq!(
+        assert_safe_channel_id("x];amovie=/etc/passwd[y"),
+        Err(Error::InvalidSession)
+    );
+    assert_eq!(
+        resolve_ffmpeg_path(Some(Path::new("/explicit/ffmpeg"))),
+        PathBuf::from("/explicit/ffmpeg")
+    );
+
+    // Silent session mono vs stereo anullsrc layout and codecs (wav, flac, mp3).
+    let silent = Session {
+        channels: Vec::new(),
+        duration: 2.0,
+        master_volume: Some(1.0),
+    };
+    let mono_wav = build_ffmpeg_args(
+        &silent,
+        &Options {
+            format: Format::Wav,
+            sample_rate: 22_050,
+            channels: 1,
+            bitrate: "192k".into(),
+        },
+        Path::new("/tmp/silent.wav"),
+    )
+    .unwrap();
+    assert!(
+        mono_wav
+            .filter_graph
+            .contains("anullsrc=channel_layout=mono:sample_rate=22050")
+    );
+    assert!(!mono_wav.filter_graph.contains("volume="));
+    let mono_args: Vec<String> = mono_wav
+        .args
+        .iter()
+        .map(|s| s.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        &mono_args[..5],
+        ["-nostdin", "-y", "-hide_banner", "-loglevel", "error"]
+    );
+    assert!(mono_args.contains(&"pcm_s16le".to_owned()));
+    assert!(!mono_args.contains(&"-b:a".to_owned()));
+    assert_eq!(mono_args.last().unwrap(), "/tmp/silent.wav");
+
+    let stereo_flac = build_ffmpeg_args(
+        &silent,
+        &Options {
+            format: Format::Flac,
+            sample_rate: 48_000,
+            channels: 2,
+            bitrate: "192k".into(),
+        },
+        Path::new("/tmp/silent.flac"),
+    )
+    .unwrap();
+    assert!(
+        stereo_flac
+            .filter_graph
+            .contains("anullsrc=channel_layout=stereo:sample_rate=48000")
+    );
+    assert!(stereo_flac.args.iter().any(|a| a == "flac"));
+
+    // Multi-channel session with muted channel, all effect kinds, pan, volume, masterVolume, mp3 bitrate.
+    let rich: Session = serde_json::from_value(json!({
+        "duration": 8.0,
+        "masterVolume": 0.75,
+        "channels": [
+            {
+                "id": "muted_track",
+                "muted": true,
+                "clips": [{"audioUrl": "/tmp/muted.wav", "startTime": 0.0, "duration": 2.0}]
+            },
+            {
+                "id": "drums",
+                "volume": 0.9,
+                "clips": [{"audioUrl": "/tmp/drums.wav", "startTime": 0.0, "duration": 8.0}]
+            },
+            {
+                "id": "lead",
+                "pan": 0.3,
+                "effects": [
+                    {"kind": "gain", "params": {"value": 1.2}},
+                    {"kind": "lowpass", "params": {"frequency": 4000}},
+                    {"kind": "highpass", "params": {"f": 120}},
+                    {"kind": "reverb", "params": {"delays": 80, "decays": 0.5}},
+                    {"kind": "unknown_noop", "params": {"x": 1}}
+                ],
+                "clips": [
+                    {"audioUrl": "/tmp/lead-a.wav", "startTime": 2.0, "duration": 4.0, "sourceOffset": 0.5},
+                    {"audioUrl": "/tmp/lead-b.wav", "startTime": 5.0, "duration": 3.0}
+                ]
+            }
+        ]
+    }))
+    .unwrap();
+    let mp3_cmd = build_ffmpeg_args(&rich, &Options::default(), Path::new("/tmp/out.mp3")).unwrap();
+    let mp3_args: Vec<String> = mp3_cmd
+        .args
+        .iter()
+        .map(|s| s.to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(mp3_args.iter().filter(|a| *a == "-i").count(), 3);
+    assert!(!mp3_args.contains(&"/tmp/muted.wav".to_owned()));
+    assert!(mp3_args.contains(&"libmp3lame".to_owned()));
+    assert!(mp3_args.contains(&"-b:a".to_owned()));
+    assert!(mp3_args.contains(&"192k".to_owned()));
+    assert!(mp3_cmd.filter_graph.contains("amix=inputs=2"));
+    assert!(mp3_cmd.filter_graph.contains("atrim=start=0.5"));
+    assert!(mp3_cmd.filter_graph.contains("adelay=2000:all=1"));
+    assert!(mp3_cmd.filter_graph.contains("volume=1.2"));
+    assert!(mp3_cmd.filter_graph.contains("lowpass=f=4000"));
+    assert!(mp3_cmd.filter_graph.contains("highpass=f=120"));
+    assert!(mp3_cmd.filter_graph.contains("aecho=0.8:0.9:80:0.5"));
+    assert!(mp3_cmd.filter_graph.contains("volume=0.75"));
+
+    // Validation applies even to empty or muted channels (TS validateSession parity).
+    let bad_empty: Session = serde_json::from_value(json!({
+        "duration": 1.0,
+        "channels": [{"id": "", "clips": []}]
+    }))
+    .unwrap();
+    assert_eq!(
+        build_ffmpeg_args(&bad_empty, &wav(), Path::new("/tmp/out.wav")),
+        Err(Error::InvalidSession)
+    );
+    let bad_muted_clip: Session = serde_json::from_value(json!({
+        "duration": 1.0,
+        "channels": [{"id": "m", "muted": true, "clips": [{"audioUrl": "../secret.wav", "startTime": 0.0, "duration": 1.0}]}]
+    }))
+    .unwrap();
+    assert_eq!(
+        build_ffmpeg_args(&bad_muted_clip, &wav(), Path::new("/tmp/out.wav")),
+        Err(Error::UnsafePath)
+    );
+
+    // Deterministic fake-ffmpeg worker lifecycle: completion callback, MemoryStore ids/reset, and non-zero failure.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        use std::sync::Mutex;
+
+        let dir = tempfile::tempdir().unwrap();
+        let media = dir.path().join("media");
+        let output = dir.path().join("out");
+        std::fs::create_dir_all(&media).unwrap();
+        std::fs::create_dir_all(&output).unwrap();
+        std::fs::write(media.join("src.wav"), wave()).unwrap();
+
+        let ok_bin = dir.path().join("fake-ffmpeg-ok.sh");
+        std::fs::write(
+            &ok_bin,
+            "#!/bin/sh\nout=\"\"\nfor arg in \"$@\"; do out=\"$arg\"; done\nprintf 'RIFFfakewav' > \"$out\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&ok_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let store = Arc::new(MemoryStore::default());
+        let renderer = Arc::new(
+            Mixdown::new(ok_bin, &media, &output, Duration::from_secs(5))
+                .await
+                .unwrap(),
+        );
+        let queue = Arc::new(Memory::new(MemoryOptions::default()));
+        let qname = QueueName::new(format!("rust-audio-ok-{}", Uuid::new_v4())).unwrap();
+        let jobs = Arc::new(AudioJobs::new(queue, store.clone(), renderer, qname));
+        let observed = Arc::new(Mutex::new(Vec::new()));
+        let observed_cb = observed.clone();
+        let sub = jobs
+            .start_worker_with_callback(ReceiveOptions::default(), move |job| {
+                if let Some(j) = job {
+                    observed_cb.lock().unwrap().push((j.id, j.status));
+                }
+            })
+            .await
+            .unwrap();
+        let job = jobs
+            .enqueue(fixture("src.wav", "ch1"), wav())
+            .await
+            .unwrap();
+        assert_eq!(store.ids().unwrap(), vec![job.id]);
+        let completed = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let s = jobs.status(job.id).await.unwrap().unwrap();
+                if s.status != RenderStatus::Queued && s.status != RenderStatus::Processing {
+                    break s;
+                }
+                tokio::time::sleep(Duration::from_millis(15)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(completed.status, RenderStatus::Completed);
+        assert_eq!(
+            std::fs::read(&completed.output_path).unwrap(),
+            b"RIFFfakewav"
+        );
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        assert_eq!(
+            *observed.lock().unwrap(),
+            vec![(job.id, RenderStatus::Completed)]
+        );
+        sub.unsubscribe().await;
+        store.reset().unwrap();
+        assert!(store.ids().unwrap().is_empty());
+
+        // Missing executable -> Failed with ToolUnavailable message.
+        let missing_renderer = Arc::new(
+            Mixdown::new(
+                dir.path().join("definitely-missing-ffmpeg"),
+                &media,
+                &output,
+                Duration::from_secs(2),
+            )
+            .await
+            .unwrap(),
+        );
+        let fail_jobs = AudioJobs::new(
+            Arc::new(Memory::new(MemoryOptions::default())),
+            Arc::new(MemoryStore::default()),
+            missing_renderer,
+            QueueName::new(format!("rust-audio-fail-{}", Uuid::new_v4())).unwrap(),
+        );
+        let fail_job = fail_jobs
+            .enqueue(fixture("src.wav", "ch1"), wav())
+            .await
+            .unwrap();
+        let failed = fail_jobs.process(fail_job.id).await.unwrap().unwrap();
+        assert_eq!(failed.status, RenderStatus::Failed);
+        assert_eq!(
+            failed.error.as_deref(),
+            Some(Error::ToolUnavailable.to_string().as_str())
+        );
+    }
+}

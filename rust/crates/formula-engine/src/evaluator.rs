@@ -38,15 +38,21 @@ fn value(
         Ast::Reference(cell) => Ok(resolve(*cell)),
         Ast::Range(range) => Ok(resolve(range.start)),
         Ast::Unary(op, operand) => {
-            let n = value(operand, resolve, now, fuel, depth + 1)?.number()?;
-            Ok(Value::Number(match op {
-                Unary::Plus => n,
-                Unary::Minus => -n,
-                Unary::Percent => n / 100.0,
-            }))
+            let operand = value(operand, resolve, now, fuel, depth + 1)?;
+            let computed = operand.number().and_then(|n| {
+                finite(match op {
+                    Unary::Plus => n,
+                    Unary::Minus => -n,
+                    Unary::Percent => n / 100.0,
+                })
+            });
+            Ok(computed.unwrap_or_else(Value::Error))
         }
         Ast::Binary(op, left, right) => {
             let left = value(left, resolve, now, fuel, depth + 1)?;
+            if matches!(left, Value::Error(_)) {
+                return Ok(left);
+            }
             let right = value(right, resolve, now, fuel, depth + 1)?;
             Ok(binary(*op, &left, &right).unwrap_or_else(Value::Error))
         }

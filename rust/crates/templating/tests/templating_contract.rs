@@ -448,3 +448,282 @@ fn cyclic_partials_stop_before_rendering() {
         Err(TemplateError::TooLarge)
     );
 }
+
+#[test]
+fn handlebars_renders_control_flow_triple_braces_overrides_and_missing_vars() {
+    let p = Templates::handlebars(true);
+    let data: TemplateData = serde_json::from_value(json!({
+        "user": { "name": "Alice", "age": 30 },
+        "content": "<script>alert(\"xss\")</script>",
+        "html": "<b>bold</b>",
+        "show": true,
+        "hidden": false,
+        "items": ["a", "b", "c"],
+        "word": "hello"
+    }))
+    .unwrap();
+
+    // Nested properties, escaping, triple-braces, control flow, and graceful missing variables.
+    assert_eq!(
+        p.render(
+            "{{user.name}} is {{user.age}}",
+            &data,
+            &RenderOptions::default()
+        )
+        .unwrap(),
+        "Alice is 30"
+    );
+    assert_eq!(
+        p.render("{{content}}", &data, &RenderOptions::default())
+            .unwrap(),
+        "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"
+    );
+    assert_eq!(
+        p.render("{{{html}}}", &data, &RenderOptions::default())
+            .unwrap(),
+        "<b>bold</b>"
+    );
+    assert_eq!(
+        p.render(
+            "{{#if show}}visible{{else}}hidden{{/if}}",
+            &data,
+            &RenderOptions::default()
+        )
+        .unwrap(),
+        "visible"
+    );
+    assert_eq!(
+        p.render(
+            "{{#unless hidden}}visible{{/unless}}",
+            &data,
+            &RenderOptions::default()
+        )
+        .unwrap(),
+        "visible"
+    );
+    assert_eq!(
+        p.render(
+            "{{#each items}}{{this}} {{/each}}",
+            &data,
+            &RenderOptions::default()
+        )
+        .unwrap(),
+        "a b c "
+    );
+    assert_eq!(
+        p.render(
+            "Hello {{missing}}!",
+            &TemplateData::new(),
+            &RenderOptions::default()
+        )
+        .unwrap(),
+        "Hello !"
+    );
+
+    // Helper & partial registration and overrides, plus multi-arg helpers and invalid name checks.
+    p.register_helper(
+        "reverse",
+        Arc::new(|args| {
+            args.first()
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .chars()
+                .rev()
+                .collect()
+        }),
+    )
+    .unwrap();
+    assert_eq!(
+        p.render("{{reverse word}}", &data, &RenderOptions::default())
+            .unwrap(),
+        "olleh"
+    );
+    p.register_helper("reverse", Arc::new(|_| "overridden".to_owned()))
+        .unwrap();
+    assert_eq!(
+        p.render("{{reverse word}}", &data, &RenderOptions::default())
+            .unwrap(),
+        "overridden"
+    );
+    p.register_helper(
+        "join2",
+        Arc::new(|args| {
+            format!(
+                "{}:{}",
+                args.first().and_then(Value::as_str).unwrap_or(""),
+                args.get(1).and_then(Value::as_str).unwrap_or("")
+            )
+        }),
+    )
+    .unwrap();
+    assert_eq!(
+        p.render("{{join2 user.name word}}", &data, &RenderOptions::default())
+            .unwrap(),
+        "Alice:hello"
+    );
+    p.register_partial("footer", "Old footer").unwrap();
+    p.register_partial("footer", "New footer").unwrap();
+    assert_eq!(
+        p.render("{{> footer}}", &data, &RenderOptions::default())
+            .unwrap(),
+        "New footer"
+    );
+    assert_eq!(
+        p.register_helper("   ", Arc::new(|_| String::new())),
+        Err(TemplateError::Invalid)
+    );
+    assert_eq!(
+        p.register_partial("bad\0name", "x"),
+        Err(TemplateError::Invalid)
+    );
+
+    // Unique compiled IDs and multi-data reuse.
+    let c1 = p.compile("Hi {{name}}!").unwrap();
+    let c2 = p.compile("Hi {{name}}!").unwrap();
+    assert_ne!(c1.id(), c2.id());
+    assert!(c1.id().starts_with("hbs-"));
+    assert_eq!(
+        p.render_compiled(
+            &c1,
+            &TemplateData::from_iter([("name".to_owned(), json!("Alice"))])
+        )
+        .unwrap(),
+        "Hi Alice!"
+    );
+    assert_eq!(
+        p.render_compiled(
+            &c1,
+            &TemplateData::from_iter([("name".to_owned(), json!("Bob"))])
+        )
+        .unwrap(),
+        "Hi Bob!"
+    );
+}
+
+#[test]
+fn mjml_enforces_validation_levels_interpolates_helpers_and_downgrades_compiled() {
+    let wrap = |inner: &str| {
+        format!(
+            "<mjml><mj-body><mj-section><mj-column>{inner}</mj-column></mj-section></mj-body></mjml>"
+        )
+    };
+    let invalid_tag = "<mjml><mj-body><mj-invalid>test</mj-invalid></mj-body></mjml>";
+    let extra_attr = "<mjml><mj-head><mj-breakpoint width=\"480px\" unknown-attr=\"1\" /></mj-head><mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body></mjml>";
+
+    // Default Soft & Skip render despite unknown <mj-invalid> tags and extra attributes.
+    assert_eq!(ValidationLevel::default(), ValidationLevel::Soft);
+    let soft = Templates::mjml(ValidationLevel::Soft);
+    let skip = Templates::mjml(ValidationLevel::Skip);
+    let strict = Templates::mjml(ValidationLevel::Strict);
+
+    assert!(
+        soft.render(invalid_tag, &TemplateData::new(), &RenderOptions::default())
+            .unwrap()
+            .contains("<!doctype html>")
+    );
+    assert!(
+        skip.render(invalid_tag, &TemplateData::new(), &RenderOptions::default())
+            .unwrap()
+            .contains("<!doctype html>")
+    );
+    assert!(
+        soft.render(extra_attr, &TemplateData::new(), &RenderOptions::default())
+            .unwrap()
+            .contains("Hi")
+    );
+
+    // Strict rejects both unknown <mj-*> elements and warning-producing attributes in render().
+    assert_eq!(
+        strict.render(invalid_tag, &TemplateData::new(), &RenderOptions::default()),
+        Err(TemplateError::Invalid)
+    );
+    assert_eq!(
+        strict.render(extra_attr, &TemplateData::new(), &RenderOptions::default()),
+        Err(TemplateError::Invalid)
+    );
+
+    // render_compiled downgrades Strict -> Soft (matching TS renderCompiled contract).
+    let compiled_invalid = strict.compile(invalid_tag).unwrap();
+    assert!(compiled_invalid.id().starts_with("mjml-"));
+    assert!(
+        strict
+            .render_compiled(&compiled_invalid, &TemplateData::new())
+            .unwrap()
+            .contains("<!doctype html>")
+    );
+    let compiled_extra = strict.compile(extra_attr).unwrap();
+    assert_ne!(compiled_invalid.id(), compiled_extra.id());
+    assert!(
+        strict
+            .render_compiled(&compiled_extra, &TemplateData::new())
+            .unwrap()
+            .contains("Hi")
+    );
+
+    // Handlebars interpolation inside MJML: triple-braces, #each, #if, initial & per-render helpers/partials, escape:false.
+    let mut initial = RenderOptions::default();
+    initial.helpers.insert(
+        "shout".into(),
+        Arc::new(|args| {
+            args.first()
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_uppercase()
+        }),
+    );
+    initial.partials.insert(
+        "greeting".into(),
+        "<mj-text>Hello {{shout name}}!</mj-text>".into(),
+    );
+    let configured = Templates::mjml_with_options(ValidationLevel::Soft, &initial).unwrap();
+    let data: TemplateData = serde_json::from_value(json!({
+        "name": "world",
+        "html": "<b>bold</b>",
+        "items": ["x", "y"],
+        "show": true
+    }))
+    .unwrap();
+    let tpl = wrap(
+        "{{> greeting}}<mj-text>{{{html}}} {{#if show}}yes{{else}}no{{/if}} {{#each items}}{{this}} {{/each}}</mj-text>",
+    );
+    let out = configured
+        .render(&tpl, &data, &RenderOptions::default())
+        .unwrap();
+    assert!(out.contains("<!doctype html>"));
+    assert!(out.contains("@media"));
+    assert!(out.contains("Hello WORLD!"));
+    assert!(out.contains("<b>bold</b>"));
+    assert!(out.contains("yes"));
+    assert!(out.contains("x y"));
+
+    // Per-render escape:false and per-render helper do not leak to later renders.
+    let mut local = RenderOptions {
+        escape: Some(false),
+        ..RenderOptions::default()
+    };
+    local
+        .helpers
+        .insert("shout".into(), Arc::new(|_| "LOCAL".to_owned()));
+    let raw = configured
+        .render(
+            &wrap("<mj-text>{{shout name}} {{html}}</mj-text>"),
+            &data,
+            &local,
+        )
+        .unwrap();
+    assert!(raw.contains("LOCAL <b>bold</b>"));
+    let after = configured
+        .render(
+            &wrap("<mj-text>{{shout name}} {{html}}</mj-text>"),
+            &data,
+            &RenderOptions::default(),
+        )
+        .unwrap();
+    assert!(after.contains("WORLD &lt;b&gt;bold&lt;/b&gt;"));
+
+    // Cross-provider compiled template rejected.
+    assert_eq!(
+        soft.render_compiled(&compiled_invalid, &TemplateData::new()),
+        Err(TemplateError::MismatchedProvider)
+    );
+}

@@ -106,8 +106,11 @@ async fn export(State(route): State<ExportRoute>, body: Bytes) -> Response {
         }
         Ok(Err(error)) => return bad(&error.to_string()),
     };
-    let filename = format!("attachment; filename=\"{}\"", result.filename);
-    let Ok(disposition) = HeaderValue::from_bytes(filename.as_bytes()) else {
+    let filename = format!(
+        "attachment; filename=\"{}\"",
+        encode_filename(&result.filename)
+    );
+    let Ok(disposition) = HeaderValue::from_str(&filename) else {
         return bad("Invalid presentation filename");
     };
     let length = result.buffer.len().to_string();
@@ -127,6 +130,24 @@ async fn export(State(route): State<ExportRoute>, body: Bytes) -> Response {
 
 fn bad(error: &str) -> Response {
     (StatusCode::BAD_REQUEST, Json(json!({"error":error}))).into_response()
+}
+
+fn encode_filename(filename: &str) -> String {
+    let mut out = String::with_capacity(filename.len());
+    for byte in filename.bytes() {
+        match byte {
+            b'"' | b'\\' => {
+                out.push('\\');
+                out.push(byte as char);
+            }
+            0x20..=0x7e => out.push(byte as char),
+            _ => {
+                use std::fmt::Write;
+                let _ = write!(out, "%{byte:02X}");
+            }
+        }
+    }
+    out
 }
 
 fn parse(value: Value) -> Result<(Deck, Option<String>), &'static str> {

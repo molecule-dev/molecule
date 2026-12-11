@@ -49,6 +49,140 @@ impl fmt::Display for ParseError {
 }
 impl std::error::Error for ParseError {}
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TokenKind {
+    Number,
+    String,
+    Boolean,
+    Error,
+    Reference,
+    Range,
+    Identifier,
+    Operator,
+    LeftParen,
+    RightParen,
+    Comma,
+    End,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PublicToken {
+    pub kind: TokenKind,
+    pub value: String,
+    pub position: usize,
+    pub error_code: Option<Error>,
+}
+
+/// Tokenize a formula expression into typed tokens matching the TypeScript tokenizer contract.
+pub fn tokenize(input: &str) -> Result<Vec<PublicToken>, ParseError> {
+    if input.len() > 64 * 1024 {
+        return Err(ParseError { position: 0 });
+    }
+    let trimmed = input.trim_start();
+    let offset = input.len() - trimmed.len();
+    let (body, base) = match trimmed.strip_prefix('=') {
+        Some(rest) => (rest, offset + 1),
+        None => (input, 0),
+    };
+    let raw = tokens(body)?;
+    let mut result = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        let (pos, ref tok) = raw[i];
+        let position = base + pos;
+        match tok {
+            Token::Number(n) => result.push(PublicToken {
+                kind: TokenKind::Number,
+                value: Value::Number(*n).text().unwrap_or_default(),
+                position,
+                error_code: None,
+            }),
+            Token::Text(text) => result.push(PublicToken {
+                kind: TokenKind::String,
+                value: text.clone(),
+                position,
+                error_code: None,
+            }),
+            Token::Error(code) => result.push(PublicToken {
+                kind: TokenKind::Error,
+                value: code.code().to_owned(),
+                position,
+                error_code: Some(*code),
+            }),
+            Token::Word(word) => {
+                if word.eq_ignore_ascii_case("true") || word.eq_ignore_ascii_case("false") {
+                    result.push(PublicToken {
+                        kind: TokenKind::Boolean,
+                        value: word.to_ascii_uppercase(),
+                        position,
+                        error_code: None,
+                    });
+                } else if Cell::parse(word).is_some() {
+                    if i + 2 < raw.len()
+                        && matches!(raw[i + 1].1, Token::Symbol(":"))
+                        && let Token::Word(second) = raw[i + 2].1
+                        && Cell::parse(second).is_some()
+                    {
+                        result.push(PublicToken {
+                            kind: TokenKind::Range,
+                            value: format!("{word}:{second}"),
+                            position,
+                            error_code: None,
+                        });
+                        i += 3;
+                        continue;
+                    }
+                    result.push(PublicToken {
+                        kind: TokenKind::Reference,
+                        value: (*word).to_owned(),
+                        position,
+                        error_code: None,
+                    });
+                } else {
+                    result.push(PublicToken {
+                        kind: TokenKind::Identifier,
+                        value: (*word).to_owned(),
+                        position,
+                        error_code: None,
+                    });
+                }
+            }
+            Token::Symbol("(") => result.push(PublicToken {
+                kind: TokenKind::LeftParen,
+                value: "(".to_owned(),
+                position,
+                error_code: None,
+            }),
+            Token::Symbol(")") => result.push(PublicToken {
+                kind: TokenKind::RightParen,
+                value: ")".to_owned(),
+                position,
+                error_code: None,
+            }),
+            Token::Symbol(",") => result.push(PublicToken {
+                kind: TokenKind::Comma,
+                value: ",".to_owned(),
+                position,
+                error_code: None,
+            }),
+            Token::Symbol(sym) => result.push(PublicToken {
+                kind: TokenKind::Operator,
+                value: (*sym).to_owned(),
+                position,
+                error_code: None,
+            }),
+            Token::End => result.push(PublicToken {
+                kind: TokenKind::End,
+                value: String::new(),
+                position,
+                error_code: None,
+            }),
+        }
+        i += 1;
+    }
+    Ok(result)
+}
+
 #[derive(Clone, Debug)]
 enum Token<'a> {
     Number(f64),
@@ -108,10 +242,9 @@ fn tokens(input: &str) -> Result<Vec<(usize, Token<'_>)>, ParseError> {
                 (Token::Text(content), closed.ok_or(error)?)
             }
             '#' => {
-                let source = remaining.to_ascii_uppercase();
                 let known = ERROR_LITERALS
                     .into_iter()
-                    .find(|code| source.starts_with(code.code()))
+                    .find(|code| remaining.starts_with(code.code()))
                     .ok_or(error)?;
                 (Token::Error(known), known.code().len())
             }
@@ -218,36 +351,38 @@ impl<'a> Parser<'a> {
                 }
                 node
             }
-            Token::Word(word) if self.symbol("(") => {
-                let mut arguments = Vec::new();
-                if !self.symbol(")") {
-                    loop {
-                        arguments.push(self.expression(0, depth + 1)?);
-                        if self.symbol(")") {
-                            break;
-                        }
-                        if !self.symbol(",") {
-                            return Err(self.error());
-                        }
-                    }
-                }
-                Ast::Call(word.to_ascii_uppercase(), arguments)
-            }
             Token::Word(word)
                 if word.eq_ignore_ascii_case("true") || word.eq_ignore_ascii_case("false") =>
             {
                 Ast::Literal(Value::Boolean(word.eq_ignore_ascii_case("true")))
             }
             Token::Word(word) => {
-                let first = Cell::parse(word).ok_or(error)?;
-                if self.symbol(":") {
-                    let error = self.error();
-                    let Token::Word(second) = self.take() else {
-                        return Err(error);
-                    };
-                    Ast::Range(Range::new(first, Cell::parse(second).ok_or(error)?))
+                if let Some(first) = Cell::parse(word) {
+                    if self.symbol(":") {
+                        let error = self.error();
+                        let Token::Word(second) = self.take() else {
+                            return Err(error);
+                        };
+                        Ast::Range(Range::new(first, Cell::parse(second).ok_or(error)?))
+                    } else {
+                        Ast::Reference(first)
+                    }
+                } else if self.symbol("(") {
+                    let mut arguments = Vec::new();
+                    if !self.symbol(")") {
+                        loop {
+                            arguments.push(self.expression(0, depth + 1)?);
+                            if self.symbol(")") {
+                                break;
+                            }
+                            if !self.symbol(",") {
+                                return Err(self.error());
+                            }
+                        }
+                    }
+                    Ast::Call(word.to_ascii_uppercase(), arguments)
                 } else {
-                    Ast::Reference(first)
+                    Ast::Call(word.to_ascii_uppercase(), Vec::new())
                 }
             }
             _ => return Err(error),

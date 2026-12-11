@@ -16,9 +16,12 @@ use molecule_api::queue::{
     Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, QUEUE, QueueClient,
     QueueClientError, QueueError, QueueName, QueueProvider, ReceiveOptions, subscribe,
 };
-use molecule_api::secrets::SecretValue;
+use molecule_api::secrets::{Definitions, SecretValue};
 use molecule_api_process_lifecycle_axum::Lifecycle;
-use molecule_api_queue::{Memory, MemoryOptions, RabbitMq, RabbitMqOptions, RedisQueue};
+use molecule_api_queue::{
+    DEFAULT_REDIS_PREFIX, Memory, MemoryOptions, RabbitMq, RabbitMqOptions, RedisQueue,
+    RedisQueueOptions, create_memory_provider,
+};
 use serde_json::json;
 use tokio::{
     io::copy_bidirectional,
@@ -1016,6 +1019,206 @@ async fn rabbitmq_can_close_before_first_broker_connection() {
     .unwrap();
     assert!(provider.list_queues().await.unwrap().is_empty());
     provider.close().await.unwrap();
+    assert_eq!(provider.ping().await, Err(QueueError::Closed));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(40), listener.accept())
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn memory_create_provider_self_dlq_guard_zero_receive_and_non_fifo_rejection_match_contract()
+{
+    let opts = MemoryOptions {
+        max_receive_count: NonZeroU32::new(1).unwrap(),
+        ..MemoryOptions::default()
+    };
+    let provider = create_memory_provider(opts);
+
+    // Self-referential DLQ name is ignored (drops cleanly instead of infinite loop).
+    let loop_name = QueueName::new("rust-self-dlq").unwrap();
+    let self_dlq = provider
+        .create_queue(
+            loop_name.clone(),
+            CreateOptions {
+                dead_letter_queue: Some(DeadLetterQueue {
+                    name: loop_name.clone(),
+                    max_receive_count: NonZeroU32::new(1).unwrap(),
+                }),
+                ..CreateOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    self_dlq.send(Message::new(json!("drop-me"))).await.unwrap();
+    assert!(
+        self_dlq
+            .receive(ReceiveOptions {
+                max_messages: 0,
+                ..ReceiveOptions::default()
+            })
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let delivery = self_dlq
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    delivery.nack().await.unwrap();
+    assert!(
+        self_dlq
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(self_dlq.size().await.unwrap(), 0);
+
+    // Non-FIFO queue rejects group_id / deduplication_id.
+    let mut grouped = Message::new(json!("bad"));
+    grouped.group_id = Some("g1".to_owned());
+    assert_eq!(
+        self_dlq.send(grouped).await,
+        Err(QueueError::UnsupportedOption)
+    );
+
+    // Reset closes existing queues and clears the registry.
+    provider.reset();
+    assert!(provider.list_queues().await.unwrap().is_empty());
+    assert_eq!(
+        self_dlq.send(Message::new(json!("after-reset"))).await,
+        Err(QueueError::Closed)
+    );
+}
+
+#[tokio::test]
+async fn rabbitmq_secrets_queue_arguments_and_lifecycle_shutdown_match_contract() {
+    let definitions = Definitions::default();
+    RabbitMq::register_secrets(&definitions);
+    let url_def = definitions.get("RABBITMQ_URL").unwrap();
+    assert!(url_def.required);
+    assert_eq!(
+        url_def.example.as_deref(),
+        Some("amqp://guest:guest@localhost:5672")
+    );
+    assert_eq!(
+        url_def.default.as_ref().map(SecretValue::expose),
+        Some("amqp://localhost")
+    );
+    assert_eq!(RabbitMq::secret_definitions().len(), 1);
+
+    // Build AMQP queue.declare arguments matching CreateOptions.
+    let dlq = DeadLetterQueue {
+        name: QueueName::new("orders-dlq").unwrap(),
+        max_receive_count: NonZeroU32::new(3).unwrap(),
+    };
+    let args = RabbitMq::queue_arguments(&CreateOptions {
+        message_retention_seconds: Some(60),
+        max_message_size: Some(NonZeroU32::new(65_536).unwrap()),
+        dead_letter_queue: Some(dlq),
+        ..CreateOptions::default()
+    })
+    .unwrap();
+    assert!(args.inner().contains_key("x-message-ttl"));
+    assert!(args.inner().contains_key("x-max-length-bytes"));
+    assert!(args.inner().contains_key("x-dead-letter-exchange"));
+    assert!(args.inner().contains_key("x-dead-letter-routing-key"));
+
+    // AMQP rejects FIFO and visibility_timeout options explicitly.
+    assert_eq!(
+        RabbitMq::queue_arguments(&CreateOptions {
+            fifo: Some(true),
+            ..CreateOptions::default()
+        }),
+        Err(QueueError::UnsupportedOption)
+    );
+    assert_eq!(
+        RabbitMq::queue_arguments(&CreateOptions {
+            visibility_timeout: Some(30),
+            ..CreateOptions::default()
+        }),
+        Err(QueueError::UnsupportedOption)
+    );
+
+    // Lazy provider + lifecycle registration: shutdown hook closes without dialing.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("amqp://{}", listener.local_addr().unwrap());
+    let registry = Registry::default();
+    let provider = Arc::new(
+        RabbitMq::lazy(
+            RabbitMqOptions {
+                url: Some(SecretValue::new(&endpoint)),
+                ..RabbitMqOptions::default()
+            },
+            &registry,
+        )
+        .unwrap(),
+    );
+    let _guards = provider.register_lifecycle(&registry);
+    let lifecycle = Arc::new(Lifecycle::default());
+    LifecycleClient::new(&registry)
+        .set_provider(lifecycle.clone())
+        .unwrap();
+    let shutdown = lifecycle.run_shutdown_hooks(None).await;
+    assert_eq!(shutdown.hooks.len(), 1);
+    assert_eq!(shutdown.hooks[0].name, "queue");
+    assert!(shutdown.hooks[0].ok);
+    assert_eq!(provider.ping().await, Err(QueueError::Closed));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(40), listener.accept())
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn redis_secrets_lazy_close_prefix_and_lifecycle_hooks_match_contract() {
+    let definitions = Definitions::default();
+    RedisQueue::register_secrets(&definitions);
+    let url_def = definitions.get("REDIS_URL").unwrap();
+    assert!(!url_def.required);
+    assert_eq!(url_def.example.as_deref(), Some("redis://localhost:6379"));
+    assert_eq!(
+        url_def.default.as_ref().map(SecretValue::expose),
+        Some("redis://localhost:6379")
+    );
+    assert_eq!(RedisQueue::secret_definitions().len(), 1);
+
+    // Lazy provider uses default prefix and never dials before first use.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("redis://{}", listener.local_addr().unwrap());
+    let registry = Registry::default();
+    let provider = Arc::new(
+        RedisQueue::lazy(
+            RedisQueueOptions {
+                url: Some(SecretValue::new(&endpoint)),
+                ..RedisQueueOptions::default()
+            },
+            &registry,
+        )
+        .unwrap(),
+    );
+    assert_eq!(provider.namespace(), DEFAULT_REDIS_PREFIX);
+    assert!(provider.list_queues().await.unwrap().is_empty());
+
+    // Lifecycle shutdown hook runs cleanly without forcing a connection on an unused lazy provider.
+    let _guards = provider.register_lifecycle(&registry);
+    let lifecycle = Arc::new(Lifecycle::default());
+    LifecycleClient::new(&registry)
+        .set_provider(lifecycle.clone())
+        .unwrap();
+    let shutdown = lifecycle.run_shutdown_hooks(None).await;
+    assert_eq!(shutdown.hooks.len(), 1);
+    assert_eq!(shutdown.hooks[0].name, "queue");
+    assert!(shutdown.hooks[0].ok);
+
+    // Explicit close marks provider closed without touching the network.
+    provider.close().await.unwrap();
+    assert_eq!(provider.list_queues().await, Err(QueueError::Closed));
     assert_eq!(provider.ping().await, Err(QueueError::Closed));
     assert!(
         tokio::time::timeout(Duration::from_millis(40), listener.accept())

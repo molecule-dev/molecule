@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use chrono::TimeDelta;
 use molecule_api::{
     http::HttpError,
+    secrets::{Definition, Definitions},
     wearable::{
         CredentialsStore, DailyActivity, DateRange, HeartRateSummary, SleepSession, SleepStage,
         SleepStageSegment, SleepStageSummary, UserConnection, WearableDate, WearableProvider,
@@ -19,6 +20,40 @@ use crate::{
 
 pub const PROVIDER_NAME: &str = "oura";
 const HYPNOGRAM_SECONDS: i64 = 300;
+
+pub fn secret_definitions() -> Vec<Definition> {
+    let mut id = Definition::required(
+        "OAUTH_OURA_CLIENT_ID",
+        "Oura OAuth client ID — Create an OAuth application in the Oura Cloud developer portal.",
+    );
+    id.help_url = Some("https://cloud.ouraring.com/oauth/applications".to_owned());
+
+    let mut secret = Definition::required(
+        "OAUTH_OURA_CLIENT_SECRET",
+        "Oura client secret — Shown when creating the OAuth application in Oura Cloud.",
+    );
+    secret.help_url = Some("https://cloud.ouraring.com/oauth/applications".to_owned());
+
+    vec![id, secret]
+}
+
+pub fn register_secrets(definitions: &Definitions) {
+    definitions.register_many(secret_definitions());
+}
+
+pub fn map_sleep_phase_digit(phase: char) -> SleepStage {
+    match phase {
+        '1' => SleepStage::Deep,
+        '2' => SleepStage::Light,
+        '3' => SleepStage::Rem,
+        '4' => SleepStage::Awake,
+        _ => SleepStage::Unknown,
+    }
+}
+
+pub fn decode_oura_hypnogram(phases: &str, bedtime_start: &str) -> Option<Vec<SleepStageSegment>> {
+    decode_hypnogram(phases, bedtime_start)
+}
 
 pub struct Oura {
     auth: CloudAuth,
@@ -86,12 +121,12 @@ impl WearableProvider for Oura {
         let mut entries: Vec<Activity> = self.daily_data(user_id, "daily_activity", date).await?;
         let entry = entries
             .iter()
-            .position(|entry| entry.day == Some(date))
+            .position(|entry| entry.parsed_day() == Some(date))
             .map(|index| entries.swap_remove(index))
             .or_else(|| entries.into_iter().next())
             .unwrap_or_default();
         Ok(DailyActivity {
-            date: entry.day.unwrap_or(date),
+            date: entry.parsed_day().unwrap_or(date),
             steps: entry.steps.unwrap_or_default(),
             distance_meters: entry.equivalent_walking_distance.unwrap_or_default(),
             calories_out: entry.total_calories.unwrap_or_default(),
@@ -141,7 +176,12 @@ impl WearableProvider for Oura {
             .data
             .unwrap_or_default()
             .into_iter()
-            .filter_map(|sample| sample.bpm.filter(|bpm| *bpm > 0))
+            .filter_map(|sample| {
+                sample
+                    .bpm
+                    .filter(|bpm| bpm.is_finite() && *bpm > 0.0 && *bpm <= f64::from(u32::MAX))
+                    .map(|bpm| bpm.round() as u32)
+            })
             .min();
         Ok(HeartRateSummary {
             date,
@@ -178,7 +218,7 @@ struct Collection<T> {
 
 #[derive(Default, Deserialize)]
 struct Activity {
-    day: Option<WearableDate>,
+    day: Option<String>,
     steps: Option<u64>,
     equivalent_walking_distance: Option<f64>,
     total_calories: Option<f64>,
@@ -187,10 +227,16 @@ struct Activity {
     low_activity_time: Option<f64>,
 }
 
+impl Activity {
+    fn parsed_day(&self) -> Option<WearableDate> {
+        self.day.as_deref().and_then(|value| value.parse().ok())
+    }
+}
+
 #[derive(Deserialize)]
 struct Sleep {
     id: String,
-    day: Option<WearableDate>,
+    day: Option<String>,
     bedtime_start: String,
     bedtime_end: String,
     #[serde(rename = "type")]
@@ -222,7 +268,11 @@ impl Sleep {
             .and_then(|phases| decode_hypnogram(phases, &self.bedtime_start));
         SleepSession {
             id: self.id,
-            date: self.day.unwrap_or(date),
+            date: self
+                .day
+                .as_deref()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(date),
             start: self.bedtime_start,
             end: self.bedtime_end,
             time_in_bed_minutes: minutes(time_in_bed),
@@ -237,7 +287,7 @@ impl Sleep {
 
 #[derive(Deserialize)]
 struct HeartSample {
-    bpm: Option<u32>,
+    bpm: Option<f64>,
 }
 
 fn minutes(seconds: f64) -> f64 {
@@ -246,13 +296,7 @@ fn minutes(seconds: f64) -> f64 {
 
 fn decode_hypnogram(phases: &str, start: &str) -> Option<Vec<SleepStageSegment>> {
     let mut start = parse_instant(start)?;
-    let stages = phases.chars().map(|phase| match phase {
-        '1' => SleepStage::Deep,
-        '2' => SleepStage::Light,
-        '3' => SleepStage::Rem,
-        '4' => SleepStage::Awake,
-        _ => SleepStage::Unknown,
-    });
+    let stages = phases.chars().map(map_sleep_phase_digit);
     let mut stages = stages.peekable();
     let mut segments = Vec::new();
     while let Some(stage) = stages.next() {

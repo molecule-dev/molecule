@@ -25,7 +25,7 @@ use tokio::sync::RwLock;
 use uuid::Uuid;
 
 use crate::{
-    Codec, Error, Format, Options, Resolution, Timeline,
+    Codec, Error, Format, Options, Resolution, Timeline, has_traversal_segment,
     jobs::{
         JobError, JobStore, State as JobState, Status, cancel_render, get_render_status,
         render_video,
@@ -130,16 +130,30 @@ async fn enqueue(
     };
     let options = match body.remove("options") {
         None | Some(Value::Null) => ClientOptions::default(),
-        Some(value @ Value::Object(_)) => match serde_json::from_value::<ClientOptions>(value) {
-            Ok(options) => options,
-            Err(_) => return bad_request("Invalid render options"),
-        },
+        Some(value @ Value::Object(_)) => {
+            match serde_json::from_value::<ClientOptions>(value.clone()) {
+                Ok(options) => options,
+                Err(_) => {
+                    if value
+                        .get("format")
+                        .is_some_and(|v| serde_json::from_value::<Format>(v.clone()).is_err())
+                    {
+                        return bad_request(
+                            "Invalid render options: unsupported format (expected mp4 or webm)",
+                        );
+                    }
+                    if value.get("codec").is_some_and(|v| {
+                        !v.is_null() && serde_json::from_value::<Codec>(v.clone()).is_err()
+                    }) {
+                        return bad_request("Invalid render options: unsupported codec");
+                    }
+                    return bad_request("Invalid render options");
+                }
+            }
+        }
         Some(_) => return bad_request("`options` must be an object"),
     };
-    let output =
-        settings
-            .output_dir
-            .join(format!("{}.{}", Uuid::new_v4(), options.format.as_str()));
+    let output = create_output_path(&settings.output_dir, options.format);
     let Some(output_path) = output.to_str() else {
         return bad_request("Invalid render output directory");
     };
@@ -188,28 +202,59 @@ async fn enqueue(
     }
 }
 
-async fn resolve_media_source(source: &str, root: &Path, label: &str) -> Result<String, String> {
+/// Allocates a unique UUID-named output file inside `output_dir` for `format`.
+pub fn create_output_path(output_dir: &Path, format: Format) -> PathBuf {
+    output_dir.join(format!("{}.{}", Uuid::new_v4(), format.as_str()))
+}
+
+/// Returns `true` if `source` starts with a URL scheme (`[A-Za-z][A-Za-z0-9+.-]*:`).
+pub fn has_url_scheme(source: &str) -> bool {
+    let Some((scheme, _)) = source.split_once(':') else {
+        return false;
+    };
+    let mut bytes = scheme.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    first.is_ascii_alphabetic()
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
+}
+
+/// Confines a clip media source path to an existing regular file inside `root`.
+pub async fn resolve_media_source(
+    source: &str,
+    root: &Path,
+    label: &str,
+) -> Result<String, String> {
     if source.is_empty() {
         return Err(format!("{label} must be a non-empty string"));
     }
-    if source.contains(':') {
+    if has_url_scheme(source) {
         return Err(format!(
             "{label} must be a path inside the media root, not a URL"
         ));
     }
-    if source.split(['/', '\\']).any(|segment| segment == "..") {
+    if has_traversal_segment(source) {
         return Err(format!("{label} must not contain '..' segments"));
     }
-    let candidate = root.join(source);
     let outside = || format!("{label} must resolve to a file inside the media root");
-    if !candidate.starts_with(root) || candidate == root {
-        return Err(outside());
-    }
     let missing = || format!("{label} must be an existing file inside the media root");
-    let input = tokio::fs::canonicalize(candidate)
-        .await
-        .map_err(|_| missing())?;
-    if !input.starts_with(root) || input == root {
+    let canonical_root = tokio::fs::canonicalize(root).await.map_err(|_| outside())?;
+    let candidate = canonical_root.join(source);
+    let input = match tokio::fs::canonicalize(&candidate).await {
+        Ok(path) => path,
+        Err(_) => {
+            let source_path = Path::new(source);
+            if source_path.is_absolute()
+                && !source_path.starts_with(&canonical_root)
+                && !source_path.starts_with(root)
+            {
+                return Err(outside());
+            }
+            return Err(missing());
+        }
+    };
+    if !input.starts_with(&canonical_root) || input == canonical_root {
         return Err(outside());
     }
     if !tokio::fs::metadata(&input)

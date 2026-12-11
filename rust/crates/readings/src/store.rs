@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, Utc};
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
@@ -112,6 +112,9 @@ impl ReadingStore {
         user: Uuid,
         inputs: &[ReadingInput],
     ) -> Result<usize, DatabaseError> {
+        if inputs.is_empty() {
+            return Ok(0);
+        }
         let mut tx = self.database.begin().await?;
         let store = DataStore::in_transaction(tx.as_mut());
         for input in inputs {
@@ -278,6 +281,7 @@ fn row_text(row: &Row, key: &str) -> Result<String, DatabaseError> {
 fn integer(row: &Row, key: &str) -> Result<i64, DatabaseError> {
     match row.get(key) {
         Some(Cell::Integer(value)) => Ok(*value),
+        Some(Cell::Text(value)) => value.parse::<i64>().map_err(|_| error(ErrorKind::Decode)),
         _ => Err(error(ErrorKind::Decode)),
     }
 }
@@ -286,6 +290,7 @@ fn number(row: &Row, key: &str) -> Result<f64, DatabaseError> {
     let value = match row.get(key) {
         Some(Cell::Float(value)) => *value,
         Some(Cell::Integer(value)) => *value as f64,
+        Some(Cell::Text(value)) => value.parse::<f64>().map_err(|_| error(ErrorKind::Decode))?,
         _ => return Err(error(ErrorKind::Decode)),
     };
     if !value.is_finite() {
@@ -296,7 +301,13 @@ fn number(row: &Row, key: &str) -> Result<f64, DatabaseError> {
 
 fn point(row: &Row) -> Result<ReadingPoint, DatabaseError> {
     let recorded = row_text(row, "recorded_at")?;
-    let time = parse_timestamp(&recorded).ok_or_else(|| error(ErrorKind::Decode))?;
+    let time = parse_timestamp(&recorded)
+        .or_else(|| {
+            NaiveDateTime::parse_from_str(&recorded, "%Y-%m-%d %H:%M:%S%.f")
+                .ok()
+                .map(|dt| dt.and_utc())
+        })
+        .ok_or_else(|| error(ErrorKind::Decode))?;
     Ok(ReadingPoint {
         recorded_at: timestamp(time),
         metric: row_text(row, "metric")?,

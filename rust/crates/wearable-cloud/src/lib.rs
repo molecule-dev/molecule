@@ -1,10 +1,10 @@
 //! Fitbit and Oura providers for application-owned OAuth connections.
 
-mod fitbit;
+pub mod fitbit;
 mod oauth;
-mod oura;
+pub mod oura;
 mod time;
 
 pub use fitbit::{Fitbit, VerifierStore};
-pub use oauth::{AuthorizationStart, OAuthConfig};
+pub use oauth::{AuthorizationStart, OAuthConfig, base64_url_encode, sha256_base64_url};
 pub use oura::Oura;

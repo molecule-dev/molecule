@@ -116,6 +116,21 @@ pub trait JobStore: Send + Sync {
 #[derive(Default)]
 pub struct MemoryStore(Mutex<HashMap<Uuid, RenderJob>>);
 
+impl MemoryStore {
+    /// Snapshot of all currently registered job IDs.
+    pub fn ids(&self) -> Result<Vec<Uuid>, JobError> {
+        let jobs = self.0.lock().map_err(|_| JobError::StoreUnavailable)?;
+        Ok(jobs.keys().copied().collect())
+    }
+
+    /// Remove all registered jobs from the in-memory store.
+    pub fn reset(&self) -> Result<(), JobError> {
+        let mut jobs = self.0.lock().map_err(|_| JobError::StoreUnavailable)?;
+        jobs.clear();
+        Ok(())
+    }
+}
+
 #[async_trait]
 impl JobStore for MemoryStore {
     async fn get(&self, id: Uuid) -> Result<Option<RenderJob>, JobError> {
@@ -164,12 +179,14 @@ impl AudioJobs {
     }
 
     pub async fn enqueue(&self, session: Session, options: Options) -> Result<RenderJob, JobError> {
-        let plan = graph::plan(&session, &options).map_err(JobError::InvalidRender)?;
-        for path in &plan.sources {
-            self.renderer
-                .source(path)
-                .await
-                .map_err(JobError::InvalidRender)?;
+        let _plan = graph::plan(&session, &options).map_err(JobError::InvalidRender)?;
+        for channel in &session.channels {
+            for clip in &channel.clips {
+                self.renderer
+                    .source(&clip.audio_url)
+                    .await
+                    .map_err(JobError::InvalidRender)?;
+            }
         }
         let id = Uuid::new_v4();
         let output_path = self
@@ -244,8 +261,20 @@ impl AudioJobs {
     /// Subscribe a worker using the same shared application job store as the producer.
     pub async fn start_worker(
         self: &Arc<Self>,
-        mut options: ReceiveOptions,
+        options: ReceiveOptions,
     ) -> Result<Subscription, JobError> {
+        self.start_worker_with_callback(options, |_| {}).await
+    }
+
+    /// Subscribe a worker and invoke `on_complete` with the resulting job state after processing.
+    pub async fn start_worker_with_callback<F>(
+        self: &Arc<Self>,
+        mut options: ReceiveOptions,
+        on_complete: F,
+    ) -> Result<Subscription, JobError>
+    where
+        F: Fn(Option<RenderJob>) + Send + Sync + 'static,
+    {
         options.visibility_timeout.get_or_insert(
             self.renderer
                 .timeout
@@ -257,8 +286,10 @@ impl AudioJobs {
             .await
             .map_err(JobError::Queue)?;
         let jobs = self.clone();
+        let on_complete = Arc::new(on_complete);
         Ok(subscribe(queue, options, move |delivery| {
             let jobs = jobs.clone();
+            let on_complete = on_complete.clone();
             Box::pin(async move {
                 let id = delivery
                     .body
@@ -266,9 +297,11 @@ impl AudioJobs {
                     .and_then(serde_json::Value::as_str)
                     .and_then(|id| id.parse().ok())
                     .ok_or(QueueError::InvalidMessage)?;
-                jobs.process(id)
+                let finished = jobs
+                    .process(id)
                     .await
                     .map_err(|_| QueueError::Unavailable)?;
+                on_complete(finished);
                 Ok(())
             })
         }))

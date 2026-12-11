@@ -133,6 +133,12 @@ async fn price(
     Json(body): Json<Value>,
 ) -> Json<Value> {
     authorized(&headers);
+    assert_eq!(
+        headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok()),
+        Some("application/vnd.amadeus+json")
+    );
     recorder.pricing.fetch_add(1, Ordering::Relaxed);
     assert_eq!(body["data"]["type"], "flight-offers-pricing");
     let cached = &body["data"]["flightOffers"][0];
@@ -285,5 +291,150 @@ async fn amadeus_flights_preserve_missing_credentials_and_rate_limit_categories(
         unsafe_endpoint,
         Err(TravelError::Upstream(HttpError::InvalidConfiguration))
     ));
+    server.abort();
+}
+
+#[tokio::test]
+async fn amadeus_flights_defaults_http_date_retry_after_and_secret_redaction() {
+    use chrono::{Duration as ChronoDuration, Utc};
+    use molecule_api::secrets::Definitions;
+    use molecule_api_amadeus::{
+        AMADEUS_CLIENT_ID_KEY, AMADEUS_CLIENT_SECRET_KEY, MISSING_CREDENTIALS, RATE_LIMITED,
+        UNKNOWN_OFFER, UPSTREAM_ERROR, register_secrets,
+    };
+
+    let definitions = Definitions::default();
+    register_secrets(&definitions);
+    assert!(definitions.get(AMADEUS_CLIENT_ID_KEY).is_some());
+    assert!(definitions.get(AMADEUS_CLIENT_SECRET_KEY).is_some());
+
+    let app = Router::new()
+        .route(
+            "/v1/security/oauth2/token",
+            post(|Form(values): Form<BTreeMap<String, String>>| async move {
+                match values.get("client_id").map(String::as_str) {
+                    Some("http-date-limit") => {
+                        let future = (Utc::now() + ChronoDuration::seconds(20))
+                            .format("%a, %d %b %Y %H:%M:%S GMT")
+                            .to_string();
+                        (
+                            StatusCode::TOO_MANY_REQUESTS,
+                            [(header::RETRY_AFTER, future)],
+                        )
+                            .into_response()
+                    }
+                    Some("server-fail") => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                    _ => Json(json!({
+                        "access_token": "defaults-token",
+                        "expires_in": 1799,
+                        "token_type": "Bearer"
+                    }))
+                    .into_response(),
+                }
+            }),
+        )
+        .route(
+            "/v2/shopping/flight-offers",
+            get(|Query(query): Query<BTreeMap<String, String>>| async move {
+                assert_eq!(
+                    query.get("travelClass").map(String::as_str),
+                    Some("ECONOMY")
+                );
+                assert_eq!(query.get("adults").map(String::as_str), Some("1"));
+                assert!(!query.contains_key("children"));
+                assert!(!query.contains_key("infants"));
+                assert!(!query.contains_key("returnDate"));
+                assert!(!query.contains_key("max"));
+                Json(json!({
+                    "data": [{
+                        "type": "flight-offer",
+                        "id": "minimal-1",
+                        "itineraries": [{
+                            "duration": "PT+2H",
+                            "segments": [{
+                                "departure": { "iataCode": "SFO", "at": "2027-02-01T08:00:00" },
+                                "arrival": { "iataCode": "LAX", "at": "2027-02-01T09:30:00" },
+                                "carrierCode": "AS",
+                                "number": "550"
+                            }]
+                        }],
+                        "price": { "total": "120.00", "currency": "USD" }
+                    }]
+                }))
+            }),
+        );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let minimal_search = SearchFlights {
+        origin: "SFO".to_owned(),
+        destination: "LAX".to_owned(),
+        departure_date: NaiveDate::from_ymd_opt(2027, 2, 1).unwrap(),
+        return_date: None,
+        adults: None,
+        children: None,
+        infants: None,
+        cabin: None,
+        max_results: None,
+    };
+
+    // Default cabin=ECONOMY, adults=1, null terminal/aircraft, invalid duration ignored -> PT0M.
+    let provider = AmadeusFlights::with_capacity(
+        Arc::new(AmadeusGateway::new(config(base_url.clone(), Some("default-app"))).unwrap()),
+        0,
+    );
+    let offers = provider.search_flights(&minimal_search).await.unwrap();
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].duration, "PT0M");
+    assert_eq!(offers[0].segments[0].aircraft, None);
+    assert_eq!(offers[0].segments[0].departure.terminal, None);
+    // Zero-capacity cache evicts immediately -> UNKNOWN_OFFER.
+    let evicted = provider.price_offer("minimal-1").await.unwrap_err();
+    assert_eq!(evicted.code(), UNKNOWN_OFFER);
+
+    // HTTP-date Retry-After parsing on 429.
+    let date_limited = AmadeusFlights::new(Arc::new(
+        AmadeusGateway::new(config(base_url.clone(), Some("http-date-limit"))).unwrap(),
+    ));
+    let err = date_limited
+        .search_flights(&minimal_search)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), RATE_LIMITED);
+    match err {
+        TravelError::RateLimited {
+            retry_after_seconds: Some(seconds),
+        } => assert!((1..=25).contains(&seconds)),
+        other => panic!("expected HTTP-date rate limit, got {other:?}"),
+    }
+
+    // Upstream 500 error maps to UPSTREAM_ERROR and never leaks credentials.
+    let failing = AmadeusFlights::new(Arc::new(
+        AmadeusGateway::new(AmadeusConfig {
+            base_url: Some(base_url),
+            client_id: Some(SecretValue::new("server-fail")),
+            client_secret: Some(SecretValue::new("very-private-amadeus-secret")),
+            ..AmadeusConfig::default()
+        })
+        .unwrap(),
+    ));
+    let err = failing.search_flights(&minimal_search).await.unwrap_err();
+    assert_eq!(err.code(), UPSTREAM_ERROR);
+    assert_eq!(err, TravelError::Upstream(HttpError::Rejected(500)));
+    assert!(!err.to_string().contains("very-private-amadeus-secret"));
+    assert!(!err.to_string().contains("server-fail"));
+    assert_eq!(TravelError::MissingCredentials.code(), MISSING_CREDENTIALS);
+
+    // Empty base_url falls back to default sandbox host rather than failing URL parse.
+    assert!(
+        AmadeusGateway::new(AmadeusConfig {
+            base_url: Some(String::new()),
+            ..AmadeusConfig::default()
+        })
+        .is_ok()
+    );
+
     server.abort();
 }

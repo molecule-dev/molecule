@@ -18,6 +18,7 @@ use molecule_api_http::{
     Incoming, ServiceClient, accepted, hosted_services::secure_services_endpoint, json, send,
 };
 use serde::{Deserialize, de::DeserializeOwned};
+use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 use url::Url;
 use zeroize::Zeroizing;
@@ -175,7 +176,7 @@ impl CloudAuth {
             access_token: token.access_token,
             refresh_token: token.refresh_token,
             expires_at: expires_at(now, token.expires_in),
-            scopes: token.scope.map(|scope| scope_list(&scope)),
+            scopes: non_empty_scopes(token.scope.as_deref()),
             connected_at: now,
         };
         self.credentials
@@ -270,8 +271,8 @@ impl CloudAuth {
         connection.access_token = token.access_token;
         connection.refresh_token = token.refresh_token;
         connection.expires_at = expires_at(Utc::now().timestamp_millis(), token.expires_in);
-        if let Some(scope) = token.scope {
-            connection.scopes = Some(scope_list(&scope));
+        if let Some(scopes) = non_empty_scopes(token.scope.as_deref()) {
+            connection.scopes = Some(scopes);
         }
         self.credentials
             .write(self.provider_name, &connection)
@@ -343,14 +344,27 @@ fn service(
     ServiceClient::new(endpoint.as_str(), auth, timeout)
 }
 
+pub fn base64_url_encode(bytes: &[u8]) -> String {
+    URL_SAFE_NO_PAD.encode(bytes)
+}
+
+pub fn sha256_base64_url(input: &str) -> String {
+    base64_url_encode(&Sha256::digest(input.as_bytes()))
+}
+
 pub(crate) fn random_base64<const N: usize>() -> Result<String, HttpError> {
     let mut random = [0; N];
     getrandom::fill(&mut random).map_err(|_| HttpError::Unavailable)?;
-    Ok(URL_SAFE_NO_PAD.encode(random))
+    Ok(base64_url_encode(&random))
 }
 
 fn scope_list(scopes: &str) -> Vec<String> {
     scopes.split_ascii_whitespace().map(str::to_owned).collect()
+}
+
+fn non_empty_scopes(scopes: Option<&str>) -> Option<Vec<String>> {
+    let parsed = scope_list(scopes?);
+    (!parsed.is_empty()).then_some(parsed)
 }
 
 fn expires_at(now: i64, seconds: Option<i64>) -> Option<i64> {

@@ -81,6 +81,17 @@ impl Forum {
             .transpose()
     }
 
+    pub async fn increment_view_count(&self, id: Uuid) -> Result<bool, DatabaseError> {
+        let result = self
+            .database
+            .query(
+                "UPDATE forum_threads SET view_count = view_count + 1 WHERE id = $1 RETURNING id",
+                &[Parameter::Uuid(id)],
+            )
+            .await?;
+        Ok(!result.rows.is_empty())
+    }
+
     pub async fn open_thread(&self, id: Uuid) -> Result<Option<ForumThread>, DatabaseError> {
         let result = self
             .database

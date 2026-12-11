@@ -22,10 +22,10 @@ use molecule_api::{
     bond::Registry,
     process_lifecycle::{Check, Hook, LifecycleClient, Unregister},
     queue::{
-        Attribute, Delivery, Disposition, Message, Queue, QueueError, QueueFuture, QueueName,
-        QueueProvider, Receipt, ReceiveOptions,
+        Attribute, CreateOptions, Delivery, Disposition, Message, Queue, QueueError, QueueFuture,
+        QueueName, QueueProvider, Receipt, ReceiveOptions,
     },
-    secrets::SecretValue,
+    secrets::{Definition, Definitions, SecretValue},
 };
 use serde_json::{Number, Value};
 use tokio::time::{Instant, sleep, timeout};
@@ -46,9 +46,61 @@ struct Broker {
     closed: bool,
     connection: Option<Connection>,
     queues: BTreeMap<QueueName, Arc<RabbitQueue>>,
+    assert_arguments: BTreeMap<QueueName, FieldTable>,
 }
 
 impl RabbitMq {
+    /// Return the RabbitMQ secret definitions matching `@molecule/api-queue-rabbitmq`.
+    pub fn secret_definitions() -> Vec<Definition> {
+        let mut definition = Definition::required(
+            "RABBITMQ_URL",
+            "RabbitMQ connection URL — AMQP connection URL of your RabbitMQ instance.",
+        );
+        definition.example = Some("amqp://guest:guest@localhost:5672".into());
+        definition.default = Some(SecretValue::new("amqp://localhost"));
+        vec![definition]
+    }
+
+    /// Register RabbitMQ secret definitions with the runtime secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        for definition in Self::secret_definitions() {
+            definitions.register(definition);
+        }
+    }
+
+    /// Build RabbitMQ `queue.declare` arguments from `CreateOptions`.
+    ///
+    /// Rejects options AMQP cannot enforce (`fifo: Some(true)`, `visibility_timeout: Some(_)`).
+    pub fn queue_arguments(options: &CreateOptions) -> Result<FieldTable, QueueError> {
+        if options.fifo == Some(true) || options.visibility_timeout.is_some() {
+            return Err(QueueError::UnsupportedOption);
+        }
+        let mut arguments = FieldTable::default();
+        if let Some(retention) = options.message_retention_seconds {
+            let ttl_ms = retention
+                .checked_mul(1_000)
+                .ok_or(QueueError::InvalidMessage)?;
+            arguments.insert("x-message-ttl".into(), AMQPValue::LongUInt(ttl_ms));
+        }
+        if let Some(max_bytes) = options.max_message_size {
+            arguments.insert(
+                "x-max-length-bytes".into(),
+                AMQPValue::LongUInt(max_bytes.get()),
+            );
+        }
+        if let Some(dlq) = &options.dead_letter_queue {
+            arguments.insert(
+                "x-dead-letter-exchange".into(),
+                AMQPValue::LongString("".into()),
+            );
+            arguments.insert(
+                "x-dead-letter-routing-key".into(),
+                AMQPValue::LongString(dlq.name.as_str().into()),
+            );
+        }
+        Ok(arguments)
+    }
+
     pub async fn open(url: &str) -> Result<Self, QueueError> {
         let settings = Settings::with_url(SecretValue::new(url), None, Duration::from_secs(8))?;
         let provider = Self::new(settings);
@@ -135,6 +187,11 @@ impl Shared {
         state: &mut Broker,
         name: &QueueName,
     ) -> Result<Channel, QueueError> {
+        let arguments = state
+            .assert_arguments
+            .get(name)
+            .cloned()
+            .unwrap_or_default();
         let channel = self
             .connect(state)
             .await?
@@ -151,7 +208,7 @@ impl Shared {
             .confirm_select(ConfirmSelectOptions::default())
             .await
             .map_err(|_| QueueError::Unavailable)?;
-        declare(&channel, name.as_str(), FieldTable::default()).await?;
+        declare(&channel, name.as_str(), arguments).await?;
         Ok(channel)
     }
 }
@@ -163,11 +220,51 @@ impl QueueProvider for RabbitMq {
             if let Some(queue) = broker.queues.get(&name) {
                 return Ok(queue.clone() as Arc<dyn Queue>);
             }
+            let arguments = broker
+                .assert_arguments
+                .get(&name)
+                .cloned()
+                .unwrap_or_default();
             let channel = self.shared.open_queue(&mut broker, &name).await?;
             let queue = Arc::new(RabbitQueue {
                 name: name.clone(),
                 provider: Arc::downgrade(&self.shared),
                 channel: tokio::sync::Mutex::new(channel),
+                arguments,
+                retired: AtomicBool::new(false),
+                wait_queues: Mutex::default(),
+            });
+            broker.queues.insert(name, queue.clone());
+            Ok(queue as Arc<dyn Queue>)
+        })
+    }
+
+    fn create_queue(
+        &self,
+        name: QueueName,
+        options: CreateOptions,
+    ) -> QueueFuture<'_, Arc<dyn Queue>> {
+        Box::pin(async move {
+            let arguments = Self::queue_arguments(&options)?;
+            let mut broker = self.shared.state.lock().await;
+            if let Some(queue) = broker.queues.get(&name) {
+                return Ok(queue.clone() as Arc<dyn Queue>);
+            }
+            broker
+                .assert_arguments
+                .insert(name.clone(), arguments.clone());
+            let channel = match self.shared.open_queue(&mut broker, &name).await {
+                Ok(channel) => channel,
+                Err(error) => {
+                    broker.assert_arguments.remove(&name);
+                    return Err(error);
+                }
+            };
+            let queue = Arc::new(RabbitQueue {
+                name: name.clone(),
+                provider: Arc::downgrade(&self.shared),
+                channel: tokio::sync::Mutex::new(channel),
+                arguments,
                 retired: AtomicBool::new(false),
                 wait_queues: Mutex::default(),
             });
@@ -212,6 +309,7 @@ impl QueueProvider for RabbitMq {
                     .map_err(|_| QueueError::Unavailable)?;
                 queue.retired.store(true, Ordering::Release);
                 broker.queues.remove(&name);
+                broker.assert_arguments.remove(&name);
                 channel
                     .close(200, "queue removed")
                     .await
@@ -241,6 +339,7 @@ impl QueueProvider for RabbitMq {
             let mut broker = self.shared.state.lock().await;
             broker.closed = true;
             broker.queues.clear();
+            broker.assert_arguments.clear();
             if let Some(connection) = broker.connection.take() {
                 connection
                     .close(200, "provider closed")
@@ -256,6 +355,7 @@ struct RabbitQueue {
     name: QueueName,
     provider: Weak<Shared>,
     channel: tokio::sync::Mutex<Channel>,
+    arguments: FieldTable,
     retired: AtomicBool,
     wait_queues: Mutex<BTreeSet<String>>,
 }
@@ -421,7 +521,23 @@ impl Queue for RabbitQueue {
                     let timestamp = message.properties.timestamp().and_then(|seconds| {
                         SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds))
                     });
-                    let count = if message.redelivered { 2 } else { 1 };
+                    let x_death_count = message
+                        .properties
+                        .headers()
+                        .as_ref()
+                        .and_then(x_death_receive_count);
+                    let count = match x_death_count {
+                        Some(death_count) => {
+                            death_count.max(if message.redelivered { 2 } else { 1 })
+                        }
+                        None => {
+                            if message.redelivered {
+                                2
+                            } else {
+                                1
+                            }
+                        }
+                    };
                     received.push(Delivery::new(
                         data,
                         id,
@@ -451,7 +567,7 @@ impl Queue for RabbitQueue {
             Ok(declare(
                 &self.channel().await?,
                 self.name.as_str(),
-                FieldTable::default(),
+                self.arguments.clone(),
             )
             .await?
             .message_count() as usize)
@@ -542,6 +658,23 @@ fn read_attribute(attribute: &AMQPValue) -> Option<Attribute> {
         AMQPValue::LongInt(value) => Some(Attribute::Number((*value).into())),
         AMQPValue::LongUInt(value) => Some(Attribute::Number((*value).into())),
         AMQPValue::Double(value) => Number::from_f64(*value).map(Attribute::Number),
+        _ => None,
+    }
+}
+
+fn x_death_receive_count(headers: &FieldTable) -> Option<u32> {
+    let AMQPValue::FieldArray(entries) = headers.inner().get("x-death")? else {
+        return None;
+    };
+    let AMQPValue::FieldTable(first) = entries.as_slice().first()? else {
+        return None;
+    };
+    match first.inner().get("count")? {
+        AMQPValue::LongLongInt(count) => u32::try_from(*count).ok(),
+        AMQPValue::LongInt(count) => u32::try_from(*count).ok(),
+        AMQPValue::LongUInt(count) => Some(*count),
+        AMQPValue::ShortInt(count) => u32::try_from(*count).ok(),
+        AMQPValue::ShortUInt(count) => Some(u32::from(*count)),
         _ => None,
     }
 }

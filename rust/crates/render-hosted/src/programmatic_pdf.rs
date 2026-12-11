@@ -23,7 +23,7 @@ const MAX_PAGES: usize = 500;
 
 type Result<T> = std::result::Result<T, ServiceError>;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Font {
     #[default]
     Helvetica,
@@ -31,7 +31,7 @@ pub enum Font {
     Courier,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Config {
     pub font: Font,
     pub font_size: f32,
@@ -83,6 +83,10 @@ impl NativePdf {
         })
     }
 
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
     async fn blocking<R, F>(&self, work: F) -> Result<R>
     where
         R: Send + 'static,
@@ -103,10 +107,17 @@ impl NativePdf {
     }
 }
 
+/// Creates a programmatic PDF provider using the given configuration.
+pub fn create_provider(config: Config) -> Result<NativePdf> {
+    NativePdf::new(config)
+}
+
 #[async_trait]
 impl PdfProvider for NativePdf {
     async fn render_html(&self, html: &str, options: Option<&Options>) -> Result<Vec<u8>> {
-        validate_html(html)?;
+        if html.len() > MAX_HTML_BYTES {
+            return Err(crate::input_too_large());
+        }
         let html = html.to_owned();
         let options = options.cloned().unwrap_or_default();
         let config = self.config.clone();
@@ -120,15 +131,14 @@ impl PdfProvider for NativePdf {
         data: &Map<String, Value>,
         options: Option<&Options>,
     ) -> Result<Vec<u8>> {
-        validate_html(template)?;
+        if template.len() > MAX_HTML_BYTES {
+            return Err(crate::input_too_large());
+        }
         let html = interpolate_html(template, data, &self.config.open, &self.config.close)?;
         self.render_html(&html, options).await
     }
 
     async fn merge(&self, pdfs: &[&[u8]]) -> Result<Vec<u8>> {
-        if pdfs.is_empty() {
-            return Err(crate::invalid_input());
-        }
         if pdfs.len() > 20 || pdfs.iter().map(|pdf| pdf.len()).sum::<usize>() > 24 * 1024 * 1024 {
             return Err(crate::input_too_large());
         }
@@ -202,7 +212,7 @@ fn validate_pdf(pdf: &[u8]) -> Result<()> {
 
 fn load(bytes: &[u8]) -> Result<Document> {
     let doc = Document::load_mem(bytes).map_err(|_| crate::invalid_input())?;
-    if doc.is_encrypted() || doc.get_pages().is_empty() {
+    if doc.is_encrypted() {
         return Err(crate::invalid_input());
     }
     Ok(doc)

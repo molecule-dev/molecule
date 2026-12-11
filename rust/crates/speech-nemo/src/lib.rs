@@ -15,6 +15,7 @@ use molecule_api::{
         TranscriptionStreamEvent, TranscriptionWord, Voice, map_transcription_stream,
     },
     http::HttpError,
+    secrets::{Definition, Definitions},
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, body, json, send};
 use reqwest::multipart::{Form, Part};
@@ -23,11 +24,38 @@ use serde_json::Value;
 use url::Url;
 
 pub use realtime::{RealtimeOptions, TranscriptionEvent, TranscriptionStream};
-pub use wave::{SAMPLE_RATE, target_wave};
+pub use wave::{
+    DecodedWav, Pcm, SAMPLE_RATE, decode_wav, encode_wav, is_wav, samples_to_bytes, target_wave,
+    wav_to_target_pcm,
+};
 
 pub const DEFAULT_URL: &str = "http://127.0.0.1:8080";
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(300);
+pub const DEFAULT_FINAL_TIMEOUT: Duration = Duration::from_secs(30);
 pub const MAX_DIARIZATION_SPEAKERS: u32 = 8;
 type Result<T> = std::result::Result<T, HttpError>;
+
+/// Register NeMo-Speech.cpp optional configuration definitions with the application secrets registry.
+pub fn register_secrets(definitions: &Definitions) {
+    definitions.register(Definition {
+        key: "NEMO_SPEECH_URL".to_owned(),
+        description: "NeMo-Speech.cpp server URL — The base URL of your own `nemo-speech serve` instance, without the /v1 path. Defaults to http://127.0.0.1:8080.".to_owned(),
+        required: false,
+        help_url: Some("https://github.com/NVIDIA/NeMo-Speech.cpp".to_owned()),
+        pattern: None,
+        example: Some("http://127.0.0.1:8080".to_owned()),
+        default: None,
+    });
+    definitions.register(Definition {
+        key: "NEMO_SPEECH_API_KEY".to_owned(),
+        description: "NeMo-Speech.cpp API key — Only if the server was started with --api-key; sent as a Bearer token. Leave unset for a server without auth.".to_owned(),
+        required: false,
+        help_url: Some("https://github.com/NVIDIA/NeMo-Speech.cpp".to_owned()),
+        pattern: None,
+        example: Some("my-server-key".to_owned()),
+        default: None,
+    });
+}
 
 pub struct Config {
     pub endpoint: String,
@@ -53,9 +81,15 @@ pub struct NemoSpeech {
     websocket: Url,
     authorization: Option<HeaderValue>,
     session_update: Option<Value>,
+    final_timeout: Duration,
 }
 
 impl NemoSpeech {
+    /// Register NeMo-Speech.cpp optional configuration definitions with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        register_secrets(definitions);
+    }
+
     pub fn new(config: Config, key: Option<&str>) -> Result<Self> {
         let endpoint = config.endpoint.trim().trim_end_matches('/');
         let endpoint = endpoint.strip_suffix("/v1").unwrap_or(endpoint);
@@ -95,15 +129,32 @@ impl NemoSpeech {
             authorization,
             default_model: config.default_model,
             session_update: config.session_update,
+            final_timeout: DEFAULT_FINAL_TIMEOUT,
         })
     }
 
+    /// Override how long streaming waits for `session.created` and the final `completed` event.
+    pub fn with_final_timeout(mut self, timeout: Duration) -> Result<Self> {
+        if timeout.is_zero() {
+            return Err(HttpError::InvalidConfiguration);
+        }
+        self.final_timeout = timeout;
+        Ok(self)
+    }
+
     pub fn from_env() -> Result<Self> {
+        let endpoint = std::env::var("NEMO_SPEECH_URL")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| DEFAULT_URL.into());
         let config = Config {
-            endpoint: std::env::var("NEMO_SPEECH_URL").unwrap_or_else(|_| DEFAULT_URL.into()),
+            endpoint,
             ..Config::default()
         };
-        Self::new(config, std::env::var("NEMO_SPEECH_API_KEY").ok().as_deref())
+        let key = std::env::var("NEMO_SPEECH_API_KEY")
+            .ok()
+            .filter(|value| !value.is_empty());
+        Self::new(config, key.as_deref())
     }
 
     pub async fn diarize(
@@ -118,8 +169,8 @@ impl NemoSpeech {
             .segments
             .into_iter()
             .map(|span| DiarizationSpan {
-                start: span.start,
-                end: span.end,
+                start: span.start.unwrap_or(0.0),
+                end: span.end.unwrap_or(0.0),
                 speaker: speaker_label(&span.speaker).unwrap_or_else(|| "speaker_unknown".into()),
             })
             .collect::<Vec<_>>();
@@ -161,7 +212,7 @@ impl SpeechProvider for NemoSpeech {
     ) -> Result<CoreTranscriptionStream> {
         let options = RealtimeOptions {
             sample_rate: params.sample_rate_hz().get(),
-            ..RealtimeOptions::default()
+            final_timeout: self.final_timeout,
         };
         let events = tokio::select! {
             biased;
@@ -237,9 +288,9 @@ impl SpeechProvider for NemoSpeech {
         }
         let reply: RawTranscription = json(reply).await?;
         let words = reply.words.map(map_words);
-        let segments = words.as_deref().and_then(segments);
+        let segments = words.as_deref().and_then(segments_from_words);
         Ok(Transcription {
-            text: reply.text,
+            text: reply.text.unwrap_or_default(),
             words,
             segments,
             ..Transcription::default()
@@ -250,18 +301,18 @@ impl SpeechProvider for NemoSpeech {
 #[derive(Deserialize)]
 struct RawTranscription {
     #[serde(default)]
-    text: String,
+    text: Option<String>,
     words: Option<Vec<RawWord>>,
 }
 
 #[derive(Deserialize)]
 struct RawWord {
     #[serde(default)]
-    word: String,
+    word: Option<String>,
     #[serde(default)]
-    start: f64,
+    start: Option<f64>,
     #[serde(default)]
-    end: f64,
+    end: Option<f64>,
     #[serde(default)]
     speaker: Value,
 }
@@ -275,9 +326,9 @@ struct RawDiarization {
 #[derive(Deserialize)]
 struct RawSpan {
     #[serde(default)]
-    start: f64,
+    start: Option<f64>,
     #[serde(default)]
-    end: f64,
+    end: Option<f64>,
     #[serde(default)]
     speaker: Value,
 }
@@ -313,18 +364,26 @@ pub fn speaker_label(raw: &Value) -> Option<String> {
         return None;
     }
     let normalized = name.to_ascii_lowercase();
-    let suffix = normalized
-        .strip_prefix("speaker")
-        .map_or(normalized.as_str(), |rest| {
-            rest.trim_start_matches(['_', ' ', '-'])
-        });
-    Some(match suffix.parse::<u64>() {
-        Ok(number) => format!("speaker_{number}"),
-        Err(_) => name.into(),
-    })
+    let suffix = if let Some(rest) = normalized.strip_prefix("speaker") {
+        let mut chars = rest.chars();
+        match chars.next() {
+            Some('_' | '-' | ' ') => chars.as_str(),
+            Some(ch) if ch.is_ascii_whitespace() => chars.as_str(),
+            _ => rest,
+        }
+    } else {
+        normalized.as_str()
+    };
+    if !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit()) {
+        if let Ok(number) = suffix.parse::<u64>() {
+            return Some(format!("speaker_{number}"));
+        }
+    }
+    Some(name.into())
 }
 
-fn segments(words: &[TranscriptionWord]) -> Option<Vec<TranscriptionSegment>> {
+/// Group consecutive same-speaker words into speaker segments.
+pub fn segments_from_words(words: &[TranscriptionWord]) -> Option<Vec<TranscriptionSegment>> {
     if !words.iter().any(|word| word.speaker.is_some()) {
         return None;
     }
@@ -354,9 +413,9 @@ fn map_words(words: Vec<RawWord>) -> Vec<TranscriptionWord> {
     words
         .into_iter()
         .map(|raw| TranscriptionWord {
-            word: raw.word,
-            start: raw.start,
-            end: raw.end,
+            word: raw.word.unwrap_or_default(),
+            start: raw.start.unwrap_or(0.0),
+            end: raw.end.unwrap_or(0.0),
             speaker: speaker_label(&raw.speaker),
         })
         .collect()

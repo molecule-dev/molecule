@@ -22,6 +22,7 @@ use molecule_api::{
         Accelerator, AuthHeaders, Capabilities, DeployOptions, Endpoint, EndpointSpec,
         EndpointStatus, Error, Provider, Scaling, assert_deployable,
     },
+    secrets::{Definition, Definitions},
 };
 use molecule_api_http::Fetch;
 use serde_json::{Value, json};
@@ -32,8 +33,12 @@ use uuid::Uuid;
 pub use engine::split_image;
 
 const NAME: &str = "docker";
-const MANAGED: &str = "molecule-model-hosting";
-const PREFIX: &str = "molecule-model-";
+/// Label value stamped on every managed Docker model-hosting container.
+pub const MANAGED_LABEL: &str = "molecule-model-hosting";
+/// Container name prefix for Docker model-hosting endpoints.
+pub const CONTAINER_PREFIX: &str = "molecule-model-";
+const MANAGED: &str = MANAGED_LABEL;
+const PREFIX: &str = CONTAINER_PREFIX;
 const SCOPE: &str = "molecule.model-hosting.scope";
 const MODEL: &str = "molecule.model-hosting.name";
 const PORT: &str = "molecule.model-hosting.port";
@@ -87,6 +92,35 @@ pub struct Docker {
 }
 
 impl Docker {
+    /// Return the optional Docker model-hosting settings definitions.
+    pub fn secret_definitions() -> Vec<Definition> {
+        vec![
+            Definition {
+                key: "DOCKER_SOCKET".into(),
+                description: "Docker engine socket — Path to the engine socket the model containers run on. Defaults to /var/run/docker.sock.".into(),
+                required: false,
+                help_url: Some("https://docs.docker.com/engine/security/protect-access/".into()),
+                pattern: None,
+                example: Some("/var/run/docker.sock".into()),
+                default: None,
+            },
+            Definition {
+                key: "MODEL_HOST_PUBLIC_HOST".into(),
+                description: "Model host name — The host name endpoint URLs use (the machine running the containers). Defaults to localhost.".into(),
+                required: false,
+                help_url: Some("https://docs.docker.com/engine/network/".into()),
+                pattern: None,
+                example: Some("gpu-box.internal".into()),
+                default: None,
+            },
+        ]
+    }
+
+    /// Register Docker model-hosting settings in a secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register_many(Self::secret_definitions());
+    }
+
     pub fn new(config: Config) -> Result<Self, Error> {
         if !slug(&config.scope)
             || config.health_interval.is_zero()
@@ -222,13 +256,31 @@ impl Docker {
         };
         let accelerator = if let Some(spec) = spec {
             spec.accelerator.clone()
+        } else if let Some(raw) = labels.get(ACCELERATOR) {
+            serde_json::from_str(raw).map_err(|_| Error::InvalidProviderResponse)?
+        } else if found
+            .host_config
+            .as_ref()
+            .and_then(|hc| hc.device_requests.as_ref())
+            .is_some_and(|reqs| !reqs.is_empty())
+        {
+            Accelerator::Gpu {
+                min_vram_gb: NonZeroU16::MIN,
+                model: None,
+            }
         } else {
-            serde_json::from_str(
-                labels
-                    .get(ACCELERATOR)
-                    .ok_or(Error::InvalidProviderResponse)?,
+            Accelerator::Cpu
+        };
+        let error = if status == EndpointStatus::Failed {
+            Some(
+                found
+                    .state
+                    .error
+                    .filter(|msg| !msg.is_empty())
+                    .unwrap_or_else(|| "container did not start".into()),
             )
-            .map_err(|_| Error::InvalidProviderResponse)?
+        } else {
+            None
         };
         Ok(Endpoint {
             id: found.name.trim_start_matches('/').to_owned(),
@@ -243,7 +295,7 @@ impl Docker {
             accelerator,
             scaling: spec.map_or(idle, |spec| spec.scaling),
             created_at: found.created,
-            error: (status == EndpointStatus::Failed).then(|| "container did not start".into()),
+            error,
         })
     }
 
@@ -488,6 +540,11 @@ fn slug(value: &str) -> bool {
         && value
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Build the Docker `POST /containers/create` JSON body for a model endpoint spec.
+pub fn to_create_body(spec: &EndpointSpec, config: &Config) -> Result<Value, Error> {
+    create_body(spec, config)
 }
 
 fn create_body(spec: &EndpointSpec, config: &Config) -> Result<Value, Error> {

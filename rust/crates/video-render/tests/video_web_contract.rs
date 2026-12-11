@@ -15,9 +15,9 @@ use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_queue::Memory;
 use molecule_api_sqlx::{FailureReporter, Sqlite};
 use molecule_api_video_render::{
-    Message,
+    Format, Message,
     jobs::{DEFAULT_QUEUE_NAME, MemoryStore},
-    web::RenderHttp,
+    web::{RenderHttp, create_output_path, has_url_scheme, resolve_media_source},
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -366,4 +366,141 @@ async fn request(
     let status = response.status();
     let body = to_bytes(response.into_body(), 32 * 1024).await.unwrap();
     (status, serde_json::from_slice(&body).unwrap())
+}
+
+#[tokio::test]
+async fn video_http_supports_timeline_key_symlinked_media_root_colon_filenames_and_error_cases() {
+    assert!(has_url_scheme("https://example.com/a.mp4"));
+    assert!(has_url_scheme("file:///etc/passwd"));
+    assert!(!has_url_scheme("clip_12:30.mp4"));
+    assert!(!has_url_scheme("/abs/dir/clip_12:30.mp4"));
+
+    let dir = tempfile::tempdir().unwrap();
+    let real_media = dir.path().join("real-media");
+    let output = dir.path().join("out");
+    std::fs::create_dir(&real_media).unwrap();
+    std::fs::create_dir(&output).unwrap();
+    let colon_clip = real_media.join("clip_12:30.mp4");
+    std::fs::write(&colon_clip, b"video").unwrap();
+
+    let created_out = create_output_path(&output, Format::Webm);
+    assert_eq!(created_out.parent(), Some(output.as_path()));
+    assert_eq!(
+        created_out.extension().and_then(|e| e.to_str()),
+        Some("webm")
+    );
+
+    // Symlinked mediaRoot resolves absolute paths constructed through the symlink cleanly.
+    #[cfg(unix)]
+    {
+        let media_link = dir.path().join("media-link");
+        std::os::unix::fs::symlink(&real_media, &media_link).unwrap();
+        let through_symlink = media_link.join("clip_12:30.mp4");
+        let resolved = resolve_media_source(
+            through_symlink.to_str().unwrap(),
+            &media_link,
+            "clip.source",
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            Path::new(&resolved),
+            std::fs::canonicalize(&colon_clip).unwrap().as_path()
+        );
+    }
+
+    let queue = Arc::new(Memory::default());
+    let jobs = Arc::new(MemoryStore::default());
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let session_key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database, &session_key, AuthConfig::default())
+        .await
+        .unwrap();
+    let http = RenderHttp::new(queue, jobs, &real_media, &output)
+        .await
+        .unwrap()
+        .with_validator(Arc::new(|timeline, _options| {
+            let reject = timeline.duration > 3600.0;
+            Box::pin(async move {
+                if reject {
+                    Err("duration exceeds policy".to_owned())
+                } else {
+                    Ok(())
+                }
+            })
+        }));
+    let app = auth.router().merge(http.router(auth));
+    let token = create_account(&app).await;
+
+    // Missing timeline / non-object options / unsupported format & codec / custom validator errors.
+    let (status, body) = request(&app, "POST", "/render/video", Some(&token), &json!({})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("timeline"));
+
+    let valid_timeline = json!({
+        "duration": 2,
+        "resolution": {"width": 64, "height": 48},
+        "fps": 24,
+        "tracks": [{
+            "id": "v1",
+            "kind": "video",
+            "clips": [{"id": "c1", "source": "clip_12:30.mp4", "start": 0, "duration": 2}]
+        }]
+    });
+    let (status, bad_fmt) = request(
+        &app,
+        "POST",
+        "/render/video",
+        Some(&token),
+        &json!({"timeline": valid_timeline, "options": {"format": "avi"}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(bad_fmt["error"].as_str().unwrap().contains("format"));
+
+    let (status, bad_codec) = request(
+        &app,
+        "POST",
+        "/render/video",
+        Some(&token),
+        &json!({"timeline": valid_timeline, "options": {"codec": "mpeg2"}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(bad_codec["error"].as_str().unwrap().contains("codec"));
+
+    let mut too_long = valid_timeline.clone();
+    too_long["duration"] = json!(7200);
+    let (status, rejected) = request(
+        &app,
+        "POST",
+        "/render/video",
+        Some(&token),
+        &json!({"timeline": too_long}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(rejected["error"], "duration exceeds policy");
+
+    // Enqueue with canonical "timeline" key and colon filename, then verify idempotent DELETE.
+    let (status, job) = request(
+        &app,
+        "POST",
+        "/render/video",
+        Some(&token),
+        &json!({"timeline": valid_timeline, "options": {"format": "webm"}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let path = format!("/render/jobs/{}", job["jobId"].as_str().unwrap());
+    let (s1, c1) = request(&app, "DELETE", &path, Some(&token), &Value::Null).await;
+    let (s2, c2) = request(&app, "DELETE", &path, Some(&token), &Value::Null).await;
+    assert_eq!(s1, StatusCode::OK);
+    assert_eq!(s2, StatusCode::OK);
+    assert_eq!(c1["status"], "cancelled");
+    assert_eq!(c2, c1);
 }

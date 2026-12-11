@@ -7,9 +7,29 @@ const capacity = 1 << 20
 const samplesPerWindow = 16_000 * 30
 const silence = () => {}
 
+async function loadFactory(gluePath) {
+  try {
+    const imported = await import(pathToFileURL(gluePath).href)
+    if (typeof imported?.default === 'function') return imported.default
+  } catch {
+    // Fall back to evaluating classic Emscripten glue (non-ESM `var createNeedle = ...`).
+  }
+  const source = await readFile(gluePath, 'utf8')
+  const stubRequire = () => undefined
+  const evaluate = new Function(
+    'require',
+    '__dirname',
+    '__filename',
+    `${source};return createNeedle`,
+  )
+  const factory = evaluate(stubRequire, '/whistle-shim', '/whistle-shim/needle.js')
+  if (typeof factory !== 'function') throw new Error('Whistle glue did not return createNeedle')
+  return factory
+}
+
 async function loadEngine() {
-  const [{ default: load }, wasmBinary, model] = await Promise.all([
-    import(pathToFileURL(glue).href),
+  const [load, wasmBinary, model] = await Promise.all([
+    loadFactory(glue),
     readFile(wasm),
     readFile(weights),
   ])

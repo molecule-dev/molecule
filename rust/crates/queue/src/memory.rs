@@ -25,12 +25,17 @@ pub struct Memory {
     registry: Weak<Registry>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MemoryOptions {
     pub visibility_timeout: Duration,
     pub max_receive_count: NonZeroU32,
     pub redelivery_delay: Duration,
     pub handler_failure_redelivery_delay: Duration,
+}
+
+/// Alias matching the TypeScript `createProvider` factory convention.
+pub fn create_memory_provider(options: MemoryOptions) -> Memory {
+    Memory::new(options)
 }
 
 impl Default for MemoryOptions {

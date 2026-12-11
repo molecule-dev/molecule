@@ -19,7 +19,7 @@ use molecule_api::payments::{
     PaymentMethod, PaymentNotification, PaymentProvider, SetupIntent, SetupIntentParams,
     VerifiedSubscription,
 };
-use molecule_api::secrets::SecretValue;
+use molecule_api::secrets::{ConfigNotConfigured, Definition, Definitions, SecretValue};
 use molecule_api_http::{Incoming, ServiceClient, accepted, json, send};
 use serde::{Deserialize, Serialize};
 use serde_json::json as value;
@@ -43,7 +43,8 @@ pub use webhook::{
     verify_subscription_webhook, verify_webhook,
 };
 
-const STRIPE_ORIGIN: &str = "https://api.stripe.com";
+/// Default Stripe REST API origin.
+pub const DEFAULT_ORIGIN: &str = "https://api.stripe.com";
 const TIMEOUT: Duration = Duration::from_secs(15);
 type Fields = Vec<(String, String)>;
 type Result<T> = std::result::Result<T, PaymentError>;
@@ -53,6 +54,20 @@ pub struct Stripe {
     client: ServiceClient,
     billing: Option<billing::Config>,
     webhook_secret: Option<SecretValue>,
+    connect_webhook_secret: Option<SecretValue>,
+}
+
+/// Saved card details returned by Stripe, including the owning customer ID when attached.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedCard {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub customer_id: Option<String>,
+    pub brand: String,
+    pub last4: String,
+    pub exp_month: u8,
+    pub exp_year: u16,
 }
 
 /// Fields required for a subscription checkout session.
@@ -85,22 +100,56 @@ pub struct PortalSession {
 }
 
 impl Stripe {
+    /// Register Stripe's required secret definitions with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut api_key = Definition::required(
+            "STRIPE_SECRET_KEY",
+            "Stripe secret key — Stripe Dashboard -> Developers -> API keys; use the sk_test_ key in test mode, sk_live_ in production.",
+        );
+        api_key.help_url = Some("https://dashboard.stripe.com/apikeys".into());
+        api_key.example = Some("sk_test_...".into());
+
+        let mut webhook_secret = Definition::required(
+            "STRIPE_WEBHOOK_SECRET",
+            "Stripe webhook signing secret — Stripe Dashboard -> Developers -> Webhooks -> Add endpoint pointing at {apiUrl}/api/users/payment-notification/stripe, then copy its signing secret.",
+        );
+        webhook_secret.help_url = Some("https://dashboard.stripe.com/webhooks".into());
+        webhook_secret.example = Some("whsec_...".into());
+
+        definitions.register_many([api_key, webhook_secret]);
+    }
+
     /// Configure Stripe with an explicit secret key and its standard API origin.
     pub fn new(key: &str) -> Result<Self> {
-        Self::with_endpoint(key, STRIPE_ORIGIN)
+        Self::with_endpoint(key, DEFAULT_ORIGIN)
     }
 
     /// Read the configured Stripe secret key from the process environment.
+    ///
+    /// Returns `PaymentError::NotConfigured` when `STRIPE_SECRET_KEY` is unset or blank so
+    /// callers can surface an actionable 503 instead of a generic failure.
     pub fn from_env() -> Result<Self> {
-        let key =
-            std::env::var("STRIPE_SECRET_KEY").map_err(|_| HttpError::InvalidConfiguration)?;
-        let provider = Self::new(&key)?;
-        match std::env::var("STRIPE_WEBHOOK_SECRET") {
-            Ok(secret) if !secret.is_empty() => {
-                provider.with_webhook_secret(SecretValue::new(secret))
-            }
-            _ => Ok(provider),
+        let key = std::env::var("STRIPE_SECRET_KEY")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| {
+                PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    "STRIPE_SECRET_KEY",
+                    Some("payments"),
+                ))
+            })?;
+        let mut provider = Self::new(&key)?;
+        if let Ok(secret) = std::env::var("STRIPE_WEBHOOK_SECRET")
+            && !secret.trim().is_empty()
+        {
+            provider = provider.with_webhook_secret(SecretValue::new(secret))?;
         }
+        if let Ok(secret) = std::env::var("STRIPE_CONNECT_WEBHOOK_SECRET")
+            && !secret.trim().is_empty()
+        {
+            provider = provider.with_connect_webhook_secret(SecretValue::new(secret))?;
+        }
+        Ok(provider)
     }
 
     /// Override the service origin, with HTTP accepted only on loopback for tests.
@@ -124,6 +173,7 @@ impl Stripe {
             )?,
             billing: None,
             webhook_secret: None,
+            connect_webhook_secret: None,
         })
     }
 
@@ -134,6 +184,72 @@ impl Stripe {
         }
         self.webhook_secret = Some(secret);
         Ok(self)
+    }
+
+    /// Configure a separate Stripe Connect webhook signing secret (preferred by
+    /// [`Self::process_connect_webhook`] over the standard webhook secret).
+    pub fn with_connect_webhook_secret(mut self, secret: SecretValue) -> Result<Self> {
+        if secret.expose().trim().is_empty() {
+            return Err(HttpError::InvalidConfiguration.into());
+        }
+        self.connect_webhook_secret = Some(secret);
+        Ok(self)
+    }
+
+    /// Verify and normalize a Stripe Connect webhook request from HTTP headers and raw bytes.
+    ///
+    /// Prefers the configured Connect webhook secret and falls back to the standard webhook
+    /// secret. Returns `PaymentError::NotConfigured` if neither secret is configured.
+    pub fn process_connect_webhook(
+        &self,
+        headers: &http::HeaderMap,
+        body: &[u8],
+    ) -> Result<ConnectWebhookEvent> {
+        let signature = headers
+            .get("stripe-signature")
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| !value.is_empty())
+            .ok_or(PaymentError::InvalidSignature)?;
+        let secret = self
+            .connect_webhook_secret
+            .as_ref()
+            .or(self.webhook_secret.as_ref())
+            .ok_or_else(|| {
+                PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    "STRIPE_WEBHOOK_SECRET",
+                    Some("payment webhook verification"),
+                ))
+            })?;
+        let account = headers
+            .get("stripe-account")
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| !value.is_empty());
+        verify_connect_webhook(
+            secret.expose().as_bytes(),
+            body,
+            signature,
+            account,
+            chrono::Utc::now().timestamp(),
+            Duration::from_secs(300),
+        )
+    }
+
+    /// Retrieve a saved Stripe card payment method, including its attached customer ID when present.
+    pub async fn retrieve_payment_method(&self, id: &str) -> Result<Option<SavedCard>> {
+        validate_id(id, "pm_")?;
+        let result: MethodWire = match self.get(&["v1", "payment_methods", id], &[]).await {
+            Ok(method) => method,
+            Err(PaymentError::Transport(HttpError::Rejected(404))) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        Ok(result.card.map(|card| SavedCard {
+            id: result.id,
+            customer_id: result.customer.map(|customer| customer.as_str().to_owned()),
+            brand: card.brand,
+            last4: card.last4,
+            exp_month: card.exp_month,
+            exp_year: card.exp_year,
+        }))
     }
 
     /// Enable authenticated billing using the application's verified customer records.
@@ -357,10 +473,12 @@ impl PaymentProvider for Stripe {
         headers: &http::HeaderMap,
         body: &[u8],
     ) -> Result<Option<PaymentNotification>> {
-        let secret = self
-            .webhook_secret
-            .as_ref()
-            .ok_or(PaymentError::InvalidSignature)?;
+        let secret = self.webhook_secret.as_ref().ok_or_else(|| {
+            PaymentError::NotConfigured(ConfigNotConfigured::new(
+                "STRIPE_WEBHOOK_SECRET",
+                Some("payment webhook verification"),
+            ))
+        })?;
         let signature = headers
             .get("stripe-signature")
             .and_then(|value| value.to_str().ok())
@@ -449,19 +567,16 @@ impl PaymentProvider for Stripe {
     }
 
     async fn payment_method(&self, id: &str) -> Result<Option<PaymentMethod>> {
-        validate_id(id, "pm_")?;
-        let result: MethodWire = match self.get(&["v1", "payment_methods", id], &[]).await {
-            Ok(method) => method,
-            Err(PaymentError::Transport(HttpError::Rejected(404))) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        Ok(result.card.map(|card| PaymentMethod {
-            id: result.id,
-            brand: card.brand,
-            last4: card.last4,
-            exp_month: card.exp_month,
-            exp_year: card.exp_year,
-        }))
+        Ok(self
+            .retrieve_payment_method(id)
+            .await?
+            .map(|card| PaymentMethod {
+                id: card.id,
+                brand: card.brand,
+                last4: card.last4,
+                exp_month: card.exp_month,
+                exp_year: card.exp_year,
+            }))
     }
 
     async fn detach_payment_method(&self, id: &str) -> Result<bool> {
@@ -583,6 +698,7 @@ struct SetupWire {
 #[derive(Deserialize)]
 struct MethodWire {
     id: String,
+    customer: Option<Id>,
     card: Option<Card>,
 }
 

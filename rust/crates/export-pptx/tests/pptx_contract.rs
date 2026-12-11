@@ -258,3 +258,259 @@ async fn pptx_route_returns_download_headers_and_refuses_unresolved_asset_source
         );
     }
 }
+
+#[tokio::test]
+async fn pptx_image_safety_layout_shape_defaults_and_route_hooks() {
+    use std::sync::{Arc, Mutex};
+
+    use async_trait::async_trait;
+    use axum::{
+        body::{Body, to_bytes},
+        http::{Request, StatusCode},
+    };
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use molecule_api_export_pptx::{
+        BlockedFormat, ImageResolver, ImageSource, PPTX_CONTENT_TYPE, ResolvedImage,
+        assert_safe_image_format, blocked_format_from_label,
+        http::{ExportRoute, Validator},
+        sniff_blocked_format, sniff_image_mime,
+    };
+    use tower::ServiceExt;
+
+    assert_eq!(PPTX_CONTENT_TYPE, CONTENT_TYPE);
+
+    // 1. Magic-number and label sniffing parity with imageSafety.ts.
+    let icns = [0x69, 0x63, 0x6e, 0x73, 0, 0, 0, 16, 0, 0, 0, 0];
+    let jxl_naked = [0xff, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut jxl_box = vec![0, 0, 0, 0x18];
+    jxl_box.extend_from_slice(b"ftypjxl ");
+    let mut heic_box = vec![0, 0, 0, 0x18];
+    heic_box.extend_from_slice(b"ftypheic");
+    let png_bytes = STANDARD
+        .decode(PIXEL.strip_prefix("data:image/png;base64,").unwrap())
+        .unwrap();
+    let svg_bytes = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"></svg>";
+    let gif_bytes = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;";
+
+    assert_eq!(sniff_blocked_format(&icns), Some(BlockedFormat::Icns));
+    assert_eq!(sniff_blocked_format(&jxl_naked), Some(BlockedFormat::Jxl));
+    assert_eq!(sniff_blocked_format(&jxl_box), Some(BlockedFormat::Jxl));
+    assert_eq!(sniff_blocked_format(&heic_box), Some(BlockedFormat::Heif));
+    assert_eq!(sniff_blocked_format(&png_bytes), None);
+    assert_eq!(sniff_blocked_format(&[0x69, 0x63]), None);
+
+    assert_eq!(
+        blocked_format_from_label("image/heic"),
+        Some(BlockedFormat::Heif)
+    );
+    assert_eq!(
+        blocked_format_from_label("https://cdn.example.com/logo.icns"),
+        Some(BlockedFormat::Icns)
+    );
+    assert_eq!(
+        blocked_format_from_label("/assets/photo.HEIC"),
+        Some(BlockedFormat::Heif)
+    );
+    assert_eq!(
+        blocked_format_from_label("https://example.com/heifer-farm.png"),
+        None
+    );
+
+    assert_eq!(
+        assert_safe_image_format(Some(&heic_box), Some("image/png"), None),
+        Err(Error::InvalidImage)
+    );
+    assert_eq!(sniff_image_mime(&png_bytes), Some("image/png"));
+    assert_eq!(sniff_image_mime(svg_bytes), Some("image/svg+xml"));
+    assert_eq!(sniff_image_mime(gif_bytes), Some("image/gif"));
+
+    // 2. Bare `image/png;base64,...` data URI, SVG embedding, layout from second slide,
+    //    shape lineWidth-without-line black fallback, and rectRadius ignored on non-roundedRect.
+    let bare_png = PIXEL.strip_prefix("data:").unwrap();
+    let deck: Deck = serde_json::from_value(json!({
+        "title": "Q1 Café",
+        "slides": [
+            {
+                "elements": [
+                    {"kind": "image", "x": 0, "y": 0, "w": 1, "h": 1, "data": bare_png},
+                    {"kind": "image", "x": 1, "y": 0, "w": 1, "h": 1, "buffer": svg_bytes.to_vec(), "mimeType": "image/svg+xml"},
+                    {"kind": "shape", "x": 2, "y": 0, "w": 2, "h": 1, "shape": "rect", "lineWidth": 3.0, "rectRadius": 0.4}
+                ]
+            },
+            {
+                "layout": "standard",
+                "elements": []
+            }
+        ]
+    }))
+    .unwrap();
+    let exported = export_pptx(&deck, Options::default()).await.unwrap();
+    let mut zip = ZipArchive::new(Cursor::new(exported.buffer)).unwrap();
+    let presentation = read(&mut zip, "ppt/presentation.xml");
+    // Second slide's `standard` layout wins because first slide omitted `layout`.
+    assert!(presentation.contains(r#"cx="9144000" cy="6858000""#));
+    let types = read(&mut zip, "[Content_Types].xml");
+    assert!(types.contains(r#"Extension="svg" ContentType="image/svg+xml""#));
+    let slide1 = read(&mut zip, "ppt/slides/slide1.xml");
+    assert!(slide1.contains(
+        r#"<a:ln w="38100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>"#
+    ));
+    assert!(!slide1.contains(r#"<a:gd name="adj""#));
+
+    // 3. Resolver returning PNG for `.heic` src succeeds; returning GIF overrides `mimeType: "image/png"`;
+    //    returning HEIF bytes or `data:image/heic;base64,...` fails.
+    struct FixedResolver {
+        response: fn(&str) -> ResolvedImage,
+        seen: Arc<Mutex<Vec<String>>>,
+    }
+    #[async_trait]
+    impl ImageResolver for FixedResolver {
+        async fn resolve(
+            &self,
+            source: &str,
+            _image: &ImageSource,
+        ) -> Result<ResolvedImage, Error> {
+            self.seen.lock().unwrap().push(source.to_owned());
+            Ok((self.response)(source))
+        }
+    }
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let png_resolver = FixedResolver {
+        response: |_| {
+            ResolvedImage::Bytes(
+                STANDARD
+                    .decode(PIXEL.strip_prefix("data:image/png;base64,").unwrap())
+                    .unwrap(),
+            )
+        },
+        seen: seen.clone(),
+    };
+    let src_deck: Deck = serde_json::from_value(json!({
+        "slides": [{"elements": [{"kind": "image", "x": 0, "y": 0, "w": 1, "h": 1, "src": "https://cdn.example.com/a.heic"}]}]
+    }))
+    .unwrap();
+    assert!(
+        export_pptx(
+            &src_deck,
+            Options {
+                filename: None,
+                resolver: Some(&png_resolver),
+            }
+        )
+        .await
+        .is_ok()
+    );
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec!["https://cdn.example.com/a.heic"]
+    );
+
+    let gif_resolver = FixedResolver {
+        response: |_| ResolvedImage::Bytes(b"GIF89a\x01\x00\x01\x00\x00\x00\x00;".to_vec()),
+        seen: Arc::new(Mutex::new(Vec::new())),
+    };
+    let mislabelled_src: Deck = serde_json::from_value(json!({
+        "slides": [{"elements": [{"kind": "image", "x": 0, "y": 0, "w": 1, "h": 1, "src": "asset:gif", "mimeType": "image/png"}]}]
+    }))
+    .unwrap();
+    let gif_export = export_pptx(
+        &mislabelled_src,
+        Options {
+            filename: None,
+            resolver: Some(&gif_resolver),
+        },
+    )
+    .await
+    .unwrap();
+    let mut gif_zip = ZipArchive::new(Cursor::new(gif_export.buffer)).unwrap();
+    assert!(gif_zip.by_name("ppt/media/image1.gif").is_ok());
+
+    let heif_uri_resolver = FixedResolver {
+        response: |_| {
+            ResolvedImage::DataUri(format!(
+                "data:image/heic;base64,{}",
+                PIXEL.strip_prefix("data:image/png;base64,").unwrap()
+            ))
+        },
+        seen: Arc::new(Mutex::new(Vec::new())),
+    };
+    assert_eq!(
+        export_pptx(
+            &src_deck,
+            Options {
+                filename: None,
+                resolver: Some(&heif_uri_resolver),
+            }
+        )
+        .await
+        .err(),
+        Some(Error::InvalidImage)
+    );
+
+    // 4. HTTP ExportRoute with custom validator, image resolver, and non-ASCII filename encoding.
+    struct SlideLimitValidator;
+    #[async_trait]
+    impl Validator for SlideLimitValidator {
+        async fn check(&self, deck: &Deck, _filename: Option<&str>) -> Result<(), String> {
+            if deck.slides.len() > 1 {
+                return Err("Too many slides".to_owned());
+            }
+            Ok(())
+        }
+    }
+
+    let router = ExportRoute::default()
+        .with_validator(Arc::new(SlideLimitValidator))
+        .with_image_resolver(Arc::new(FixedResolver {
+            response: |_| {
+                ResolvedImage::Bytes(
+                    STANDARD
+                        .decode(PIXEL.strip_prefix("data:image/png;base64,").unwrap())
+                        .unwrap(),
+                )
+            },
+            seen: Arc::new(Mutex::new(Vec::new())),
+        }))
+        .router();
+
+    let rejected = router
+        .clone()
+        .oneshot(
+            Request::post("/export/pptx")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({"slides": [{"elements": []}, {"elements": []}]}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+    let err_body = to_bytes(rejected.into_body(), 1024).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&err_body).unwrap(),
+        json!({"error": "Too many slides"})
+    );
+
+    let ok = router
+        .oneshot(
+            Request::post("/export/pptx")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "title": "Q1 Café",
+                        "slides": [{"elements": [{"kind": "image", "x": 0, "y": 0, "w": 1, "h": 1, "src": "assets:logo.png"}]}]
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ok.status(), StatusCode::OK);
+    assert_eq!(
+        ok.headers()["content-disposition"],
+        "attachment; filename=\"Q1 Caf%C3%A9.pptx\""
+    );
+}

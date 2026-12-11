@@ -2,6 +2,9 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 use uuid::Uuid;
 
+/// Available roles ordered from least to most privileged, matching `SHARE_ROLES`.
+pub const SHARE_ROLES: [Role; 4] = [Role::Viewer, Role::Commenter, Role::Editor, Role::Owner];
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
@@ -19,6 +22,10 @@ impl Role {
             Self::Editor => "editor",
             Self::Owner => "owner",
         }
+    }
+
+    pub fn compare(self, other: Self) -> std::cmp::Ordering {
+        self.cmp(&other)
     }
 
     pub fn satisfies(self, minimum: Self) -> bool {

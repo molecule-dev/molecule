@@ -13,7 +13,7 @@ use url::Url;
 
 use crate::{BindingResult, D1Binding, Result};
 
-const API_URL: &str = "https://api.cloudflare.com/client/v4";
+pub const DEFAULT_API_URL: &str = "https://api.cloudflare.com/client/v4";
 
 pub struct RestOptions {
     pub base_url: String,
@@ -25,7 +25,7 @@ pub struct RestOptions {
 impl RestOptions {
     pub fn new(account_id: impl Into<String>, database_id: impl Into<String>) -> Self {
         Self {
-            base_url: API_URL.into(),
+            base_url: DEFAULT_API_URL.into(),
             account_id: account_id.into(),
             database_id: database_id.into(),
             timeout: Duration::from_secs(30),
@@ -159,6 +159,7 @@ fn from_http(error: HttpError) -> DatabaseError {
     let kind = match error {
         HttpError::InvalidRequest => ErrorKind::InvalidParameters,
         HttpError::InvalidResponse => ErrorKind::Decode,
+        HttpError::Rejected(401 | 403) => ErrorKind::Connection,
         HttpError::Rejected(400..=499) => ErrorKind::Query,
         _ => ErrorKind::Connection,
     };

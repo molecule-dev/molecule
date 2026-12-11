@@ -21,7 +21,14 @@ impl Status {
     }
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+pub const THREAD_STATUSES: &[Status] = &[
+    Status::Open,
+    Status::Closed,
+    Status::Locked,
+    Status::Archived,
+];
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Sort {
     #[default]
@@ -30,7 +37,8 @@ pub enum Sort {
     Pinned,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Target {
     Thread,
     Reply,
@@ -45,7 +53,7 @@ impl Target {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Vote {
     Up,
     Down,
@@ -73,7 +81,7 @@ impl<'de> Deserialize<'de> for Vote {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ForumThread {
     pub id: Uuid,
     pub author_id: Uuid,
@@ -91,7 +99,7 @@ pub struct ForumThread {
     pub updated_at: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ForumReply {
     pub id: Uuid,
     pub thread_id: Uuid,
@@ -104,14 +112,24 @@ pub struct ForumReply {
     pub updated_at: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct ForumVote {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub target_type: Target,
+    pub target_id: Uuid,
+    pub value: i64,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 pub struct CreateThread {
     pub title: String,
     pub body: String,
     pub category_id: Option<Uuid>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
 pub struct UpdateThread {
     #[serde(default, deserialize_with = "present")]
     pub title: Option<String>,
@@ -125,19 +143,19 @@ pub struct UpdateThread {
     pub is_pinned: Option<bool>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 pub struct CreateReply {
     pub body: String,
     pub parent_reply_id: Option<Uuid>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Listing {
     pub data: Vec<ForumThread>,
     pub total: u64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Score {
     pub score: i64,
 }

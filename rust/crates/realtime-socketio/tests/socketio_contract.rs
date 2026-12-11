@@ -239,3 +239,200 @@ async fn event(socket: &mut Client, name: &str) -> Value {
     .await
     .unwrap()
 }
+
+#[tokio::test]
+async fn socketio_guards_presence_idempotence_disconnect_and_app_events_match_contract() {
+    use molecule_api_realtime_socketio::{create_provider, resolve_port};
+
+    assert_eq!(resolve_port(Some(4567)), 4567);
+
+    let (layer, provider) = create_provider(Config {
+        namespace: "/".into(),
+        application_events: vec!["cursor".into()],
+    })
+    .unwrap();
+    let provider = Arc::new(provider);
+    assert!(provider.supports_join_guards());
+
+    let connected = Arc::new(Mutex::new(Vec::<String>::new()));
+    let disconnected = Arc::new(Mutex::new(Vec::<(String, String)>::new()));
+    let messages = Arc::new(Mutex::new(Vec::<(String, String, String, Value)>::new()));
+    {
+        let c = Arc::clone(&connected);
+        provider.on_connection(Arc::new(move |id, _meta| {
+            c.lock().unwrap().push(id.to_owned());
+        }));
+        let d = Arc::clone(&disconnected);
+        provider.on_disconnection(Arc::new(move |id, reason| {
+            d.lock().unwrap().push((id.to_owned(), reason.to_owned()));
+        }));
+        let m = Arc::clone(&messages);
+        provider.on_message(Arc::new(move |room, client, ev, data| {
+            m.lock().unwrap().push((
+                room.to_owned(),
+                client.to_owned(),
+                ev.to_owned(),
+                data.clone(),
+            ));
+        }));
+    }
+
+    // Two guards (AND semantics + erroring guard -> "guard error")
+    provider.on_join_request(Arc::new(|req| {
+        Box::pin(async move {
+            if req.room == "boom" {
+                return Err(RealtimeError::InvalidInput);
+            }
+            Ok(true)
+        })
+    }));
+    provider.on_join_request(Arc::new(|req| {
+        Box::pin(async move {
+            Ok(req.room != "vip" || req.auth.get("membership") == Some(&json!("vip")))
+        })
+    }));
+
+    let app = Router::new()
+        .route("/health", get(|| async { "ok" }))
+        .layer(layer);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+
+    let (mut alice, alice_id) = connect(address, "vip").await;
+    let (mut bob, bob_id) = connect(address, "guest").await;
+
+    // Invalid payload & throwing guard
+    send(&mut alice, "molecule:join", json!({})).await;
+    assert_eq!(
+        event(&mut alice, "molecule:join-denied").await,
+        json!({ "room": "", "reason": "invalid payload" })
+    );
+    send(&mut alice, "molecule:join", json!({ "room": "boom" })).await;
+    assert_eq!(
+        event(&mut alice, "molecule:join-denied").await,
+        json!({ "room": "boom", "reason": "guard error" })
+    );
+    send(&mut bob, "molecule:join", json!({ "room": "vip" })).await;
+    assert_eq!(
+        event(&mut bob, "molecule:join-denied").await,
+        json!({ "room": "vip", "reason": "denied" })
+    );
+
+    // Multi-client join & presence fanout + idempotent re-join
+    send(&mut alice, "molecule:join", json!({ "room": "lobby" })).await;
+    assert_eq!(
+        event(&mut alice, "molecule:joined").await,
+        json!({ "room": "lobby" })
+    );
+    let p1 = event(&mut alice, "molecule:presence").await;
+    assert_eq!(p1["presence"].as_array().unwrap().len(), 1);
+
+    // Re-join acks molecule:joined without duplicating presence
+    send(&mut alice, "molecule:join", json!({ "room": "lobby" })).await;
+    assert_eq!(
+        event(&mut alice, "molecule:joined").await,
+        json!({ "room": "lobby" })
+    );
+
+    send(&mut bob, "molecule:join", json!({ "room": "lobby" })).await;
+    assert_eq!(
+        event(&mut bob, "molecule:joined").await,
+        json!({ "room": "lobby" })
+    );
+    let p2_alice = event(&mut alice, "molecule:presence").await;
+    assert_eq!(p2_alice["presence"].as_array().unwrap().len(), 2);
+    let p2_bob = event(&mut bob, "molecule:presence").await;
+    assert_eq!(p2_bob["presence"].as_array().unwrap().len(), 2);
+
+    // Unjoined room-send ignored; application_event dispatches to joined rooms
+    send(
+        &mut bob,
+        "molecule:room-send",
+        json!({ "room": "unjoined", "event": "chat", "data": 1 }),
+    )
+    .await;
+    send(&mut bob, "cursor", json!({ "x": 42 })).await;
+    timeout(Duration::from_secs(3), async {
+        while messages.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    {
+        let m = messages.lock().unwrap();
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].0, "lobby");
+        assert_eq!(m[0].1, bob_id);
+        assert_eq!(m[0].2, "cursor");
+        assert_eq!(m[0].3, json!({ "x": 42 }));
+    }
+
+    // Persistent managed room survives leave_room; get_rooms returns both managed and protocol rooms
+    let persistent = provider
+        .create_room(
+            "docs".into(),
+            RoomOptions {
+                persistent: true,
+                ..RoomOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    provider.join_room(&persistent.id, &alice_id).await.unwrap();
+    let all_rooms = provider.get_rooms().await.unwrap();
+    assert!(all_rooms.iter().any(|r| r.id == persistent.id));
+    assert!(
+        all_rooms
+            .iter()
+            .any(|r| r.id == "lobby" && r.name == "lobby")
+    );
+    provider
+        .leave_room(&persistent.id, &alice_id)
+        .await
+        .unwrap();
+    assert!(
+        provider
+            .get_presence(&persistent.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    // Broadcast to unknown/empty room is a safe no-op
+    provider
+        .broadcast("nobody-here", "ping", json!({}))
+        .await
+        .unwrap();
+
+    // Idempotent leave of non-joined room still acks
+    send(
+        &mut alice,
+        "molecule:leave",
+        json!({ "room": "never-joined" }),
+    )
+    .await;
+    assert_eq!(
+        event(&mut alice, "molecule:left").await,
+        json!({ "room": "never-joined" })
+    );
+
+    // Disconnect removes bob from lobby and emits updated presence to alice
+    drop(bob);
+    let p3 = event(&mut alice, "molecule:presence").await;
+    assert_eq!(p3["presence"], json!([{ "clientId": alice_id }]));
+    timeout(Duration::from_secs(3), async {
+        while disconnected.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert!(connected.lock().unwrap().len() >= 2);
+    assert_eq!(disconnected.lock().unwrap()[0].0, bob_id);
+
+    provider.close().await;
+}

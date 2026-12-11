@@ -302,6 +302,10 @@ async fn report(
                 "Invalid device token.",
             )
         })?;
+    let body = JsonBody::<Value>::from_request(request, &())
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let report: DeviceReport = parse(body.value).map_err(|issue| app.validation(issue))?;
     if device_id.parse::<Uuid>().ok() != Some(actor.device_id) {
         return Err(app.error(
             StatusCode::FORBIDDEN,
@@ -310,10 +314,6 @@ async fn report(
         ));
     }
     let id = rollout_id.parse().map_err(|_| app.task_missing())?;
-    let body = JsonBody::<Value>::from_request(request, &())
-        .await
-        .map_err(IntoResponse::into_response)?;
-    let report: DeviceReport = parse(body.value).map_err(|issue| app.validation(issue))?;
     let found = app
         .firmware
         .report(actor, id, report)

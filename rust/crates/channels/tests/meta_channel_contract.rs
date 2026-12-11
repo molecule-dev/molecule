@@ -7,8 +7,12 @@ use axum::{
     routing::post,
 };
 use hmac::{Hmac, Mac};
-use molecule_api::channel::{
-    Attachment, AttachmentSource, Button, ChannelError, ChannelProvider, Content, OutboundMessage,
+use molecule_api::{
+    channel::{
+        Attachment, AttachmentSource, Button, ChannelError, ChannelProvider, Content,
+        OutboundMessage,
+    },
+    secrets::Definitions,
 };
 use molecule_api_channels::{GraphOptions, MessagingType, Messenger, Template, WhatsApp};
 use serde_json::{Value, json};
@@ -303,4 +307,325 @@ async fn send_message(
         json!({"message_id":"rust-messenger-message"})
     };
     (StatusCode::OK, Json(response))
+}
+
+#[tokio::test]
+async fn messenger_handles_all_media_types_postbacks_error_envelopes_and_registers_secrets() {
+    let definitions = Definitions::default();
+    Messenger::register_secrets(&definitions);
+    assert!(
+        definitions
+            .get("CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN")
+            .is_some()
+    );
+    assert!(definitions.get("CHANNEL_MESSENGER_APP_SECRET").is_some());
+
+    let (tx, mut rx) = mpsc::channel::<Value>(16);
+    let router = Router::new()
+        .route("/v20.0/me/messages", post(messenger_edge_handler))
+        .with_state(tx);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let options = GraphOptions {
+        endpoint: format!("http://{}", listener.local_addr().unwrap()),
+        version: "v20.0".to_owned(),
+        timeout: Duration::from_secs(5),
+    };
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    // Missing token returns Unavailable without sending.
+    let no_token = Messenger::new(
+        None,
+        Some(SECRET),
+        MessagingType::Response,
+        GraphOptions {
+            endpoint: options.endpoint.clone(),
+            version: options.version.clone(),
+            timeout: options.timeout,
+        },
+    )
+    .unwrap();
+    assert!(matches!(
+        no_token.send("psid-1", &text()).await,
+        Err(ChannelError::Unavailable)
+    ));
+
+    let provider =
+        Messenger::new(Some(TOKEN), Some(SECRET), MessagingType::Update, options).unwrap();
+    assert_eq!(provider.name(), "messenger");
+
+    // Plain text with UPDATE messaging_type and custom apiVersion v20.0.
+    let res = provider.send("psid-1", &text()).await.unwrap();
+    assert_eq!(res.message_id, "mid.ok");
+    let body = rx.recv().await.unwrap();
+    assert_eq!(body["messaging_type"], "UPDATE");
+    assert_eq!(body["message"]["text"], "rust hello");
+
+    // Media type inference: image content-type, video filename, audio filename.
+    for (att, expected_type) in [
+        (
+            Attachment {
+                filename: None,
+                content_type: Some("image/png".to_owned()),
+                source: Some(AttachmentSource::Url {
+                    url: "https://example.test/a.png".to_owned(),
+                }),
+                caption: None,
+            },
+            "image",
+        ),
+        (
+            Attachment {
+                filename: Some("clip.mp4".to_owned()),
+                content_type: None,
+                source: Some(AttachmentSource::Url {
+                    url: "https://example.test/clip.mp4".to_owned(),
+                }),
+                caption: None,
+            },
+            "video",
+        ),
+        (
+            Attachment {
+                filename: Some("clip.mp3".to_owned()),
+                content_type: None,
+                source: Some(AttachmentSource::Url {
+                    url: "https://example.test/clip.mp3".to_owned(),
+                }),
+                caption: None,
+            },
+            "audio",
+        ),
+    ] {
+        let msg = OutboundMessage {
+            content: Content::Media { text: None },
+            attachments: vec![att],
+            thread_id: None,
+        };
+        provider.send("psid-1", &msg).await.unwrap();
+        let body = rx.recv().await.unwrap();
+        assert_eq!(body["message"]["attachment"]["type"], expected_type);
+    }
+
+    // HTTP 200 containing an error envelope is rejected as Unavailable.
+    assert!(matches!(
+        provider.send("psid-error-200", &text()).await,
+        Err(ChannelError::Unavailable)
+    ));
+
+    // Uppercase hex signature and surrounding whitespace accepted; missing secret/prefix rejected.
+    let raw_body = br#"{"object":"page","entry":[]}"#;
+    let mut mac = Hmac::<Sha256>::new_from_slice(SECRET.as_bytes()).unwrap();
+    mac.update(raw_body);
+    let upper = format!(
+        "  sha256={}  ",
+        hex::encode(mac.finalize().into_bytes()).to_ascii_uppercase()
+    );
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "x-hub-signature-256",
+        HeaderValue::from_str(&upper).unwrap(),
+    );
+    assert!(provider.verify_webhook_signature(&headers, raw_body));
+    let no_secret = Messenger::new(
+        Some(TOKEN),
+        None,
+        MessagingType::Response,
+        GraphOptions::default(),
+    )
+    .unwrap();
+    assert!(!no_secret.verify_webhook_signature(&headers, raw_body));
+
+    // Postback payload + title fallback, delivery receipt, unknown variant rejection.
+    let postback = provider
+        .parse_inbound(json!({"entry":[{"messaging":[{
+            "sender":{"id":"psid-1"},"timestamp":1700000000000_i64,
+            "postback":{"title":"Get Started","payload":"GET_STARTED"}
+        }]}]}))
+        .unwrap();
+    assert_eq!(postback.text.as_deref(), Some("GET_STARTED"));
+    let postback_title = provider
+        .parse_inbound(json!({"entry":[{"messaging":[{
+            "sender":{"id":"psid-1"},"timestamp":1700000000000_i64,
+            "postback":{"title":"Hello"}
+        }]}]}))
+        .unwrap();
+    assert_eq!(postback_title.text.as_deref(), Some("Hello"));
+    let delivery = provider
+        .parse_inbound(json!({"entry":[{"messaging":[{
+            "sender":{"id":"psid-1"},"timestamp":1700000000000_i64,
+            "delivery":{"mids":["m1"],"watermark":1700000000000_i64}
+        }]}]}))
+        .unwrap();
+    assert_eq!(delivery.from, "psid-1");
+    assert!(delivery.text.is_none());
+    assert!(matches!(
+        provider.parse_inbound(json!({"entry":[{"messaging":[{"sender":{"id":"a"}}]}]})),
+        Err(ChannelError::InvalidPayload)
+    ));
+    assert!(matches!(
+        provider.parse_inbound(Value::Null),
+        Err(ChannelError::InvalidPayload)
+    ));
+
+    server.abort();
+}
+
+async fn messenger_edge_handler(
+    State(tx): State<mpsc::Sender<Value>>,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    if body["recipient"]["id"] == "psid-error-200" {
+        return Json(
+            json!({"error": {"message": "bad token", "code": 190}, "message_id": "mid.bad"}),
+        );
+    }
+    tx.send(body).await.unwrap();
+    Json(json!({"message_id": "mid.ok"}))
+}
+
+#[tokio::test]
+async fn whatsapp_handles_media_fallback_stickers_locations_list_replies_and_registers_secrets() {
+    let definitions = Definitions::default();
+    WhatsApp::register_secrets(&definitions);
+    for key in [
+        "CHANNEL_WHATSAPP_ACCESS_TOKEN",
+        "CHANNEL_WHATSAPP_PHONE_NUMBER_ID",
+        "CHANNEL_WHATSAPP_APP_SECRET",
+    ] {
+        assert!(definitions.get(key).is_some(), "missing {key}");
+    }
+
+    let (endpoint, mut requests, server) = server().await;
+    let provider =
+        WhatsApp::new(Some(TOKEN), Some(WHATSAPP_SENDER), Some(SECRET), endpoint).unwrap();
+    assert_eq!(provider.name(), "whatsapp");
+
+    // Media attachment with no URL falls back to a text body.
+    let no_url_media = OutboundMessage {
+        content: Content::Media {
+            text: Some("no url fallback".to_owned()),
+        },
+        attachments: vec![Attachment {
+            filename: None,
+            content_type: Some("image/png".to_owned()),
+            source: None,
+            caption: None,
+        }],
+        thread_id: None,
+    };
+    provider.send("15551234567", &no_url_media).await.unwrap();
+    let (_, req) = requests.recv().await.unwrap();
+    assert_eq!(req["type"], "text");
+    assert_eq!(req["text"]["body"], "no url fallback");
+
+    // image/webp maps to sticker without caption; audio omits caption.
+    let sticker = OutboundMessage {
+        content: Content::Media {
+            text: Some("ignored caption".to_owned()),
+        },
+        attachments: vec![Attachment {
+            filename: None,
+            content_type: Some("image/webp".to_owned()),
+            source: Some(AttachmentSource::Url {
+                url: "https://example.test/s.webp".to_owned(),
+            }),
+            caption: Some("ignored".to_owned()),
+        }],
+        thread_id: None,
+    };
+    provider.send("15551234567", &sticker).await.unwrap();
+    let (_, req) = requests.recv().await.unwrap();
+    assert_eq!(req["type"], "sticker");
+    assert_eq!(
+        req["sticker"],
+        json!({"link": "https://example.test/s.webp"})
+    );
+
+    // Empty interactive text omits `body`.
+    let empty_text_buttons = OutboundMessage {
+        content: Content::Rich {
+            text: String::new(),
+            buttons: vec![Button {
+                label: "Go".to_owned(),
+                value: "go".to_owned(),
+            }],
+        },
+        attachments: Vec::new(),
+        thread_id: None,
+    };
+    provider
+        .send("15551234567", &empty_text_buttons)
+        .await
+        .unwrap();
+    let (_, req) = requests.recv().await.unwrap();
+    assert_eq!(req["type"], "interactive");
+    assert!(req["interactive"].get("body").is_none());
+
+    // Template without body_parameters omits components.
+    provider
+        .send_template(
+            "15551234567",
+            Template {
+                name: "hello_world",
+                language: "en_US",
+                body_parameters: &[],
+            },
+        )
+        .await
+        .unwrap();
+    let (_, req) = requests.recv().await.unwrap();
+    assert_eq!(req["type"], "template");
+    assert!(req["template"].get("components").is_none());
+
+    // Missing phone-number id returns Unavailable without sending.
+    let no_sender =
+        WhatsApp::new(Some(TOKEN), None, Some(SECRET), GraphOptions::default()).unwrap();
+    assert!(matches!(
+        no_sender.send("15551234567", &text()).await,
+        Err(ChannelError::Unavailable)
+    ));
+
+    // Inbound variants: location, template button, list_reply, image/document/audio/sticker.
+    let loc = provider
+        .parse_inbound(json!({"entry":[{"changes":[{"value":{"messages":[{
+            "from":"15551234567","timestamp":"1700000000","type":"location",
+            "location":{"latitude":37.7,"longitude":-122.4,"name":"SF","address":"1 Market St"}
+        }]}}]}]}))
+        .unwrap();
+    assert_eq!(loc.text.as_deref(), Some("37.7,-122.4 SF 1 Market St"));
+
+    let btn = provider
+        .parse_inbound(json!({"entry":[{"changes":[{"value":{"messages":[{
+            "from":"15551234567","type":"button","button":{"payload":"YES_PAYLOAD","text":"Yes"}
+        }]}}]}]}))
+        .unwrap();
+    assert_eq!(btn.text.as_deref(), Some("YES_PAYLOAD"));
+
+    let list = provider
+        .parse_inbound(json!({"entry":[{"changes":[{"value":{"messages":[{
+            "from":"15551234567","type":"interactive","interactive":{"list_reply":{"id":"opt-2","title":"Two"}}
+        }]}}]}]}))
+        .unwrap();
+    assert_eq!(list.text.as_deref(), Some("opt-2"));
+
+    let img = provider
+        .parse_inbound(json!({"entry":[{"changes":[{"value":{"messages":[{
+            "from":"15551234567","type":"image","image":{"mime_type":"image/jpeg","caption":"look"}
+        }]}}]}]}))
+        .unwrap();
+    assert_eq!(img.text.as_deref(), Some("look"));
+    assert_eq!(img.attachments.len(), 1);
+    assert_eq!(
+        img.attachments[0].content_type.as_deref(),
+        Some("image/jpeg")
+    );
+
+    let doc = provider
+        .parse_inbound(json!({"entry":[{"changes":[{"value":{"messages":[{
+            "from":"15551234567","type":"document","document":{"filename":"report.pdf","mime_type":"application/pdf"}
+        }]}}]}]}))
+        .unwrap();
+    assert_eq!(doc.attachments[0].filename.as_deref(), Some("report.pdf"));
+
+    server.abort();
 }

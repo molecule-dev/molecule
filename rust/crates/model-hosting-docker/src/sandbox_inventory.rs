@@ -1,10 +1,16 @@
 //! Passive inventory of managed sandbox containers on a local Docker daemon.
 
-use std::{collections::BTreeMap, net::IpAddr, path::PathBuf, time::Duration};
+use std::{
+    collections::BTreeMap, collections::HashSet, net::IpAddr, path::PathBuf, time::Duration,
+};
 
 use async_trait::async_trait;
+use http::Method;
 use molecule_api::{
-    code_sandbox::{Descriptor, Port, Query, SandboxError, SandboxInventory, Status},
+    code_sandbox::{
+        Descriptor, ListVolumesOptions, Port, Query, SandboxError, SandboxInventory,
+        SandboxResourcesPatch, Status, VolumeInfo,
+    },
     http::HttpError,
     model_hosting::Error,
 };
@@ -119,6 +125,127 @@ impl DockerSandboxInventory {
             ports,
         })
     }
+
+    /// Enumerate Docker named volumes with fail-safe attachment checks (if the
+    /// dangling query fails, every volume is reported as attached so nothing is reclaimed).
+    pub async fn list_volumes(
+        &self,
+        options: Option<&ListVolumesOptions>,
+    ) -> Result<Vec<VolumeInfo>, SandboxError> {
+        let listed: VolumeListResponse = self
+            .docker
+            .fetch(&["volumes"], &[])
+            .await
+            .map_err(transport)?
+            .ok_or(SandboxError::Transport(HttpError::InvalidResponse))?;
+
+        let dangling_filter = serde_json::json!({ "dangling": ["true"] }).to_string();
+        let unattached: Option<HashSet<String>> = self
+            .docker
+            .fetch::<VolumeListResponse>(&["volumes"], &[("filters", &dangling_filter)])
+            .await
+            .ok()
+            .flatten()
+            .map(|resp| {
+                resp.volumes
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|volume| volume.name)
+                    .collect()
+            });
+
+        let mut out = Vec::new();
+        for volume in listed.volumes.unwrap_or_default() {
+            if let Some(prefix) = options.and_then(|opts| opts.name_prefix.as_deref())
+                && !volume.name.starts_with(prefix)
+            {
+                continue;
+            }
+            let attached = match &unattached {
+                None => true,
+                Some(unattached_names) => !unattached_names.contains(&volume.name),
+            };
+            if let Some(want_attached) = options.and_then(|opts| opts.attached)
+                && attached != want_attached
+            {
+                continue;
+            }
+            let size_bytes = volume
+                .usage_data
+                .and_then(|usage| usage.size)
+                .filter(|&size| size >= 0)
+                .map(|size| size as u64);
+            out.push(VolumeInfo {
+                name: volume.name,
+                attached,
+                created_at: volume.created_at.and_then(|ts| ts.parse().ok()),
+                size_bytes,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Update live CPU/memory/PIDs ceilings for a container; refuses `disk_mb` as unsupported
+    /// and always pairs `Memory` with `MemorySwap = 2 * Memory`.
+    pub async fn update_resources(
+        &self,
+        container_id: &str,
+        resources: &SandboxResourcesPatch,
+    ) -> Result<(), SandboxError> {
+        validate_container_id(container_id)?;
+        if resources.disk_mb.is_some() {
+            return Err(SandboxError::Unsupported);
+        }
+        let mut update = serde_json::Map::new();
+        if let Some(cpu) = resources.cpu {
+            if !cpu.is_finite() || cpu <= 0.0 {
+                return Err(SandboxError::InvalidConfiguration);
+            }
+            update.insert(
+                "NanoCPUs".to_owned(),
+                serde_json::json!((cpu * 1e9).round() as u64),
+            );
+        }
+        if let Some(memory_mb) = resources.memory_mb {
+            let memory_bytes = memory_mb.saturating_mul(1024 * 1024);
+            update.insert("Memory".to_owned(), serde_json::json!(memory_bytes));
+            update.insert(
+                "MemorySwap".to_owned(),
+                serde_json::json!(memory_bytes.saturating_mul(2)),
+            );
+        }
+        if let Some(pids_limit) = resources.pids_limit {
+            update.insert("PidsLimit".to_owned(), serde_json::json!(pids_limit));
+        }
+        if update.is_empty() {
+            return Ok(());
+        }
+        self.docker
+            .mutate(
+                Method::POST,
+                &["containers", container_id, "update"],
+                &[],
+                Some(&serde_json::Value::Object(update)),
+            )
+            .await
+            .map_err(transport)
+    }
+}
+
+fn validate_container_id(id: &str) -> Result<(), SandboxError> {
+    if id.is_empty()
+        || id.len() > 128
+        || !id
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphanumeric())
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+    {
+        return Err(SandboxError::InvalidConfiguration);
+    }
+    Ok(())
 }
 
 #[async_trait]
@@ -128,18 +255,7 @@ impl SandboxInventory for DockerSandboxInventory {
     }
 
     async fn describe(&self, id: &str) -> Result<Option<Descriptor>, SandboxError> {
-        if id.is_empty()
-            || id.len() > 128
-            || !id
-                .bytes()
-                .next()
-                .is_some_and(|byte| byte.is_ascii_alphanumeric())
-            || !id
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-        {
-            return Err(SandboxError::InvalidConfiguration);
-        }
+        validate_container_id(id)?;
         let record: Option<Inspection> = self
             .docker
             .fetch(&["containers", id, "json"], &[])
@@ -250,6 +366,26 @@ struct Binding {
     host_ip: String,
     #[serde(default)]
     host_port: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct VolumeListResponse {
+    volumes: Option<Vec<DockerVolume>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct DockerVolume {
+    name: String,
+    created_at: Option<String>,
+    usage_data: Option<VolumeUsageData>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct VolumeUsageData {
+    size: Option<i64>,
 }
 
 #[cfg(test)]

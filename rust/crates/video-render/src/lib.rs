@@ -4,11 +4,14 @@ pub mod jobs;
 pub mod web;
 mod worker;
 
-pub use worker::LocalRenderer;
+pub use worker::{
+    DEFAULT_RENDER_TIMEOUT, LocalRenderer, VideoRenderer, parse_ffmpeg_progress_seconds,
+    resolve_ffmpeg_binary,
+};
 
 use std::{collections::BTreeMap, fmt};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -98,8 +101,20 @@ pub struct Effect {
     pub kind: EffectKind,
     pub start: f64,
     pub duration: f64,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_null_default",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
     pub params: BTreeMap<String, f64>,
+}
+
+fn deserialize_null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -181,7 +196,9 @@ impl fmt::Display for Error {
                 formatter.write_str("video path is outside the configured directory")
             }
             Self::OutputExists => formatter.write_str("video destination already exists"),
-            Self::ToolUnavailable => formatter.write_str("FFmpeg executable is unavailable"),
+            Self::ToolUnavailable => formatter.write_str(
+                "FFmpeg executable is unavailable — install ffmpeg or set the FFMPEG_PATH environment variable to its absolute path",
+            ),
             Self::BadOutput => formatter.write_str("FFmpeg did not produce the video"),
             Self::TimedOut => formatter.write_str("video render timed out"),
             Self::Cancelled => formatter.write_str("video render was cancelled"),
@@ -191,11 +208,17 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-fn validate_path(path: &str) -> Result<(), Error> {
+/// Returns `true` if `path` contains a `..` traversal segment using `/` or `\`.
+pub fn has_traversal_segment(path: &str) -> bool {
+    path.split(['/', '\\']).any(|part| part == "..")
+}
+
+/// Validates a path passed directly into FFmpeg argv (no option injection, traversal, or shell chars).
+pub fn validate_path(path: &str) -> Result<(), Error> {
     if path.is_empty()
         || path.len() > 2048
         || path.starts_with('-')
-        || path.split('/').any(|part| part == "..")
+        || has_traversal_segment(path)
         || !path
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || b"_./:-+@%".contains(&byte))
@@ -205,11 +228,16 @@ fn validate_path(path: &str) -> Result<(), Error> {
     Ok(())
 }
 
+fn format_number(value: f64) -> String {
+    let normalized = if value == 0.0 { 0.0 } else { value };
+    normalized.to_string()
+}
+
 fn number(value: f64, max: f64, field: &'static str) -> Result<f64, Error> {
     if !(0.0..=max).contains(&value) {
         return Err(Error::Invalid(field));
     }
-    Ok(value)
+    Ok(if value == 0.0 { 0.0 } else { value })
 }
 
 fn dimension(value: f64) -> Result<u16, Error> {
@@ -233,10 +261,40 @@ fn fps(value: f64) -> Result<f64, Error> {
     Ok(value)
 }
 
+/// Validates a timeline's duration, resolution, fps, tracks, clips, and effects.
+pub fn validate_timeline(timeline: &Timeline) -> Result<(), Error> {
+    number(timeline.duration, 86_400.0, "timeline.duration")?;
+    resolution(timeline.resolution)?;
+    fps(timeline.fps)?;
+    for track in &timeline.tracks {
+        if track.id.is_empty() {
+            return Err(Error::Invalid("track.id"));
+        }
+        for clip in &track.clips {
+            if clip.id.is_empty() {
+                return Err(Error::Invalid("clip.id"));
+            }
+            validate_path(&clip.source)?;
+            number(clip.start, 86_400.0, "clip.start")?;
+            number(clip.duration, 86_400.0, "clip.duration")?;
+            number(clip.volume.unwrap_or(1.0), 8.0, "clip.volume")?;
+            number(
+                clip.source_start.unwrap_or_default(),
+                86_400.0,
+                "clip.sourceStart",
+            )?;
+        }
+        for effect in &track.effects {
+            effect_to_filter(effect)?;
+        }
+    }
+    Ok(())
+}
+
 /// Map a typed effect to the same fixed filter expressions used by the Node worker.
 pub fn effect_to_filter(effect: &Effect) -> Result<String, Error> {
-    let start = number(effect.start, 86_400.0, "effect.start")?;
-    let duration = number(effect.duration, 86_400.0, "effect.duration")?;
+    let start = format_number(number(effect.start, 86_400.0, "effect.start")?);
+    let duration = format_number(number(effect.duration, 86_400.0, "effect.duration")?);
     let parameter = |name: &str| effect.params.get(name).copied().unwrap_or(f64::NAN);
     match effect.kind {
         EffectKind::FadeIn | EffectKind::Crossfade => {
@@ -246,16 +304,16 @@ pub fn effect_to_filter(effect: &Effect) -> Result<String, Error> {
         EffectKind::Crop => {
             let width = dimension(parameter("width"))?;
             let height = dimension(parameter("height"))?;
-            let x = number(
+            let x = format_number(number(
                 *effect.params.get("x").unwrap_or(&0.0),
                 8192.0,
                 "effect.params.x",
-            )?;
-            let y = number(
+            )?);
+            let y = format_number(number(
                 *effect.params.get("y").unwrap_or(&0.0),
                 8192.0,
                 "effect.params.y",
-            )?;
+            )?);
             Ok(format!("crop={width}:{height}:{x}:{y}"))
         }
         EffectKind::Scale => {
@@ -264,7 +322,7 @@ pub fn effect_to_filter(effect: &Effect) -> Result<String, Error> {
             Ok(format!("scale={width}:{height}"))
         }
         EffectKind::Volume => {
-            let level = number(parameter("level"), 8.0, "effect.params.level")?;
+            let level = format_number(number(parameter("level"), 8.0, "effect.params.level")?);
             Ok(format!("volume={level}"))
         }
     }
@@ -275,9 +333,7 @@ pub fn build_ffmpeg_args(message: &Message) -> Result<Vec<String>, Error> {
     let Message {
         timeline, options, ..
     } = message;
-    number(timeline.duration, 86_400.0, "timeline.duration")?;
-    resolution(timeline.resolution)?;
-    fps(timeline.fps)?;
+    validate_timeline(timeline)?;
     validate_path(&options.output_path)?;
     let selected = options.resolution.unwrap_or(timeline.resolution);
     resolution(selected)?;
@@ -293,28 +349,18 @@ pub fn build_ffmpeg_args(message: &Message) -> Result<Vec<String>, Error> {
     let mut args = vec!["-nostdin".into()];
     let mut filters = Vec::new();
     for track in &timeline.tracks {
-        if track.id.is_empty() {
-            return Err(Error::Invalid("track.id"));
-        }
         for clip in &track.clips {
-            if clip.id.is_empty() {
-                return Err(Error::Invalid("clip.id"));
-            }
-            validate_path(&clip.source)?;
-            number(clip.start, 86_400.0, "clip.start")?;
-            number(clip.duration, 86_400.0, "clip.duration")?;
-            number(clip.volume.unwrap_or(1.0), 8.0, "clip.volume")?;
             let trim = number(
                 clip.source_start.unwrap_or_default(),
                 86_400.0,
                 "clip.sourceStart",
             )?;
             if trim > 0.0 {
-                args.extend(["-ss".into(), trim.to_string()]);
+                args.extend(["-ss".into(), format_number(trim)]);
             }
             args.extend([
                 "-t".into(),
-                clip.duration.to_string(),
+                format_number(clip.duration),
                 "-protocol_whitelist".into(),
                 protocols.into(),
                 "-i".into(),
@@ -332,12 +378,12 @@ pub fn build_ffmpeg_args(message: &Message) -> Result<Vec<String>, Error> {
         "-c:v".into(),
         codec.as_str().into(),
         "-r".into(),
-        selected_fps.to_string(),
+        format_number(selected_fps),
         "-s".into(),
         format!("{}x{}", selected.width, selected.height),
     ]);
     if let Some(crf) = options.crf {
-        args.extend(["-crf".into(), number(crf, 63.0, "crf")?.to_string()]);
+        args.extend(["-crf".into(), format_number(number(crf, 63.0, "crf")?)]);
     }
     args.extend([
         "-f".into(),

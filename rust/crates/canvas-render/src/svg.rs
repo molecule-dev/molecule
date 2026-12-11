@@ -136,13 +136,32 @@ fn draw(
             numeric(svg, &[("font-size", font_size.unwrap_or(16.0))])?;
             match font_weight {
                 Some(FontWeight::Named(weight)) => attr(svg, "font-weight", weight),
-                Some(FontWeight::Numeric(weight)) => numeric(svg, &[("font-weight", *weight)])?,
+                Some(FontWeight::Numeric(weight)) => {
+                    if !weight.is_finite() {
+                        return Err(RenderError::Geometry);
+                    }
+                    let formatted = if *weight == 0.0 {
+                        "0".to_owned()
+                    } else {
+                        weight.to_string()
+                    };
+                    attr(svg, "font-weight", &formatted);
+                }
                 None => attr(svg, "font-weight", "normal"),
             }
             if italic.unwrap_or(false) {
                 attr(svg, "font-style", "italic");
             }
-            attr(svg, "fill", style.fill.as_deref().unwrap_or("#000000"));
+            let text_fill = match (
+                nonempty(style.fill.as_deref()),
+                nonempty(style.stroke.as_deref()),
+                raster_opacity.is_some(),
+            ) {
+                (Some(fill), _, _) => fill,
+                (None, Some(_), true) => "none",
+                (None, _, _) => "#000000",
+            };
+            attr(svg, "fill", text_fill);
             stroke(svg, style)?;
             attr(
                 svg,

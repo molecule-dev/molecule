@@ -756,3 +756,157 @@ async fn postgres_readings_interoperate_with_published_service_in_one_schema() {
         .unwrap();
     admin.close().await;
 }
+
+#[tokio::test]
+async fn sqlite_readings_handles_defaults_empty_bulk_legacy_timestamps_and_i18n() {
+    use molecule_api::{
+        bond::Registry,
+        i18n::{I18N, TranslateOptions, Translator, Values},
+    };
+    use molecule_api_readings::{GRANULARITIES, Granularity, ReadingQuery};
+
+    struct TestLocale;
+    impl Translator for TestLocale {
+        fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+            format!("rust-readings-locale {key}")
+        }
+    }
+
+    assert_eq!(
+        GRANULARITIES.map(Granularity::as_str),
+        ["raw", "5min", "hour", "day"]
+    );
+
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let mut key = Vec::new();
+    key.extend_from_slice(Uuid::new_v4().as_bytes());
+    key.extend_from_slice(Uuid::new_v4().as_bytes());
+    let auth = Auth::with_password_provider(
+        database.clone(),
+        &key,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let store = ReadingStore::open(database.clone(), AggregationDialect::Sqlite)
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    registry.bond(I18N, Arc::new(TestLocale));
+    let resource = Readings::with_registry(store.clone(), auth.clone(), registry);
+    let app = auth.router().merge(resource.router());
+
+    // Localized 401 unauthorized response when i18n translator is bonded.
+    assert_eq!(
+        call(&app, "GET", "/readings", None, Value::Null).await,
+        (
+            StatusCode::UNAUTHORIZED,
+            json!({"error": "rust-readings-locale resource.error.unauthorized"})
+        )
+    );
+
+    let (user, token) = register(&app).await;
+
+    // Empty bulk slice succeeds with 0 inserted at the store layer, while HTTP POST /bulk rejects [].
+    assert_eq!(resource.store().ingest_bulk(user, &[]).await.unwrap(), 0);
+    let (st_empty, empty_body) = call(
+        &app,
+        "POST",
+        "/readings/bulk",
+        Some(&token),
+        json!({"readings": []}),
+    )
+    .await;
+    assert_eq!(st_empty, StatusCode::BAD_REQUEST);
+    assert_eq!(empty_body["errors"][0]["field"], "readings");
+    assert_eq!(empty_body["errors"][0]["code"], "too_small");
+
+    // Ingest with omitted recorded_at, unit, and metadata defaults them cleanly.
+    let (st, row) = call(
+        &app,
+        "POST",
+        "/readings",
+        Some(&token),
+        json!({"sensor_id": "s-default", "metric": "temp", "value": 21.25}),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    assert_eq!(row["unit"], Value::Null);
+    assert_eq!(row["metadata"], Value::Null);
+    assert!(row["recorded_at"].as_str().unwrap().ends_with('Z'));
+
+    // Nullable unit is accepted; invalid metadata / invalid recorded_at / oversized unit rejected.
+    let (st_null_unit, row_null_unit) = call(
+        &app,
+        "POST",
+        "/readings",
+        Some(&token),
+        json!({"sensor_id": "s-default", "metric": "temp", "value": 22.0, "unit": null}),
+    )
+    .await;
+    assert_eq!(st_null_unit, StatusCode::CREATED);
+    assert_eq!(row_null_unit["unit"], Value::Null);
+
+    let (st_bad, bad_body) = call(
+        &app,
+        "POST",
+        "/readings",
+        Some(&token),
+        json!({
+            "sensor_id": "s-default",
+            "metric": "temp",
+            "value": "not-a-number",
+            "unit": "u".repeat(41),
+            "recorded_at": "not-a-date",
+            "metadata": []
+        }),
+    )
+    .await;
+    assert_eq!(st_bad, StatusCode::BAD_REQUEST);
+    let fields: Vec<&str> = bad_body["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["field"].as_str().unwrap())
+        .collect();
+    assert_eq!(fields, vec!["value", "unit", "recorded_at", "metadata"]);
+
+    // SQLite space-separated DEFAULT current_timestamp rows decode cleanly into RFC3339 Z strings.
+    let legacy_id = Uuid::new_v4();
+    database
+        .query(
+            "INSERT INTO readings (id, owner_id, sensor_id, metric, value, recorded_at) \
+             VALUES ($1, $2, 's-legacy', 'temp', 19.5, '2026-03-04 05:06:07')",
+            &[Parameter::Uuid(legacy_id), Parameter::Uuid(user)],
+        )
+        .await
+        .unwrap();
+    let legacy = store
+        .list_raw(
+            user,
+            &ReadingQuery {
+                sensor_id: Some("s-legacy".into()),
+                ..ReadingQuery::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(legacy.len(), 1);
+    assert_eq!(legacy[0].recorded_at, "2026-03-04T05:06:07.000Z");
+    assert_eq!(legacy[0].value, 19.5);
+
+    // Calling list_aggregated with Granularity::Raw returns InvalidParameters.
+    assert!(
+        store
+            .list_aggregated(user, Granularity::Raw, &ReadingQuery::default())
+            .await
+            .is_err()
+    );
+
+    database.close().await;
+}

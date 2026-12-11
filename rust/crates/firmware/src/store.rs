@@ -469,7 +469,7 @@ impl Firmware {
                     .unwrap_or(100)
                     .min(100);
                 let status = if done < target {
-                    rollout.status
+                    RolloutStatus::Active
                 } else if failed == 0 {
                     RolloutStatus::Completed
                 } else {

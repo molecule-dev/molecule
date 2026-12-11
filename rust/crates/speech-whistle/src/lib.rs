@@ -4,6 +4,11 @@ mod realtime;
 mod wav;
 
 pub use realtime::{StreamOptions, TranscriptionEvent, TranscriptionStream};
+pub use wav::{
+    DecodedWav, FloatBlockResampler, MAX_SOURCE_SAMPLE_RATE, MIN_SOURCE_SAMPLE_RATE,
+    WHISTLE_SAMPLE_RATE, WhistleWavError, WhistleWavErrorCode, decode_wav_to_mono_16k,
+    resample_linear,
+};
 
 use std::{
     path::{Path, PathBuf},
@@ -21,6 +26,7 @@ use molecule_api::{
         TranscriptionWord, Voice, map_transcription_stream, pcm::SAMPLE_RATE,
     },
     http::HttpError,
+    secrets::{Definition, Definitions},
 };
 use serde::{Deserialize, Serialize};
 use tokio::{
@@ -30,10 +36,26 @@ use tokio::{
     time::timeout,
 };
 
-const WINDOW_SAMPLES: usize = SAMPLE_RATE as usize * 30;
+/// Default URL of the Cactus `needle.js` WASM glue (Hugging Face mirror).
+pub const DEFAULT_WHISTLE_ENGINE_URL: &str =
+    "https://huggingface.co/Cactus-Compute/needle3/resolve/main/wasm/needle.js";
+/// Default URL of the `whistle.cact` weights (16.9 MB, Hugging Face).
+pub const DEFAULT_WHISTLE_WEIGHTS_URL: &str =
+    "https://huggingface.co/Cactus-Compute/whistle/resolve/main/whistle.cact";
+/// Longest clip one `needle_transcribe` pass accepts in seconds.
+pub const WHISTLE_MAX_CLIP_SECONDS: usize = 30;
+/// Whistle's full language list as ISO 639-1 codes.
+pub const WHISTLE_LANGUAGES: [&str; 7] = ["en", "de", "fr", "es", "it", "nl", "pl"];
+
+const WINDOW_SAMPLES: usize = SAMPLE_RATE as usize * WHISTLE_MAX_CLIP_SECONDS;
 const MAX_OUTPUT: u64 = 8 * 1024 * 1024;
 const MAX_KEYWORD_BYTES: usize = 16 * 1024;
-const LANGUAGES: [&str; 7] = ["en", "de", "fr", "es", "it", "nl", "pl"];
+
+/// Normalize keyword biasing list into Whistle's newline-separated string format.
+pub fn normalize_keywords(keywords: &[&str]) -> Option<String> {
+    let joined = keywords.join("\n");
+    (!joined.is_empty()).then_some(joined)
+}
 
 /// Trusted local paths to the runtime, engine glue, and matching model files.
 pub struct Config {
@@ -54,6 +76,62 @@ pub struct Whistle {
 }
 
 impl Whistle {
+    /// Return the 5 optional configuration secret definitions for Whistle.
+    pub fn secret_definitions() -> Vec<Definition> {
+        vec![
+            Definition {
+                key: "WHISTLE_ENGINE_URL".into(),
+                description: "Whistle engine URL — URL of the Cactus needle.js WASM glue; needle.wasm is resolved from the same directory. Defaults to the Hugging Face copy.".into(),
+                required: false,
+                help_url: Some("https://cactuscompute.com/blog/whistle".into()),
+                pattern: None,
+                example: Some(DEFAULT_WHISTLE_ENGINE_URL.into()),
+                default: None,
+            },
+            Definition {
+                key: "WHISTLE_WEIGHTS_URL".into(),
+                description: "Whistle weights URL — URL of the 16.9 MB whistle.cact model file. Defaults to the Hugging Face copy.".into(),
+                required: false,
+                help_url: Some("https://huggingface.co/Cactus-Compute/whistle".into()),
+                pattern: None,
+                example: Some(DEFAULT_WHISTLE_WEIGHTS_URL.into()),
+                default: None,
+            },
+            Definition {
+                key: "NEEDLE_WHISTLE_WEIGHTS".into(),
+                description: "Whistle weights path — local path to whistle.cact (the vendor Python layer uses the same variable). Wins over WHISTLE_WEIGHTS_URL.".into(),
+                required: false,
+                help_url: Some("https://cactuscompute.com/blog/needle-python-docs".into()),
+                pattern: None,
+                example: Some("/opt/models/whistle.cact".into()),
+                default: None,
+            },
+            Definition {
+                key: "NEEDLE_ENGINE_PATH".into(),
+                description: "Whistle engine JS path — local path to needle.js; set together with NEEDLE_WASM_PATH to run fully offline.".into(),
+                required: false,
+                help_url: Some("https://cactuscompute.com/blog/needle-supported-devices".into()),
+                pattern: None,
+                example: Some("/opt/needle/wasm/needle.js".into()),
+                default: None,
+            },
+            Definition {
+                key: "NEEDLE_WASM_PATH".into(),
+                description: "Whistle engine wasm path — local path to needle.wasm; set together with NEEDLE_ENGINE_PATH to run fully offline.".into(),
+                required: false,
+                help_url: Some("https://cactuscompute.com/blog/needle-supported-devices".into()),
+                pattern: None,
+                example: Some("/opt/needle/wasm/needle.wasm".into()),
+                default: None,
+            },
+        ]
+    }
+
+    /// Register Whistle's optional configuration keys in a secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register_many(Self::secret_definitions());
+    }
+
     pub fn new(mut config: Config) -> Result<Self, HttpError> {
         if config.deadline.is_zero()
             || [&config.node, &config.glue, &config.wasm, &config.weights]
@@ -272,7 +350,7 @@ fn language(value: Option<&str>) -> Result<Option<String>, HttpError> {
         .next()
         .unwrap_or_default()
         .to_ascii_lowercase();
-    if !LANGUAGES.contains(&base.as_str()) {
+    if !WHISTLE_LANGUAGES.contains(&base.as_str()) {
         return Err(HttpError::InvalidRequest);
     }
     Ok(Some(base))

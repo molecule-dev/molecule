@@ -16,7 +16,7 @@ use molecule_api::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::AmadeusGateway;
+use crate::{AmadeusGateway, auth::AmadeusErrorItem};
 
 const MAX_CACHE_BYTES: usize = 32 * 1024 * 1024;
 const DEFAULT_CACHE_CAPACITY: usize = 1000;
@@ -72,7 +72,7 @@ impl AmadeusFlights {
             .await
             .map_err(flight_error)?;
         priced
-            .data
+            .into_data()?
             .flight_offers
             .into_iter()
             .next()
@@ -92,9 +92,10 @@ impl FlightsProvider for AmadeusFlights {
             .request(&["v2", "shopping", "flight-offers"], &query, None)
             .await
             .map_err(flight_error)?;
-        let mut normalized = Vec::with_capacity(found.data.len());
-        let mut next = Vec::with_capacity(found.data.len());
-        for raw in found.data {
+        let raw_offers = found.into_data()?;
+        let mut normalized = Vec::with_capacity(raw_offers.len());
+        let mut next = Vec::with_capacity(raw_offers.len());
+        for raw in raw_offers {
             let bytes = serde_json::to_vec(&raw).map_err(|_| HttpError::InvalidResponse)?;
             let offer: Offer =
                 serde_json::from_value(raw).map_err(|_| HttpError::InvalidResponse)?;
@@ -178,7 +179,18 @@ fn search_query(options: &SearchFlights) -> Vec<(&'static str, String)> {
 
 #[derive(Deserialize)]
 struct Envelope<T> {
-    data: T,
+    data: Option<T>,
+    errors: Option<Vec<AmadeusErrorItem>>,
+}
+
+impl<T> Envelope<T> {
+    fn into_data(self) -> Result<T, TravelError> {
+        if let Some(errors) = self.errors.filter(|errors| !errors.is_empty()) {
+            let status = errors[0].status.unwrap_or(502);
+            return Err(HttpError::Rejected(status).into());
+        }
+        self.data.ok_or_else(|| HttpError::InvalidResponse.into())
+    }
 }
 
 #[derive(Deserialize)]
@@ -234,13 +246,20 @@ fn duration_minutes(duration: &str) -> Option<u64> {
     let mut remaining = duration.strip_prefix("PT")?;
     let mut hours = 0u64;
     if let Some((value, tail)) = remaining.split_once('H') {
+        if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
         hours = value.parse().ok()?;
         remaining = tail;
     }
     let minutes = if remaining.is_empty() {
         0
     } else {
-        remaining.strip_suffix('M')?.parse().ok()?
+        let value = remaining.strip_suffix('M')?;
+        if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        value.parse().ok()?
     };
     hours.checked_mul(60)?.checked_add(minutes)
 }

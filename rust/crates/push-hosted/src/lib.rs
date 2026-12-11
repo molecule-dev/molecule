@@ -10,8 +10,10 @@ use molecule_api::{
         BatchEntry, Notification, PushError, PushProvider, SendOptions, SendResult, Subscription,
         VapidConfig, VapidKeys,
     },
+    secrets::Definitions,
 };
-use molecule_api_http::hosted_services::{DEFAULT_SERVICES_URL, GatewayConfig, HostedClient};
+pub use molecule_api_http::hosted_services::DEFAULT_SERVICES_URL;
+use molecule_api_http::hosted_services::{GatewayConfig, HostedClient, project_key_definition};
 use serde::{Deserialize, Serialize};
 use tokio::sync::OnceCell;
 use url::Url;
@@ -65,6 +67,13 @@ impl Error {
     pub fn error_key(&self) -> Option<&str> {
         match self {
             Self::Gateway(error) => error.error_key.as_deref(),
+            Self::Delivery(_) => None,
+        }
+    }
+
+    pub fn retry_after_seconds(&self) -> Option<u64> {
+        match self {
+            Self::Gateway(error) => error.retry_after_seconds,
             Self::Delivery(_) => None,
         }
     }
@@ -125,6 +134,14 @@ impl HostedPush {
             config.services_url = url;
         }
         Self::new(std::env::var("MOLECULE_API_KEY").ok().as_deref(), config)
+    }
+
+    pub const fn name(&self) -> &'static str {
+        "molecule"
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
     }
 
     pub async fn send_hosted(
