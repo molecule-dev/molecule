@@ -75,7 +75,7 @@ impl BookingStore {
             Dialect::Sqlite => include_str!("../schema/sqlite.sql"),
             Dialect::Postgres => include_str!("../schema/postgresql.sql"),
         };
-        let mut tx = database.begin().await?;
+        let mut tx = database.begin_schema("bookings").await?;
         for statement in schema
             .split(';')
             .map(str::trim)

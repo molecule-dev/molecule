@@ -20,6 +20,7 @@ molecule-api-password-bcrypt = { path = "../password-bcrypt", version = "=0.1.0"
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 tokio.workspace = true
 tower.workspace = true
+url.workspace = true
 
 [lints]
 workspace = true

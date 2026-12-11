@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{path::Path, process::Command, sync::Arc};
 
 use axum::{
     Router,
@@ -72,7 +72,7 @@ async fn register(api: &Router) -> (Uuid, String) {
     )
 }
 
-async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
+async fn booking_router(database: Arc<dyn Database>, dialect: Dialect) -> Router {
     let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
     let auth = Auth::with_password_provider(
         database.clone(),
@@ -83,9 +83,12 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     .await
     .unwrap();
     let store = BookingStore::open(database.clone(), dialect).await.unwrap();
-    let api = auth
-        .router()
-        .merge(Bookings::new(store, auth, Arc::new(Registry::default())).router());
+    auth.router()
+        .merge(Bookings::new(store, auth, Arc::new(Registry::default())).router())
+}
+
+async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
+    let api = booking_router(database.clone(), dialect).await;
     let (first_user, first_token) = register(&api).await;
     let (second_user, second_token) = register(&api).await;
     let first_token = Some(first_token.as_str());
@@ -369,8 +372,186 @@ async fn postgres_bookings_atomically_reserve_and_transition() {
             .and_then(|url| url.rsplit('/').next())
             .is_some_and(|database| database.starts_with("rust-"))
     );
-    let database = Postgres::open(&url, FailureReporter::default())
-        .await
-        .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture"));
-    contract(Arc::new(database), Dialect::Postgres).await;
+    let database = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture")),
+    );
+    tokio::try_join!(
+        BookingStore::open(database.clone(), Dialect::Postgres),
+        BookingStore::open(database.clone(), Dialect::Postgres),
+    )
+    .expect("concurrent booking schema setup must succeed");
+    contract(database, Dialect::Postgres).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the published Express booking package and a disposable PostgreSQL database"]
+async fn bookings_share_http_contract_and_database_with_the_published_provider() {
+    let modules = std::env::var_os("MOLECULE_TEST_BOOKING_JS_MODULES").unwrap();
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    let target = url::Url::parse(&address).expect("configure an isolated PostgreSQL test database");
+    assert!(matches!(target.scheme(), "postgres" | "postgresql"));
+    assert!(matches!(
+        target.host_str(),
+        Some("127.0.0.1" | "localhost" | "[::1]")
+    ));
+    assert!(
+        target
+            .path()
+            .strip_prefix("/rust-")
+            .is_some_and(|name| !name.is_empty() && !name.contains('/'))
+    );
+    assert!(!target.query_pairs().any(|(key, _)| matches!(
+        key.to_ascii_lowercase().as_str(),
+        "host" | "hostaddr" | "port" | "database" | "dbname" | "service" | "servicefile"
+    )));
+    let database = Arc::new(
+        Postgres::open(&address, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let api = booking_router(database.clone(), Dialect::Postgres).await;
+    let (owner, owner_token) = register(&api).await;
+    let (stranger, stranger_token) = register(&api).await;
+    let owner_token = Some(owner_token.as_str());
+    let stranger_token = Some(stranger_token.as_str());
+    let resource_id = format!("rust-{}", Uuid::new_v4().simple());
+    let input = |start: &str, duration: i32| {
+        json!({
+            "resourceType":"rust-room", "resourceId":resource_id, "startTime":start,
+            "duration":duration, "notes":"rust booking", "metadata":{"fixture":"rust-native"},
+        })
+    };
+    let root = "/bookings";
+    let (status, seeded) = call(
+        &api,
+        "POST",
+        root,
+        owner_token,
+        input("2026-06-05T10:00:00+02:00", 45),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let seeded_id = seeded["id"].as_str().unwrap().to_owned();
+    let booking = format!("{root}/{seeded_id}");
+    let availability = format!("{root}/availability/rust-room/{resource_id}");
+    let slots = format!("{availability}?date=2026-06-05&duration=30");
+    let (_, slots_before) = call(&api, "GET", &slots, owner_token, Value::Null).await;
+    assert_eq!(slots_before[0]["available"], false);
+    let reference = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/booking-reference.mjs");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("TZ", "Etc/UTC")
+            .env("MOLECULE_TEST_POSTGRESQL_URL", address)
+            .arg(reference)
+            .arg(modules)
+            .arg(owner.to_string())
+            .arg(stranger.to_string())
+            .arg(seeded_id)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    let stage = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "published booking failed at {}",
+        stage
+            .lines()
+            .find(|line| line.starts_with("rust-booking-check-"))
+            .unwrap_or("initialization")
+    );
+    let published: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(published["initial"], json!([200, seeded]));
+    assert_eq!(published["slotsBefore"], json!([200, slots_before]));
+    let cancelled = format!(
+        "{root}/{}",
+        published["cancelled"][1]["id"].as_str().unwrap()
+    );
+    let confirm = format!("{booking}/confirm");
+    let complete = format!("{booking}/complete");
+    let stranger_cancel = format!("{booking}/cancel");
+    let reschedule = format!("{booking}/reschedule");
+    for (field, method, path, actor, body) in [
+        ("unauthorized", "GET", root, None, Value::Null),
+        ("missing", "POST", root, owner_token, json!({})),
+        (
+            "invalidDuration",
+            "POST",
+            root,
+            owner_token,
+            input("2026-06-05T18:00:00Z", 0),
+        ),
+        ("isolated", "GET", &booking, stranger_token, Value::Null),
+        (
+            "strangerCancel",
+            "POST",
+            &stranger_cancel,
+            stranger_token,
+            json!({}),
+        ),
+        (
+            "missingDate",
+            "GET",
+            &availability,
+            owner_token,
+            Value::Null,
+        ),
+        ("completed", "GET", &booking, owner_token, Value::Null),
+        ("cancelled", "GET", &cancelled, owner_token, Value::Null),
+        ("terminalConfirm", "POST", &confirm, owner_token, json!({})),
+        (
+            "terminalComplete",
+            "POST",
+            &complete,
+            owner_token,
+            json!({}),
+        ),
+        (
+            "terminalReschedule",
+            "PUT",
+            &reschedule,
+            owner_token,
+            json!({"startTime":"2026-06-05T18:00:00.000Z"}),
+        ),
+        (
+            "conflict",
+            "POST",
+            root,
+            stranger_token,
+            input("2026-06-05T10:15:00.000Z", 15),
+        ),
+        ("slotsAfter", "GET", &slots, owner_token, Value::Null),
+        (
+            "filteredList",
+            "GET",
+            "/bookings?status=completed&from=2026-06-05&to=2026-06-06&page=1&limit=1",
+            owner_token,
+            Value::Null,
+        ),
+        ("emptyList", "GET", root, stranger_token, Value::Null),
+    ] {
+        let (status, data) = call(&api, method, path, actor, body).await;
+        assert_eq!(
+            json!([status.as_u16(), data]),
+            published[field],
+            "published booking response for {field}"
+        );
+    }
+    for owner in [owner, stranger] {
+        for (table, key) in [("bookings", "\"userId\""), ("users", "id")] {
+            database
+                .query(
+                    &format!("DELETE FROM {table} WHERE {key}=$1"),
+                    &[Parameter::Text(&owner.to_string())],
+                )
+                .await
+                .unwrap();
+        }
+    }
+    database.close().await;
 }

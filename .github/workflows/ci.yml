@@ -1928,6 +1928,7 @@ jobs:
           timeout 30s node crates/booking/tests/booking-availability-reference.mjs \
             "$fixture/node_modules/@molecule/api-resource-booking/dist/index.js" \
             "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          MOLECULE_TEST_BOOKING_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-booking --locked --test booking_contract bookings_share_http_contract_and_database_with_the_published_provider -- --exact --ignored
           timeout 30s node crates/review/tests/review-pagination-reference.mjs \
             "$fixture/node_modules/@molecule/api-resource-review/dist/index.js" \
             "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
