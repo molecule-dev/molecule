@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{path::Path, process::Command, sync::Arc};
 
 use axum::{
     Extension, Router,
@@ -141,6 +141,203 @@ async fn postgres_products_support_catalog_variants_and_atomic_soft_delete() {
         .await
         .unwrap();
     result.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires the published Express product package and a disposable PostgreSQL database"]
+async fn products_share_catalog_and_variants_with_the_published_provider() {
+    let modules = std::env::var_os("MOLECULE_TEST_PRODUCT_JS_MODULES").unwrap();
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    let endpoint =
+        url::Url::parse(&address).expect("configure an isolated PostgreSQL test database");
+    assert!(matches!(endpoint.scheme(), "postgres" | "postgresql"));
+    assert!(matches!(
+        endpoint.host_str(),
+        Some("127.0.0.1" | "localhost" | "[::1]")
+    ));
+    assert!(
+        endpoint
+            .path()
+            .strip_prefix("/rust-")
+            .is_some_and(|name| !name.is_empty() && !name.contains('/'))
+    );
+    assert!(!endpoint.query_pairs().any(|(key, _)| matches!(
+        key.to_ascii_lowercase().as_str(),
+        "host" | "hostaddr" | "port" | "database" | "dbname" | "service" | "servicefile"
+    )));
+    let database: Arc<dyn Database> = Arc::new(
+        Postgres::open(&address, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let store = ProductStore::open(database.clone(), Dialect::Postgres)
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(Products::new(store, auth, Arc::default()).router());
+    let prefix = format!("rust-prod-{}", Uuid::new_v4().simple());
+    let (owner, owner_token) = register(&app, &format!("{prefix}-operator")).await;
+    let (reader, reader_token) = register(&app, &format!("{prefix}-reader")).await;
+    let owner_token = Some(owner_token.as_str());
+    let reader_token = Some(reader_token.as_str());
+    let operator = app.clone().layer(Extension(TrustedProductClaims {
+        user: owner,
+        is_admin: true,
+        ..TrustedProductClaims::default()
+    }));
+    let root = "/products";
+    let payload = json!({"name":format!("{prefix} Product"), "price":1425, "currency":"EUR", "inventory":7, "status":"active"});
+    let (status, seeded) = call(&operator, "POST", root, owner_token, payload.clone()).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let seed_id = seeded["id"].as_str().unwrap().to_owned();
+    let product = format!("{root}/{seed_id}");
+    let variants = format!("{product}/variants");
+    let (status, seeded_variant) = call(
+        &operator,
+        "POST",
+        &variants,
+        owner_token,
+        json!({"name":"Rust native variant", "price":1050, "inventory":3}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/product-reference.mjs");
+    let key = prefix.clone();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("TZ", "Etc/UTC")
+            .env("MOLECULE_TEST_POSTGRESQL_URL", address)
+            .arg(fixture)
+            .arg(modules)
+            .arg(owner.to_string())
+            .arg(reader.to_string())
+            .arg(seed_id)
+            .arg(key)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    let diagnostics = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "published product failed at {}",
+        diagnostics
+            .lines()
+            .find(|line| line.starts_with("rust-product-check-"))
+            .unwrap_or("initialization")
+    );
+    let published: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(published["initial"], json!([200, seeded]));
+    assert_eq!(published["initialVariants"], json!([200, [seeded_variant]]));
+    let created = format!("{root}/{}", published["created"][1]["id"].as_str().unwrap());
+    let removed = format!("{root}/{}", published["removedId"].as_str().unwrap());
+    let removed_variants = format!("{removed}/variants");
+    let list = "/products?status=active&perPage=100";
+    for (field, method, path, actor, body) in [
+        ("unauthorized", "POST", root, None, payload.clone()),
+        ("forbidden", "POST", root, reader_token, payload),
+        (
+            "invalidPrice",
+            "POST",
+            root,
+            owner_token,
+            json!({"name":format!("{prefix} Product"), "price":-1}),
+        ),
+        (
+            "invalidVariant",
+            "POST",
+            &variants,
+            owner_token,
+            json!({"name":""}),
+        ),
+        ("updated", "GET", &product, None, Value::Null),
+        ("variants", "GET", &variants, None, Value::Null),
+        ("created", "GET", &created, None, Value::Null),
+        ("removed", "GET", &removed, None, Value::Null),
+        (
+            "removedVariants",
+            "GET",
+            &removed_variants,
+            None,
+            Value::Null,
+        ),
+        ("repeatDelete", "DELETE", &removed, owner_token, Value::Null),
+    ] {
+        let (status, actual) = call(&operator, method, path, actor, body).await;
+        let expected_status = if field == "created" {
+            200
+        } else {
+            published[field][0].as_u64().unwrap()
+        };
+        assert_eq!(
+            u64::from(status.as_u16()),
+            expected_status,
+            "published product status for {field}"
+        );
+        assert_eq!(
+            actual, published[field][1],
+            "published product response for {field}"
+        );
+    }
+    let (status, invalid_update) = call(
+        &operator,
+        "PATCH",
+        &product,
+        owner_token,
+        json!({"price":-1}),
+    )
+    .await;
+    assert_eq!(
+        json!([status.as_u16(), invalid_update]),
+        published["invalidUpdate"],
+    );
+    assert_eq!(
+        call(&app, "GET", &product, None, Value::Null).await.1["price"],
+        published["updated"][1]["price"],
+    );
+    let (status, actual) = call(&app, "GET", list, None, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    let fixture_records = |list: &Value| -> Vec<Value> {
+        list["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|entry| {
+                entry["slug"]
+                    .as_str()
+                    .is_some_and(|slug| slug.starts_with(&prefix))
+            })
+            .cloned()
+            .collect()
+    };
+    let expected_list = &published["list"][1];
+    assert_eq!(actual["page"], expected_list["page"]);
+    assert_eq!(actual["perPage"], expected_list["perPage"]);
+    assert_eq!(fixture_records(&actual), fixture_records(expected_list));
+    let pattern = format!("{prefix}%");
+    database
+        .query(
+            "DELETE FROM products WHERE slug LIKE $1",
+            &[Parameter::Text(&pattern)],
+        )
+        .await
+        .unwrap();
+    database
+        .query(
+            "DELETE FROM users WHERE username LIKE $1",
+            &[Parameter::Text(&pattern)],
+        )
+        .await
+        .unwrap();
+    database.close().await;
 }
 
 async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {

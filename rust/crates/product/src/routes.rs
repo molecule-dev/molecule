@@ -167,6 +167,10 @@ impl App {
         )
     }
 
+    fn update_failed(&self) -> Error {
+        self.failed("product.error.updateFailed", "Failed to update product")
+    }
+
     fn invalid_name(&self) -> Error {
         self.error(
             StatusCode::BAD_REQUEST,
@@ -202,7 +206,12 @@ impl App {
         Ok(name)
     }
 
-    fn fields<'a>(&self, body: &'a Value, variant: bool) -> Result<Fields<'a>, Error> {
+    fn fields<'a>(
+        &self,
+        body: &'a Value,
+        variant: bool,
+        invalid_price: fn(&Self) -> Error,
+    ) -> Result<Fields<'a>, Error> {
         let mut fields = Vec::new();
         for (name, maximum) in [
             ("sku", 100),
@@ -246,7 +255,7 @@ impl App {
             } else {
                 Some(
                     nonnegative_integer(value, MAX_SAFE_PRICE)
-                        .ok_or_else(|| self.invalid_price())?,
+                        .ok_or_else(|| invalid_price(self))?,
                 )
             };
             fields.push((column("price"), optional_int(price)));
@@ -303,7 +312,7 @@ async fn create(
     if slugify(name, &slug_options()).is_empty() {
         return Err(app.invalid_name());
     }
-    let mut fields = app.fields(&body, false)?;
+    let mut fields = app.fields(&body, false, App::invalid_price)?;
     fields.push((column("name"), Parameter::Text(name)));
     let record = app
         .store
@@ -319,7 +328,8 @@ async fn update(
     JsonBody { value: body, .. }: JsonBody<Value>,
 ) -> Result<Json<Record>, Error> {
     let id = app.id(&id)?;
-    let mut fields = app.fields(&body, false)?;
+    // Preserve the published update error while validating prices before a database write.
+    let mut fields = app.fields(&body, false, App::update_failed)?;
     if let Some(name) = body.get("name") {
         let name = app.bounded_name(name.as_str().ok_or_else(|| app.invalid())?)?;
         fields.push((column("name"), Parameter::Text(name)));
@@ -328,7 +338,7 @@ async fn update(
         .store
         .patch(id, fields)
         .await
-        .map_err(|_| app.failed("product.error.updateFailed", "Failed to update product"))?
+        .map_err(|_| app.update_failed())?
         .ok_or_else(|| app.missing())?;
     Ok(Json(record))
 }
@@ -429,7 +439,7 @@ async fn create_variant(
         return Err(app.missing());
     }
     let name = app.bounded_name(app.name(&body, true)?)?;
-    let mut fields = app.fields(&body, true)?;
+    let mut fields = app.fields(&body, true, App::invalid_price)?;
     fields.push((column("name"), Parameter::Text(name)));
     let variant = app
         .store
