@@ -4375,6 +4375,14 @@
           "runtimeCommit": "026f5eb55b3c95c81e954b93370d0266676db53e",
           "url": "https://github.com/molecule-dev/mlcl/blob/4253f58fd7be10690add06b5ce9f2d1c71b665bf/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-4253-ci-live.json"
+        },
+        {
+          "case": "Hosted Chromium ran injected comment CRUD against Docker Redis through the live SQLite and PostgreSQL scaffolds",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48777848541/job/149958264218",
+          "runtimeCommit": "9a0846679bc4344775b3393a648db272f81528d5",
+          "url": "https://github.com/molecule-dev/mlcl/blob/c8bba87a4fa103c1f593f88810052ea322907b3d/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-c8bb-ci-live.json"
         }
       ],
       "implementation": [
@@ -18911,6 +18919,14 @@
           "runtimeCommit": "026f5eb55b3c95c81e954b93370d0266676db53e",
           "url": "https://github.com/molecule-dev/mlcl/blob/4253f58fd7be10690add06b5ce9f2d1c71b665bf/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-4253-ci-live.json"
+        },
+        {
+          "case": "Hosted Chromium passed signup, hard reload, session renewal, settings, redirects, logout, and accepted and rejected login through the live SQLite and PostgreSQL scaffolds",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48777848541/job/149958264218",
+          "runtimeCommit": "9a0846679bc4344775b3393a648db272f81528d5",
+          "url": "https://github.com/molecule-dev/mlcl/blob/c8bba87a4fa103c1f593f88810052ea322907b3d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-c8bb-ci-live.json"
         }
       ],
       "implementation": [
