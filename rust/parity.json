@@ -4609,8 +4609,20 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "telegram_matches_published_delivery_and_inbound_normalization",
+          "mode": "stub-server",
+          "path": "rust/crates/channels/tests/telegram_contract.rs",
+          "receipt": "rust/evidence/telegram-published-delivery-and-inbound-contract.json"
+        },
+        {
+          "case": "telegram_live_get_me_accepts_configured_bot_credential",
+          "mode": "vendor-live",
+          "path": "rust/crates/channels/tests/telegram_contract.rs",
+          "receipt": "rust/evidence/telegram-live-read-only-identity-recheck.json"
+        },
         {
           "case": "telegram_webhook_secret_and_inbound_updates_are_checked",
           "mode": "contract",

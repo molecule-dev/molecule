@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "89899e3f5aa27e1ab5c7bf26db5aa8ce35331ff8",
+  "sourceTree": "ee79a6fd234f6efd2328b18bae6c2fc1a0418def",
+  "cases": ["telegram_matches_published_delivery_and_inbound_normalization"],
+  "reference": {
+    "package": "@molecule/api-channel-telegram@1.0.5",
+    "fixture": "rust/crates/channels/tests/telegram-reference.mjs"
+  },
+  "scope": "Both providers matched the capability flags, both setup definitions, webhook secret handling, six normalized Telegram update variants, and eight local Bot API requests each. Outbound cases covered rich and plain text, buttons, numeric and literal thread IDs, photos, documents, captions, and redacted refusals. All outbound delivery stayed on loopback. Native tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
