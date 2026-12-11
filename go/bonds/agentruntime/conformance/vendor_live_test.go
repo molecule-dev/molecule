@@ -58,7 +58,7 @@ func TestHostedAgentProducesScopedPatch(t *testing.T) {
 				RepoURL: "https://github.com/octocat/Hello-World.git", BaseBranch: "master",
 				Instructions: "Create exactly one file named go-live-agent-proof.txt. Write the single line go-live-agent-proof followed by a newline. Leave existing files alone. Use only the file tools and do not commit or push.",
 				TimeoutMs:    (6 * time.Minute).Milliseconds(), Model: fixture.model,
-			}, agentrun.Options{Env: map[string]string{fixture.key: secret}})
+			}, agentrun.Options{Env: map[string]string{fixture.credentialEnv: secret}})
 			if artifact.SandboxID != "" {
 				cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 				defer cancel()
