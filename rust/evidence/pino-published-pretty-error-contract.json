@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "87e3e016836d62b18cca94a736720f31fc47a9b6",
+  "sourceTree": "03affb880124d201b62eaec8d40de4153194369b",
+  "reference": {
+    "npm": "@molecule/api-logger-pino@1.0.5",
+    "fixture": "rust/crates/logger-providers/tests/pino-stream-reference.mjs"
+  },
+  "cases": ["pino_matches_published_pretty_error_and_stack_layout"],
+  "scope": "Rust and the published Pino worker rendered the same two named error records, including colors, plain field ordering, the err and error labels, and multiline stack indentation. The native logger tests, all published Pino and Winston checks, and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

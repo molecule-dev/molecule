@@ -11323,6 +11323,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "pino_matches_published_pretty_error_and_stack_layout",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+          "receipt": "rust/evidence/pino-published-pretty-error-contract.json"
+        },
+        {
           "case": "pino_matches_published_file_targets_and_initialized_children",
           "mode": "contract",
           "path": "rust/crates/logger-providers/tests/logger_contract.rs",
