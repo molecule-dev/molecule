@@ -20902,6 +20902,12 @@
         "path": "go/infrastructure/defaulthttp/process_test.go",
         "case": "TestStandardProcessCleansUpFailedStartup",
         "receipt": "go/evidence/local-live-server-startup-cleanup-916eaa2d68.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaulthttp/published_test.go",
+        "case": "TestPublishedExpressServerLifecycleAndResponses",
+        "receipt": "go/evidence/local-live-express-server-933d472081.json"
       }
     ]
   },
@@ -26338,6 +26344,12 @@
         "path": "go/infrastructure/defaultbonds/standard_test.go",
         "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
         "receipt": "go/evidence/local-live-http-diagnostics-17361c5b74.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaulthttp/published_test.go",
+        "case": "TestPublishedExpressServerLifecycleAndResponses",
+        "receipt": "go/evidence/local-live-express-server-933d472081.json"
       }
     ]
   },
