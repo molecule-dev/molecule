@@ -28810,7 +28810,8 @@
       "go/bonds/screenshots/puppeteer/puppeteer.go",
       "go/internal/browsercapture/browser.go",
       "go/internal/browsercapture/proxy.go",
-      "go/bonds/screenshots/puppeteer/browser_js.go"
+      "go/bonds/screenshots/puppeteer/browser_js.go",
+      "go/internal/browsercapture/reuse.go"
     ],
     "checks": [
       {
@@ -28871,6 +28872,12 @@
         "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
         "case": "TestChromiumLiveScreenshotFullPageLimits",
         "receipt": "go/evidence/local-live-puppeteer-screenshots-0317af55be.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/internal/browsercapture/reuse_test.go",
+        "case": "TestChromiumReusesProcessWithoutSharingCaptureState",
+        "receipt": "go/evidence/local-live-isolated-browser-reuse-5b0845f20f.json"
       }
     ]
   },
@@ -28881,7 +28888,8 @@
       "go/bonds/pdf/puppeteer/raster.go",
       "go/internal/browsercapture/browser.go",
       "go/internal/pdftemplate/template.go",
-      "go/bonds/pdf/puppeteer/browser_js.go"
+      "go/bonds/pdf/puppeteer/browser_js.go",
+      "go/internal/browsercapture/reuse.go"
     ],
     "checks": [
       {
@@ -28930,6 +28938,12 @@
         "path": "go/bonds/pdf/puppeteer/published_typescript_test.go",
         "case": "TestChromiumPDFMatchesPublishedProvider",
         "receipt": "go/evidence/local-live-pdf-template-values-b905b30236.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/internal/browsercapture/reuse_test.go",
+        "case": "TestChromiumReusesProcessWithoutSharingCaptureState",
+        "receipt": "go/evidence/local-live-isolated-browser-reuse-5b0845f20f.json"
       }
     ]
   },
