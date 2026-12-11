@@ -63,6 +63,9 @@ export const provider: TwoFactorProvider = {
 
   async verify(params: TwoFactorVerifyParams): Promise<TwoFactorVerifyResult> {
     const { secret, afterTimeStep, epochTolerance } = params
+    if (typeof params.token !== 'string') {
+      return { valid: false, reason: 'format' }
+    }
     // Authenticator apps DISPLAY codes with grouping whitespace ("123 456") and users
     // paste them verbatim (often with a trailing space) — strip it rather than fail
     // the paste.
@@ -168,9 +171,13 @@ export const provider: TwoFactorProvider = {
       // library bug) propagates unchanged.
       if (isSecretDecodeError(error)) {
         const message =
-          error.name === 'SecretTooShortError'
-            ? 'Stored 2FA secret is too short (minimum 10 bytes / 16 base32 characters) — the record is corrupted; re-run setup.'
-            : 'Stored 2FA secret is not valid base32 — the record is corrupted; re-run setup.'
+          error.name === 'SecretMissingError'
+            ? 'Stored 2FA secret is missing — the record is corrupted; re-run setup.'
+            : error.name === 'SecretTooShortError'
+              ? 'Stored 2FA secret is too short (minimum 10 bytes / 16 base32 characters) — the record is corrupted; re-run setup.'
+              : error.name === 'SecretTooLongError'
+                ? 'Stored 2FA secret exceeds the maximum supported length — the record is corrupted; re-run setup.'
+                : 'Stored 2FA secret is not valid base32 — the record is corrupted; re-run setup.'
         throw new Error(message, { cause: error })
       }
       throw error

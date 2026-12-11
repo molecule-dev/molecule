@@ -100,8 +100,16 @@ export const loadNativeBcrypt = (): Promise<NativeBcrypt | null> => {
  */
 export const provider: PasswordProvider = {
   async hash(password: string, saltRounds: number = envSaltRounds()): Promise<string> {
+    if (typeof password !== 'string') {
+      throw new TypeError(
+        `hash() needs the password as a string, received ${password === null ? 'null' : typeof password}.`,
+      )
+    }
     if (Buffer.byteLength(password, 'utf8') > 72) {
-      throw new RangeError('bcrypt passwords must be at most 72 UTF-8 bytes.')
+      throw Object.assign(new RangeError('bcrypt passwords must be at most 72 UTF-8 bytes.'), {
+        statusCode: 400,
+        errorKey: 'user.error.passwordTooLong',
+      })
     }
     if (!Number.isInteger(saltRounds) || saltRounds < 4 || saltRounds > 16) {
       throw new RangeError('Explicit bcrypt cost must be an integer from 4 to 16.')
@@ -132,6 +140,9 @@ export const provider: PasswordProvider = {
         }. An account without a password (an OAuth-only row) has to be handled before calling ` +
           'compare() — this is a wiring bug, not a wrong password.',
       )
+    }
+    if (typeof password !== 'string') {
+      return false
     }
     const native = await loadNativeBcrypt()
     try {

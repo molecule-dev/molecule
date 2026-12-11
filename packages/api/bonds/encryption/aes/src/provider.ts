@@ -189,8 +189,13 @@ export const createProvider = (config: AesConfig): AesEncryptionProvider => {
     async rotateKey(oldKey: string, newKey: string): Promise<void> {
       // Validate the NEW key before anything else: a malformed newKey must not
       // become currentKey (it would encrypt future data under a wrong-length /
-      // truncated key). oldKey is only compared, so a bad one just fails to match.
+      // truncated key). oldKey is only compared, so a bad one just fails to match;
+      // check format up front because Buffer.from(..., 'hex') silently stops at
+      // the first non-hex character and ignores trailing garbage.
       const newBuffer = decodeKey(newKey, 'newKey')
+      if (typeof oldKey !== 'string' || !/^[0-9a-fA-F]{64}$/.test(oldKey)) {
+        throw new Error('Old key does not match the current encryption key')
+      }
       const oldBuffer = Buffer.from(oldKey, 'hex')
 
       if (oldBuffer.length !== currentKey.length || !timingSafeEqual(oldBuffer, currentKey)) {

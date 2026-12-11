@@ -169,7 +169,13 @@ describe('@molecule/api-two-factor-otplib', () => {
       // otplib 13 throws TokenLengthError/TokenFormatError on these — an unhandled
       // user typo would 500 the route. The labeled rejection lets callers tell
       // "re-enter the 6-digit code" apart from "wrong/expired" and "already used".
-      for (const token of ['12345', 'abcdef', '']) {
+      for (const token of [
+        '12345',
+        'abcdef',
+        '',
+        123456 as unknown as string,
+        null as unknown as string,
+      ]) {
         expect(await provider.verify({ secret: 'JBSWY3DPEHPK3PXP', token })).toEqual({
           valid: false,
           reason: 'format',
@@ -305,6 +311,30 @@ describe('@molecule/api-two-factor-otplib', () => {
       await expect(provider.verify({ secret: 'AAAA', token: '123456' })).rejects.toMatchObject({
         message: expect.stringContaining('re-run setup'),
         cause: rawError,
+      })
+    })
+
+    it('REGRESSION: distinguishes SecretMissingError and SecretTooLongError messages', async () => {
+      const missingErr = new Error('Secret is required')
+      missingErr.name = 'SecretMissingError'
+      mockVerifySync.mockImplementationOnce(() => {
+        throw missingErr
+      })
+      await expect(provider.verify({ secret: '', token: '123456' })).rejects.toMatchObject({
+        message: expect.stringContaining('missing'),
+        cause: missingErr,
+      })
+
+      const longErr = new Error('Secret exceeds max length')
+      longErr.name = 'SecretTooLongError'
+      mockVerifySync.mockImplementationOnce(() => {
+        throw longErr
+      })
+      await expect(
+        provider.verify({ secret: 'A'.repeat(200), token: '123456' }),
+      ).rejects.toMatchObject({
+        message: expect.stringContaining('maximum supported length'),
+        cause: longErr,
       })
     })
 

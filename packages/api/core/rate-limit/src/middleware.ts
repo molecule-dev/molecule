@@ -67,15 +67,15 @@ export type RequestHandler = (
  * ```
  */
 export const createRateLimitMiddleware = (options?: RateLimitOptions): RequestHandler => {
+  const consumeOptions = options ? { windowMs: options.windowMs, max: options.max } : undefined
+  const keyPrefix = options?.keyPrefix ?? ''
+
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const provider = getProvider()
-
-    if (options) {
-      provider.configure(options)
-    }
-
-    const key = req.ip ?? 'unknown'
-    const result = await provider.consume(key)
+    const key = `${keyPrefix}${req.ip ?? 'unknown'}`
+    const result = consumeOptions
+      ? await provider.consume(key, 1, consumeOptions)
+      : await provider.consume(key)
 
     res.set('RateLimit-Limit', String(result.total))
     res.set('RateLimit-Remaining', String(result.remaining))

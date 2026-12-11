@@ -116,6 +116,16 @@ describe('@molecule/api-password-bcrypt', () => {
       },
     )
 
+    it('tags >72-byte password RangeError with 400 and user.error.passwordTooLong, and returns false for non-string compare password', async () => {
+      await expect(provider.hash('a'.repeat(73))).rejects.toMatchObject({
+        statusCode: 400,
+        errorKey: 'user.error.passwordTooLong',
+      })
+      await expect(provider.hash(123 as unknown as string)).rejects.toThrow(TypeError)
+      await expect(provider.compare(123 as unknown as string, '$2a$10$hash')).resolves.toBe(false)
+      expect(nativeCompare).not.toHaveBeenCalled()
+    })
+
     it('uses the default cost for fractional environment values and caps high costs', async () => {
       process.env.SALT_ROUNDS = '12.5'
       await provider.hash('pw')

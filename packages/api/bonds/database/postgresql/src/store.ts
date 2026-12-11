@@ -138,6 +138,30 @@ function buildWhere(
  * every share-link mint throw on Postgres.
  */
 const SAFE_IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_-]*$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Recognizes a PostgreSQL `22P02` error caused by querying a `uuid` primary-key
+ * column with a non-UUID `id`. Turning that into "not found" keeps `findById`,
+ * `updateById` and `deleteById` returning `null` / `affected: 0` instead of
+ * bubbling a 500 error for malformed URL IDs, while still preserving non-UUID
+ * text/integer IDs on tables whose `id` column is not `uuid`.
+ *
+ * @param error - The error thrown by `pool.query`.
+ * @param id - The identifier passed by the caller.
+ * @returns True when Postgres rejected a non-UUID value for a `uuid` column.
+ */
+function isInvalidUuidInputError(error: unknown, id: string | number): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const code = (error as { code?: unknown }).code
+  const message = (error as { message?: unknown }).message
+  return (
+    code === '22P02' &&
+    typeof message === 'string' &&
+    /invalid input syntax for type uuid/i.test(message) &&
+    !UUID_RE.test(String(id))
+  )
+}
 
 /**
  * Validates that a SQL identifier (table or column name) is safe for interpolation.
@@ -267,8 +291,13 @@ export function createStore(pool: DatabasePool): DataStore {
       id: string | number,
     ): Promise<T | null> {
       assertSafeIdentifier(table)
-      const result = await pool.query<T>(`SELECT * FROM "${table}" WHERE "id" = $1 LIMIT 1`, [id])
-      return result.rows[0] ?? null
+      try {
+        const result = await pool.query<T>(`SELECT * FROM "${table}" WHERE "id" = $1 LIMIT 1`, [id])
+        return result.rows[0] ?? null
+      } catch (error) {
+        if (isInvalidUuidInputError(error, id)) return null
+        throw error
+      }
     },
 
     async findOne<T = Record<string, unknown>>(
@@ -299,15 +328,16 @@ export function createStore(pool: DatabasePool): DataStore {
       const orderBy = buildOrderBy(options?.orderBy)
       // Safety cap: if caller doesn't specify a limit, apply a default to prevent
       // unbounded queries from returning millions of rows and exhausting memory.
+      // Normalize non-finite / fractional values so NaN or 1.5 never reach SQL.
       const MAX_DEFAULT_LIMIT = 10_000
-      const effectiveLimit = Math.max(
-        0,
-        Math.min(options?.limit ?? MAX_DEFAULT_LIMIT, MAX_DEFAULT_LIMIT),
-      )
+      const rawLimit = options?.limit != null ? Number(options.limit) : MAX_DEFAULT_LIMIT
+      const effectiveLimit = Number.isFinite(rawLimit)
+        ? Math.max(0, Math.min(Math.floor(rawLimit), MAX_DEFAULT_LIMIT))
+        : MAX_DEFAULT_LIMIT
       const limit = `LIMIT ${effectiveLimit}`
       // Validate offset as non-negative integer to prevent SQL injection
-      const safeOffset =
-        options?.offset != null ? Math.max(0, Math.floor(Number(options.offset))) : 0
+      const rawOffset = options?.offset != null ? Number(options.offset) : 0
+      const safeOffset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0
       const offset = safeOffset > 0 ? `OFFSET ${safeOffset}` : ''
 
       const sql =
@@ -369,19 +399,29 @@ export function createStore(pool: DatabasePool): DataStore {
       // surprising failure mode for handlers that strip every input field
       // via Zod `.partial().pick({...})` and end up passing `{}` here.
       if (keys.length === 0) {
-        const existing = await pool.query<T>(`SELECT * FROM "${table}" WHERE "id" = $1`, [id])
-        return { data: existing.rows[0] ?? null, affected: existing.rowCount ?? 0 }
+        try {
+          const existing = await pool.query<T>(`SELECT * FROM "${table}" WHERE "id" = $1`, [id])
+          return { data: existing.rows[0] ?? null, affected: existing.rowCount ?? 0 }
+        } catch (error) {
+          if (isInvalidUuidInputError(error, id)) return { data: null, affected: 0 }
+          throw error
+        }
       }
       for (const k of keys) assertSafeIdentifier(k)
       data = await serializeJsonValues(table, data)
       const setClauses = keys.map((k, i) => `"${k}" = $${i + 1}`).join(', ')
       const values = [...keys.map((k) => data[k]), id]
 
-      const result = await pool.query<T>(
-        `UPDATE "${table}" SET ${setClauses} WHERE "id" = $${keys.length + 1} RETURNING *`,
-        values,
-      )
-      return { data: result.rows[0] ?? null, affected: result.rowCount ?? 0 }
+      try {
+        const result = await pool.query<T>(
+          `UPDATE "${table}" SET ${setClauses} WHERE "id" = $${keys.length + 1} RETURNING *`,
+          values,
+        )
+        return { data: result.rows[0] ?? null, affected: result.rowCount ?? 0 }
+      } catch (error) {
+        if (isInvalidUuidInputError(error, id)) return { data: null, affected: 0 }
+        throw error
+      }
     },
 
     async updateMany(
@@ -411,8 +451,13 @@ export function createStore(pool: DatabasePool): DataStore {
 
     async deleteById(table: string, id: string | number): Promise<MutationResult> {
       assertSafeIdentifier(table)
-      const result = await pool.query(`DELETE FROM "${table}" WHERE "id" = $1`, [id])
-      return { data: null, affected: result.rowCount ?? 0 }
+      try {
+        const result = await pool.query(`DELETE FROM "${table}" WHERE "id" = $1`, [id])
+        return { data: null, affected: result.rowCount ?? 0 }
+      } catch (error) {
+        if (isInvalidUuidInputError(error, id)) return { data: null, affected: 0 }
+        throw error
+      }
     },
 
     async deleteMany(table: string, where: WhereCondition[]): Promise<MutationResult> {
