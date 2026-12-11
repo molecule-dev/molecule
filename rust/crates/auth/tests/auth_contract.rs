@@ -1386,8 +1386,8 @@ async fn postgres_auth_opens_existing_typescript_user_and_device_tables() {
                 &keys,
                 original_owner,
                 original_device,
-                &original_email,
-                &password,
+                json!({"email":original_email,"password":password,"deviceName":"rust-native-device"}),
+                target.as_str(),
             )
             .await;
             assert!(keys.verify(&rotated.plaintext).await.unwrap().is_none());
@@ -1444,10 +1444,9 @@ async fn exercise_legacy_account(
     keys: &ApiKeys,
     owner: Uuid,
     original_device: Uuid,
-    email: &str,
-    password: &str,
+    login: Value,
+    database_url: &str,
 ) {
-    let login = json!({"email":email,"password":password,"deviceName":"rust-native-device"});
     assert_eq!(
         call(app, "POST", "/users/log-in", None, login.clone())
             .await
@@ -1465,8 +1464,33 @@ async fn exercise_legacy_account(
     assert_eq!(devices.len(), 2);
     assert_eq!(devices[0]["isCurrent"], true);
     assert_eq!(devices[1]["id"], json!(original_device));
-    assert!(devices[1].get("name").is_none());
-    let device_path = format!("/devices/{}", devices[0]["id"].as_str().unwrap());
+    assert_eq!(devices[1].get("name"), Some(&Value::Null));
+    assert_eq!(devices[1].get("hasPushSubscription"), Some(&Value::Null));
+    let current_device: Uuid = devices[0]["id"].as_str().unwrap().parse().unwrap();
+    if let Some(fixture) = std::env::var_os("MOLECULE_TEST_DEVICE_JS_FIXTURE") {
+        let original_path = format!("/devices/{original_device}");
+        let routes = [
+            "/devices".to_owned(),
+            original_path,
+            "/devices?orderBy=createdAt&orderDirection=asc&limit=1".to_owned(),
+            "/devices?after%5BupdatedAt%5D=2026-01-01T00%3A00%3A00Z".to_owned(),
+        ];
+        let reference = published_device_reads(
+            PathBuf::from(fixture),
+            database_url.to_owned(),
+            owner,
+            current_device,
+            &routes,
+        )
+        .await;
+        for (route, published) in routes.iter().zip(&reference) {
+            let (status, _, native) = call(app, "GET", route, token, Value::Null).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(&native, published, "{route}");
+        }
+        assert_eq!(reference.len(), routes.len());
+    }
+    let device_path = format!("/devices/{current_device}");
     let subscription = json!({"registrationId":"rust-native-push","registrationType":"FCM"});
     let (status, _, _) = call(
         app,
@@ -1527,4 +1551,30 @@ async fn exercise_legacy_account(
                 .is_empty()
         );
     }
+}
+
+async fn published_device_reads(
+    fixture: PathBuf,
+    database_url: String,
+    user: Uuid,
+    device: Uuid,
+    routes: &[String],
+) -> Vec<Value> {
+    let cases = serde_json::to_string(routes).unwrap();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("DATABASE_URL", database_url)
+            .arg(fixture.join("device-reference.mjs"))
+            .arg(user.to_string())
+            .arg(device.to_string())
+            .arg(cases)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(output.status.success(), "published device fixture failed");
+    serde_json::from_slice(&output.stdout).unwrap()
 }

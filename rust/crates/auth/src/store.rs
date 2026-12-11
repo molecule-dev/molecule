@@ -107,13 +107,12 @@ pub(crate) struct PrivateUser {
 pub(crate) struct Device {
     id: Uuid,
     user_id: Uuid,
-    #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     created_at: String,
     updated_at: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     is_current: bool,
-    has_push_subscription: bool,
+    has_push_subscription: Option<bool>,
     push_platform: Option<String>,
     push_subscription: Option<serde_json::Value>,
 }
@@ -769,7 +768,10 @@ impl Device {
             created_at: required(row, "createdAt")?,
             updated_at: required(row, "updatedAt")?,
             is_current: Some(id) == current,
-            has_push_subscription: boolean(row, "hasPushSubscription"),
+            has_push_subscription: match row.get("hasPushSubscription") {
+                Some(Cell::Null) | None => None,
+                _ => Some(boolean(row, "hasPushSubscription")),
+            },
             push_platform: text(row, "pushPlatform"),
             push_subscription: push_subscription(row)?,
         })
