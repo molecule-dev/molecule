@@ -11136,6 +11136,18 @@
           "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
           "case": "TestPublishedPDFTextWire/scaled-text-on-one-line",
           "receipt": "go/evidence/local-live-pdf-text-matrices-dffa292a7f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/inherited-crop-and-transformed-text",
+          "receipt": "go/evidence/local-live-pdf-page-bounds-1be25f92c7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/rotated-text-past-page-edge",
+          "receipt": "go/evidence/local-live-pdf-page-bounds-1be25f92c7.json"
         }
       ],
       "implementation": [
