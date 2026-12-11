@@ -3100,6 +3100,14 @@
         "mode": "local-live",
         "path": "rust/crates/cache/tests/cache_contract.rs",
         "receipt": "rust/evidence/redis-cache-binary-and-cache-aside-local-live.json"
+      },
+      {
+        "case": "Hosted Chromium exercised comment CRUD through live Redis with the generated Vite and Axum applications",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48693256497/job/149673824156",
+        "runtimeCommit": "c4adbc1325cd08f29819bd5cdbab28450fbca911",
+        "url": "https://github.com/molecule-dev/mlcl/blob/43fefdac2ced6137593e8b2355961c4f407b6ca3/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-43fe-ci-live.json"
       }
     ],
     "implementation": [
@@ -14483,6 +14491,14 @@
         "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
         "url": "https://github.com/molecule-dev/mlcl/blob/0d96bd270c05dd1b4a6167bbebbdc01c621b9d52/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-database-bonds-ci-live.json"
+      },
+      {
+        "case": "Hosted Chromium verified signup, reload, session renewal, settings, logout, private route redirects, and login against SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48693256497/job/149673824156",
+        "runtimeCommit": "c4adbc1325cd08f29819bd5cdbab28450fbca911",
+        "url": "https://github.com/molecule-dev/mlcl/blob/43fefdac2ced6137593e8b2355961c4f407b6ca3/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-43fe-ci-live.json"
       }
     ],
     "implementation": [
