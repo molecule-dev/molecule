@@ -336,7 +336,11 @@ func TestE2BReadOnlyLive(t *testing.T) {
 	if err != nil || before.EndsAt.IsZero() {
 		t.Fatal("could not observe the sandbox deadline")
 	}
-	reader, err := p.ReadOnly(ctx, instance.ID())
+	passive, err := New(Config{Scope: scope, Template: "base"})
+	if err != nil {
+		t.Fatal("could not configure an independent E2B observer")
+	}
+	reader, err := passive.ReadOnly(ctx, instance.ID())
 	if err != nil || reader == nil {
 		t.Fatal("the running E2B sandbox did not expose passive access")
 	}
@@ -355,7 +359,7 @@ func TestE2BReadOnlyLive(t *testing.T) {
 	if _, err := reader.ReadFile(ctx, filename); !errors.Is(err, codesandbox.ErrUnsupported) {
 		t.Fatal("an existing passive reader accessed a paused sandbox")
 	}
-	if fresh, err := p.ReadOnly(ctx, instance.ID()); err != nil || fresh != nil {
+	if fresh, err := passive.ReadOnly(ctx, instance.ID()); err != nil || fresh != nil {
 		t.Fatal("a paused sandbox issued a new passive reader")
 	}
 	sleeping, err := p.Describe(ctx, instance.ID())

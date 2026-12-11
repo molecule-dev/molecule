@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,11 @@ const egressDeniedAddress = "1.1.1.1"
 var nonPublicIPv4 = []string{
 	"10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24",
 	"192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
+}
+
+// NonPublicIPv4CIDRs returns the addresses the public internet policy keeps blocked.
+func NonPublicIPv4CIDRs() []string {
+	return slices.Clone(nonPublicIPv4)
 }
 
 func validEgressDestinations(destinations []string) bool {
@@ -104,7 +110,8 @@ func (p *Provider) VerifyEgress(ctx context.Context) (verdict codesandbox.Egress
 }
 
 func (h *handle) observeEgress(ctx context.Context, control string) (codesandbox.EgressVerdict, error) {
-	result := [3]int{-1, -1, -1}
+	var result EgressProbeCodes
+	observations := [...]*string{&result.Allowed, &result.DeniedHost, &result.DeniedIP}
 	for i, target := range [...]string{control, egressDeniedHost, egressDeniedAddress} {
 		command := "curl --noproxy '*' --silent --head --max-time 8 --output /dev/null --write-out '%{http_code}' "
 		if i != 0 {
@@ -113,23 +120,36 @@ func (h *handle) observeEgress(ctx context.Context, control string) (codesandbox
 		}
 		probe, err := h.Exec(ctx, command+shellQuote("https://"+target+"/"), codesandbox.ExecOptions{Timeout: 12 * time.Second})
 		if err != nil {
-			return classifyEgress(result), err
+			return ClassifyEgressProbe(result), err
 		}
-		code := strings.TrimSpace(probe.Stdout)
-		if status, err := strconv.Atoi(code); len(code) == 3 && err == nil && (status == 0 || status >= 100 && status <= 599) {
-			result[i] = status
-		}
+		*observations[i] = strings.TrimSpace(probe.Stdout)
 	}
-	return classifyEgress(result), nil
+	return ClassifyEgressProbe(result), nil
 }
 
-func classifyEgress(status [3]int) codesandbox.EgressVerdict {
+// EgressProbeCodes holds curl's three-digit HTTP result for each probe.
+// Only "000" records an observed connection failure. Leave unrun probes empty.
+type EgressProbeCodes struct {
+	Allowed    string
+	DeniedHost string
+	DeniedIP   string
+}
+
+// ClassifyEgressProbe requires a working control and two failed denied
+// connections to report filtering. An observed denied response is always open.
+func ClassifyEgressProbe(codes EgressProbeCodes) codesandbox.EgressVerdict {
+	answered := func(code string) bool {
+		status, err := strconv.Atoi(code)
+		return len(code) == 3 && err == nil && status >= 100 && status <= 599
+	}
 	switch {
-	case status[1] > 0 || status[2] > 0:
-		return codesandbox.EgressVerdict{State: codesandbox.EgressOpen, Detail: "The sandbox reached a destination outside its allowlist."}
-	case status[0] > 0 && status[1] == 0 && status[2] == 0:
+	case answered(codes.DeniedHost) || answered(codes.DeniedIP):
+		return codesandbox.EgressVerdict{State: codesandbox.EgressOpen, Detail: "The sandbox reached a destination outside its allowlist.",
+			Remediation: "Check the account supports network policy and apply an explicit allowlist and deny-all fallback."}
+	case answered(codes.Allowed) && codes.DeniedHost == "000" && codes.DeniedIP == "000":
 		return codesandbox.EgressVerdict{State: codesandbox.EgressFiltered, Detail: "The sandbox reached its control host and both denied destinations stayed unreachable."}
 	default:
-		return codesandbox.EgressVerdict{State: codesandbox.EgressInconclusive, Detail: "The sandbox did not produce a complete egress observation."}
+		return codesandbox.EgressVerdict{State: codesandbox.EgressInconclusive, Detail: "The sandbox did not produce a complete egress observation.",
+			Remediation: "Check the sandbox image and network, then run all three probes again."}
 	}
 }

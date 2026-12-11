@@ -408,8 +408,9 @@ const (
 )
 
 type EgressVerdict struct {
-	State  EgressState `json:"state"`
-	Detail string      `json:"detail"`
+	State       EgressState `json:"state"`
+	Detail      string      `json:"detail"`
+	Remediation string      `json:"remediation,omitempty"`
 }
 
 // EgressVerifier checks actual traffic in an isolated sandbox.

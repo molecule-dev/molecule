@@ -69,17 +69,24 @@ func TestE2BNetworkScopeAndEgressObservations(t *testing.T) {
 		t.Fatal("the explicitly selected public-only policy could not be applied")
 	}
 	for _, observation := range []struct {
-		codes [3]int
+		codes EgressProbeCodes
 		state codesandbox.EgressState
 	}{
-		{[3]int{200, 0, 0}, codesandbox.EgressFiltered},
-		{[3]int{200, 301, 0}, codesandbox.EgressOpen},
-		{[3]int{0, 0, 403}, codesandbox.EgressOpen},
-		{[3]int{0, 0, 0}, codesandbox.EgressInconclusive},
-		{[3]int{200, -1, 0}, codesandbox.EgressInconclusive},
+		{EgressProbeCodes{"200", "000", "000"}, codesandbox.EgressFiltered},
+		{EgressProbeCodes{"200", "301", "000"}, codesandbox.EgressOpen},
+		{EgressProbeCodes{"000", "000", "403"}, codesandbox.EgressOpen},
+		{EgressProbeCodes{"000", "000", "000"}, codesandbox.EgressInconclusive},
+		{EgressProbeCodes{"200", "", "000"}, codesandbox.EgressInconclusive},
+		{EgressProbeCodes{"200", "000", "601"}, codesandbox.EgressInconclusive},
 	} {
-		if result := classifyEgress(observation.codes); result.State != observation.state {
+		result := ClassifyEgressProbe(observation.codes)
+		if result.State != observation.state || (result.Remediation == "") != (result.State == codesandbox.EgressFiltered) {
 			t.Fatal("E2B confused a blocked, open, or incomplete egress observation")
 		}
+	}
+	changed := NonPublicIPv4CIDRs()
+	changed[0] = "0.0.0.0/0"
+	if NonPublicIPv4CIDRs()[0] == changed[0] {
+		t.Fatal("a caller changed the public network policy")
 	}
 }
