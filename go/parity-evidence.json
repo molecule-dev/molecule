@@ -4460,6 +4460,18 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BProcessStreamsLive",
         "receipt": "go/evidence/vendor-live-e2b-streams-8548576442.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/archive_test.go",
+        "case": "TestE2BArchiveStreamsBoundedBytesAndCleansScratch",
+        "receipt": "go/evidence/stub-server-e2b-export-6bf1318794.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BArchiveStreamLive",
+        "receipt": "go/evidence/vendor-live-e2b-export-6bf1318794.json"
       }
     ]
   },
@@ -4561,7 +4573,8 @@
       "go/bonds/codesandbox/e2b/templates.go",
       "go/bonds/codesandbox/e2b/readonly.go",
       "go/bonds/codesandbox/e2b/browser_js.go",
-      "go/bonds/codesandbox/e2b/spawn.go"
+      "go/bonds/codesandbox/e2b/spawn.go",
+      "go/bonds/codesandbox/e2b/archive.go"
     ],
     "checks": [
       {
@@ -4680,6 +4693,18 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BProcessStreamsLive",
         "receipt": "go/evidence/vendor-live-e2b-streams-8548576442.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/archive_test.go",
+        "case": "TestE2BArchiveStreamsBoundedBytesAndCleansScratch",
+        "receipt": "go/evidence/stub-server-e2b-export-6bf1318794.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BArchiveStreamLive",
+        "receipt": "go/evidence/vendor-live-e2b-export-6bf1318794.json"
       }
     ]
   },
