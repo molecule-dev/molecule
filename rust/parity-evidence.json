@@ -1832,13 +1832,25 @@
         "case": "summary_cache_matches_node_keys_and_merges_independent_writes",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/text_contract.rs"
+      },
+      {
+        "case": "summarizer_matches_published_text_and_prompt_contracts",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/text_contract.rs",
+        "receipt": "rust/evidence/llm-summarization-published-contract.json"
+      },
+      {
+        "case": "summarizer_live_openai_returns_a_capped_synthetic_summary",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-text/tests/text_contract.rs",
+        "receipt": "rust/evidence/llm-summarization-openai-live.json"
       }
     ],
     "implementation": [
       "rust/crates/ai-text/src/summarization.rs",
       "rust/crates/ai-text/src/summarization/cache.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-summarization-molecule": {
     "checks": [
