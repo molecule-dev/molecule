@@ -10089,7 +10089,7 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -10128,6 +10128,24 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/deploy-rollout-fly"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/fly/published_test.go",
+          "case": "TestFlyMachinesRecoverOptionalPublishedMetadata/published",
+          "receipt": "go/evidence/stub-server-fly-rollout-listing-587d97c78d.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/fly/fly_test.go",
+          "case": "TestFlyctlUsesOwnedWorkingDirectoryAndSanitizesFailures",
+          "receipt": "go/evidence/stub-server-fly-rollout-listing-587d97c78d.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/fly/published_test.go",
+          "case": "TestPublishedFlyAdapterContract",
+          "receipt": "go/evidence/stub-server-fly-rollout-listing-587d97c78d.json"
         }
       ],
       "implementation": [

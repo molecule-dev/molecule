@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "587d97c78da29cbe3757ba7acfdf67970de94e0b",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T08:41:01Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/deployrollout/fly/published_test.go",
+      "case": "TestFlyMachinesRecoverOptionalPublishedMetadata/published",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/deployrollout/fly/fly_test.go",
+      "case": "TestFlyctlUsesOwnedWorkingDirectoryAndSanitizesFailures",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/deployrollout/fly/published_test.go",
+      "case": "TestPublishedFlyAdapterContract",
+      "status": "passed"
+    }
+  ]
+}
