@@ -5,7 +5,9 @@ use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::bond::Category;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
+    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+    migration::{ColumnDefault, UUID_ID, ensure_postgres_defaults},
+    with_transaction,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -44,15 +46,19 @@ pub struct Trash {
 
 impl Trash {
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                for statement in SCHEMA {
-                    transaction.query(statement, &[]).await?;
-                }
-                Ok(())
-            })
-        })
+        let mut transaction = database.begin_schema(TABLE).await?;
+        for statement in SCHEMA {
+            transaction.query(statement, &[]).await?;
+        }
+        ensure_postgres_defaults(
+            transaction.as_mut(),
+            &[(
+                TABLE,
+                &[UUID_ID, ("trashedAt", ColumnDefault::CurrentTimestamp)],
+            )],
+        )
         .await?;
+        transaction.commit().await?;
         Ok(Self {
             database: database.clone(),
             data: DataStore::new(database),
