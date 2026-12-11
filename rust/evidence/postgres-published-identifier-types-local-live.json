@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "446b0b9ab8807498c7dffabdf3de88505eba3c15",
+  "sourceTree": "d61ffbdb9f58c60ba5eb75def31f5de3ba84e506",
+  "mode": "local-live",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_identifiers_match_published_scalar_and_array_values",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Rust and the pinned published driver agreed on object, command, transaction and tuple IDs, log sequence numbers, identifier vectors, nested numeric object IDs, bounded text arrays, nulls and field metadata on Docker PostgreSQL. The comparison covered plain and parameterized queries, exact unsigned 64-bit values and empty vectors. All eleven PostgreSQL driver comparisons and strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-database-postgresql@1.4.5",
+    "node": "24.22.3"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

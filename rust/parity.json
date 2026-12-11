@@ -5248,6 +5248,18 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "postgres_identifiers_match_published_scalar_and_array_values",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "receipt": "rust/evidence/postgres-published-identifier-types-local-live.json"
+        },
+        {
+          "case": "postgres_ranges_match_published_text_and_nested_bounds",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "receipt": "rust/evidence/postgres-published-range-types-local-live.json"
+        },
+        {
           "case": "postgres_byte_and_bit_values_match_published_buffers_and_text",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
@@ -5794,6 +5806,18 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "postgres_identifiers_match_published_scalar_and_array_values",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "receipt": "rust/evidence/postgres-published-identifier-types-local-live.json"
+        },
+        {
+          "case": "postgres_ranges_match_published_text_and_nested_bounds",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "receipt": "rust/evidence/postgres-published-range-types-local-live.json"
+        },
         {
           "case": "postgres_byte_and_bit_values_match_published_buffers_and_text",
           "mode": "local-live",
