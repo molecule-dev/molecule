@@ -576,15 +576,29 @@ export class PricingPage implements PricingPageProps {
     // Always fire the POST so the API is the source of truth for auth and
     // entitlement gating. Redirect anonymous visitors only AFTER the POST
     // resolves (or fails), so the request is always observable.
+    const isSafeRedirectUrl = (url: string): boolean => {
+      const trimmed = url.trim()
+      if (!trimmed) return false
+      if (trimmed.startsWith('/')) {
+        return trimmed.charAt(1) !== '/' && trimmed.charAt(1) !== '\\'
+      }
+      return /^https?:\/\//i.test(trimmed)
+    }
     const response = await this.startState.start(priceId)
     const redirect = this.unauthenticatedRedirect ?? '/login'
     if (!response) {
-      if (!this.auth.isAuthenticated() && redirect && typeof window !== 'undefined') {
+      if (
+        !this.auth.isAuthenticated() &&
+        redirect &&
+        isSafeRedirectUrl(redirect) &&
+        typeof window !== 'undefined'
+      ) {
         window.location.assign(redirect)
       }
       return
     }
-    if (response.checkoutUrl) {
+    if (typeof window === 'undefined') return
+    if (response.checkoutUrl && isSafeRedirectUrl(response.checkoutUrl)) {
       window.location.assign(response.checkoutUrl)
     } else if (response.updated) {
       window.location.reload()

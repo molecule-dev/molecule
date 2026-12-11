@@ -186,6 +186,8 @@ describe('notificationclick handler', () => {
     expect(harness.self.clients.openWindow).toHaveBeenLastCalledWith('/')
     await dispatchClick(harness, { href: '//evil.example/phish' })
     expect(harness.self.clients.openWindow).toHaveBeenLastCalledWith('/')
+    await dispatchClick(harness, { href: '/\\evil.example/phish' })
+    expect(harness.self.clients.openWindow).toHaveBeenLastCalledWith('/')
   })
 })
 
