@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{fmt, time::Duration};
 
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -10,7 +10,7 @@ use molecule_api::ai_image_generation::{
 use molecule_api::http::HttpError;
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::ai_transport::secure_endpoint;
-use molecule_api_http::{ServiceClient, accepted, json, send};
+use molecule_api_http::{ServiceClient, json, json_with_limit, send};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::{Host, Url};
@@ -20,6 +20,35 @@ use super::decode_image;
 pub const MINIMAX_MODELS: [&str; 2] = ["MiniMax-H3-Image", "MiniMax-H3-Image-Highspeed"];
 pub const MINIMAX_MAX_REFERENCES: usize = 16;
 const MAX_REFERENCE_BYTES: usize = 20 * 1024 * 1024;
+const MAX_ERROR_BYTES: usize = 8 * 1024;
+
+/// MiniMax failure details bounded to the HTTP status and recognized vendor codes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MiniMaxImageError {
+    pub http: HttpError,
+    code: Option<String>,
+}
+
+impl MiniMaxImageError {
+    /// Returns a numeric or recognized categorical code from the provider.
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
+    }
+}
+
+impl From<HttpError> for MiniMaxImageError {
+    fn from(http: HttpError) -> Self {
+        Self { http, code: None }
+    }
+}
+
+impl fmt::Display for MiniMaxImageError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.http.fmt(formatter)
+    }
+}
+
+impl std::error::Error for MiniMaxImageError {}
 
 pub struct MiniMaxConfig {
     pub base_url: String,
@@ -46,10 +75,33 @@ pub struct MiniMax {
 
 impl MiniMax {
     pub fn register_secrets(definitions: &Definitions) {
-        definitions.register(Definition::required(
-            "MINIMAX_API_KEY",
-            "MiniMax API key for hosted H3 image generation.",
-        ));
+        definitions.register_many([
+            Definition {
+                help_url: Some("https://platform.minimax.io/".to_owned()),
+                ..Definition::required(
+                    "MINIMAX_API_KEY",
+                    "MiniMax API key — Create an interface key in the MiniMax platform user center.",
+                )
+            },
+            Definition {
+                required: false,
+                help_url: Some("https://platform.minimax.io/docs".to_owned()),
+                example: Some("https://api.minimax.io".to_owned()),
+                ..Definition::required(
+                    "MINIMAX_BASE_URL",
+                    "MiniMax API base URL — Override only for a broker or compatible endpoint. Defaults to https://api.minimax.io.",
+                )
+            },
+            Definition {
+                required: false,
+                help_url: Some("https://platform.minimax.io/docs/guides/image-generation".to_owned()),
+                example: Some(MINIMAX_MODELS[0].to_owned()),
+                ..Definition::required(
+                    "MINIMAX_IMAGE_MODEL",
+                    "MiniMax image model id — One of MiniMax-H3-Image, MiniMax-H3-Image-Highspeed. Defaults to MiniMax-H3-Image.",
+                )
+            },
+        ]);
     }
 
     pub fn new(key: &SecretValue, config: MiniMaxConfig) -> Result<Self, HttpError> {
@@ -135,24 +187,38 @@ impl MiniMax {
         &self,
         path: &str,
         request: ImageRequest<'_>,
-    ) -> Result<GenerationResult, HttpError> {
+    ) -> Result<GenerationResult, MiniMaxImageError> {
         let response = send(
             self.client
                 .request(Method::POST, &["images", path])?
                 .json(&request),
         )
         .await?;
-        let reply: Reply = json(accepted(response)?)
-            .await
-            .map_err(|_| HttpError::Rejected(502))?;
+        let status = response.status();
+        if !status.is_success() {
+            let code = json_with_limit::<VendorFailure>(response, MAX_ERROR_BYTES)
+                .await
+                .ok()
+                .and_then(|reply| vendor_code(&reply.error?, true));
+            return Err(MiniMaxImageError {
+                http: HttpError::Rejected(status.as_u16()),
+                code,
+            });
+        }
+        let reply: Reply = json(response).await.map_err(|_| HttpError::Rejected(502))?;
+        let mut first_failure = None;
         let images = reply
             .data
             .unwrap_or_default()
             .into_iter()
             .filter_map(|item| {
+                if let Some(error) = item.error {
+                    first_failure.get_or_insert_with(|| vendor_code(&error, false));
+                    return None;
+                }
                 let url = item.url.filter(|value| !value.is_empty());
                 let base64 = item.b64_json.filter(|value| !value.is_empty());
-                if item.error.is_some() || (url.is_none() && base64.is_none()) {
+                if url.is_none() && base64.is_none() {
                     return None;
                 }
                 Some(GeneratedImage {
@@ -164,12 +230,52 @@ impl MiniMax {
             })
             .collect::<Vec<_>>();
         if images.is_empty() {
-            return Err(HttpError::Rejected(502));
+            return Err(MiniMaxImageError {
+                http: HttpError::Rejected(502),
+                code: first_failure.flatten(),
+            });
         }
         Ok(GenerationResult {
             images,
             model: request.model.to_owned(),
         })
+    }
+
+    /// Generates an image while preserving bounded MiniMax failure details.
+    pub async fn generate_with_diagnostics(
+        &self,
+        params: Generate<'_>,
+    ) -> Result<GenerationResult, MiniMaxImageError> {
+        let request = self.options(
+            params.prompt,
+            params.model,
+            params.count,
+            params.size,
+            params.response_format,
+        )?;
+        self.generate_request("generations", request).await
+    }
+
+    /// Edits an image while preserving bounded MiniMax failure details.
+    pub async fn edit_with_diagnostics(
+        &self,
+        params: Edit<'_>,
+    ) -> Result<GenerationResult, MiniMaxImageError> {
+        if params.mask.is_some() || params.images.len() >= MINIMAX_MAX_REFERENCES {
+            return Err(HttpError::InvalidRequest.into());
+        }
+        let mut request = self.options(
+            params.prompt,
+            params.model,
+            params.count,
+            params.size,
+            params.response_format,
+        )?;
+        request.images = std::iter::once(params.image)
+            .chain(params.images.iter().copied())
+            .map(|input| reference_uri(input).map(|image_url| Reference { image_url }))
+            .collect::<Result<_, _>>()?;
+        self.generate_request("edits", request).await
     }
 }
 
@@ -206,6 +312,36 @@ struct ReplyImage {
     error: Option<Value>,
 }
 
+#[derive(Deserialize)]
+struct VendorFailure {
+    error: Option<Value>,
+}
+
+fn vendor_code(error: &Value, include_category: bool) -> Option<String> {
+    let code = error.get("code").filter(|code| !code.is_null());
+    let raw = if include_category {
+        code.or_else(|| error.get("type"))
+    } else {
+        code
+    }?;
+    let text = match raw {
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => text.clone(),
+        _ => return None,
+    };
+    ((1..=6).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_digit())
+        || matches!(
+            text.as_str(),
+            "invalid_request_error"
+                | "authentication_error"
+                | "rate_limit_error"
+                | "server_error"
+                | "insufficient_quota"
+                | "content_policy_violation"
+        ))
+    .then_some(text)
+}
+
 #[async_trait]
 impl ImageProvider for MiniMax {
     fn name(&self) -> &'static str {
@@ -220,36 +356,15 @@ impl ImageProvider for MiniMax {
     }
 
     async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, ImageError> {
-        let request = self.options(
-            params.prompt,
-            params.model,
-            params.count,
-            params.size,
-            params.response_format,
-        )?;
-        self.generate_request("generations", request)
+        self.generate_with_diagnostics(params)
             .await
-            .map_err(Into::into)
+            .map_err(|error| error.http.into())
     }
 
     async fn edit(&self, params: Edit<'_>) -> Result<GenerationResult, ImageError> {
-        if params.mask.is_some() || params.images.len() >= MINIMAX_MAX_REFERENCES {
-            return Err(HttpError::InvalidRequest.into());
-        }
-        let mut request = self.options(
-            params.prompt,
-            params.model,
-            params.count,
-            params.size,
-            params.response_format,
-        )?;
-        request.images = std::iter::once(params.image)
-            .chain(params.images.iter().copied())
-            .map(|input| reference_uri(input).map(|image_url| Reference { image_url }))
-            .collect::<Result<_, _>>()?;
-        self.generate_request("edits", request)
+        self.edit_with_diagnostics(params)
             .await
-            .map_err(Into::into)
+            .map_err(|error| error.http.into())
     }
 }
 

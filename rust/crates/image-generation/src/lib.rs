@@ -13,7 +13,9 @@ use base64::{
 use molecule_api::ai_image_generation::ImageInput;
 use molecule_api::http::HttpError;
 
-pub use minimax::{MINIMAX_MAX_REFERENCES, MINIMAX_MODELS, MiniMax, MiniMaxConfig};
+pub use minimax::{
+    MINIMAX_MAX_REFERENCES, MINIMAX_MODELS, MiniMax, MiniMaxConfig, MiniMaxImageError,
+};
 pub use molecule::{
     HOSTED_MAX_IMAGES, HOSTED_MAX_PROMPT_CHARS, HOSTED_MODELS, HOSTED_QUALITIES, HOSTED_SIZES,
     Molecule, MoleculeConfig,

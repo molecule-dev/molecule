@@ -14,7 +14,7 @@ use molecule_api::ai_image_generation::{
     Edit, Generate, ImageInput, ImageProvider, ResponseFormat,
 };
 use molecule_api::http::HttpError;
-use molecule_api::secrets::SecretValue;
+use molecule_api::secrets::{Definitions, SecretValue};
 use molecule_api_image_generation::{
     MINIMAX_MAX_REFERENCES, MINIMAX_MODELS, MiniMax, MiniMaxConfig,
 };
@@ -47,6 +47,21 @@ async fn generate(
         "rust-no-retry" => {
             (StatusCode::TOO_MANY_REQUESTS, [(header::RETRY_AFTER, "0")]).into_response()
         }
+        "rust-error-category" => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":{"type":"invalid_request_error","message":"rust fixture detail"}})),
+        )
+            .into_response(),
+        "rust-unrecognized-code" => (
+            StatusCode::FORBIDDEN,
+            Json(json!({"error":{"code":"rust fixture detail"}})),
+        )
+            .into_response(),
+        "rust-oversized-error" => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({"error":{"code":42,"message":"z".repeat(8192)}})),
+        )
+            .into_response(),
         "rust-invalid-reply" => "rust synthetic non-JSON body".into_response(),
         _ => StatusCode::NOT_IMPLEMENTED.into_response(),
     }
@@ -86,7 +101,18 @@ async fn minimax_images_match_published_requests_and_failure_statuses() {
         "published MiniMax image fixture failed"
     );
     let expected: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(calls.load(Ordering::SeqCst), 5);
+    assert_eq!(calls.load(Ordering::SeqCst), 6);
+    let definitions = Definitions::default();
+    MiniMax::register_secrets(&definitions);
+    let expected_secrets = expected["secrets"].as_array().unwrap();
+    assert_eq!(expected_secrets.len(), 3);
+    for secret in expected_secrets {
+        let definition = definitions.get(secret["key"].as_str().unwrap()).unwrap();
+        assert_eq!(secret["description"], definition.description);
+        assert_eq!(secret["required"], definition.required);
+        assert_eq!(secret["helpUrl"], json!(definition.help_url));
+        assert_eq!(secret["example"], json!(definition.example));
+    }
     let provider = MiniMax::new(
         &SecretValue::new("rust-minimax-image-fixture"),
         MiniMaxConfig {
@@ -129,26 +155,47 @@ async fn minimax_images_match_published_requests_and_failure_statuses() {
         .await
         .unwrap();
     assert_eq!(serde_json::to_value(edited).unwrap(), expected["edited"]);
-    for (index, prompt) in ["rust-all-failed", "rust-no-retry", "rust-invalid-reply"]
-        .into_iter()
-        .enumerate()
+    for (index, prompt) in [
+        "rust-all-failed",
+        "rust-no-retry",
+        "rust-error-category",
+        "rust-invalid-reply",
+    ]
+    .into_iter()
+    .enumerate()
     {
         let result = provider
-            .generate(Generate {
+            .generate_with_diagnostics(Generate {
                 prompt,
                 ..Generate::default()
             })
             .await;
-        let Err(ImageError {
-            http: HttpError::Rejected(status),
-            ..
-        }) = result
-        else {
+        let Err(error) = result else {
             panic!("MiniMax did not return the normalized failure status");
         };
-        assert_eq!(expected["statuses"][index], status);
+        let HttpError::Rejected(status) = error.http else {
+            panic!("MiniMax did not retain the upstream HTTP status");
+        };
+        assert_eq!(
+            expected["failures"][index],
+            json!({"status":status,"code":error.code()})
+        );
+        assert!(!format!("{error:?} {error}").contains("rust fixture detail"));
     }
-    assert_eq!(calls.load(Ordering::SeqCst), 10);
+    for prompt in ["rust-unrecognized-code", "rust-oversized-error"] {
+        let result = provider
+            .generate_with_diagnostics(Generate {
+                prompt,
+                ..Generate::default()
+            })
+            .await;
+        let Err(error) = result else {
+            panic!("MiniMax returned a success for a rejected request");
+        };
+        assert!(matches!(error.http, HttpError::Rejected(403 | 502)));
+        assert!(error.code().is_none());
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 14);
     server.abort();
 }
 
