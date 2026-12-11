@@ -12494,13 +12494,19 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "social_oauth_bonds_use_provider_specific_forms_and_verified_profile_rules",
           "mode": "stub-server",
           "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
           "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+        },
+        {
+          "case": "social_oauth_matches_published_providers_against_loopback",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+          "receipt": "rust/evidence/social-oauth-published-provider-contract.json"
         }
       ],
       "implementation": [
@@ -12518,13 +12524,19 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "social_oauth_bonds_use_provider_specific_forms_and_verified_profile_rules",
           "mode": "stub-server",
           "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
           "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+        },
+        {
+          "case": "social_oauth_matches_published_providers_against_loopback",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+          "receipt": "rust/evidence/social-oauth-published-provider-contract.json"
         }
       ],
       "implementation": [
@@ -12746,13 +12758,19 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "social_oauth_bonds_use_provider_specific_forms_and_verified_profile_rules",
           "mode": "stub-server",
           "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
           "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+        },
+        {
+          "case": "social_oauth_matches_published_providers_against_loopback",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+          "receipt": "rust/evidence/social-oauth-published-provider-contract.json"
         }
       ],
       "implementation": [

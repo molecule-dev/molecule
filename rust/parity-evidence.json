@@ -10143,12 +10143,18 @@
         "mode": "stub-server",
         "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
         "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+      },
+      {
+        "case": "social_oauth_matches_published_providers_against_loopback",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/social-oauth-published-provider-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/oauth-external/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-oauth-facebook": {
     "checks": [
@@ -10157,12 +10163,18 @@
         "mode": "stub-server",
         "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
         "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+      },
+      {
+        "case": "social_oauth_matches_published_providers_against_loopback",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/social-oauth-published-provider-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/oauth-external/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-oauth-github": {
     "checks": [
@@ -10345,12 +10357,18 @@
         "mode": "stub-server",
         "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
         "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+      },
+      {
+        "case": "social_oauth_matches_published_providers_against_loopback",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/social-oauth-published-provider-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/oauth-external/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-oauth-microsoft": {
     "checks": [
