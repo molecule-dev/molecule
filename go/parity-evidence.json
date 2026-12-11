@@ -25756,6 +25756,18 @@
         "path": "go/utilities/imagecompositor/composite_test.go",
         "case": "TestCompositeLiveBondedFormats",
         "receipt": "go/evidence/local-live-sharp-6d4871ef23.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/sharp/published_typescript_test.go",
+        "case": "TestPublishedSharpRasterAndOrientation",
+        "receipt": "go/evidence/local-live-sharp-rotation-fit-3520657c53.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/sharp/sharp_test.go",
+        "case": "TestNativeImageMagickAndAVIFLive",
+        "receipt": "go/evidence/local-live-sharp-rotation-fit-3520657c53.json"
       }
     ]
   },
