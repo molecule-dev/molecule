@@ -1693,7 +1693,13 @@ jobs:
         working-directory: rust
         env:
           MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
-        run: cargo +stable test -p molecule-api-reporting-database --locked --test reporting_contract postgres_reporting_contract -- --ignored --exact
+        run: |
+          cargo +stable test -p molecule-api-reporting-database --locked --test reporting_contract postgres_reporting_contract -- --ignored --exact
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-reporting-database@1.0.6 @molecule/api-database-postgresql@1.4.5 @molecule/api-database@1.4.0
+          export MOLECULE_TEST_REPORTING_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-reporting-database --locked --test reporting_interop postgres_reporting_schedules_are_interoperable_with_the_published_provider -- --ignored --exact
       - name: Run live PostgreSQL external archive contract
         working-directory: rust
         env:

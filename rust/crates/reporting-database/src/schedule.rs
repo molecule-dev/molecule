@@ -70,34 +70,80 @@ impl DatabaseReporting {
     pub(crate) async fn ensure_schedules(&self) -> Result<(), DatabaseError> {
         let table = self.schedules.clone();
         let dialect = self.dialect;
-        with_transaction(self.database.as_ref(),|transaction|Box::pin(async move {
-            transaction.query(
-                &format!(r#"CREATE TABLE IF NOT EXISTS {table} (
-                    id TEXT PRIMARY KEY, name TEXT NOT NULL, query JSONB NOT NULL, format TEXT NOT NULL,
-                    schedule TEXT NOT NULL, recipients JSONB, created_at TIMESTAMPTZ,
-                    last_run_at TIMESTAMPTZ, claim_token TEXT, claimed_until TIMESTAMPTZ
-                )"#),&[],
-            ).await?;
-            for (name,kind) in [("last_run_at","TIMESTAMPTZ"),("claim_token","TEXT"),("claimed_until","TIMESTAMPTZ")] {
-                match dialect {
-                    Dialect::Postgres=>{
-                        let migration=format!("ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {kind}");
-                        transaction.query(&migration,&[]).await?;
-                    }
-                    Dialect::Sqlite=>{
-                        let lookup=format!("SELECT name FROM pragma_table_info('{table}') WHERE name = $1");
-                        // The validated table is quoted for SQL identifiers, whereas SQLite's
-                        // pragma function expects the plain identifier as its string argument.
-                        let lookup=lookup.replace('"',"");
-                        if transaction.query(&lookup,&[Parameter::Text(name)]).await?.rows.is_empty() {
-                            let migration=format!("ALTER TABLE {table} ADD COLUMN {name} {kind}");
-                            transaction.query(&migration,&[]).await?;
+        with_transaction(self.database.as_ref(), |transaction| {
+            Box::pin(async move {
+                let created_at = match dialect {
+                    Dialect::Postgres => "TIMESTAMPTZ DEFAULT NOW()",
+                    Dialect::Sqlite => "TIMESTAMPTZ",
+                };
+                transaction
+                    .query(
+                        &format!(
+                            "CREATE TABLE IF NOT EXISTS {table} (
+                                id TEXT PRIMARY KEY, name TEXT NOT NULL, query JSONB NOT NULL,
+                                format TEXT NOT NULL, schedule TEXT NOT NULL, recipients JSONB,
+                                created_at {created_at}, last_run_at TIMESTAMPTZ,
+                                claim_token TEXT, claimed_until TIMESTAMPTZ
+                            )"
+                        ),
+                        &[],
+                    )
+                    .await?;
+                for (name, kind) in [
+                    ("last_run_at", "TIMESTAMPTZ"),
+                    ("claim_token", "TEXT"),
+                    ("claimed_until", "TIMESTAMPTZ"),
+                ] {
+                    match dialect {
+                        Dialect::Postgres => {
+                            let migration = format!(
+                                "ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {kind}"
+                            );
+                            transaction.query(&migration, &[]).await?;
+                        }
+                        Dialect::Sqlite => {
+                            let lookup = format!(
+                                "SELECT name FROM pragma_table_info('{table}') WHERE name = $1"
+                            );
+                            let lookup = lookup.replace('"', "");
+                            if transaction
+                                .query(&lookup, &[Parameter::Text(name)])
+                                .await?
+                                .rows
+                                .is_empty()
+                            {
+                                let migration =
+                                    format!("ALTER TABLE {table} ADD COLUMN {name} {kind}");
+                                transaction.query(&migration, &[]).await?;
+                            }
                         }
                     }
                 }
-            }
-            Ok(())
-        })).await
+                if dialect == Dialect::Postgres {
+                    // The published provider relies on the database default when it inserts.
+                    let missing = transaction
+                        .query(
+                            "SELECT 1 FROM pg_catalog.pg_attribute
+                             WHERE attrelid = pg_catalog.to_regclass($1)
+                             AND attname = 'created_at' AND NOT atthasdef AND NOT attisdropped",
+                            &[Parameter::Text(&table)],
+                        )
+                        .await?;
+                    if !missing.rows.is_empty() {
+                        transaction
+                            .query(
+                                &format!(
+                                    "ALTER TABLE {table} ALTER COLUMN created_at SET DEFAULT NOW()"
+                                ),
+                                &[],
+                            )
+                            .await?;
+                    }
+                }
+                Ok(())
+            })
+        })
+        .await
     }
 
     pub(crate) async fn store_schedule(
