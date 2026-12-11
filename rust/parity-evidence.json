@@ -6310,6 +6310,18 @@
         "mode": "contract",
         "path": "rust/crates/formula-engine/tests/formula_contract.rs",
         "receipt": "rust/evidence/formula-engine-published-criteria-contract.json"
+      },
+      {
+        "case": "formula_unknown_functions_never_resolve_arguments",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs",
+        "receipt": "rust/evidence/formula-engine-unknown-function-published-contract.json"
+      },
+      {
+        "case": "formula_unknown_function_errors_match_the_published_sheet",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs",
+        "receipt": "rust/evidence/formula-engine-unknown-function-published-contract.json"
       }
     ],
     "implementation": [
