@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3e9f71364c2720d9385599b85ff66cf0b58802b0",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T00:32:32Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/pglite/embedded_test.go",
+      "case": "TestEmbeddedPGliteStartsWithLongTempDirectory",
+      "status": "passed"
+    }
+  ]
+}

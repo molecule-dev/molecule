@@ -7681,6 +7681,12 @@
           "mode": "contract",
           "path": "go/bonds/database/pglite/embedded_test.go",
           "case": "TestEmbeddedPGliteRejectsInvalidExtensionNames"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/embedded_test.go",
+          "case": "TestEmbeddedPGliteStartsWithLongTempDirectory",
+          "receipt": "go/evidence/local-live-pglite-socket-path-3e9f71364c.json"
         }
       ],
       "implementation": [
