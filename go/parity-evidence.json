@@ -26999,6 +26999,18 @@
         "path": "go/bonds/cron/bullmq/published_typescript_test.go",
         "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
         "receipt": "go/evidence/local-live-bullmq-cron-errors-a6fe9f9d01.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/published_typescript_test.go",
+        "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
+        "receipt": "go/evidence/local-live-bullmq-order-d436435f39.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/bullmq_test.go",
+        "case": "TestBullMQRedisLive",
+        "receipt": "go/evidence/local-live-bullmq-order-d436435f39.json"
       }
     ]
   },
