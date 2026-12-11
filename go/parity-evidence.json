@@ -7664,6 +7664,18 @@
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestSendGridCredentialLive",
         "receipt": "go/evidence/vendor-live-mailgun-sendgrid-key-8650084e1b.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestSendGridScopeProbeRequiresMailSend",
+        "receipt": "go/evidence/stub-server-sendgrid-mail-scope-bef50b0ba8.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestSendGridCredentialLive",
+        "receipt": "go/evidence/vendor-live-sendgrid-mail-scope-bef50b0ba8.json"
       }
     ],
     "vendorBlockers": [
