@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { WorkflowConfig, WorkflowStep } from './types.js'
+import type { MobileReleaseOptions, WorkflowConfig, WorkflowJob, WorkflowStep } from './types.js'
 
 /**
  * Reusable step factory functions for common CI operations. Each method
@@ -109,6 +109,39 @@ export const commonSteps = {
     run: 'npx mlcl stage down --branch "$MOLECULE_STAGE_BRANCH" --force',
     env: { MOLECULE_STAGE_BRANCH: '${{ github.head_ref || github.event.ref }}' },
     'continue-on-error': true,
+  }),
+
+  /**
+   * Step that installs a JDK (for Android Gradle builds) with Gradle caching.
+   *
+   * @param version - JDK major version (default: `'21'`).
+   * @param distribution - JDK distribution (default: `'temurin'`).
+   * @returns A workflow step running `actions/setup-java@v4`.
+   */
+  setupJava: (version: string = '21', distribution: string = 'temurin'): WorkflowStep => ({
+    name: 'Setup Java',
+    uses: 'actions/setup-java@v4',
+    with: {
+      distribution,
+      'java-version': version,
+      cache: 'gradle',
+    },
+  }),
+
+  /**
+   * Step that installs Ruby with optional Bundler caching (for Fastlane).
+   *
+   * @param version - Ruby version (default: `'3.3'`).
+   * @param bundlerCache - Whether to enable Bundler gem caching (default: `true`).
+   * @returns A workflow step running `ruby/setup-ruby@v1`.
+   */
+  setupRuby: (version: string = '3.3', bundlerCache: boolean = true): WorkflowStep => ({
+    name: 'Setup Ruby',
+    uses: 'ruby/setup-ruby@v1',
+    with: {
+      'ruby-version': version,
+      'bundler-cache': bundlerCache,
+    },
   }),
 }
 
@@ -467,4 +500,203 @@ export const workflows = {
       },
     },
   }),
+
+  /**
+   * Mobile store release workflow for Capacitor iOS & Android apps using Fastlane.
+   *
+   * Runs Android builds (signed `.aab` + Google Play `fastlane supply`) on
+   * `ubuntu-latest` with JDK 21 and iOS builds (signed `.ipa` + TestFlight
+   * `fastlane pilot`) on macOS (`macos-15`) using App Store Connect API keys
+   * (zero interactive 2FA). Supports both manual `workflow_dispatch` runs
+   * (with `platform` and `android_track` inputs) and tag-triggered releases.
+   *
+   * Expected repository secrets:
+   * - Shared: `VITE_API_URL` (absolute `https://` API origin baked into the WebView bundle)
+   * - Android: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+   *   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`
+   * - iOS: `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`,
+   *   `APP_STORE_CONNECT_API_KEY_BASE64`, `MATCH_GIT_URL`, `MATCH_PASSWORD`
+   *
+   * @param options - Optional workspace directory, platform list, runner/runtime versions, and default track.
+   * @returns A complete mobile release workflow config ready for `generateWorkflow()`.
+   */
+  mobileRelease: (options: MobileReleaseOptions = {}): WorkflowConfig => {
+    const appDir = options.appDir ?? 'app'
+    const platforms = options.platforms ?? ['android', 'ios']
+    const nodeVersion = options.nodeVersion ?? '22'
+    const javaVersion = options.javaVersion ?? '21'
+    const rubyVersion = options.rubyVersion ?? '3.3'
+    const macosRunner = options.macosRunner ?? 'macos-15'
+    const androidTrack = options.androidTrack ?? 'internal'
+    const tagPattern = options.tagPattern ?? 'mobile-v*'
+    const workdir = appDir === '.' ? undefined : appDir
+    const androidDir = appDir === '.' ? 'android' : `${appDir}/android`
+    const iosDir = appDir === '.' ? 'ios/App' : `${appDir}/ios/App`
+    const aabPath = `${androidDir}/app/build/outputs/bundle/release/app-release.aab`
+
+    const jobs: Record<string, WorkflowJob> = {}
+
+    if (platforms.includes('android')) {
+      jobs.android = {
+        name: 'Build & Submit Android (Google Play)',
+        'runs-on': 'ubuntu-latest',
+        if: "github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'android'",
+        steps: [
+          commonSteps.checkout(),
+          commonSteps.setupNode(nodeVersion),
+          commonSteps.setupJava(javaVersion),
+          {
+            name: 'Setup Android SDK',
+            uses: 'android-actions/setup-android@v3',
+          },
+          commonSteps.npmInstall(),
+          {
+            name: 'Build web bundle for mobile',
+            ...(workdir ? { 'working-directory': workdir } : {}),
+            run: 'npm run build',
+            env: {
+              VITE_API_URL: '${{ secrets.VITE_API_URL }}',
+            },
+          },
+          {
+            name: 'Sync Capacitor Android project',
+            ...(workdir ? { 'working-directory': workdir } : {}),
+            run: 'npx cap sync android',
+          },
+          {
+            name: 'Decode Android signing keystore',
+            ...(workdir ? { 'working-directory': workdir } : {}),
+            if: "secrets.ANDROID_KEYSTORE_BASE64 != ''",
+            run: 'echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release.keystore',
+            env: {
+              ANDROID_KEYSTORE_BASE64: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}',
+            },
+          },
+          {
+            name: 'Build release Android App Bundle (.aab)',
+            'working-directory': androidDir,
+            run: './gradlew bundleRelease',
+            env: {
+              ANDROID_KEYSTORE_PATH: 'release.keystore',
+              ANDROID_KEYSTORE_PASSWORD: '${{ secrets.ANDROID_KEYSTORE_PASSWORD }}',
+              ANDROID_KEY_ALIAS: '${{ secrets.ANDROID_KEY_ALIAS }}',
+              ANDROID_KEY_PASSWORD: '${{ secrets.ANDROID_KEY_PASSWORD }}',
+            },
+          },
+          {
+            name: 'Upload Android App Bundle artifact',
+            uses: 'actions/upload-artifact@v4',
+            with: {
+              name: 'android-release-aab',
+              path: aabPath,
+            },
+          },
+          commonSteps.setupRuby(rubyVersion, false),
+          {
+            name: 'Install Fastlane',
+            run: 'gem install fastlane --no-document',
+          },
+          {
+            name: 'Upload to Google Play',
+            ...(workdir ? { 'working-directory': workdir } : {}),
+            if: "secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != ''",
+            run: [
+              'printf "%s" "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > play-service-account.json',
+              'trap "rm -f play-service-account.json android/release.keystore" EXIT',
+              'fastlane android deploy track:"${ANDROID_TRACK}"',
+            ].join('\n'),
+            env: {
+              GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}',
+              ANDROID_TRACK: `\${{ inputs.android_track || '${androidTrack}' }}`,
+            },
+          },
+        ],
+      }
+    }
+
+    if (platforms.includes('ios')) {
+      jobs.ios = {
+        name: 'Build & Submit iOS (App Store Connect)',
+        'runs-on': macosRunner,
+        if: "github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'ios'",
+        steps: [
+          commonSteps.checkout(),
+          commonSteps.setupNode(nodeVersion),
+          commonSteps.setupRuby(rubyVersion, false),
+          {
+            name: 'Install Fastlane',
+            run: 'gem install fastlane --no-document',
+          },
+          commonSteps.npmInstall(),
+          {
+            name: 'Build web bundle for mobile',
+            ...(workdir ? { 'working-directory': workdir } : {}),
+            run: 'npm run build',
+            env: {
+              VITE_API_URL: '${{ secrets.VITE_API_URL }}',
+            },
+          },
+          {
+            name: 'Sync Capacitor iOS project',
+            ...(workdir ? { 'working-directory': workdir } : {}),
+            run: 'npx cap sync ios',
+          },
+          {
+            name: 'Install CocoaPods dependencies (when Podfile exists)',
+            'working-directory': iosDir,
+            run: 'if [ -f Podfile ]; then pod install --repo-update; fi',
+          },
+          {
+            name: 'Build signed IPA & upload to TestFlight',
+            ...(workdir ? { 'working-directory': workdir } : {}),
+            if: "secrets.APP_STORE_CONNECT_API_KEY_ID != ''",
+            run: 'fastlane ios beta',
+            env: {
+              APP_STORE_CONNECT_API_KEY_ID: '${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}',
+              APP_STORE_CONNECT_ISSUER_ID: '${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}',
+              APP_STORE_CONNECT_API_KEY_BASE64: '${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}',
+              MATCH_GIT_URL: '${{ secrets.MATCH_GIT_URL }}',
+              MATCH_PASSWORD: '${{ secrets.MATCH_PASSWORD }}',
+            },
+          },
+          {
+            name: 'Upload iOS IPA artifact',
+            uses: 'actions/upload-artifact@v4',
+            if: 'always()',
+            with: {
+              name: 'ios-release-ipa',
+              path: `${appDir === '.' ? '' : `${appDir}/`}*.ipa`,
+              'if-no-files-found': 'ignore',
+            },
+          },
+        ],
+      }
+    }
+
+    return {
+      name: 'Mobile Release',
+      on: {
+        push: { tags: [tagPattern] },
+        workflow_dispatch: {
+          inputs: {
+            platform: {
+              description: 'Mobile platform to build and submit',
+              required: true,
+              default: 'all',
+              type: 'choice',
+              options: ['all', 'android', 'ios'],
+            },
+            android_track: {
+              description: 'Google Play release track',
+              required: false,
+              default: androidTrack,
+              type: 'choice',
+              options: ['internal', 'alpha', 'beta', 'production'],
+            },
+          },
+        },
+      },
+      jobs,
+    }
+  },
 }

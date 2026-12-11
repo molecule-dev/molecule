@@ -22,6 +22,9 @@
  *   {@link SendResult}. Check `r.error` for 404/410 and delete that row so you stop pushing
  *   to it. (`send()` for a single subscription *throws* in that case.)
  * - `configure()` once at startup with your {@link VapidConfig} (email + keys).
+ * - For native mobile devices (Capacitor Android/iOS), bond a {@link NativePushProvider}
+ *   via {@link setNativeProvider} (e.g. `@molecule/api-push-notifications-fcm`) alongside
+ *   Web Push and fan out across all user devices with {@link sendToDevices}.
  *
  * @example
  * ```ts

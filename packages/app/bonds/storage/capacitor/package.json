@@ -1,0 +1,63 @@
+{
+  "name": "@molecule/app-storage-capacitor",
+  "version": "1.0.0",
+  "description": "Capacitor Preferences storage provider for @molecule/app-storage",
+  "homepage": "https://www.molecule.dev/packages/app-storage-capacitor",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "storage",
+    "capacitor",
+    "preferences",
+    "mobile"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/bonds/storage/capacitor"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-logger": "1.1.0",
+    "@molecule/app-storage": "1.1.1",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "peerDependencies": {
+    "@capacitor/preferences": "^7.0.0 || ^8.0.0 || ^9.0.0",
+    "@molecule/app-i18n": "^1.0.1",
+    "@molecule/app-logger": "^1.0.1",
+    "@molecule/app-storage": "^1.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@capacitor/preferences": {
+      "optional": true
+    },
+    "@molecule/app-storage": {
+      "optional": true
+    }
+  }
+}

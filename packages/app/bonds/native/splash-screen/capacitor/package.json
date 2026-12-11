@@ -1,0 +1,60 @@
+{
+  "name": "@molecule/app-splash-screen-capacitor",
+  "version": "1.0.0",
+  "description": "Capacitor splash screen provider for @molecule/app-splash-screen",
+  "homepage": "https://www.molecule.dev/packages/app-splash-screen-capacitor",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "splash-screen",
+    "capacitor",
+    "mobile"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/bonds/native/splash-screen/capacitor"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-splash-screen": "1.0.6",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "peerDependencies": {
+    "@capacitor/splash-screen": "^7.0.0 || ^8.0.0 || ^9.0.0",
+    "@molecule/app-i18n": "^1.0.1",
+    "@molecule/app-splash-screen": "^1.0.1"
+  },
+  "peerDependenciesMeta": {
+    "@capacitor/splash-screen": {
+      "optional": true
+    },
+    "@molecule/app-splash-screen": {
+      "optional": true
+    }
+  }
+}

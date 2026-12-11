@@ -156,3 +156,97 @@ export interface PushNotificationProvider {
    */
   fetchPublicKey?(): Promise<string | undefined>
 }
+
+/**
+ * Native mobile push delivery platform supported alongside Web Push.
+ *
+ * - `'fcm'` — Firebase Cloud Messaging (Android, and iOS apps using Firebase Messaging)
+ * - `'apn'` — Apple Push Notification service (iOS / iPadOS)
+ */
+export type NativePushPlatform = 'fcm' | 'apn'
+
+/**
+ * Any push delivery platform stored on a user device row (`@molecule/api-resource-device`).
+ */
+export type DevicePushPlatform = 'web' | NativePushPlatform
+
+/**
+ * Native push subscription shape stored by `@molecule/api-resource-device`.
+ */
+export interface NativePushSubscription {
+  /** Native device registration token (FCM token or APNs device token). */
+  registrationId: string
+  /** Optional registration marker (e.g. `'FCM'`). */
+  registrationType?: string
+}
+
+/**
+ * A device push target returned by `@molecule/api-resource-device`'s
+ * `getWithPushSubscription(userId)` (or constructed directly).
+ */
+export interface DevicePushTarget {
+  /** Optional device record identifier for pruning dead subscriptions. */
+  id?: string
+  /** Target platform (`'web'`, `'fcm'`, or `'apn'`). Inferred from `pushSubscription` when omitted. */
+  pushPlatform?: string | null
+  /** Stored subscription payload (Web `PushSubscription`, `NativePushSubscription`, or raw token string). */
+  pushSubscription: unknown
+}
+
+/**
+ * Result entry when sending to multiple native device tokens.
+ *
+ * Dead/unregistered tokens MUST surface in `error` with `statusCode: 410` (or `404`),
+ * matching Web Push semantics so callers prune dead device tokens uniformly.
+ */
+export interface NativeSendManyResult {
+  /** The target device registration token. */
+  token: string
+  /** Populated when delivery succeeded. */
+  result?: SendResult
+  /** Populated when delivery failed (e.g. unregistered token with `statusCode: 410`). */
+  error?: Error
+}
+
+/**
+ * Result entry returned by `sendToDevices()` for a mixed web + native device fan-out.
+ */
+export interface DeviceSendManyResult {
+  /** The original device target entry. */
+  target: DevicePushTarget
+  /** The resolved delivery platform for this target. */
+  platform: DevicePushPlatform
+  /** Populated when delivery succeeded. */
+  result?: SendResult
+  /** Populated when delivery failed (inspect `error.statusCode` for `404`/`410` pruning). */
+  error?: Error
+}
+
+/**
+ * Provider interface for native mobile push delivery (`'fcm'` or `'apn'`).
+ *
+ * Bond implementations via `setNativeProvider('fcm', provider)` or
+ * `setNativeProvider('apn', provider)` alongside the Web Push singleton provider.
+ */
+export interface NativePushProvider {
+  /** Primary native platform served by this provider. */
+  readonly platform: NativePushPlatform
+
+  /**
+   * Sends a push notification to a single native device token.
+   *
+   * Throws an error with `statusCode: 410` when the push service reports the token
+   * as unregistered/expired so callers can prune it.
+   */
+  send(token: string, payload: NotificationPayload, options?: SendOptions): Promise<SendResult>
+
+  /**
+   * Sends a push notification to multiple native device tokens, capturing
+   * per-token failures without aborting the batch.
+   */
+  sendMany(
+    tokens: string[],
+    payload: NotificationPayload,
+    options?: SendOptions,
+  ): Promise<NativeSendManyResult[]>
+}
