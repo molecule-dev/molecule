@@ -24,6 +24,20 @@
           "result": "passed"
         }
       ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_wiki_enforces_space_access_and_acyclic_hierarchy",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_wiki_delete_preserves_legacy_foreign_space_children",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs",
+          "result": "passed"
+        }
+      ]
     }
   },
   "tests": {

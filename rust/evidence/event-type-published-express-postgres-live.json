@@ -24,6 +24,15 @@
           "result": "passed"
         }
       ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
     }
   },
   "tests": {

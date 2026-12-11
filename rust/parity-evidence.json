@@ -2307,12 +2307,18 @@
         "mode": "local-live",
         "path": "rust/crates/vector/tests/pgvector_contract.rs",
         "receipt": "rust/evidence/pgvector-published-interoperation-local-live.json"
+      },
+      {
+        "case": "pgvector_native_and_published_providers_share_live_collections",
+        "mode": "local-live",
+        "path": "rust/crates/vector/tests/pgvector_contract.rs",
+        "receipt": "rust/evidence/pgvector-filter-and-schema-docker-live.json"
       }
     ],
     "implementation": [
       "rust/crates/vector/src/pgvector.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-vector-store-pinecone": {
     "checks": [
@@ -2320,12 +2326,18 @@
         "case": "pinecone_enforces_index_scope_and_normalizes_batch_filter_and_score_contracts",
         "mode": "stub-server",
         "path": "rust/crates/vector/tests/pinecone_contract.rs"
+      },
+      {
+        "case": "pinecone_matches_the_published_provider_on_the_same_protocol_fixture",
+        "mode": "stub-server",
+        "path": "rust/crates/vector/tests/pinecone_contract.rs",
+        "receipt": "rust/evidence/pinecone-published-loopback-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/vector/src/pinecone.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-video-generation": {
     "checks": [
@@ -13723,16 +13735,22 @@
       {
         "case": "Live event-type scaffold preflight for owner-scoped CRUD, buffered weekly availability and publication on both generated scaffold shapes and both databases",
         "mode": "client-e2e",
+        "receipt": "rust/evidence/playwright-event-type-live.json",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47946688195/job/147073897949",
         "runtimeCommit": "211ae3679512e67c9fd76c767522c6789e87520a",
-        "url": "https://github.com/molecule-dev/mlcl/blob/663c8ae63d9c297c6daeace19e257e0c51dac554/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-event-type-live.json"
+        "url": "https://github.com/molecule-dev/mlcl/blob/663c8ae63d9c297c6daeace19e257e0c51dac554/scripts/verify-rust-backend.mjs"
       },
       {
         "case": "postgres_event_catalog_and_atomic_availability",
         "mode": "local-live",
         "path": "rust/crates/event-type/tests/event_type_contract.rs",
         "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+      },
+      {
+        "case": "event_types_share_http_and_availability_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/event-type/tests/event_type_contract.rs",
+        "receipt": "rust/evidence/event-type-published-express-postgres-live.json"
       }
     ],
     "implementation": [
@@ -13740,7 +13758,8 @@
       "rust/crates/event-type/src/routes.rs",
       "rust/crates/event-type/src/store.rs",
       "rust/crates/event-type/schema/postgresql.sql",
-      "rust/crates/event-type/schema/sqlite.sql"
+      "rust/crates/event-type/schema/sqlite.sql",
+      "rust/crates/event-type/src/validation.rs"
     ],
     "status": "partial"
   },
@@ -15640,17 +15659,24 @@
       {
         "case": "Published-client preflight checks authentication and required, invalid, and missing wiki spaces across both scaffold shapes and databases",
         "mode": "client-e2e",
+        "receipt": "rust/evidence/playwright-wiki-share-live.json",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48026420573/job/147340109680",
         "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
-        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-wiki-share-live.json"
+        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/scripts/verify-rust-backend.mjs"
+      },
+      {
+        "case": "wiki_pages_share_http_and_hierarchy_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/wiki-page/tests/wiki_contract.rs",
+        "receipt": "rust/evidence/wiki-published-express-postgres-live.json"
       }
     ],
     "implementation": [
       "rust/crates/wiki-page/src/model.rs",
       "rust/crates/wiki-page/src/routes.rs",
       "rust/crates/wiki-page/src/store.rs",
-      "rust/crates/wiki-page/src/schema.sql"
+      "rust/crates/wiki-page/src/schema.sql",
+      "rust/crates/wiki-page/src/validation.rs"
     ],
     "status": "partial"
   },
