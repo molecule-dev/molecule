@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -88,14 +89,38 @@ func TestE2BIsolatedSandboxLive(t *testing.T) {
 	if result.Stdout != "go-e2b-ok" || result.Stderr != "go-e2b-error" || result.ExitCode != 7 {
 		t.Fatal("guest command changed stdout, stderr, or nonzero exit status")
 	}
-	check("pause disposable sandbox", handle.Sleep(t.Context()))
-	check("pause disposable sandbox idempotently", handle.Sleep(t.Context()))
+	background, err := handle.Exec(t.Context(), `nohup sleep 120 </dev/null >/dev/null 2>&1 & printf '%s' "$!"`, codesandbox.ExecOptions{})
+	check("start a harmless process to verify hibernation", err)
+	pid, err := strconv.Atoi(background.Stdout)
+	if err != nil || pid <= 1 || background.ExitCode != 0 {
+		t.Fatal("the fixture command did not return a process identifier")
+	}
+	hibernator := handle.(codesandbox.Hibernator)
+	hibernated, err := hibernator.Hibernate(t.Context())
+	check("hibernate disposable sandbox", err)
+	if !hibernated.ProcessesPreserved || hibernated.Mechanism != "pause" {
+		t.Fatal("E2B did not report a process-preserving suspension")
+	}
+	already, err := hibernator.Hibernate(t.Context())
+	check("confirm the disposable sandbox was already paused", err)
+	if !already.ProcessesPreserved || already.Mechanism != "pause" {
+		t.Fatal("E2B did not report the idempotent suspended state")
+	}
 	paused, err := provider.Describe(t.Context(), handle.ID())
 	check("inspect paused sandbox", err)
 	if paused.Status != codesandbox.Sleeping {
 		t.Fatal("passive description resumed a sleeping sandbox")
 	}
-	check("resume sandbox", handle.Wake(t.Context()))
+	resumed, err := handle.(codesandbox.Resumer).Resume(t.Context())
+	check("resume sandbox", err)
+	if !resumed.ProcessesPreserved || resumed.Mechanism != "resume" {
+		t.Fatal("E2B did not report process-preserving resume")
+	}
+	probe, err := handle.Exec(t.Context(), "kill -0 "+strconv.Itoa(pid), codesandbox.ExecOptions{})
+	check("check the fixture process after resuming", err)
+	if probe.ExitCode != 0 {
+		t.Fatal("the E2B process did not survive suspension and resume")
+	}
 	check("update sandbox deadline", handle.KeepAlive(t.Context(), 2*time.Minute))
 	contents, err = handle.ReadFile(t.Context(), filename)
 	check("read binary file after resuming", err)

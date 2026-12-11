@@ -37,6 +37,8 @@ type handle struct {
 }
 
 var _ codesandbox.Sandbox = (*handle)(nil)
+var _ codesandbox.Hibernator = (*handle)(nil)
+var _ codesandbox.Resumer = (*handle)(nil)
 
 func (*Provider) String() string   { return "E2B provider" }
 func (*Provider) GoString() string { return "E2B provider" }
@@ -85,30 +87,49 @@ func (h *handle) PreviewURL(port int) (string, error) {
 }
 
 func (h *handle) Sleep(ctx context.Context) error {
-	h.lifecycle.Lock()
-	defer h.lifecycle.Unlock()
-	reply, err := h.provider.send(ctx, http.MethodPost, "/sandboxes/"+h.id+"/pause", nil, map[string]bool{"memory": true}, nil)
-	if reply.Status == http.StatusConflict {
-		return nil
-	}
+	_, err := h.Hibernate(ctx)
 	return err
 }
 
+func (h *handle) Hibernate(ctx context.Context) (codesandbox.Hibernation, error) {
+	h.lifecycle.Lock()
+	defer h.lifecycle.Unlock()
+	reply, err := h.provider.send(ctx, http.MethodPost, "/sandboxes/"+h.id+"/pause", nil, map[string]bool{"memory": true}, nil)
+	result := codesandbox.Hibernation{ProcessesPreserved: true, Mechanism: "pause"}
+	if reply.Status == http.StatusConflict {
+		current, inspectErr := h.provider.Describe(ctx, h.id)
+		if inspectErr != nil || current.Status != codesandbox.Sleeping {
+			return codesandbox.Hibernation{}, errors.Join(err, inspectErr)
+		}
+		result.Detail = "the sandbox was already paused"
+		return result, nil
+	}
+	if err != nil {
+		return codesandbox.Hibernation{}, err
+	}
+	return result, nil
+}
+
 func (h *handle) Wake(ctx context.Context) error {
+	_, err := h.Resume(ctx)
+	return err
+}
+
+func (h *handle) Resume(ctx context.Context) (codesandbox.Hibernation, error) {
 	h.lifecycle.Lock()
 	defer h.lifecycle.Unlock()
 	wire, err := h.provider.connect(ctx, h.id)
 	if err != nil {
-		return err
+		return codesandbox.Hibernation{}, err
 	}
 	newGuest, err := h.provider.guestFor(wire)
 	if err != nil {
-		return err
+		return codesandbox.Hibernation{}, err
 	}
 	h.mu.Lock()
 	h.guest = newGuest
 	h.mu.Unlock()
-	return nil
+	return codesandbox.Hibernation{ProcessesPreserved: true, Mechanism: "resume"}, nil
 }
 
 func (h *handle) KeepAlive(ctx context.Context, timeout time.Duration) error {

@@ -21,6 +21,7 @@ func TestE2BScopedControlPlaneAndProcessProtocol(t *testing.T) {
 	const own, foreign = "go-sandbox-owned", "go-sandbox-foreign"
 	var starts, kills, connects, deletions atomic.Int32
 	var paused atomic.Bool
+	var pauseConflict atomic.Bool
 	var missing atomic.Bool
 	writeFrame := func(w http.ResponseWriter, flags byte, payload any) {
 		t.Helper()
@@ -83,7 +84,11 @@ func TestE2BScopedControlPlaneAndProcessProtocol(t *testing.T) {
 			}
 			_ = json.NewEncoder(w).Encode(rows)
 		case "POST /sandboxes/" + own + "/pause":
-			if paused.Swap(true) {
+			var request struct{ Memory bool }
+			if json.NewDecoder(r.Body).Decode(&request) != nil || !request.Memory {
+				t.Error("hibernation did not request a memory snapshot")
+			}
+			if pauseConflict.Load() || paused.Swap(true) {
 				w.WriteHeader(http.StatusConflict)
 				return
 			}
@@ -145,14 +150,24 @@ func TestE2BScopedControlPlaneAndProcessProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal("scoped sandbox fixture did not start")
 	}
-	if err := sandbox.Sleep(ctx); err != nil || sandbox.Sleep(ctx) != nil {
-		t.Fatal("pause was not idempotent")
+	pauser := sandbox.(codesandbox.Hibernator)
+	pauseConflict.Store(true)
+	if result, err := pauser.Hibernate(ctx); err == nil || result.ProcessesPreserved || paused.Load() {
+		t.Fatal("a conflicting pause misreported success while the sandbox was still running")
+	}
+	pauseConflict.Store(false)
+	if result, err := pauser.Hibernate(ctx); err != nil || !result.ProcessesPreserved || result.Mechanism != "pause" || result.Detail != "" {
+		t.Fatal("hibernation did not report a preserved memory snapshot")
+	}
+	if result, err := pauser.Hibernate(ctx); err != nil || !result.ProcessesPreserved || result.Detail != "the sandbox was already paused" {
+		t.Fatal("hibernation did not report an already paused sandbox without restarting it")
 	}
 	items, err := provider.List(ctx, codesandbox.Query{ProjectID: "go-fixture-project"})
 	if err != nil || len(items) != 1 || items[0].Status != codesandbox.Sleeping || connects.Load() != 0 {
 		t.Fatal("passive enumeration resumed a sandbox or exposed another scope")
 	}
-	if err := sandbox.Wake(ctx); err != nil || connects.Load() != 1 {
+	resumed, err := sandbox.(codesandbox.Resumer).Resume(ctx)
+	if err != nil || !resumed.ProcessesPreserved || resumed.Mechanism != "resume" || connects.Load() != 1 {
 		t.Fatal("wake did not explicitly reconnect the sandbox")
 	}
 	result, err := sandbox.Exec(ctx, "go-fixture-command", codesandbox.ExecOptions{})
