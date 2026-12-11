@@ -26041,6 +26041,42 @@
           "path": "go/app/revenuecat_billing_test.go",
           "case": "TestRevenueCatBillingRouteBindsBuyer",
           "receipt": "go/evidence/local-live-revenuecat-record-d43e994727.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_test.go",
+          "case": "TestPostgreSQLPaymentRecords",
+          "receipt": "go/evidence/local-live-payment-record-events-2099ea73c1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestPostgreSQLUserBillingHTTP",
+          "receipt": "go/evidence/local-live-payment-record-events-2099ea73c1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_typescript_test.go",
+          "case": "TestPublishedPaymentRecordsSharePostgreSQL/Go",
+          "receipt": "go/evidence/local-live-payment-record-events-2099ea73c1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_typescript_test.go",
+          "case": "TestPublishedPaymentRecordsSharePostgreSQL/Published",
+          "receipt": "go/evidence/local-live-payment-record-events-2099ea73c1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_test.go",
+          "case": "TestSQLitePaymentRecords",
+          "receipt": "go/evidence/local-live-payment-record-events-2099ea73c1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestSQLiteUserBillingHTTP",
+          "receipt": "go/evidence/local-live-payment-record-events-2099ea73c1.json"
         }
       ],
       "implementation": [
