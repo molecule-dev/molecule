@@ -13,6 +13,10 @@ use sha2::Sha256;
 use tokio::{net::TcpListener, sync::mpsc};
 
 fn signed(body: &[u8], timestamp: i64, key: &str) -> HeaderMap {
+    signed_stamp(body, &timestamp.to_string(), key)
+}
+
+fn signed_stamp(body: &[u8], timestamp: &str, key: &str) -> HeaderMap {
     let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).unwrap();
     mac.update(format!("v0:{timestamp}:").as_bytes());
     mac.update(body);
@@ -20,7 +24,7 @@ fn signed(body: &[u8], timestamp: i64, key: &str) -> HeaderMap {
     let mut headers = HeaderMap::new();
     headers.insert(
         "x-slack-request-timestamp",
-        HeaderValue::from_str(&timestamp.to_string()).unwrap(),
+        HeaderValue::from_str(timestamp).unwrap(),
     );
     headers.insert(
         "x-slack-signature",
@@ -41,6 +45,10 @@ fn slack_signatures_enforce_freshness_and_normalize_events_and_commands() {
     assert!(!provider.verify_webhook_signature(&signed(form, now - 301, key), form));
     assert!(!provider.verify_webhook_signature(&signed(form, now + 302, key), form));
     assert!(!provider.verify_webhook_signature(&signed(form, now, "rust-other-key"), form));
+    assert!(!provider.verify_webhook_signature(&signed_stamp(form, &format!("+{now}"), key), form));
+    let mut duplicated = headers.clone();
+    duplicated.append("x-slack-signature", headers["x-slack-signature"].clone());
+    assert!(!provider.verify_webhook_signature(&duplicated, form));
     let slash = provider
         .parse_inbound(Value::String(String::from_utf8_lossy(form).into_owned()))
         .unwrap();
@@ -55,6 +63,9 @@ fn slack_signatures_enforce_freshness_and_normalize_events_and_commands() {
     assert_eq!(event.received_at.timestamp_millis(), 1_760_000_000_455);
     assert_eq!(event.payload, Some(payload));
     assert!(provider.parse_inbound(json!({"type":"unknown"})).is_err());
+    for value in ["text=rust-%ZZ", "text=rust-%FF", "text=rust-%"] {
+        assert!(provider.parse_inbound(json!(value)).is_err());
+    }
 }
 
 async fn reply(
@@ -84,30 +95,25 @@ async fn slack_formats_blocks_threads_and_attachments_at_chat_post_message() {
         },
     )
     .unwrap();
-    let result = provider
-        .send(
-            "rust-slack-room",
-            &OutboundMessage {
-                content: Content::Rich {
-                    text: "rust hello".to_owned(),
-                    buttons: vec![Button {
-                        label: "Rust action".to_owned(),
-                        value: "rust-action".to_owned(),
-                    }],
-                },
-                attachments: vec![Attachment {
-                    filename: Some("rust-fixture.png".to_owned()),
-                    content_type: Some("image/png".to_owned()),
-                    caption: Some("rust caption".to_owned()),
-                    source: Some(AttachmentSource::Url {
-                        url: "https://example.test/rust-fixture.png".to_owned(),
-                    }),
-                }],
-                thread_id: Some("rust-thread".to_owned()),
-            },
-        )
-        .await
-        .unwrap();
+    let message = OutboundMessage {
+        content: Content::Rich {
+            text: "rust hello".to_owned(),
+            buttons: vec![Button {
+                label: "Rust action".to_owned(),
+                value: "rust-action".to_owned(),
+            }],
+        },
+        attachments: vec![Attachment {
+            filename: Some("rust-fixture.png".to_owned()),
+            content_type: Some("image/png".to_owned()),
+            caption: Some("rust caption".to_owned()),
+            source: Some(AttachmentSource::Url {
+                url: "https://example.test/rust-fixture.png".to_owned(),
+            }),
+        }],
+        thread_id: Some("rust-thread".to_owned()),
+    };
+    let result = provider.send("rust-slack-room", &message).await.unwrap();
     assert_eq!(result.message_id, "1760000000.123456");
     assert_eq!(
         result.delivered_at.timestamp_micros(),
@@ -125,7 +131,92 @@ async fn slack_formats_blocks_threads_and_attachments_at_chat_post_message() {
         "https://example.test/rust-fixture.png"
     );
     assert_eq!(body["attachments"][0]["fallback"], "rust caption");
+    if let Some(fixture) = std::env::var_os("MOLECULE_TEST_SLACK_JS_FIXTURE") {
+        let expected = published_slack_reference(PathBuf::from(fixture), &message).await;
+        assert_eq!(expected["request"], body);
+        assert_eq!(expected["result"], json!(result));
+        assert_eq!(expected["features"], json!(provider.features()));
+    }
     server.abort();
+}
+
+async fn published_slack_reference(fixture: PathBuf, message: &OutboundMessage) -> Value {
+    const KEY: &str = "rust-slack-signing-fixture";
+    let form = "command=%2Frust&user_id=rust-slack-actor&text=first&text=rust+%26+Slack";
+    let now = Utc::now().timestamp();
+    let signed_for = |headers: HeaderMap, body: &str| {
+        let headers: serde_json::Map<String, Value> = headers
+            .iter()
+            .map(|(name, value)| (name.as_str().to_owned(), json!(value.to_str().unwrap())))
+            .collect();
+        json!({"headers":headers,"body":body})
+    };
+    let good = signed(form.as_bytes(), now, KEY);
+    let mut uppercase = good.clone();
+    let digest = good["x-slack-signature"].to_str().unwrap();
+    uppercase.insert(
+        "x-slack-signature",
+        format!("v0={}", digest[3..].to_ascii_uppercase())
+            .parse()
+            .unwrap(),
+    );
+    let signed_cases = [
+        signed_for(good.clone(), form),
+        signed_for(good, "rust-tampered"),
+        signed_for(signed(form.as_bytes(), now - 301, KEY), form),
+        signed_for(signed_stamp(form.as_bytes(), &format!("+{now}"), KEY), form),
+        signed_for(uppercase, form),
+    ];
+    let inbound = [
+        json!(form),
+        json!({"command":"/rust","user_id":"rust-preparsed","text":"rust-preparsed-body"}),
+        json!({"type":"event_callback","event":{"user":"rust-slack-event","ts":"1760000000.455","thread_ts":"rust-thread","text":"rust event"}}),
+        json!("text=rust-%ZZ"),
+        json!("text=rust-%FF"),
+        json!({"type":"unknown"}),
+    ];
+    let input = json!({"signed":signed_cases,"inbound":inbound});
+    let wire = serde_json::to_string(message).unwrap();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture.join("reference.mjs"))
+            .arg(wire)
+            .arg(input.to_string())
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(output.status.success(), "published Slack fixture failed");
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let provider = Slack::new(None, Some(KEY), SlackOptions::default()).unwrap();
+    let verify = signed_cases.map(|fixture| {
+        let mut headers = HeaderMap::new();
+        for (name, value) in fixture["headers"].as_object().unwrap() {
+            headers.insert(
+                axum::http::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+                value.as_str().unwrap().parse().unwrap(),
+            );
+        }
+        provider.verify_webhook_signature(&headers, fixture["body"].as_str().unwrap().as_bytes())
+    });
+    assert_eq!(verify, [true, false, false, false, false]);
+    assert_eq!(report["verify"], json!(verify));
+    let parsed = inbound.map(|payload| {
+        let uses_current_time = payload.is_string() || payload.get("command").is_some();
+        let Ok(message) = provider.parse_inbound(payload) else {
+            return Value::Null;
+        };
+        let mut normalized = serde_json::to_value(message).unwrap();
+        if uses_current_time {
+            normalized.as_object_mut().unwrap().remove("receivedAt");
+        }
+        normalized
+    });
+    assert_eq!(report["inbound"], json!(parsed));
+    report
 }
 
 #[tokio::test]
@@ -155,3 +246,4 @@ fn slack_configured_signing_key_verifies_one_synthetic_webhook() {
     assert!(!provider.verify_webhook_signature(&headers, b"rust-tampered"));
     assert!(!provider.verify_webhook_signature(&signed(payload, now - 301, &signing_key), payload));
 }
+use std::{path::PathBuf, process::Command};

@@ -5324,6 +5324,7 @@ dependencies = [
  "http",
  "molecule-api",
  "molecule-api-http",
+ "percent-encoding",
  "serde_json",
  "sha2 0.10.9",
  "subtle",

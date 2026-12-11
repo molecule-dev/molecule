@@ -10,6 +10,7 @@ use molecule_api::channel::{
 };
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, json, send};
+use percent_encoding::percent_decode_str;
 use serde_json::{Map, Value, json};
 use sha2::Sha256;
 use url::Url;
@@ -118,25 +119,29 @@ impl Slack {
         let Some(mut signing) = self.signing.clone() else {
             return false;
         };
-        let Some(stamp) = headers
-            .get("x-slack-request-timestamp")
-            .and_then(|value| value.to_str().ok())
-        else {
+        let Some(stamp) = signed_header(headers, "x-slack-request-timestamp") else {
             return false;
         };
+        if !(1..=20).contains(&stamp.len()) || !stamp.bytes().all(|byte| byte.is_ascii_digit()) {
+            return false;
+        }
         let Ok(seconds) = stamp.parse::<i64>() else {
             return false;
         };
         if seconds.abs_diff(now_seconds) > self.tolerance_seconds {
             return false;
         }
-        let Some(signature) = headers
-            .get("x-slack-signature")
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("v0="))
+        let Some(signature) =
+            signed_header(headers, "x-slack-signature").and_then(|value| value.strip_prefix("v0="))
         else {
             return false;
         };
+        if !signature
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        {
+            return false;
+        }
         let mut digest = [0; 32];
         if hex::decode_to_slice(signature, &mut digest).is_err() {
             return false;
@@ -194,9 +199,17 @@ impl ChannelProvider for Slack {
 
     fn parse_inbound(&self, payload: Value) -> Result<InboundMessage, ChannelError> {
         if let Some(form) = payload.as_str() {
-            let fields = url::form_urlencoded::parse(form.as_bytes())
-                .map(|(key, value)| (key.into_owned(), Value::String(value.into_owned())))
-                .collect();
+            let fields = form
+                .split('&')
+                .filter(|segment| !segment.is_empty())
+                .map(|segment| {
+                    let (key, value) = segment.split_once('=').unwrap_or((segment, ""));
+                    Ok((
+                        decode_form_part(key)?,
+                        Value::String(decode_form_part(value)?),
+                    ))
+                })
+                .collect::<Result<Map<String, Value>, ChannelError>>()?;
             return Ok(slash(&Value::Object(fields), payload));
         }
         if payload["command"].is_string() && payload["user_id"].is_string() {
@@ -222,6 +235,29 @@ impl ChannelProvider for Slack {
             payload: Some(payload),
         })
     }
+}
+
+fn signed_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    let mut values = headers.get_all(name).into_iter();
+    let value = values.next()?.to_str().ok()?;
+    values.next().is_none().then_some(value)
+}
+
+fn decode_form_part(value: &str) -> Result<String, ChannelError> {
+    for (index, byte) in value.bytes().enumerate() {
+        if byte == b'%'
+            && !value
+                .as_bytes()
+                .get(index + 1..index + 3)
+                .is_some_and(|pair| pair.iter().all(u8::is_ascii_hexdigit))
+        {
+            return Err(ChannelError::InvalidPayload);
+        }
+    }
+    percent_decode_str(&value.replace('+', " "))
+        .decode_utf8()
+        .map(|decoded| decoded.into_owned())
+        .map_err(|_| ChannelError::InvalidPayload)
 }
 
 fn outbound(recipient: &str, message: &OutboundMessage) -> Value {
