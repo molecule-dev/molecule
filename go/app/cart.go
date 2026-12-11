@@ -150,7 +150,7 @@ func (h handlers) updateCartQuantity(w http.ResponseWriter, r *http.Request, vie
 		return
 	}
 	result, err := h.carts.UpdateQuantity(r.Context(), viewer.UserID, chi.URLParam(r, "itemId"), quantity)
-	cartResponse(w, 200, result, err, "updateQuantityFailed", "Failed to update cart item quantity")
+	cartResponse(w, 200, result, err, "updateFailed", "Failed to update cart item")
 }
 
 func cartQuantity(raw json.RawMessage) (int64, error) {

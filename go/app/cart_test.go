@@ -201,4 +201,33 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 	if cleared := current(owner); cleared.Total != 0 || cleared.Coupon != nil || len(cleared.Items) != 0 {
 		t.Fatal("clear cart did not remove the items and coupon atomically")
 	}
+	seed := read(f.call(201, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"quantity":1}`, base.ID)).Body.Bytes())
+	if len(seed.Items) != 1 {
+		t.Fatal("could not seed the isolated quantity rejection fixture")
+	}
+	blockCartQuantityUpdate(t, pool)
+	response := f.call(500, "PUT", itemPath+"/"+seed.Items[0].ID, owner, `{"quantity":2}`)
+	items := current(owner).Items
+	if response.Body.String() != `{"error":"Failed to update cart item","errorKey":"cart.error.updateFailed"}` || len(items) != 1 || items[0].Quantity != 1 {
+		t.Fatal("a database rejection changed the cart or leaked a private update diagnostic")
+	}
+}
+
+func blockCartQuantityUpdate(t *testing.T, pool database.Pool) {
+	t.Helper()
+	statements := []string{`CREATE TRIGGER "go-cart-reject-quantity" BEFORE UPDATE OF "quantity" ON "cart_items"
+		BEGIN SELECT RAISE(ABORT, 'go-private-quantity-rejection'); END`}
+	if _, postgresqlPool := pool.(*postgresql.Pool); postgresqlPool {
+		statements = []string{
+			`CREATE FUNCTION "go-cart-reject-quantity"() RETURNS trigger LANGUAGE plpgsql AS $$
+			BEGIN RAISE EXCEPTION 'go-private-quantity-rejection'; END; $$`,
+			`CREATE TRIGGER "go-cart-reject-quantity" BEFORE UPDATE OF "quantity" ON "cart_items"
+			FOR EACH ROW EXECUTE FUNCTION "go-cart-reject-quantity"()`,
+		}
+	}
+	for _, statement := range statements {
+		if _, err := pool.Exec(t.Context(), statement); err != nil {
+			t.Fatal("could not install the isolated cart rejection fixture")
+		}
+	}
 }

@@ -136,6 +136,19 @@ func verifyPublishedCart(t *testing.T, fixture string, publishedSchema bool) {
 		t.Fatal("Cart did not preserve a trusted external session subject")
 	}
 	verifySharedCartLock(t, pool, store, price, goOwner, item.ID, callPublished)
+	var before cart.Cart
+	if json.Unmarshal(app.call(200, "GET", route, goToken, "").Body.Bytes(), &before) != nil || len(before.Items) != 1 {
+		t.Fatal("could not read the shared cart after the concurrent writes")
+	}
+	blockCartQuantityUpdate(t, pool)
+	var rejection map[string]any
+	run("update-failed", &rejection)
+	failed := app.call(500, "PUT", route+"/items/"+before.Items[0].ID, goToken, `{"quantity":6}`)
+	match(failed.Body.Bytes(), rejection, "rejected quantity update")
+	var after cart.Cart
+	if json.Unmarshal(app.call(200, "GET", route, goToken, "").Body.Bytes(), &after) != nil || !reflect.DeepEqual(before, after) {
+		t.Fatal("a rejected Go or TypeScript update changed the stored cart")
+	}
 }
 
 func verifySharedCartLock(t *testing.T, pool database.Pool, store database.TransactionalDataStore, quote cart.PriceResolver,
@@ -284,6 +297,11 @@ try {
   } else if (action === 'race') {
     const value = await call(201, owner, 'POST', '/items', { productId, name, price: 19.99, quantity: 1 })
     process.stdout.write(JSON.stringify(value))
+  } else if (action === 'update-failed') {
+    const cart = await call(200, owner, 'GET', '')
+    const error = await call(500, owner, 'PUT', '/items/' + cart.items[0].id, { quantity: 6 })
+    assert.deepEqual(error, { error: 'Failed to update cart item', errorKey: 'cart.error.updateFailed' })
+    process.stdout.write(JSON.stringify(error))
   } else {
     for (const viewer of [owner, buyer]) {
       const empty = await call(200, viewer, 'GET', '')
