@@ -3346,6 +3346,24 @@
           "path": "go/core/aitools/no_test_run_test.go",
           "case": "TestPublishedInformationalCommandsMatchGo",
           "receipt": "go/evidence/local-live-informational-test-commands-df4c29309a.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/core/aitools/playwright_artifacts_test.go",
+          "case": "TestPlaywrightArtifactsRetainBoundedPrivateCopies",
+          "receipt": "go/evidence/stub-server-playwright-retention-51965e2194.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/core/aitools/playwright_artifacts_test.go",
+          "case": "TestPublishedPlaywrightArtifactRetention",
+          "receipt": "go/evidence/stub-server-playwright-retention-51965e2194.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/core/aitools/playwright_artifacts_test.go",
+          "case": "TestReadPlaywrightRunReportRetainsTheSanitizedFailure",
+          "receipt": "go/evidence/stub-server-playwright-retention-51965e2194.json"
         }
       ],
       "implementation": [
@@ -3363,7 +3381,8 @@
         "go/core/aitools/project_write.go",
         "go/core/aitools/suite_summary.go",
         "go/core/aitools/cut_run.go",
-        "go/core/aitools/no_test_run.go"
+        "go/core/aitools/no_test_run.go",
+        "go/core/aitools/playwright_artifacts.go"
       ]
     },
     "@molecule/api-ai-translation": {
