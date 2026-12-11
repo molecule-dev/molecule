@@ -18165,6 +18165,30 @@
         "path": "go/infrastructure/defaultbonds/portable_test.go",
         "case": "TestPortableDefaultAccountRoutes/sqlite",
         "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/device_contract_test.go",
+        "case": "TestPostgreSQLDeviceResourceContract",
+        "receipt": "go/evidence/local-live-device-web-push-39f76f9256.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/device_contract_test.go",
+        "case": "TestPostgreSQLDeviceResourceContract/web_push",
+        "receipt": "go/evidence/local-live-device-web-push-39f76f9256.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/device_contract_test.go",
+        "case": "TestSQLiteDeviceResourceContract",
+        "receipt": "go/evidence/local-live-device-web-push-39f76f9256.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/device_contract_test.go",
+        "case": "TestSQLiteDeviceResourceContract/web_push",
+        "receipt": "go/evidence/local-live-device-web-push-39f76f9256.json"
       }
     ]
   },
@@ -29939,6 +29963,24 @@
         "path": "go/bonds/cron/bullmq/bullmq_test.go",
         "case": "TestBullMQCloseDrainsRedisHandler",
         "receipt": "go/evidence/local-live-bullmq-drain-2876e42149.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/bullmq_test.go",
+        "case": "TestBullMQCloseDrainsRedisHandler",
+        "receipt": "go/evidence/local-live-bullmq-unknown-cancel-43d3ab5f24.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/published_typescript_test.go",
+        "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
+        "receipt": "go/evidence/local-live-bullmq-unknown-cancel-43d3ab5f24.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/bullmq_test.go",
+        "case": "TestBullMQRedisLive",
+        "receipt": "go/evidence/local-live-bullmq-unknown-cancel-43d3ab5f24.json"
       }
     ]
   },
