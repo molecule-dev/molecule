@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -72,6 +75,94 @@ func TestVideoHTTPJobsAreOwnerScoped(t *testing.T) {
 	}
 	if response := request("go-owner", http.MethodPost, path+"/cancel", ""); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "cancelled") {
 		t.Fatalf("owner cancel returned %d", response.Code)
+	}
+}
+
+func TestVideoRemoteMediaRequiresTrustedQueueOptions(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_FFMPEG") != "1" {
+		t.Skip("requires live FFmpeg")
+	}
+	ctx := t.Context()
+	clip := filepath.Join(t.TempDir(), "go-remote-source.mp4")
+	if err := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=red:s=64x48:r=10:d=0.4",
+		"-c:v", "libx264", "-threads", "1", clip).Run(); err != nil {
+		t.Fatal("could not generate the remote media fixture")
+	}
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		http.ServeFile(w, r, clip)
+	}))
+	defer server.Close()
+	jobs, output := videoJobs(t)
+	trustedOrigin, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal("could not parse the fixture origin")
+	}
+	jobs.renderer.config.OpenRemote = func(ctx context.Context, target *url.URL) (io.ReadCloser, error) {
+		if target.Scheme != trustedOrigin.Scheme || target.Host != trustedOrigin.Host || target.Path != "/go-remote-source.mp4" {
+			return nil, ErrPath
+		}
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+		if err != nil {
+			return nil, err
+		}
+		response, err := server.Client().Do(request)
+		if err != nil {
+			return nil, err
+		}
+		if response.StatusCode != http.StatusOK {
+			_ = response.Body.Close()
+			return nil, ErrPath
+		}
+		return response.Body, nil
+	}
+	timeline := Timeline{Duration: 0.4, Resolution: Resolution{64, 48}, FPS: 10, Tracks: []Track{{
+		ID: "go-video", Kind: "video", Clips: []Clip{{ID: "go-clip", Duration: 0.4, Source: server.URL + "/go-remote-source.mp4"}},
+	}}}
+	if _, err := jobs.Enqueue(ctx, "go-owner", timeline, Options{}); !errors.Is(err, ErrPath) {
+		t.Fatal("the default render queue accepted a remote URL")
+	}
+	handler, err := Handler(jobs, HTTPOptions{Owner: func(*http.Request) (string, bool) { return "go-owner", true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]any{"timeline": timeline, "options": map[string]bool{"allowRemoteSources": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rejected := httptest.NewRecorder()
+	handler.ServeHTTP(rejected, httptest.NewRequestWithContext(ctx, http.MethodPost, "/render", bytes.NewReader(body)))
+	if rejected.Code != http.StatusBadRequest || requests.Load() != 0 {
+		t.Fatal("an HTTP request opted into remote media")
+	}
+	job, err := jobs.Enqueue(ctx, "go-owner", timeline, Options{AllowRemoteSources: true})
+	if err != nil {
+		t.Fatal("could not enqueue the trusted remote media")
+	}
+	deliveries, err := jobs.queue.Receive(ctx, queue.ReceiveOptions{Limit: 1})
+	if err != nil || len(deliveries) != 1 || jobs.Process(ctx, deliveries[0].Message()) != nil {
+		t.Fatal("could not process the trusted remote media")
+	}
+	status, found := jobs.Status("go-owner", job.ID)
+	if !found || status.Status != Completed || requests.Load() != 1 {
+		t.Fatal("an approved remote source failed to render or was fetched more than once")
+	}
+	if rendered, err := os.Stat(filepath.Join(output, status.OutputURL)); err != nil || rendered.Size() == 0 {
+		t.Fatal("the scoped render output was missing")
+	}
+	config := jobs.renderer.config
+	config.MaxInputBytes = 8
+	bounded, err := Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const rejectedFile = "go-rejected-remote.mp4"
+	if _, err := bounded.Render(ctx, timeline, Options{AllowRemoteSources: true, OutputPath: rejectedFile}); !errors.Is(err, ErrPath) {
+		t.Fatal("the remote render exceeded its input budget")
+	}
+	if _, err := os.Stat(filepath.Join(output, rejectedFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("a rejected remote input left a rendered file")
 	}
 }
 

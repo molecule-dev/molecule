@@ -45,10 +45,11 @@ type jobSpec struct {
 }
 
 type jobRecord struct {
-	owner  string
-	status Status
-	spec   []byte
-	cancel context.CancelFunc
+	owner       string
+	status      Status
+	spec        []byte
+	allowRemote bool
+	cancel      context.CancelFunc
 }
 
 // Jobs runs a render queue with a shared in-process status store.
@@ -80,7 +81,7 @@ func (j *Jobs) Enqueue(ctx context.Context, owner string, timeline Timeline, opt
 	if err := validateTracks(timeline); err != nil {
 		return Job{}, err
 	}
-	if err := j.renderer.checkSources(timeline); err != nil {
+	if err := j.renderer.checkSources(timeline, options); err != nil {
 		return Job{}, err
 	}
 	encoded, err := json.Marshal(jobSpec{timeline, options})
@@ -92,7 +93,7 @@ func (j *Jobs) Enqueue(ctx context.Context, owner string, timeline Timeline, opt
 	message, _ := json.Marshal(struct {
 		ID string `json:"jobId"`
 	}{id})
-	record := &jobRecord{owner: owner, status: Status{Status: Queued}, spec: encoded}
+	record := &jobRecord{owner: owner, status: Status{Status: Queued}, spec: encoded, allowRemote: options.AllowRemoteSources}
 	j.mu.Lock()
 	if len(j.jobs) >= 1024 {
 		var oldest time.Time
@@ -182,6 +183,7 @@ func (j *Jobs) Process(ctx context.Context, message queue.Message) error {
 		j.mu.Unlock()
 		return nil
 	}
+	spec.Options.AllowRemoteSources = record.allowRemote
 	work, cancel := context.WithCancel(ctx)
 	record.cancel = cancel
 	initialProgress := 0.0

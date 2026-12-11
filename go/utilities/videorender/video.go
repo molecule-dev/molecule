@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -78,6 +80,8 @@ type Options struct {
 	Codec      string      `json:"codec,omitempty"`
 	CRF        *int        `json:"crf,omitempty"`
 	OutputPath string      `json:"-"`
+	// AllowRemoteSources lets trusted Go callers use Config.OpenRemote for this render.
+	AllowRemoteSources bool `json:"-"`
 }
 
 type Config struct {
@@ -88,6 +92,8 @@ type Config struct {
 	Timeout        time.Duration
 	MaxInputBytes  int64
 	MaxOutputBytes int64
+	// OpenRemote authorizes and opens remote media, including any redirect destinations.
+	OpenRemote func(context.Context, *url.URL) (io.ReadCloser, error)
 }
 
 type Renderer struct{ config Config }
@@ -141,31 +147,46 @@ type source struct {
 	video, audio    bool
 }
 
-func (r *Renderer) mediaName(relative string) (string, string, string, error) {
+func (r *Renderer) mediaName(relative string) (string, string, error) {
 	if filepath.IsAbs(relative) {
 		var err error
 		relative, err = filepath.Rel(r.config.MediaRoot, relative)
 		if err != nil {
-			return "", "", "", ErrPath
+			return "", "", ErrPath
 		}
 	}
 	if len(relative) > 2048 || !filepath.IsLocal(relative) {
-		return "", "", "", ErrPath
+		return "", "", ErrPath
 	}
 	for _, segment := range strings.Split(filepath.ToSlash(relative), "/") {
 		if !safeName.MatchString(segment) {
-			return "", "", "", ErrPath
+			return "", "", ErrPath
 		}
 	}
 	ext := strings.ToLower(filepath.Ext(relative))
-	container := containers[ext]
-	if container == "" {
-		return "", "", "", ErrPath
+	if containers[ext] == "" {
+		return "", "", ErrPath
 	}
-	return relative, ext, container, nil
+	return relative, ext, nil
 }
 
-func (r *Renderer) checkSources(timeline Timeline) error {
+func (r *Renderer) remoteSource(raw string, allowed bool) (*url.URL, string, error) {
+	if !allowed || r.config.OpenRemote == nil || len(raw) > 4096 {
+		return nil, "", ErrPath
+	}
+	target, err := url.Parse(raw)
+	if err != nil || target.Hostname() == "" || target.User != nil || target.Fragment != "" ||
+		target.Scheme != "http" && target.Scheme != "https" || strings.ContainsAny(target.Path, "\x00\t\r\n\\") {
+		return nil, "", ErrPath
+	}
+	ext := strings.ToLower(path.Ext(target.Path))
+	if containers[ext] == "" {
+		return nil, "", ErrPath
+	}
+	return target, ext, nil
+}
+
+func (r *Renderer) checkSources(timeline Timeline, options Options) error {
 	root, err := os.OpenRoot(r.config.MediaRoot)
 	if err != nil {
 		return ErrPath
@@ -175,7 +196,13 @@ func (r *Renderer) checkSources(timeline Timeline) error {
 	remaining := r.config.MaxInputBytes
 	for _, track := range timeline.Tracks {
 		for _, clip := range track.Clips {
-			name, _, _, err := r.mediaName(clip.Source)
+			if strings.Contains(clip.Source, "://") {
+				if _, _, err := r.remoteSource(clip.Source, options.AllowRemoteSources); err != nil {
+					return err
+				}
+				continue
+			}
+			name, _, err := r.mediaName(clip.Source)
 			if err != nil {
 				return err
 			}
@@ -193,19 +220,47 @@ func (r *Renderer) checkSources(timeline Timeline) error {
 	return nil
 }
 
-func (r *Renderer) snapshot(ctx context.Context, root *os.Root, temp, relative string, index int, budget *int64) (source, error) {
-	relative, ext, container, err := r.mediaName(relative)
-	if err != nil {
+func (r *Renderer) snapshot(ctx context.Context, root *os.Root, temp, reference string, index int, budget *int64, options Options) (source, error) {
+	if err := ctx.Err(); err != nil {
 		return source{}, err
 	}
-	input, err := root.Open(relative)
-	if err != nil {
+	if *budget <= 0 {
 		return source{}, ErrPath
+	}
+	var input io.ReadCloser
+	var ext string
+	if strings.Contains(reference, "://") {
+		target, remoteExt, err := r.remoteSource(reference, options.AllowRemoteSources)
+		if err != nil {
+			return source{}, err
+		}
+		input, err = r.config.OpenRemote(ctx, target)
+		if err != nil || input == nil {
+			if input != nil {
+				_ = input.Close()
+			}
+			if ctx.Err() != nil {
+				return source{}, ctx.Err()
+			}
+			return source{}, ErrPath
+		}
+		ext = remoteExt
+	} else {
+		relative, localExt, err := r.mediaName(reference)
+		if err != nil {
+			return source{}, err
+		}
+		file, err := root.Open(relative)
+		if err != nil {
+			return source{}, ErrPath
+		}
+		if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > *budget {
+			_ = file.Close()
+			return source{}, ErrPath
+		}
+		input, ext = file, localExt
 	}
 	defer input.Close()
-	if info, err := input.Stat(); err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > *budget {
-		return source{}, ErrPath
-	}
 	name := filepath.Join(temp, fmt.Sprintf("input-%03d%s", index, ext))
 	copy, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
@@ -220,7 +275,7 @@ func (r *Renderer) snapshot(ctx context.Context, root *os.Root, temp, relative s
 		return source{}, ErrPath
 	}
 	*budget -= n
-	return r.probe(ctx, name, container)
+	return r.probe(ctx, name, containers[ext])
 }
 
 type contextReader struct {

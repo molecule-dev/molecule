@@ -35,7 +35,7 @@ func (r *Renderer) arguments(ctx context.Context, root *os.Root, directory strin
 			media, exists := files[clip.Source]
 			if !exists {
 				var err error
-				media, err = r.snapshot(ctx, root, directory, clip.Source, len(files), &remaining)
+				media, err = r.snapshot(ctx, root, directory, clip.Source, len(files), &remaining, options)
 				if err != nil {
 					return nil, err
 				}
