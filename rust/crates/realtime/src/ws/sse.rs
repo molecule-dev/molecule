@@ -1,11 +1,11 @@
 //! Server-sent events and same-connection client posts on the Axum API port.
 
-use std::{collections::VecDeque, convert::Infallible, sync::Arc, time::Duration};
+use std::{collections::VecDeque, convert::Infallible, net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, RawQuery, State},
+    extract::{ConnectInfo, DefaultBodyLimit, RawQuery, State, rejection::BytesRejection},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{
         IntoResponse, Response,
@@ -16,6 +16,7 @@ use axum::{
 use futures_util::stream;
 use indexmap::IndexSet;
 use serde_json::{Value, json};
+use subtle::ConstantTimeEq;
 
 use super::{Connection, Options as RoomOptions, Ws, room_name};
 use crate::{Frame, Metadata, RealtimeError};
@@ -24,6 +25,8 @@ pub struct Options {
     pub keep_alive: Duration,
     pub cors_origin: Option<HeaderValue>,
     pub cors_credentials: bool,
+    /// Additional response headers on the stream, such as proxy settings.
+    pub stream_headers: HeaderMap,
     /// Allow client posts without credentials for transports exposing only public data.
     pub allow_uncredentialed_posts: bool,
 }
@@ -34,6 +37,7 @@ impl Default for Options {
             keep_alive: Duration::from_secs(30),
             cors_origin: None,
             cors_credentials: true,
+            stream_headers: HeaderMap::new(),
             allow_uncredentialed_posts: false,
         }
     }
@@ -59,7 +63,14 @@ impl Sse {
 
     pub fn router(&self, path: &str) -> Router {
         Router::new()
-            .route(path, get(subscribe).post(post).options(preflight))
+            .route(
+                path,
+                get(subscribe)
+                    .head(unsupported)
+                    .post(post)
+                    .options(preflight)
+                    .fallback(unsupported),
+            )
             .layer(DefaultBodyLimit::max(
                 self.rooms.options.max_message_bytes.get(),
             ))
@@ -81,7 +92,7 @@ impl Sse {
         response
     }
 
-    fn lookup(&self, id: &str, presented: &HeaderMap) -> bool {
+    fn lookup(&self, id: &str, presented: &HeaderMap, raw_query: &str) -> bool {
         let state = self
             .rooms
             .state
@@ -90,16 +101,38 @@ impl Sse {
         let Some(client) = state.clients.get(id) else {
             return false;
         };
-        let verifier = [header::AUTHORIZATION, header::COOKIE]
-            .into_iter()
-            .filter_map(|name| client.headers.get(&name).map(|value| (name, value)))
-            .collect::<Vec<_>>();
-        if verifier.is_empty() {
-            return self.options.allow_uncredentialed_posts;
+        let token = client.auth.get("token").and_then(Value::as_str);
+        let mut has_credential = token.is_some_and(|token| !token.is_empty());
+        for name in [header::AUTHORIZATION, header::COOKIE] {
+            if let Some(expected) = client.headers.get(&name) {
+                let actual = presented.get(&name).map_or(&[][..], HeaderValue::as_bytes);
+                if !bool::from(expected.as_bytes().ct_eq(actual)) {
+                    return false;
+                }
+                has_credential |= !expected.as_bytes().is_empty();
+            }
         }
-        verifier
-            .into_iter()
-            .all(|(name, value)| presented.get(name) == Some(value))
+        if let Some(expected) = token {
+            let supplied = url::form_urlencoded::parse(raw_query.as_bytes())
+                .find(|(name, _)| name == "token")
+                .map(|(_, value)| value);
+            let authorization = presented
+                .get(header::AUTHORIZATION)
+                .and_then(|header| header.to_str().ok())
+                .unwrap_or_default();
+            let actual = supplied
+                .as_deref()
+                .filter(|token| !token.is_empty())
+                .unwrap_or_else(|| {
+                    authorization
+                        .strip_prefix("Bearer ")
+                        .unwrap_or(authorization)
+                });
+            if !bool::from(expected.as_bytes().ct_eq(actual.as_bytes())) {
+                return false;
+            }
+        }
+        has_credential || self.options.allow_uncredentialed_posts
     }
 
     fn posted_to_room(&self, id: &str, room: &str) -> bool {
@@ -126,13 +159,25 @@ async fn preflight(State(app): State<Sse>) -> Response {
     app.cors(response)
 }
 
+async fn unsupported(State(app): State<Sse>) -> Response {
+    app.cors(StatusCode::METHOD_NOT_ALLOWED.into_response())
+}
+
 async fn subscribe(
     State(app): State<Sse>,
     RawQuery(raw): RawQuery,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
 ) -> Response {
     let (auth, rooms) = query(raw.as_deref().unwrap_or_default(), &headers);
-    let connection = match app.rooms.connect(headers, auth) {
+    let mut metadata = Metadata::new();
+    if let Some(Extension(ConnectInfo(peer))) = peer {
+        metadata.insert(
+            "remoteAddress".to_owned(),
+            Value::String(peer.ip().to_string()),
+        );
+    }
+    let connection = match app.rooms.connect(headers, auth, metadata) {
         Ok(connection) => connection,
         Err(RealtimeError::ClientLimit) => {
             return app.cors(failed(
@@ -166,7 +211,11 @@ async fn subscribe(
     response
         .headers_mut()
         .insert("x-accel-buffering", HeaderValue::from_static("no"));
-    app.cors(response)
+    let mut response = app.cors(response);
+    response
+        .headers_mut()
+        .extend(app.options.stream_headers.clone());
+    response
 }
 
 fn query(raw: &str, headers: &HeaderMap) -> (Metadata, VecDeque<String>) {
@@ -240,29 +289,44 @@ fn valid_event(name: &str) -> bool {
     !name.is_empty() && !name.contains(['\0', '\r', '\n'])
 }
 
-async fn post(State(app): State<Sse>, headers: HeaderMap, bytes: Bytes) -> Response {
-    let response = execute(&app, &headers, &bytes).await;
+async fn post(
+    State(app): State<Sse>,
+    RawQuery(raw): RawQuery,
+    headers: HeaderMap,
+    bytes: Result<Bytes, BytesRejection>,
+) -> Response {
+    let response = match bytes {
+        Ok(bytes) => execute(&app, &headers, &bytes, raw.as_deref().unwrap_or_default()).await,
+        Err(error) if error.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            failed(StatusCode::PAYLOAD_TOO_LARGE, "Message is too large")
+        }
+        Err(_) => failed(StatusCode::INTERNAL_SERVER_ERROR, "Internal error"),
+    };
     app.cors(response)
 }
 
-async fn execute(app: &Sse, headers: &HeaderMap, body: &[u8]) -> Response {
+async fn execute(app: &Sse, headers: &HeaderMap, body: &[u8], query: &str) -> Response {
     let Ok(payload) = serde_json::from_slice::<Value>(body) else {
         return failed(StatusCode::BAD_REQUEST, "Invalid JSON");
     };
     let Some(id) = payload["clientId"].as_str().filter(|id| !id.is_empty()) else {
         return failed(StatusCode::BAD_REQUEST, "Missing clientId");
     };
-    if !app.lookup(id, headers) {
+    if !app.lookup(id, headers, query) {
         return failed(StatusCode::NOT_FOUND, "Unknown clientId");
     }
-    let name = payload["event"].as_str().unwrap_or("message");
-    if !valid_event(name) {
-        return failed(StatusCode::BAD_REQUEST, "Invalid event");
-    }
+    let name = match payload.get("event") {
+        None => "message",
+        Some(Value::String(name)) if valid_event(name) => name,
+        _ => return failed(StatusCode::BAD_REQUEST, "Invalid event"),
+    };
     let frame = Frame {
         event: name.to_owned(),
         data: payload["data"].clone(),
-        room: payload["room"].as_str().map(str::to_owned),
+        room: payload["room"]
+            .as_str()
+            .filter(|room| !room.is_empty())
+            .map(str::to_owned),
     };
     match name {
         "molecule:join" => {

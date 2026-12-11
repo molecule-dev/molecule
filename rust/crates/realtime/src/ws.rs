@@ -122,6 +122,7 @@ impl Ws {
         self: &Arc<Self>,
         headers: HeaderMap,
         auth: Metadata,
+        connection_metadata: Metadata,
     ) -> Result<Connection, RealtimeError> {
         let mut state = self.state.lock().expect("realtime state lock poisoned");
         if state.closed {
@@ -157,7 +158,7 @@ impl Ws {
             .connection
             .clone();
         for hook in hooks {
-            hook(&connection.id, &Metadata::new());
+            hook(&connection.id, &connection_metadata);
         }
         Ok(connection)
     }
@@ -613,7 +614,7 @@ async fn upgrade(
 }
 
 async fn serve(mut socket: WebSocket, provider: Arc<Ws>, headers: HeaderMap, auth: Metadata) {
-    let Ok(mut connection) = provider.connect(headers, auth) else {
+    let Ok(mut connection) = provider.connect(headers, auth, Metadata::new()) else {
         let _ = socket.send(Message::Close(None)).await;
         return;
     };

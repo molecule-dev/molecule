@@ -1,8 +1,8 @@
-use std::{pin::Pin, sync::Arc, time::Duration};
+use std::{net::SocketAddr, pin::Pin, process::Command, sync::Arc, time::Duration};
 
 use axum::{
     body::Bytes,
-    http::{HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
 };
 use futures_util::{Stream, StreamExt};
 use molecule_api_realtime::{
@@ -16,6 +16,80 @@ use tokio::{net::TcpListener, sync::mpsc, time::timeout};
 
 const ROOM: &str = "rust-sse-room";
 const ORIGIN: &str = "https://app.example.test";
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule SSE provider"]
+async fn sse_http_events_match_the_published_provider() {
+    let provider = Sse::new(
+        Options {
+            keep_alive: Duration::from_millis(25),
+            cors_origin: Some(HeaderValue::from_static(ORIGIN)),
+            stream_headers: HeaderMap::from_iter([(
+                header::HeaderName::from_static("x-rust-stream"),
+                HeaderValue::from_static("fixture"),
+            )]),
+            ..Options::default()
+        },
+        ws::Options::default(),
+    );
+    let hub = provider.provider();
+    hub.on_join_request(Arc::new(|request| {
+        Box::pin(async move {
+            Ok(request.auth["token"] == "rust-sse-fixture" && request.room == "rust-sse-allowed")
+        })
+    }));
+    let (sender, mut received) = mpsc::unbounded_channel();
+    hub.on_message(Arc::new(move |room, _, event, data| {
+        sender.send(json!([room, event, data])).unwrap();
+    }));
+    let (peer_sender, mut remote_addresses) = mpsc::unbounded_channel();
+    hub.on_connection(Arc::new(move |_, metadata| {
+        peer_sender.send(metadata["remoteAddress"].clone()).unwrap();
+    }));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/rust-sse", listener.local_addr().unwrap());
+    let router = provider.router("/rust-sse");
+    let server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap();
+    });
+    let module = std::env::var_os("MOLECULE_TEST_SSE_JS_MODULE").unwrap();
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/sse-reference.mjs"
+            ))
+            .arg(module)
+            .arg(endpoint)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let expected: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let mut messages = Vec::new();
+    while let Ok(message) = received.try_recv() {
+        messages.push(message);
+    }
+    assert_eq!(json!(messages), expected["messages"]);
+    assert_eq!(
+        json!([remote_addresses.try_recv().unwrap()]),
+        expected["remoteAddresses"]
+    );
+    assert!(remote_addresses.try_recv().is_err());
+    hub.close().await;
+    server.abort();
+}
 
 #[tokio::test]
 async fn sse_stream_scopes_http_posts_to_the_connected_session_and_enforces_membership() {
