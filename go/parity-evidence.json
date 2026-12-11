@@ -27674,6 +27674,24 @@
         "path": "go/utilities/audiorender/published_typescript_test.go",
         "case": "TestAudioRequestValidationMatchesPublishedHandler/published-handler",
         "receipt": "go/evidence/local-live-audio-route-validation-ba442a9b85.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/published_typescript_test.go",
+        "case": "TestAudioFFmpegMixMatchesPublishedWorker",
+        "receipt": "go/evidence/local-live-audio-filter-graph-d03795d4e8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/published_typescript_test.go",
+        "case": "TestAudioFFmpegMixMatchesPublishedWorker/pan-filters-and-reverb",
+        "receipt": "go/evidence/local-live-audio-filter-graph-d03795d4e8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioRenderFFmpegFormatsAndTimeline",
+        "receipt": "go/evidence/local-live-audio-filter-graph-d03795d4e8.json"
       }
     ]
   },
