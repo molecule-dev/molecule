@@ -7261,6 +7261,18 @@
         "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
         "case": "TestPublishedPDFTextWire/nested-form-text",
         "receipt": "go/evidence/local-live-pdf-form-text-dd1dfee7e6.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+        "case": "TestPublishedPDFTextWire/compatibility-glyphs",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+        "case": "TestPublishedPDFTextWire/compatibility-glyphs-truncated",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
       }
     ]
   },
@@ -11577,6 +11589,18 @@
         "path": "go/bonds/oauth/apple/jwks_test.go",
         "case": "TestAppleSigningKeysLive",
         "receipt": "go/evidence/vendor-live-apple-keyset-and-credential-control-fc647ccf2d.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/apple/apple_test.go",
+        "case": "TestAppleIdentityProtocol",
+        "receipt": "go/evidence/stub-server-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/oauth/apple/jwks_test.go",
+        "case": "TestAppleSigningKeysLive",
+        "receipt": "go/evidence/vendor-live-contracts-4433f0deef.json"
       }
     ]
   },
@@ -12576,6 +12600,12 @@
         "path": "go/bonds/payments/capture/published_typescript_test.go",
         "case": "TestPublishedTypeScriptCaptureCardAndRefund",
         "receipt": "go/evidence/local-live-capture-operation-trace-0c1721d2dc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/payments/capture/published_typescript_test.go",
+        "case": "TestPublishedTypeScriptCaptureWebhookContract",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
       }
     ]
   },
@@ -16088,6 +16118,30 @@
         "path": "go/app/cart_test.go",
         "case": "TestSQLiteCartHTTP",
         "receipt": "go/evidence/local-live-cart-rate-limit-6f3b870994.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestPostgreSQLCartHTTP",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_typescript_test.go",
+        "case": "TestPublishedCartSharesPostgreSQL/go-schema",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_typescript_test.go",
+        "case": "TestPublishedCartSharesPostgreSQL/typescript-schema",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestSQLiteCartHTTP",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
       }
     ]
   },
@@ -17724,6 +17778,18 @@
         "path": "go/app/paypal_billing_test.go",
         "case": "TestSQLitePayPalPlanRevision",
         "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_billing_test.go",
+        "case": "TestPostgreSQLUserBillingHTTP",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_billing_test.go",
+        "case": "TestSQLiteUserBillingHTTP",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
       }
     ]
   },
@@ -20119,6 +20185,18 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_billing_test.go",
+        "case": "TestPostgreSQLUserBillingHTTP",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_billing_test.go",
+        "case": "TestSQLiteUserBillingHTTP",
+        "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
       }
     ]
   },
@@ -21257,6 +21335,24 @@
         "mode": "stub-server",
         "path": "go/bonds/sms/twilio/twilio_test.go",
         "case": "TestTwilioSMSProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/sms/twilio/published_test.go",
+        "case": "TestPublishedTwilioDeliveryStates",
+        "receipt": "go/evidence/stub-server-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/sms/twilio/twilio_test.go",
+        "case": "TestTwilioSMSCredentialsLive",
+        "receipt": "go/evidence/vendor-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/sms/twilio/twilio_test.go",
+        "case": "TestTwilioConfiguredSenderLive",
+        "receipt": "go/evidence/vendor-live-contracts-4433f0deef.json"
       },
       {
         "mode": "vendor-live",
