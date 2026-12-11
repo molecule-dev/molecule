@@ -229,4 +229,18 @@ func conversationHTTP(t *testing.T, pool database.Pool) {
 		f.call(204, "DELETE", path+"?conversationId="+value.ID, owner, "")
 	}
 	f.call(204, "DELETE", path, owner, "")
+	legacyID := uuid.New()
+	if _, err := store.Create(t.Context(), "conversations", database.Record{"id": legacyID, "projectId": project,
+		"messages": `"go-legacy-invalid-json"`, "aiContext": `[]`}); err != nil {
+		t.Fatal("could not create a conversation with legacy JSON fields")
+	}
+	if messages := conversationMessages(f, path, owner); len(messages) != 0 {
+		t.Fatal("legacy history should return an empty message list")
+	}
+	legacy, err := service.Read(t.Context(), ownerID, project)
+	if err != nil || legacy.ID != legacyID || legacy.Context.System != "" || legacy.Context.ToolState != nil || legacy.Context.Model != "" {
+		t.Fatal("legacy context should return a readable empty state")
+	}
+	f.call(403, "GET", path, outsider, "")
+	f.call(204, "DELETE", path, owner, "")
 }

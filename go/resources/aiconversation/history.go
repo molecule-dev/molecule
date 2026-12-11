@@ -69,20 +69,19 @@ func (s *Service) edit(ctx context.Context, user, project string, fn func(contex
 	})
 }
 
-func fromRow(row database.Record) (Conversation, error) {
+func fromRow(row database.Record) Conversation {
+	// Old conversation rows can contain strings or JSON with an outdated shape.
+	// Keep those projects readable without changing the stored fields on read.
 	messages, err := resourcewire.DecodeJSON[[]Message](row["messages"])
-	if err != nil {
-		return Conversation{}, err
-	}
-	if messages == nil {
+	if err != nil || messages == nil {
 		messages = []Message{}
 	}
 	state, err := resourcewire.DecodeJSON[Context](row["aiContext"])
 	if err != nil {
-		return Conversation{}, err
+		state = Context{}
 	}
 	return Conversation{ID: resourcewire.ID(row["id"]), ProjectID: resourcewire.ID(row["projectId"]), Messages: messages, Context: state,
-		CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}, nil
+		CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}
 }
 
 func lookup(ctx context.Context, store database.DataStore, project, id string) (Conversation, error) {
@@ -102,7 +101,7 @@ func lookup(ctx context.Context, store database.DataStore, project, id string) (
 	if len(rows) == 0 {
 		return Conversation{}, ErrNotFound
 	}
-	return fromRow(rows[0])
+	return fromRow(rows[0]), nil
 }
 
 func (s *Service) Read(ctx context.Context, user, project string) (Conversation, error) {
