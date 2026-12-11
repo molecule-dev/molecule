@@ -62,6 +62,7 @@ type Provider struct {
 	rooms        map[string]*roomState
 	roomOrder    []string
 	clients      map[string]struct{}
+	clientOrder  []string
 	storedBytes  int
 	pendingBytes int
 	pending      []Message
@@ -215,6 +216,7 @@ func (p *Provider) join(ctx context.Context, before *roomState, clientID string,
 	var callbacks []realtime.ConnectionHandler
 	if !connected {
 		p.clients[clientID] = struct{}{}
+		p.clientOrder = append(p.clientOrder, clientID)
 		callbacks = slices.Clone(p.connections)
 	}
 	if p.config.Send == nil {
@@ -436,11 +438,11 @@ func (p *Provider) Close() error {
 	}
 	p.closed = true
 	p.closing()
-	clients := slices.Sorted(maps.Keys(p.clients))
+	clients := p.clientOrder
 	callbacks := slices.Clone(p.disconnects)
 	clear(p.clients)
 	clear(p.rooms)
-	p.roomOrder, p.pending, p.guards = nil, nil, nil
+	p.roomOrder, p.clientOrder, p.pending, p.guards = nil, nil, nil, nil
 	p.messages, p.connections, p.disconnects = nil, nil, nil
 	p.pendingBytes, p.storedBytes = 0, 0
 	p.mu.Unlock()

@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,124 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/realtime/yjs"
 	"github.com/molecule-dev/molecule/go/core/realtime"
 )
+
+func TestPublishedYjsRoomLifecycle(t *testing.T) {
+	engine := os.Getenv("MOLECULE_TEST_YJS_NODE_DIR")
+	if engine == "" {
+		t.Skip("requires the pinned published Yjs provider")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	const source = `
+import assert from 'node:assert/strict';
+import {createProvider} from '@molecule/api-realtime-yjs';
+const p = createProvider();
+const connected = [], disconnected = [], inbound = [];
+p.onConnection(id=>connected.push(id));
+p.onDisconnection((id,reason)=>disconnected.push([id,reason]));
+p.onMessage((room,client,event,data)=>inbound.push({room,client,event,data}));
+try {
+  const notes = await p.createRoom('go-notes',{persistent:true,maxClients:2,metadata:{purpose:'go-review'}});
+  const draft = await p.createRoom('go-draft');
+  await p.joinRoom(notes.id,'go-zed');
+  await p.joinRoom(notes.id,'go-ada');
+  await assert.rejects(p.joinRoom(notes.id,'go-outsider'));
+  await p.joinRoom(draft.id,'go-ada');
+  await p.broadcast(notes.id,'go-broadcast',{text:'go-shared'});
+  await p.sendTo('go-ada','go-direct',{text:'go-private'});
+  await assert.rejects(p.sendTo('go-outsider','go-direct',{}));
+  p.applyInbound({roomId:notes.id,clientId:'go-zed',event:'go-edit',data:{text:'go-proposal'}});
+  const frames = p.pending().map(({roomId:room,clientId:client,event,data}) =>
+    event === 'yjs:update' ? {room,client,event} : {room,client,event,data});
+  await p.leaveRoom(draft.id,'go-ada');
+  await p.leaveRoom(notes.id,'go-zed');
+  await p.leaveRoom(notes.id,'go-ada');
+  const rooms = await p.getRooms();
+  assert.equal(rooms.length,1);
+  assert.equal(rooms[0].clients.length,0);
+  assert.equal(p.getDoc(notes.id).getText('page').toString(),'');
+  await p.close();
+  assert.deepEqual(await p.getRooms(),[]);
+  process.stdout.write(JSON.stringify({connected,disconnected,inbound,frames,rooms}));
+} finally {
+  await p.close();
+}
+`
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", source)
+	command.Dir = engine
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	output, err := command.Output()
+	var want map[string]any
+	if err != nil || json.Unmarshal(output, &want) != nil {
+		t.Fatal("the published Yjs provider did not finish its room lifecycle")
+	}
+	p, err := yjs.New(yjs.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	type frame struct {
+		Room   string          `json:"room"`
+		Client string          `json:"client"`
+		Event  string          `json:"event"`
+		Data   json.RawMessage `json:"data,omitempty"`
+	}
+	var connected []string
+	var disconnected [][2]string
+	var inbound, frames []frame
+	p.OnConnection(func(id string) { connected = append(connected, id) })
+	p.OnDisconnection(func(id, reason string) { disconnected = append(disconnected, [2]string{id, reason}) })
+	p.OnMessage(func(_ context.Context, room, client, event string, data json.RawMessage) {
+		inbound = append(inbound, frame{Room: room, Client: client, Event: event, Data: data})
+	})
+	notes, err := p.CreateRoom(ctx, "go-notes", realtime.RoomOptions{Persistent: true, MaxClients: 2, Metadata: map[string]any{"purpose": "go-review"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := p.CreateRoom(ctx, "go-draft", realtime.RoomOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, member := range [][2]string{{notes.ID, "go-zed"}, {notes.ID, "go-ada"}, {draft.ID, "go-ada"}} {
+		if err := p.JoinRoom(ctx, member[0], member[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !errors.Is(p.JoinRoom(ctx, notes.ID, "go-outsider"), realtime.ErrCapacity) ||
+		!errors.Is(p.SendTo(ctx, "go-outsider", "go-direct", nil), realtime.ErrUnknownClient) {
+		t.Fatal("room capacity or direct-send identity checks did not reject an outsider")
+	}
+	if err := p.Broadcast(ctx, notes.ID, "go-broadcast", map[string]string{"text": "go-shared"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SendTo(ctx, "go-ada", "go-direct", map[string]string{"text": "go-private"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.ApplyInbound(ctx, yjs.Message{RoomID: notes.ID, ClientID: "go-zed", Event: "go-edit", Data: map[string]string{"text": "go-proposal"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, message := range p.Pending() {
+		data, _ := message.Data.(json.RawMessage)
+		frames = append(frames, frame{Room: message.RoomID, Client: message.ClientID, Event: message.Event, Data: data})
+	}
+	for _, member := range [][2]string{{draft.ID, "go-ada"}, {notes.ID, "go-zed"}, {notes.ID, "go-ada"}} {
+		if err := p.LeaveRoom(ctx, member[0], member[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rooms := p.Rooms()
+	if len(rooms) != 1 || len(rooms[0].Clients) != 0 || docText(p.GetDoc(notes.ID)) != "" {
+		t.Fatal("room retention or application events changed document state")
+	}
+	if err := p.Close(); err != nil || len(p.Rooms()) != 0 {
+		t.Fatal("closing the provider did not release its rooms")
+	}
+	wire, err := json.Marshal(map[string]any{"rooms": rooms, "connected": connected, "disconnected": disconnected, "inbound": inbound, "frames": frames})
+	var got map[string]any
+	if err != nil || json.Unmarshal(wire, &got) != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("Go and the published Yjs provider reported different room lifecycle events")
+	}
+}
 
 func TestYjsNodePeerConvergenceLive(t *testing.T) {
 	engine := os.Getenv("MOLECULE_TEST_YJS_NODE_DIR")
