@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0cb4ac518d769277d42160bfd6dee8c3dcc7d625",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T06:13:43Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+      "case": "TestInPlaceRolloutSoakBoundsBlockingProbe",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/deployrollout/defaultrollout/published_test.go",
+      "case": "TestPublishedRolloutContract",
+      "status": "passed"
+    }
+  ]
+}

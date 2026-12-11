@@ -9848,6 +9848,18 @@
           "path": "go/bonds/deployrollout/defaultrollout/published_test.go",
           "case": "TestPublishedRolloutContract",
           "receipt": "go/evidence/stub-rollout-b18d764c48.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestInPlaceRolloutSoakBoundsBlockingProbe",
+          "receipt": "go/evidence/stub-server-rollout-soak-0cb4ac518d.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/defaultrollout/published_test.go",
+          "case": "TestPublishedRolloutContract",
+          "receipt": "go/evidence/stub-server-rollout-soak-0cb4ac518d.json"
         }
       ],
       "implementation": [
