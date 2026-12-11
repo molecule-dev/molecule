@@ -522,6 +522,12 @@
   "@molecule/api-ai-alibaba": {
     "checks": [
       {
+        "case": "alibaba_live_responses_reports_web_search_and_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-openai/tests/alibaba_contract.rs",
+        "receipt": "rust/evidence/alibaba-chat-and-search-vendor-live.json"
+      },
+      {
         "case": "alibaba_chat_uses_native_thinking_and_keeps_search_off_compatible_hosts",
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/alibaba_contract.rs"
@@ -535,7 +541,7 @@
         "case": "alibaba_live_chat_reports_text_and_usage",
         "mode": "vendor-live",
         "path": "rust/crates/ai-openai/tests/alibaba_contract.rs",
-        "receipt": "rust/evidence/alibaba-chat-live.json"
+        "receipt": "rust/evidence/alibaba-canonical-chat-usage-live.json"
       }
     ],
     "implementation": [
