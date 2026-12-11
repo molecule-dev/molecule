@@ -838,11 +838,17 @@
           "path": "go/bonds/aiagents/llm/llm_test.go",
           "case": "TestLiveLLMWithKnownTool",
           "receipt": "go/evidence/vendor-live-llm-agent-7fea3e2b1a.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-agents-llm"
         }
       ],
       "implementation": [
         "go/bonds/aiagents/llm/llm.go",
-        "go/core/aiagents/agents.go"
+        "go/core/aiagents/agents.go",
+        "go/bonds/aiagents/llm/browser_js.go"
       ]
     },
     "@molecule/api-ai-alibaba": {

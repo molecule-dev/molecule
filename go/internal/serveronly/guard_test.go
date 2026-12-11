@@ -20,6 +20,7 @@ func TestBrowserImportGuard(t *testing.T) {
 	const secretsBonds = "bonds/secrets/"
 	for _, module := range []struct{ name, path string }{
 		{"ai", "core/ai"}, {"ai-tools", "core/aitools"}, {"payments", "core/payments"},
+		{"ai-agents-llm", "bonds/aiagents/llm"},
 		{"payments-stripe", "bonds/payments/stripe"},
 		{"payments-paypal", "bonds/payments/paypal"},
 		{"payments-capture", "bonds/payments/capture"},
