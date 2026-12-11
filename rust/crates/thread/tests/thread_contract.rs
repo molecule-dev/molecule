@@ -260,7 +260,7 @@ async fn verify_messages(f: &Fixture, prefix: &str) {
     let page = request(
         &f.app,
         "GET",
-        &format!("{messages}?limit=1&offset=1"),
+        &format!("{messages}?limit=1extra&limit=3&offset=1&offset=0"),
         Some(&f.owner),
         Value::Null,
     )
@@ -278,6 +278,25 @@ async fn verify_messages(f: &Fixture, prefix: &str) {
     .await
     .status(StatusCode::CREATED);
     let other_id = other["id"].as_str().unwrap();
+    let other_uuid: Uuid = other_id.parse().unwrap();
+    let tied_at = chrono::DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
+        .unwrap()
+        .to_utc();
+    f.database.query(r#"UPDATE threads SET "updatedAt" = $1 WHERE "creatorId" = $2 AND (id = $3 OR id = $4)"#,
+        &[Parameter::Timestamp(tied_at), Parameter::Uuid(f.owner.id), Parameter::Uuid(f.thread), Parameter::Uuid(other_uuid)]).await.unwrap();
+    let tied = request(
+        &f.app,
+        "GET",
+        &format!("/threads?resourceId={prefix}&limit=2&limit=1&closed=false&closed=true"),
+        Some(&f.owner),
+        Value::Null,
+    )
+    .await
+    .status(StatusCode::OK);
+    let mut expected_ids = [f.thread, other_uuid];
+    expected_ids.sort();
+    assert_eq!(tied["data"][0]["id"], json!(expected_ids[0]));
+    assert_eq!(tied["data"][1]["id"], json!(expected_ids[1]));
     let other_message = request(
         &f.app,
         "POST",

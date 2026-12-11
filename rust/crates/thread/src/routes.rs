@@ -2,7 +2,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, State},
+    extract::{Path, RawQuery, State},
     http::StatusCode,
     middleware,
     routing::{get, put},
@@ -12,11 +12,10 @@ use molecule_api::{
     data_store::Page,
     database::DatabaseError,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{body::JsonBody, validation::query_values},
     resource::Error,
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -141,37 +140,50 @@ async fn create(
     Ok((StatusCode::CREATED, Json(thread)))
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Filters {
-    resource_type: Option<String>,
-    resource_id: Option<String>,
-    closed: Option<String>,
-    limit: Option<String>,
-    offset: Option<String>,
-}
-
-impl Filters {
-    fn page(&self, default: u32) -> Page {
-        Page::from_query(
-            self.limit.as_deref(),
-            self.offset.as_deref(),
-            NonZeroU32::new(default).expect("positive default page size"),
-            NonZeroU32::new(500).expect("positive maximum page size"),
-        )
-    }
+fn page_from_query(fields: &Map<String, Value>, default: u32) -> Page {
+    let first = |name| {
+        fields.get(name).and_then(|value| {
+            value
+                .as_str()
+                .or_else(|| value.as_array()?.first()?.as_str())
+        })
+    };
+    Page::from_query(
+        first("limit"),
+        first("offset"),
+        NonZeroU32::new(default).expect("positive default page size"),
+        NonZeroU32::new(500).expect("positive maximum page size"),
+    )
 }
 
 async fn list(
     State(app): State<ThreadRoutes>,
     Extension(ResourceUser(creator)): Extension<ResourceUser>,
-    Query(filters): Query<Filters>,
+    RawQuery(raw): RawQuery,
 ) -> Result<Json<Paginated<Thread>>, Error> {
-    let page = filters.page(20);
+    let filters = query_values(raw.as_deref().unwrap_or_default());
+    let page = page_from_query(&filters, 20);
+    if ["resourceType", "resourceId"]
+        .into_iter()
+        .any(|name| filters.get(name).is_some_and(Value::is_array))
+    {
+        return Ok(Json(Paginated {
+            data: Vec::new(),
+            total: 0,
+            limit: page.limit.get(),
+            offset: page.offset,
+        }));
+    }
     let query = ThreadQuery {
-        resource_type: filters.resource_type,
-        resource_id: filters.resource_id,
-        closed: match filters.closed.as_deref() {
+        resource_type: filters
+            .get("resourceType")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        resource_id: filters
+            .get("resourceId")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        closed: match filters.get("closed").and_then(Value::as_str) {
             Some("true") => Some(true),
             Some("false") => Some(false),
             _ => None,
@@ -240,11 +252,12 @@ async fn messages(
     State(app): State<ThreadRoutes>,
     Path(id): Path<String>,
     Extension(ResourceUser(creator)): Extension<ResourceUser>,
-    Query(filters): Query<Filters>,
+    RawQuery(raw): RawQuery,
 ) -> Result<Json<Paginated<Message>>, Error> {
     let id = id.parse().map_err(|_| app.missing())?;
+    let page = page_from_query(&query_values(raw.as_deref().unwrap_or_default()), 50);
     app.result(
-        app.store.messages(creator, id, filters.page(50)).await,
+        app.store.messages(creator, id, page).await,
         "thread.error.messagesFailed",
         "Failed to list messages",
     )

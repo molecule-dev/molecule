@@ -106,7 +106,7 @@ impl ThreadStore {
         if let Some(closed) = query.closed {
             filters.push(equal("closed", Parameter::Boolean(closed)));
         }
-        let order = [order("updatedAt", true), order("id", true)];
+        let order = [order("updatedAt", true), order("id", false)];
         self.page(&name(THREADS), &filters, &order, query.page, thread)
             .await
     }
