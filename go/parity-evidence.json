@@ -16908,6 +16908,24 @@
         "path": "go/infrastructure/resource/query_typescript_test.go",
         "case": "TestPublishedResourceMutationsSharePostgreSQL",
         "receipt": "go/evidence/local-live-resource-mutations-2884ed68ec.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/resource/query_typescript_test.go",
+        "case": "TestPublishedBaseResourceSchema",
+        "receipt": "go/evidence/local-live-base-resource-schema-e03f215a2d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/resource/query_typescript_test.go",
+        "case": "TestPublishedResourceMutationsSharePostgreSQL",
+        "receipt": "go/evidence/local-live-base-resource-schema-e03f215a2d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/resource/query_typescript_test.go",
+        "case": "TestPublishedResourceQuerySharesPostgreSQL",
+        "receipt": "go/evidence/local-live-base-resource-schema-e03f215a2d.json"
       }
     ]
   },
