@@ -261,7 +261,16 @@ func (s *Store) sortOrder(table string, order []database.Order) (string, error) 
 			column = database.TimestampExpression(s.db, column)
 		}
 		clauses[i] = column + direction
-		if item.NullsLast {
+		if item.NullsFirst && item.NullsLast {
+			return "", errors.New("database: choose one null sort position")
+		}
+		if item.NullsFirst {
+			if s.mysql {
+				clauses[i] = "(" + column + " IS NOT NULL), " + clauses[i]
+			} else {
+				clauses[i] += " NULLS FIRST"
+			}
+		} else if item.NullsLast {
 			if s.mysql {
 				clauses[i] = "(" + column + " IS NULL), " + clauses[i]
 			} else {

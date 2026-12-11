@@ -44,6 +44,8 @@ type Order struct {
 	Chronological bool
 	// NullsLast keeps missing values after present values in either direction.
 	NullsLast bool
+	// NullsFirst keeps missing values before present values in either direction.
+	NullsFirst bool
 }
 
 // FindOptions configures a projection and a paginated, explicitly sorted query.

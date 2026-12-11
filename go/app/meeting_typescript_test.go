@@ -122,9 +122,13 @@ try {
   assert.deepEqual((await call('GET','?status=completed',other,200)).data,[]);
   const countOnly = await call('GET','?status=completed&page=2&limit=0',owner,200);
   assert.deepEqual(countOnly,{data:[],total:2});
+  const firstPage = await call('GET','?status=completed&page=1&limit=1',owner,200);
+  assert.equal(firstPage.data[0].id,reference.id);
+  const secondPage = await call('GET','?status=completed&page=2&limit=1',owner,200);
+  assert.equal(secondPage.data[0].id,id);
   const local = await call('POST','',owner,201,{title:'go-local-time',scheduled_at:'2026-12-08T08:00'});
   assert.equal(local.scheduled_at,goMeeting.scheduled_at);
-  process.stdout.write(JSON.stringify({goMeeting,goAction,reference,referenceAction,local,earlier,equal,cleared,countOnly,repaired,errors:[unauthorized,hidden,malformed]}));
+  process.stdout.write(JSON.stringify({goMeeting,goAction,reference,referenceAction,local,earlier,equal,cleared,countOnly,repaired,firstPage,secondPage,errors:[unauthorized,hidden,malformed]}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();
@@ -138,7 +142,7 @@ try {
 	output, err := command.Output()
 	var result struct {
 		GoMeeting, GoAction, Reference, ReferenceAction, Local, Earlier, Equal, Cleared map[string]any
-		CountOnly, Repaired                                                             map[string]any
+		CountOnly, Repaired, FirstPage, SecondPage                                      map[string]any
 		Errors                                                                          []map[string]any
 	}
 	if err != nil || json.Unmarshal(output, &result) != nil || len(result.Errors) != 3 {
@@ -159,6 +163,8 @@ try {
 	match(f.call(200, "GET", route+"/"+localID, owner, "").Body.Bytes(), result.Local, "Meeting created with a local timestamp")
 	match(f.call(200, "GET", path, owner, "").Body.Bytes(), result.Repaired, "TypeScript meeting update")
 	match(f.call(200, "GET", route+"?status=completed&page=2&limit=0", owner, "").Body.Bytes(), result.CountOnly, "Count-only meeting page")
+	match(f.call(200, "GET", route+"?status=completed&page=1&limit=1", owner, "").Body.Bytes(), result.FirstPage, "Unscheduled meeting page")
+	match(f.call(200, "GET", route+"?status=completed&page=2&limit=1", owner, "").Body.Bytes(), result.SecondPage, "Scheduled meeting page")
 	if _, err := pool.Exec(t.Context(), `UPDATE meetings SET duration_seconds=0 WHERE id=$1`, created.ID); err != nil {
 		t.Fatal("could not set the stale duration on the shared meeting")
 	}

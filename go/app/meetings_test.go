@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -104,6 +105,14 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 	}
 	if json.Unmarshal(f.call(200, "GET", root+"?page=1.0&limit=1&status=unknown&status=scheduled", owner, "").Body.Bytes(), &page) != nil || page.Total != 2 || len(page.Data) != 1 {
 		t.Fatal("numeric coercion or repeated status semantics changed")
+	}
+	unscheduled := read(f.call(201, "POST", root, owner, `{"title":"go-unscheduled"}`))
+	for i, expected := range []string{unscheduled.ID, second.ID, first.ID} {
+		query := fmt.Sprintf("?page=%d&limit=1", i+1)
+		if json.Unmarshal(f.call(200, "GET", root+query, owner, "").Body.Bytes(), &page) != nil ||
+			page.Total != 3 || len(page.Data) != 1 || page.Data[0].ID != expected {
+			t.Fatalf("the meeting order changed on page %d", i+1)
+		}
 	}
 	f.call(400, "GET", root+"?page=-1", owner, "")
 	path := root + "/" + first.ID

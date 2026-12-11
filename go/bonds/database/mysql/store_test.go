@@ -66,6 +66,17 @@ func TestMySQLDataStoreLive(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0]["id"] != "go-explicit" {
 		t.Fatalf("apply raw case-folded patterns, null sorting and offset: %T, %v", err, rows)
 	}
+	rows, err = store.FindMany(ctx, records, database.FindOptions{
+		Order: []database.Order{{Field: "created_at", NullsFirst: true}},
+	})
+	if err != nil || len(rows) != 2 || rows[0]["id"] != "go-explicit" {
+		t.Fatal("the database did not sort the null timestamp before the populated timestamp")
+	}
+	if _, err := store.FindMany(ctx, records, database.FindOptions{
+		Order: []database.Order{{Field: "created_at", NullsFirst: true, NullsLast: true}},
+	}); err == nil {
+		t.Fatal("the database accepted conflicting null sort positions")
+	}
 	for _, entry := range []struct {
 		operator database.Operator
 		count    int64

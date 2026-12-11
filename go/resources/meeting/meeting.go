@@ -46,7 +46,7 @@ func (s *Service) List(ctx context.Context, owner string, status Status, page, l
 	result := Page{Data: []Meeting{}}
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		rows, err := tx.FindMany(ctx, meetings, database.FindOptions{Where: where, Limit: &limit, Offset: (page - 1) * limit,
-			Order: []database.Order{{Field: "scheduled_at", Descending: true, Chronological: true}, {Field: "id"}}})
+			Order: []database.Order{{Field: "scheduled_at", Descending: true, Chronological: true, NullsFirst: true}, {Field: "id"}}})
 		if err != nil {
 			return err
 		}
