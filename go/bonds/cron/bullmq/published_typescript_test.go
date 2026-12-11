@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,6 +61,15 @@ if (command === 'cancel') {
   await provider.cancel(name);
   assert.deepEqual(await provider.list(),[]);
   await new Promise(resolve=>process.stdout.write('{}',resolve));
+} else if (command === 'order') {
+  const names = ['go-zeta','go-alpha'];
+  for (const item of [...names,names[0]]) await provider.schedule(item,expression,async()=>{});
+  const initial = (await provider.list()).map(job=>job.name);
+  await provider.cancel(names[0]);
+  await provider.schedule(names[0],expression,async()=>{});
+  const afterReregister = (await provider.list()).map(job=>job.name);
+  for (const item of names) await provider.cancel(item);
+  await new Promise(resolve=>process.stdout.write(JSON.stringify({initial,afterReregister}),resolve));
 } else {
   let runs = 0;
   assert.equal(await provider.schedule(name,expression,async()=>{runs++}),name);
@@ -76,8 +86,9 @@ if (command === 'cancel') {
 process.exit(0);
 `
 	type state struct {
-		Status cron.Status
-		Next   time.Time
+		Status                   cron.Status
+		Next                     time.Time
+		Initial, AfterReregister []string
 	}
 	published := func(operation, name string) state {
 		t.Helper()
@@ -146,4 +157,28 @@ process.exit(0);
 	if err := p.Cancel(name); !errors.Is(err, cron.ErrNotFound) {
 		t.Fatal("the canceled shared scheduler still exists")
 	}
+	order := published("order", name)
+	const zeta, alpha = "go-zeta", "go-alpha"
+	register := func(id string) {
+		t.Helper()
+		if _, err := p.Schedule(t.Context(), id, expression, func(context.Context) error { return nil }, cron.Options{}); err != nil {
+			t.Fatal("could not register an ordered scheduler")
+		}
+	}
+	checkOrder := func(want []string) {
+		t.Helper()
+		jobs, err := p.ListContext(t.Context())
+		if err != nil || len(jobs) != 2 || !slices.Equal([]string{jobs[0].Name, jobs[1].Name}, want) {
+			t.Fatal("Go jobs were listed in a different order than the published provider")
+		}
+	}
+	register(zeta)
+	register(alpha)
+	register(zeta)
+	checkOrder(order.Initial)
+	if err := p.Cancel(zeta); err != nil {
+		t.Fatal("could not cancel the scheduler before registering it again")
+	}
+	register(zeta)
+	checkOrder(order.AfterReregister)
 }

@@ -54,6 +54,7 @@ type Provider struct {
 	ops              sync.Mutex
 	mu               sync.Mutex
 	jobs             map[string]*registered
+	jobOrder         []string
 	closed           bool
 }
 
@@ -224,6 +225,9 @@ func (p *Provider) register(ctx context.Context, entry *registered, repeat map[s
 	if result.Result.Paused {
 		entry.job.Status = cron.Paused
 	}
+	if prior == nil {
+		p.jobOrder = append(p.jobOrder, name)
+	}
 	return nil
 }
 
@@ -280,6 +284,7 @@ func (p *Provider) execute(ctx context.Context, name string, scheduled bool) err
 	entry.running--
 	if entry.options.MaxRuns > 0 && entry.job.RunCount >= entry.options.MaxRuns && entry.running == 0 {
 		entry.job.Status = cron.Completed
+		entry.job.NextRun = time.Time{}
 	}
 	p.mu.Unlock()
 	return err
@@ -307,12 +312,8 @@ func (p *Provider) ListContext(ctx context.Context) ([]cron.Job, error) {
 	p.ops.Lock()
 	defer p.ops.Unlock()
 	p.mu.Lock()
-	names := make([]string, 0, len(p.jobs))
-	for name := range p.jobs {
-		names = append(names, name)
-	}
+	names := slices.Clone(p.jobOrder)
 	p.mu.Unlock()
-	slices.Sort(names)
 	ctx, cancel := context.WithTimeout(ctx, p.requestTimeout)
 	defer cancel()
 	var refreshError error
@@ -389,6 +390,7 @@ func (p *Provider) alter(name, operation string, state cron.Status) error {
 			return cron.ErrNotFound
 		}
 		delete(p.jobs, name)
+		p.jobOrder = slices.DeleteFunc(p.jobOrder, func(id string) bool { return id == name })
 	} else if entry.job.Status != cron.Completed {
 		entry.job.Status = state
 	}

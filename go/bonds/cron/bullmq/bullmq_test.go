@@ -158,6 +158,24 @@ func TestBullMQRedisLive(t *testing.T) {
 	if err := restarted.Cancel(id); !errors.Is(err, cron.ErrNotFound) {
 		t.Fatalf("deleted scheduler was found again: %v", err)
 	}
+	finite, err := restarted.Schedule(t.Context(), "go-finite", "0 0 1 1 *", fn, cron.Options{RunOnInit: true, MaxRuns: 2})
+	if err != nil {
+		t.Fatal("could not schedule the limited-run fixture")
+	}
+	jobs, err := restarted.ListContext(t.Context())
+	if err != nil || len(jobs) != 1 || jobs[0].ID != finite || jobs[0].NextRun.IsZero() {
+		t.Fatal("the limited-run fixture did not advertise its next execution")
+	}
+	if err := restarted.RunNow(t.Context(), finite); err != nil {
+		t.Fatal("could not complete the limited-run fixture")
+	}
+	jobs, err = restarted.ListContext(t.Context())
+	if err != nil || len(jobs) != 1 || jobs[0].Status != cron.Completed || jobs[0].RunCount != 2 || !jobs[0].NextRun.IsZero() {
+		t.Fatal("a completed scheduler still advertised a future execution")
+	}
+	if err := restarted.Cancel(finite); err != nil {
+		t.Fatal("could not remove the limited-run fixture")
+	}
 	const privateFailure = "go-private-handler-failure"
 	var failures atomic.Int32
 	failureID, err := restarted.Schedule(t.Context(), "go-failed-worker", "*/1 * * * * *", func(context.Context) error {
