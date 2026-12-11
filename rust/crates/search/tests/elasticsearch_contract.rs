@@ -2,6 +2,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicUsize, Ordering},
 };
+use std::time::Duration;
 
 use axum::{
     Json, Router,
@@ -32,6 +33,10 @@ async fn elasticsearch_index_protocol_scopes_mapping_crud_and_partial_bulk_outco
         filterable_fields: vec!["scope".into()],
         ..IndexSchema::default()
     };
+    provider
+        .create_index("records", Some(&schema))
+        .await
+        .unwrap();
     provider
         .create_index("records", Some(&schema))
         .await
@@ -88,23 +93,27 @@ async fn elasticsearch_index_protocol_scopes_mapping_crud_and_partial_bulk_outco
         .await
         .unwrap();
     assert_eq!((outcome.indexed, outcome.failed), (1, 1));
-    assert_eq!(outcome.errors["rust-second"], "mapper_parsing_exception");
+    assert_eq!(
+        outcome.errors["rust-second"],
+        "Elasticsearch rejected the document."
+    );
     assert!(!format!("{outcome:?}").contains("rust-fixture-private"));
     provider.delete("records", "rust-input").await.unwrap();
     provider.delete_index("records").await.unwrap();
 
     let seen = fixture.seen.lock().unwrap();
-    assert_eq!(seen.len(), 7);
+    assert_eq!(seen.len(), 8);
     assert_eq!(seen[0].path, "/search/rust-suite-records");
     assert_eq!(seen[0].method, Method::PUT);
     assert_eq!(
         seen[0].body,
         json!({"mappings":{"properties":{"title":{"type":"text"},"scope":{"type":"keyword"},"rating":{"type":"double"}}}})
     );
-    assert_eq!(seen[1].query, "refresh=wait_for");
-    assert_eq!(seen[4].body[0]["index"]["_index"], "rust-suite-records");
-    assert_eq!(seen[4].body[2]["index"]["_id"], "rust-second");
-    assert_eq!(seen[6].method, Method::DELETE);
+    assert_eq!(seen[0].body, seen[1].body);
+    assert_eq!(seen[2].query, "refresh=wait_for");
+    assert_eq!(seen[5].body[0]["index"]["_index"], "rust-suite-records");
+    assert_eq!(seen[5].body[2]["index"]["_id"], "rust-second");
+    assert_eq!(seen[7].method, Method::DELETE);
 }
 
 #[tokio::test]
@@ -162,7 +171,7 @@ async fn elasticsearch_search_protocol_preserves_browse_facets_highlights_and_au
         )
         .await
         .unwrap();
-    assert_eq!(suggestions[0].text, "Rust document");
+    assert_eq!(suggestions[0].text, "Rust first numeric field");
     assert_eq!(suggestions[0].score, 9.5);
     let prefix = provider
         .suggest("records", "rust", &SuggestOptions::default())
@@ -179,6 +188,8 @@ async fn elasticsearch_search_protocol_preserves_browse_facets_highlights_and_au
     );
     assert_eq!(seen[1].body["sort"][0]["rating"]["order"], "desc");
     assert_eq!(seen[1].body["from"], 5);
+    assert_eq!(seen[1].body["track_total_hits"], true);
+    assert_eq!(seen[1].body["highlight"]["encoder"], "html");
     assert_eq!(
         seen[2].body["query"]["bool"]["must"][0],
         json!({"match_all":{}})
@@ -194,6 +205,52 @@ async fn elasticsearch_search_protocol_preserves_browse_facets_highlights_and_au
     );
 }
 
+#[tokio::test]
+#[ignore = "requires the pinned published Elasticsearch provider and its Node client"]
+async fn elasticsearch_published_provider_uses_the_same_search_and_index_protocol() {
+    let (_, fixture) = fixture().await;
+    let module = std::env::var_os("MOLECULE_TEST_ELASTICSEARCH_JS_MODULE").unwrap();
+    let mut command = tokio::process::Command::new("node");
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/elasticsearch-reference.mjs"
+        ))
+        .arg(module)
+        .arg(&fixture.url)
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(Duration::from_secs(20), command.output())
+        .await
+        .expect("published Elasticsearch fixture timed out")
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let seen = fixture.seen.lock().unwrap();
+    assert_eq!(seen.len(), 12);
+    assert_eq!(seen[0].path, "/search/rust-suite-records");
+    assert_eq!(seen[0].method, Method::PUT);
+    assert_eq!(seen[0].body, seen[1].body);
+    assert_eq!(seen[2].query, "refresh=wait_for");
+    assert_eq!(seen[5].body[0]["index"]["_index"], "rust-suite-records");
+    assert_eq!(seen[5].body[2]["index"]["_id"], "rust-second");
+    assert_eq!(seen[6].body, seen[7].body);
+    assert_eq!(seen[7].body["track_total_hits"], true);
+    assert_eq!(seen[7].body["highlight"]["encoder"], "html");
+    assert_eq!(seen[7].body["aggs"]["scope"]["terms"]["size"], 100);
+    assert_eq!(
+        seen[8].body["query"]["bool"]["must"][0],
+        json!({"match_all":{}})
+    );
+    assert_eq!(seen[9].body["query"]["multi_match"]["fuzziness"], "AUTO");
+    assert_eq!(seen[10].method, Method::DELETE);
+    assert_eq!(seen[11].method, Method::DELETE);
+}
+
 struct Seen {
     method: Method,
     path: String,
@@ -203,15 +260,20 @@ struct Seen {
 
 #[derive(Default)]
 struct Fixture {
+    url: String,
     seen: Mutex<Vec<Seen>>,
+    index_creates: AtomicUsize,
     search_requests: AtomicUsize,
 }
 
 async fn fixture() -> (Elasticsearch, Arc<Fixture>) {
-    let fixture = Arc::new(Fixture::default());
-    let app = Router::new().fallback(handle).with_state(fixture.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/search", listener.local_addr().unwrap());
+    let fixture = Arc::new(Fixture {
+        url: url.clone(),
+        ..Fixture::default()
+    });
+    let app = Router::new().fallback(handle).with_state(fixture.clone());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let provider = Elasticsearch::new(ElasticsearchOptions {
         url,
@@ -229,7 +291,7 @@ async fn handle(
     uri: Uri,
     headers: HeaderMap,
     body: Bytes,
-) -> (StatusCode, Json<Value>) {
+) -> (StatusCode, [(&'static str, &'static str); 1], Json<Value>) {
     assert_eq!(headers["authorization"], "ApiKey rust-fixture-key");
     let payload: Value = if uri.path().ends_with("/_bulk") {
         assert_eq!(headers["content-type"], "application/x-ndjson");
@@ -270,14 +332,27 @@ async fn handle(
             } else {
                 1.into()
             };
+            let document = if payload["query"]["multi_match"]["query"] == "ru" {
+                json!({"10":"Rust later numeric field","2":"Rust first numeric field","title":"Rust document"})
+            } else {
+                json!(doc("Rust document"))
+            };
             (
                 StatusCode::OK,
                 json!({
-                    "hits":{"total":total,"hits":[{"_id":"rust-found","_score":9.5,"_source":doc("Rust document"),"highlight":{"title":["<em>Rust</em> document"]}}]},
+                    "hits":{"total":total,"hits":[{"_id":"rust-found","_score":9.5,"_source":document,"highlight":{"title":["<em>Rust</em> document"]}}]},
                     "aggregations":{"scope":{"buckets":[{"key":"rust-fixture","doc_count":17}]}}
                 }),
             )
         }
+    } else if method == Method::PUT
+        && path.ends_with("/rust-suite-records")
+        && state.index_creates.fetch_add(1, Ordering::Relaxed) > 0
+    {
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error":{"type":"resource_already_exists_exception"}}),
+        )
     } else if path.ends_with("/rust-absent") {
         (StatusCode::NOT_FOUND, json!({"found":false}))
     } else if method == Method::GET {
@@ -285,7 +360,11 @@ async fn handle(
     } else {
         (StatusCode::OK, json!({"acknowledged":true}))
     };
-    (status, Json(response))
+    (
+        status,
+        [("x-elastic-product", "Elasticsearch")],
+        Json(response),
+    )
 }
 
 fn doc(title: &str) -> Document {

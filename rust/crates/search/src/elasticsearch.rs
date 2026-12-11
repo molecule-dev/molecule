@@ -5,6 +5,8 @@ use std::{
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
+use indexmap::IndexMap;
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use molecule_api::search::{
     BulkIndexResult, Document, FacetCount, FieldType, IndexDocument, IndexSchema, SearchError,
     SearchHit, SearchProvider, SearchQuery, SearchResult, SuggestOptions, Suggestion,
@@ -14,7 +16,7 @@ use reqwest::{Method, RequestBuilder, Url, header};
 use serde::Deserialize;
 use serde_json::{Value, json as value};
 
-use crate::{Http, Result, accepted, field, json, page, send, suggestion};
+use crate::{Http, Result, accepted, field, json, page, send};
 
 const MAX_BULK_BYTES: usize = 16 * 1024 * 1024;
 
@@ -165,7 +167,19 @@ impl SearchProvider for Elasticsearch {
             }
             request = request.json(&value!({"mappings":{"properties":properties}}));
         }
-        accepted(send(request).await?)?;
+        let response = send(request).await?;
+        let status = response.status();
+        if matches!(status.as_u16(), 400 | 409)
+            && json::<Value>(response).await.is_ok_and(|body| {
+                body.pointer("/error/type").and_then(Value::as_str)
+                    == Some("resource_already_exists_exception")
+            })
+        {
+            return Ok(());
+        }
+        if !status.is_success() {
+            return Err(SearchError::Rejected(status.as_u16()));
+        }
         Ok(())
     }
 
@@ -224,18 +238,9 @@ impl SearchProvider for Elasticsearch {
             let operation = &operation.index;
             if operation.error.is_some() || !(200..300).contains(&operation.status) {
                 result.failed += 1;
-                let kind = operation
-                    .error
-                    .as_ref()
-                    .and_then(|error| error.get("type"))
-                    .and_then(Value::as_str)
-                    .filter(|kind| {
-                        kind.len() <= 100
-                            && kind.bytes().all(|c| c.is_ascii_lowercase() || c == b'_')
-                    });
                 result.errors.insert(
                     original.id.clone(),
-                    kind.unwrap_or("indexing_failed").into(),
+                    "Elasticsearch rejected the document.".into(),
                 );
             } else {
                 result.indexed += 1;
@@ -247,7 +252,7 @@ impl SearchProvider for Elasticsearch {
     async fn search(&self, name: &str, query: &SearchQuery) -> Result<SearchResult> {
         let name = self.index_name(name)?;
         let start = Instant::now();
-        let browse = query.text.trim().is_empty();
+        let browse = trim_coercion_whitespace(&query.text).is_empty();
         let selector = if browse {
             value!({"match_all":{}})
         } else {
@@ -266,7 +271,9 @@ impl SearchProvider for Elasticsearch {
             boolean["filter"] = filters.into();
         }
         let from = u64::from(query.page.get() - 1) * u64::from(query.per_page);
-        let mut payload = value!({"query":{"bool":boolean},"from":from,"size":query.per_page});
+        let mut payload = value!({
+            "query":{"bool":boolean},"from":from,"size":query.per_page,"track_total_hits":true
+        });
         if !query.sort.is_empty() {
             payload["sort"] = query
                 .sort
@@ -279,8 +286,7 @@ impl SearchProvider for Elasticsearch {
                 .into();
         }
         if query.highlight && !browse {
-            payload["highlight"] =
-                value!({"fields":{"*":{}},"pre_tags":["<em>"],"post_tags":["</em>"]});
+            payload["highlight"] = value!({"fields":{"*":{}},"pre_tags":["<em>"],"post_tags":["</em>"],"encoder":"html"});
         }
         if !query.facets.is_empty() {
             let aggregations = query
@@ -314,7 +320,7 @@ impl SearchProvider for Elasticsearch {
             .map(|hit| SearchHit {
                 id: hit.id.unwrap_or_default(),
                 score: hit.score.unwrap_or_default(),
-                document: hit.source.unwrap_or_default(),
+                document: hit.source.unwrap_or_default().into_iter().collect(),
                 highlights: hit.highlight,
             })
             .collect();
@@ -388,10 +394,10 @@ impl SearchProvider for Elasticsearch {
             .hits
             .into_iter()
             .map(|entry| Suggestion {
-                text: suggestion(
-                    &entry.source.unwrap_or_default(),
-                    options.fields.as_deref().unwrap_or_default(),
-                ),
+                text: entry
+                    .source
+                    .as_ref()
+                    .map_or_else(String::new, first_text_value),
                 score: entry.score.unwrap_or_default(),
                 highlighted: None,
             })
@@ -407,8 +413,23 @@ impl SearchProvider for Elasticsearch {
             return Ok(None);
         }
         let document: Hit = json(accepted(response)?).await?;
-        Ok(document.source)
+        Ok(document.source.map(|fields| fields.into_iter().collect()))
     }
+}
+
+fn first_text_value(fields: &IndexMap<String, Value>) -> String {
+    fields
+        .iter()
+        .filter_map(|(key, value)| {
+            let text = value.as_str()?;
+            let array_index = key
+                .parse::<u32>()
+                .ok()
+                .filter(|index| *index < u32::MAX && index.to_string() == *key);
+            Some((array_index.unwrap_or(u32::MAX), text))
+        })
+        .min_by_key(|(index, _)| *index)
+        .map_or_else(String::new, |(_, text)| text.to_owned())
 }
 
 fn valid_index(name: &str) -> bool {
@@ -456,7 +477,7 @@ struct Hit {
     #[serde(rename = "_id")]
     id: Option<String>,
     #[serde(rename = "_source")]
-    source: Option<Document>,
+    source: Option<IndexMap<String, Value>>,
     #[serde(rename = "_score")]
     score: Option<f64>,
     #[serde(default)]

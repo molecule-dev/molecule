@@ -25,6 +25,7 @@ uuid.workspace = true
 axum.workspace = true
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 tempfile = "=3.27.0"
+tokio = { workspace = true, features = ["process"] }
 
 [lints]
 workspace = true

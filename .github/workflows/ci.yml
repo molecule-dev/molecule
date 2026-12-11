@@ -1252,6 +1252,15 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-webhook-queue@1.0.5
           timeout 15s node crates/webhook-dispatch/tests/queue-reference.mjs \
             "$fixture/node_modules/@molecule/api-webhook-queue/dist/index.js"
+      - name: Compare the Elasticsearch wire contract with the published provider
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-search-elasticsearch@1.0.7 @elastic/elasticsearch@9.5.1
+          export MOLECULE_TEST_ELASTICSEARCH_JS_MODULE="$fixture/node_modules/@molecule/api-search-elasticsearch/dist/index.js"
+          cargo +stable test -p molecule-api-search --locked --test elasticsearch_contract elasticsearch_published_provider_uses_the_same_search_and_index_protocol -- --ignored --exact
       - name: Compare shared SQLite search indexes with the published provider
         working-directory: rust
         timeout-minutes: 5
