@@ -1180,6 +1180,15 @@ jobs:
           cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_matches_published_rejected_record_counts_on_loopback -- --exact --ignored
           cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_raw_ingest_matches_published_stamping_filter_and_counters -- --exact --ignored
           cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_analytics_and_logger_match_published_event_shapes -- --exact --ignored
+      - name: Compare PostHog event identity, privacy, and retries with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-posthog@1.0.4 @molecule/api-analytics@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_POSTHOG_JS_MODULE="$fixture/node_modules/@molecule/api-analytics-posthog/dist/index.js"
+          cargo +stable test -p molecule-api-analytics-posthog --locked --test posthog_contract posthog_buffered_provider_matches_published_event_privacy_and_identity -- --exact --ignored
+          node crates/analytics-posthog/tests/posthog-retry-reference.mjs "$MOLECULE_TEST_POSTHOG_JS_MODULE"
       - name: Compare Sentry event delivery with the published provider
         working-directory: rust
         run: |

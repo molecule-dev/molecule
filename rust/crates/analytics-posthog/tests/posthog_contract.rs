@@ -1,5 +1,7 @@
 use std::{
     num::NonZeroUsize,
+    path::Path,
+    process::Command,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -112,6 +114,134 @@ async fn posthog_preserves_identity_event_and_group_payloads() {
     .unwrap();
     disabled.group("rust-disabled", None).await.unwrap();
     assert!(requests.try_recv().is_err());
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published PostHog provider"]
+async fn posthog_buffered_provider_matches_published_event_privacy_and_identity() {
+    let (observed, mut requests) = mpsc::unbounded_channel::<Value>();
+    let app = Router::new()
+        .route("/batch/", post(ingest))
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let provider = PostHog::buffered(
+        Some("rust-fixture-key".into()),
+        Options {
+            host,
+            group_type: "rust-team".into(),
+            ..Options::default()
+        },
+        BufferOptions::default(),
+    )
+    .unwrap();
+    provider
+        .identify(User {
+            user_id: "rust-test".into(),
+            email: None,
+            name: Some("Rust Fixture".into()),
+            traits: Some(
+                serde_json::from_value(json!({"name":"Rust Override","plan":"rust-sample"}))
+                    .unwrap(),
+            ),
+        })
+        .await
+        .unwrap();
+    provider
+        .track(Event {
+            name: "rust-track".into(),
+            anonymous_id: Some("rust-anon".into()),
+            timestamp: Some("2026-03-20T14:45:00+01:00".into()),
+            properties: Some(
+                serde_json::from_value(json!({
+                    "distinct_id":"rust-conflict", "$geoip_disable":false,
+                    "$is_server":false, "$lib":"ignored", "$lib_version":"ignored",
+                }))
+                .unwrap(),
+            ),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    provider
+        .page(PageView {
+            path: Some("/rust-public".into()),
+            properties: Some(serde_json::from_value(json!({"page_name":"rust-override"})).unwrap()),
+            ..PageView::default()
+        })
+        .await
+        .unwrap();
+    provider
+        .group(
+            "rust-group",
+            Some(serde_json::from_value(json!({"plan":"rust-sample"})).unwrap()),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        provider
+            .track(Event {
+                name: "rust-invalid-time".into(),
+                timestamp: Some("invalid time".into()),
+                ..Event::default()
+            })
+            .await,
+        Err(AnalyticsError::Transport(HttpError::InvalidRequest)),
+    ));
+    provider.shutdown().await.unwrap();
+    let mut native = requests.try_recv().unwrap();
+    assert_eq!(native["api_key"], "rust-fixture-key");
+    assert!(requests.try_recv().is_err());
+    let events = native["batch"].as_array_mut().unwrap();
+    assert_eq!(events.len(), 4);
+    let mut ids = std::collections::BTreeSet::new();
+    for event in events.iter_mut() {
+        let fields = event.as_object_mut().unwrap();
+        let id = fields.remove("uuid").unwrap();
+        let id = Uuid::parse_str(id.as_str().unwrap()).unwrap();
+        assert!(ids.insert(id));
+        assert_eq!(id.get_version_num(), 7);
+        assert!(DateTime::parse_from_rfc3339(fields["timestamp"].as_str().unwrap()).is_ok());
+        if fields["event"] != "rust-track" {
+            fields.remove("timestamp");
+        }
+        let properties = fields["properties"].as_object().unwrap();
+        assert_eq!(properties["$lib"], "molecule-rust");
+        assert_eq!(properties["$lib_version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(properties["$is_server"], true);
+        assert_eq!(properties["$geoip_disable"], true);
+        let properties = fields
+            .get_mut("properties")
+            .unwrap()
+            .as_object_mut()
+            .unwrap();
+        properties.remove("$lib");
+        properties.remove("$lib_version");
+    }
+    let output = tokio::task::spawn_blocking(|| {
+        let module = std::env::var_os("MOLECULE_TEST_POSTHOG_JS_MODULE").unwrap();
+        let script =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/posthog-provider-reference.mjs");
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(script)
+            .arg(module)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published PostHog provider fixture failed"
+    );
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    );
     server.abort();
 }
 

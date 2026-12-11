@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use chrono::{SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use http::{Request, Uri, header};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::{HttpClient, HttpError};
@@ -137,7 +137,9 @@ impl PostHog {
     /// the default buffered provider on the current Tokio runtime.
     pub fn from_env() -> Result<Self, HttpError> {
         let mut options = Options::default();
-        if let Ok(host) = std::env::var("POSTHOG_HOST") {
+        if let Ok(host) = std::env::var("POSTHOG_HOST")
+            && !host.is_empty()
+        {
             options.host = host;
         }
         if let Ok(group) = std::env::var("POSTHOG_GROUP_TYPE") {
@@ -167,9 +169,24 @@ impl PostHog {
         };
         if matches!(delivery, Delivery::Buffered(_)) {
             event.uuid = Some(Uuid::now_v7());
-            event
-                .timestamp
-                .get_or_insert_with(|| Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true));
+            let timestamp = match event.timestamp.as_deref() {
+                Some(timestamp) => DateTime::parse_from_rfc3339(timestamp)
+                    .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?
+                    .to_utc(),
+                None => Utc::now(),
+            };
+            event.timestamp = Some(timestamp.to_rfc3339_opts(SecondsFormat::Millis, true));
+            if event.event == "$identify" {
+                event
+                    .properties
+                    .insert("$set_once".into(), Value::Object(Properties::new()));
+            }
+            event.properties.extend([
+                ("$lib".into(), "molecule-rust".into()),
+                ("$lib_version".into(), env!("CARGO_PKG_VERSION").into()),
+                ("$is_server".into(), true.into()),
+                ("$geoip_disable".into(), true.into()),
+            ]);
         }
         let event = to_raw_value(&event)
             .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
