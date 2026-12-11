@@ -28944,7 +28944,7 @@
         "@molecule/api-process-lifecycle-express",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -29038,6 +29038,42 @@
           "path": "go/infrastructure/defaulthttp/published_test.go",
           "case": "TestPublishedExpressServerLifecycleAndResponses",
           "receipt": "go/evidence/local-live-express-server-933d472081.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/standard_test.go",
+          "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
+          "receipt": "go/evidence/local-live-express-default-errors-8ead2b3a5c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/server_test.go",
+          "case": "TestPortableServerMountMiddlewareAndHealth",
+          "receipt": "go/evidence/local-live-express-default-errors-8ead2b3a5c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/server_test.go",
+          "case": "TestPreparedServerRunsStartupAndAttachmentBeforeLiveHTTP",
+          "receipt": "go/evidence/local-live-express-default-errors-8ead2b3a5c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/published_test.go",
+          "case": "TestPublishedExpressServerLifecycleAndResponses",
+          "receipt": "go/evidence/local-live-express-default-errors-8ead2b3a5c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/process_test.go",
+          "case": "TestStandardProcessCanLeaveLifecycleWithCaller",
+          "receipt": "go/evidence/local-live-express-default-errors-8ead2b3a5c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/process_test.go",
+          "case": "TestStandardProcessServesLiveReadinessAndDrains",
+          "receipt": "go/evidence/local-live-express-default-errors-8ead2b3a5c.json"
         }
       ],
       "implementation": [
