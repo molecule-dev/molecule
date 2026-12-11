@@ -345,27 +345,36 @@ fn gitlab_declares_both_required_oauth_credentials_without_values() {
 }
 
 #[tokio::test]
-#[ignore = "requires both configured GitLab OAuth credentials and sends one synthetic grant"]
-async fn gitlab_live_reports_the_configured_application_grant_outcome() {
-    for name in ["OAUTH_GITLAB_CLIENT_ID", "OAUTH_GITLAB_CLIENT_SECRET"] {
-        assert!(
-            std::env::var(name).is_ok_and(|value| !value.is_empty()),
-            "configured GitLab OAuth application credentials are required",
-        );
-    }
-    let provider = GitLab::from_environment().expect("valid GitLab OAuth configuration");
-    let result = provider
-        .verify(VerifyParams {
-            code: "rust-synthetic-gitlab-grant",
-            code_verifier: Some("rust-synthetic-oauth-proof-not-a-credential-0123456789"),
-            redirect_uri: Some("https://rust-fixture.example.test/oauth/gitlab/callback"),
-        })
-        .await;
-    match result {
-        Ok(None) => println!("GitLab classified the synthetic grant as invalid"),
-        Err(HttpError::Rejected(status @ (400 | 401 | 403))) => {
-            println!("GitLab rejected the synthetic grant request with HTTP {status}");
+#[ignore = "requires both configured GitLab OAuth credentials and a canonical synthetic grant"]
+async fn gitlab_live_accepts_application_credentials_and_rejects_a_synthetic_grant() {
+    let id = std::env::var("OAUTH_GITLAB_CLIENT_ID").expect("configure the GitLab application ID");
+    let secret = std::env::var("OAUTH_GITLAB_CLIENT_SECRET")
+        .expect("configure the GitLab application secret");
+    assert!(!id.is_empty() && !secret.is_empty());
+    let provider = GitLab::new(Some(id), Some(secret), Options::default()).unwrap();
+    let grant = || VerifyParams {
+        code: "rust-codex-gitlab-conformance-9a3e742d",
+        code_verifier: Some("rust-synthetic-oauth-proof-not-a-credential-0123456789"),
+        redirect_uri: Some("https://rust-fixture.example.test/oauth/gitlab/callback"),
+    };
+    match provider.verify(grant()).await {
+        Ok(None) => (),
+        Err(HttpError::Rejected(status)) => {
+            panic!("GitLab refused the configured application's grant request with HTTP {status}")
         }
         _ => panic!("GitLab did not return a recognized synthetic grant outcome"),
     }
+    let unrecognized = GitLab::new(
+        Some("rust-gitlab-fixture-unknown-app".into()),
+        Some("rust-gitlab-fixture-unrecognized-secret".into()),
+        Options::default(),
+    )
+    .unwrap();
+    assert!(
+        matches!(
+            unrecognized.verify(grant()).await,
+            Err(HttpError::Rejected(400 | 401 | 403))
+        ),
+        "GitLab returned the same grant response for an unrecognized application"
+    );
 }
