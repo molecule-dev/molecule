@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4aa9edf170a171238372b1622e6c75777e4a760a",
+  "sourceTree": "1b11fb679eb2a3754e6aae1ed291a48b5a3b187d",
+  "reference": {
+    "npm": "@molecule/api-cache-memcached@1.1.3",
+    "fixture": "rust/crates/cache/tests/fixtures/memcached-published-client.mjs"
+  },
+  "scope": "The Rust and published providers shared two Docker Memcached 1.6 instances. Both read and deleted each other’s oversized keys, exchanged tags longer than a protocol key, and routed compressed data through the same Ketama shard using the logical key. Rust bulk reads returned the original logical key. Scoped expiration, tags, namespace rotations and lifecycle registration also passed. All five live Memcached tests, three native cache tests and strict Clippy passed.",
+  "referenceDifference": "The published single-key API can read a compressed entry. Its getMany response omits the original logical key. Rust keeps the logical bulk result so the documented CacheProvider interface remains usable. The published bulk behavior remains a documented difference.",
+  "services": {
+    "Memcached": {
+      "servers": 2,
+      "cases": [
+        {
+          "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_typescript_ketama_interoperates_across_two_servers",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_typescript_namespace_and_tags_share_the_wire_layout",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_typescript_published_package_interoperates",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

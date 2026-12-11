@@ -3236,6 +3236,18 @@
         "runtimeCommit": "b1f96d298129081e1d08a0d35faaa0bfe5ff6127",
         "url": "https://github.com/molecule-dev/mlcl/blob/0b593a8ab1f2aae0c1acc0b492e889b5155ec9b4/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-cache-ci-live.json"
+      },
+      {
+        "case": "memcached_live_typescript_ketama_interoperates_across_two_servers",
+        "mode": "local-live",
+        "path": "rust/crates/cache/tests/cache_contract.rs",
+        "receipt": "rust/evidence/memcached-long-keys-docker-live.json"
+      },
+      {
+        "case": "memcached_live_typescript_published_package_interoperates",
+        "mode": "local-live",
+        "path": "rust/crates/cache/tests/cache_contract.rs",
+        "receipt": "rust/evidence/memcached-long-keys-docker-live.json"
       }
     ],
     "implementation": [
