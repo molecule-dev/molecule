@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "52c79f23cf9ee6b92d32f1e73108588ff0dd023c",
+  "sourceTree": "72415ea1e3ff790df8ebf492c7fe22a07fe5184c",
+  "reference": {
+    "npm": "@molecule/api-error-tracking-sentry@1.0.3",
+    "fixture": "rust/crates/error-tracking/tests/sentry-reference.mjs"
+  },
+  "cases": ["sentry_events_match_the_published_application_contract"],
+  "scope": "The saved molecule environment had zero Sentry credential bindings. Both providers sent the same five error and message envelopes to an isolated loopback endpoint. A transaction-only limit left error delivery open, a zero retry interval permitted the next request, and a category-specific 429 suppressed the next error envelope. Native flush results distinguish rejected or suppressed delivery. Two native tests and strict Clippy also passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
