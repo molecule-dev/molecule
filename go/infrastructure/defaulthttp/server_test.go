@@ -202,7 +202,7 @@ func TestPortableServerMountMiddlewareAndHealth(t *testing.T) {
 		},
 	}
 	handler, err := defaulthttp.New(t.Context(), config)
-	if err != nil || strings.Join(order, "/") != "setup/raw/api" {
+	if err != nil || strings.Join(order, "/") != "setup/api/raw" {
 		t.Fatalf("server setup order = %v, %v", order, err)
 	}
 	request := func(method, route, body string) *httptest.ResponseRecorder {

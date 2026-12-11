@@ -1335,6 +1335,14 @@ jobs:
             @molecule/api-templating-mjml@1.0.6 @molecule/api-templating-handlebars@1.0.5 \
             handlebars@4.7.10 mjml@5.4.1
           printf 'MOLECULE_TEST_TEMPLATING_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Express server and middleware
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-express-server-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            express@5.2.1 @molecule/api-server-default-express@1.2.11 \
+            @molecule/api-middleware-body-parser-express@2.1.2 \
+            @molecule/api-middleware-cookie-parser-express@1.0.5 @molecule/api-middleware-cors-express@1.0.6
+          printf 'MOLECULE_TEST_EXPRESS_SERVER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published PowerPoint exporter
         run: |
           fixture="$RUNNER_TEMP/go-pptx-reference"

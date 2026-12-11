@@ -144,6 +144,11 @@ func handler(ctx context.Context, options Options, registry *bond.Registry) (htt
 	if api == nil {
 		api = chiserver.NewRouter()
 	}
+	if options.Mount != nil {
+		if err := options.Mount(ctx, api); err != nil {
+			return nil, err
+		}
+	}
 	responder, found := bond.Get[ErrorResponder](registry, ErrorResponderCategory)
 	if !found {
 		responder = internalServerError
@@ -158,11 +163,6 @@ func handler(ctx context.Context, options Options, registry *bond.Registry) (htt
 		routes = root.With(bodyParser)
 	} else {
 		root.Use(bodyParser, cookies, cors)
-	}
-	if options.Mount != nil {
-		if err := options.Mount(ctx, api); err != nil {
-			return nil, err
-		}
 	}
 	apiParent := routes
 	if options.BeforeAPI != nil {
