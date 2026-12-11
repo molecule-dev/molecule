@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS "activities" (
   "resourceType" VARCHAR(255) NOT NULL,
   "resourceId" VARCHAR(255) NOT NULL,
   "metadata" JSONB,
-  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now()
+  -- Both runtimes serialize seen cursor timestamps at millisecond precision.
+  "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS "idx_activities_createdAt" ON "activities" ("createdAt" DESC);

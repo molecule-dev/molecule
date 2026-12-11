@@ -19,7 +19,7 @@ pub enum Dialect {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct NewActivity {
+pub struct NewActivity {
     pub action: String,
     pub resource_type: String,
     pub resource_id: String,
@@ -51,15 +51,18 @@ fn iso<S: serde::Serializer>(value: &DateTime<Utc>, output: S) -> Result<S::Ok, 
 }
 
 #[derive(Serialize)]
-pub(crate) struct Listing {
-    data: Vec<Activity>,
-    total: u64,
-    limit: u32,
-    offset: u32,
+pub struct Listing {
+    pub data: Vec<Activity>,
+    pub total: u64,
+    pub limit: u32,
+    pub offset: u32,
 }
 
 #[derive(Clone)]
-pub struct ActivityStore(Arc<dyn Database>);
+pub struct ActivityStore {
+    database: Arc<dyn Database>,
+    dialect: Dialect,
+}
 
 impl ActivityStore {
     pub async fn open(
@@ -83,17 +86,20 @@ impl ActivityStore {
             })
         })
         .await?;
-        Ok(Self(database))
+        Ok(Self { database, dialect })
     }
 
-    pub(crate) async fn create(
+    /// Record an activity for the actor authenticated by the application.
+    pub async fn log_activity(
         &self,
         actor: Uuid,
         input: NewActivity,
     ) -> Result<Activity, DatabaseError> {
-        let store = DataStore::new(self.0.clone());
+        let store = DataStore::new(self.database.clone());
         let actor = actor.to_string();
         let metadata = input.metadata.map(Value::Object);
+        let created_at = DateTime::from_timestamp_millis(Utc::now().timestamp_millis())
+            .ok_or_else(decode_error)?;
         let row = store
             .create(
                 &identifier("activities"),
@@ -115,7 +121,7 @@ impl ActivityStore {
                             .as_ref()
                             .map_or(Parameter::Null(ParameterType::Json), Parameter::Json),
                     ),
-                    (identifier("createdAt"), Parameter::Timestamp(Utc::now())),
+                    (identifier("createdAt"), Parameter::Timestamp(created_at)),
                 ],
                 &[],
             )
@@ -124,7 +130,28 @@ impl ActivityStore {
         activity(row)
     }
 
-    pub(crate) async fn list(
+    /// List public activity from every actor with optional type and action filters.
+    pub async fn get_feed(
+        &self,
+        page: Page,
+        resource_type: Option<&str>,
+        action: Option<&str>,
+    ) -> Result<Listing, DatabaseError> {
+        self.list(page, resource_type, None, action).await
+    }
+
+    /// List activity for one resource. Applications authorize access before calling.
+    pub async fn get_timeline(
+        &self,
+        page: Page,
+        resource_type: &str,
+        resource_id: &str,
+    ) -> Result<Listing, DatabaseError> {
+        self.list(page, Some(resource_type), Some(resource_id), None)
+            .await
+    }
+
+    async fn list(
         &self,
         page: Page,
         resource_type: Option<&str>,
@@ -148,7 +175,7 @@ impl ActivityStore {
             column: identifier(column),
             descending: true,
         });
-        let store = DataStore::new(self.0.clone());
+        let store = DataStore::new(self.database.clone());
         let (rows, total) = store
             .find_many_with_count(&identifier("activities"), &filters, &sorting, page)
             .await?;
@@ -161,17 +188,23 @@ impl ActivityStore {
         })
     }
 
-    pub(crate) async fn mark_seen(&self, user: Uuid, up_to: Uuid) -> Result<(), DatabaseError> {
-        self.0.query(
+    /// Atomically move one user's independent read cursor.
+    pub async fn mark_seen(&self, user: Uuid, up_to: &str) -> Result<(), DatabaseError> {
+        let cursor = match self.dialect {
+            Dialect::Sqlite => Parameter::Text(up_to),
+            Dialect::Postgres => Parameter::Uuid(up_to.parse().map_err(|_| decode_error())?),
+        };
+        self.database.query(
             "INSERT INTO activity_seen_status (\"userId\", \"lastSeenActivityId\", \"updatedAt\") VALUES ($1,$2,$3)
              ON CONFLICT (\"userId\") DO UPDATE SET \"lastSeenActivityId\" = excluded.\"lastSeenActivityId\", \"updatedAt\" = excluded.\"updatedAt\"",
-            &[Parameter::Text(&user.to_string()), Parameter::Uuid(up_to), Parameter::Timestamp(Utc::now())],
+            &[Parameter::Text(&user.to_string()), cursor, Parameter::Timestamp(Utc::now())],
         ).await?;
         Ok(())
     }
 
-    pub(crate) async fn unseen(&self, user: Uuid) -> Result<u64, DatabaseError> {
-        let result = self.0.query(
+    /// Count global activity after this user's saved cursor, or all activity if it is missing.
+    pub async fn get_unseen_count(&self, user: Uuid) -> Result<u64, DatabaseError> {
+        let result = self.database.query(
             "WITH seen AS (
                 SELECT a.\"createdAt\" FROM activity_seen_status s
                 JOIN activities a ON a.id = s.\"lastSeenActivityId\" WHERE s.\"userId\" = $1

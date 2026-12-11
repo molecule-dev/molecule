@@ -1,31 +1,32 @@
 //! Authenticated activity feeds, resource timelines, and per-user seen markers.
 
 mod store;
+mod validation;
 
 use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{MatchedPath, Path, Query, Request, State},
+    extract::{MatchedPath, Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
-    response::{IntoResponse, Response},
+    response::Response,
     routing::{get, post},
 };
 use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::{BodyRejection, JsonBody},
+    middleware::validation::{ValidatedBody, ValidationOptions, query_values},
     resource::Error,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
+use serde::Serialize;
+use serde_json::{Map, Value};
 
-pub use store::{Activity, ActivityStore, Dialect};
+pub use store::{Activity, ActivityStore, Dialect, Listing, NewActivity};
 
-use store::{Listing, NewActivity};
+pub use validation::{CreateActivitySchema, MarkSeenSchema};
 
 const TIMELINE: &str = "/activities/{resource_type}/{resource_id}";
 
@@ -53,6 +54,10 @@ impl ActivityFeeds {
             .route("/activities/seen", post(mark_seen))
             .route(TIMELINE, get(timeline))
             .route_layer(middleware::from_fn_with_state(self.clone(), authenticate))
+            .layer(Extension(ValidationOptions {
+                body: Some(Arc::new(validation::issues)),
+                ..ValidationOptions::default()
+            }))
             .with_state(self.clone())
     }
 
@@ -111,30 +116,19 @@ async fn authenticate(
     Ok(next.run(request).await)
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Filters {
-    resource_type: Option<String>,
-    action: Option<String>,
-    limit: Option<String>,
-    offset: Option<String>,
-}
-
-impl Filters {
-    fn page(&self) -> Page {
-        Page::from_query(
-            self.limit.as_deref(),
-            self.offset.as_deref(),
-            NonZeroU32::new(20).expect("nonzero activity page size"),
-            NonZeroU32::new(500).expect("nonzero maximum activity page size"),
-        )
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Seen {
-    up_to_id: Uuid,
+fn page(filters: &Map<String, Value>) -> Page {
+    let first = |key| {
+        let value = filters.get(key)?;
+        value
+            .as_str()
+            .or_else(|| value.as_array()?.first()?.as_str())
+    };
+    Page::from_query(
+        first("limit"),
+        first("offset"),
+        NonZeroU32::new(20).expect("nonzero activity page size"),
+        NonZeroU32::new(500).expect("nonzero maximum activity page size"),
+    )
 }
 
 #[derive(Serialize)]
@@ -142,91 +136,50 @@ struct Count {
     count: u64,
 }
 
-fn parsed<T>(body: Result<JsonBody<T>, BodyRejection>) -> Result<T, Response> {
-    body.map(|body| body.value).map_err(|error| match error {
-        BodyRejection::InvalidField { field, .. } => {
-            invalid(format!("{field}: Invalid activity feed input")).into_response()
-        }
-        other => other.into_response(),
-    })
-}
-
-fn invalid(message: String) -> Error {
-    Error::new(
-        StatusCode::BAD_REQUEST,
-        "activityFeed.error.validationFailed",
-        message,
-    )
-}
-
 async fn create(
     State(app): State<ActivityFeeds>,
     Extension(actor): Extension<ResourceUser>,
-    body: Result<JsonBody<NewActivity>, BodyRejection>,
-) -> Result<(StatusCode, Json<Activity>), Response> {
-    let data = parsed(body)?;
-    let invalid_fields = [
-        ("action", &data.action),
-        ("resourceType", &data.resource_type),
-        ("resourceId", &data.resource_id),
-    ]
-    .into_iter()
-    .filter_map(|(field, value)| match value.encode_utf16().count() {
-        0 => Some(format!(
-            "{field}: Too small: expected string to have >=1 characters"
-        )),
-        1..=255 => None,
-        _ => Some(format!(
-            "{field}: Too big: expected string to have <=255 characters"
-        )),
-    })
-    .collect::<Vec<_>>();
-    if !invalid_fields.is_empty() {
-        return Err(invalid(invalid_fields.join(", ")).into_response());
-    }
+    ValidatedBody(data): ValidatedBody<CreateActivitySchema>,
+) -> Result<(StatusCode, Json<Activity>), Error> {
     app.store
-        .create(actor.0, data)
+        .log_activity(actor.0, data)
         .await
         .map(|row| (StatusCode::CREATED, Json(row)))
-        .map_err(|_| {
-            app.failed("activityFeed.error.logFailed", "Failed to log activity")
-                .into_response()
-        })
+        .map_err(|_| app.failed("activityFeed.error.logFailed", "Failed to log activity"))
 }
 
 async fn feed(
     State(app): State<ActivityFeeds>,
-    Query(filters): Query<Filters>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Listing>, Error> {
-    app.store
-        .list(
-            filters.page(),
-            filters.resource_type.as_deref(),
-            None,
-            filters.action.as_deref(),
+    let filters = query_values(query.as_deref().unwrap_or_default());
+    let failed = || {
+        app.failed(
+            "activityFeed.error.feedFailed",
+            "Failed to get activity feed",
         )
+    };
+    let filter = |key| {
+        filters
+            .get(key)
+            .map(|value| value.as_str().ok_or_else(failed))
+            .transpose()
+    };
+    app.store
+        .get_feed(page(&filters), filter("resourceType")?, filter("action")?)
         .await
         .map(Json)
-        .map_err(|_| {
-            app.failed(
-                "activityFeed.error.feedFailed",
-                "Failed to get activity feed",
-            )
-        })
+        .map_err(|_| failed())
 }
 
 async fn timeline(
     State(app): State<ActivityFeeds>,
     Path((resource_type, resource_id)): Path<(String, String)>,
-    Query(filters): Query<Filters>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Listing>, Error> {
+    let filters = query_values(query.as_deref().unwrap_or_default());
     app.store
-        .list(
-            filters.page(),
-            Some(&resource_type),
-            Some(&resource_id),
-            None,
-        )
+        .get_timeline(page(&filters), &resource_type, &resource_id)
         .await
         .map(Json)
         .map_err(|_| {
@@ -240,10 +193,10 @@ async fn timeline(
 async fn mark_seen(
     State(app): State<ActivityFeeds>,
     Extension(actor): Extension<ResourceUser>,
-    body: Result<JsonBody<Seen>, BodyRejection>,
-) -> Result<StatusCode, Response> {
+    ValidatedBody(up_to_id): ValidatedBody<MarkSeenSchema>,
+) -> Result<StatusCode, Error> {
     app.store
-        .mark_seen(actor.0, parsed(body)?.up_to_id)
+        .mark_seen(actor.0, &up_to_id)
         .await
         .map(|()| StatusCode::NO_CONTENT)
         .map_err(|_| {
@@ -251,7 +204,6 @@ async fn mark_seen(
                 "activityFeed.error.markSeenFailed",
                 "Failed to mark activities as seen",
             )
-            .into_response()
         })
 }
 
@@ -260,7 +212,7 @@ async fn unseen(
     Extension(actor): Extension<ResourceUser>,
 ) -> Result<Json<Count>, Error> {
     app.store
-        .unseen(actor.0)
+        .get_unseen_count(actor.0)
         .await
         .map(|count| Json(Count { count }))
         .map_err(|_| {

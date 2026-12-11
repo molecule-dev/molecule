@@ -1677,7 +1677,7 @@ jobs:
           MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
         run: |
           cargo +stable test -p molecule-api-audit-providers --locked --test audit_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-activity-feed --locked --test activity_feed_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-activity-feed --locked --test activity_feed_contract postgres_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions -- --exact --ignored
           cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored --skip postgres_api_keys_share_rust_generated_tables_with_the_published_service
           cargo +stable test -p molecule-api-auth --locked --test concurrent_schema_contract simultaneous_auth_startups_share_one_postgres_schema -- --exact --ignored
           cargo +stable test -p molecule-api-auth --locked --test oauth_contract postgres -- --ignored
@@ -1827,6 +1827,16 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-workflow-engine@1.0.4
           cp crates/ai-workflow-engine/tests/workflow-safe-reference.mjs "$fixture/reference.mjs"
           MOLECULE_TEST_WORKFLOW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-ai-workflow-engine --locked --test workflow_engine_contract workflow_safe_numeric_and_template_coercion_matches_the_published_engine -- --ignored --exact
+      - name: Compare activity feed routes and seen markers with the published service
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-activity-feed@1.0.8 @molecule/api-resource@1.6.0 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 @molecule/api-bond@1.0.5 express@5.3.0
+          export MOLECULE_TEST_ACTIVITY_FEED_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-activity-feed --locked --test activity_feed_contract activity_feed_matches_published_routes_on_live_postgres -- --exact --ignored
       - name: Compare resource throttling with the published Express adapter
         working-directory: rust
         run: |

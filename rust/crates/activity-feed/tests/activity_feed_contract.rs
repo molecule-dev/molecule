@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{path::Path, process::Command, sync::Arc};
 
 use axum::{
     Router,
@@ -61,6 +61,182 @@ async fn postgres_activity_feed_preserves_actor_identity_filters_and_independent
     .await
     .unwrap();
     check.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Express resource and an isolated PostgreSQL database"]
+async fn activity_feed_matches_published_routes_on_live_postgres() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure an isolated PostgreSQL database");
+    assert!(
+        url.rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    let db: Arc<dyn Database> = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let prefix = format!("rust-feed-{}", Uuid::new_v4().simple());
+    let trial = {
+        let db = db.clone();
+        let prefix = prefix.clone();
+        tokio::spawn(async move { compare_published_routes(db, &url, &prefix).await }).await
+    };
+    let matching = format!("{prefix}%");
+    db.query(
+        "DELETE FROM activity_seen_status WHERE \"userId\" IN (SELECT id FROM users WHERE username LIKE $1)",
+        &[Parameter::Text(&matching)],
+    ).await.unwrap();
+    db.query(
+        "DELETE FROM activities WHERE \"resourceType\" = $1",
+        &[Parameter::Text(&prefix)],
+    )
+    .await
+    .unwrap();
+    db.query(
+        "DELETE FROM users WHERE username LIKE $1",
+        &[Parameter::Text(&matching)],
+    )
+    .await
+    .unwrap();
+    trial.unwrap();
+}
+
+async fn compare_published_routes(db: Arc<dyn Database>, url: &str, prefix: &str) {
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(db.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let store = ActivityStore::open(db.clone(), Dialect::Postgres)
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(ActivityFeeds::new(store, auth, Arc::new(Registry::default())).router());
+    let (actor, token) = signup(&app, &format!("{prefix}-actor")).await;
+    let (other, _) = signup(&app, &format!("{prefix}-other")).await;
+    let (status, original) = call(
+        &app,
+        "POST",
+        "/activities",
+        Some(&token),
+        json!({
+            "action":"rust-native", "resourceType":prefix, "resourceId":"rust-target",
+            "metadata":{"origin":"rust-native"},
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let native_id: Uuid = original["id"].as_str().unwrap().parse().unwrap();
+    db.query(
+        "UPDATE activities SET \"createdAt\" = $1 WHERE id = $2",
+        &[
+            Parameter::Timestamp(DateTime::from_timestamp(1_690_000_000, 0).unwrap()),
+            Parameter::Uuid(native_id),
+        ],
+    )
+    .await
+    .unwrap();
+    let output = tokio::task::spawn_blocking({
+        let actor = actor.clone();
+        let other = other.clone();
+        let prefix = prefix.to_owned();
+        let url = url.to_owned();
+        move || {
+            let fixture = std::env::var_os("MOLECULE_TEST_ACTIVITY_FEED_JS_MODULES").unwrap();
+            let script =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/activity-feed-reference.mjs");
+            Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .env("MOLECULE_TEST_POSTGRESQL_URL", url)
+                .arg(script)
+                .arg(fixture)
+                .arg(&prefix)
+                .arg(actor)
+                .arg(other)
+                .arg(native_id.to_string())
+                .output()
+                .unwrap()
+        }
+    })
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published activity feed fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reference["posted"]["actorId"], other);
+    assert_eq!(reference["posted"]["metadata"]["origin"], "rust-published");
+    let native_feed = call(
+        &app,
+        "GET",
+        &format!(
+            "/activities/feed?resourceType={prefix}&limit=1draft&limit=8&offset=1draft&offset=0"
+        ),
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        json!([native_feed.0.as_u16(), native_feed.1]),
+        reference["feed"]
+    );
+    let native_timeline = call(
+        &app,
+        "GET",
+        &format!("/activities/{prefix}/rust-target"),
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        json!([native_timeline.0.as_u16(), native_timeline.1]),
+        reference["timeline"]
+    );
+    let validation = call(
+        &app,
+        "POST",
+        "/activities",
+        Some(&token),
+        json!({
+            "action":42,"resourceType":"","metadata":[],
+        }),
+    )
+    .await;
+    assert_eq!(
+        json!([validation.0.as_u16(), validation.1]),
+        reference["invalidActivity"]
+    );
+    let invalid_cursor = call(
+        &app,
+        "POST",
+        "/activities/seen",
+        Some(&token),
+        json!({
+            "upToId":"rust-invalid-cursor",
+        }),
+    )
+    .await;
+    assert_eq!(
+        json!([invalid_cursor.0.as_u16(), invalid_cursor.1]),
+        reference["invalidCursor"]
+    );
+    let mark = call(
+        &app,
+        "POST",
+        "/activities/seen",
+        Some(&token),
+        json!({
+            "upToId":reference["posted"]["id"],
+        }),
+    )
+    .await;
+    assert_eq!(mark.0, StatusCode::NO_CONTENT);
+    let count = count(&app, &token).await;
+    assert_eq!(json!(count), reference["unseenAfterPublishedMark"]);
 }
 
 async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
@@ -205,6 +381,26 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     );
     assert!(count(&app, &first_token).await < first_before);
     assert_eq!(count(&app, &other_token).await, other_before);
+    let previous = count(&app, &first_token).await;
+    let unknown = call(
+        &app,
+        "POST",
+        "/activities/seen",
+        Some(&first_token),
+        json!({"upToId":"rust-unrecognized-cursor"}),
+    )
+    .await;
+    match dialect {
+        Dialect::Sqlite => {
+            assert_eq!(unknown.0, StatusCode::NO_CONTENT);
+            assert_eq!(count(&app, &first_token).await, first_before);
+        }
+        Dialect::Postgres => {
+            assert_eq!(unknown.0, StatusCode::INTERNAL_SERVER_ERROR);
+            assert_eq!(unknown.1["errorKey"], "activityFeed.error.markSeenFailed");
+            assert_eq!(count(&app, &first_token).await, previous);
+        }
+    }
 }
 
 async fn count(app: &Router, token: &str) -> u64 {
