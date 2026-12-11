@@ -10,6 +10,7 @@ async-trait.workspace = true
 axum.workspace = true
 chrono.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-audio-render = { path = "../audio-render", version = "=0.1.0" }
 molecule-api-auth = { path = "../auth", version = "=0.1.0" }
 serde.workspace = true
 serde_json.workspace = true

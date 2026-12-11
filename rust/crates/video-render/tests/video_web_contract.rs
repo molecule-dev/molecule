@@ -1,4 +1,4 @@
-use std::{path::Path, process::Command, sync::Arc};
+use std::{path::Path, process::Command, sync::Arc, time::Duration};
 
 use axum::{
     Router,
@@ -6,6 +6,11 @@ use axum::{
     http::{Request, StatusCode, header},
 };
 use molecule_api::queue::{QueueName, QueueProvider, ReceiveOptions};
+use molecule_api_audio_render::{
+    Mixdown,
+    jobs::{AudioJobs, DEFAULT_QUEUE_NAME as AUDIO_QUEUE_NAME, MemoryStore as AudioStore},
+    routes::AudioRenderRoutes,
+};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_queue::Memory;
 use molecule_api_sqlx::{FailureReporter, Sqlite};
@@ -226,6 +231,117 @@ async fn video_http_confines_inputs_and_matches_the_status_contract() {
             })
         );
     }
+}
+
+#[tokio::test]
+async fn audio_jobs_require_ownership_in_standalone_and_shared_render_routes() {
+    let media = tempfile::tempdir().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    std::fs::write(media.path().join("rust-input.wav"), b"rust-audio-fixture").unwrap();
+    let renderer = Mixdown::new(
+        "/usr/bin/ffmpeg".into(),
+        media.path(),
+        output.path(),
+        Duration::from_secs(60),
+    )
+    .await
+    .unwrap();
+    let queue = Arc::new(Memory::default());
+    let audio_jobs = Arc::new(AudioJobs::new(
+        queue.clone(),
+        Arc::new(AudioStore::default()),
+        Arc::new(renderer),
+        QueueName::new(AUDIO_QUEUE_NAME).unwrap(),
+    ));
+    let audio = AudioRenderRoutes::new(audio_jobs);
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let session_key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database, &session_key, AuthConfig::default())
+        .await
+        .unwrap();
+    let video = RenderHttp::new(
+        queue,
+        Arc::new(MemoryStore::default()),
+        media.path(),
+        output.path(),
+    )
+    .await
+    .unwrap();
+    let apps = [
+        auth.router()
+            .merge(audio.clone().authenticated_router(auth.clone())),
+        auth.router().merge(video.with_audio(audio).router(auth)),
+    ];
+    let session = json!({
+        "session": {
+            "duration": 1,
+            "channels": [{
+                "id": "rust-fixture",
+                "clips": [{"audioUrl":"rust-input.wav","startTime":0,"duration":1}]
+            }]
+        },
+        "options": {"format":"wav"}
+    });
+
+    for (app, missing) in apps.into_iter().zip([
+        json!({"error":"Job not found"}),
+        json!({"status":"failed","error":"Unknown jobId"}),
+    ]) {
+        let owner = create_account(&app).await;
+        let other = create_account(&app).await;
+        assert_eq!(
+            request(&app, "POST", "/render/audio", None, &session)
+                .await
+                .0,
+            StatusCode::UNAUTHORIZED,
+        );
+        let (accepted, job) = request(&app, "POST", "/render/audio", Some(&owner), &session).await;
+        assert_eq!(accepted, StatusCode::ACCEPTED);
+        assert_eq!(job["queueName"], AUDIO_QUEUE_NAME);
+        assert!(job.get("session").is_none());
+        let job_path = format!("/render/jobs/{}", job["id"].as_str().unwrap());
+        for method in ["GET", "DELETE"] {
+            assert_eq!(
+                request(&app, method, &job_path, Some(&other), &Value::Null).await,
+                (StatusCode::NOT_FOUND, missing.clone()),
+            );
+            assert_eq!(
+                request(&app, method, &job_path, None, &Value::Null).await.0,
+                StatusCode::UNAUTHORIZED,
+            );
+        }
+        assert_eq!(
+            request(&app, "GET", &job_path, Some(&owner), &Value::Null).await,
+            (StatusCode::OK, job),
+        );
+        let (cancelled, job) = request(&app, "DELETE", &job_path, Some(&owner), &Value::Null).await;
+        assert_eq!(cancelled, StatusCode::OK);
+        assert_eq!(job["status"], "cancelled");
+        assert_eq!(
+            request(&app, "DELETE", &job_path, Some(&owner), &Value::Null).await,
+            (
+                StatusCode::CONFLICT,
+                json!({"error":"Job already cancelled"}),
+            ),
+        );
+    }
+}
+
+async fn create_account(app: &Router) -> String {
+    let (status, user) = request(
+        app,
+        "POST",
+        "/users",
+        None,
+        &json!({"username":format!("rust-{}",Uuid::new_v4()),"password":Uuid::new_v4().to_string()}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    user["accessToken"].as_str().unwrap().to_owned()
 }
 
 async fn request(

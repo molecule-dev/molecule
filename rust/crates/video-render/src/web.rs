@@ -17,6 +17,7 @@ use axum::{
     routing::{get, post},
 };
 use molecule_api::queue::QueueProvider;
+use molecule_api_audio_render::routes::AudioRenderRoutes;
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -47,6 +48,7 @@ pub struct RenderHttp {
     output_dir: PathBuf,
     validate: Option<Arc<EnqueueValidator>>,
     owners: RwLock<HashMap<String, Uuid>>,
+    audio: Option<AudioRenderRoutes>,
 }
 
 impl RenderHttp {
@@ -63,6 +65,7 @@ impl RenderHttp {
             output_dir: directory(output_dir).await?,
             validate: None,
             owners: RwLock::default(),
+            audio: None,
         })
     }
 
@@ -71,15 +74,29 @@ impl RenderHttp {
         self
     }
 
+    /// Route audio and video jobs through one account-scoped status and cancel URL.
+    pub fn with_audio(mut self, audio: AudioRenderRoutes) -> Self {
+        self.audio = Some(audio);
+        self
+    }
+
     pub fn router(self, auth: Auth) -> Router {
-        Router::new()
+        let audio = self
+            .audio
+            .clone()
+            .map(|audio| audio.authenticated_enqueue_router(auth.clone()));
+        let video = Router::new()
             .route(
                 "/render/video",
                 post(enqueue).layer(DefaultBodyLimit::max(1024 * 1024)),
             )
             .route("/render/jobs/{id}", get(status).delete(cancel))
             .route_layer(middleware::from_fn_with_state(auth, authenticate_resource))
-            .with_state(Arc::new(self))
+            .with_state(Arc::new(self));
+        match audio {
+            Some(audio) => video.merge(audio),
+            None => video,
+        }
     }
 }
 
@@ -211,10 +228,15 @@ async fn status(
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     RoutePath(id): RoutePath<String>,
 ) -> Response {
-    if settings.owners.read().await.get(&id) != Some(&user) {
-        return unknown();
+    if settings.owners.read().await.get(&id) == Some(&user) {
+        return job_response(get_render_status(settings.jobs.as_ref(), &id).await);
     }
-    job_response(get_render_status(settings.jobs.as_ref(), &id).await)
+    if let Some(audio) = &settings.audio
+        && let Some(response) = audio.owned_status(user, &id).await
+    {
+        return response;
+    }
+    unknown()
 }
 
 async fn cancel(
@@ -222,10 +244,15 @@ async fn cancel(
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     RoutePath(id): RoutePath<String>,
 ) -> Response {
-    if settings.owners.read().await.get(&id) != Some(&user) {
-        return unknown();
+    if settings.owners.read().await.get(&id) == Some(&user) {
+        return job_response(cancel_render(settings.jobs.as_ref(), &id).await);
     }
-    job_response(cancel_render(settings.jobs.as_ref(), &id).await)
+    if let Some(audio) = &settings.audio
+        && let Some(response) = audio.owned_cancel(user, &id).await
+    {
+        return response;
+    }
+    unknown()
 }
 
 fn unknown() -> Response {

@@ -1,17 +1,20 @@
 //! Axum endpoints for audio render jobs.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     body::Bytes,
     extract::{Path, State},
     http::StatusCode,
+    middleware,
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde_json::{Value, json};
+use tokio::sync::RwLock;
 use uuid::Uuid;
 
 use crate::{
@@ -30,6 +33,7 @@ pub trait Validator: Send + Sync {
 pub struct AudioRenderRoutes {
     jobs: Arc<AudioJobs>,
     validator: Option<Arc<dyn Validator>>,
+    owners: Arc<RwLock<HashMap<Uuid, Uuid>>>,
 }
 
 impl AudioRenderRoutes {
@@ -37,6 +41,7 @@ impl AudioRenderRoutes {
         Self {
             jobs,
             validator: None,
+            owners: Arc::default(),
         }
     }
 
@@ -51,10 +56,63 @@ impl AudioRenderRoutes {
             .route("/render/jobs/{id}", get(status).delete(cancel))
             .with_state(self)
     }
+
+    /// Mount account-scoped audio enqueue, status and cancellation.
+    pub fn authenticated_router(self, auth: Auth) -> Router {
+        self.authenticated_routes(auth, true)
+    }
+
+    /// Mount just audio enqueue when another renderer handles the shared job routes.
+    pub fn authenticated_enqueue_router(self, auth: Auth) -> Router {
+        self.authenticated_routes(auth, false)
+    }
+
+    fn authenticated_routes(self, auth: Auth, include_jobs: bool) -> Router {
+        let mut router = Router::new().route("/render/audio", post(enqueue_owned));
+        if include_jobs {
+            router = router.route("/render/jobs/{id}", get(status_owned).delete(cancel_owned));
+        }
+        router
+            .route_layer(middleware::from_fn_with_state(auth, authenticate_resource))
+            .with_state(self)
+    }
+
+    /// Return status only if the caller owns this audio job.
+    pub async fn owned_status(&self, user: Uuid, id: &str) -> Option<Response> {
+        let id = self.owned_job(user, id).await?;
+        Some(status_response(self, id).await)
+    }
+
+    /// Cancel only if the caller owns this audio job.
+    pub async fn owned_cancel(&self, user: Uuid, id: &str) -> Option<Response> {
+        let id = self.owned_job(user, id).await?;
+        Some(cancel_response(self, id).await)
+    }
+
+    async fn owned_job(&self, user: Uuid, id: &str) -> Option<Uuid> {
+        let id = job_id(id)?;
+        (self.owners.read().await.get(&id) == Some(&user)).then_some(id)
+    }
 }
 
 async fn enqueue(State(routes): State<AudioRenderRoutes>, body: Bytes) -> Response {
-    let request = match request(&body) {
+    enqueue_response(&routes, None, &body).await
+}
+
+async fn enqueue_owned(
+    State(routes): State<AudioRenderRoutes>,
+    Extension(ResourceUser(user)): Extension<ResourceUser>,
+    body: Bytes,
+) -> Response {
+    enqueue_response(&routes, Some(user), &body).await
+}
+
+async fn enqueue_response(
+    routes: &AudioRenderRoutes,
+    owner: Option<Uuid>,
+    body: &[u8],
+) -> Response {
+    let request = match request(body) {
         Ok(request) => request,
         Err(message) => return error(StatusCode::BAD_REQUEST, message),
     };
@@ -65,7 +123,12 @@ async fn enqueue(State(routes): State<AudioRenderRoutes>, body: Bytes) -> Respon
         return error(StatusCode::BAD_REQUEST, message);
     }
     match routes.jobs.enqueue(session, options).await {
-        Ok(job) => job_response(StatusCode::ACCEPTED, job),
+        Ok(job) => {
+            if let Some(owner) = owner {
+                routes.owners.write().await.insert(job.id, owner);
+            }
+            job_response(StatusCode::ACCEPTED, job)
+        }
         Err(reason) => error(StatusCode::BAD_REQUEST, reason.to_string()),
     }
 }
@@ -74,6 +137,21 @@ async fn status(State(routes): State<AudioRenderRoutes>, Path(id): Path<String>)
     let Some(id) = job_id(&id) else {
         return not_found();
     };
+    status_response(&routes, id).await
+}
+
+async fn status_owned(
+    State(routes): State<AudioRenderRoutes>,
+    Extension(ResourceUser(user)): Extension<ResourceUser>,
+    Path(id): Path<String>,
+) -> Response {
+    routes
+        .owned_status(user, &id)
+        .await
+        .unwrap_or_else(not_found)
+}
+
+async fn status_response(routes: &AudioRenderRoutes, id: Uuid) -> Response {
     match routes.jobs.status(id).await {
         Ok(Some(job)) => job_response(StatusCode::OK, job),
         Ok(None) => not_found(),
@@ -85,6 +163,21 @@ async fn cancel(State(routes): State<AudioRenderRoutes>, Path(id): Path<String>)
     let Some(id) = job_id(&id) else {
         return not_found();
     };
+    cancel_response(&routes, id).await
+}
+
+async fn cancel_owned(
+    State(routes): State<AudioRenderRoutes>,
+    Extension(ResourceUser(user)): Extension<ResourceUser>,
+    Path(id): Path<String>,
+) -> Response {
+    routes
+        .owned_cancel(user, &id)
+        .await
+        .unwrap_or_else(not_found)
+}
+
+async fn cancel_response(routes: &AudioRenderRoutes, id: Uuid) -> Response {
     match routes.jobs.cancel(id).await {
         Ok(Cancellation::Missing) => not_found(),
         Ok(Cancellation::Cancelled(job)) => job_response(StatusCode::OK, *job),
