@@ -14218,6 +14218,12 @@
         "path": "rust/crates/order/tests/order_contract.rs"
       },
       {
+        "case": "orders_share_catalog_and_lifecycle_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/order/tests/order_contract.rs",
+        "receipt": "rust/evidence/order-published-express-postgres-live.json"
+      },
+      {
         "case": "Published-client preflight verifies authoritative product repricing, buyer cancellation and merchant denial on both scaffold shapes and databases",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
@@ -14232,7 +14238,7 @@
       "rust/crates/order/src/store.rs",
       "rust/crates/order/src/schema.sql"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-payment": {
     "checks": [

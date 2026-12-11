@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "245e9d76026670960cf57b57f939091e5c38f596",
+  "sourceTree": "7c28b05e4aa486573bc5da39de1f2a56e3a45a51",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "package": "@molecule/api-resource-order@1.1.10",
+    "fixture": "rust/crates/order/tests/order-reference.mjs"
+  },
+  "scope": "The published Express and native Axum order APIs used the same live PostgreSQL orders, events, items, products, and variants. The comparison exercised all seven routes, server-authoritative prices, line ordering, buyer ownership, default merchant denial, fulfillment transitions, cancellation, synthetic ledger refunds, history, error keys, and pagination. Express created rows using the IDs and timestamps supplied by the native schema. Both native databases passed the order and product suites. Strict Clippy passed for both crates.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_orders_reprice_and_serialize_owned_lifecycle",
+          "path": "rust/crates/order/tests/order_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "catalog_route_failures_keep_their_operation_specific_error_keys",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_orders_reprice_and_serialize_owned_lifecycle",
+          "path": "rust/crates/order/tests/order_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "orders_share_catalog_and_lifecycle_with_the_published_provider",
+          "path": "rust/crates/order/tests/order_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 6, "failed": 0, "ignored": 0 }
+}
