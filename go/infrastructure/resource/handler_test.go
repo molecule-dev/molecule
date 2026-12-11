@@ -131,6 +131,12 @@ func TestStructuredResourceRouteHelpers(t *testing.T) {
 	if value, ok := resource.QueryString("  go-query  "); !ok || value != "go-query" {
 		t.Fatal("query string did not use the trimmed public value")
 	}
+	if value, ok := resource.QueryString("\ufeff go-query \u2003"); !ok || value != "go-query" {
+		t.Fatal("query string did not trim the published whitespace characters")
+	}
+	if value, ok := resource.QueryString(" \u0085 "); !ok || value != "\u0085" {
+		t.Fatal("query string trimmed a character outside the published whitespace set")
+	}
 	if limit, ok := resource.QueryLimit(" 1000rows", 0); !ok || limit != resource.DefaultMaxListLimit {
 		t.Fatal("query limit did not clamp the decimal prefix")
 	}

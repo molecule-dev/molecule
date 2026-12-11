@@ -21,7 +21,7 @@ func ParamID(request *http.Request, name string) string {
 
 // QueryString returns a single non-empty trimmed query value.
 func QueryString(value string) (string, bool) {
-	value = strings.TrimSpace(value)
+	value = strings.TrimFunc(value, validation.JavaScriptWhitespace)
 	return value, value != ""
 }
 
