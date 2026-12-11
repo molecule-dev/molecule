@@ -5,7 +5,7 @@ use std::sync::Arc;
 use molecule_api::data_store::Identifier;
 use molecule_api::database::Database;
 use molecule_api::vector::{
-    Collection, Condition, Embedding, Filter, Membership, Metric, Query, Record, Scalar,
+    Collection, Condition, Embedding, Filter, Match, Membership, Metric, Query, Record, Scalar,
     VectorError, VectorStore,
 };
 use molecule_api_sqlx::{FailureReporter, Postgres};
@@ -39,7 +39,7 @@ fn collection(name: &str, dimension: usize, metric: Metric) -> Collection {
     }
 }
 
-fn run_published_provider(url: &str, prefix: &str, stage: &str) {
+fn run_published_provider(url: &str, schema: &str, prefix: &str, stage: &str) -> Vec<u8> {
     let module = std::env::var_os("MOLECULE_TEST_PGVECTOR_JS_MODULE")
         .expect("set the published pgvector module path");
     let output = Command::new("node")
@@ -51,10 +51,11 @@ fn run_published_provider(url: &str, prefix: &str, stage: &str) {
             env!("CARGO_MANIFEST_DIR"),
             "/tests/pgvector_reference.mjs"
         ))
-        .args([stage, prefix])
+        .args([stage, schema, prefix])
         .output()
         .expect("the published pgvector fixture starts");
     assert!(output.status.success(), "published pgvector {stage} failed");
+    output.stdout
 }
 
 #[tokio::test]
@@ -70,13 +71,18 @@ async fn pgvector_native_and_published_providers_share_live_collections() {
             .unwrap(),
     );
     let prefix = format!("rust-{}_", Uuid::new_v4().simple());
-    run_published_provider(&url, &prefix, "seed");
+    let schema = format!("rust-{}", Uuid::new_v4().simple());
+    let schema_name = Identifier::new(&schema).unwrap();
+    db.query(&format!("CREATE SCHEMA {schema_name}"), &[])
+        .await
+        .unwrap();
+    run_published_provider(&url, &schema, &prefix, "seed");
     let store = Pgvector::open(
         db.clone(),
         PgvectorOptions {
+            schema: schema.clone(),
             table_prefix: prefix.clone(),
             default_metric: Metric::InnerProduct,
-            ..PgvectorOptions::default()
         },
     )
     .await
@@ -100,6 +106,26 @@ async fn pgvector_native_and_published_providers_share_live_collections() {
             "metadata":{"group":"rust-source", "priority":5}, "content":"rust-original"
         })
     );
+    let comparisons: Vec<(Filter, Vec<Match>)> = serde_json::from_slice(&run_published_provider(
+        &url,
+        &schema,
+        &prefix,
+        "compare-filters",
+    ))
+    .unwrap();
+    assert_eq!(comparisons.len(), 9);
+    for (filter, expected) in comparisons {
+        let query = Query {
+            filters: vec![filter],
+            ..Query::new(embed(&[1.0, 0.0]))
+        };
+        let actual = store.query(source, &query).await.unwrap();
+        assert_eq!(actual.len(), expected.len());
+        for (actual, expected) in actual.iter().zip(expected) {
+            assert_eq!(actual.record, expected.record);
+            assert_eq!(actual.score, expected.score);
+        }
+    }
 
     let update = serde_json::from_value(json!({
         "id":"rust-node-near", "embedding":[1,0],
@@ -119,7 +145,7 @@ async fn pgvector_native_and_published_providers_share_live_collections() {
         serde_json::from_value(json!({"id":"rust-native-first", "embedding":[3,0]})).unwrap();
     store.upsert(native, &[no_metadata]).await.unwrap();
 
-    run_published_provider(&url, &prefix, "verify");
+    run_published_provider(&url, &schema, &prefix, "verify");
     assert_eq!(store.list_collections().await.unwrap(), [source]);
     assert!(
         store
@@ -131,7 +157,10 @@ async fn pgvector_native_and_published_providers_share_live_collections() {
     store.delete_collection(source).await.unwrap();
     assert!(store.list_collections().await.unwrap().is_empty());
     let registry = Identifier::new(format!("{prefix}collections")).unwrap();
-    db.query(&format!("DROP TABLE public.{registry}"), &[])
+    db.query(&format!("DROP TABLE {schema_name}.{registry}"), &[])
+        .await
+        .unwrap();
+    db.query(&format!("DROP SCHEMA {schema_name}"), &[])
         .await
         .unwrap();
     db.close().await;
