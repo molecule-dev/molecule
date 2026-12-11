@@ -12849,6 +12849,18 @@
         "path": "go/bonds/payments/revenuecat/revenuecat_test.go",
         "case": "TestRevenueCatMissingCredentialsHaveSetupGuidance",
         "receipt": "go/evidence/stub-server-revenuecat-setup-6dc1599dca.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/app/revenuecat_billing_test.go",
+        "case": "TestRevenueCatBillingRouteBindsBuyer",
+        "receipt": "go/evidence/stub-server-revenuecat-subscriber-430b904933.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/payments/revenuecat/published_typescript_test.go",
+        "case": "TestPublishedRevenueCatSubscriberContract",
+        "receipt": "go/evidence/stub-server-revenuecat-subscriber-430b904933.json"
       }
     ]
   },
