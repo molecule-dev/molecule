@@ -291,28 +291,20 @@ func (p *Provider) media(ctx context.Context, media *embeddings.Media, kind embe
 	if !slices.Contains(p.modalities, kind) {
 		return nil, localembedding.ErrInput
 	}
-	data := media.Bytes
-	if media.URI != "" {
-		if len(data) != 0 || len(media.URI) > 4096 || p.resolve == nil {
-			return nil, localembedding.ErrInput
-		}
-		var err error
-		data, err = p.resolve(ctx, *media)
-		if err != nil {
-			return nil, err
-		}
-	}
-	if len(data) == 0 || len(data) > 8<<20 {
+	if kind == embeddings.Audio && !acceptsWaveMIME(media.MIMEType) {
 		return nil, localembedding.ErrInput
 	}
-	mime := strings.ToLower(media.MIMEType)
+	data, err := ReadMediaBytes(ctx, *media, p.resolve)
+	if err != nil {
+		return nil, err
+	}
 	if kind == embeddings.Audio {
-		if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" ||
-			!slices.Contains([]string{"", "audio/wav", "audio/wave", "audio/x-wav", "audio/vnd.wave"}, mime) {
-			return nil, localembedding.ErrInput
+		if _, err := parseWAV(data); err != nil {
+			return nil, err
 		}
 		return data, nil
 	}
+	mime := strings.ToLower(media.MIMEType)
 	config, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || config.Width < 1 || config.Height < 1 || config.Width > 8192 || config.Height > 8192 || config.Width*config.Height > 16<<20 ||
 		mime != "" && mime != "image/"+format {
