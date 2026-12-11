@@ -9,7 +9,8 @@ use molecule_api_catalogs::{locale_catalog, locale_packages};
 use molecule_api_i18n_simple::{
     DateOptions, DateStyle, DateTimeOptions, Direction, FormatError, ListKind, LocaleConfig,
     LocaleSupportRequired, NumberOptions, NumberStyle, NumberUnit, RelativeUnit, Simple, TimeStyle,
-    application_provider, format_calendar_date, plural_category, with_locale_provider,
+    application_provider, date_interpolation, format_calendar_date, plural_category,
+    with_locale_provider,
 };
 
 fn messages(entries: &[(&str, &str)]) -> Translations {
@@ -745,6 +746,12 @@ fn calendar_and_list_formats_match_published_intl() {
             is_fallback: bool,
             expected: String,
         },
+        Interpolation {
+            locale: String,
+            timestamp: i64,
+            template: String,
+            expected: String,
+        },
     }
 
     let mut command = Command::new("node");
@@ -773,7 +780,7 @@ fn calendar_and_list_formats_match_published_intl() {
         "published i18n calendar fixture failed"
     );
     let cases: Vec<Case> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(cases.len(), 777);
+    assert_eq!(cases.len(), 780);
     let mut mismatches = Vec::new();
     for case in cases {
         let (label, native, expected) = match case {
@@ -856,6 +863,28 @@ fn calendar_and_list_formats_match_published_intl() {
                     expected,
                 )
             }
+            Case::Interpolation {
+                locale,
+                timestamp,
+                template,
+                expected,
+            } => {
+                let native = date_interpolation(&locale, timestamp).map(|date| {
+                    interpolate(
+                        &template,
+                        &Values::from([
+                            ("date".into(), date),
+                            ("enabled".into(), Interpolation::Boolean(true)),
+                            ("count".into(), Interpolation::Number(2.0)),
+                        ]),
+                    )
+                });
+                (
+                    format!("{locale} date interpolation {timestamp}"),
+                    native,
+                    expected,
+                )
+            }
         };
         if native.as_ref() != Ok(&expected) {
             mismatches.push((label, native, expected));
@@ -863,7 +892,7 @@ fn calendar_and_list_formats_match_published_intl() {
     }
     assert!(
         mismatches.is_empty(),
-        "{} calendar and list mismatches: {mismatches:#?}",
+        "{} calendar, list, and interpolation mismatches: {mismatches:#?}",
         mismatches.len()
     );
 }

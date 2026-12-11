@@ -18,6 +18,7 @@ use icu_datetime::{
 };
 use icu_locale_core::Locale;
 use icu_time::zone::IanaParser;
+use molecule_api::i18n::Interpolation;
 use writeable::{Part, PartsWrite, Writeable};
 
 use crate::{DateOptions, DateStyle, DateTimeOptions, DateValue, FormatError, Simple, TimeStyle};
@@ -30,6 +31,15 @@ fn timestamp(value: DateValue<'_>) -> Result<DateTime<Utc>, FormatError> {
     // Chrono can represent a leap second, which the ECMAScript Date parser rejects.
     date.filter(|timestamp| timestamp.nanosecond() < 1_000_000_000)
         .ok_or(FormatError::InvalidDate)
+}
+
+/// Prepare a date placeholder in the caller's locale and the process time zone.
+pub fn date_interpolation<'a>(
+    locale: &str,
+    value: impl Into<DateValue<'a>>,
+) -> Result<Interpolation, FormatError> {
+    let date = timestamp(value.into())?.with_timezone(&Local).date_naive();
+    format_calendar_date(locale, date, DateStyle::Numeric).map(Interpolation::Text)
 }
 
 impl Simple {

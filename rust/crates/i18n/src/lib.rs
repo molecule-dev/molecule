@@ -3,7 +3,7 @@
 mod dates;
 mod formats;
 
-pub use dates::format_calendar_date;
+pub use dates::{date_interpolation, format_calendar_date};
 pub use molecule_api::i18n::{
     CurrencyCode, DateOptions, DateStyle, DateTimeOptions, DateValue, Direction, FormatError,
     ListKind, LocaleConfig, NumberOptions, NumberStyle, NumberUnit, RelativeUnit, TimeStyle,
