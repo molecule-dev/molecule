@@ -10,6 +10,7 @@ use std::{
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+pub use guest::E2bSpawnHandle;
 use guest::{GuestClient, GuestState, next_nonce};
 use http::{HeaderName, Method, StatusCode};
 use molecule_api::{
@@ -19,7 +20,7 @@ use molecule_api::{
         ListVolumesOptions, ProductionHostingCapabilities, ProviderCapability, Query, Sandbox,
         SandboxArchiveDownload, SandboxArchiveExportOptions, SandboxCapability, SandboxConfig,
         SandboxDirectTransferOptions, SandboxError, SandboxIdleAction, SandboxInventory,
-        SandboxProvider, SandboxTemplate, Status, VolumeInfo,
+        SandboxProvider, SandboxTemplate, SpawnHandle, SpawnOptions, Status, VolumeInfo,
     },
     http::HttpError,
     secrets::SecretValue,
@@ -686,6 +687,19 @@ impl E2b {
         format!("https://{port}-{id}.{domain}")
     }
 
+    /// Connect to an existing sandbox and return the concrete [`E2bSandbox`] handle.
+    pub async fn get_sandbox(&self, id: &str) -> Result<Option<Arc<E2bSandbox>>, SandboxError> {
+        match self
+            .inner
+            .connect_wire(id, Some(self.inner.lifetime_seconds))
+            .await
+        {
+            Ok((created, guest)) => Ok(Some(self.inner.build_sandbox(created.id, guest))),
+            Err(SandboxError::NotFound) => Ok(None),
+            Err(err) => Err(err),
+        }
+    }
+
     async fn create_sandbox_handle(
         &self,
         config: SandboxConfig,
@@ -743,6 +757,16 @@ impl E2bSandbox {
     /// [`NON_PUBLIC_IPV4_CIDRS`] denied).
     pub async fn apply_network_open(&self) -> Result<(), SandboxError> {
         self.inner.update_network_id(&self.id, &[], true).await
+    }
+
+    /// Spawn a long-running interactive command or PTY session and return the
+    /// concrete [`E2bSpawnHandle`] exposing `pid()` and `wait()`.
+    pub async fn spawn_process(
+        &self,
+        command: &str,
+        opts: Option<SpawnOptions>,
+    ) -> Result<Arc<E2bSpawnHandle>, SandboxError> {
+        self.guest.spawn(command, opts).await
     }
 }
 
@@ -819,7 +843,8 @@ impl Sandbox for E2bSandbox {
     fn supports(&self, capability: SandboxCapability) -> bool {
         matches!(
             capability,
-            SandboxCapability::ReadFileBytes
+            SandboxCapability::Spawn
+                | SandboxCapability::ReadFileBytes
                 | SandboxCapability::WriteFileBytes
                 | SandboxCapability::Hibernate
                 | SandboxCapability::Resume
@@ -829,6 +854,14 @@ impl Sandbox for E2bSandbox {
                 | SandboxCapability::ApplyNetwork
                 | SandboxCapability::KeepAlive
         )
+    }
+
+    async fn spawn(
+        &self,
+        command: &str,
+        opts: Option<SpawnOptions>,
+    ) -> Result<Arc<dyn SpawnHandle>, SandboxError> {
+        Ok(self.spawn_process(command, opts).await?)
     }
 
     async fn read_file_bytes(&self, path: &str) -> Result<Vec<u8>, SandboxError> {

@@ -693,6 +693,7 @@ async fn sprites_provider_sandbox_apply_network_keep_alive_and_egress_verdict_co
     );
     assert!(provider.supports(ProviderCapability::Describe));
     assert!(provider.supports(ProviderCapability::Find));
+    assert!(provider.supports(ProviderCapability::VerifyEgress));
 
     let sandbox = provider
         .create(SandboxConfig {
@@ -711,6 +712,7 @@ async fn sprites_provider_sandbox_apply_network_keep_alive_and_egress_verdict_co
     assert!(sandbox.supports(SandboxCapability::SetResources));
     assert!(sandbox.supports(SandboxCapability::ReadFileBytes));
     assert!(sandbox.supports(SandboxCapability::WriteFileBytes));
+    assert!(sandbox.supports(SandboxCapability::ImportFiles));
     assert!(!sandbox.supports(SandboxCapability::KeepAlive));
 
     // apply_network: empty is no-op, invalid domain/IP rejected, valid domains deduplicated & posted
@@ -748,7 +750,7 @@ async fn sprites_provider_sandbox_apply_network_keep_alive_and_egress_verdict_co
         })]
     );
 
-    // keep_alive and WebSocket exec are honestly reported as Unsupported
+    // keep_alive is honestly reported as Unsupported; WebSocket exec hits /exec (404 on REST-only stub)
     assert_eq!(
         sandbox
             .keep_alive(Duration::from_secs(60))
@@ -758,7 +760,7 @@ async fn sprites_provider_sandbox_apply_network_keep_alive_and_egress_verdict_co
     );
     assert_eq!(
         sandbox.exec("echo hi", None).await.unwrap_err(),
-        SandboxError::Unsupported
+        SandboxError::NotFound
     );
 
     // set_resources: memory allowed, cpu/disk rejected as Unsupported

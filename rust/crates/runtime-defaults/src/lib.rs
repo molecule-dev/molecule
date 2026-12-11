@@ -1,6 +1,8 @@
 //! Application-scoped defaults for starting a typed Molecule API.
 
 pub mod billing;
+#[cfg(feature = "concrete-bonds")]
+pub mod concrete;
 pub mod handlers;
 pub mod migrate;
 pub mod setup;

@@ -13,20 +13,27 @@ use async_trait::async_trait;
 use http::{HeaderName, Method, StatusCode, header};
 use molecule_api::{
     code_sandbox::{
-        DirEntry, DirEntryType, ExecOptions, ExecResult, SandboxArchiveDownload,
-        SandboxArchiveExportOptions, SandboxDirectTransferOptions, SandboxError,
+        CloseCallback, DirEntry, DirEntryType, ExecOptions, ExecResult, OutputCallback, PtySize,
+        SandboxArchiveDownload, SandboxArchiveExportOptions, SandboxDirectTransferOptions,
+        SandboxError, SpawnHandle, SpawnOptions,
     },
     http::HttpError,
     secrets::SecretValue,
 };
-use molecule_api_http::{ServiceClient, accepted, body_with_limit, json, send};
+use molecule_api_http::{Incoming, ServiceClient, accepted, body_with_limit, json, send};
 use serde::{Deserialize, Serialize};
+use tokio::sync::{mpsc, watch};
 use url::Url;
 
 pub(crate) const ENVD_PORT: &str = "49983";
 const MAX_FILE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_EXEC_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_EXEC_FRAME_BYTES: usize = 1024 * 1024;
+const MAX_STREAM_BUFFER_BYTES: usize = MAX_EXEC_OUTPUT_BYTES + 256 * 1024;
+const MAX_BACKLOG_BYTES: usize = MAX_EXEC_OUTPUT_BYTES;
+const DEFAULT_SPAWN_TIMEOUT_MS: u64 = 3_600_000;
+const MAX_SPAWN_TIMEOUT_MS: u64 = 86_400_000;
+const KEEPALIVE_PING_INTERVAL: &str = "50";
 const IMPORT_PIECE_BYTES: usize = 8 * 1024 * 1024;
 const CONNECT_JSON: &str = "application/connect+json";
 
@@ -249,7 +256,7 @@ impl GuestClient {
             return Err(SandboxError::InvalidConfiguration);
         }
         let timeout = Duration::from_millis(timeout_ms);
-        let payload = encode_start_process_frame(command, &opts)?;
+        let payload = encode_start_process_frame(command, &opts, None, false)?;
 
         let (client, _) = self.service_client(timeout)?;
         let request = client
@@ -264,6 +271,281 @@ impl GuestClient {
         let response = send(request).await?;
         let raw = body_with_limit(accepted(response)?, MAX_EXEC_OUTPUT_BYTES + 256 * 1024).await?;
         decode_process_stream(&raw)
+    }
+
+    pub(crate) async fn send_input(
+        &self,
+        pid: u32,
+        is_pty: bool,
+        data: &[u8],
+    ) -> Result<(), SandboxError> {
+        let encoded = base64_encode_std(data);
+        let body = SendInputBody {
+            process: ProcessSelectorBody { pid },
+            input: if is_pty {
+                ProcessInputBody {
+                    stdin: None,
+                    pty: Some(encoded),
+                }
+            } else {
+                ProcessInputBody {
+                    stdin: Some(encoded),
+                    pty: None,
+                }
+            },
+        };
+        let (client, _) = self.service_client(self.timeout)?;
+        let request = client
+            .request(Method::POST, &["process.Process", "SendInput"])?
+            .header("e2b-sandbox-id", &self.sandbox_id)
+            .header("e2b-sandbox-port", ENVD_PORT)
+            .header("connect-protocol-version", "1")
+            .json(&body);
+        let response = send(request).await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(SandboxError::NotFound);
+        }
+        accepted(response)?;
+        Ok(())
+    }
+
+    pub(crate) async fn send_signal(
+        &self,
+        pid: u32,
+        signal: ProcessSignal,
+    ) -> Result<bool, SandboxError> {
+        let body = SendSignalBody {
+            process: ProcessSelectorBody { pid },
+            signal: signal.as_proto_name(),
+        };
+        let (client, _) = self.service_client(self.timeout)?;
+        let request = client
+            .request(Method::POST, &["process.Process", "SendSignal"])?
+            .header("e2b-sandbox-id", &self.sandbox_id)
+            .header("e2b-sandbox-port", ENVD_PORT)
+            .header("connect-protocol-version", "1")
+            .json(&body);
+        let response = send(request).await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(false);
+        }
+        accepted(response)?;
+        Ok(true)
+    }
+
+    pub(crate) async fn update_pty_size(
+        &self,
+        pid: u32,
+        size: PtySize,
+    ) -> Result<(), SandboxError> {
+        if size.cols == 0 || size.rows == 0 {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let body = UpdateProcessBody {
+            process: ProcessSelectorBody { pid },
+            pty: PtyConfigBody {
+                size: PtySizeBody {
+                    cols: u32::from(size.cols),
+                    rows: u32::from(size.rows),
+                },
+            },
+        };
+        let (client, _) = self.service_client(self.timeout)?;
+        let request = client
+            .request(Method::POST, &["process.Process", "Update"])?
+            .header("e2b-sandbox-id", &self.sandbox_id)
+            .header("e2b-sandbox-port", ENVD_PORT)
+            .header("connect-protocol-version", "1")
+            .json(&body);
+        let response = send(request).await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(SandboxError::NotFound);
+        }
+        accepted(response)?;
+        Ok(())
+    }
+
+    pub(crate) async fn spawn(
+        self: &Arc<Self>,
+        command: &str,
+        opts: Option<SpawnOptions>,
+    ) -> Result<Arc<E2bSpawnHandle>, SandboxError> {
+        if command.trim().is_empty() || command.len() > 65_536 || command.contains('\0') {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let opts = opts.unwrap_or_default();
+        if let Some(ref cwd) = opts.exec.cwd {
+            validate_guest_path(cwd, true)?;
+        }
+        if let Some(size) = opts.pty
+            && (size.cols == 0 || size.rows == 0)
+        {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let timeout_ms = opts.exec.timeout.unwrap_or(DEFAULT_SPAWN_TIMEOUT_MS);
+        if !(1..=MAX_SPAWN_TIMEOUT_MS).contains(&timeout_ms) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let stream_timeout = Duration::from_millis(timeout_ms);
+        let start_timeout = self.timeout.min(stream_timeout);
+        let is_pty = opts.pty.is_some();
+        let payload = encode_start_process_frame(command, &opts.exec, opts.pty, !is_pty)?;
+
+        let (client, _) = self.service_client(stream_timeout)?;
+        let request = client
+            .request(Method::POST, &["process.Process", "Start"])?
+            .header("e2b-sandbox-id", &self.sandbox_id)
+            .header("e2b-sandbox-port", ENVD_PORT)
+            .header(header::CONTENT_TYPE, CONNECT_JSON)
+            .header(header::ACCEPT, CONNECT_JSON)
+            .header("connect-protocol-version", "1")
+            .header("connect-timeout-ms", timeout_ms.to_string())
+            .header("keepalive-ping-interval", KEEPALIVE_PING_INTERVAL)
+            .body(payload);
+
+        let (pid, mut response, mut decoder) = tokio::time::timeout(start_timeout, async move {
+            let mut response = accepted(send(request).await?)?;
+            let mut decoder = ConnectStreamDecoder::default();
+            let pid = read_start_pid(&mut response, &mut decoder).await?;
+            Ok::<_, SandboxError>((pid, response, decoder))
+        })
+        .await
+        .map_err(|_| SandboxError::Timeout)??;
+
+        let stdout = Arc::new(OutputChannel::default());
+        let stderr = Arc::new(OutputChannel::default());
+        let close = Arc::new(CloseChannel::new());
+        let killed = Arc::new(AtomicBool::new(false));
+        let (control_tx, mut control_rx) = mpsc::unbounded_channel::<SpawnControl>();
+        let mut control_exit_rx = close.subscribe_exit();
+
+        let control_guest = Arc::clone(self);
+        tokio::spawn(async move {
+            loop {
+                let cmd = tokio::select! {
+                    biased;
+                    maybe_cmd = control_rx.recv() => maybe_cmd,
+                    _ = async {
+                        let _ = control_exit_rx.wait_for(|code| code.is_some()).await;
+                    } => None,
+                };
+                let Some(cmd) = cmd else {
+                    break;
+                };
+                match cmd {
+                    SpawnControl::Write(bytes) => {
+                        let _ = control_guest.send_input(pid, is_pty, &bytes).await;
+                    }
+                    SpawnControl::Resize(size) => {
+                        let _ = control_guest.update_pty_size(pid, size).await;
+                    }
+                    SpawnControl::Kill => {
+                        let _ = control_guest.send_signal(pid, ProcessSignal::SigKill).await;
+                        break;
+                    }
+                }
+            }
+        });
+
+        let reader_stdout = Arc::clone(&stdout);
+        let reader_stderr = Arc::clone(&stderr);
+        let reader_close = Arc::clone(&close);
+        let reader_killed = Arc::clone(&killed);
+        tokio::spawn(async move {
+            let mut stdout_utf8 = Utf8StreamDecoder::default();
+            let mut stderr_utf8 = Utf8StreamDecoder::default();
+            let mut end_exit_code: Option<i32> = None;
+
+            loop {
+                let mut stream_done = false;
+                loop {
+                    let (flag, payload) = match decoder.next_frame() {
+                        Ok(Some(frame)) => frame,
+                        Ok(None) => break,
+                        Err(_) => {
+                            stream_done = true;
+                            break;
+                        }
+                    };
+                    let Ok(text) = std::str::from_utf8(&payload) else {
+                        stream_done = true;
+                        break;
+                    };
+                    let Some(parsed) = parse_json(text) else {
+                        stream_done = true;
+                        break;
+                    };
+                    if flag == 2 {
+                        stream_done = true;
+                        break;
+                    }
+                    let Some(event) = parsed.get("event") else {
+                        stream_done = true;
+                        break;
+                    };
+                    if let Some(data) = event.get("data") {
+                        if let Some(b64) = data.get("stdout").and_then(JsonVal::as_str)
+                            && let Some(bytes) = base64_decode(b64)
+                        {
+                            let chunk = stdout_utf8.push(&bytes);
+                            reader_stdout.emit(&chunk);
+                        }
+                        if let Some(b64) = data.get("stderr").and_then(JsonVal::as_str)
+                            && let Some(bytes) = base64_decode(b64)
+                        {
+                            let chunk = stderr_utf8.push(&bytes);
+                            reader_stderr.emit(&chunk);
+                        }
+                        if let Some(b64) = data.get("pty").and_then(JsonVal::as_str)
+                            && let Some(bytes) = base64_decode(b64)
+                        {
+                            let chunk = stdout_utf8.push(&bytes);
+                            reader_stdout.emit(&chunk);
+                        }
+                    } else if let Some(end) = event.get("end") {
+                        let code = parse_end_exit_code(end);
+                        end_exit_code = Some(code);
+                        stream_done = true;
+                        break;
+                    }
+                }
+                if stream_done {
+                    break;
+                }
+                match response.chunk().await {
+                    Ok(Some(chunk)) => {
+                        if decoder.push(&chunk).is_err() {
+                            break;
+                        }
+                    }
+                    Ok(None) | Err(_) => break,
+                }
+            }
+
+            let out_rest = stdout_utf8.finish();
+            reader_stdout.emit(&out_rest);
+            let err_rest = stderr_utf8.finish();
+            reader_stderr.emit(&err_rest);
+
+            let final_code = end_exit_code.unwrap_or_else(|| {
+                if reader_killed.load(Ordering::SeqCst) {
+                    137
+                } else {
+                    -1
+                }
+            });
+            reader_close.finish(final_code);
+        });
+
+        Ok(Arc::new(E2bSpawnHandle {
+            pid,
+            is_pty,
+            stdout,
+            stderr,
+            close,
+            killed,
+            control_tx,
+        }))
     }
 
     pub(crate) async fn read_dir(&self, path: &str) -> Result<Vec<DirEntry>, SandboxError> {
@@ -553,6 +835,456 @@ impl GuestClient {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum ProcessSignal {
+    SigKill,
+}
+
+impl ProcessSignal {
+    fn as_proto_name(self) -> &'static str {
+        match self {
+            Self::SigKill => "SIGNAL_SIGKILL",
+        }
+    }
+}
+
+enum SpawnControl {
+    Write(Vec<u8>),
+    Resize(PtySize),
+    Kill,
+}
+
+#[derive(Default)]
+struct OutputChannelState {
+    listeners: Vec<OutputCallback>,
+    backlog: Vec<String>,
+    backlog_bytes: usize,
+}
+
+#[derive(Default)]
+struct OutputChannel {
+    state: Mutex<OutputChannelState>,
+}
+
+impl OutputChannel {
+    fn emit(&self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        let listeners = {
+            let mut guard = self.state.lock().expect("output channel lock poisoned");
+            if guard.listeners.is_empty() {
+                if guard.backlog_bytes.saturating_add(text.len()) <= MAX_BACKLOG_BYTES {
+                    guard.backlog_bytes += text.len();
+                    guard.backlog.push(text.to_owned());
+                }
+                return;
+            }
+            guard.listeners.clone()
+        };
+        for cb in listeners {
+            cb(text);
+        }
+    }
+
+    fn subscribe(&self, callback: OutputCallback) {
+        loop {
+            let drained = {
+                let mut guard = self.state.lock().expect("output channel lock poisoned");
+                if guard.listeners.is_empty() && !guard.backlog.is_empty() {
+                    guard.backlog_bytes = 0;
+                    std::mem::take(&mut guard.backlog)
+                } else {
+                    guard.listeners.push(callback);
+                    return;
+                }
+            };
+            for chunk in drained {
+                callback(&chunk);
+            }
+        }
+    }
+}
+
+struct CloseChannelState {
+    exit_code: Option<i32>,
+    listeners: Vec<CloseCallback>,
+}
+
+struct CloseChannel {
+    closed: AtomicBool,
+    state: Mutex<CloseChannelState>,
+    exit_tx: watch::Sender<Option<i32>>,
+    exit_rx: watch::Receiver<Option<i32>>,
+}
+
+impl CloseChannel {
+    fn new() -> Self {
+        let (exit_tx, exit_rx) = watch::channel(None);
+        Self {
+            closed: AtomicBool::new(false),
+            state: Mutex::new(CloseChannelState {
+                exit_code: None,
+                listeners: Vec::new(),
+            }),
+            exit_tx,
+            exit_rx,
+        }
+    }
+
+    fn is_closed(&self) -> bool {
+        self.closed.load(Ordering::SeqCst)
+    }
+
+    fn exit_code(&self) -> Option<i32> {
+        *self.exit_rx.borrow()
+    }
+
+    fn subscribe_exit(&self) -> watch::Receiver<Option<i32>> {
+        self.exit_rx.clone()
+    }
+
+    fn on_close(&self, callback: CloseCallback) {
+        let already = {
+            let mut guard = self.state.lock().expect("close channel lock poisoned");
+            if let Some(code) = guard.exit_code {
+                Some(code)
+            } else {
+                guard.listeners.push(callback.clone());
+                None
+            }
+        };
+        if let Some(code) = already {
+            callback(code);
+        }
+    }
+
+    fn finish(&self, code: i32) {
+        let listeners = {
+            let mut guard = self.state.lock().expect("close channel lock poisoned");
+            if guard.exit_code.is_some() {
+                return;
+            }
+            guard.exit_code = Some(code);
+            self.closed.store(true, Ordering::SeqCst);
+            let _ = self.exit_tx.send(Some(code));
+            std::mem::take(&mut guard.listeners)
+        };
+        for cb in listeners {
+            cb(code);
+        }
+    }
+}
+
+/// Interactive spawned command or PTY handle backed by E2B guest `envd` Connect-RPC.
+pub struct E2bSpawnHandle {
+    pid: u32,
+    is_pty: bool,
+    stdout: Arc<OutputChannel>,
+    stderr: Arc<OutputChannel>,
+    close: Arc<CloseChannel>,
+    killed: Arc<AtomicBool>,
+    control_tx: mpsc::UnboundedSender<SpawnControl>,
+}
+
+impl E2bSpawnHandle {
+    /// Guest PID assigned by `envd` in the initial `StartEvent`.
+    pub fn pid(&self) -> u32 {
+        self.pid
+    }
+
+    /// Return whether this handle is attached to a controlling PTY.
+    pub fn is_pty(&self) -> bool {
+        self.is_pty
+    }
+
+    /// Return the process exit code once the stream has completed, if known.
+    pub fn exit_code(&self) -> Option<i32> {
+        self.close.exit_code()
+    }
+
+    /// Wait until the spawned process exits and resolve its exit status code.
+    pub async fn wait(&self) -> i32 {
+        let mut rx = self.close.subscribe_exit();
+        if let Some(code) = *rx.borrow() {
+            return code;
+        }
+        let _ = rx.wait_for(|code| code.is_some()).await;
+        rx.borrow().unwrap_or(-1)
+    }
+
+    fn is_closed_or_killed(&self) -> bool {
+        self.close.is_closed() || self.killed.load(Ordering::SeqCst)
+    }
+}
+
+impl SpawnHandle for E2bSpawnHandle {
+    fn write(&self, data: &str) -> Result<(), SandboxError> {
+        if self.is_closed_or_killed() {
+            return Err(SandboxError::Io("spawned process is closed".into()));
+        }
+        if data.len() > MAX_EXEC_FRAME_BYTES {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        if data.is_empty() {
+            return Ok(());
+        }
+        self.control_tx
+            .send(SpawnControl::Write(data.as_bytes().to_vec()))
+            .map_err(|_| SandboxError::Io("spawned process stdin closed".into()))
+    }
+
+    fn on_stdout(&self, callback: OutputCallback) {
+        self.stdout.subscribe(callback);
+    }
+
+    fn on_stderr(&self, callback: OutputCallback) {
+        self.stderr.subscribe(callback);
+    }
+
+    fn on_close(&self, callback: CloseCallback) {
+        self.close.on_close(callback);
+    }
+
+    fn kill(&self) -> Result<(), SandboxError> {
+        if self.close.is_closed() {
+            return Ok(());
+        }
+        if self.killed.swap(true, Ordering::SeqCst) {
+            return Ok(());
+        }
+        let _ = self.control_tx.send(SpawnControl::Kill);
+        Ok(())
+    }
+
+    fn resize(&self, size: PtySize) -> Result<(), SandboxError> {
+        if !self.is_pty {
+            return Err(SandboxError::Unsupported);
+        }
+        if size.cols == 0 || size.rows == 0 {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        if self.is_closed_or_killed() {
+            return Err(SandboxError::Io("spawned process is closed".into()));
+        }
+        self.control_tx
+            .send(SpawnControl::Resize(size))
+            .map_err(|_| SandboxError::Io("spawned process control closed".into()))
+    }
+}
+
+#[derive(Default)]
+struct ConnectStreamDecoder {
+    buf: Vec<u8>,
+    offset: usize,
+}
+
+impl ConnectStreamDecoder {
+    fn available(&self) -> usize {
+        self.buf.len().saturating_sub(self.offset)
+    }
+
+    fn push(&mut self, chunk: &[u8]) -> Result<(), SandboxError> {
+        if self.available().saturating_add(chunk.len()) > MAX_STREAM_BUFFER_BYTES {
+            return Err(SandboxError::Transport(HttpError::InvalidResponse));
+        }
+        if self.offset > 0 && self.buf.len().saturating_add(chunk.len()) > MAX_STREAM_BUFFER_BYTES {
+            self.buf.drain(..self.offset);
+            self.offset = 0;
+        }
+        self.buf.extend_from_slice(chunk);
+        Ok(())
+    }
+
+    fn next_frame(&mut self) -> Result<Option<(u8, Vec<u8>)>, SandboxError> {
+        if self.available() < 5 {
+            return Ok(None);
+        }
+        let flag = self.buf[self.offset];
+        let len = u32::from_be_bytes([
+            self.buf[self.offset + 1],
+            self.buf[self.offset + 2],
+            self.buf[self.offset + 3],
+            self.buf[self.offset + 4],
+        ]) as usize;
+        if len > MAX_EXEC_FRAME_BYTES || (flag != 0 && flag != 2) {
+            return Err(SandboxError::Transport(HttpError::InvalidResponse));
+        }
+        if self.available() < 5 + len {
+            return Ok(None);
+        }
+        let start = self.offset + 5;
+        let payload = self.buf[start..start + len].to_vec();
+        self.offset = start + len;
+        if self.offset == self.buf.len() {
+            self.buf.clear();
+            self.offset = 0;
+        } else if self.offset >= 64 * 1024 {
+            self.buf.drain(..self.offset);
+            self.offset = 0;
+        }
+        Ok(Some((flag, payload)))
+    }
+}
+
+#[derive(Default)]
+struct Utf8StreamDecoder {
+    pending: Vec<u8>,
+}
+
+impl Utf8StreamDecoder {
+    fn push(&mut self, bytes: &[u8]) -> String {
+        if bytes.is_empty() {
+            return String::new();
+        }
+        self.pending.extend_from_slice(bytes);
+        let mut out = String::new();
+        loop {
+            match std::str::from_utf8(&self.pending) {
+                Ok(valid) => {
+                    out.push_str(valid);
+                    self.pending.clear();
+                    break;
+                }
+                Err(err) => {
+                    let valid_up_to = err.valid_up_to();
+                    if valid_up_to > 0 {
+                        if let Ok(valid) = std::str::from_utf8(&self.pending[..valid_up_to]) {
+                            out.push_str(valid);
+                        }
+                        self.pending.drain(..valid_up_to);
+                        continue;
+                    }
+                    match err.error_len() {
+                        Some(invalid_len) => {
+                            out.push('\u{FFFD}');
+                            self.pending.drain(..invalid_len);
+                        }
+                        None => break,
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn finish(&mut self) -> String {
+        if self.pending.is_empty() {
+            return String::new();
+        }
+        let out = String::from_utf8_lossy(&self.pending).into_owned();
+        self.pending.clear();
+        out
+    }
+}
+
+async fn read_start_pid(
+    response: &mut Incoming,
+    decoder: &mut ConnectStreamDecoder,
+) -> Result<u32, SandboxError> {
+    loop {
+        while let Some((flag, payload)) = decoder.next_frame()? {
+            let text = std::str::from_utf8(&payload)
+                .map_err(|_| SandboxError::Transport(HttpError::InvalidResponse))?;
+            let parsed =
+                parse_json(text).ok_or(SandboxError::Transport(HttpError::InvalidResponse))?;
+            if flag == 2 {
+                if let Some(err) = parsed.get("error")
+                    && !matches!(err, JsonVal::Null)
+                {
+                    let msg = err
+                        .get("message")
+                        .and_then(JsonVal::as_str)
+                        .unwrap_or("E2B ConnectRPC process start failed");
+                    return Err(SandboxError::ExecutionFailed(msg.to_owned()));
+                }
+                return Err(SandboxError::Transport(HttpError::InvalidResponse));
+            }
+            let Some(event) = parsed.get("event") else {
+                return Err(SandboxError::Transport(HttpError::InvalidResponse));
+            };
+            if let Some(start) = event.get("start") {
+                let pid = match start.get("pid") {
+                    Some(JsonVal::Num(n)) => u32::try_from(*n).ok(),
+                    Some(JsonVal::Str(s)) => s.parse::<u32>().ok(),
+                    _ => None,
+                }
+                .ok_or(SandboxError::Transport(HttpError::InvalidResponse))?;
+                return Ok(pid);
+            }
+            if event.get("keepalive").is_some() {
+                continue;
+            }
+            return Err(SandboxError::Transport(HttpError::InvalidResponse));
+        }
+
+        match response.chunk().await {
+            Ok(Some(chunk)) => decoder.push(&chunk)?,
+            Ok(None) => return Err(SandboxError::Transport(HttpError::InvalidResponse)),
+            Err(err) => {
+                return Err(SandboxError::Transport(if err.is_timeout() {
+                    HttpError::TimedOut
+                } else {
+                    HttpError::Unavailable
+                }));
+            }
+        }
+    }
+}
+
+fn parse_end_exit_code(end: &JsonVal) -> i32 {
+    if let Some(code) = end.get("exitCode").and_then(JsonVal::as_i64) {
+        return i32::try_from(code).unwrap_or(if code < 0 { i32::MIN } else { i32::MAX });
+    }
+    let has_error = end
+        .get("error")
+        .and_then(JsonVal::as_str)
+        .is_some_and(|e| !e.is_empty());
+    if has_error { -1 } else { 0 }
+}
+
+#[derive(Serialize)]
+struct ProcessSelectorBody {
+    pid: u32,
+}
+
+#[derive(Serialize)]
+struct SendInputBody {
+    process: ProcessSelectorBody,
+    input: ProcessInputBody,
+}
+
+#[derive(Serialize)]
+struct ProcessInputBody {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stdin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pty: Option<String>,
+}
+
+#[derive(Serialize)]
+struct SendSignalBody {
+    process: ProcessSelectorBody,
+    signal: &'static str,
+}
+
+#[derive(Serialize)]
+struct UpdateProcessBody {
+    process: ProcessSelectorBody,
+    pty: PtyConfigBody,
+}
+
+#[derive(Serialize)]
+struct PtyConfigBody {
+    size: PtySizeBody,
+}
+
+#[derive(Serialize)]
+struct PtySizeBody {
+    cols: u32,
+    rows: u32,
+}
+
 struct E2bArchiveDownload {
     guest: Arc<GuestClient>,
     archive_path: String,
@@ -713,6 +1445,8 @@ fn json_escape(input: &str) -> String {
 pub(crate) fn encode_start_process_frame(
     command: &str,
     opts: &ExecOptions,
+    pty: Option<PtySize>,
+    stdin: bool,
 ) -> Result<Vec<u8>, SandboxError> {
     let mut body = String::from(r#"{"process":{"cmd":"/bin/bash","args":["-l","-c","#);
     body.push_str(&json_escape(command));
@@ -721,7 +1455,18 @@ pub(crate) fn encode_start_process_frame(
         body.push_str(r#","cwd":"#);
         body.push_str(&json_escape(cwd));
     }
-    if let Some(ref env) = opts.env
+    let merged_pty_env = pty.map(|_| {
+        let mut env = opts.env.clone().unwrap_or_default();
+        env.entry("TERM".to_owned())
+            .or_insert_with(|| "xterm-256color".to_owned());
+        env.entry("LANG".to_owned())
+            .or_insert_with(|| "C.UTF-8".to_owned());
+        env.entry("LC_ALL".to_owned())
+            .or_insert_with(|| "C.UTF-8".to_owned());
+        env
+    });
+    let env_ref = merged_pty_env.as_ref().or(opts.env.as_ref());
+    if let Some(env) = env_ref
         && !env.is_empty()
     {
         body.push_str(r#","envs":{"#);
@@ -735,7 +1480,16 @@ pub(crate) fn encode_start_process_frame(
         }
         body.push('}');
     }
-    body.push_str(r#"},"stdin":false}"#);
+    if let Some(size) = pty {
+        body.push_str(&format!(
+            r#"}},"pty":{{"size":{{"cols":{},"rows":{}}}}}}}"#,
+            size.cols, size.rows
+        ));
+    } else if stdin {
+        body.push_str(r#"},"stdin":true}"#);
+    } else {
+        body.push_str(r#"},"stdin":false}"#);
+    }
 
     let data = body.into_bytes();
     if data.len() > MAX_EXEC_FRAME_BYTES {
@@ -1022,6 +1776,30 @@ impl<'a> JsonParser<'a> {
             .ok()?;
         Some(JsonVal::Num(num))
     }
+}
+
+fn base64_encode_std(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
 }
 
 fn base64_encode_raw_std(input: &[u8]) -> String {

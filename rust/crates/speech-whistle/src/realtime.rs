@@ -231,6 +231,7 @@ struct Worker {
 
 impl Worker {
     async fn open(provider: &Whistle, options: &Options<'_>) -> Result<Self> {
+        let assets = provider.ensure_assets().await.map_err(HttpError::from)?;
         let deadline = provider.config.deadline;
         timeout(deadline, async {
             let permit = provider
@@ -240,7 +241,7 @@ impl Worker {
                 .await
                 .map_err(|_| HttpError::Unavailable)?;
             let mut child = provider
-                .command("stream")
+                .command(&assets, "stream")
                 .spawn()
                 .map_err(|_| HttpError::Unavailable)?;
             let mut input = child.stdin.take().ok_or(HttpError::Unavailable)?;

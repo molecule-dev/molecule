@@ -2619,7 +2619,7 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "whistle_live_transcribes_synthetic_speech_with_word_timestamps",
@@ -2656,13 +2656,34 @@
           "case": "whistle_contract_covers_defaults_serialization_cancellation_and_engine_failures",
           "mode": "contract",
           "path": "rust/crates/speech-whistle/tests/whistle_contract.rs"
+        },
+        {
+          "case": "derive_wasm_url_resolves_sibling_and_rejects_non_http",
+          "mode": "contract",
+          "path": "rust/crates/speech-whistle/src/assets.rs"
+        },
+        {
+          "case": "whistle_assets_stub_downloads_sibling_wasm_reports_progress_and_reuses_cache",
+          "mode": "stub-server",
+          "path": "rust/crates/speech-whistle/tests/whistle_assets_stub.rs"
+        },
+        {
+          "case": "whistle_assets_stub_handles_http_errors_truncation_env_precedence_and_recovery",
+          "mode": "stub-server",
+          "path": "rust/crates/speech-whistle/tests/whistle_assets_stub.rs"
+        },
+        {
+          "case": "whistle_provider_auto_downloads_assets_transcribes_and_streams_over_stub_server",
+          "mode": "stub-server",
+          "path": "rust/crates/speech-whistle/tests/whistle_assets_stub.rs"
         }
       ],
       "implementation": [
         "rust/crates/speech-whistle/src/lib.rs",
         "rust/crates/speech-whistle/src/wav.rs",
         "rust/crates/speech-whistle/src/worker.mjs",
-        "rust/crates/speech-whistle/src/realtime.rs"
+        "rust/crates/speech-whistle/src/realtime.rs",
+        "rust/crates/speech-whistle/src/assets.rs"
       ]
     },
     "@molecule/api-ai-summarization": {
@@ -4350,7 +4371,7 @@
         "@molecule/api-workflow",
         "@molecule/api-workflow-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
@@ -4387,6 +4408,26 @@
           "case": "express_defaults_setup_helpers_handlers_and_directory_migrator_contract",
           "mode": "contract",
           "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        },
+        {
+          "case": "concrete_dev_fallbacks_and_boot_logging_match_express_contract",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/concrete_bonds_contract.rs"
+        },
+        {
+          "case": "concrete_ai_providers_lazy_boot_validation_and_non_prod_model_defaults_contract",
+          "mode": "stub-server",
+          "path": "rust/crates/runtime-defaults/tests/concrete_bonds_contract.rs"
+        },
+        {
+          "case": "concrete_database_payments_and_browser_profile_contract",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/concrete_bonds_contract.rs"
+        },
+        {
+          "case": "concrete_realtime_defer_attach_and_all_infrastructure_bonds_contract",
+          "mode": "stub-server",
+          "path": "rust/crates/runtime-defaults/tests/concrete_bonds_contract.rs"
         }
       ],
       "implementation": [
@@ -4395,7 +4436,9 @@
         "rust/crates/runtime-defaults/src/billing.rs",
         "rust/crates/runtime-defaults/src/handlers.rs",
         "rust/crates/runtime-defaults/src/setup.rs",
-        "rust/crates/runtime-defaults/src/migrate.rs"
+        "rust/crates/runtime-defaults/src/migrate.rs",
+        "rust/crates/runtime-defaults/src/concrete.rs",
+        "rust/crates/runtime-defaults/src/concrete/deferred.rs"
       ]
     },
     "@molecule/api-bonds-default-hono": {
@@ -5460,7 +5503,7 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "e2b_inventory_is_passive_and_exactly_scopes_all_cursor_pages",
@@ -5485,6 +5528,21 @@
         },
         {
           "case": "e2b_provider_sandbox_apply_network_keep_alive_volumes_snapshots_and_envd_contract",
+          "mode": "stub-server",
+          "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs"
+        },
+        {
+          "case": "e2b_spawn_streams_stdout_stderr_sends_stdin_signals_kill_and_resolves_exit_status",
+          "mode": "stub-server",
+          "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs"
+        },
+        {
+          "case": "e2b_spawn_pty_resizes_sends_pty_input_streams_pty_output_and_resolves_clean_exit",
+          "mode": "stub-server",
+          "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs"
+        },
+        {
+          "case": "e2b_spawn_replays_early_output_and_rejects_invalid_configs_or_bad_start_stream",
           "mode": "stub-server",
           "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs"
         }
@@ -5553,7 +5611,7 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sprites_inventory_paginates_the_pinned_api_and_scopes_names",
@@ -5579,10 +5637,41 @@
           "case": "sprites_provider_sandbox_apply_network_keep_alive_and_egress_verdict_contract",
           "mode": "stub-server",
           "path": "rust/crates/code-sandbox-flyio-sprites/tests/sprites_inventory_contract.rs"
+        },
+        {
+          "case": "sprites_ws_exec_streams_stdout_stderr_exit_env_dir_stdin_and_text_frames",
+          "mode": "stub-server",
+          "path": "rust/crates/code-sandbox-flyio-sprites/tests/sprites_exec_import_egress_contract.rs"
+        },
+        {
+          "case": "sprites_import_files_uploads_tar_and_targz_enforces_limits_and_cleans_up",
+          "mode": "stub-server",
+          "path": "rust/crates/code-sandbox-flyio-sprites/tests/sprites_exec_import_egress_contract.rs"
+        },
+        {
+          "case": "sprites_verify_egress_proves_filtered_open_propagation_inconclusive_and_reaps_probe",
+          "mode": "stub-server",
+          "path": "rust/crates/code-sandbox-flyio-sprites/tests/sprites_exec_import_egress_contract.rs"
+        },
+        {
+          "case": "build_exec_ws_url_converts_https_to_wss_and_validates_inputs",
+          "mode": "contract",
+          "path": "rust/crates/code-sandbox-flyio-sprites/src/exec.rs"
+        },
+        {
+          "case": "parse_text_frame_handles_exit_complete_error_and_info_variants",
+          "mode": "contract",
+          "path": "rust/crates/code-sandbox-flyio-sprites/src/exec.rs"
+        },
+        {
+          "case": "validate_import_archive_catches_multi_member_gzip_overflow",
+          "mode": "contract",
+          "path": "rust/crates/code-sandbox-flyio-sprites/src/exec.rs"
         }
       ],
       "implementation": [
-        "rust/crates/code-sandbox-flyio-sprites/src/lib.rs"
+        "rust/crates/code-sandbox-flyio-sprites/src/lib.rs",
+        "rust/crates/code-sandbox-flyio-sprites/src/exec.rs"
       ]
     },
     "@molecule/api-compliance": {

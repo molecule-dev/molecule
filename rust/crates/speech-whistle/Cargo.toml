@@ -12,9 +12,11 @@ bytes.workspace = true
 futures-util.workspace = true
 hound = "=3.5.1"
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["process", "sync"] }
+url.workspace = true
 
 [lints]
 workspace = true

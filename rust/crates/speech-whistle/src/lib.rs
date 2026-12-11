@@ -1,8 +1,16 @@
-//! Whistle speech recognition using an explicitly installed Cactus WASM model.
+//! Whistle speech recognition using Cactus WASM engine assets (trusted local
+//! paths or automatically downloaded and cached over HTTP/HTTPS).
 
+mod assets;
 mod realtime;
 mod wav;
 
+pub use assets::{
+    DEFAULT_WHISTLE_DOWNLOAD_TIMEOUT, DownloadProgressCallback, MAX_WHISTLE_ASSET_BYTES,
+    ModelProgressCallback, ModelProgressEvent, ModelProgressStatus, WhistleAssetOptions,
+    WhistleAssets, WhistleEngineSource, derive_wasm_url, ensure_whistle_assets,
+    ensure_whistle_assets_with_events,
+};
 pub use realtime::{StreamOptions, TranscriptionEvent, TranscriptionStream};
 pub use wav::{
     DecodedWav, FloatBlockResampler, MAX_SOURCE_SAMPLE_RATE, MIN_SOURCE_SAMPLE_RATE,
@@ -33,7 +41,7 @@ use serde::{Deserialize, Serialize};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
-    sync::Semaphore,
+    sync::{Mutex, Semaphore},
     time::timeout,
 };
 
@@ -96,6 +104,12 @@ impl fmt::Display for WhistleEngineError {
 
 impl std::error::Error for WhistleEngineError {}
 
+impl From<WhistleEngineError> for HttpError {
+    fn from(_: WhistleEngineError) -> Self {
+        Self::Unavailable
+    }
+}
+
 /// Normalize keyword biasing list into Whistle's newline-separated string format.
 pub fn normalize_keywords(keywords: &[&str]) -> Option<String> {
     let joined = keywords.join("\n");
@@ -114,7 +128,14 @@ pub fn create_provider(config: Config) -> Result<Whistle, HttpError> {
     Whistle::new(config)
 }
 
+/// Create a Whistle speech provider with automatic HTTP/HTTPS asset download and
+/// disk caching, mirroring TS `createProvider(WhistleSpeechConfig)`.
+pub fn create_provider_with_config(config: WhistleSpeechConfig) -> Result<Whistle, HttpError> {
+    Whistle::from_speech_config(config)
+}
+
 /// Trusted local paths to the runtime, engine glue, and matching model files.
+#[derive(Clone, Debug)]
 pub struct Config {
     pub node: PathBuf,
     pub glue: PathBuf,
@@ -125,10 +146,99 @@ pub struct Config {
     pub deadline: Duration,
 }
 
+/// Configuration for creating a [`Whistle`] provider with automatic HTTP/HTTPS
+/// asset download, disk caching, and optional local path overrides.
+///
+/// Mirrors TS `WhistleSpeechConfig` from `@molecule/api-ai-speech-whistle` while
+/// adding explicit `node` runtime and `cache_dir` settings for Rust.
+#[derive(Clone)]
+pub struct WhistleSpeechConfig {
+    /// Path to the `node` executable. When `None`, `node` is located via `PATH`.
+    pub node: Option<PathBuf>,
+    /// Directory where downloaded `needle.js`, `needle.wasm`, and `whistle.cact`
+    /// are cached. Defaults to `<temp_dir>/molecule-whistle-cache`.
+    pub cache_dir: Option<PathBuf>,
+    /// URL of `needle.js`. Falls back to `WHISTLE_ENGINE_URL`, then [`DEFAULT_WHISTLE_ENGINE_URL`].
+    pub engine_url: Option<String>,
+    /// Optional explicit URL of `needle.wasm`. Defaults to sibling `needle.wasm` next to `engine_url`.
+    pub wasm_url: Option<String>,
+    /// URL of `whistle.cact`. Falls back to `WHISTLE_WEIGHTS_URL`, then [`DEFAULT_WHISTLE_WEIGHTS_URL`].
+    pub weights_url: Option<String>,
+    /// Local path to `needle.js` (requires `wasm_path`). Falls back to `NEEDLE_ENGINE_PATH`.
+    pub engine_path: Option<PathBuf>,
+    /// Local path to `needle.wasm` (requires `engine_path`). Falls back to `NEEDLE_WASM_PATH`.
+    pub wasm_path: Option<PathBuf>,
+    /// Local path to `whistle.cact` (wins over `weights_url`). Falls back to `NEEDLE_WHISTLE_WEIGHTS`.
+    pub weights_path: Option<PathBuf>,
+    /// Default ISO 639-1 or BCP-47 language forced for every transcription.
+    pub default_language: Option<String>,
+    /// Default newline-separated keywords for keyword biasing when a call omits `prompt`.
+    pub default_keywords: Option<String>,
+    /// Per-call worker execution deadline. Defaults to 120 seconds.
+    pub deadline: Duration,
+    /// Per-file HTTP download timeout. Defaults to [`DEFAULT_WHISTLE_DOWNLOAD_TIMEOUT`].
+    pub download_timeout: Duration,
+    /// Optional download progress callback receiving `(downloaded_bytes, total_bytes)`.
+    pub on_progress: Option<DownloadProgressCallback>,
+    /// Optional structured lifecycle progress callback matching TS `ModelProgressEvent`.
+    pub on_event: Option<ModelProgressCallback>,
+}
+
+impl Default for WhistleSpeechConfig {
+    fn default() -> Self {
+        Self {
+            node: None,
+            cache_dir: None,
+            engine_url: None,
+            wasm_url: None,
+            weights_url: None,
+            engine_path: None,
+            wasm_path: None,
+            weights_path: None,
+            default_language: None,
+            default_keywords: None,
+            deadline: Duration::from_secs(120),
+            download_timeout: DEFAULT_WHISTLE_DOWNLOAD_TIMEOUT,
+            on_progress: None,
+            on_event: None,
+        }
+    }
+}
+
+impl fmt::Debug for WhistleSpeechConfig {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("WhistleSpeechConfig")
+            .field("node", &self.node)
+            .field("cache_dir", &self.cache_dir)
+            .field("engine_url", &self.engine_url)
+            .field("wasm_url", &self.wasm_url)
+            .field("weights_url", &self.weights_url)
+            .field("engine_path", &self.engine_path)
+            .field("wasm_path", &self.wasm_path)
+            .field("weights_path", &self.weights_path)
+            .field("default_language", &self.default_language)
+            .field("default_keywords", &self.default_keywords)
+            .field("deadline", &self.deadline)
+            .field("download_timeout", &self.download_timeout)
+            .field("on_progress", &self.on_progress.is_some())
+            .field("on_event", &self.on_event.is_some())
+            .finish()
+    }
+}
+
+struct AutoDownloadConfig {
+    options: WhistleAssetOptions,
+    on_progress: Option<DownloadProgressCallback>,
+    on_event: Option<ModelProgressCallback>,
+}
+
 /// Transcription provider reading uncompressed WAV and emitting timed text.
 #[derive(Clone)]
 pub struct Whistle {
     config: Arc<Config>,
+    auto_download: Option<Arc<AutoDownloadConfig>>,
+    resolved_assets: Arc<Mutex<Option<WhistleAssets>>>,
     engine: Arc<Semaphore>,
 }
 
@@ -202,8 +312,139 @@ impl Whistle {
         keywords(config.keywords.as_deref()).map_err(|_| HttpError::InvalidConfiguration)?;
         Ok(Self {
             config: Arc::new(config),
+            auto_download: None,
+            resolved_assets: Arc::new(Mutex::new(None)),
             engine: Arc::new(Semaphore::new(1)),
         })
+    }
+
+    /// Create a Whistle provider that automatically downloads missing remote assets
+    /// (`needle.js`, sibling `needle.wasm`, and `whistle.cact`) into `cache_dir` on
+    /// first use, honoring local path overrides and env fallbacks.
+    pub fn from_speech_config(config: WhistleSpeechConfig) -> Result<Self, HttpError> {
+        Self::from_speech_config_with_env(config, |key| std::env::var(key).ok())
+    }
+
+    /// Create a Whistle provider with automatic asset download using a custom
+    /// environment lookup function instead of reading process environment variables.
+    pub fn from_speech_config_with_env(
+        config: WhistleSpeechConfig,
+        env: impl Fn(&str) -> Option<String>,
+    ) -> Result<Self, HttpError> {
+        if config.deadline.is_zero() || config.download_timeout.is_zero() {
+            return Err(HttpError::InvalidConfiguration);
+        }
+        let node = match config.node {
+            Some(path) => path,
+            None => find_node_in_path().ok_or(HttpError::InvalidConfiguration)?,
+        };
+        if !node.is_absolute() || !node.is_file() {
+            return Err(HttpError::InvalidConfiguration);
+        }
+        let normalized_language = language(config.default_language.as_deref())
+            .map_err(|_| HttpError::InvalidConfiguration)?;
+        let normalized_keywords = keywords(config.default_keywords.as_deref())
+            .map_err(|_| HttpError::InvalidConfiguration)?
+            .map(str::to_owned);
+
+        let cache_dir = config
+            .cache_dir
+            .unwrap_or_else(|| std::env::temp_dir().join("molecule-whistle-cache"));
+        let raw_options = WhistleAssetOptions {
+            cache_dir: cache_dir.clone(),
+            engine_url: config.engine_url,
+            wasm_url: config.wasm_url,
+            weights_url: config.weights_url,
+            engine_path: config.engine_path,
+            wasm_path: config.wasm_path,
+            weights_path: config.weights_path,
+            download_timeout: config.download_timeout,
+            read_env: true,
+        };
+        let source = raw_options
+            .resolve_source_with_env(env)
+            .map_err(|_| HttpError::InvalidConfiguration)?;
+        let planned = raw_options
+            .planned_paths(&source)
+            .map_err(|_| HttpError::InvalidConfiguration)?;
+
+        let pinned_options = WhistleAssetOptions {
+            cache_dir,
+            engine_url: Some(source.js_url),
+            wasm_url: Some(source.wasm_url),
+            weights_url: Some(source.weights_url),
+            engine_path: source.engine_path,
+            wasm_path: source.wasm_path,
+            weights_path: source.weights_path,
+            download_timeout: config.download_timeout,
+            read_env: false,
+        };
+
+        Ok(Self {
+            config: Arc::new(Config {
+                node,
+                glue: planned.glue,
+                wasm: planned.wasm,
+                weights: planned.weights,
+                language: normalized_language,
+                keywords: normalized_keywords,
+                deadline: config.deadline,
+            }),
+            auto_download: Some(Arc::new(AutoDownloadConfig {
+                options: pinned_options,
+                on_progress: config.on_progress,
+                on_event: config.on_event,
+            })),
+            resolved_assets: Arc::new(Mutex::new(None)),
+            engine: Arc::new(Semaphore::new(1)),
+        })
+    }
+
+    /// Create a Whistle provider backed by env configuration (`NEEDLE_*` / `WHISTLE_*`)
+    /// that automatically downloads remote assets into `cache_dir` when local paths are unset.
+    pub fn from_env_with_cache(
+        node: impl AsRef<Path>,
+        cache_dir: impl Into<PathBuf>,
+    ) -> Result<Self, HttpError> {
+        Self::from_speech_config(WhistleSpeechConfig {
+            node: Some(node.as_ref().to_path_buf()),
+            cache_dir: Some(cache_dir.into()),
+            ..WhistleSpeechConfig::default()
+        })
+    }
+
+    /// Ensure the engine glue, WASM binary, and weights files are present on disk.
+    ///
+    /// For trusted-local [`Whistle::new`] providers this returns the configured paths
+    /// immediately. For auto-download providers created via [`Whistle::from_speech_config`]
+    /// this downloads any missing assets into `cache_dir` (idempotently reusing cached
+    /// files on subsequent calls) and retries cleanly after any failed download.
+    pub async fn ensure_assets(&self) -> Result<WhistleAssets, WhistleEngineError> {
+        let Some(auto) = &self.auto_download else {
+            return Ok(WhistleAssets {
+                glue: self.config.glue.clone(),
+                wasm: self.config.wasm.clone(),
+                weights: self.config.weights.clone(),
+            });
+        };
+        let mut guard = self.resolved_assets.lock().await;
+        if let Some(cached) = guard.as_ref()
+            && cached.all_exist()
+        {
+            return Ok(cached.clone());
+        }
+        let assets = assets::ensure_whistle_assets_internal(
+            &auto.options,
+            assets::ProgressSinks {
+                on_progress: None,
+                on_event: None,
+                shared_progress: auto.on_progress.as_deref(),
+                shared_event: auto.on_event.as_deref(),
+            },
+        )
+        .await?;
+        *guard = Some(assets.clone());
+        Ok(assets)
     }
 
     /// Inspect the immutable provider configuration.
@@ -228,10 +469,9 @@ impl Whistle {
         })
     }
 
-    fn command(&self, mode: &str) -> Command {
+    fn command(&self, assets: &WhistleAssets, mode: &str) -> Command {
         let args: [&std::ffi::OsStr; 3] =
-            [&self.config.glue, &self.config.wasm, &self.config.weights]
-                .map(|path| path.as_os_str());
+            [&assets.glue, &assets.wasm, &assets.weights].map(|path| path.as_os_str());
         let mut command = Command::new(&self.config.node);
         command
             .args([
@@ -251,9 +491,14 @@ impl Whistle {
         command
     }
 
-    async fn run(&self, samples: Vec<f32>, header: Options<'_>) -> Result<Vec<Window>, HttpError> {
+    async fn run(
+        &self,
+        assets: &WhistleAssets,
+        samples: Vec<f32>,
+        header: Options<'_>,
+    ) -> Result<Vec<Window>, HttpError> {
         let header = serde_json::to_vec(&header).map_err(|_| HttpError::InvalidRequest)?;
-        let mut command = self.command("batch");
+        let mut command = self.command(assets, "batch");
         timeout(self.config.deadline, async {
             let _engine = self
                 .engine
@@ -347,11 +592,21 @@ impl SpeechProvider for Whistle {
         if params.diarize == Some(true) {
             return Err(HttpError::InvalidRequest);
         }
+        let sample_rate = params.sample_rate_hz().get();
+        let _ = molecule_api::ai_speech::pcm::Pcm::new(sample_rate)?;
+        let _ = language(
+            params
+                .language
+                .as_deref()
+                .or(self.config.language.as_deref()),
+        )?;
+        let _ = keywords(params.prompt.as_deref().or(self.config.keywords.as_deref()))?;
+        let _ = self.ensure_assets().await.map_err(HttpError::from)?;
         let events = Whistle::transcribe_stream(
             self,
             audio,
             StreamOptions {
-                sample_rate: params.sample_rate_hz().get(),
+                sample_rate,
                 language: params.language,
                 keywords: params.prompt,
             },
@@ -389,8 +644,10 @@ impl SpeechProvider for Whistle {
         );
         let samples = wav::samples(&params.recording.audio)?;
         let count = samples.len();
+        let assets = self.ensure_assets().await.map_err(HttpError::from)?;
         let result = self
             .run(
+                &assets,
                 samples,
                 Options {
                     language: language.as_deref(),
@@ -401,6 +658,12 @@ impl SpeechProvider for Whistle {
             .await?;
         combine(count, result)
     }
+}
+
+fn find_node_in_path() -> Option<PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .map(|dir| dir.join("node"))
+        .find(|path| path.is_absolute() && path.is_file())
 }
 
 fn language(value: Option<&str>) -> Result<Option<String>, HttpError> {

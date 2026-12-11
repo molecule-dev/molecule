@@ -122,7 +122,11 @@ for await (const line of rl) {
   try {
     const message = JSON.parse(line)
     if (message.type === 'init') {
-      if (!Array.isArray(message.models) || message.models.length < 1 || message.models.length > 2) {
+      if (
+        !Array.isArray(message.models) ||
+        message.models.length < 1 ||
+        message.models.length > 2
+      ) {
         throw new Error('Bergamot takes one or two models')
       }
       const bergamot = await loadRuntime(message.glue, message.wasm)

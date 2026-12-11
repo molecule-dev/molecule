@@ -12,6 +12,7 @@ http.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-http = { path = "../http", version = "=0.1.0" }
 serde.workspace = true
+tokio = { workspace = true, features = ["sync"] }
 url.workspace = true
 
 [dev-dependencies]

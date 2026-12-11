@@ -1,19 +1,27 @@
-//! Fly Sprites control plane, filesystem, service reconciliation, and scoped inventory over the authenticated REST API.
+//! Fly Sprites control plane, WebSocket exec, filesystem, archive import, service reconciliation,
+//! egress verification, and scoped inventory over the authenticated Sprites API.
+
+mod exec;
 
 use std::{
     collections::{BTreeMap, HashSet},
-    sync::Arc,
-    time::Duration,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use async_trait::async_trait;
-use http::{Method, StatusCode, header};
+use http::{HeaderValue, Method, StatusCode, header};
 use molecule_api::{
+    ai_agents::CancellationToken,
     code_sandbox::{
         Descriptor, DirEntry as CoreDirEntry, DirEntryType, EgressFilterState, EgressVerdict,
         ExecOptions, ExecResult, FileChangeCallback, ProductionHostingCapabilities,
-        ProviderCapability, Query, Sandbox, SandboxCapability, SandboxConfig, SandboxError,
-        SandboxInventory, SandboxProvider, SandboxResourcesPatch, Status,
+        ProviderCapability, Query, Sandbox, SandboxCapability, SandboxConfig,
+        SandboxDirectTransferOptions, SandboxError, SandboxInventory, SandboxProvider,
+        SandboxResourcesPatch, Status,
     },
     http::HttpError,
     secrets::SecretValue,
@@ -23,8 +31,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json as json_value};
 use url::Url;
 
+pub use exec::{
+    MAX_EXEC_OUTPUT_BYTES, STREAM_ID_EXIT, STREAM_ID_STDERR, STREAM_ID_STDIN, STREAM_ID_STDIN_EOF,
+    STREAM_ID_STDOUT,
+};
+
 const MAX_PAGES: usize = 200;
 const SPRITES_URL_SUFFIX: &str = ".sprites.app";
+const WORKSPACE_PATH: &str = "/workspace";
+const DEFAULT_IMPORT_MAX_BYTES: u64 = 256 * 1024 * 1024;
+const EGRESS_PROBE_TIMEOUT_SECONDS: u64 = 8;
+const EGRESS_POLICY_POLL_INTERVAL: Duration = Duration::from_secs(3);
 
 /// Path inside a sprite where the `access(2)` cold-restore workaround preload lives.
 pub const SPRITES_ACCESS_SHIM_PATH: &str = "/etc/mol/sprites-access-shim.cjs";
@@ -203,10 +220,14 @@ pub struct SpriteService {
 
 struct SpritesInner {
     client: ServiceClient,
+    endpoint: Url,
+    authorization: HeaderValue,
+    timeout: Duration,
     prefix: String,
     url_auth: UrlAuth,
     default_network_rules: Vec<PolicyRule>,
     extra_vite_allowed_hosts: Vec<String>,
+    egress_propagation: Duration,
 }
 
 #[derive(Clone)]
@@ -223,17 +244,26 @@ impl Sprites {
         if !secure_endpoint(&base) || !valid_prefix(&config.prefix) || config.timeout.is_zero() {
             return Err(SandboxError::InvalidConfiguration);
         }
+        let bearer = format!("Bearer {}", token.expose());
+        let mut authorization =
+            HeaderValue::from_str(&bearer).map_err(|_| HttpError::InvalidConfiguration)?;
+        authorization.set_sensitive(true);
+        let client = ServiceClient::new(
+            base.as_str(),
+            Some((header::AUTHORIZATION, bearer)),
+            config.timeout,
+        )?;
         Ok(Self {
             inner: Arc::new(SpritesInner {
-                client: ServiceClient::new(
-                    base.as_str(),
-                    Some((header::AUTHORIZATION, format!("Bearer {}", token.expose()))),
-                    config.timeout,
-                )?,
+                client,
+                endpoint: base,
+                authorization,
+                timeout: config.timeout,
                 prefix: config.prefix,
                 url_auth: config.url_auth,
                 default_network_rules: config.default_network_rules,
                 extra_vite_allowed_hosts: config.extra_vite_allowed_hosts,
+                egress_propagation: config.egress_propagation,
             }),
         })
     }
@@ -300,6 +330,105 @@ impl Sprites {
     /// Destroy an owned sprite; 404 is treated as success (reconciled).
     pub async fn destroy(&self, id: &str) -> Result<(), SandboxError> {
         self.inner.destroy_id(id).await
+    }
+
+    /// Observes whether sprite egress is filtered by booting a throwaway sprite, applying
+    /// `default_network_rules`, running two-sided in-sprite curl probes, and reaping the sprite.
+    pub async fn verify_egress(&self) -> Result<EgressVerdict, SandboxError> {
+        let probe_name = match sprite_name_for(
+            &self.inner.prefix,
+            &format!("egress-probe-{}", next_nonce()),
+        ) {
+            Ok(name) => name,
+            Err(err) => return Ok(probe_could_not_run(err)),
+        };
+
+        let create_payload = json_value!({
+            "name": probe_name,
+            "url_settings": { "auth": UrlAuth::Sprite.as_str() },
+            "wait_for_capacity": true,
+        });
+        let created = async {
+            let response = send(
+                self.inner
+                    .client
+                    .request(Method::POST, &["v1", "sprites"])?
+                    .json(&create_payload),
+            )
+            .await?;
+            let sprite: Sprite = json(accepted(response)?).await?;
+            Ok::<OwnedSpriteSandbox, SandboxError>(OwnedSpriteSandbox {
+                inner: Arc::clone(&self.inner),
+                id: probe_name.clone(),
+                status: map_sprite_status(sprite.status.as_deref().or(Some("running"))),
+                preview_url: sprite.url.unwrap_or_default(),
+            })
+        }
+        .await;
+
+        let probe_sandbox = match created {
+            Ok(sandbox) => sandbox,
+            Err(err) => return Ok(probe_could_not_run(err)),
+        };
+
+        let probe_result: Result<EgressVerdict, SandboxError> = async {
+            if !self.inner.default_network_rules.is_empty() {
+                probe_sandbox
+                    .update_network_policy(&self.inner.default_network_rules)
+                    .await?;
+            }
+            let allow_domain = self
+                .inner
+                .default_network_rules
+                .iter()
+                .find(|rule| {
+                    rule.action.eq_ignore_ascii_case("allow")
+                        && valid_probe_host(rule.domain.trim())
+                })
+                .or_else(|| {
+                    self.inner.default_network_rules.iter().find(|rule| {
+                        rule.action.eq_ignore_ascii_case("allow") && !rule.domain.trim().is_empty()
+                    })
+                })
+                .map(|rule| rule.domain.trim());
+
+            let canary = "example.com";
+            let mut canary_reachable = probe_egress_host(&probe_sandbox, canary).await?;
+            if allow_domain.is_some()
+                && canary_reachable
+                && !self.inner.egress_propagation.is_zero()
+            {
+                let deadline = tokio::time::Instant::now() + self.inner.egress_propagation;
+                let poll_interval = EGRESS_POLICY_POLL_INTERVAL
+                    .min(self.inner.egress_propagation / 4)
+                    .max(Duration::from_millis(10));
+                while canary_reachable {
+                    let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+                    if remaining.is_zero() {
+                        break;
+                    }
+                    tokio::time::sleep(poll_interval.min(remaining)).await;
+                    canary_reachable = probe_egress_host(&probe_sandbox, canary).await?;
+                }
+            }
+
+            let Some(domain) = allow_domain else {
+                return Ok(classify_egress_verdict(None, false, canary_reachable));
+            };
+            let allowed_reachable = probe_egress_host(&probe_sandbox, domain).await?;
+            Ok(classify_egress_verdict(
+                Some(domain),
+                allowed_reachable,
+                canary_reachable,
+            ))
+        }
+        .await;
+
+        let _ = self.inner.destroy_id(&probe_name).await;
+        match probe_result {
+            Ok(verdict) => Ok(verdict),
+            Err(err) => Ok(probe_could_not_run(err)),
+        }
     }
 }
 
@@ -591,6 +720,123 @@ impl OwnedSpriteSandbox {
         Ok(parsed.rules)
     }
 
+    async fn delete_file_impl(&self, path: &str) -> Result<(), SandboxError> {
+        let response = send(
+            self.inner
+                .client
+                .request(Method::DELETE, &["v1", "sprites", &self.id, "fs", "delete"])?
+                .query(&[("workingDir", "/"), ("path", path)]),
+        )
+        .await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(SandboxError::NotFound);
+        }
+        accepted(response)?;
+        Ok(())
+    }
+
+    async fn exec_impl(
+        &self,
+        command: &str,
+        opts: Option<ExecOptions>,
+        stdin: Option<&[u8]>,
+    ) -> Result<ExecResult, SandboxError> {
+        exec::run_ws_exec(
+            &self.inner.endpoint,
+            &self.inner.authorization,
+            self.inner.timeout,
+            &self.id,
+            command,
+            opts,
+            stdin,
+        )
+        .await
+    }
+
+    /// Execute a shell command over WebSocket while streaming `stdin` bytes before stdin EOF.
+    pub async fn exec_with_stdin(
+        &self,
+        command: &str,
+        stdin: &[u8],
+        opts: Option<ExecOptions>,
+    ) -> Result<ExecResult, SandboxError> {
+        self.exec_impl(command, opts, Some(stdin)).await
+    }
+
+    /// Upload a `.tar` or `.tar.gz` archive via the Filesystem API and extract it into
+    /// `target_path` with `--no-same-owner --no-same-permissions`.
+    pub async fn import_files_to_path(
+        &self,
+        target_path: &str,
+        archive: &[u8],
+        opts: &SandboxDirectTransferOptions,
+    ) -> Result<(), SandboxError> {
+        if opts.cancellation.is_cancelled() {
+            return Err(SandboxError::Timeout);
+        }
+        if target_path.trim().is_empty()
+            || target_path.contains('\0')
+            || opts.timeout_ms == 0
+            || opts
+                .after_extract
+                .as_deref()
+                .is_some_and(|hook| hook.contains('\0'))
+        {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let is_gzip =
+            exec::validate_import_archive(archive, opts.max_bytes, opts.max_archive_bytes)?;
+        let (ext, tar_flag) = if is_gzip {
+            ("tar.gz", "-xzf")
+        } else {
+            ("tar", "-xf")
+        };
+        let tmp = format!("/tmp/mol-import-{}.{ext}", next_nonce());
+
+        tokio::select! {
+            biased;
+            () = opts.cancellation.cancelled() => return Err(SandboxError::Timeout),
+            result = self.write_file_bytes_impl(&tmp, archive) => result?,
+        }
+
+        let quoted_path = exec::shell_quote(target_path);
+        let quoted_tmp = exec::shell_quote(&tmp);
+        let mut cmd = format!(
+            "mkdir -p {quoted_path} && tar {tar_flag} {quoted_tmp} -C {quoted_path} --no-same-owner --no-same-permissions && rm -f {quoted_tmp}"
+        );
+        if let Some(ref hook) = opts.after_extract
+            && !hook.trim().is_empty()
+        {
+            cmd.push_str(" && (");
+            cmd.push_str(hook);
+            cmd.push(')');
+        }
+
+        let extract_result = tokio::select! {
+            biased;
+            () = opts.cancellation.cancelled() => Err(SandboxError::Timeout),
+            result = self.exec_impl(
+                &cmd,
+                Some(ExecOptions {
+                    cwd: None,
+                    timeout: Some(opts.timeout_ms),
+                    env: None,
+                }),
+                None,
+            ) => result,
+        };
+        let _ = self.delete_file_impl(&tmp).await;
+        let result = extract_result?;
+        if result.exit_code != 0 {
+            return Err(SandboxError::ExecutionFailed(format!(
+                "Extracting the imported archive failed (exit {}): {}",
+                result.exit_code,
+                result.stderr.trim()
+            )));
+        }
+        Ok(())
+    }
+
     pub async fn ensure_service(&self, spec: &ServiceSpec) -> Result<(), SandboxError> {
         let borrowed = SpriteSandbox {
             provider: &Sprites {
@@ -636,10 +882,10 @@ impl Sandbox for OwnedSpriteSandbox {
 
     async fn exec(
         &self,
-        _command: &str,
-        _opts: Option<ExecOptions>,
+        command: &str,
+        opts: Option<ExecOptions>,
     ) -> Result<ExecResult, SandboxError> {
-        Err(SandboxError::Unsupported)
+        self.exec_impl(command, opts, None).await
     }
 
     async fn read_file(&self, path: &str) -> Result<String, SandboxError> {
@@ -688,18 +934,7 @@ impl Sandbox for OwnedSpriteSandbox {
     }
 
     async fn delete_file(&self, path: &str) -> Result<(), SandboxError> {
-        let response = send(
-            self.inner
-                .client
-                .request(Method::DELETE, &["v1", "sprites", &self.id, "fs", "delete"])?
-                .query(&[("workingDir", "/"), ("path", path)]),
-        )
-        .await?;
-        if response.status() == StatusCode::NOT_FOUND {
-            return Err(SandboxError::NotFound);
-        }
-        accepted(response)?;
-        Ok(())
+        self.delete_file_impl(path).await
     }
 
     fn get_preview_url(&self, _port: Option<u16>) -> Option<String> {
@@ -714,8 +949,18 @@ impl Sandbox for OwnedSpriteSandbox {
             SandboxCapability::ReadFileBytes
                 | SandboxCapability::WriteFileBytes
                 | SandboxCapability::SetResources
+                | SandboxCapability::ImportFiles
                 | SandboxCapability::ApplyNetwork
         )
+    }
+
+    async fn import_files(
+        &self,
+        archive: &[u8],
+        opts: &SandboxDirectTransferOptions,
+    ) -> Result<(), SandboxError> {
+        self.import_files_to_path(WORKSPACE_PATH, archive, opts)
+            .await
     }
 
     async fn set_resources(&self, resources: SandboxResourcesPatch) -> Result<(), SandboxError> {
@@ -790,7 +1035,9 @@ impl SandboxProvider for Sprites {
     fn supports(&self, capability: ProviderCapability) -> bool {
         matches!(
             capability,
-            ProviderCapability::Describe | ProviderCapability::Find
+            ProviderCapability::Describe
+                | ProviderCapability::Find
+                | ProviderCapability::VerifyEgress
         )
     }
 
@@ -847,6 +1094,61 @@ impl SandboxProvider for Sprites {
     async fn find(&self, query: &Query) -> Result<Vec<Descriptor>, SandboxError> {
         SandboxInventory::find(self, query).await
     }
+
+    async fn verify_egress(&self) -> Result<EgressVerdict, SandboxError> {
+        self.verify_egress().await
+    }
+}
+
+fn next_nonce() -> String {
+    static COUNTER: AtomicU64 = AtomicU64::new(1);
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    format!("{millis:x}-{seq}")
+}
+
+fn valid_probe_host(host: &str) -> bool {
+    !host.is_empty()
+        && host.len() <= 253
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
+        && host.as_bytes()[0].is_ascii_alphanumeric()
+        && host.as_bytes()[host.len() - 1].is_ascii_alphanumeric()
+}
+
+fn probe_could_not_run(err: SandboxError) -> EgressVerdict {
+    EgressVerdict {
+        state: EgressFilterState::Inconclusive,
+        detail: format!("The Sprites egress probe could not run: {err}"),
+        remediation: Some(
+            "Check that SPRITE_TOKEN can create sprites and that the organization has capacity."
+                .to_owned(),
+        ),
+    }
+}
+
+async fn probe_egress_host(sandbox: &OwnedSpriteSandbox, host: &str) -> Result<bool, SandboxError> {
+    if !valid_probe_host(host) {
+        return Err(SandboxError::InvalidConfiguration);
+    }
+    let cmd = format!(
+        "curl -sI --max-time {EGRESS_PROBE_TIMEOUT_SECONDS} https://{host} > /dev/null && echo OK || echo BLOCKED"
+    );
+    let result = sandbox
+        .exec(
+            &cmd,
+            Some(ExecOptions {
+                cwd: None,
+                timeout: Some((EGRESS_PROBE_TIMEOUT_SECONDS + 5) * 1000),
+                env: None,
+            }),
+        )
+        .await?;
+    Ok(result.stdout.contains("OK"))
 }
 
 /// Classify two-sided Sprites egress probe outcomes into an [`EgressVerdict`].
@@ -957,6 +1259,66 @@ impl SpriteSandbox<'_> {
 
     pub async fn wake(&self) -> Result<(), SandboxError> {
         Ok(())
+    }
+
+    /// Execute a shell command inside this sprite over the WebSocket binary-framed exec protocol.
+    pub async fn exec(
+        &self,
+        command: &str,
+        opts: Option<ExecOptions>,
+    ) -> Result<ExecResult, SandboxError> {
+        exec::run_ws_exec(
+            &self.provider.inner.endpoint,
+            &self.provider.inner.authorization,
+            self.provider.inner.timeout,
+            &self.id,
+            command,
+            opts,
+            None,
+        )
+        .await
+    }
+
+    /// Execute a shell command inside this sprite while streaming `stdin` bytes before stdin EOF.
+    pub async fn exec_with_stdin(
+        &self,
+        command: &str,
+        stdin: &[u8],
+        opts: Option<ExecOptions>,
+    ) -> Result<ExecResult, SandboxError> {
+        exec::run_ws_exec(
+            &self.provider.inner.endpoint,
+            &self.provider.inner.authorization,
+            self.provider.inner.timeout,
+            &self.id,
+            command,
+            opts,
+            Some(stdin),
+        )
+        .await
+    }
+
+    /// Upload a `.tar` or `.tar.gz` archive and extract it into `path` with hardened tar flags.
+    pub async fn import_files(&self, path: &str, archive: &[u8]) -> Result<(), SandboxError> {
+        let owned = OwnedSpriteSandbox {
+            inner: Arc::clone(&self.provider.inner),
+            id: self.id.clone(),
+            status: self.status,
+            preview_url: self.preview_url.clone(),
+        };
+        owned
+            .import_files_to_path(
+                path,
+                archive,
+                &SandboxDirectTransferOptions {
+                    max_bytes: DEFAULT_IMPORT_MAX_BYTES,
+                    max_archive_bytes: Some(DEFAULT_IMPORT_MAX_BYTES),
+                    timeout_ms: exec::IMPORT_EXTRACT_TIMEOUT_MS,
+                    cancellation: CancellationToken::new(),
+                    after_extract: None,
+                },
+            )
+            .await
     }
 
     pub async fn read_file(&self, path: &str) -> Result<String, SandboxError> {
