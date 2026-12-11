@@ -1,4 +1,7 @@
 use std::{
+    io::Write,
+    path::PathBuf,
+    process::{Command, Stdio},
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -21,12 +24,12 @@ use molecule_api::{
     bond::Registry,
     push::{
         Notification, NotificationOptions, PushClient, PushError, PushProvider, SendOptions,
-        Subscription, SubscriptionKeys, Urgency, VapidConfig,
+        Subscription, SubscriptionKeys, Urgency, VapidConfig, VapidKeys,
     },
 };
 use molecule_api_push_notifications_web_push::{EndpointPolicy, WebPush};
 use p256::ecdsa::{Signature, VerifyingKey, signature::Verifier};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -174,6 +177,11 @@ async fn receive(
         )
             .into_response(),
         "/rust-fixture/gone" => StatusCode::GONE.into_response(),
+        "/rust-fixture/redirect" => (
+            StatusCode::TEMPORARY_REDIRECT,
+            [(header::LOCATION, "/rust-fixture/accepted")],
+        )
+            .into_response(),
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -197,26 +205,97 @@ async fn vapid_push_signs_encrypts_and_preserves_batch_results() {
         .configure(Some(VapidConfig {
             email: "mailto:rust-notification@example.invalid".to_owned(),
             public_key: keys.public_key.clone(),
-            private_key: keys.private_key,
+            private_key: keys.private_key.clone(),
         }))
         .expect("configure matching VAPID pair");
     assert!(provider.public_key().as_deref() == Some(keys.public_key.as_str()));
     let subscriptions = [
         fixture.subscription("accepted"),
         fixture.subscription("gone"),
+        fixture.subscription("redirect"),
     ];
     let notification = notification();
     let options = options();
     let results = provider
         .send_many(&subscriptions, &notification, Some(&options))
         .await;
-    assert_eq!(results.len(), 2);
+    assert_eq!(results.len(), 3);
     let success = results[0].outcome.as_ref().expect("accepted");
     assert_eq!(success.status_code, 201);
     assert_eq!(success.body, "rust-accepted");
     assert_eq!(success.headers["location"], "/rust-fixture/delivery");
     assert!(matches!(results[1].outcome, Err(error) if error.subscription_gone()));
-    assert_eq!(fixture.state.requests.load(Ordering::SeqCst), 2);
+    assert!(matches!(results[2].outcome, Err(PushError::Rejected(307))));
+    assert_eq!(fixture.state.requests.load(Ordering::SeqCst), 3);
+    if let Some(reference) = std::env::var_os("MOLECULE_TEST_WEB_PUSH_JS_FIXTURE") {
+        assert_published_push_delivery(PathBuf::from(reference), &fixture, &keys).await;
+    }
+}
+
+async fn assert_published_push_delivery(fixture_path: PathBuf, wire: &Fixture, keys: &VapidKeys) {
+    let notice = notification();
+    let input = json!({
+        "vapid":{"email":"mailto:rust-notification@example.invalid",
+            "publicKey":keys.public_key,"privateKey":keys.private_key},
+        "subscriptionKeys":wire.subscription("accepted").keys,
+        "notification":notice,
+        "options":options(),
+    });
+    let report = tokio::task::spawn_blocking(move || {
+        let mut child = Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("NODE_EXTRA_CA_CERTS", fixture_path.join("cert.pem"))
+            .arg(fixture_path.join("reference.mjs"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        write!(child.stdin.take().unwrap(), "{input}").unwrap();
+        child.wait_with_output().unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(report.status.success(), "published Web Push fixture failed");
+    let report: Value = serde_json::from_slice(&report.stdout).unwrap();
+    assert_eq!(
+        report["results"],
+        json!([
+            {"status":201,"location":"/rust-push/delivery","body":"rust-accepted"},
+            {"status":410}, {"status":307}
+        ])
+    );
+    let requests = report["requests"].as_array().unwrap();
+    let mut paths = requests
+        .iter()
+        .map(|request| request["path"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        [
+            "/rust-push/accepted",
+            "/rust-push/gone",
+            "/rust-push/redirect"
+        ]
+    );
+    for request in requests {
+        assert_eq!(request["ttl"], "90");
+        assert_eq!(request["urgency"], "high");
+        assert_eq!(request["topic"], "rust-notification");
+        assert_eq!(request["encoding"], "aes128gcm");
+        assert_eq!(request["contentType"], "application/octet-stream");
+        let ciphertext = URL_SAFE_NO_PAD
+            .decode(request["ciphertext"].as_str().unwrap())
+            .unwrap();
+        let plaintext =
+            ece::decrypt(&wire.state.browser_key, &wire.state.auth, &ciphertext).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&plaintext).unwrap(),
+            json!(notice)
+        );
+    }
 }
 
 #[tokio::test]

@@ -1606,6 +1606,15 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-channel-slack@1.0.4
           cp crates/channels/tests/slack-reference.mjs "$fixture/reference.mjs"
           MOLECULE_TEST_SLACK_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-channels --locked --test slack_contract
+      - name: Compare encrypted Web Push requests and refusals with the published bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-push-notifications-web-push@1.1.0 web-push@3.6.7
+          openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 1 -subj /CN=rust-web-push-fixture -addext 'subjectAltName=IP:127.0.0.1' -addext 'basicConstraints=critical,CA:TRUE' -keyout "$fixture/key.pem" -out "$fixture/cert.pem"
+          cp crates/web-push/tests/web-push-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_WEB_PUSH_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-push-notifications-web-push --locked --test web_push_contract
       - name: Compare resource HTTP contracts with published Express packages
         working-directory: rust
         env:

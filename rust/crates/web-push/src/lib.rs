@@ -12,7 +12,7 @@ use chrono::Utc;
 use futures_util::future::join_all;
 use http::{Request, header};
 use molecule_api::{
-    http::{HttpClient, HttpError},
+    http::{HttpClient, HttpError, RedirectMode},
     push::{
         BatchEntry, Notification, PushError, PushProvider, SendOptions, SendResult, Subscription,
         Urgency, VapidConfig, VapidKeys,
@@ -205,6 +205,7 @@ impl PushProvider for WebPush {
             .map_err(|_| PushError::InvalidInput)?;
         authorization.set_sensitive(true);
         let mut request = Request::post(endpoint.as_str())
+            .extension(RedirectMode::Manual)
             .header(header::AUTHORIZATION, authorization)
             .header(header::CONTENT_ENCODING, "aes128gcm")
             .header(header::CONTENT_TYPE, "application/octet-stream")
