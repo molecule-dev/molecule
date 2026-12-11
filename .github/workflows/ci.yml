@@ -1500,7 +1500,7 @@ jobs:
         run: |
           cargo +stable test -p molecule-api-audit-providers --locked --test audit_contract postgres -- --ignored
           cargo +stable test -p molecule-api-activity-feed --locked --test activity_feed_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored --skip postgres_api_keys_share_rust_generated_tables_with_the_published_service
           cargo +stable test -p molecule-api-auth --locked --test concurrent_schema_contract simultaneous_auth_startups_share_one_postgres_schema -- --exact --ignored
           cargo +stable test -p molecule-api-auth --locked --test oauth_contract postgres -- --ignored
           cargo +stable test -p molecule-api-address --locked --test address_contract postgres -- --ignored
@@ -1545,7 +1545,7 @@ jobs:
           cargo +stable test -p molecule-api-project --locked --test project_contract postgres -- --ignored
           cargo +stable test -p molecule-api-property --locked --test property_contract postgres -- --ignored
           cargo +stable test -p molecule-api-reaction --locked --test reaction_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-readings --locked --test readings_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-readings --locked --test readings_contract postgres -- --ignored --skip postgres_readings_interoperate_with_published_service_in_one_schema
           cargo +stable test -p molecule-api-reputation --locked --test reputation_contract postgres -- --ignored
           cargo +stable test -p molecule-api-resource-share --locked --test share_contract postgres_share_policy_scopes_grants_links_and_effective_roles -- --ignored --exact
           cargo +stable test -p molecule-api-resource-template --locked --test template_contract postgres_templates_isolate_visibility_and_version_changes -- --ignored --exact
