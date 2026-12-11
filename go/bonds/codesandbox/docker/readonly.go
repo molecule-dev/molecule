@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
@@ -32,10 +33,8 @@ func (p *Provider) ReadOnly(ctx context.Context, id string) (codesandbox.FileRea
 	}
 	// The Engine's archive endpoint omits tmpfs contents. A named workspace
 	// mount provides an observable file tree without running a guest process.
-	for _, mount := range state.Mounts {
-		if mount.Type == "volume" && mount.Destination == "/workspace" {
-			return &passiveSandbox{sandbox: s}, nil
-		}
+	if namedWorkspace(state) {
+		return &passiveSandbox{sandbox: s}, nil
 	}
 	return nil, nil
 }
@@ -48,7 +47,7 @@ func (r *passiveSandbox) ReadFile(ctx context.Context, file string) ([]byte, err
 	if _, err := r.sandbox.usable(ctx, true); err != nil {
 		return nil, err
 	}
-	archive, err := r.openWorkspace(ctx)
+	archive, err := r.sandbox.openWorkspace(ctx, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +70,9 @@ func (r *passiveSandbox) ReadFile(ctx context.Context, file string) ([]byte, err
 		if err != nil {
 			return nil, codesandbox.ErrOutput
 		}
-		name := strings.TrimSuffix(strings.TrimPrefix(item.Name, "./"), "/")
-		if path.Clean(name) != name || (name != "workspace" && !strings.HasPrefix(name, "workspace/")) {
-			return nil, codesandbox.ErrOutput
+		name, err := workspaceArchiveName(item.Name)
+		if err != nil {
+			return nil, err
 		}
 		if name != target {
 			continue
@@ -95,10 +94,28 @@ func (r *passiveSandbox) ReadFile(ctx context.Context, file string) ([]byte, err
 	}
 }
 
-func (r *passiveSandbox) openWorkspace(ctx context.Context) (io.ReadCloser, error) {
-	request := httpclient.Request{Method: http.MethodGet, URL: "/containers/" + r.sandbox.id + "/archive",
-		Query: url.Values{"path": {"/workspace"}}}
-	provider := r.sandbox.provider
+func namedWorkspace(state inspection) bool {
+	for _, mount := range state.Mounts {
+		if mount.Type == "volume" && mount.Destination == "/workspace" {
+			return true
+		}
+	}
+	return false
+}
+
+func workspaceArchiveName(raw string) (string, error) {
+	name := strings.TrimSuffix(strings.TrimPrefix(raw, "./"), "/")
+	if strings.ContainsAny(name, "\x00\r\n\\") || path.Clean(name) != name ||
+		(name != "workspace" && !strings.HasPrefix(name, "workspace/")) {
+		return "", codesandbox.ErrOutput
+	}
+	return name, nil
+}
+
+func (s *sandbox) openWorkspace(ctx context.Context, timeout time.Duration) (io.ReadCloser, error) {
+	request := httpclient.Request{Method: http.MethodGet, URL: "/containers/" + s.id + "/archive",
+		Query: url.Values{"path": {"/workspace"}}, Timeout: timeout}
+	provider := s.provider
 	if client, ok := provider.client.(httpclient.StreamingClient); ok {
 		reply, err := client.Open(ctx, request)
 		if ctx.Err() != nil || err != nil || reply.Status != http.StatusOK || reply.Body == nil {

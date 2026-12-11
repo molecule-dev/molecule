@@ -1,9 +1,11 @@
 package docker
 
 import (
+	"archive/tar"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -138,6 +140,22 @@ func TestLiveDockerVolumes(t *testing.T) {
 	if data, err := passive.ReadFile(ctx, "go-fixture.txt"); err != nil || string(data) != "go-persistent-volume" {
 		t.Fatalf("passive Docker archive returned %d bytes: %v", len(data), err)
 	}
+	archive, err := passive.(codesandbox.PassiveArchiveReader).ExportFiles(ctx, "go-fixture.txt", codesandbox.ArchiveOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = archive.Close() })
+	content := tar.NewReader(archive)
+	if file, err := content.Next(); err != nil || file.Name != "go-fixture.txt" {
+		t.Fatal("the live Docker archive lost its selected file")
+	}
+	if data, err := io.ReadAll(content); err != nil || string(data) != "go-persistent-volume" {
+		t.Fatal("the live Docker archive did not preserve the selected bytes")
+	}
+	if _, err := content.Next(); err != io.EOF {
+		t.Fatal("the live Docker archive included entries outside the selected file")
+	}
+	_ = archive.Close()
 	if reader, err := other.ReadOnly(ctx, first.ID()); err != nil || reader != nil {
 		t.Fatal("another scope observed the named workspace")
 	}

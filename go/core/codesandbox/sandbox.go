@@ -313,6 +313,12 @@ type FileReader interface {
 	ReadFile(context.Context, string) ([]byte, error)
 }
 
+// PassiveArchiveReader can also export a workspace without running a guest command.
+type PassiveArchiveReader interface {
+	FileReader
+	ExportFiles(context.Context, string, ArchiveOptions) (io.ReadCloser, error)
+}
+
 // ReadOnlyProvider opens passive file access when the sandbox is already available.
 // A nil reader and no error means the requested sandbox is currently unavailable for passive access.
 type ReadOnlyProvider interface {

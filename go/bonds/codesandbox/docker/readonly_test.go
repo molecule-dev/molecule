@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -39,7 +40,7 @@ func TestDockerPassiveWorkspaceArchiveUsesNoExec(t *testing.T) {
 			writer := tar.NewWriter(w)
 			defer writer.Close()
 			if writer.WriteHeader(&tar.Header{Name: "workspace/", Typeflag: tar.TypeDir, Mode: 0755}) != nil ||
-				writer.WriteHeader(&tar.Header{Name: "workspace/go-data", Typeflag: tar.TypeReg, Size: int64(len(payload)), Mode: 0600}) != nil {
+				writer.WriteHeader(&tar.Header{Name: "workspace/go-data", Typeflag: tar.TypeReg, Size: int64(len(payload)), Mode: 06755, Uid: 1024}) != nil {
 				t.Error("could not build the workspace archive fixture")
 				return
 			}
@@ -65,11 +66,36 @@ func TestDockerPassiveWorkspaceArchiveUsesNoExec(t *testing.T) {
 	if got, err := reader.ReadFile(t.Context(), "go-data"); err != nil || !bytes.Equal(got, []byte(payload)) || calls.Load() != 1 {
 		t.Fatal("passive Docker access did not return the streamed workspace file")
 	}
+	archiver := reader.(codesandbox.PassiveArchiveReader)
+	archive, err := archiver.ExportFiles(t.Context(), "go-data", codesandbox.ArchiveOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := tar.NewReader(archive)
+	header, err := content.Next()
+	if err != nil || header.Name != "go-data" || header.Mode != 0755 || header.Uid != 0 {
+		t.Fatal("passive export did not normalize the requested root entry")
+	}
+	if got, err := io.ReadAll(content); err != nil || string(got) != payload {
+		t.Fatal("passive export lost the selected file")
+	}
+	if _, err := content.Next(); err != io.EOF {
+		t.Fatal("passive export included entries outside the requested file")
+	}
+	_ = archive.Close()
+	small, err := archiver.ExportFiles(t.Context(), "go-data", codesandbox.ArchiveOptions{MaxBytes: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(io.Discard, small); !errors.Is(err, codesandbox.ErrOutput) {
+		t.Fatal("the passive archive exceeded its byte limit")
+	}
+	_ = small.Close()
 	running.Store(false)
 	if got, err := provider.ReadOnly(t.Context(), id); got != nil || err != nil {
 		t.Fatal("a stopped container issued a passive reader")
 	}
-	if _, err := reader.ReadFile(t.Context(), "go-data"); !errors.Is(err, codesandbox.ErrUnsupported) || calls.Load() != 1 {
+	if _, err := reader.ReadFile(t.Context(), "go-data"); !errors.Is(err, codesandbox.ErrUnsupported) || calls.Load() != 3 {
 		t.Fatal("a stopped container issued another archive")
 	}
 }
