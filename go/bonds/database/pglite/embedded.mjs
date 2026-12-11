@@ -2,7 +2,12 @@ import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 
 const [dataDir, path, options] = process.argv.slice(1)
-const { contribExtensions = [], extensions: packaged = [], relaxedDurability = false, vector = false } = JSON.parse(options)
+const {
+  contribExtensions = [],
+  extensions: packaged = [],
+  relaxedDurability = false,
+  vector = false,
+} = JSON.parse(options)
 const extensions = Object.fromEntries(
   await Promise.all(
     contribExtensions.map(async (name) => {
@@ -12,7 +17,14 @@ const extensions = Object.fromEntries(
     }),
   ),
 )
-const knownPackages = new Set(['age', 'pg_hashids', 'pg_ivm', 'pg_textsearch', 'pg_uuidv7', 'pgtap'])
+const knownPackages = new Set([
+  'age',
+  'pg_hashids',
+  'pg_ivm',
+  'pg_textsearch',
+  'pg_uuidv7',
+  'pgtap',
+])
 for (const name of packaged) {
   if (!knownPackages.has(name) || Object.hasOwn(extensions, name)) {
     throw new Error('Invalid PGlite extension selection')
