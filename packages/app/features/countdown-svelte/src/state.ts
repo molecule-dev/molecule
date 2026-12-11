@@ -32,6 +32,9 @@ export const targetMs = (target: Date | string | number): number =>
  * @returns The countdown snapshot.
  */
 export function computeState(ts: number, now: number): CountdownState {
+  if (!Number.isFinite(ts) || !Number.isFinite(now)) {
+    return { days: 0, hours: 0, minutes: 0, seconds: 0, msRemaining: 0, expired: true }
+  }
   const ms = ts - now
   const expired = ms <= 0
   const t = Math.max(0, ms)
@@ -105,7 +108,7 @@ export function tickCountdown(
   publish: (state: CountdownState) => void,
 ): () => void {
   publish(computeState(ts, Date.now()))
-  if (tickMs <= 0) return () => undefined
+  if (!Number.isFinite(tickMs) || tickMs <= 0) return () => undefined
   const id = setInterval(() => publish(computeState(ts, Date.now())), tickMs)
   return () => clearInterval(id)
 }

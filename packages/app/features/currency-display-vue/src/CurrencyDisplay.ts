@@ -50,7 +50,14 @@ const sizeClass = (size: CurrencyDisplayProps['size']): TextScale => SIZE_CLASS[
  * @returns The discount, or undefined when there is none.
  */
 const discountOf = (amount: number, originalAmount?: number): Discount | undefined => {
-  if (originalAmount === undefined || originalAmount <= amount) return undefined
+  if (
+    originalAmount === undefined ||
+    !Number.isFinite(amount) ||
+    !Number.isFinite(originalAmount) ||
+    !(originalAmount > amount)
+  ) {
+    return undefined
+  }
   const saved = originalAmount - amount
   return {
     original: originalAmount,

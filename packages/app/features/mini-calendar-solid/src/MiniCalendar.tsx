@@ -20,7 +20,7 @@ import type { MiniCalendarProps } from './types.js'
  */
 function toDate(v: Date | string | undefined): Date | undefined {
   if (!v) return undefined
-  if (v instanceof Date) return v
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v
   const d = new Date(v)
   return isNaN(+d) ? undefined : d
 }
@@ -71,10 +71,14 @@ export const MiniCalendar: Component<MiniCalendarProps> = (props) => {
   const activeLocale = useLocale()
   const cm = getClassMap()
   const selectedDate = (): Date | undefined => toDate(props.selected)
+  const validMonthProp = (): Date | undefined => toDate(props.month)
   const [internalMonth, setInternalMonth] = createSignal(
-    startOfMonth(props.month ?? selectedDate() ?? new Date()),
+    startOfMonth(validMonthProp() ?? selectedDate() ?? new Date()),
   )
-  const visibleMonth = createMemo(() => (props.month ? startOfMonth(props.month) : internalMonth()))
+  const visibleMonth = createMemo(() => {
+    const controlled = validMonthProp()
+    return controlled ? startOfMonth(controlled) : internalMonth()
+  })
 
   /**
    * Advances the visible month by the given number of months (negative to go back).
@@ -84,7 +88,7 @@ export const MiniCalendar: Component<MiniCalendarProps> = (props) => {
   function navigate(delta: number): void {
     const current = visibleMonth()
     const next = new Date(current.getFullYear(), current.getMonth() + delta, 1)
-    if (!props.month) setInternalMonth(next)
+    if (!validMonthProp()) setInternalMonth(next)
     props.onMonthChange?.(next)
   }
 

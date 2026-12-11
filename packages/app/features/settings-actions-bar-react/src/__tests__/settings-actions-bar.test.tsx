@@ -151,4 +151,12 @@ describe('SettingsActionsBar', () => {
     )
     expect(markup).toContain('sab-cls')
   })
+
+  it('hides the saved status when savedAt is not finite', () => {
+    const markup = html(
+      createElement(SettingsActionsBar, { onSave: () => {}, savedAt: Number.NaN }),
+    )
+    expect(markup).not.toContain('Saved')
+    expect(markup).not.toContain('NaN')
+  })
 })

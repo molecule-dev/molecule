@@ -297,6 +297,12 @@ describe('SettingsActionsBar', () => {
     expect(await html({ onSave: () => {}, className: 'sab-cls' })).toContain('sab-cls')
   })
 
+  it('hides the saved status when savedAt is not finite', async () => {
+    const markup = await html({ onSave: () => {}, savedAt: Number.NaN })
+    expect(markup).not.toContain('Saved')
+    expect(markup).not.toContain('NaN')
+  })
+
   it('keeps a consumer list in order when an item is inserted in the middle of the error slot', async () => {
     const m = await mount(
       `<div mol-settings-actions-bar [onSave]="p['onSave']">@for (x of p['xs']; track x) {<b slot="error">{{ x }}</b>}</div>`,

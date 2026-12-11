@@ -23,7 +23,7 @@ import { useLocale, useTranslation } from '@molecule/app-vue'
  */
 function toDate(v: Date | string | undefined): Date | undefined {
   if (!v) return undefined
-  if (v instanceof Date) return v
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v
   const d = new Date(v)
   return isNaN(+d) ? undefined : d
 }
@@ -78,9 +78,12 @@ export const MiniCalendar = defineComponent({
     const activeLocale = useLocale()
     const cm = getClassMap()
     const selectedDate = computed(() => toDate(props.selected))
-    const internalMonth = ref(startOfMonth(props.month ?? selectedDate.value ?? new Date()))
+    const validMonthProp = computed(() => toDate(props.month))
+    const internalMonth = ref(
+      startOfMonth(validMonthProp.value ?? selectedDate.value ?? new Date()),
+    )
     const visibleMonth = computed(() =>
-      props.month ? startOfMonth(props.month) : internalMonth.value,
+      validMonthProp.value ? startOfMonth(validMonthProp.value) : internalMonth.value,
     )
 
     /**
@@ -94,7 +97,7 @@ export const MiniCalendar = defineComponent({
         visibleMonth.value.getMonth() + delta,
         1,
       )
-      if (!props.month) internalMonth.value = next
+      if (!validMonthProp.value) internalMonth.value = next
       props.onMonthChange?.(next)
     }
 

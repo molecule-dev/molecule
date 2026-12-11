@@ -31,6 +31,7 @@ const STICKY_STYLE = { position: 'sticky', bottom: '0', zIndex: '5' } as const
  * @returns The shorthand relative time.
  */
 function formatRelativeShort(epochMs: number): string {
+  if (!Number.isFinite(epochMs)) return ''
   const s = Math.floor((Date.now() - epochMs) / 1000)
   if (s < 5) return 'just now'
   if (s < 60) return `${s}s ago`
@@ -133,7 +134,9 @@ export const SettingsActionsBar = defineComponent({
         [
           h('div', { class: cm.flex({ align: 'center', gap: 'sm' }) }, [
             ...slotOrProp(slots.leading, props.leading),
-            ...(props.savedAt !== null && props.savedAt !== undefined
+            ...(props.savedAt !== null &&
+            props.savedAt !== undefined &&
+            Number.isFinite(props.savedAt)
               ? [
                   h('span', { class: cm.cn(cm.textSize('xs'), cm.fontWeight('semibold')) }, [
                     t(

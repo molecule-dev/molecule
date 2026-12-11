@@ -35,7 +35,14 @@
   const fmt = $derived(compact ? formatCurrencyCompact : formatCurrency)
   const discount = $derived.by(() => {
     // React's condition: an original amount above the current one.
-    if (originalAmount === undefined || originalAmount <= amount) return undefined
+    if (
+      originalAmount === undefined ||
+      !Number.isFinite(amount) ||
+      !Number.isFinite(originalAmount) ||
+      !(originalAmount > amount)
+    ) {
+      return undefined
+    }
     const saved = originalAmount - amount
     return {
       original: originalAmount,
