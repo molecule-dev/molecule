@@ -5170,6 +5170,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "postgres_nested_dates_match_published_driver_iso_output",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "receipt": "rust/evidence/postgres-published-nested-dates-local-live.json"
+        },
+        {
           "case": "postgres_nested_value_arrays_match_the_published_driver",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
@@ -5698,6 +5704,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "postgres_nested_dates_match_published_driver_iso_output",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "receipt": "rust/evidence/postgres-published-nested-dates-local-live.json"
+        },
         {
           "case": "postgres_nested_value_arrays_match_the_published_driver",
           "mode": "local-live",

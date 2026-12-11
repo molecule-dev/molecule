@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "6d13f17681b0be6b8dcad236a9bcf3940830ce8e",
+  "sourceTree": "8227d1a0c9a0ceee63cfc49a7c22f1b8642fdf18",
+  "mode": "local-live",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_nested_dates_match_published_driver_iso_output",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Docker PostgreSQL and the published driver matched Rust for true nested date, timestamp and timestamp with time zone arrays. The comparison covered positive and negative infinity, BC and expanded ISO years, UTC offsets, submillisecond input and null entries, with and without bound parameters. All seven published-driver comparisons passed against a disposable rust-prefixed database. Strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-database-postgresql@1.4.5",
+    "node": "24.22.3"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
