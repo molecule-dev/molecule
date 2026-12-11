@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/mailgun/raymond/v2"
+
 	"github.com/molecule-dev/molecule/go/bonds/templating/handlebars"
 	"github.com/molecule-dev/molecule/go/core/templating"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -80,23 +82,37 @@ func TestHandlebarsDynamicPartialSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const source = `{{> (lookup . "selected")}}`
+	const source = `{{> (lookup (lookup . "option") "selected")}}`
 	compiled, err := provider.Compile(t.Context(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data := map[string]any{"selected": "go-heading", "title": "<go>"}
+	option := map[string]any{"selected": "go-heading"}
+	data := map[string]any{"option": option, "title": "<go>"}
 	if value, err := provider.RenderCompiled(t.Context(), compiled, data); err != nil || value != "<strong>&lt;go&gt;</strong>" {
 		t.Fatalf("dynamic partial did not render the selected escaped template: %q, %v", value, err)
 	}
-	data["selected"] = "go-unknown"
+	option["selected"] = "go-unknown"
 	if _, err := provider.RenderCompiled(t.Context(), compiled, data); !errors.Is(err, handlebars.ErrRender) {
 		t.Fatal("a dynamic partial outside the registered set did not fail safely")
+	}
+	const externalPartial = "go-external-template"
+	raymond.RegisterPartial(externalPartial, `go-process-wide-template`)
+	t.Cleanup(func() { raymond.RemovePartial(externalPartial) })
+	option["selected"] = externalPartial
+	if value, err := provider.RenderCompiled(t.Context(), compiled, data); value != "" || !errors.Is(err, handlebars.ErrRender) {
+		t.Fatal("dynamic selection escaped the provider's partial scope")
+	}
+	if err := provider.RegisterPartial(externalPartial, `go-provider-template`); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := provider.RenderCompiled(t.Context(), compiled, data); err != nil || value != "go-provider-template" {
+		t.Fatal("a scoped partial could not override a separate process-wide registration")
 	}
 	if err := provider.RegisterPartial("go-recursive", source); err != nil {
 		t.Fatal(err)
 	}
-	data["selected"] = "go-recursive"
+	option["selected"] = "go-recursive"
 	if _, err := provider.RenderCompiled(t.Context(), compiled, data); !errors.Is(err, handlebars.ErrTemplate) {
 		t.Fatal("dynamic partial selection allowed a recursive dependency")
 	}

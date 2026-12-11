@@ -52,8 +52,13 @@ var namePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_./-]{0,127}$`)
 
 const escapeHelper = "__molecule_hbs_escape"
 const missingPartialHelper = "__molecule_hbs_missing_partial"
+const selectPartialHelper = "__molecule_hbs_select_partial"
 
 var escapeHTML = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;", "`", "&#x60;", "=", "&#x3D;")
+
+func validHelper(name string, helper templating.Helper) bool {
+	return helper != nil && namePattern.MatchString(name) && name != escapeHelper && name != missingPartialHelper && name != selectPartialHelper
+}
 
 func New(config Config) (*Provider, error) {
 	p := &Provider{noEscape: config.Escape != nil && !*config.Escape,
@@ -108,7 +113,7 @@ func (p *Provider) RenderCompiled(ctx context.Context, input templating.Compiled
 }
 
 func (p *Provider) RegisterHelper(name string, helper templating.Helper) error {
-	if !namePattern.MatchString(name) || name == escapeHelper || name == missingPartialHelper || helper == nil {
+	if !validHelper(name, helper) {
 		return ErrTemplate
 	}
 	p.mu.Lock()
@@ -148,7 +153,7 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 	maps.Copy(partialValues, p.partials)
 	p.mu.RUnlock()
 	for name, helper := range options.Helpers {
-		if !namePattern.MatchString(name) || name == escapeHelper || name == missingPartialHelper || helper == nil {
+		if !validHelper(name, helper) {
 			return "", ErrTemplate
 		}
 		helperValues[name] = helper
@@ -196,6 +201,15 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 	for name, value := range dependencies {
 		engine.RegisterPartialTemplate(name, value.value)
 	}
+	// Raymond falls back to process-wide partials when a template has no match.
+	// Resolve dynamic selections within this render's registration scope.
+	engine.RegisterHelper(selectPartialHelper, func(value any) string {
+		name, ok := value.(string)
+		if !ok || dependencies[name] == nil {
+			panic(ErrRender)
+		}
+		return name
+	})
 	if len(unregistered) != 0 {
 		// Raymond returns error values raised during evaluation to the caller.
 		engine.RegisterHelper(missingPartialHelper, func() string { panic(ErrTemplate) })
@@ -250,7 +264,7 @@ func interpolationText(value any) string {
 }
 
 func parse(source string) (*template, error) {
-	if len(source) > 256<<10 || strings.Contains(source, escapeHelper) || strings.Contains(source, missingPartialHelper) {
+	if len(source) > 256<<10 || strings.Contains(source, escapeHelper) || strings.Contains(source, missingPartialHelper) || strings.Contains(source, selectPartialHelper) {
 		return nil, ErrTemplate
 	}
 	program, err := parser.Parse(source)
@@ -258,13 +272,12 @@ func parse(source string) (*template, error) {
 		return nil, ErrTemplate
 	}
 	var imports []string
-	var expressions []int
-	var dynamic bool
-	if !describe(program, &imports, &expressions, &dynamic, 0) {
+	var expressions, partialNames []int
+	if !describe(program, &imports, &expressions, &partialNames, 0) {
 		return nil, ErrTemplate
 	}
-	if len(expressions) > 0 {
-		if source, err = rewriteInterpolations(source, expressions); err != nil {
+	if len(expressions) > 0 || len(partialNames) > 0 {
+		if source, err = rewriteExpressions(source, expressions, partialNames); err != nil {
 			return nil, err
 		}
 	}
@@ -272,25 +285,47 @@ func parse(source string) (*template, error) {
 	if err != nil {
 		return nil, ErrTemplate
 	}
-	return &template{value: parsed, imports: imports, dynamic: dynamic}, nil
+	return &template{value: parsed, imports: imports, dynamic: len(partialNames) != 0}, nil
 }
 
-func rewriteInterpolations(source string, positions []int) (string, error) {
+func rewriteExpressions(source string, positions, partialNames []int) (string, error) {
 	var output strings.Builder
 	tokens := lexer.Scan(source)
 	start, next := 0, 0
+	partial, nested := 0, 0
 	var opening lexer.Token
 	for {
 		token := tokens.NextToken()
 		switch token.Kind {
 		case lexer.TokenEOF:
-			if next != len(positions) {
+			if next != len(positions) || partial != len(partialNames) || nested != 0 {
 				return "", ErrTemplate
 			}
 			output.WriteString(source[start:])
 			return output.String(), nil
 		case lexer.TokenError:
 			return "", ErrTemplate
+		case lexer.TokenOpenSexpr:
+			if nested != 0 {
+				nested++
+			} else if partial < len(partialNames) && token.Pos == partialNames[partial] {
+				output.WriteString(source[start:token.Pos])
+				output.WriteString("(" + selectPartialHelper + " ")
+				start = token.Pos
+				nested = 1
+			}
+		case lexer.TokenCloseSexpr:
+			if nested == 0 {
+				continue
+			}
+			nested--
+			if nested == 0 {
+				end := token.Pos + len(token.Val)
+				output.WriteString(source[start:end])
+				output.WriteByte(')')
+				start = end
+				partial++
+			}
 		case lexer.TokenOpen, lexer.TokenOpenUnescaped:
 			if next < len(positions) && token.Pos == positions[next] {
 				opening = token
@@ -322,7 +357,7 @@ func rewriteInterpolations(source string, positions []int) (string, error) {
 	}
 }
 
-func describe(program *ast.Program, imports *[]string, expressions *[]int, dynamic *bool, depth int) bool {
+func describe(program *ast.Program, imports *[]string, expressions, partialNames *[]int, depth int) bool {
 	if program == nil {
 		return true
 	}
@@ -332,8 +367,8 @@ func describe(program *ast.Program, imports *[]string, expressions *[]int, dynam
 	for _, raw := range program.Body {
 		switch node := raw.(type) {
 		case *ast.PartialStatement:
-			if _, ok := node.Name.(*ast.SubExpression); ok {
-				*dynamic = true
+			if name, ok := node.Name.(*ast.SubExpression); ok {
+				*partialNames = append(*partialNames, name.Loc.Pos)
 				continue
 			}
 			name, ok := ast.HelperNameStr(node.Name)
@@ -342,7 +377,7 @@ func describe(program *ast.Program, imports *[]string, expressions *[]int, dynam
 			}
 			*imports = append(*imports, name)
 		case *ast.BlockStatement:
-			if !describe(node.Program, imports, expressions, dynamic, depth+1) || !describe(node.Inverse, imports, expressions, dynamic, depth+1) {
+			if !describe(node.Program, imports, expressions, partialNames, depth+1) || !describe(node.Inverse, imports, expressions, partialNames, depth+1) {
 				return false
 			}
 		case *ast.MustacheStatement:
