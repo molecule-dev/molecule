@@ -7586,6 +7586,24 @@
         "mode": "contract",
         "path": "go/bonds/deployrollout/fly/fly_test.go",
         "case": "TestFlyReplacementLifecycle"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/deployrollout/fly/fly_test.go",
+        "case": "TestFlyReplacementLifecycle",
+        "receipt": "go/evidence/stub-server-fly-rollout-f8f4a81640.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/deployrollout/fly/fly_test.go",
+        "case": "TestFlyWaitReadyKeepsCallerAndProbeTimeoutsDistinct",
+        "receipt": "go/evidence/stub-server-fly-rollout-f8f4a81640.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/deployrollout/fly/published_test.go",
+        "case": "TestPublishedFlyAdapterContract",
+        "receipt": "go/evidence/stub-server-fly-rollout-f8f4a81640.json"
       }
     ]
   },
