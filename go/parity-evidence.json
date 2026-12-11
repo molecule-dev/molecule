@@ -14623,6 +14623,12 @@
       },
       {
         "mode": "local-live",
+        "path": "go/core/realtime/provider_test.go",
+        "case": "TestRealtimeRoomPoliciesSurviveTransportReplacement",
+        "receipt": "go/evidence/local-live-direct-message-room-policy-6e17ca668d.json"
+      },
+      {
+        "mode": "local-live",
         "path": "go/app/realtime_config_test.go",
         "case": "TestAppRealtimeStartupGuards",
         "receipt": "go/evidence/local-live-realtime-00c677e214.json"
@@ -17274,6 +17280,18 @@
         "path": "go/app/direct_messages_realtime_test.go",
         "case": "TestDirectMessagesRealtimeDelivery/postgresql",
         "receipt": "go/evidence/local-live-app-sessions-template-firmware-5f315990b8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_realtime_test.go",
+        "case": "TestDirectMessagesRealtimeDelivery/sqlite",
+        "receipt": "go/evidence/local-live-direct-message-room-policy-6e17ca668d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_realtime_test.go",
+        "case": "TestDirectMessagesRealtimeDelivery/postgresql",
+        "receipt": "go/evidence/local-live-direct-message-room-policy-6e17ca668d.json"
       }
     ]
   },
