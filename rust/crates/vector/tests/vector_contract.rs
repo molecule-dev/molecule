@@ -1,5 +1,4 @@
-use std::num::NonZeroUsize;
-use std::sync::Arc;
+use std::{num::NonZeroUsize, path::Path, process::Command, sync::Arc};
 
 use axum::{
     Json, Router,
@@ -7,7 +6,7 @@ use axum::{
 };
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::vector::{
-    Collection, Condition, Embedding, Filter, Metric, Query, Record, Scalar, VECTOR_STORE,
+    Collection, Condition, Embedding, Filter, Match, Metric, Query, Record, Scalar, VECTOR_STORE,
     VectorError, VectorStore, VectorStoreClient,
 };
 use molecule_api_vector::{Chroma, ChromaOptions, Memory};
@@ -416,4 +415,153 @@ async fn chroma_live_vector_contract() {
     })
     .unwrap();
     vector_contract(&store).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Chroma provider and an isolated loopback Chroma server"]
+async fn chroma_shares_collections_with_the_published_provider() {
+    let endpoint = std::env::var("CHROMA_URL").unwrap();
+    let url = url::Url::parse(&endpoint).expect("isolated Chroma endpoint");
+    assert!(matches!(url.scheme(), "http" | "https"));
+    assert!(matches!(
+        url.host_str(),
+        Some("127.0.0.1" | "localhost" | "[::1]")
+    ));
+    assert!(
+        url.username().is_empty()
+            && url.password().is_none()
+            && url.query().is_none()
+            && url.fragment().is_none()
+            && url.path() == "/"
+    );
+    let module = std::env::var_os("MOLECULE_TEST_CHROMA_JS_MODULE").unwrap();
+    let prefix = format!("rust-chroma-{}-", Uuid::new_v4().simple());
+    let store = Arc::new(
+        Chroma::new(
+            &endpoint,
+            None,
+            ChromaOptions {
+                collection_prefix: prefix.clone(),
+                ..ChromaOptions::default()
+            },
+        )
+        .unwrap(),
+    );
+    let verification = {
+        let store = store.clone();
+        tokio::spawn(
+            async move { shared_chroma_contract(&store, &endpoint, &prefix, module).await },
+        )
+    }
+    .await;
+    for name in ["native", "published", "disposable"] {
+        let result = store.delete_collection(name).await;
+        assert!(matches!(result, Ok(()) | Err(VectorError::NotFound)));
+    }
+    verification.unwrap();
+    assert!(store.list_collections().await.unwrap().is_empty());
+}
+
+async fn shared_chroma_contract(
+    store: &Chroma,
+    endpoint: &str,
+    prefix: &str,
+    module: std::ffi::OsString,
+) {
+    for name in ["native", "disposable"] {
+        store
+            .create_collection(&Collection {
+                name: name.to_owned(),
+                dimension: NonZeroUsize::new(3).unwrap(),
+                metric: Some(Metric::Cosine),
+            })
+            .await
+            .unwrap();
+    }
+    let first = record("rust-native", &[1.0, 0.0, 0.0], true);
+    let removed = record("rust-native-drop", &[0.0, 0.0, 1.0], false);
+    store
+        .upsert("native", &[first.clone(), removed])
+        .await
+        .unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/chroma-reference.mjs");
+    let endpoint = endpoint.to_owned();
+    let prefix = prefix.to_owned();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture)
+            .arg(module)
+            .arg(endpoint)
+            .arg(prefix)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    let diagnostics = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "published Chroma failed at {}",
+        diagnostics
+            .lines()
+            .find(|line| line.starts_with("rust-chroma-check-"))
+            .unwrap_or("initialization")
+    );
+    let reference: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        serde_json::from_value::<Vec<Record>>(reference["initial"].clone())
+            .unwrap()
+            .as_slice(),
+        std::slice::from_ref(&first),
+    );
+    let native_query = Query::new(vector(&[1.0, 0.0, 0.0]));
+    let native = store.query("native", &native_query).await.unwrap();
+    let published = serde_json::from_value::<Vec<Match>>(reference["nativeQuery"].clone()).unwrap();
+    assert_eq!(native.len(), 2);
+    assert_eq!(native.len(), published.len());
+    for (native, published) in native.iter().zip(&published) {
+        assert_eq!(native.record, published.record);
+        assert!((native.score - published.score).abs() < 1e-6);
+    }
+    assert_eq!(native[0].record, first);
+    let found = store
+        .fetch(
+            "native",
+            &["rust-native-drop".into(), "rust-published".into()],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        found,
+        serde_json::from_value::<Vec<Record>>(reference["publishedOnNative"].clone()).unwrap()
+    );
+    let mut query = Query::new(vector(&[2.0, 0.0, 0.0]));
+    query.min_score = Some(0.99);
+    query.filters = vec![Filter {
+        field: "rank".into(),
+        condition: Condition::Gte(4.into()),
+    }];
+    let matched = store.query("published", &query).await.unwrap();
+    let expected: Vec<Match> = serde_json::from_value(reference["publishedQuery"].clone()).unwrap();
+    assert_eq!(matched.len(), 1);
+    assert_eq!(expected.len(), 1);
+    assert_eq!(matched[0].record, expected[0].record);
+    assert!((matched[0].score - expected[0].score).abs() < 1e-6);
+    assert_eq!(
+        store.list_collections().await.unwrap(),
+        ["native", "published"]
+    );
+    store
+        .delete("published", &["rust-published-main".into()])
+        .await
+        .unwrap();
+    assert!(
+        store
+            .fetch("published", &["rust-published-main".into()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
