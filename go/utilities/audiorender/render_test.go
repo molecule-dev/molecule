@@ -54,6 +54,12 @@ func TestAudioRenderArgvConfinement(t *testing.T) {
 	if _, err := app.Build(session, options, name); !errors.Is(err, ErrOptions) {
 		t.Fatalf("untyped effect parameter returned %v", err)
 	}
+	for _, value := range []string{"4dB;[out]", "+Inf dB", "NaNdB", "80dB"} {
+		session.Channels[0].Effects = []Effect{{Kind: "gain", Params: map[string]any{"gain": value}}}
+		if _, err := app.Build(session, options, name); !errors.Is(err, ErrOptions) {
+			t.Error("an unsafe decibel gain reached the filter graph")
+		}
+	}
 }
 
 func TestAudioRenderFFmpegFormatsAndTimeline(t *testing.T) {

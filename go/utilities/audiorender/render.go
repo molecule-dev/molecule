@@ -207,30 +207,54 @@ func gain(value *float64) float64 {
 
 func effectParam(parameters map[string]any, keys []string, fallback, minimum, maximum float64) (float64, error) {
 	for _, key := range keys {
-		item, exists := parameters[key]
-		if !exists {
+		item := parameters[key]
+		if item == nil {
 			continue
 		}
-		var value float64
-		var err error
-		switch raw := item.(type) {
-		case float64:
-			value = raw
-		case int:
-			value = float64(raw)
-		case json.Number:
-			value, err = raw.Float64()
-		case string:
-			value, err = strconv.ParseFloat(raw, 64)
-		default:
-			return 0, ErrOptions
-		}
+		value, err := effectNumber(item)
 		if err != nil || !within(value, minimum, maximum) {
 			return 0, ErrOptions
 		}
 		return value, nil
 	}
 	return fallback, nil
+}
+
+func effectNumber(item any) (float64, error) {
+	switch value := item.(type) {
+	case float64:
+		return value, nil
+	case int:
+		return float64(value), nil
+	case json.Number:
+		return value.Float64()
+	case string:
+		return strconv.ParseFloat(value, 64)
+	default:
+		return 0, ErrOptions
+	}
+}
+
+func effectGain(parameters map[string]any) (string, error) {
+	value := parameters["gain"]
+	if value == nil {
+		value = parameters["value"]
+	}
+	if value == nil {
+		return "", nil
+	}
+	if text, ok := value.(string); ok && strings.HasSuffix(text, "dB") {
+		decibels, err := strconv.ParseFloat(strings.TrimSuffix(text, "dB"), 64)
+		if err != nil || math.IsInf(decibels, 0) || !within(math.Pow(10, decibels/20), 0, 16) {
+			return "", ErrOptions
+		}
+		return numeric(decibels) + "dB", nil
+	}
+	gain, err := effectNumber(value)
+	if err != nil || !within(gain, 0, 16) {
+		return "", ErrOptions
+	}
+	return numeric(gain), nil
 }
 
 func effects(channel Channel) ([]string, error) {
@@ -244,11 +268,13 @@ func effects(channel Channel) ([]string, error) {
 	for _, effect := range channel.Effects {
 		switch effect.Kind {
 		case "gain":
-			value, err := effectParam(effect.Params, []string{"gain", "value"}, 1, 0, 16)
+			value, err := effectGain(effect.Params)
 			if err != nil {
 				return nil, err
 			}
-			post = append(post, "volume="+numeric(value))
+			if value != "" {
+				post = append(post, "volume="+value)
+			}
 		case "lowpass", "highpass":
 			value, err := effectParam(effect.Params, []string{"frequency", "f"}, 1000, 1, 96000)
 			if err != nil {

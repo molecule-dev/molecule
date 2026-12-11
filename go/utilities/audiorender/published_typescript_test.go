@@ -37,6 +37,10 @@ func TestAudioFFmpegMixMatchesPublishedWorker(t *testing.T) {
 			}},
 			{ID: "go-muted", Muted: true, Clips: []Clip{{AudioURL: source, Duration: .2}}},
 		}},
+		{Duration: .3, Channels: []Channel{{
+			ID: "go-decibels", Clips: []Clip{{AudioURL: source, Duration: .12, StartTime: .04}},
+			Effects: []Effect{{Kind: "gain"}, {Kind: "gain", Params: map[string]any{"value": "-6dB"}}},
+		}}},
 	}
 	payload, err := json.Marshal(sessions)
 	if err != nil {
@@ -62,7 +66,7 @@ for (const [index,session] of sessions.entries()) {
 	if report, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("published audio worker did not finish: %v\n%s", err, report)
 	}
-	for index, name := range []string{"silence", "overlapping-clips"} {
+	for index, name := range []string{"silence", "overlapping-clips", "decibel-gain"} {
 		t.Run(name, func(t *testing.T) {
 			native, err := renderer.Render(ctx, sessions[index], Options{Format: WAV, SampleRate: 8000, Channels: 2})
 			if err != nil {
