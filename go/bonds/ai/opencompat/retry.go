@@ -128,7 +128,7 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 	request func() (status int, headers http.Header, discard func(), err error),
 ) error {
 	policy := p.cfg.Retry
-	vendorBackoff := vendorChatConventions(p.cfg.Name) && p.cfg.Name != "moonshot"
+	vendorBackoff := vendorChatConventions(p.cfg.Name)
 	backoff, creditBackoff := policy.BaseDelay, policy.BaseDelay
 	attempt, creditAttempt := 1, 1
 	for {
@@ -157,8 +157,8 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 				delay = min(time.Duration(min(seconds, 60))*time.Second, policy.MaxDelay)
 				event.RetryAfterSeconds = new(float64(seconds))
 			}
-		} else if p.cfg.Name == "minimax" {
-			// MiniMax's published client uses exponential backoff when the header is an HTTP date.
+		} else if p.cfg.Name == "minimax" || p.cfg.Name == "moonshot" {
+			// The published clients apply exponential backoff for HTTP-date headers.
 			if seconds, err := strconv.ParseUint(strings.TrimSpace(retryHeader), 10, 64); err == nil {
 				limit = time.Minute
 				delay = time.Duration(min(seconds, 60)) * time.Second
@@ -172,9 +172,6 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 				limit = time.Minute
 				delay = min(*retryAfter, limit)
 			}
-		}
-		if policy.UntilAborted && delay > policy.MaxDelay {
-			delay = policy.MaxDelay
 		}
 		hasBudget := creditWait || policy.UntilAborted || !errors.Is(err, ErrQuotaExhausted) && event.Attempt <= policy.MaxRetries
 		event.WillRetry = hasBudget && delay <= limit && ctx.Err() == nil

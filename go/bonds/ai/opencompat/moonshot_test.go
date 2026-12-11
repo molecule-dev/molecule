@@ -2,10 +2,13 @@ package opencompat_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -100,3 +103,116 @@ func TestMoonshotQuotaAndCallerCancellation(t *testing.T) {
 		})
 	}
 }
+
+func TestMoonshotRetryAfterHeader(t *testing.T) {
+	fixtures := []struct {
+		name         string
+		header       string
+		delay        int64
+		value        *float64
+		untilAborted bool
+	}{
+		{name: "date_uses_backoff", header: time.Now().Add(10 * time.Minute).UTC().Format(http.TimeFormat), delay: 1000},
+		{name: "zero_seconds_uses_jitter", header: "0", value: new(float64)},
+		{name: "large_delay_is_bounded", header: "120", delay: 60_000, value: new(120.0)},
+		{name: "large_delay_with_until_aborted", header: "120", delay: 60_000, value: new(120.0), untilAborted: true},
+	}
+	for _, fixture := range fixtures {
+		t.Run(fixture.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Retry-After", fixture.header)
+				w.WriteHeader(http.StatusTooManyRequests)
+				_, _ = io.WriteString(w, `{"error":{"type":"rate_limit_error"}}`)
+			}))
+			defer server.Close()
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var reported []ai.RateLimitEvent
+			config, err := opencompat.Configuration("moonshot")
+			if err != nil {
+				t.Fatal("could not initialize the Moonshot profile")
+			}
+			config.Endpoint, config.APIKey = server.URL, "go-moonshot-fixture"
+			config.Retry.UntilAborted = fixture.untilAborted
+			config.OnRateLimit = func(event ai.RateLimitEvent) {
+				reported = append(reported, event)
+				cancel()
+			}
+			provider, err := opencompat.New(config)
+			if err != nil {
+				t.Fatal("could not initialize the Moonshot retry fixture")
+			}
+			request := ai.Chat{NonStreaming: true, Messages: []ai.Message{{Role: ai.User, Text: new("go-retry-fixture")}}}
+			if err := provider.Chat(ctx, request, func(ai.Event) error { return nil }); !errors.Is(err, context.Canceled) || len(reported) != 1 {
+				t.Fatal("Moonshot did not report a single rate limit before cancellation")
+			}
+			event := reported[0]
+			if !event.WillRetry || event.RetryInMS < fixture.delay || event.RetryInMS >= fixture.delay+500 {
+				t.Fatalf("Moonshot backoff was %dms after status %d", event.RetryInMS, event.Status)
+			}
+			if fixture.value == nil && event.RetryAfterSeconds != nil || fixture.value != nil &&
+				(event.RetryAfterSeconds == nil || *event.RetryAfterSeconds != *fixture.value) {
+				t.Fatal("Moonshot did not report the expected retry header metadata")
+			}
+		})
+	}
+	t.Run("published_provider", func(t *testing.T) {
+		reference := os.Getenv("MOLECULE_TEST_MOONSHOT_NODE_DIR")
+		if reference == "" {
+			t.Skip("requires the pinned Moonshot provider")
+		}
+		var arguments []string
+		for _, fixture := range fixtures {
+			policy := "bounded"
+			if fixture.untilAborted {
+				policy = "until-aborted"
+			}
+			arguments = append(arguments, fixture.header, policy)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		command := exec.CommandContext(ctx, "node", append([]string{"--input-type=module", "--eval", publishedMoonshotBackoff, "--"}, arguments...)...)
+		command.Dir = reference
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		output, err := command.Output()
+		var events []ai.RateLimitEvent
+		if err != nil || json.Unmarshal(output, &events) != nil || len(events) != len(fixtures) {
+			t.Fatal("the published Moonshot retry fixture did not complete")
+		}
+		for index, fixture := range fixtures {
+			event := events[index]
+			if !event.WillRetry || event.RetryInMS != fixture.delay ||
+				fixture.value == nil && event.RetryAfterSeconds != nil || fixture.value != nil &&
+				(event.RetryAfterSeconds == nil || *event.RetryAfterSeconds != *fixture.value) {
+				t.Fatalf("the published Moonshot retry behavior diverged for %s", fixture.name)
+			}
+		}
+	})
+}
+
+const publishedMoonshotBackoff = `
+import {createProvider} from '@molecule/api-ai-moonshot';
+Math.random = () => 0;
+const events = [];
+const args = process.argv.slice(1);
+for (let i = 0; i < args.length; i += 2) {
+  const [value, policy] = args.slice(i, i+2);
+  const controller = new AbortController();
+  globalThis.fetch = async () => new Response('{"error":{"type":"rate_limit_error"}}', {
+    status:429,headers:{'content-type':'application/json','retry-after':value},
+  });
+  const provider = createProvider({apiKey:'go-moonshot-fixture', rateLimitRetries:policy === 'until-aborted' ? policy : 3, onRateLimit(event) {
+    events.push(event);
+    controller.abort();
+  }});
+  try {
+    for await (const _ of provider.chat({stream:false, signal:controller.signal,
+      messages:[{role:'user',content:'go-retry-fixture'}]})) {}
+  } catch (error) {
+    if (error !== controller.signal.reason) throw error;
+  }
+}
+process.stdout.write(JSON.stringify(events));
+`
