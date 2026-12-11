@@ -570,7 +570,8 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
             } else if let PgTypeKind::Array(element) = kind
                 && matches!(element.kind(), PgTypeKind::Enum(_))
             {
-                Cell::Text(format_text_array(row.try_get_unchecked(index)?))
+                let oid = element.oid().ok_or_else(|| invalid_display_value(index))?.0;
+                parse_opaque_array(raw, index, oid, parse_text_value)?
             } else {
                 match column.type_info().name() {
                     "BOOL" => Cell::Boolean(row.try_get(index)?),
@@ -580,6 +581,9 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "FLOAT4" => Cell::Float(f64::from(row.try_get::<f32, _>(index)?)),
                     "FLOAT8" => Cell::Float(row.try_get(index)?),
                     "BYTEA" => Cell::Bytes(row.try_get(index)?),
+                    "BIT" | "VARBIT" => Cell::Text(parse_bit_value(raw, index)?),
+                    "BIT[]" => parse_opaque_array(raw, index, 1560, decode_bit_value)?,
+                    "VARBIT[]" => parse_opaque_array(raw, index, 1562, decode_bit_value)?,
                     "UUID" => Cell::Text(row.try_get::<Uuid, _>(index)?.to_string()),
                     "INET" => Cell::Text(parse_network(raw, index, false)?),
                     "CIDR" => Cell::Text(parse_network(raw, index, true)?),
@@ -625,7 +629,8 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "TEXT[]" | "VARCHAR[]" | "CHAR[]" => {
                         parse_array::<String>(row, index, Value::String)?
                     }
-                    "NAME[]" => Cell::Text(format_text_array(row.try_get(index)?)),
+                    "NAME[]" => parse_opaque_array(raw, index, 19, parse_text_value)?,
+                    "BYTEA[]" => parse_array::<Vec<u8>>(row, index, |bytes| buffer_value(&bytes))?,
                     "UUID[]" => {
                         parse_array::<Uuid>(row, index, |item| Value::String(item.to_string()))?
                     }
@@ -857,37 +862,72 @@ fn invalid_clock(index: usize) -> sqlx::Error {
     }
 }
 
-// The published pg driver returns text for NAME[] and custom enum arrays.
-fn format_text_array(names: Vec<Option<String>>) -> String {
-    let mut text = String::from("{");
-    for (index, name) in names.into_iter().enumerate() {
-        if index != 0 {
-            text.push(',');
-        }
-        let Some(name) = name else {
-            text.push_str("NULL");
-            continue;
-        };
-        if name.is_empty()
-            || name.eq_ignore_ascii_case("NULL")
-            || name.contains([
-                ',', '{', '}', '"', '\\', ' ', '\t', '\n', '\x0b', '\x0c', '\r',
-            ])
-        {
-            text.push('"');
-            for character in name.chars() {
-                if matches!(character, '\\' | '"') {
-                    text.push('\\');
-                }
-                text.push(character);
-            }
-            text.push('"');
-        } else {
-            text.push_str(&name);
-        }
+// The published driver exposes unsupported array element types as PostgreSQL text.
+fn parse_opaque_array(
+    raw: PgValueRef<'_>,
+    index: usize,
+    element_oid: u32,
+    element: impl Fn(&[u8]) -> Option<String>,
+) -> Result<Cell, sqlx::Error> {
+    if matches!(raw.format(), PgValueFormat::Text) {
+        return raw
+            .as_str()
+            .map(|value| Cell::Text(value.to_owned()))
+            .map_err(|_| invalid_display_value(index));
     }
-    text.push('}');
-    text
+    raw.as_bytes()
+        .ok()
+        .and_then(|bytes| {
+            binary_array::decode(bytes, element_oid, |part| element(part).map(Value::String))
+        })
+        .and_then(|array| array.to_postgres_text())
+        .map(Cell::Text)
+        .ok_or_else(|| invalid_display_value(index))
+}
+
+fn parse_text_value(bytes: &[u8]) -> Option<String> {
+    std::str::from_utf8(bytes).ok().map(str::to_owned)
+}
+
+fn parse_bit_value(raw: PgValueRef<'_>, index: usize) -> Result<String, sqlx::Error> {
+    if matches!(raw.format(), PgValueFormat::Text) {
+        return raw
+            .as_str()
+            .map(str::to_owned)
+            .map_err(|_| invalid_display_value(index));
+    }
+    raw.as_bytes()
+        .ok()
+        .and_then(decode_bit_value)
+        .ok_or_else(|| invalid_display_value(index))
+}
+
+fn decode_bit_value(bytes: &[u8]) -> Option<String> {
+    let (length, octets) = bytes.split_first_chunk::<4>()?;
+    let length = usize::try_from(i32::from_be_bytes(*length)).ok()?;
+    if length.div_ceil(8) != octets.len() {
+        return None;
+    }
+    let mut bits = String::with_capacity(length);
+    for index in 0..length {
+        bits.push(if octets[index / 8] & (0x80 >> (index % 8)) == 0 {
+            '0'
+        } else {
+            '1'
+        });
+    }
+    Some(bits)
+}
+
+fn buffer_value(bytes: &[u8]) -> Value {
+    serde_json::json!({"type": "Buffer", "data": bytes})
+}
+
+fn invalid_display_value(index: usize) -> sqlx::Error {
+    sqlx::Error::ColumnDecode {
+        index: index.to_string(),
+        source: "invalid PostgreSQL display value".into(),
+    }
 }
 
 fn parse_array<T>(
@@ -901,7 +941,7 @@ where
     let raw = row.try_get_raw(index)?;
     if let PgTypeKind::Array(element_type) = row.columns()[index].type_info().kind()
         && matches!(raw.format(), PgValueFormat::Binary)
-        && let Some(oid) = element_type.oid().and_then(|oid| i32::try_from(oid.0).ok())
+        && let Some(oid) = element_type.oid().map(|oid| oid.0)
         && let Some(decode) = array_element_decoder(oid)
     {
         // The SQLx Vec decoder accepts a single dimension. PostgreSQL arrays can
@@ -928,13 +968,14 @@ where
 
 type ArrayElementDecoder = fn(&[u8]) -> Option<Value>;
 
-fn array_element_decoder(oid: i32) -> Option<ArrayElementDecoder> {
+fn array_element_decoder(oid: u32) -> Option<ArrayElementDecoder> {
     Some(match oid {
         16 => |bytes| match bytes {
             [0] => Some(Value::Bool(false)),
             [1] => Some(Value::Bool(true)),
             _ => None,
         },
+        17 => |bytes| Some(buffer_value(bytes)),
         20 => |bytes| {
             Some(Value::String(
                 i64::from_be_bytes(bytes.try_into().ok()?).to_string(),

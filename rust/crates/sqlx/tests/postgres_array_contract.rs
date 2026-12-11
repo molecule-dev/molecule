@@ -82,6 +82,17 @@ const NESTED_DECIMAL_ARRAYS: &str = r#"
            ARRAY[['0.000000000000013'::numeric, NULL], ['12345678901.23456'::numeric, '1e-500'::numeric]] AS scaled_values
 "#;
 
+const BYTE_AND_BIT_VALUES: &str = r#"
+    SELECT ARRAY[[decode('00ff', 'hex'), NULL], [decode('', 'hex'), decode('deadbeef', 'hex')]] AS nested_bytes,
+           B'101001011'::bit(9) AS fixed_bits,
+           B'1010111'::varbit AS variable_bits,
+           B''::varbit AS empty_bits,
+           NULL::varbit AS missing_bits,
+           ARRAY[B'0010', NULL, B'1111']::bit(4)[] AS bit_values,
+           '[0:1][3:4]={{1,""},{NULL,001}}'::varbit[] AS bounded_bits,
+           ARRAY[['rust,name',NULL], ['NULL','']]::name[][] AS names
+"#;
+
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL and the published database driver"]
 async fn postgres_nested_value_arrays_match_the_published_driver() {
@@ -169,6 +180,38 @@ async fn postgres_nested_decimal_arrays_use_published_number_semantics() {
 
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL and the published database driver"]
+async fn postgres_byte_and_bit_values_match_published_buffers_and_text() {
+    let url = test_url();
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let plain = database.query(BYTE_AND_BIT_VALUES, &[]).await;
+    let bound = database
+        .query(
+            &format!("{BYTE_AND_BIT_VALUES} WHERE $1::text = 'rust-bit-array'"),
+            &[Parameter::Text("rust-bit-array")],
+        )
+        .await;
+    let expected = decode_reference(
+        published_result(url, BYTE_AND_BIT_VALUES.to_owned())
+            .await
+            .unwrap(),
+    );
+    database.close().await;
+    assert_eq!(wire_report(plain.unwrap()), expected);
+    assert_eq!(wire_report(bound.unwrap()), expected);
+    let row = &expected["rows"][0];
+    assert_eq!(
+        row["nested_bytes"][0][0],
+        json!({"type": "Buffer", "data": [0, 255]})
+    );
+    assert_eq!(row["fixed_bits"], "101001011");
+    assert_eq!(row["bounded_bits"], r#"[0:1][3:4]={{1,""},{NULL,001}}"#);
+    assert_eq!(row["names"], r#"{{"rust,name",NULL},{"NULL",""}}"#);
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published database driver"]
 async fn postgres_network_types_match_published_text_and_binary_queries() {
     let url = test_url();
     let db = Postgres::open(&url, FailureReporter::default())
@@ -241,7 +284,8 @@ async fn postgres_enums_match_published_labels_nulls_and_field_metadata() {
                NULL::"{type_name}" AS missing,
                ARRAY['rust-prêt,verified', NULL, 'NULL', 'rust"quoted']::"{type_name}"[] AS statuses,
                ARRAY[]::"{type_name}"[] AS empty_statuses,
-               NULL::"{type_name}"[] AS missing_statuses
+               NULL::"{type_name}"[] AS missing_statuses,
+               '[2:3][0:1]={{{{"rust-prêt,verified",NULL}},{{"NULL","rust\"quoted"}}}}'::"{type_name}"[] AS nested_statuses
     "#
     );
     let native = db.query(&query, &[]).await;
@@ -267,6 +311,10 @@ async fn postgres_enums_match_published_labels_nulls_and_field_metadata() {
     );
     assert_eq!(native["rows"][0]["empty_statuses"], "{}");
     assert_eq!(native["rows"][0]["missing_statuses"], Value::Null);
+    assert_eq!(
+        native["rows"][0]["nested_statuses"],
+        r#"[2:3][0:1]={{"rust-prêt,verified",NULL},{"NULL","rust\"quoted"}}"#
+    );
     assert_eq!(
         native["fields"][0]["dataTypeID"],
         native["fields"][1]["dataTypeID"]

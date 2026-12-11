@@ -1,7 +1,5 @@
 //! Decode the network-value array shapes exposed by the published driver.
 
-use std::fmt::Write as _;
-
 use molecule_api::database::Cell;
 use serde_json::Value;
 use sqlx::postgres::{PgValueFormat, PgValueRef};
@@ -20,7 +18,7 @@ pub(super) enum Kind {
 }
 
 impl Kind {
-    fn oid(self) -> i32 {
+    fn oid(self) -> u32 {
         match self {
             Self::Inet => 869,
             Self::Cidr => 650,
@@ -100,38 +98,5 @@ fn read_binary_array(input: &[u8], kind: Kind) -> Option<Cell> {
     if !matches!(kind, Kind::Mac8) {
         return Some(Cell::Json(array.elements));
     }
-    let mut text = String::new();
-    if array
-        .dimensions
-        .iter()
-        .any(|dimension| dimension.lower_bound != 1)
-    {
-        for dimension in array.dimensions {
-            let start = dimension.lower_bound;
-            let end = i64::from(start) + i64::try_from(dimension.length).ok()? - 1;
-            write!(text, "[{start}:{end}]").ok()?;
-        }
-        text.push('=');
-    }
-    write_text_array(&array.elements, &mut text)?;
-    Some(Cell::Text(text))
-}
-
-fn write_text_array(value: &Value, output: &mut String) -> Option<()> {
-    match value {
-        Value::Array(elements) => {
-            output.push('{');
-            for (index, element) in elements.iter().enumerate() {
-                if index != 0 {
-                    output.push(',');
-                }
-                write_text_array(element, output)?;
-            }
-            output.push('}');
-        }
-        Value::String(element) => output.push_str(element),
-        Value::Null => output.push_str("NULL"),
-        _ => return None,
-    }
-    Some(())
+    array.to_postgres_text().map(Cell::Text)
 }
