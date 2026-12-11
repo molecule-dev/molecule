@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "242648728efe9583b502362c393b2ffd5611832e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T09:26:49Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/audiorender/published_typescript_test.go",
+      "case": "TestAudioFFmpegMixMatchesPublishedWorker/decibel-gain",
+      "status": "passed"
+    }
+  ]
+}
