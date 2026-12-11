@@ -25440,6 +25440,30 @@
           "path": "go/app/direct_messages_realtime_test.go",
           "case": "TestDirectMessagesRealtimeDelivery/postgresql",
           "receipt": "go/evidence/local-live-direct-message-room-policy-6e17ca668d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/direct_messages_test.go",
+          "case": "TestSQLiteDirectMessagesHTTP",
+          "receipt": "go/evidence/local-live-direct-message-pages-cfa452eaf4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/direct_messages_test.go",
+          "case": "TestPostgreSQLDirectMessagesHTTP",
+          "receipt": "go/evidence/local-live-direct-message-pages-cfa452eaf4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/direct_messages_typescript_test.go",
+          "case": "TestPublishedDirectMessagesSharePostgreSQL/Go",
+          "receipt": "go/evidence/local-live-direct-message-pages-cfa452eaf4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/direct_messages_typescript_test.go",
+          "case": "TestPublishedDirectMessagesSharePostgreSQL/Published",
+          "receipt": "go/evidence/local-live-direct-message-pages-cfa452eaf4.json"
         }
       ],
       "implementation": [
