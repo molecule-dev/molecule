@@ -245,6 +245,22 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(invalid["errors"][0]["field"], "key");
+    assert_eq!(
+        request(
+            &app,
+            "POST",
+            "/flags",
+            token,
+            json!({"key":name,"name":format!("{display_name}💚")}),
+        )
+        .await,
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error":"Validation failed","errors":[{
+                "field":"name","code":"too_big","message":"Too big: expected string to have <=255 characters"
+            }]})
+        )
+    );
     let (status, created) = request(&app, "POST", "/flags", token, flag.clone()).await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(created["name"], display_name);
