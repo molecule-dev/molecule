@@ -79,6 +79,8 @@ pub struct ModerationResult {
 pub struct ModerationError {
     pub kind: HttpError,
     pub error_key: Option<String>,
+    /// Provider-supplied retry delay, rounded up to whole seconds.
+    pub retry_after_seconds: Option<u64>,
 }
 
 impl From<HttpError> for ModerationError {
@@ -86,6 +88,7 @@ impl From<HttpError> for ModerationError {
         Self {
             kind,
             error_key: None,
+            retry_after_seconds: None,
         }
     }
 }

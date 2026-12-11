@@ -1,4 +1,6 @@
+use std::process::Command;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{OriginalUri, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -9,7 +11,11 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
 use molecule_api::moderation::{Classifier, ModerationProviders, Options};
-use molecule_api_moderation::{Molecule, MoleculeConfig, OpenAi, OpenAiConfig};
+use molecule_api::secrets::Definitions;
+use molecule_api_moderation::{
+    DEFAULT_SERVICES_URL, MOLECULE_MAX_IMAGE_BYTES, MOLECULE_MAX_TEXT_CHARS, Molecule,
+    MoleculeConfig, OpenAi, OpenAiConfig,
+};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -41,12 +47,21 @@ async fn hosted(
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Response {
-    let reply = if body["content"] == "rust-over-budget" {
-        (StatusCode::PAYMENT_REQUIRED,Json(json!({"errorKey":"broker.error.budgetExceeded","error":"rust-synthetic-project-token"}))).into_response()
-    } else if body["content"] == "rust-gateway-error" {
-        (StatusCode::BAD_GATEWAY, "<invalid gateway response>").into_response()
-    } else {
-        Json(json!({"flagged":false,"categories":[{"category":"violence","flagged":false,"score":0.1}]})).into_response()
+    let reply = match body["content"].as_str() {
+        Some("rust-over-budget") => (StatusCode::PAYMENT_REQUIRED,Json(json!({"errorKey":"broker.error.budgetExceeded","error":"rust-synthetic-project-token"}))).into_response(),
+        Some("rust-gateway-error") => (StatusCode::BAD_GATEWAY, "<invalid gateway response>").into_response(),
+        Some("rust-invalid-result") => Json(json!({"flagged":false,"categories":"rust-private"})).into_response(),
+        Some("rust-invalid-object") => Json(json!([])).into_response(),
+        Some("rust-invalid-json") => (StatusCode::OK, "rust-private").into_response(),
+        Some("rust-delayed-retry") => (StatusCode::TOO_MANY_REQUESTS, [(header::RETRY_AFTER, "2.1")], Json(json!({"errorKey":null,"code":"broker.error.rateLimited"}))).into_response(),
+        Some("rust-unknown-key") => (StatusCode::SERVICE_UNAVAILABLE, [(header::RETRY_AFTER, "rust-private")], Json(json!({"errorKey":"broker.error.rustPrivate","code":"broker.error.disabled"}))).into_response(),
+        Some("rust-redirect") => (StatusCode::TEMPORARY_REDIRECT, [(header::LOCATION, "/api/v1/services/moderation/check-image")]).into_response(),
+        Some("rust-slow") => {
+            observed.send((uri.path().to_owned(), headers, body)).unwrap();
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            return Json(json!({"flagged":false,"categories":[]})).into_response();
+        }
+        _ => Json(json!({"flagged":false,"categories":[{"category":"violence","flagged":false,"score":0.1}]})).into_response(),
     };
     observed
         .send((uri.path().to_owned(), headers, body))
@@ -230,6 +245,174 @@ async fn hosted_classifier_preserves_wire_options_size_limits_and_service_error_
         Some("hostedServices.error.tokenInvalid")
     );
     assert!(requests.try_recv().is_err());
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule moderation provider"]
+async fn hosted_classifier_matches_published_wire_failures_and_setup() {
+    let (url, mut requests, server) = fixture().await;
+    let config = || MoleculeConfig {
+        services_url: format!("{url}/api/v1/services///"),
+        ..MoleculeConfig::default()
+    };
+    let endpoint = config().services_url;
+    let module = std::env::var_os("MOLECULE_TEST_MOLECULE_MODERATION_JS_MODULE").unwrap();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/molecule-reference.mjs"
+            ))
+            .arg(module)
+            .arg(endpoint)
+            .env_remove("MOLECULE_API_KEY")
+            .env_remove("MOLECULE_SERVICES_URL")
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let definitions = Definitions::default();
+    Molecule::register_secrets(&definitions);
+    let key = definitions.get("MOLECULE_API_KEY").unwrap();
+    assert_eq!(
+        reference["setup"],
+        json!({
+            "name": "molecule", "base": DEFAULT_SERVICES_URL,
+            "limits": {"maxTextChars": MOLECULE_MAX_TEXT_CHARS, "maxImageBytes": MOLECULE_MAX_IMAGE_BYTES},
+            "secret": {"key": key.key, "required": key.required, "description": key.description,
+                       "helpUrl": key.help_url, "example": key.example}
+        })
+    );
+    for entry in reference["endpoints"].as_array().unwrap() {
+        let endpoint = entry[0].as_str().unwrap();
+        assert_eq!(
+            Molecule::new(
+                Some("rust-project-fixture"),
+                MoleculeConfig {
+                    services_url: endpoint.to_owned(),
+                    ..MoleculeConfig::default()
+                }
+            )
+            .is_ok(),
+            entry[1].as_bool().unwrap(),
+            "{endpoint}"
+        );
+    }
+
+    let provider = Molecule::new(Some("rust-project-fixture"), config()).unwrap();
+    assert_eq!(provider.name(), "molecule");
+    let selected = Options {
+        categories: vec!["violence".to_owned()],
+        threshold: Some(0.0),
+        context: Some("rust-context-is-not-forwarded".to_owned()),
+    };
+    let results = [
+        provider.check("rust-benign-text", &selected).await.unwrap(),
+        provider
+            .check_image(b"rust-image-fixture", None, &Options::default())
+            .await
+            .unwrap(),
+        provider
+            .check_image(b"rust-image-fixture", Some("image/png"), &selected)
+            .await
+            .unwrap(),
+    ];
+    assert_eq!(json!(results), reference["results"]);
+
+    let unconfigured = Molecule::new(Some(""), config()).unwrap();
+    let no_key = unconfigured
+        .check("rust-no-key", &Options::default())
+        .await
+        .unwrap_err();
+    let too_large = provider
+        .check_image(
+            &vec![0; MOLECULE_MAX_IMAGE_BYTES + 1],
+            None,
+            &Options::default(),
+        )
+        .await
+        .unwrap_err();
+    let short_timeout = Molecule::new(
+        Some("rust-project-fixture"),
+        MoleculeConfig {
+            timeout: Duration::from_millis(150),
+            ..config()
+        },
+    )
+    .unwrap();
+    let mut failures = vec![no_key, too_large];
+    for query in [
+        "rust-over-budget",
+        "rust-gateway-error",
+        "rust-invalid-result",
+        "rust-invalid-object",
+        "rust-invalid-json",
+        "rust-delayed-retry",
+        "rust-unknown-key",
+        "rust-redirect",
+    ] {
+        failures.push(
+            provider
+                .check(query, &Options::default())
+                .await
+                .unwrap_err(),
+        );
+    }
+    failures.push(
+        short_timeout
+            .check("rust-slow", &Options::default())
+            .await
+            .unwrap_err(),
+    );
+    let normalized: Vec<_> = failures
+        .into_iter()
+        .map(|failure| {
+            let HttpError::Rejected(status) = failure.kind else {
+                panic!("expected a service refusal")
+            };
+            assert!(!format!("{failure:?}").contains("rust-private"));
+            json!([status, failure.error_key, failure.retry_after_seconds])
+        })
+        .collect();
+    assert_eq!(json!(normalized), reference["failures"]);
+    for invalid in [f64::NAN, -0.1, 1.1] {
+        assert_eq!(
+            provider
+                .check(
+                    "rust-invalid-threshold",
+                    &Options {
+                        threshold: Some(invalid),
+                        ..Options::default()
+                    }
+                )
+                .await
+                .unwrap_err()
+                .kind,
+            HttpError::InvalidRequest
+        );
+    }
+    let mut wire = Vec::new();
+    while let Ok((path, headers, mut body)) = requests.try_recv() {
+        if let Some(threshold) = body["threshold"].as_f64() {
+            body["threshold"] = json!(threshold);
+        }
+        wire.push(json!([
+            path,
+            headers[header::AUTHORIZATION].to_str().unwrap(),
+            body
+        ]));
+    }
+    assert_eq!(wire.len(), 24);
+    assert_eq!(wire[..12], wire[12..]);
     server.abort();
 }
 

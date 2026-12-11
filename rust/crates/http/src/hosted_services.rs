@@ -180,7 +180,8 @@ struct Refusal {
     code: Value,
 }
 
-fn retry_after_hint(value: Option<&HeaderValue>) -> Option<u64> {
+/// Read a bounded retry delay from standard HTTP dates or delta seconds.
+pub fn retry_after_hint(value: Option<&HeaderValue>) -> Option<u64> {
     let value = value?.to_str().ok()?.trim();
     if let Ok(seconds) = value.parse::<f64>() {
         return (0.0..u64::MAX as f64)

@@ -1307,14 +1307,16 @@ jobs:
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_bounded_vendor_errors_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_gateway_controls_and_task_prefixes_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract molecule_hosted_embedding_contract_matches_the_published_provider -- --exact --ignored
-      - name: Compare hosted web search with the published provider
+      - name: Compare hosted web search and moderation with the published providers
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-web-search-molecule@1.1.3
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-web-search-molecule@1.1.3 @molecule/api-content-moderation-molecule@1.1.4
           export MOLECULE_TEST_MOLECULE_WEB_SEARCH_JS_MODULE="$fixture/node_modules/@molecule/api-web-search-molecule/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_MODERATION_JS_MODULE="$fixture/node_modules/@molecule/api-content-moderation-molecule/dist/index.js"
           cargo +stable test -p molecule-api-web-search --locked --test web_search_contract hosted_search_matches_the_published_wire_and_setup_contract -- --exact --ignored
+          cargo +stable test -p molecule-api-moderation --locked --test classifier_contract hosted_classifier_matches_published_wire_failures_and_setup -- --exact --ignored
       - name: Compare Polygon equity prices with the published provider
         working-directory: rust
         run: |

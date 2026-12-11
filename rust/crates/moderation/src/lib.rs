@@ -6,7 +6,10 @@ mod openai;
 use molecule_api::http::HttpError;
 use molecule_api::moderation::Options;
 
-pub use molecule::{Molecule, MoleculeConfig};
+pub use molecule::{
+    DEFAULT_SERVICES_URL, MOLECULE_MAX_IMAGE_BYTES, MOLECULE_MAX_TEXT_CHARS, Molecule,
+    MoleculeConfig,
+};
 pub use openai::{OpenAi, OpenAiConfig};
 
 fn choose_mime(mime: Option<&str>) -> Result<&str, HttpError> {
