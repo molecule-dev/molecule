@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9b7926fd5806a283ab2072f4edbea8d364083d48",
+  "sourceTree": "ee475e9e107aa0b21c61cc5fe1cb1e9c6bc6f747",
+  "reference": {
+    "resource": "@molecule/api-resource-feature-flag@1.1.0",
+    "database": "@molecule/api-database-postgresql@1.4.5",
+    "server": "express@5.3.0",
+    "validation": "zod@4.6.7",
+    "fixture": "rust/crates/feature-flag-resource/tests/feature-flag-reference.mjs"
+  },
+  "scope": "The pinned Express resource and native Axum were verified over all eight flag and targeting-rule routes using isolated fixtures. They agreed on authenticated ownership, hidden foreign flags, Unicode character limits, special-number pagination, persisted defaults, object and boolean JSON values, nullable updates, priority zero, and deletion. Native SQLite, Docker PostgreSQL, and strict Clippy passed.",
+  "referenceDifference": "The pinned TypeScript provider sent a targeting rule's raw string value to PostgreSQL JSONB and returned HTTP 500 with SQLSTATE 22P02. Rust bound and returned the string as JSON and returned HTTP 201. The fixtures assert both outcomes.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_flag_resource_owner_rules_and_wire_contract",
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_flag_resource_owner_rules_and_wire_contract",
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
