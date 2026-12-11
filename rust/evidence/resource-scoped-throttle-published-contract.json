@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "37e415b475f58b2d73b398db87e9e6800be47191",
+  "sourceTree": "1057df2dd815a3fe9907ad2e120bb9c783579b8d",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "mode": "contract",
+  "cases": [
+    "resource_scope_matches_the_published_actor_and_address_throttle",
+    "sqlite_share_policy_scopes_grants_links_and_effective_roles"
+  ],
+  "referencePackages": {
+    "@molecule/api-resource": "1.6.0",
+    "express": "5.3.0"
+  },
+  "scope": "Six requests through Express and Axum agreed on trusted actor and connection keys, ignoring client forwarding headers, denial status, retry headers, and application logging for an absent or failing limiter. Resource Share used the new scope without changing its existing resolution key and passed its SQLite contract.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

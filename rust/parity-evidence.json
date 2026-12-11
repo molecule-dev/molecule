@@ -12861,6 +12861,12 @@
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/resource_request_contract.rs",
         "receipt": "rust/evidence/typed-resource-request-mapping-contract.json"
+      },
+      {
+        "case": "resource_scope_matches_the_published_actor_and_address_throttle",
+        "mode": "contract",
+        "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
+        "receipt": "rust/evidence/resource-scoped-throttle-published-contract.json"
       }
     ],
     "implementation": [
@@ -14540,6 +14546,18 @@
         "mode": "local-live",
         "path": "rust/crates/resource-share/tests/share_contract.rs",
         "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+      },
+      {
+        "case": "sqlite_share_policy_scopes_grants_links_and_effective_roles",
+        "mode": "contract",
+        "path": "rust/crates/resource-share/tests/share_contract.rs",
+        "receipt": "rust/evidence/resource-scoped-throttle-published-contract.json"
+      },
+      {
+        "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+        "mode": "local-live",
+        "path": "rust/crates/resource-share/tests/share_contract.rs",
+        "receipt": "rust/evidence/resource-share-scoped-throttle-postgres-local-live.json"
       }
     ],
     "implementation": [
