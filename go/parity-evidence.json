@@ -18529,6 +18529,30 @@
         "path": "go/app/orders_test.go",
         "case": "TestPostgreSQLOrdersHTTP",
         "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/orders_test.go",
+        "case": "TestPostgreSQLOrdersHTTP",
+        "receipt": "go/evidence/local-live-order-status-92bf09d80c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/orders_typescript_test.go",
+        "case": "TestPublishedOrdersSharePostgreSQL/Go",
+        "receipt": "go/evidence/local-live-order-status-92bf09d80c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/orders_typescript_test.go",
+        "case": "TestPublishedOrdersSharePostgreSQL/Published",
+        "receipt": "go/evidence/local-live-order-status-92bf09d80c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/orders_test.go",
+        "case": "TestSQLiteOrdersHTTP",
+        "receipt": "go/evidence/local-live-order-status-92bf09d80c.json"
       }
     ]
   },
