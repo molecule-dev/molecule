@@ -921,6 +921,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceMessage] {
 		h.directMessages = message.New(transactionalStore, cfg.Database, realtimeService, clock)
+		if err = h.directMessages.ProtectRooms(realtimeService); err != nil {
+			return nil, err
+		}
 	}
 	if resources[ResourceOrder] {
 		h.orders, err = order.New(transactionalStore, orderPricing, cfg.OrderTerms, cfg.OrderMerchant, clock)

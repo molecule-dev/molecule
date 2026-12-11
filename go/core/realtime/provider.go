@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -17,12 +18,13 @@ type registration func(Provider)
 // Service resolves realtime capabilities through an application registry.
 // Handlers can be registered before the transport is available.
 type Service struct {
-	registry   *bond.Registry
-	attachMu   sync.Mutex
-	mu         sync.Mutex
-	applying   bool
-	activating Provider
-	pending    []registration
+	registry     *bond.Registry
+	attachMu     sync.Mutex
+	mu           sync.Mutex
+	applying     bool
+	activating   Provider
+	pending      []registration
+	roomPolicies []registration
 }
 
 func New(registry *bond.Registry) *Service {
@@ -41,10 +43,22 @@ func (s *Service) SetProvider(provider Provider) error {
 	s.mu.Lock()
 	s.applying = true
 	var installed []registration
-	for len(s.pending) > 0 {
+	appliedPolicies := 0
+	for len(s.pending) > 0 || appliedPolicies < len(s.roomPolicies) {
+		policies := slices.Clone(s.roomPolicies[appliedPolicies:])
+		appliedPolicies += len(policies)
 		batch := s.pending
 		s.pending = nil
 		s.mu.Unlock()
+		for _, policy := range policies {
+			if err := install(provider, policy); err != nil {
+				s.mu.Lock()
+				s.pending = append(append(installed, batch...), s.pending...)
+				s.applying = false
+				s.mu.Unlock()
+				return err
+			}
+		}
 		for i, attach := range batch {
 			if err := install(provider, attach); err != nil {
 				s.mu.Lock()
@@ -140,6 +154,31 @@ func (s *Service) OnJoinRequest(guard JoinGuard) error {
 		return ErrInvalid
 	}
 	return s.register(func(provider Provider) { provider.OnJoinRequest(guard) })
+}
+
+// OnRoomJoinRequest installs an application guard on transports that expose
+// namespace policies. Other providers operate under their own room policy.
+func (s *Service) OnRoomJoinRequest(prefix string, guard JoinGuard) error {
+	if prefix == "" || guard == nil {
+		return ErrInvalid
+	}
+	attach := func(provider Provider) {
+		if rooms, ok := provider.(RoomJoinGuardProvider); ok {
+			rooms.OnRoomJoinRequest(prefix, guard)
+		}
+	}
+	s.mu.Lock()
+	s.roomPolicies = append(s.roomPolicies, attach)
+	provider := s.activating
+	if provider == nil {
+		provider, _ = bond.GetSingleton[Provider](s.registry, Category)
+	}
+	applying := s.applying
+	s.mu.Unlock()
+	if applying || provider == nil {
+		return nil
+	}
+	return install(provider, attach)
 }
 
 func (s *Service) CreateRoom(ctx context.Context, name string, opts RoomOptions) (Room, error) {

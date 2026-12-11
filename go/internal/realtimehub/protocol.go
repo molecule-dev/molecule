@@ -65,6 +65,11 @@ func (h *Hub) ProtocolJoin(ctx context.Context, clientID, name string) error {
 		return realtime.ErrUnknownClient
 	}
 	guards, accessRevision := slices.Clone(h.guards), h.accessRev
+	for _, guard := range h.roomGuards {
+		if strings.HasPrefix(name, guard.prefix) {
+			guards = append(guards, guard.allow)
+		}
+	}
 	h.mu.Unlock()
 
 	allowed := len(guards) > 0 || h.cfg.AllowUnrestrictedJoins
@@ -82,7 +87,7 @@ func (h *Hub) ProtocolJoin(ctx context.Context, clientID, name string) error {
 		return realtime.ErrUnknownClient
 	}
 	entry := h.rooms[name]
-	if !allowed || check.Err() != nil || len(guards) != len(h.guards) || accessRevision != h.accessRev || entry != nil && !entry.protocol {
+	if !allowed || check.Err() != nil || accessRevision != h.accessRev || entry != nil && !entry.protocol {
 		return h.denyJoin(clientID, name, "not authorized")
 	}
 	if entry == nil {

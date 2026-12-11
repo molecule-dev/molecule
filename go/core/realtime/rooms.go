@@ -58,6 +58,12 @@ type JoinRequest struct {
 }
 
 type JoinGuard func(context.Context, JoinRequest) (bool, error)
+
+// RoomJoinGuardProvider protects a room namespace without changing the join
+// policy for other rooms. A matching join must pass global and namespace guards.
+type RoomJoinGuardProvider interface {
+	OnRoomJoinRequest(prefix string, guard JoinGuard)
+}
 type MessageHandler func(ctx context.Context, room, clientID, event string, payload json.RawMessage)
 type ConnectionHandler func(clientID string)
 type DisconnectionHandler func(clientID, reason string)

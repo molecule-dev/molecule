@@ -51,19 +51,7 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = transport.Close() })
-	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
-	service := message.New(store, pool, transport, nil)
-	fixture := newResourceFixture(t, Config{Database: pool, Realtime: transport, Resources: []Resource{ResourceUser, ResourceMessage},
-		RealtimeSetup: func(serviceRealtime *realtime.Service) error {
-			return serviceRealtime.OnJoinRequest(func(ctx context.Context, request realtime.JoinRequest) (bool, error) {
-				id, messageRoom := strings.CutPrefix(request.Room, "thread:")
-				if !messageRoom {
-					return false, nil
-				}
-				_, err := service.Read(ctx, request.Subject, id)
-				return err == nil, err
-			})
-		}})
+	fixture := newResourceFixture(t, Config{Database: pool, Realtime: transport, Resources: []Resource{ResourceUser, ResourceMessage}})
 	runtime = fixture.runtime
 	senderToken, sender := fixture.signup("go-sse-message-sender")
 	recipientToken, recipient := fixture.signup("go-sse-message-recipient")
@@ -79,7 +67,7 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 	server := httptest.NewServer(transport)
 	t.Cleanup(server.Close)
 	room := message.Room(thread.ID)
-	startStream := func(token string, cookie bool, expectedStatus int) *bufio.Scanner {
+	startStream := func(room, token string, cookie bool, expectedStatus int) *bufio.Scanner {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		t.Cleanup(cancel)
@@ -114,15 +102,16 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 		t.Fatalf("the event stream did not deliver %q", event)
 		return ""
 	}
-	startStream("go-invalid-token", false, http.StatusUnauthorized)
-	receiverStream := startStream(recipientToken, true, http.StatusOK)
+	startStream(room, "go-invalid-token", false, http.StatusUnauthorized)
+	nextEvent(startStream("go-unconfigured-room", recipientToken, true, http.StatusOK), realtime.DeniedEvent)
+	receiverStream := startStream(room, recipientToken, true, http.StatusOK)
 	nextEvent(receiverStream, realtime.JoinedEvent)
-	outsiderStream := startStream(outsiderToken, false, http.StatusOK)
+	outsiderStream := startStream(room, outsiderToken, false, http.StatusOK)
 	nextEvent(outsiderStream, realtime.DeniedEvent)
 	if len(transport.Presence(room)) != 1 {
 		t.Fatal("a nonparticipant subscribed to the conversation")
 	}
-	senderStream := startStream(senderToken, false, http.StatusOK)
+	senderStream := startStream(room, senderToken, false, http.StatusOK)
 	nextEvent(senderStream, realtime.JoinedEvent)
 	fixture.call(http.StatusCreated, http.MethodPost, threads+"/"+thread.ID+"/messages", senderToken, `{"body":"Go live delivery"}`)
 	var delivered message.Message
@@ -135,5 +124,5 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 		t.Fatal("the sender did not receive the participant-scoped read receipt")
 	}
 	fixture.call(http.StatusOK, http.MethodPost, "/api/users/logout", recipientToken, "")
-	startStream(recipientToken, true, http.StatusUnauthorized)
+	startStream(room, recipientToken, true, http.StatusUnauthorized)
 }

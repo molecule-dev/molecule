@@ -101,6 +101,15 @@ func (s *Service) Read(ctx context.Context, actor, id string) (Thread, error) {
 	return participantThread(ctx, s.store, actor, id)
 }
 
+// ProtectRooms authorizes realtime access using the same participant check as HTTP.
+func (s *Service) ProtectRooms(rooms *realtime.Service) error {
+	return rooms.OnRoomJoinRequest(roomPrefix, func(ctx context.Context, request realtime.JoinRequest) (bool, error) {
+		id := strings.TrimPrefix(request.Room, roomPrefix)
+		thread, err := s.Read(ctx, request.Subject, id)
+		return err == nil && Room(thread.ID) == request.Room, err
+	})
+}
+
 func (s *Service) ListThreads(ctx context.Context, actor string, limit, offset int) (ThreadPage, error) {
 	if !uuid.Valid(actor) {
 		return ThreadPage{}, ErrUnauthorized

@@ -43,6 +43,11 @@ type connection struct {
 	rooms   map[string]bool
 }
 
+type roomGuard struct {
+	prefix string
+	allow  realtime.JoinGuard
+}
+
 type Hub struct {
 	mu         sync.Mutex
 	cfg        Config
@@ -51,6 +56,7 @@ type Hub struct {
 	clients    map[string]*connection
 	rooms      map[string]*room
 	guards     []realtime.JoinGuard
+	roomGuards []roomGuard
 	messages   []realtime.MessageHandler
 	connect    []realtime.ConnectionHandler
 	disconnect []realtime.DisconnectionHandler
@@ -58,6 +64,7 @@ type Hub struct {
 
 var _ realtime.Provider = (*Hub)(nil)
 var _ realtime.SubjectPublisher = (*Hub)(nil)
+var _ realtime.RoomJoinGuardProvider = (*Hub)(nil)
 
 func New(cfg Config) (*Hub, error) {
 	if cfg.MaxClients < 0 || cfg.MaxRooms < 0 || cfg.MaxRoomsPerClient < 0 || cfg.QueueSize < 0 || cfg.QueueSize > 4096 {
@@ -166,6 +173,10 @@ func (h *Hub) revokeRoom(roomID, subject string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.accessRev++
+	h.revokeLocked(roomID, subject)
+}
+
+func (h *Hub) revokeLocked(roomID, subject string) {
 	entry := h.rooms[roomID]
 	if entry == nil {
 		return
@@ -459,6 +470,22 @@ func (h *Hub) OnJoinRequest(guard realtime.JoinGuard) {
 	defer h.mu.Unlock()
 	if guard != nil {
 		h.guards = append(h.guards, guard)
+		h.accessRev++
+	}
+}
+
+func (h *Hub) OnRoomJoinRequest(prefix string, guard realtime.JoinGuard) {
+	if prefix == "" || guard == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.roomGuards = append(h.roomGuards, roomGuard{prefix: prefix, allow: guard})
+	h.accessRev++
+	for id, entry := range h.rooms {
+		if entry.protocol && strings.HasPrefix(id, prefix) {
+			h.revokeLocked(id, "")
+		}
 	}
 }
 

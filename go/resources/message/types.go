@@ -59,4 +59,6 @@ type ReadNotice struct {
 	ReadAt   string `json:"readAt"`
 }
 
-func Room(threadID string) string { return "thread:" + threadID }
+const roomPrefix = "thread:"
+
+func Room(threadID string) string { return roomPrefix + threadID }
