@@ -4,6 +4,8 @@ use molecule_api::oauth::OAuthUserProps;
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::api_key::ApiKeys;
+
 use super::{
     AccountColumns, AccountId, AccountTimestamp, Store, User, boolean, decode_error, identifier,
     nullable,
@@ -148,6 +150,7 @@ impl Store {
         &self,
         props: &OAuthUserProps,
         device_name: &str,
+        api_keys: &ApiKeys,
     ) -> Result<OAuthLogin, DatabaseError> {
         let profile = Profile::new(props);
         let at = AccountTimestamp::now();
@@ -160,7 +163,8 @@ impl Store {
                 tx.rollback().await?;
                 return Ok(OAuthLogin::EmailCollision);
             }
-            let Some(user) = claim_existing(tx.as_mut(), self.columns, &row, &profile, &at).await?
+            let Some(user) =
+                claim_existing(tx.as_mut(), self.columns, &row, &profile, &at, api_keys).await?
             else {
                 tx.rollback().await?;
                 return Ok(OAuthLogin::EmailCollision);
@@ -266,6 +270,7 @@ async fn claim_existing(
     row: &Row,
     profile: &Profile<'_>,
     at: &AccountTimestamp,
+    api_keys: &ApiKeys,
 ) -> Result<Option<User>, DatabaseError> {
     let id = AccountId::new(identifier(row, "id")?);
     columns.lock_devices(tx, &id).await?;
@@ -284,11 +289,7 @@ async fn claim_existing(
         &[columns.id(&id)],
     )
     .await?;
-    tx.query(
-        "UPDATE api_keys SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL",
-        &[columns.id(&id), Parameter::Text(at.as_str())],
-    )
-    .await?;
+    api_keys.revoke_owner_in(tx, &id, at).await?;
     Ok(Some(User::try_from(row)?))
 }
 

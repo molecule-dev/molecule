@@ -264,6 +264,24 @@ impl ApiKeys {
         Ok(!result.rows.is_empty())
     }
 
+    pub(crate) async fn revoke_owner_in(
+        &self,
+        transaction: &mut dyn Transaction,
+        user: &AccountId,
+        at: &AccountTimestamp,
+    ) -> Result<(), DatabaseError> {
+        transaction
+            .query(
+                "UPDATE api_keys SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL",
+                &[
+                    self.columns.owner.id(user),
+                    self.columns.record.timestamp(at),
+                ],
+            )
+            .await?;
+        Ok(())
+    }
+
     /// Issue a replacement with the same scope and expiry in the revocation transaction.
     pub async fn rotate(&self, user: Uuid, key: Uuid) -> Result<Option<IssuedKey>, DatabaseError> {
         let user_id = AccountId::new(user);

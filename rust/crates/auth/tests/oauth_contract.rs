@@ -395,7 +395,7 @@ async fn check(db: Arc<dyn Database>) {
     );
     let key = db
         .query(
-            "SELECT id FROM api_keys WHERE id=$1 AND revoked_at IS NOT NULL",
+            "SELECT id FROM api_keys WHERE CAST(id AS TEXT)=$1 AND revoked_at IS NOT NULL",
             &[Parameter::Text(&api_key)],
         )
         .await

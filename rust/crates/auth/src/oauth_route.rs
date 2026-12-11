@@ -353,7 +353,11 @@ async fn finish(
     match state
         .auth
         .store
-        .oauth_login(&props, &device_name(request.device_name))
+        .oauth_login(
+            &props,
+            &device_name(request.device_name),
+            &state.auth.api_keys,
+        )
         .await
         .map_err(|_| oauth_failed())?
     {
