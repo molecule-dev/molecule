@@ -47,6 +47,8 @@ func TestEmailVendorCredentialsStayScoped(t *testing.T) {
 			if r.Header.Get("Authorization") != "Bearer "+key {
 				t.Error("SendGrid did not use its configured deployment credential")
 			}
+			_, _ = io.WriteString(w, `{"scopes":["mail.send"]}`)
+			return
 		default:
 			t.Error("the fixture received an unexpected route")
 		}
@@ -95,6 +97,23 @@ func TestEmailVendorCredentialsStayScoped(t *testing.T) {
 		if err != nil || strings.Contains(string(serialized), key) || strings.Contains(fmt.Sprintf("%v %#v", config, config), key) {
 			t.Fatal("email diagnostics exposed a configured credential")
 		}
+	}
+}
+
+func TestSendGridScopeProbeRequiresMailSend(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v3/scopes" {
+			t.Error("a read-only credential probe reached an unexpected route")
+		}
+		_, _ = io.WriteString(w, `{"scopes":["stats.read"]}`)
+	}))
+	defer server.Close()
+	p, err := sendgrid.New(sendgrid.Config{APIKey: "go-sendgrid-fixture", BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Probe(t.Context()); err == nil || !strings.Contains(err.Error(), "Mail Send permission") {
+		t.Fatal("a read-only API key passed the mail-sending credential check")
 	}
 }
 
@@ -230,8 +249,12 @@ func TestMailgunSandboxLive(t *testing.T) {
 	if err != nil {
 		t.Fatal("configured Mailgun fixture could not initialize")
 	}
+	recipient := os.Getenv("MOLECULE_TEST_MAILGUN_TO")
+	if recipient == "" {
+		recipient = "go-sandbox@example.com"
+	}
 	message := emails.Message{From: mail.Address{Address: "postmaster@" + domain},
-		To: []mail.Address{{Address: "go-sandbox@example.com"}}, Subject: "go-mailgun-sandbox-verification", Text: "go-testmode-fixture"}
+		To: []mail.Address{{Address: recipient}}, Subject: "go-mailgun-sandbox-verification", Text: "go-testmode-fixture"}
 	result, err := provider.SendMail(t.Context(), message)
 	if err != nil || len(result.Accepted) != 1 || result.MessageID == "" {
 		t.Fatalf("Mailgun test-mode validation failed: %v", err)
@@ -247,6 +270,9 @@ func TestSendGridSandboxLive(t *testing.T) {
 		t.Fatal("configured SendGrid fixture could not initialize")
 	}
 	message := exampleMessage()
+	if sender := os.Getenv("MOLECULE_TEST_SENDGRID_FROM"); sender != "" {
+		message.From.Address = sender
+	}
 	result, err := provider.SendMail(t.Context(), message)
 	if err != nil || result.Response != "200" || len(result.Accepted) != 1 || result.MessageID != "" {
 		t.Fatalf("SendGrid sandbox request was not validated: %v", err)

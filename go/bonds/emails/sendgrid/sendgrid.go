@@ -3,10 +3,12 @@ package sendgrid
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/mail"
 	"os"
+	"slices"
 	"strconv"
 	"time"
 
@@ -158,11 +160,21 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 		MessageID: response.Header.Get("X-Message-Id"), Response: strconv.Itoa(response.Status)}, nil
 }
 
-// Probe checks key scope access without sending mail.
+// Probe checks the key's Mail Send permission without sending mail.
 func (p *Provider) Probe(ctx context.Context) error {
-	_, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodGet, URL: "/v3/scopes",
+	response, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodGet, URL: "/v3/scopes",
 		Header: http.Header{"Authorization": {"Bearer " + p.apiKey}}})
-	return err
+	if err != nil {
+		return err
+	}
+	var access struct{ Scopes []string }
+	if json.Unmarshal(response.Body, &access) != nil || access.Scopes == nil {
+		return errors.New("sendgrid: invalid permission response")
+	}
+	if !slices.Contains(access.Scopes, "mail.send") {
+		return errors.New("sendgrid: the API key does not have Mail Send permission")
+	}
+	return nil
 }
 
 func asAddress(value mail.Address) address { return address{Email: value.Address, Name: value.Name} }
