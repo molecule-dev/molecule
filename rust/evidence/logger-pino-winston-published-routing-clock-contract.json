@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "2d5691a94fc0513d297b8548d30043ed935a8534",
+  "sourceTree": "a2b9c3cd000903a871429829eb53e7efe8d43b49",
+  "reference": {
+    "npm": ["@molecule/api-logger-pino@1.0.5", "@molecule/api-logger-winston@1.0.5"],
+    "fixtures": [
+      "rust/crates/logger-providers/tests/pino-stream-reference.mjs",
+      "rust/crates/logger-providers/tests/winston-reference.mjs"
+    ]
+  },
+  "cases": [
+    "pino_matches_published_file_targets_and_initialized_children",
+    "pino_matches_published_json_records_and_destination_precedence",
+    "winston_console_clock_matches_published_logger_outside_utc",
+    "winston_matches_published_stream_formats_and_level_overrides"
+  ],
+  "scope": "Published Pino worker targets and native Rust file destinations produced matching records with omitted, trace, and error thresholds across multiple targets, and with a single passthrough target. Published and native Winston matched colored console output and the local clock in Asia/Kolkata, while the stream comparison verified levels and JSON records. Strict Clippy also passed. This comparison used disposable files and synthetic messages.",
+  "tests": { "passed": 4, "failed": 0, "ignored": 0 }
+}

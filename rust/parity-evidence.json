@@ -9211,7 +9211,7 @@
         "case": "pino_matches_published_file_targets_and_initialized_children",
         "mode": "contract",
         "path": "rust/crates/logger-providers/tests/logger_contract.rs",
-        "receipt": "rust/evidence/pino-published-transport-targets-contract.json"
+        "receipt": "rust/evidence/logger-pino-winston-published-routing-clock-contract.json"
       },
       {
         "case": "pino_matches_published_json_records_and_destination_precedence",
@@ -9247,6 +9247,12 @@
   },
   "@molecule/api-logger-winston": {
     "checks": [
+      {
+        "case": "winston_console_clock_matches_published_logger_outside_utc",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+        "receipt": "rust/evidence/logger-pino-winston-published-routing-clock-contract.json"
+      },
       {
         "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
         "mode": "contract",
