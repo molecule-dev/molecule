@@ -478,6 +478,7 @@ export function PianoRoll(props: PianoRollProps): ReactElement {
    */
   function handleGridKeyDown(event: KitKeyboardEvent): void {
     if (!onNoteAdd) return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     // Only the grid surface itself drives the cell cursor — a keydown
     // bubbling from a focused note child belongs to that note.
     if (event.target !== event.currentTarget) return

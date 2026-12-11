@@ -8,12 +8,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
+  inject,
   Input,
   type OnDestroy,
   type OnInit,
   Output,
   signal,
 } from '@angular/core'
+import { DomSanitizer, type SafeHtml } from '@angular/platform-browser'
 
 import { useTranslation } from '@molecule/app-angular'
 import type { IconName } from '@molecule/app-icons'
@@ -172,21 +174,23 @@ export class MoleculeToast implements OnInit, OnDestroy {
     error: 'x-circle',
   }
 
+  private readonly sanitizer = inject(DomSanitizer)
+
   /**
    * Generates the SVG markup for the status icon.
-   * @returns The SVG string for the current status icon.
+   * @returns The sanitized SVG for the current status icon.
    */
-  get statusIconSvg(): string {
+  get statusIconSvg(): SafeHtml {
     const name = this.statusIconMap[this.iconType]
-    return name ? getIconSvg(name, this.cm.iconMd) : ''
+    return this.sanitizer.bypassSecurityTrustHtml(name ? getIconSvg(name, this.cm.iconMd) : '')
   }
 
   /**
    * Generates the SVG markup for the dismiss icon.
-   * @returns The SVG string for the dismiss button icon.
+   * @returns The sanitized SVG for the dismiss button icon.
    */
-  get dismissIconSvg(): string {
-    return getIconSvg('x-mark', this.cm.iconSm)
+  get dismissIconSvg(): SafeHtml {
+    return this.sanitizer.bypassSecurityTrustHtml(getIconSvg('x-mark', this.cm.iconSm))
   }
 
   /**

@@ -700,6 +700,7 @@ function EffectPanel(props: EffectPanelProps): JSX.Element {
                   // `cursor-pointer`, and this control is dragged rather than clicked.
                   webStyle={{ cursor: 'grab' }}
                   onKeyDown={(event) => {
+                    if (event.altKey || event.ctrlKey || event.metaKey) return
                     const step =
                       event.key === 'ArrowLeft' || event.key === 'ArrowUp'
                         ? -1

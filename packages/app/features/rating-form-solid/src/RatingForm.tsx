@@ -112,6 +112,7 @@ export const RatingForm: Component<RatingFormProps> = (props) => {
    * @param event - The key event on a star button.
    */
   const onStarKeyDown = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const current = tabStop()
     let next: number
     switch (event.key) {

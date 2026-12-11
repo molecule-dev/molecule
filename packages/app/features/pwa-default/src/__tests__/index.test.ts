@@ -256,5 +256,26 @@ describe('@molecule/app-pwa-default', () => {
       expect(styleEl!.textContent).toContain('font-family: var(--font-sans, inherit);')
       expect(styleEl!.textContent).not.toContain('system-ui')
     })
+
+    it('uses theme token fallback for update button text and replaces prior update timer', () => {
+      vi.useFakeTimers()
+      try {
+        registerPWA()
+        swCallbacks.onNeedRefresh?.()
+        const styleEl = document.getElementById('pwa-update-style')
+        expect(styleEl!.textContent).toContain(
+          'color: var(--color-foreground-inverse, var(--mol-color-text-inverse, #fff));',
+        )
+        const updateFirst = vi.fn().mockRejectedValue(new Error('offline'))
+        const updateSecond = vi.fn().mockResolvedValue(undefined)
+        swCallbacks.onRegisteredSW?.('/sw.js', { update: updateFirst })
+        swCallbacks.onRegisteredSW?.('/sw.js', { update: updateSecond })
+        vi.advanceTimersByTime(5 * 60 * 1000)
+        expect(updateFirst).not.toHaveBeenCalled()
+        expect(updateSecond).toHaveBeenCalledTimes(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

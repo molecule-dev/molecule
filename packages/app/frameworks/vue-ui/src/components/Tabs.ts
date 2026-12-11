@@ -93,6 +93,7 @@ export const Tabs = defineComponent({
     // users never have to Tab through every trigger to reach the one they
     // want. Disabled tabs are skipped; a disabled Tabs disables every tab.
     const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const enabled = props.disabled ? [] : props.items.filter((item) => !item.disabled)
       if (enabled.length === 0) return
       const activeValue = selectedValue()

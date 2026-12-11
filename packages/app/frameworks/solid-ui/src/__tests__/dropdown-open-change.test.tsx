@@ -145,4 +145,26 @@ describe('uncontrolled Dropdown onOpenChange', () => {
     expect(within(document.body).queryByRole('menu')).toBeNull()
     expect(onOpenChange.mock.calls).toEqual([[true], [false]])
   })
+
+  it('removes cloned trigger listeners on unmount', () => {
+    const onOpenChange = vi.fn()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const dispose = render(
+      () => (
+        <Dropdown
+          trigger={<button type="button">Options</button>}
+          items={ITEMS}
+          onOpenChange={onOpenChange}
+        />
+      ),
+      container,
+    )
+    const trigger = within(container).getByRole('button', { name: 'Options' })
+    dispose()
+    container.remove()
+    fireEvent.click(trigger)
+    fireEvent.keyDown(trigger, { key: 'Enter' })
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
 })

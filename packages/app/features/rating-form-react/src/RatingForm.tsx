@@ -93,6 +93,7 @@ export function RatingForm({
    * @param e - The key event on a star button.
    */
   function onStarKeyDown(e: KitKeyboardEvent): void {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
     const current = tabStop
     let next: number
     switch (e.key) {

@@ -1223,6 +1223,15 @@ describe('video', () => {
         player.destroy()
         expect(mockVideo.remove).toHaveBeenCalled()
       })
+
+      it('should detach native listeners before clearing video on destroy', () => {
+        const onPause = vi.fn()
+        player.on('pause', onPause)
+        player.destroy()
+        expect(mockVideo.removeEventListener).toHaveBeenCalledWith('play', expect.any(Function))
+        expect(mockVideo.removeEventListener).toHaveBeenCalledWith('pause', expect.any(Function))
+        expect(onPause).not.toHaveBeenCalled()
+      })
     })
   })
 })

@@ -573,4 +573,25 @@ describe('<PianoRoll>', () => {
     expect(help?.textContent).toContain('Enter')
     expect(help?.textContent).toContain('Space')
   })
+
+  it('ignores arrow, Enter and Space keys when a modifier key is held', () => {
+    const onNoteAdd = vi.fn()
+    const { container } = render(
+      <Wrap>
+        <PianoRoll notes={[]} lowestPitch={60} highestPitch={72} onNoteAdd={onNoteAdd} />
+      </Wrap>,
+    )
+    const grid = container.querySelector('[data-mol-id="piano-roll-grid"]') as HTMLElement
+    for (const init of [
+      { key: 'ArrowLeft', altKey: true },
+      { key: 'ArrowRight', metaKey: true },
+      { key: 'Enter', ctrlKey: true },
+      { key: ' ', metaKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
+      grid.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    expect(onNoteAdd).not.toHaveBeenCalled()
+  })
 })

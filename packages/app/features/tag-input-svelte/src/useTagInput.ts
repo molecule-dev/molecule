@@ -203,6 +203,7 @@ export function useTagInput(
       if (e.key === 'Enter') e.preventDefault()
       return
     }
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     const text = currentDraft.text
     const current = tags()
     if (e.key === 'Enter') {
@@ -210,7 +211,7 @@ export function useTagInput(
       // submit the enclosing form while the user is only adding a tag.
       e.preventDefault()
       if (text.trim()) commit()
-    } else if (e.key === ',' || e.key === 'Tab') {
+    } else if (e.key === ',' || (e.key === 'Tab' && !e.shiftKey)) {
       if (text.trim()) {
         e.preventDefault()
         commit()

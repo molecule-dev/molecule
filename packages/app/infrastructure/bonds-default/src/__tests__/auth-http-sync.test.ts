@@ -90,6 +90,33 @@ describe('createDefaultAuthClientWithHttpSync', () => {
     expect(httpClient.getAuthToken()).toBe('fresh-token')
   })
 
+  it('replaces prior auth listener when setupAuthDefault is called repeatedly', async () => {
+    const httpClient = createFetchClient({ baseURL: 'http://api.test' })
+    setHttpClient(httpClient)
+    const setTokenSpy = vi.spyOn(httpClient, 'setAuthToken')
+
+    const { authClient, setupAuthDefault } = createDefaultAuthClientWithHttpSync({
+      loginEndpoint: '/users/log-in',
+    })
+    setupAuthDefault()
+    setupAuthDefault()
+    setTokenSpy.mockClear()
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ accessToken: 'once-token', user: { id: 'u1', username: 'u' } }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    )
+
+    await authClient.login({ email: 'user@example.com', password: 'pw' })
+    expect(setTokenSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('authorizes the first request when the HTTP client is bonded AFTER the auth setup', async () => {
     // xr-molecule-flash-m156: the scaffold emits `setupAuthDefault()` before
     // `setupHttpDefault()` (registry order), so the auth setup read an unbonded

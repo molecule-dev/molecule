@@ -438,4 +438,33 @@ describe('@molecule/app-network-react-native', () => {
       expect(status.cellularGeneration).toBe('unknown')
     })
   })
+
+  describe('listener lifecycle and timeout cleanup', () => {
+    it('coalesces concurrent subscriptions, tears down NetInfo when idle, and clears timeout on error', async () => {
+      const unsub = vi.fn()
+      mockAddEventListener.mockClear()
+      mockAddEventListener.mockReturnValue(unsub)
+
+      const p = createReactNativeNetworkProvider({ connectivityCheckTimeout: 5000 })
+      const offA = p.onChange(vi.fn())
+      const offB = p.onOnline(vi.fn())
+      await vi.waitFor(() => {
+        expect(mockAddEventListener).toHaveBeenCalledTimes(1)
+      })
+      offA()
+      expect(unsub).not.toHaveBeenCalled()
+      offB()
+      expect(unsub).toHaveBeenCalledTimes(1)
+
+      const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'))
+      try {
+        await expect(p.checkConnectivity('https://example.test/204')).resolves.toBe(false)
+        expect(clearSpy).toHaveBeenCalled()
+      } finally {
+        fetchSpy.mockRestore()
+        clearSpy.mockRestore()
+      }
+    })
+  })
 })
