@@ -19344,6 +19344,12 @@
           "path": "go/bonds/payments/capture/published_typescript_test.go",
           "case": "TestCaptureOptionalCatalogDefaultsMatchPublishedProvider/published",
           "receipt": "go/evidence/local-live-capture-catalog-defaults-f762d9cc7f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/payments/capture/published_typescript_test.go",
+          "case": "TestCaptureRefusesNativeStoreOperations/published",
+          "receipt": "go/evidence/local-live-capture-store-refusals-533c93f0f1.json"
         }
       ],
       "implementation": [
