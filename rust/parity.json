@@ -1343,6 +1343,12 @@
           "mode": "vendor-live",
           "path": "rust/crates/embeddings/tests/embedding_contract.rs",
           "receipt": "rust/evidence/gemini-embeddings-multimodal-recheck-live.json"
+        },
+        {
+          "case": "gemini_bounded_vendor_errors_match_the_published_provider",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+          "receipt": "rust/evidence/gemini-embeddings-published-rejections-contract.json"
         }
       ],
       "implementation": [
