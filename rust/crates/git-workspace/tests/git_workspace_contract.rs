@@ -411,6 +411,103 @@ async fn workspace_restore_matches_published_branches_detached_head_and_unborn_h
 #[cfg(unix)]
 #[tokio::test]
 #[ignore = "requires the published Molecule git-workspace module"]
+async fn remote_head_checks_match_live_offsite_and_workspace_mirror_behavior() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = tempfile::tempdir().unwrap();
+    let parent = fixture.path();
+    let workspace = parent.join("rust-workspace");
+    let app = workspace.join("rust-app");
+    fs::create_dir_all(&app).unwrap();
+    git(&app, &["init", "-b", "rust-main"]);
+    fs::write(
+        app.join("rust-note.txt"),
+        b"Rust local remote verification\n",
+    )
+    .unwrap();
+    git(&app, &["add", "rust-note.txt"]);
+    git(&app, &["commit", "-m", "Rust local remote fixture"]);
+    git(
+        &workspace,
+        &["clone", "--bare", "rust-app", "rust-local.git"],
+    );
+    git(
+        parent,
+        &[
+            "clone",
+            "--bare",
+            "rust-workspace/rust-app",
+            "rust outside.git",
+        ],
+    );
+    git(parent, &["init", "--bare", "rust-stale.git"]);
+    symlink(
+        workspace.join("rust-local.git"),
+        parent.join("rust-link.git"),
+    )
+    .unwrap();
+    symlink(&workspace, parent.join("rust-root-alias")).unwrap();
+    let file_url = url::Url::from_file_path(parent.join("rust outside.git")).unwrap();
+    let sources = [
+        ("rust-outside", "../../rust outside.git", true),
+        ("rust-file", file_url.as_str(), true),
+        ("rust-inside", "../rust-local.git", false),
+        ("rust-link", "../../rust-link.git", false),
+        ("rust-stale", "../../rust-stale.git", false),
+        ("rust-missing", "../../rust-missing.git", false),
+    ];
+    for (remote, target, _) in sources {
+        git(&app, &["remote", "add", remote, target]);
+    }
+    git(
+        &app,
+        &["update-ref", "refs/remotes/rust-stale/rust-main", "HEAD"],
+    );
+    let discovery = discover(&workspace, Options::default()).await.unwrap();
+    let repo = discovery
+        .repositories
+        .iter()
+        .find(|repo| repo.path == Path::new("rust-app"))
+        .unwrap();
+    let provider = Git::new("/usr/bin/git".into(), Duration::from_secs(5)).unwrap();
+    let mut observed = serde_json::Map::new();
+    for (remote, _, expected) in sources {
+        let result = provider.head_on_remote(repo, remote, &workspace).await;
+        assert_eq!(result, expected, "{remote}");
+        observed.insert(remote.to_owned(), serde_json::Value::Bool(result));
+    }
+    assert!(
+        !provider
+            .head_on_remote(repo, "rust-inside", &parent.join("rust-root-alias"))
+            .await
+    );
+    assert!(
+        provider
+            .head_on_remote(repo, "rust-outside", &parent.join("rust-root-alias"))
+            .await
+    );
+    let module = std::env::var_os("MOLECULE_TEST_GIT_WORKSPACE_JS_MODULE").unwrap();
+    let output = tokio::process::Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/discovery-reference.mjs"
+        ))
+        .arg(module)
+        .arg(parent)
+        .arg("remote")
+        .output()
+        .await
+        .unwrap();
+    assert!(output.status.success(), "published Git remote check failed");
+    let reference: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(serde_json::Value::Object(observed), reference);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "requires the published Molecule git-workspace module"]
 async fn workspace_discovery_matches_published_partial_mirror_and_link_reporting() {
     use std::os::unix::fs::symlink;
 

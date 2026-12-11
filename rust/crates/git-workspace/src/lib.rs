@@ -1,5 +1,6 @@
 //! Discover Git repositories and archive their committed refs in verified bundles.
 
+mod remote;
 mod restore;
 
 use std::{

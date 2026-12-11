@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 tempfile = "=3.27.0"
 tokio = { workspace = true, features = ["process"] }
+url.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

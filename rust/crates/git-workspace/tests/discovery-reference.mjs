@@ -3,9 +3,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const [modulePath, root, mode] = process.argv.slice(2)
-const { discoverRepos, restoreRepo, verifyBundle, verifyBundleRestorable } = await import(
-  pathToFileURL(modulePath)
-)
+const { discoverRepos, headOnRemote, restoreRepo, verifyBundle, verifyBundleRestorable } =
+  await import(pathToFileURL(modulePath))
 const git = (args, { cwd = root } = {}) =>
   new Promise((resolve, reject) => {
     execFile(
@@ -19,7 +18,7 @@ const git = (args, { cwd = root } = {}) =>
           GIT_CONFIG_GLOBAL: '/dev/null',
           GIT_CONFIG_NOSYSTEM: '1',
           GIT_TERMINAL_PROMPT: '0',
-          GIT_ALLOW_PROTOCOL: mode === 'bundles' || mode === 'restore' ? 'file' : '',
+          GIT_ALLOW_PROTOCOL: ['bundles', 'restore', 'remote'].includes(mode) ? 'file' : '',
         },
       },
       (error, stdout, stderr) => {
@@ -51,6 +50,21 @@ if (mode === 'bundles') {
     await restoreRepo(git, join(root, bundle), join(root, name), options)
   }
   process.stdout.write(JSON.stringify({ restored: 3 }))
+} else if (mode === 'remote') {
+  const workspaceRoot = join(root, 'rust-workspace')
+  const repo = join(workspaceRoot, 'rust-app')
+  const results = {}
+  for (const remote of [
+    'rust-outside',
+    'rust-file',
+    'rust-inside',
+    'rust-link',
+    'rust-stale',
+    'rust-missing',
+  ]) {
+    results[remote] = await headOnRemote(git, repo, remote, { workspaceRoot })
+  }
+  process.stdout.write(JSON.stringify(results))
 } else {
   const { repos, unreadable } = await discoverRepos(git, root)
   process.stdout.write(
