@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "aaddba2338fb355996b24e7db63b0600b958c1f8",
+  "sourceTree": "1a98a74ae467338a98acbf682c9b4646e6b00739",
+  "cases": [
+    "alibaba_responses_matches_published_usage_and_replay"
+  ],
+  "reference": {
+    "package": "@molecule/api-ai-alibaba@1.3.1",
+    "requestsPerProvider": 2,
+    "fixture": "rust/crates/ai-openai/tests/alibaba-responses-reference.mjs"
+  },
+  "scope": "The published provider and Rust agreed on Responses search billing, function-call replay signatures, and regenerated input after replay. Native AI tests and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

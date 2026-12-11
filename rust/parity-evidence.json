@@ -522,6 +522,18 @@
   "@molecule/api-ai-alibaba": {
     "checks": [
       {
+        "case": "alibaba_matches_published_chat_controls_and_usage",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/alibaba_contract.rs",
+        "receipt": "rust/evidence/alibaba-published-chat-complete-contract.json"
+      },
+      {
+        "case": "alibaba_responses_matches_published_usage_and_replay",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/src/alibaba.rs",
+        "receipt": "rust/evidence/alibaba-published-responses-complete-contract.json"
+      },
+      {
         "case": "alibaba_live_responses_reports_web_search_and_usage",
         "mode": "vendor-live",
         "path": "rust/crates/ai-openai/tests/alibaba_contract.rs",
@@ -549,7 +561,7 @@
       "rust/crates/ai-openai/src/request.rs",
       "rust/crates/ai-openai/src/wire.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-anthropic": {
     "checks": [
