@@ -3478,6 +3478,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
           "receipt": "rust/evidence/posthog-uuid-buffered-live.json"
+        },
+        {
+          "case": "posthog_buffered_provider_matches_published_event_privacy_and_identity",
+          "mode": "contract",
+          "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+          "receipt": "rust/evidence/posthog-published-event-privacy-and-identity-contract.json"
+        },
+        {
+          "case": "posthog_live_rust_sandbox_event",
+          "mode": "vendor-live",
+          "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+          "receipt": "rust/evidence/posthog-event-privacy-current-vendor-live.json"
         }
       ],
       "implementation": [
