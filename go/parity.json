@@ -7561,6 +7561,11 @@
           "path": "go/bonds/cron/bullmq/tls_test.go",
           "case": "TestBullMQCustomCARedisLive",
           "receipt": "go/evidence/local-live-bullmq-mtls-8936c00a08.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/cron-bullmq"
         }
       ],
       "implementation": [
@@ -7568,7 +7573,8 @@
         "go/bonds/cron/bullmq/process.go",
         "go/bonds/cron/bullmq/bridge.mjs",
         "go/internal/bullmqbridge/process.go",
-        "go/bonds/cron/bullmq/tls.go"
+        "go/bonds/cron/bullmq/tls.go",
+        "go/bonds/cron/bullmq/browser_js.go"
       ]
     },
     "@molecule/api-cron-node-cron": {
@@ -8018,11 +8024,17 @@
           "mode": "contract",
           "path": "go/bonds/database/duckdb/motherduck_test.go",
           "case": "TestMotherDuckDSNSettingsAndIdentity"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/database-motherduck"
         }
       ],
       "implementation": [
         "go/bonds/database/motherduck/motherduck.go",
-        "go/bonds/database/duckdb/motherduck.go"
+        "go/bonds/database/duckdb/motherduck.go",
+        "go/bonds/database/motherduck/browser_js.go"
       ]
     },
     "@molecule/api-database-mysql": {
@@ -10063,11 +10075,17 @@
           "path": "go/bonds/deployrollout/fly/published_test.go",
           "case": "TestPublishedFlyAdapterContract",
           "receipt": "go/evidence/stub-server-fly-rollout-f8f4a81640.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/deploy-rollout-fly"
         }
       ],
       "implementation": [
         "go/bonds/deployrollout/fly/machines.go",
-        "go/bonds/deployrollout/fly/provider.go"
+        "go/bonds/deployrollout/fly/provider.go",
+        "go/bonds/deployrollout/fly/browser_js.go"
       ]
     },
     "@molecule/api-deploy-rollout-sandbox": {
@@ -23156,13 +23174,19 @@
           "path": "go/app/conversations_test.go",
           "case": "TestSQLiteConversationUnconfigured",
           "receipt": "go/evidence/local-live-conversation-legacy-6ce09ce71d.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-ai-conversation"
         }
       ],
       "implementation": [
         "go/resources/aiconversation/types.go",
         "go/resources/aiconversation/history.go",
         "go/resources/aiconversation/chat.go",
-        "go/app/conversations.go"
+        "go/app/conversations.go",
+        "go/resources/aiconversation/browser_js.go"
       ]
     },
     "@molecule/api-resource-ai-models": {
@@ -28420,6 +28444,11 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/e4bedd0f5f0602a70b275b4d5474ccc0ec7fd60c/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
           "receipt": "go/evidence/browser-e2e-e4bedd0f5f.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-user"
         }
       ],
       "implementation": [
@@ -28439,7 +28468,8 @@
         "go/resources/user/profiles.go",
         "go/resources/user/avatar.go",
         "go/resources/user/provision.go",
-        "go/app/oauth_form_post.go"
+        "go/app/oauth_form_post.go",
+        "go/resources/user/browser_js.go"
       ]
     },
     "@molecule/api-resource-version-history": {

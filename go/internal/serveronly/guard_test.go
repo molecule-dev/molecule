@@ -27,6 +27,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"kyc-stripe-identity", "bonds/kyc/stripeidentity"},
 		{"deploy-target-s3", "bonds/deploytarget/s3"},
 		{"deploy-rollout-default", "bonds/deployrollout/defaultrollout"},
+		{"deploy-rollout-fly", "bonds/deployrollout/fly"},
 		{"uploads-encrypted", "bonds/uploads/encrypted"},
 		{"uploads-mirror", "bonds/uploads/mirror"},
 		{"realtime-yjs", "bonds/realtime/yjs"},
@@ -38,6 +39,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
 		{"database-mysql", "bonds/database/mysql"},
 		{"database-duckdb", "bonds/database/duckdb"},
+		{"database-motherduck", "bonds/database/motherduck"},
 		{"project-archive-external-state-sqlite", "bonds/projectarchive/sqlite"},
 		{"database-d1", "bonds/database/d1"},
 		{"database-pglite", "bonds/database/pglite"},
@@ -51,6 +53,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"resource-workspace", "resources/workspace"},
 		{"resource-medication", "resources/medication"},
 		{"resource-project", "resources/project"},
+		{"resource-user", "resources/user"},
+		{"resource-ai-conversation", "resources/aiconversation"},
 		{"resource-meeting", "resources/meeting"},
 		{"resource-forum-thread", "resources/forumthread"},
 		{"resource-article", "resources/article"},
@@ -94,6 +98,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"cache-memcached", "bonds/cache/memcached"},
 		{"cache-redis", "bonds/cache/redis"},
 		{"queue-redis", "bonds/queue/redis"},
+		{"cron-bullmq", "bonds/cron/bullmq"},
 		{"rate-limit-redis", "bonds/ratelimit/redis"},
 		{"rate-limit-memory", "bonds/ratelimit/memory"},
 		{"emails-capture", "bonds/emails/capture"},
@@ -288,6 +293,10 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 			}
 			if mode == "browser" {
 				guarded := strings.Contains(string(output), guardMessage)
+				if name == "resource-ai-conversation" {
+					// The AI core can reject browser use before the resource initializes.
+					guarded = guarded || strings.Contains(string(output), "molecule ai is server-only")
+				}
 				if name == "testing" {
 					// Go initializes the test kit's server-only providers before the test kit.
 					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only") ||
@@ -319,6 +328,9 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				}
 				if name == "database-pglite" {
 					guarded = guarded || strings.Contains(string(output), "molecule database-postgresql is server-only")
+				}
+				if name == "database-motherduck" {
+					guarded = guarded || strings.Contains(string(output), "molecule database-duckdb is server-only")
 				}
 				if name == "code-sandbox-e2b" {
 					guarded = guarded || strings.Contains(string(output), "molecule code-sandbox is server-only")
