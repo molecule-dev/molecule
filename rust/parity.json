@@ -12790,7 +12790,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
@@ -12817,6 +12817,18 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "social_oauth_matches_published_providers_against_loopback",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+          "receipt": "rust/evidence/google-oauth-published-grants-and-profile-contract.json"
+        },
+        {
+          "case": "google_live_rejects_a_synthetic_grant_with_configured_application",
+          "mode": "vendor-live",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+          "receipt": "rust/evidence/google-oauth-current-grant-vendor-live.json"
         }
       ],
       "implementation": [

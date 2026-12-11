@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "2bad4cf25f052428711d4af09c052ff835cc5cb9",
+  "sourceTree": "0ed1a2b4cc296326b1ab1731368ef6178ac05cc4",
+  "verifiedAt": "2026-12-11T09:03:30Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "vendor-live",
+  "case": "google_live_rejects_a_synthetic_grant_with_configured_application",
+  "configuredCredentialCount": 2,
+  "scope": "The configured application authenticated to Google\u2019s token endpoint. Google returned the expected rejection for one synthetic rust-prefixed authorization code."
+}
