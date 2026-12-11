@@ -13472,6 +13472,12 @@
   "@molecule/api-resource-inventory": {
     "checks": [
       {
+        "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
+        "mode": "local-live",
+        "path": "rust/crates/inventory/tests/inventory_contract.rs",
+        "receipt": "rust/evidence/inventory-published-query-coercion-live.json"
+      },
+      {
         "case": "sqlite_inventory_keeps_reservations_and_stock_ledger_consistent",
         "mode": "contract",
         "path": "rust/crates/inventory/tests/inventory_contract.rs",

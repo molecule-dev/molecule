@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4995cb7a626b2949b353aeec8bbd1405480be9b8",
+  "sourceTree": "6fef43be963ec784b269779619dee0d250edc67b",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
+          "path": "rust/crates/inventory/tests/inventory_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "package": "@molecule/api-resource-inventory@1.0.9",
+    "fixture": "rust/crates/inventory/tests/inventory-query-reference.mjs"
+  },
+  "scope": "The published Express and native Axum resources passed three integer movement pagination variants and six alert threshold variants on isolated Docker PostgreSQL, covering scientific and hexadecimal notation, invalid and repeated parameters, empty values, JavaScript whitespace, infinity, authorization, and returned stock data. The native inventory contract also passed on SQLite and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
