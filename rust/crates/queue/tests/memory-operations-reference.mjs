@@ -44,7 +44,13 @@ try {
   const finalQueues = await provider.listQueues()
   await provider.close()
   assert.deepEqual(await provider.listQueues(), [])
-  assert.equal(provider.queue('rust-after-close').name, 'rust-after-close')
+  assert.deepEqual(await fifo.receive(), [])
+  await assert.rejects(fifo.send({ body: 'rust-stale' }), /closed/)
+  const fresh = provider.queue('rust-fifo')
+  assert.notEqual(fresh, fifo)
+  assert.equal(await fresh.size(), 0)
+  await fresh.send({ id: 'rust-after-close', body: 'rust-fresh' })
+  const afterClose = (await fresh.receive()).map(delivery)
   process.stdout.write(
     JSON.stringify({
       initialQueues,
@@ -55,6 +61,7 @@ try {
       purgedSize,
       afterPurge,
       finalQueues,
+      afterClose,
     }),
   )
 } finally {

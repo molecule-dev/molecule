@@ -47,7 +47,6 @@ impl Default for MemoryOptions {
 #[derive(Default)]
 struct Provider {
     queues: IndexMap<QueueName, Arc<MemoryQueue>>,
-    closed: bool,
 }
 
 impl Memory {
@@ -66,9 +65,11 @@ impl Memory {
 
     /// Close existing handles and start with an empty, available in-process provider.
     pub fn reset(&self) {
-        let previous =
-            std::mem::take(&mut *self.provider.lock().expect("queue provider lock poisoned"));
-        for queue in previous.queues.into_values() {
+        let queues = {
+            let mut provider = self.provider.lock().expect("queue provider lock poisoned");
+            std::mem::take(&mut provider.queues)
+        };
+        for queue in queues.into_values() {
             queue.close();
         }
     }
@@ -79,9 +80,6 @@ impl Memory {
         options: CreateOptions,
     ) -> Result<Arc<dyn Queue>, QueueError> {
         let mut provider = self.provider.lock().expect("queue provider lock poisoned");
-        if provider.closed {
-            return Err(QueueError::Closed);
-        }
         if let Some(queue) = provider.queues.get(&name) {
             return Ok(queue.clone());
         }
@@ -169,30 +167,12 @@ impl QueueProvider for Memory {
     }
 
     fn ping(&self) -> QueueFuture<'_, ()> {
-        Box::pin(async {
-            if self
-                .provider
-                .lock()
-                .expect("queue provider lock poisoned")
-                .closed
-            {
-                Err(QueueError::Closed)
-            } else {
-                Ok(())
-            }
-        })
+        Box::pin(async { Ok(()) })
     }
 
     fn close(&self) -> QueueFuture<'_, ()> {
         Box::pin(async {
-            let queues = {
-                let mut provider = self.provider.lock().expect("queue provider lock poisoned");
-                provider.closed = true;
-                std::mem::take(&mut provider.queues)
-            };
-            for queue in queues.into_values() {
-                queue.close();
-            }
+            self.reset();
             Ok(())
         })
     }
@@ -337,9 +317,6 @@ impl DeadLetterTarget {
     fn enqueue(&self, source: &Shared, entries: Vec<Entry>) -> Result<(), QueueError> {
         let provider = self.provider.upgrade().ok_or(QueueError::Closed)?;
         let mut provider = provider.lock().expect("queue provider lock poisoned");
-        if provider.closed {
-            return Err(QueueError::Closed);
-        }
         if !provider
             .queues
             .get(&self.source)

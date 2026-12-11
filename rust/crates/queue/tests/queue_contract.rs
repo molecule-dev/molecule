@@ -139,16 +139,36 @@ async fn memory_batch_fifo_operations_match_the_published_queue() {
     let final_queues = provider.list_queues().await.unwrap();
     provider.close().await.unwrap();
     assert!(provider.list_queues().await.unwrap().is_empty());
-    assert!(matches!(
-        provider
-            .queue(QueueName::new("rust-after-close").unwrap())
-            .await,
+    assert!(
+        fifo.receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        fifo.send(Message::new(json!("rust-stale"))).await,
         Err(QueueError::Closed)
-    ));
+    );
+    let fresh = provider
+        .queue(QueueName::new("rust-fifo").unwrap())
+        .await
+        .unwrap();
+    assert!(!Arc::ptr_eq(&fifo, &fresh));
+    assert_eq!(fresh.size().await.unwrap(), 0);
+    let mut message = Message::new(json!("rust-fresh"));
+    message.id = Some("rust-after-close".into());
+    fresh.send(message).await.unwrap();
+    let after_close: Vec<_> = fresh
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .iter()
+        .map(summary)
+        .collect();
     let expected = json!({
         "initialQueues": initial_queues, "ids": ids, "initialSize": initial_size,
         "leased": leased, "redelivery": redelivery, "purgedSize": purged_size,
-        "afterPurge": [], "finalQueues": final_queues,
+        "afterPurge": [], "finalQueues": final_queues, "afterClose": after_close,
     });
     let module = std::env::var_os("MOLECULE_TEST_MEMORY_QUEUE_JS_MODULE").unwrap();
     let reference = Command::new("node")
@@ -338,7 +358,7 @@ async fn queue_lifecycle(provider: &dyn QueueProvider) {
     provider.delete_queue(name.clone()).await.unwrap();
     assert!(!provider.list_queues().await.unwrap().contains(&name));
     provider.close().await.unwrap();
-    assert_eq!(provider.ping().await, Err(QueueError::Closed));
+    provider.ping().await.unwrap();
 }
 
 #[tokio::test]
