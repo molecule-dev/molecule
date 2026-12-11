@@ -8,8 +8,12 @@ use molecule_api::http::HttpError;
 use molecule_api::vector::Embedding;
 use molecule_api_http::ServiceClient;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use url::Url;
 
 use crate::{Result, add, client, post};
+
+const MAX_RESPONSE_BYTES: usize = 170_000_000;
 
 /// OpenAI embedding endpoint, default model, batch size, and timeout.
 pub struct OpenAiOptions {
@@ -41,16 +45,25 @@ pub struct OpenAi {
 impl OpenAi {
     /// Configure an explicit key. A keyless local gateway can omit authentication.
     pub fn new(key: Option<&str>, options: OpenAiOptions) -> Result<Self> {
-        if options.model.is_empty()
-            || (key.is_none_or(str::is_empty)
-                && options.base_url == OpenAiOptions::default().base_url)
-        {
+        let mut endpoint = Url::parse(options.base_url.trim_end_matches('/'))
+            .map_err(|_| HttpError::InvalidConfiguration)?;
+        let official = endpoint
+            .domain()
+            .is_some_and(|domain| domain.trim_end_matches('.') == "api.openai.com");
+        if options.model.is_empty() || (key.is_none_or(str::is_empty) && official) {
             return Err(HttpError::InvalidConfiguration);
+        }
+        if !endpoint.path().ends_with("/v1") {
+            endpoint
+                .path_segments_mut()
+                .map_err(|_| HttpError::InvalidConfiguration)?
+                .pop_if_empty()
+                .push("v1");
         }
         let credential = key
             .filter(|value| !value.is_empty())
             .map(|value| (header::AUTHORIZATION, format!("Bearer {value}")));
-        let http = client(&options.base_url, credential, options.timeout)?;
+        let http = client(endpoint.as_str(), credential, options.timeout)?;
         Ok(Self { http, options })
     }
 
@@ -58,7 +71,9 @@ impl OpenAi {
     pub fn from_env() -> Result<Self> {
         let key = std::env::var("OPENAI_API_KEY").ok();
         let mut options = OpenAiOptions::default();
-        if let Ok(url) = std::env::var("OPENAI_BASE_URL") {
+        if let Ok(url) = std::env::var("OPENAI_BASE_URL")
+            && !url.is_empty()
+        {
             options.base_url = url;
         }
         Self::new(key.as_deref(), options)
@@ -77,8 +92,10 @@ struct Request<'a> {
 #[derive(Deserialize)]
 struct Reply {
     data: Vec<Indexed>,
-    model: String,
-    usage: WireUsage,
+    #[serde(default)]
+    model: Value,
+    #[serde(default)]
+    usage: Value,
 }
 
 #[derive(Deserialize)]
@@ -87,10 +104,14 @@ struct Indexed {
     embedding: Embedding,
 }
 
-#[derive(Deserialize)]
-struct WireUsage {
-    prompt_tokens: u64,
-    total_tokens: u64,
+fn token_count(value: &Value) -> u64 {
+    if let Some(value) = value.as_u64() {
+        return value;
+    }
+    value
+        .as_f64()
+        .filter(|value| (0.0..u64::MAX as f64).contains(value) && value.fract() == 0.0)
+        .map_or(0, |value| value as u64)
 }
 
 #[async_trait]
@@ -117,11 +138,17 @@ impl Embedder for OpenAi {
                 encoding_format: "float",
                 dimensions: dims,
             };
-            let mut reply: Reply =
-                post(&self.http, &["v1", "embeddings"], &body, &[429, 503, 529]).await?;
+            let mut reply: Reply = post(
+                &self.http,
+                &["embeddings"],
+                &body,
+                &[429, 503, 529],
+                Some(MAX_RESPONSE_BYTES),
+            )
+            .await?;
             reply.data.sort_unstable_by_key(|item| item.index);
-            if reply.model.is_empty()
-                || (!batch.embeddings.is_empty() && batch.model != reply.model)
+            let reply_model = reply.model.as_str().filter(|name| !name.is_empty());
+            if (!batch.embeddings.is_empty() && reply_model.is_some_and(|name| batch.model != name))
                 || reply
                     .data
                     .iter()
@@ -136,10 +163,12 @@ impl Embedder for OpenAi {
                 vectors,
                 group.len(),
                 dims,
-                reply.usage.prompt_tokens,
-                reply.usage.total_tokens,
+                token_count(&reply.usage["prompt_tokens"]),
+                token_count(&reply.usage["total_tokens"]),
             )?;
-            batch.model = reply.model;
+            if let Some(name) = reply_model {
+                batch.model = name.to_owned();
+            }
         }
         Ok(batch)
     }

@@ -1,4 +1,5 @@
 use std::num::NonZeroUsize;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -7,7 +8,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router, routing::post};
 use molecule_api::embeddings::{
-    Content, Embedder, InputType, Media, MediaSource, Modality, Options, Task,
+    Batch, Content, Embedder, InputType, Media, MediaSource, Modality, Options, Task,
 };
 use molecule_api::http::HttpError;
 use molecule_api_embeddings::{
@@ -230,7 +231,17 @@ async fn openai(
     } else {
         vectors
     };
-    Json(json!({"data":vectors,"model":"text-embedding-3-small","usage":{"prompt_tokens":inputs.len(),"total_tokens":inputs.len()+1}})).into_response()
+    let response = match inputs[0].as_str().unwrap() {
+        "rust-sparse" => json!({"data":vectors}),
+        "rust-sparse-usage" => {
+            json!({"data":vectors,"model":false,"usage":{"prompt_tokens":4.0,"total_tokens":-3}})
+        }
+        "rust-large" => json!({"data":vectors,"padding":"a".repeat(17 * 1024 * 1024)}),
+        _ => {
+            json!({"data":vectors,"model":"text-embedding-3-small","usage":{"prompt_tokens":inputs.len(),"total_tokens":inputs.len()+1}})
+        }
+    };
+    Json(response).into_response()
 }
 
 #[tokio::test]
@@ -286,6 +297,117 @@ async fn openai_orders_batches_retries_and_checks_vector_shape() {
         Err(HttpError::InvalidResponse)
     ));
     worker.abort();
+}
+
+#[tokio::test]
+async fn openai_preserves_gateway_metadata_and_accepts_large_responses() {
+    for base_url in [
+        "https://api.openai.com/",
+        "https://API.OPENAI.COM/v1",
+        "https://api.openai.com./v1/",
+    ] {
+        assert!(matches!(
+            OpenAi::new(
+                None,
+                OpenAiOptions {
+                    base_url: base_url.to_owned(),
+                    ..OpenAiOptions::default()
+                },
+            ),
+            Err(HttpError::InvalidConfiguration)
+        ));
+    }
+    let (actual, _) = openai_sparse_gateway_contract(None).await;
+    assert_eq!(actual[0].model, "rust-fixture-model");
+    assert_eq!(actual[0].usage, Default::default());
+    assert_eq!(actual[1].model, "rust-fixture-model");
+    assert_eq!(actual[1].usage.prompt_tokens, 4);
+    assert_eq!(actual[1].usage.total_tokens, 0);
+    assert_eq!(actual[2].embeddings[0].as_slice(), [0.0, 0.0]);
+}
+
+#[tokio::test]
+#[ignore = "requires the published OpenAI embeddings package"]
+async fn openai_gateway_matches_the_published_embedding_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_OPENAI_EMBEDDINGS_JS_MODULE").unwrap();
+    let (actual, reference) = openai_sparse_gateway_contract(Some(Path::new(&module))).await;
+    let reference = reference.unwrap();
+    assert_eq!(actual.len(), reference.len());
+    for (actual, expected) in actual.into_iter().zip(reference) {
+        assert_eq!(actual.model, expected.model);
+        assert_eq!(actual.usage, expected.usage);
+        assert_eq!(
+            actual.embeddings[0].as_slice(),
+            expected.embeddings[0].as_slice()
+        );
+    }
+}
+
+async fn openai_sparse_gateway_contract(module: Option<&Path>) -> (Vec<Batch>, Option<Vec<Batch>>) {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/gateway/v1/embeddings", post(openai))
+        .with_state(OpenAiFixture {
+            requests: observed,
+            attempts: Arc::new(AtomicUsize::new(1)),
+        });
+    let (base_url, worker) = serve(app).await;
+    let versioned = format!("{base_url}/gateway/v1//");
+    let provider = OpenAi::new(
+        Some("rust-openai-fixture"),
+        OpenAiOptions {
+            base_url: versioned.clone(),
+            model: "rust-fixture-model".to_owned(),
+            dimensions: NonZeroUsize::new(2),
+            ..OpenAiOptions::default()
+        },
+    )
+    .unwrap();
+    let inputs = ["rust-sparse", "rust-sparse-usage", "rust-large"];
+    let mut batches = Vec::new();
+    for input in inputs {
+        batches.push(
+            provider
+                .embed(&[input.to_owned()], Options::default())
+                .await
+                .unwrap(),
+        );
+    }
+    let reference = if let Some(module) = module {
+        let script =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/openai-embeddings-reference.mjs");
+        let output = tokio::process::Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(script)
+            .arg(module)
+            .arg(versioned)
+            .kill_on_drop(true)
+            .output()
+            .await
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "published OpenAI embedding probe failed"
+        );
+        Some(serde_json::from_slice(&output.stdout).unwrap())
+    } else {
+        None
+    };
+    let recorded = std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>();
+    assert_eq!(
+        recorded.len(),
+        inputs.len() * if module.is_some() { 2 } else { 1 }
+    );
+    assert_eq!(
+        recorded[0],
+        json!({"model":"rust-fixture-model","input":["rust-sparse"],"encoding_format":"float","dimensions":2})
+    );
+    if module.is_some() {
+        assert_eq!(recorded[..inputs.len()], recorded[inputs.len()..]);
+    }
+    worker.abort();
+    (batches, reference)
 }
 
 async fn gemini(

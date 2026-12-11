@@ -402,7 +402,8 @@ pub async fn json<T: DeserializeOwned>(response: Incoming) -> Result<T> {
     json_with_limit(response, MAX_RESPONSE).await
 }
 
-async fn json_with_limit<T: DeserializeOwned>(response: Incoming, limit: usize) -> Result<T> {
+/// Decode JSON while enforcing the provider's documented response size limit.
+pub async fn json_with_limit<T: DeserializeOwned>(response: Incoming, limit: usize) -> Result<T> {
     serde_json::from_slice(&body_with_limit(response, limit).await?)
         .map_err(|_| HttpError::InvalidResponse)
 }

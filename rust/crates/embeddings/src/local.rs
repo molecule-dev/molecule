@@ -147,8 +147,14 @@ impl Inference for InferenceHttp {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        let response: WireReply =
-            post(&self.0, &["embed"], &WireRequest { options, inputs }, &[]).await?;
+        let response: WireReply = post(
+            &self.0,
+            &["embed"],
+            &WireRequest { options, inputs },
+            &[],
+            None,
+        )
+        .await?;
         Ok(response.embeddings)
     }
 }

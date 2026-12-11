@@ -12,7 +12,8 @@ use http::{HeaderName, Method, header};
 use molecule_api::embeddings::Batch;
 use molecule_api::http::HttpError;
 use molecule_api::vector::Embedding;
-use molecule_api_http::{ServiceClient, accepted, json, send};
+use molecule_api_http::ai_transport::retry_after_seconds;
+use molecule_api_http::{ServiceClient, accepted, json, json_with_limit, send};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use url::Url;
@@ -41,18 +42,19 @@ async fn post<T: DeserializeOwned>(
     path: &[&str],
     body: &impl Serialize,
     retryable: &[u16],
+    maximum_bytes: Option<usize>,
 ) -> Result<T> {
     let mut attempt = 0;
     loop {
         let response = send(client.request(Method::POST, path)?.json(body)).await?;
         if attempt >= 3 || !retryable.contains(&response.status().as_u16()) {
-            return json(accepted(response)?).await;
+            let response = accepted(response)?;
+            return match maximum_bytes {
+                Some(limit) => json_with_limit(response, limit).await,
+                None => json(response).await,
+            };
         }
-        let delay = response
-            .headers()
-            .get(header::RETRY_AFTER)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.parse::<u64>().ok())
+        let delay = retry_after_seconds(response.headers().get(header::RETRY_AFTER))
             .map_or(1 << attempt, |value| value.min(60));
         drop(response);
         tokio::time::sleep(Duration::from_secs(delay)).await;

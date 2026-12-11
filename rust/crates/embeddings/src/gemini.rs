@@ -150,6 +150,7 @@ impl Gemini {
                 &["models", &operation],
                 &Requests { requests },
                 &[429, 500, 503],
+                None,
             )
             .await?;
             let prompt = reply
