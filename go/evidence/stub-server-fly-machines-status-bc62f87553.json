@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "bc62f875530d35c29a4fe113caefedc75937c1a4",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T08:49:04Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/flyio/flyio_test.go",
+      "case": "TestFlyMachinesScopedLifecycleAndFileProtocol/published_tombstone",
+      "status": "passed"
+    },
+    {
+      "path": "go/core/codesandbox/hosting_test.go",
+      "case": "TestQueryMatchesOnlyRequestedSandboxMetadata",
+      "status": "passed"
+    }
+  ]
+}

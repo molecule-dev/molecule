@@ -29189,6 +29189,12 @@
         "path": "go/bonds/codesandbox/flyio/flyio_test.go",
         "case": "TestFlyMachinesScopedLifecycleAndFileProtocol",
         "receipt": "go/evidence/stub-fly-startup-557c03ebb1.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/flyio/flyio_test.go",
+        "case": "TestFlyMachinesScopedLifecycleAndFileProtocol/published_tombstone",
+        "receipt": "go/evidence/stub-server-fly-machines-status-bc62f87553.json"
       }
     ]
   },
@@ -29211,6 +29217,18 @@
         "mode": "stub-server",
         "path": "go/bonds/codesandbox/sprites/sprites_test.go",
         "case": "TestSpritesExecTerminalFramesAndCancellation"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/sprites/status_test.go",
+        "case": "TestSpritesLifecycleStatesMatchPublishedProvider/published",
+        "receipt": "go/evidence/stub-server-sprites-lifecycle-states-dff8c8d7ee.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/sprites/sprites_test.go",
+        "case": "TestSpritesRESTAndWebSocketProtocol",
+        "receipt": "go/evidence/stub-server-sprites-lifecycle-states-dff8c8d7ee.json"
       }
     ]
   },
