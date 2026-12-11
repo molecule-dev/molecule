@@ -1998,6 +1998,18 @@
         "mode": "contract",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestChatProfilesReportCanonicalMissingCredentials/moonshot"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/moonshot_live_chat_test.go",
+        "case": "TestMoonshotLiveChatEvents/required_function_stream",
+        "receipt": "go/evidence/vendor-live-moonshot-chat-c7d8d2a747.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/moonshot_live_chat_test.go",
+        "case": "TestMoonshotLiveChatEvents/mixed_image_and_document",
+        "receipt": "go/evidence/vendor-live-moonshot-chat-c7d8d2a747.json"
       }
     ]
   },
