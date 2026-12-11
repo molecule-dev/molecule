@@ -86,55 +86,58 @@ impl Kind {
     }
 
     pub fn register_secrets(self, definitions: &Definitions) {
-        if self == Self::Github {
-            let mut id = Definition::required(
-                "OAUTH_GITHUB_CLIENT_ID",
+        let metadata = match self {
+            Self::Discord => Some((
+                "Discord OAuth client ID — Discord Developer Portal → Applications → OAuth2 → General; add your app origin as a Redirect URI.",
+                "Discord OAuth client secret — Shown under OAuth2 → General in the Discord Developer Portal.",
+                "https://discord.com/developers/applications",
+                Some("1234567890123456789"),
+            )),
+            Self::Facebook => Some((
+                "Facebook App ID — Meta for Developers → Your App → App Settings → Basic; add your app origin under Facebook Login → Settings → Valid OAuth Redirect URIs.",
+                "Facebook App Secret — Shown under App Settings → Basic in Meta for Developers.",
+                "https://developers.facebook.com/apps/",
+                Some("123456789012345"),
+            )),
+            Self::Github => Some((
                 "GitHub OAuth client ID — GitHub → Settings → Developer settings → OAuth Apps → New OAuth App; set the Authorization callback URL to your APP ORIGIN plus each page path that starts OAuth (e.g. {appUrl} and {appUrl}/login) — the API sends redirect_uri = APP_ORIGIN + the initiating page path.",
-            );
-            id.help_url = Some("https://github.com/settings/developers".into());
-            id.example = Some("Iv1.abc123...".into());
-            definitions.register(id);
-            let mut secret = Definition::required(
-                "OAUTH_GITHUB_CLIENT_SECRET",
                 "GitHub OAuth client secret — Generate a client secret on your GitHub OAuth App page.",
-            );
-            secret.help_url = Some("https://github.com/settings/developers".into());
-            definitions.register(secret);
-            return;
-        }
-        if self == Self::Slack {
-            let mut id = Definition::required(
-                "OAUTH_SLACK_CLIENT_ID",
+                "https://github.com/settings/developers",
+                Some("Iv1.abc123..."),
+            )),
+            Self::LinkedIn => Some((
+                "LinkedIn OAuth Client ID — LinkedIn Developer Portal → Your App → Products → add \"Sign In with LinkedIn using OpenID Connect\"; copy Client ID from Auth tab and add your app origin to Authorized redirect URLs.",
+                "LinkedIn OAuth Client Secret — Shown under the Auth tab in the LinkedIn Developer Portal.",
+                "https://www.linkedin.com/developers/apps",
+                None,
+            )),
+            Self::Slack => Some((
                 "Slack OAuth client ID — Slack API Apps → Basic Information → App Credentials; add your app origin under OAuth & Permissions → Redirect URLs and enable Public Distribution.",
-            );
-            id.help_url = Some("https://api.slack.com/apps".into());
-            id.example = Some("123456789012.3456789012345".into());
-            definitions.register(id);
-            let mut secret = Definition::required(
-                "OAUTH_SLACK_CLIENT_SECRET",
                 "Slack OAuth client secret — Shown under Basic Information → App Credentials in Slack API Apps.",
-            );
-            secret.help_url = Some("https://api.slack.com/apps".into());
-            definitions.register(secret);
-            return;
-        }
-        let prefix = self.prefix();
-        let name = self.name();
-        let help_url = match self {
-            Self::Discord => Some("https://discord.com/developers/applications"),
-            Self::Facebook => Some("https://developers.facebook.com/apps/"),
-            Self::LinkedIn => Some("https://www.linkedin.com/developers/apps"),
+                "https://api.slack.com/apps",
+                Some("123456789012.3456789012345"),
+            )),
             _ => None,
         };
-        for (suffix, label) in [
-            ("CLIENT_ID", "application client identifier"),
-            ("CLIENT_SECRET", "application client secret"),
-        ] {
-            let mut definition = Definition::required(
-                format!("{prefix}_{suffix}"),
-                format!("{name} OAuth {label}."),
-            );
+        let prefix = self.prefix();
+        let name = self.name();
+        let (id, secret, help_url, example) = metadata.map_or_else(
+            || {
+                (
+                    format!("{name} OAuth application client identifier."),
+                    format!("{name} OAuth application client secret."),
+                    None,
+                    None,
+                )
+            },
+            |(id, secret, url, example)| (id.to_owned(), secret.to_owned(), Some(url), example),
+        );
+        for (suffix, description, example) in
+            [("CLIENT_ID", id, example), ("CLIENT_SECRET", secret, None)]
+        {
+            let mut definition = Definition::required(format!("{prefix}_{suffix}"), description);
             definition.help_url = help_url.map(str::to_owned);
+            definition.example = example.map(str::to_owned);
             definitions.register(definition);
         }
         if self == Self::Microsoft {
@@ -263,11 +266,12 @@ pub struct ExternalOAuth {
     failures: Option<Arc<BondFailures>>,
 }
 
-enum GithubFailure {
+enum OAuthFailure {
     Configuration,
     Transport,
     Response,
     GrantRejected,
+    RejectedCode,
     MissingToken,
     EmailLookup,
 }
@@ -353,28 +357,36 @@ impl ExternalOAuth {
         })
     }
 
-    /// Report GitHub OAuth failures through the application's bounded analytics reporter.
+    /// Report provider failures through the application's bounded analytics reporter.
     pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
         self.failures = Some(failures);
         self
     }
 
-    fn report_github_failure(&self, operation: &'static str, failure: GithubFailure) {
-        let Some(failures) = self.failures.as_ref().filter(|_| self.kind == Kind::Github) else {
+    fn report_failure(&self, operation: &'static str, failure: OAuthFailure) {
+        let Some(failures) = self.failures.as_ref() else {
             return;
+        };
+        let bond = match self.kind {
+            Kind::Discord => "oauth-discord",
+            Kind::Facebook => "oauth-facebook",
+            Kind::Github => "oauth-github",
+            Kind::LinkedIn => "oauth-linkedin",
+            _ => return,
         };
         let request_failed = "OAuth provider request failed";
         let missing_token = "Token response contained no access token";
         let (error_name, message) = match failure {
-            GithubFailure::Configuration => ("OAuthConfigurationError", request_failed),
-            GithubFailure::Transport => ("OAuthTransportError", request_failed),
-            GithubFailure::Response => ("OAuthResponseError", request_failed),
-            GithubFailure::GrantRejected => ("OAuthGrantRejected", missing_token),
-            GithubFailure::MissingToken => ("OAuthResponseError", missing_token),
-            GithubFailure::EmailLookup => ("Error", "Email lookup failed"),
+            OAuthFailure::Configuration => ("OAuthConfigurationError", request_failed),
+            OAuthFailure::Transport => ("OAuthTransportError", request_failed),
+            OAuthFailure::Response => ("OAuthResponseError", request_failed),
+            OAuthFailure::GrantRejected => ("OAuthGrantRejected", missing_token),
+            OAuthFailure::RejectedCode => ("OAuthGrantRejected", "Authorization code rejected"),
+            OAuthFailure::MissingToken => ("OAuthResponseError", missing_token),
+            OAuthFailure::EmailLookup => ("Error", "Email lookup failed"),
         };
         failures.track(BondFailure {
-            bond: "oauth-github",
+            bond,
             operation,
             error_name,
             message: Some(message),
@@ -412,7 +424,9 @@ impl ExternalOAuth {
         &self,
         params: VerifyParams<'_>,
     ) -> Result<Option<TokenSet>, HttpError> {
-        if params.code.is_empty() {
+        if params.code.is_empty()
+            && !matches!(self.kind, Kind::Discord | Kind::Facebook | Kind::LinkedIn)
+        {
             return Ok(None);
         }
         self.token(&[
@@ -478,9 +492,7 @@ impl ExternalOAuth {
     ) -> Result<OAuthUserProps, HttpError> {
         let mut profile: Map<String, Value> = fetch_bearer(&self.profile_endpoint, access_token)
             .await
-            .inspect_err(|_| {
-                self.report_github_failure(PROFILE_OPERATION, GithubFailure::Transport)
-            })?;
+            .inspect_err(|_| self.report_failure(PROFILE_OPERATION, OAuthFailure::Transport))?;
         if self.kind == Kind::Slack && profile.get("ok") == Some(&Value::Bool(false)) {
             return Err(HttpError::InvalidResponse);
         }
@@ -490,16 +502,13 @@ impl ExternalOAuth {
             };
             profile = data;
         }
-        let id = profile_identifier(self.kind, &mut profile).inspect_err(|_| {
-            self.report_github_failure(PROFILE_OPERATION, GithubFailure::Response)
-        })?;
+        let id = profile_identifier(self.kind, &mut profile)
+            .inspect_err(|_| self.report_failure(PROFILE_OPERATION, OAuthFailure::Response))?;
         let emails = match &self.emails_endpoint {
             Some(client) if self.kind == Kind::Github => {
                 fetch_bearer::<Vec<Value>>(client, access_token)
                     .await
-                    .inspect_err(|_| {
-                        self.report_github_failure("getEmails", GithubFailure::EmailLookup)
-                    })
+                    .inspect_err(|_| self.report_failure("getEmails", OAuthFailure::EmailLookup))
                     .unwrap_or_default()
             }
             _ => Vec::new(),
@@ -514,7 +523,7 @@ impl ExternalOAuth {
         let (Some(client_id), Some(secret)) =
             (self.client_id.as_deref(), self.client_secret.as_ref())
         else {
-            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Configuration);
+            self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Configuration);
             return Err(HttpError::InvalidConfiguration);
         };
         let form = form_urlencoded::Serializer::new(String::new())
@@ -551,18 +560,18 @@ impl ExternalOAuth {
             basic.set_sensitive(true);
             request = request.header(AUTHORIZATION, basic);
         }
-        let response = send(request).await.inspect_err(|_| {
-            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Transport)
-        })?;
+        let response = send(request)
+            .await
+            .inspect_err(|_| self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Transport))?;
         let status = response.status();
         if !status.is_success() && (status != StatusCode::BAD_REQUEST || self.kind == Kind::Github)
         {
-            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Transport);
+            self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Transport);
             return Err(HttpError::Rejected(status.as_u16()));
         }
-        let body: TokenResponse = json(response).await.inspect_err(|_| {
-            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Response)
-        })?;
+        let body: TokenResponse = json(response)
+            .await
+            .inspect_err(|_| self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Response))?;
         let error_code = body.error.as_ref().and_then(Value::as_str);
         if status == StatusCode::BAD_REQUEST {
             let rejected = error_code == Some("invalid_grant")
@@ -576,8 +585,10 @@ impl ExternalOAuth {
                         text.to_ascii_lowercase().contains("authorization code")
                     }));
             return if rejected {
+                self.report_failure(EXCHANGE_OPERATION, OAuthFailure::RejectedCode);
                 Ok(None)
             } else {
+                self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Transport);
                 Err(HttpError::Rejected(status.as_u16()))
             };
         }
@@ -595,21 +606,25 @@ impl ExternalOAuth {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let Some(access_token) = nonempty(body.access_token) else {
-            let failure = if error_code == Some("bad_verification_code") {
-                GithubFailure::GrantRejected
-            } else {
-                GithubFailure::MissingToken
+            let rejected = match self.kind {
+                Kind::Github => error_code == Some("bad_verification_code"),
+                Kind::Discord | Kind::LinkedIn => error_code == Some("invalid_grant"),
+                _ => false,
             };
-            self.report_github_failure(EXCHANGE_OPERATION, failure);
+            let failure = if rejected {
+                OAuthFailure::GrantRejected
+            } else {
+                OAuthFailure::MissingToken
+            };
+            self.report_failure(EXCHANGE_OPERATION, failure);
             return if self.kind == Kind::Microsoft {
                 Err(HttpError::InvalidResponse)
             } else {
                 Ok(None)
             };
         };
-        bearer_value(&access_token).inspect_err(|_| {
-            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Response)
-        })?;
+        bearer_value(&access_token)
+            .inspect_err(|_| self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Response))?;
         Ok(Some(TokenSet {
             access_token: SecretValue::new(access_token),
             id_token: nonempty(body.id_token).map(SecretValue::new),
@@ -864,9 +879,9 @@ fn profile_user(
                 .join(" ");
             (
                 email.unwrap_or(&id).to_owned(),
-                display_field("name")
-                    .map(str::to_owned)
-                    .or_else(|| nonempty(Some(fallback_name.trim().to_owned()))),
+                display_field("name").map(str::to_owned).or_else(|| {
+                    nonempty(Some(trim_coercion_whitespace(&fallback_name).to_owned()))
+                }),
                 None,
                 display_field("picture").map(str::to_owned),
                 email.map(str::to_owned),

@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
+use std::path::Path as FsPath;
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use async_trait::async_trait;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
@@ -10,6 +13,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+use molecule_api::analytics::{
+    ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User,
+};
 use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
 use molecule_api::oauth::{AuthorizeParams, OAUTH, OAuthProvider, PkceMethod, VerifyParams};
@@ -21,6 +27,8 @@ use rsa::rand_core::OsRng;
 use rsa::traits::PublicKeyParts;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use tokio::time::timeout;
 use url::Url;
 
 const TENANT: &str = "f1c86432-cc2a-4bfd-af1b-6375793f0248";
@@ -78,7 +86,7 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
         (!matches!(provider.as_str(), "facebook" | "linkedin"))
             .then_some("rust-pkce-with-plus+ampersand&"),
     );
-    match fields["code"].as_str() {
+    match fields.get("code").map_or("", String::as_str) {
         "rust-bad-grant" if provider == "github" => Json(json!({"error":"bad_verification_code"})).into_response(),
         "rust-bad-grant" => (StatusCode::BAD_REQUEST, Json(json!({"error":"invalid_grant"}))).into_response(),
         "rust-bad-client" => (StatusCode::UNAUTHORIZED, Json(json!({"error":"invalid_client"}))).into_response(),
@@ -87,6 +95,9 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
         "rust-onward" => (StatusCode::TEMPORARY_REDIRECT, [(header::LOCATION, "/discord/profile")]).into_response(),
         "rust-whitespace-token" => Json(json!({"access_token":"rust invalid-token"})).into_response(),
         "rust-no-token" => Json(json!({})).into_response(),
+        "rust-no-identity" => Json(json!({"access_token":"rust-no-identity-token"})).into_response(),
+        "rust-rejected-profile" => Json(json!({"access_token":"rust-rejected-profile-token"})).into_response(),
+        "" => (StatusCode::BAD_REQUEST, Json(json!({"error":"invalid_request"}))).into_response(),
         "rust-fallback" => Json(json!({"access_token":"rust-fallback-token"})).into_response(),
         "rust-valid" => Json(json!({"access_token":"rust-valid-token","id_token":"rust-id","expires_in":120,"token_type":"Bearer"})).into_response(),
         "rust-no-address-scope" => Json(json!({"access_token":"rust-legacy-token"})).into_response(),
@@ -99,14 +110,25 @@ async fn profile(
     Path(provider): Path<String>,
     headers: HeaderMap,
     uri: Uri,
-) -> impl IntoResponse {
+) -> Response {
+    assert_eq!(headers[header::ACCEPT], "application/json");
     let authorization = headers[header::AUTHORIZATION].to_str().unwrap();
     let fallback = authorization == "Bearer rust-fallback-token";
+    fixture.profile_calls.fetch_add(1, Ordering::SeqCst);
+    if authorization == "Bearer rust-no-identity-token" {
+        return Json(json!({"id":"\u{feff}","sub":"\u{feff}"})).into_response();
+    }
+    if authorization == "Bearer rust-rejected-profile-token" {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({"error":"rust-limited"})),
+        )
+            .into_response();
+    }
     assert!(matches!(
         authorization,
         "Bearer rust-valid-token" | "Bearer rust-legacy-token" | "Bearer rust-fallback-token"
     ));
-    fixture.profile_calls.fetch_add(1, Ordering::SeqCst);
     Json(match provider.as_str() {
         "discord" if fallback => json!({"id":"rust-discord-fallback","email":null,"verified":true}),
         "discord" => {
@@ -139,7 +161,7 @@ async fn profile(
             json!({"id":"rust-directory-id","mail":null,"userPrincipalName":"rust-microsoft@example.test","givenName":"Rust","surname":"Microsoft","department":"fixture"})
         }
         _ => panic!("unexpected profile"),
-    })
+    }).into_response()
 }
 
 async fn github_emails(headers: HeaderMap) -> Response {
@@ -332,6 +354,162 @@ fn grant(code: &str) -> VerifyParams<'_> {
         code_verifier: Some("rust-pkce-with-plus+ampersand&"),
         redirect_uri: None,
     }
+}
+
+struct SocialFailureEvents(mpsc::UnboundedSender<Event>);
+
+#[async_trait]
+impl Analytics for SocialFailureEvents {
+    async fn identify(&self, _: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        let _ = self.0.send(event);
+        Ok(())
+    }
+
+    async fn page(&self, _: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Discord, Facebook, LinkedIn and HTTP fetch packages"]
+async fn social_oauth_matches_published_providers_against_loopback() {
+    let modules = std::env::var_os("MOLECULE_TEST_SOCIAL_OAUTH_JS_MODULES")
+        .expect("set the fixture's node_modules path");
+    let script = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("tests/social-reference.mjs");
+    let state = Arc::new(Fixture::default());
+    let (base, server) = boot(state.clone()).await;
+    for kind in [Kind::Discord, Kind::Facebook, Kind::LinkedIn] {
+        let mut cases = vec![
+            "rust-valid",
+            "rust-fallback",
+            "rust-bad-grant",
+            "rust-no-token",
+            "rust-whitespace-token",
+            "rust-bad-client",
+            "rust-onward",
+            "rust-no-identity",
+            "rust-rejected-profile",
+            "",
+        ];
+        if kind == Kind::Facebook {
+            cases.extend(["rust-facebook-code", "rust-facebook-config"]);
+        }
+        let output = tokio::task::spawn_blocking({
+            let base = base.to_string();
+            let script = script.clone();
+            let modules = modules.clone();
+            let cases = cases.clone();
+            move || {
+                Command::new("node")
+                    .env_clear()
+                    .env("PATH", std::env::var_os("PATH").unwrap())
+                    .arg(script)
+                    .arg(modules)
+                    .arg(base)
+                    .arg(kind.name())
+                    .args(cases)
+                    .output()
+            }
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(
+            output.status.success(),
+            "{} reference fixture failed",
+            kind.name()
+        );
+        let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let registry = Arc::new(Registry::default());
+        let (sender, mut events) = mpsc::unbounded_channel();
+        registry.bond(ANALYTICS, Arc::new(SocialFailureEvents(sender)));
+        let failures = Arc::new(BondFailures::attached(&registry));
+        let provider = configured(&base, kind, None).with_failure_tracking(failures.clone());
+        let unconfigured =
+            ExternalOAuth::new(kind, None, None, Options::for_provider(kind, None).unwrap())
+                .unwrap()
+                .with_failure_tracking(failures);
+        let parameters = || AuthorizeParams {
+            redirect_uri: Some(CALLBACK),
+            state: "rust-state &",
+            code_challenge: Some("rust-challenge"),
+            code_challenge_method: PkceMethod::S256,
+        };
+        let url = Url::parse(&provider.authorize_url(parameters()).unwrap().unwrap()).unwrap();
+        let missing_authorization = unconfigured.authorize_url(parameters()).unwrap();
+        let invalid_state = provider
+            .authorize_url(AuthorizeParams {
+                state: "\u{feff}",
+                ..parameters()
+            })
+            .is_err();
+        let missing_configuration = unconfigured.verify(grant(cases[0])).await.is_err();
+        let mut outcomes = Vec::new();
+        for code in cases {
+            let mut grant = grant(code);
+            grant.redirect_uri = (code == "rust-valid").then_some(CALLBACK);
+            outcomes.push(match provider.verify(grant).await {
+                Ok(profile) => json!(profile),
+                Err(_) => json!("error"),
+            });
+        }
+        let mut telemetry = BTreeMap::new();
+        for _ in 0..6 {
+            let event = timeout(Duration::from_secs(2), events.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(event.name, "bond.failure");
+            let properties = event.properties.unwrap();
+            let key = format!(
+                "{}:{}",
+                properties["operation"].as_str().unwrap(),
+                properties["errorName"].as_str().unwrap(),
+            );
+            assert!(telemetry.insert(key, properties).is_none());
+        }
+        assert!(events.try_recv().is_err());
+        let definitions = Definitions::default();
+        kind.register_secrets(&definitions);
+        let definition_json: Vec<_> = ["CLIENT_ID", "CLIENT_SECRET"]
+            .map(|suffix| {
+                let key = format!("OAUTH_{}_{suffix}", kind.name().to_ascii_uppercase());
+                let definition = definitions.get(&key).unwrap();
+                let mut value = json!({
+                    "key": definition.key,
+                    "required": definition.required,
+                    "description": definition.description,
+                    "helpUrl": definition.help_url,
+                });
+                if let Some(example) = definition.example {
+                    value["example"] = json!(example);
+                }
+                value
+            })
+            .into();
+        assert_eq!(
+            json!({
+                "serverName": provider.server_name(),
+                "definitions": definition_json,
+                "path": url.path(),
+                "query": url.query_pairs().into_owned().collect::<BTreeMap<_, _>>(),
+                "outcomes": outcomes,
+                "telemetry": telemetry,
+                "missingAuthorization": missing_authorization,
+                "invalidState": invalid_state,
+                "missingConfiguration": missing_configuration,
+            }),
+            reference,
+            "{} public contract",
+            kind.name(),
+        );
+    }
+    assert_eq!(state.profile_calls.load(Ordering::SeqCst), 24);
+    server.abort();
 }
 
 #[tokio::test]
