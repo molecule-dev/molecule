@@ -57,6 +57,25 @@ try {
     assert.equal(phase, 'compare')
     const native = JSON.parse(await text(process.stdin))
     try {
+      const operations = 'rust-operations'
+      const deletedByRust = await provider.getDocument(operations, 'rust-array')
+      const rows = [
+        [
+          'rust-label',
+          { id: 'rust-original-id', longTitle: 'Rust pear long title', z: 'Rust pear short label' },
+        ],
+        [
+          'rust-numeric-label',
+          { 10: 'Rust pear ten', 2: 'Rust pear two', a: 'Rust pear alphabetic' },
+        ],
+        ['rust-array', { keywords: ['Rust pear'], rank: 1 }],
+        ['rust-updated', { title: 'Rust first version' }],
+        ['rust-rejected', { title: 'Rust disallowed row' }],
+        ['rust-updated', { title: 'Rust last version' }],
+        ['', { title: 'Rust legacy empty identifier' }],
+      ].map(([id, document]) => ({ id, document }))
+      const bulk = await provider.bulkIndex(operations, rows)
+      bulk.errors = Object.keys(bulk.errors).sort()
       const reference = {
         ranks: await stableResult({
           filters: { visible: 5 },
@@ -71,9 +90,23 @@ try {
         nullFilter: await stableResult({ filters: { nullable: null } }),
         highlight: await stableResult({ text: "search's\uFEFFedge-case", highlight: true }),
         punctuation: await stableResult({ text: '( & )' }),
+        widePage: await stableResult({ perPage: 2500 }),
+        longInput: await stableResult({ text: 'a'.repeat(5000) }),
         fromRust: await provider.getDocument(index, 'rust-native'),
+        bulk,
+        suggestions: await provider.suggest(operations, 'pear'),
+        noSuggestions: await provider.suggest(operations, '\uFEFF'),
+        legacyId: await provider.getDocument(operations, ''),
+        lastUpdate: await provider.getDocument(operations, 'rust-updated'),
+        deletedByRust,
       }
       assert.deepEqual(native, JSON.parse(JSON.stringify(reference)))
+      assert.deepEqual(
+        await provider.suggest(operations, 'pear', { fields: ['longTitle'] }),
+        reference.suggestions,
+      )
+      await provider.delete(operations, 'rust-updated')
+      assert.equal(await provider.getDocument(operations, 'rust-updated'), null)
     } finally {
       await provider.deleteIndex(index)
     }

@@ -183,22 +183,9 @@ impl DatabaseSearchBinding<'_> {
         tables: Tables,
         query: &SearchQuery,
     ) -> Result<SearchResult, SearchFailure> {
-        let sqlite = matches!(self.backend, Backend::Sqlite);
-        if !sqlite
-            && (query.text.len() > 4096
-                || query.filters.len() > 64
-                || query.facets.len() > 32
-                || query.sort.len() > 16)
-        {
-            return Err(SearchError::InvalidInput.into());
-        }
         let began = Instant::now();
         let page = query.page;
-        let per_page = if sqlite {
-            query.per_page
-        } else {
-            query.per_page.min(1000)
-        };
+        let per_page = query.per_page;
         let offset = u64::from(page.get() - 1) * u64::from(per_page);
         if offset > MAX_SAFE_OFFSET {
             return Err(SearchError::InvalidInput.into());
@@ -326,10 +313,6 @@ impl DatabaseSearchBinding<'_> {
         options: &SuggestOptions,
     ) -> Result<Vec<Suggestion>, SearchFailure> {
         let fields = options.fields.as_deref();
-        let sqlite = matches!(self.backend, Backend::Sqlite);
-        if !sqlite && (input.len() > 4096 || fields.is_some_and(|value| value.len() > 32)) {
-            return Err(SearchError::InvalidInput.into());
-        }
         if options.limit == 0 {
             return Ok(Vec::new());
         }
@@ -340,11 +323,7 @@ impl DatabaseSearchBinding<'_> {
         let label = label(&mut sql.bindings, &self.backend, fields)?;
         sql.predicate.push(format!("({label}) IS NOT NULL"));
         let from = sql.filtered_from();
-        let limit = sql.bindings.integer(if sqlite {
-            options.limit
-        } else {
-            options.limit.min(1000)
-        });
+        let limit = sql.bindings.integer(options.limit);
         let query = format!(
             "SELECT {label} AS text,{} AS score {from} ORDER BY score DESC,d.id ASC LIMIT {limit}",
             sql.rank
@@ -416,14 +395,19 @@ fn label(
         }
         (Backend::Sqlite, None) => "(SELECT field.value FROM json_each(d.document) AS field WHERE field.type='text' AND field.key <> 'id' ORDER BY field.id LIMIT 1)".into(),
         (Backend::Postgres(_), Some(fields)) if !fields.is_empty() => {
-            let mut ordered: Vec<_> = fields.iter().map(|field| {
-                let slot = bindings.text(field);
-                format!("CASE WHEN jsonb_typeof(d.document -> {slot}::text)='string' THEN d.document ->> {slot}::text END")
-            }).collect();
-            ordered.push("NULL".into());
-            format!("coalesce({})", ordered.join(", "))
+            let preferred = bindings.json(serde_json::to_value(fields).map_err(|_| SearchError::InvalidInput)?);
+            format!("(SELECT d.document ->> field.key FROM jsonb_array_elements_text({preferred}::jsonb) \
+                      WITH ORDINALITY AS field(key,ordinal) WHERE jsonb_typeof(d.document -> field.key) = 'string' \
+                      ORDER BY field.ordinal LIMIT 1)")
         }
-        (Backend::Postgres(_), _) => "(SELECT field.value #>> '{}' FROM jsonb_each(d.document) AS field WHERE jsonb_typeof(field.value)='string' AND field.key <> 'id' ORDER BY field.key LIMIT 1)".into(),
+        (Backend::Postgres(_), _) => {
+            // JSONB iteration gives the wire order used by pg. JavaScript lists array-index keys first.
+            "coalesce((SELECT field.value #>> '{}' FROM jsonb_each(d.document) WITH ORDINALITY AS field(key,value,ordinal) \
+             WHERE jsonb_typeof(field.value)='string' AND field.key <> 'id' \
+             ORDER BY CASE WHEN field.key ~ '^(0|[1-9][0-9]{0,9})$' \
+                           THEN CASE WHEN field.key::bigint < 4294967295 THEN field.key::bigint END END NULLS LAST, \
+                      field.ordinal LIMIT 1), '')".into()
+        }
     };
     Ok(label)
 }

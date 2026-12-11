@@ -737,6 +737,8 @@ async fn searches_existing_indexes_with_the_published_pg_provider() {
             json!({"text":"search's\u{feff}edge-case","highlight":true}),
         ),
         ("punctuation", json!({"text":"( & )"})),
+        ("widePage", json!({"perPage":2500})),
+        ("longInput", json!({"text":"a".repeat(5000)})),
     ] {
         let query: SearchQuery = serde_json::from_value(query).unwrap();
         let result = search.search(index, &query).await.unwrap();
@@ -757,6 +759,82 @@ async fn searches_existing_indexes_with_the_published_pg_provider() {
         "fromRust".into(),
         json!(search.get_document(index, "rust-native").await.unwrap()),
     );
+    let operations = "rust-operations";
+    search.create_index(operations, None).await.unwrap();
+    database
+        .query(
+            &format!("ALTER TABLE \"{prefix}rust_operations\" ADD CHECK (id <> 'rust-rejected')"),
+            &[],
+        )
+        .await
+        .unwrap();
+    let rows = [
+        ("rust-label", json!({"id":"rust-original-id", "longTitle":"Rust pear long title", "z":"Rust pear short label"})),
+        ("rust-numeric-label", json!({"10":"Rust pear ten", "2":"Rust pear two", "a":"Rust pear alphabetic"})),
+        ("rust-array", json!({"keywords":["Rust pear"], "rank":1})),
+        ("rust-updated", json!({"title":"Rust first version"})),
+        ("rust-rejected", json!({"title":"Rust disallowed row"})),
+        ("rust-updated", json!({"title":"Rust last version"})),
+        ("", json!({"title":"Rust legacy empty identifier"})),
+    ].map(|(id, value)| IndexDocument { id:id.to_owned(), document:object(value) });
+    let bulk = search.bulk_index(operations, &rows).await.unwrap();
+    assert_eq!((bulk.indexed, bulk.failed), (6, 1));
+    let bulk = json!({"indexed":bulk.indexed,"failed":bulk.failed,"errors":bulk.errors.keys().collect::<Vec<_>>()});
+    let suggestions = search
+        .suggest(operations, "pear", &SuggestOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(suggestions.len(), 3);
+    let labels = suggestions
+        .iter()
+        .map(|item| item.text.as_str())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        labels,
+        BTreeSet::from(["", "Rust pear short label", "Rust pear two"])
+    );
+    let preferred = search
+        .suggest(
+            operations,
+            "pear",
+            &SuggestOptions {
+                fields: Some(vec!["longTitle".into()]),
+                ..SuggestOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(preferred.len(), 1);
+    assert_eq!(preferred[0].text, "Rust pear long title");
+    wire.insert("bulk".into(), bulk);
+    wire.insert("suggestions".into(), json!(suggestions));
+    wire.insert(
+        "noSuggestions".into(),
+        json!(
+            search
+                .suggest(operations, "\u{feff}", &SuggestOptions::default())
+                .await
+                .unwrap()
+        ),
+    );
+    wire.insert(
+        "legacyId".into(),
+        json!(search.get_document(operations, "").await.unwrap()),
+    );
+    wire.insert(
+        "lastUpdate".into(),
+        json!(
+            search
+                .get_document(operations, "rust-updated")
+                .await
+                .unwrap()
+        ),
+    );
+    search.delete(operations, "rust-array").await.unwrap();
+    wire.insert(
+        "deletedByRust".into(),
+        json!(search.get_document(operations, "rust-array").await.unwrap()),
+    );
     published_postgres_search(
         &fixture,
         &address,
@@ -765,6 +843,14 @@ async fn searches_existing_indexes_with_the_published_pg_provider() {
         Some(&Value::Object(wire)),
     );
     assert!(search.get_document(index, "rust-published").await.is_err());
+    assert!(
+        search
+            .get_document(operations, "rust-updated")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    search.delete_index(operations).await.unwrap();
     database
         .query(
             &format!("DROP TABLE IF EXISTS \"{prefix}schema_meta\""),

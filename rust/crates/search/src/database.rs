@@ -502,9 +502,6 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
                 vec![Parameter::Text(id), Parameter::Json(&serialized)],
             ),
             Backend::Postgres(options) => {
-                if !valid_document_id(id) {
-                    return Err(SearchError::InvalidInput);
-                }
                 let text = full_text(document);
                 self.query(&format!(r#"INSERT INTO "{}" (id,document,search_vector,content)
                     VALUES ($1,$2,to_tsvector($3::regconfig,$4),$4) ON CONFLICT(id) DO UPDATE SET
@@ -568,9 +565,7 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
                 .map_err(SearchFailure::error);
             return self.observe("bulkIndex", outcome);
         }
-        if let Backend::Postgres(options) = &self.backend
-            && documents.iter().all(|entry| valid_document_id(&entry.id))
-        {
+        if let Backend::Postgres(options) = &self.backend {
             let batch = Value::Array(
                 documents
                     .iter()
@@ -709,10 +704,6 @@ fn account_for_index(result: &mut BulkIndexResult, id: &str, outcome: Result<(),
             result.errors.insert(id.to_owned(), error.to_string());
         }
     }
-}
-
-fn valid_document_id(id: &str) -> bool {
-    (1..=4096).contains(&id.len())
 }
 
 fn sanitize(value: &str) -> String {
