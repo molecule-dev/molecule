@@ -157,6 +157,13 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 				delay = min(time.Duration(min(seconds, 60))*time.Second, policy.MaxDelay)
 				event.RetryAfterSeconds = new(float64(seconds))
 			}
+		} else if p.cfg.Name == "minimax" {
+			// MiniMax's published client uses exponential backoff when the header is an HTTP date.
+			if seconds, err := strconv.ParseUint(strings.TrimSpace(retryHeader), 10, 64); err == nil {
+				limit = time.Minute
+				delay = time.Duration(min(seconds, 60)) * time.Second
+				event.RetryAfterSeconds = new(float64(seconds))
+			}
 		} else if retryAfter := vendorwire.RetryAfter(retryHeader, time.Now()); retryAfter != nil {
 			seconds := retryAfter.Seconds()
 			event.RetryAfterSeconds = &seconds

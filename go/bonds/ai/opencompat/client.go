@@ -89,6 +89,9 @@ func New(cfg Config) (*Provider, error) {
 			cfg.MaxTokens = 4096
 		}
 	}
+	if cfg.Name == "minimax" {
+		cfg.IncludeUsage = true
+	}
 	if cfg.QuotaSemantics == "" {
 		cfg.QuotaSemantics = RetryableQuota
 		host := strings.ToLower(strings.TrimSuffix(address.Hostname(), "."))
@@ -437,7 +440,7 @@ func (p *Provider) chatStream(input ai.Chat, meta ai.Meta, emit ai.Emit) streamS
 	conventions := vendorChatConventions(p.cfg.Name)
 	return streamState{meta: meta, emit: emit, tools: make(map[int]*toolState), reasoningFirst: conventions,
 		checkIdentity: conventions, alibaba: p.cfg.Name == "alibaba", deepSeek: p.cfg.Name == "deepseek",
-		zhipu: p.cfg.Name == "zhipu", xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
+		zhipu: p.cfg.Name == "zhipu", xai: p.cfg.Name == "xai", minimax: p.cfg.Name == "minimax", user: input.EndUserID.Value()}
 }
 
 func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, error) {
@@ -447,14 +450,6 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 	if len(input.RequestID) > 128 || strings.ContainsAny(input.RequestID, "\r\n\x00") {
 		return httpclient.Request{}, errors.New("ai: invalid request identity")
 	}
-	if p.cfg.API == Responses {
-		body, err := responsesBody(input, model, p.cfg.Name)
-		if err != nil {
-			return httpclient.Request{}, err
-		}
-		return p.postRequest(input, body), nil
-	}
-	moonshot := p.cfg.Name == "moonshot"
 	line := miniMaxText
 	if p.cfg.Name == "minimax" {
 		var err error
@@ -463,6 +458,14 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 			return httpclient.Request{}, err
 		}
 	}
+	if p.cfg.API == Responses {
+		body, err := responsesBody(input, model, p.cfg.Name)
+		if err != nil {
+			return httpclient.Request{}, err
+		}
+		return p.postRequest(input, body), nil
+	}
+	moonshot := p.cfg.Name == "moonshot"
 	messages, err := p.history(input.Messages, line, input.Thinking != nil)
 	if err != nil {
 		return httpclient.Request{}, err

@@ -93,6 +93,7 @@ type streamState struct {
 	zhipu          bool
 	searched       bool
 	xai            bool
+	minimax        bool
 	user           string
 }
 
@@ -271,6 +272,9 @@ func (s *streamState) done() error {
 	for _, index := range indices {
 		t := s.tools[index]
 		raw := json.RawMessage(t.arguments.String())
+		if s.minimax && !json.Valid(raw) {
+			raw = json.RawMessage(`{}`)
+		}
 		if !t.started || !json.Valid(raw) || s.deepSeek && !strings.HasPrefix(strings.TrimSpace(string(raw)), "{") {
 			return ai.ErrIncomplete
 		}
