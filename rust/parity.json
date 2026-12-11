@@ -9417,6 +9417,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "preview_follows_a_checked_redirect_caps_bodies_and_caches_successes",
+          "mode": "contract",
+          "path": "rust/crates/page-metadata/tests/link_preview_contract.rs",
+          "receipt": "rust/evidence/link-preview-published-closed-head-contract.json"
+        },
+        {
           "case": "preview_parses_metadata_in_order_and_resolves_only_web_links",
           "mode": "contract",
           "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
