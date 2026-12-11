@@ -134,7 +134,10 @@ async fn posthog_buffered_provider_matches_published_event_privacy_and_identity(
             group_type: "rust-team".into(),
             ..Options::default()
         },
-        BufferOptions::default(),
+        BufferOptions {
+            flush_interval: Duration::ZERO,
+            ..BufferOptions::default()
+        },
     )
     .unwrap();
     provider
@@ -190,6 +193,9 @@ async fn posthog_buffered_provider_matches_published_event_privacy_and_identity(
             .await,
         Err(AnalyticsError::Transport(HttpError::InvalidRequest)),
     ));
+    provider.reset().await.unwrap();
+    assert!(requests.try_recv().is_err());
+    provider.flush().await.unwrap();
     provider.shutdown().await.unwrap();
     let mut native = requests.try_recv().unwrap();
     assert_eq!(native["api_key"], "rust-fixture-key");
@@ -306,6 +312,7 @@ async fn buffered_posthog_delivers_threshold_tick_flush_and_shutdown_events() {
         Err(AnalyticsError::Transport(HttpError::Unavailable))
     );
 
+    let interval = Duration::from_millis(200);
     let timed = PostHog::buffered(
         Some("rust-fixture-key".into()),
         Options {
@@ -313,17 +320,20 @@ async fn buffered_posthog_delivers_threshold_tick_flush_and_shutdown_events() {
             ..Options::default()
         },
         BufferOptions {
-            flush_interval: Duration::from_millis(25),
+            flush_interval: interval,
             ..BufferOptions::default()
         },
     )
     .unwrap();
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    let queued_at = tokio::time::Instant::now();
     timed.track(make_event("rust-timer")).await.unwrap();
     let batch = tokio::time::timeout(Duration::from_secs(5), requests.recv())
         .await
         .unwrap()
         .unwrap();
     assert_eq!(batch["batch"][0]["event"], "rust-timer");
+    assert!(queued_at.elapsed() >= interval);
     timed.shutdown().await.unwrap();
     server.abort();
 }

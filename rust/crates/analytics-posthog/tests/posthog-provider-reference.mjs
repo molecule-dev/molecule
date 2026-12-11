@@ -24,6 +24,7 @@ try {
     host: `http://127.0.0.1:${server.address().port}`,
     apiKey: 'rust-fixture-key',
     groupType: 'rust-team',
+    flushInterval: 0,
   })
   await provider.identify({
     userId: 'rust-test',
@@ -44,6 +45,8 @@ try {
   })
   await provider.page({ path: '/rust-public', properties: { page_name: 'rust-override' } })
   await provider.group('rust-group', { plan: 'rust-sample' })
+  await provider.reset()
+  assert.equal(requests.length, 0)
   await provider.flush()
   assert.equal(requests.length, 1)
   const [payload] = requests

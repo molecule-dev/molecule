@@ -5,7 +5,7 @@ use serde_json::value::RawValue;
 use tokio::{
     sync::{mpsc, oneshot, watch},
     task::AbortHandle,
-    time::{self, MissedTickBehavior},
+    time,
 };
 
 use super::Ingest;
@@ -20,6 +20,7 @@ const MAX_RETRIES: usize = 3;
 /// PostHog batch size, periodic flush interval, and maximum queued events.
 pub struct BufferOptions {
     pub flush_at: NonZeroUsize,
+    /// Maximum wait after an event opens a batch. A zero interval disables timed flushes.
     pub flush_interval: Duration,
     pub queue_capacity: NonZeroUsize,
 }
@@ -51,8 +52,7 @@ pub(super) struct Buffered {
 
 impl Buffered {
     pub(super) fn new(ingest: Ingest, settings: BufferOptions) -> Result<Self, HttpError> {
-        if settings.flush_interval.is_zero()
-            || settings.queue_capacity.get() > MAX_QUEUED_EVENTS
+        if settings.queue_capacity.get() > MAX_QUEUED_EVENTS
             || settings.flush_at.get() > MAX_QUEUED_EVENTS
         {
             return Err(HttpError::InvalidConfiguration);
@@ -175,8 +175,9 @@ async fn run(
     settings: BufferOptions,
     start: time::Instant,
 ) -> Outcome {
-    let mut timer = time::interval_at(start, settings.flush_interval);
-    timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let timer = time::sleep_until(start);
+    tokio::pin!(timer);
+    let timed = !settings.flush_interval.is_zero();
     let mut batch = Batch::default();
     let mut closing = false;
     loop {
@@ -190,6 +191,11 @@ async fn run(
                     let bytes = event.get().len() + 1;
                     if batch.bytes + bytes > MAX_BATCH_BYTES {
                         batch.deliver(&ingest).await;
+                    }
+                    if timed && batch.events.is_empty()
+                        && let Some(deadline) = time::Instant::now().checked_add(settings.flush_interval)
+                    {
+                        timer.as_mut().reset(deadline);
                     }
                     batch.events.push(event);
                     batch.bytes += bytes;
@@ -208,7 +214,7 @@ async fn run(
                 }
                 None => break,
             },
-            _ = timer.tick(), if !closing => batch.deliver(&ingest).await,
+            _ = &mut timer, if timed && !closing && !batch.events.is_empty() => batch.deliver(&ingest).await,
         }
     }
     batch.deliver(&ingest).await;
