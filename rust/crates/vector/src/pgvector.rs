@@ -49,13 +49,28 @@ impl Pgvector {
         let registry_name = identifier(&format!("{}collections", options.table_prefix))
             .map_err(|_| VectorError::InvalidConfiguration)?;
         let registry = format!("{schema}.{registry_name}");
-        database
-            .query("CREATE EXTENSION IF NOT EXISTS vector", &[])
-            .await?;
-        database.query(&format!("CREATE TABLE IF NOT EXISTS {registry} (
-            name TEXT PRIMARY KEY, dimension INTEGER NOT NULL, metric TEXT NOT NULL DEFAULT 'cosine',
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        )"), &[]).await?;
+        let create_registry = format!(
+            "CREATE TABLE IF NOT EXISTS {registry} (
+                name TEXT PRIMARY KEY, dimension INTEGER NOT NULL, metric TEXT NOT NULL DEFAULT 'cosine',
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )"
+        );
+        with_transaction(database.as_ref(), |transaction| {
+            Box::pin(async move {
+                transaction
+                    .query(
+                        "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('molecule-pgvector-bootstrap', 0))",
+                        &[],
+                    )
+                    .await?;
+                transaction
+                    .query("CREATE EXTENSION IF NOT EXISTS vector", &[])
+                    .await?;
+                transaction.query(&create_registry, &[]).await?;
+                Ok::<(), VectorError>(())
+            })
+        })
+        .await?;
         Ok(Self {
             database,
             schema,

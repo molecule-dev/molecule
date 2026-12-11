@@ -153,15 +153,23 @@ async fn pgvector_live_collection_and_similarity_contract() {
             .unwrap(),
     );
     let prefix = format!("rust-{}_", Uuid::new_v4());
-    let store = Pgvector::open(
-        db.clone(),
-        PgvectorOptions {
-            table_prefix: prefix.clone(),
-            ..PgvectorOptions::default()
-        },
-    )
-    .await
-    .unwrap();
+    let options = || PgvectorOptions {
+        table_prefix: prefix.clone(),
+        ..PgvectorOptions::default()
+    };
+    let (store, concurrent) = tokio::join!(
+        Pgvector::open(db.clone(), options()),
+        Pgvector::open(db.clone(), options()),
+    );
+    let store = store.unwrap();
+    assert!(
+        concurrent
+            .unwrap()
+            .list_collections()
+            .await
+            .unwrap()
+            .is_empty()
+    );
     assert!(store.list_collections().await.unwrap().is_empty());
     let col = collection("rust-target", 2, Metric::Cosine);
     let (a, b) = tokio::join!(store.create_collection(&col), store.create_collection(&col));
