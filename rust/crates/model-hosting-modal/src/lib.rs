@@ -442,10 +442,12 @@ impl Modal {
 
     async fn poll_health(
         &self,
+        spec_name: &str,
         url: &str,
         health_path: &str,
         access: Access,
         budget: Duration,
+        options: &DeployOptions,
     ) -> Result<bool, Error> {
         let Some(client) = &self.http_client else {
             return Err(Error::Unavailable);
@@ -470,13 +472,20 @@ impl Modal {
             let request = builder
                 .body(Vec::new())
                 .map_err(|_| Error::InvalidEnvironment)?;
-            if let Ok(response) = client
+            match client
                 .request_with_status(request, Some(probe_timeout))
                 .await
             {
-                let status = response.status().as_u16();
-                if (200..300).contains(&status) {
-                    return Ok(true);
+                Ok(response) => {
+                    let status = response.status().as_u16();
+                    if (200..300).contains(&status) {
+                        options.emit_log(&format!("modal: {spec_name} healthy"));
+                        return Ok(true);
+                    }
+                    options.emit_log(&format!("modal: health {status}, retrying"));
+                }
+                Err(_) => {
+                    options.emit_log("modal: health probe failed, retrying");
                 }
             }
             let left = deadline.saturating_duration_since(Instant::now());
@@ -585,6 +594,7 @@ impl Provider for Modal {
         if let Some(progress) = &options.progress {
             progress(EndpointStatus::Deploying);
         }
+        options.emit_log(&format!("modal: deploying {}", spec.name));
         let run = self
             .runner
             .exec(
@@ -615,7 +625,14 @@ impl Provider for Modal {
 
         let budget = options.timeout.unwrap_or(DEFAULT_DEPLOY_TIMEOUT);
         let ready = self
-            .poll_health(&url, &spec.health_path, spec.access, budget)
+            .poll_health(
+                &spec.name,
+                &url,
+                &spec.health_path,
+                spec.access,
+                budget,
+                &options,
+            )
             .await?;
         let status = if ready {
             EndpointStatus::Ready
@@ -866,12 +883,8 @@ pub fn app_source(
     if let Some(gpu) = gpu {
         fn_args.push(format!("gpu={}", to_python(&Value::String(gpu))));
     }
-    if let Some(cpu) = spec.cpu_cores() {
-        if cpu.fract() == 0.0 {
-            fn_args.push(format!("cpu={}", cpu as u64));
-        } else {
-            fn_args.push(format!("cpu={cpu}"));
-        }
+    if let Some(cpu) = validated_cpu(spec)? {
+        fn_args.push(format!("cpu={}", format_cpu(cpu)));
     }
     if let Some(memory) = spec.memory_mb {
         fn_args.push(format!("memory={}", memory.get()));
@@ -1025,7 +1038,23 @@ fn label(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
 }
 
+fn validated_cpu(spec: &EndpointSpec) -> Result<Option<f64>, Error> {
+    match spec.cpu {
+        None => Ok(None),
+        Some(_) => spec.cpu_cores().map(Some).ok_or(Error::InvalidEnvironment),
+    }
+}
+
+fn format_cpu(cores: f64) -> String {
+    if cores.fract() == 0.0 && cores <= u64::MAX as f64 {
+        (cores as u64).to_string()
+    } else {
+        cores.to_string()
+    }
+}
+
 pub fn estimate(spec: &EndpointSpec, load: ExpectedLoad) -> Result<CostEstimate, Error> {
+    let validated = validated_cpu(spec)?;
     let mut basis = Vec::new();
     let mut add = |item: String, price: f64, unit: &str, source: &str| {
         basis.push(CostBasis {
@@ -1038,12 +1067,8 @@ pub fn estimate(spec: &EndpointSpec, load: ExpectedLoad) -> Result<CostEstimate,
     };
     let mut rate = match &spec.accelerator {
         Accelerator::Cpu => {
-            let cores = spec.cpu_cores().unwrap_or(2.0);
-            let cores_label = if cores.fract() == 0.0 {
-                (cores as u64).to_string()
-            } else {
-                cores.to_string()
-            };
+            let cores = validated.unwrap_or(2.0);
+            let cores_label = format_cpu(cores);
             let price = 0.000_013_1;
             add(
                 format!("{cores_label} CPU core(s)"),

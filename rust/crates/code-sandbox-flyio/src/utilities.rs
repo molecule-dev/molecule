@@ -35,8 +35,8 @@ fn is_valid_env_name(name: &str) -> bool {
         && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
-/// Computes a lowercase hexadecimal SHA-256 digest (FIPS 180-4) using pure safe Rust.
-pub(crate) fn sha256_hex(data: &[u8]) -> String {
+/// Computes raw 32-byte SHA-256 digest (FIPS 180-4) using pure safe Rust.
+pub(crate) fn sha256_bytes(data: &[u8]) -> [u8; 32] {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
         0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
@@ -102,12 +102,49 @@ pub(crate) fn sha256_hex(data: &[u8]) -> String {
         }
     }
 
-    let mut out = String::with_capacity(64);
-    for word in h {
-        use std::fmt::Write;
-        let _ = write!(out, "{word:08x}");
+    let mut out = [0u8; 32];
+    for (i, word) in h.iter().enumerate() {
+        out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
     }
     out
+}
+
+/// Formats bytes as lowercase hexadecimal.
+pub(crate) fn hex_lower(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        use std::fmt::Write;
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// Computes a lowercase hexadecimal SHA-256 digest (FIPS 180-4) using pure safe Rust.
+pub(crate) fn sha256_hex(data: &[u8]) -> String {
+    hex_lower(&sha256_bytes(data))
+}
+
+/// Computes HMAC-SHA256 (RFC 2104) using pure safe Rust.
+pub(crate) fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
+    let mut block_key = [0u8; 64];
+    if key.len() > 64 {
+        block_key[..32].copy_from_slice(&sha256_bytes(key));
+    } else {
+        block_key[..key.len()].copy_from_slice(key);
+    }
+    let mut inner = Vec::with_capacity(64 + data.len());
+    for byte in block_key {
+        inner.push(byte ^ 0x36);
+    }
+    inner.extend_from_slice(data);
+    let inner_hash = sha256_bytes(&inner);
+
+    let mut outer = [0u8; 96];
+    for (i, byte) in block_key.into_iter().enumerate() {
+        outer[i] = byte ^ 0x5c;
+    }
+    outer[64..].copy_from_slice(&inner_hash);
+    sha256_bytes(&outer)
 }
 
 /// Encodes raw bytes into standard RFC 4648 base64.

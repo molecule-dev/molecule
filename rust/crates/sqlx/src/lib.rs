@@ -14,12 +14,12 @@ mod sqlite;
 #[cfg(feature = "mysql")]
 pub use mysql::{
     ConfiguredMysqlPool, Mysql, MysqlMigrationIssue, MysqlMigrationRestriction, MysqlSettings,
-    is_read_only_mysql_statement, translate_ddl_to_mysql,
+    is_read_only_mysql_statement, translate_ddl_to_mysql, translate_ddl_to_mysql_checked,
 };
 pub use postgres::{
     ConfiguredPostgresPool, InspectionAccess, InspectionOptions, InspectionResult, Postgres,
-    PostgresSettings, PostgresSetupError, PostgresSetupFileError, PostgresSetupOptions,
-    is_local_url,
+    PostgresSettings, PostgresSetupError, PostgresSetupFileError, PostgresSetupOptions, derive_ssl,
+    derive_ssl_with_env, is_local_url,
 };
 pub use sqlite::{ConfiguredSqlitePool, Sqlite, SqliteSettings};
 

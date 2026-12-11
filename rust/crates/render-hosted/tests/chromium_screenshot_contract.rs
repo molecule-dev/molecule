@@ -409,3 +409,216 @@ async fn chromium_screenshot_renders_scaled_png_and_bounded_full_page_jpeg() {
     assert_eq!(u32::from_be_bytes(full[16..20].try_into().unwrap()), 400);
     assert_eq!(u32::from_be_bytes(full[20..24].try_into().unwrap()), 900);
 }
+
+#[tokio::test]
+async fn chromium_screenshot_reuses_pooled_browser_with_isolated_contexts_and_egress_guards() {
+    let png_bytes: &[u8] = &[
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6,
+        0, 0, 0, 31, 21, 196, 137,
+    ];
+    let jpeg_bytes: &[u8] = &[
+        0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x03, 0x00, 0x02, 0x01, 0x01, 0x00,
+    ];
+    let encoded_png = STANDARD.encode(png_bytes);
+    let encoded_jpeg = STANDARD.encode(jpeg_bytes);
+
+    let ws_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ws_port = ws_listener.local_addr().unwrap().port();
+    type RecordedRuns = Arc<Mutex<Vec<Vec<(String, Value)>>>>;
+    let calls_by_run: RecordedRuns = Arc::new(Mutex::new(Vec::new()));
+
+    let recorded = Arc::clone(&calls_by_run);
+    let stub_task = tokio::spawn(async move {
+        // 3 connections:
+        // 0: HTML capture inside isolated context with DocumentOnly Fetch guard
+        // 1: Public URL JPEG capture reusing the SAME browser with a fresh BrowserContext
+        // 2: Browser.close on provider.close()
+        for run in 0..3usize {
+            let (stream, _) = ws_listener.accept().await.unwrap();
+            let mut ws = accept_async(stream).await.unwrap();
+            let mut run_calls = Vec::new();
+            let mut last_url = String::new();
+            while let Some(Ok(Message::Text(text))) = ws.next().await {
+                let req: Value = serde_json::from_str(&text).unwrap();
+                let id = req["id"].as_u64().unwrap();
+                let method = req["method"].as_str().unwrap().to_owned();
+                let params = req["params"].clone();
+                run_calls.push((method.clone(), params.clone()));
+
+                let result = match method.as_str() {
+                    "Target.createBrowserContext" => {
+                        json!({"browserContextId": format!("shot-ctx-{run}")})
+                    }
+                    "Target.createTarget" => json!({"targetId": format!("shot-target-{run}")}),
+                    "Target.attachToTarget" => json!({"sessionId": format!("shot-session-{run}")}),
+                    "Fetch.enable"
+                    | "Fetch.continueRequest"
+                    | "Fetch.failRequest"
+                    | "Emulation.setDeviceMetricsOverride"
+                    | "Page.enable"
+                    | "Target.closeTarget"
+                    | "Target.disposeBrowserContext"
+                    | "Browser.close" => json!({}),
+                    "Page.navigate" => {
+                        last_url = params["url"].as_str().unwrap().to_owned();
+                        if run == 0 {
+                            // Verify HTML DocumentOnly guard allows the local document URL & data:
+                            // while blocking both private loopback and external public subresources.
+                            for (rid, url) in [
+                                ("req-doc", last_url.as_str()),
+                                ("req-data", "data:image/png;base64,AA=="),
+                                ("req-private", "http://127.0.0.1/admin"),
+                                ("req-ext", "https://93.184.216.34/tracker.png"),
+                            ] {
+                                let event = json!({
+                                    "method": "Fetch.requestPaused",
+                                    "params": {
+                                        "requestId": rid,
+                                        "request": { "url": url }
+                                    }
+                                });
+                                let _ = ws.send(Message::Text(event.to_string().into())).await;
+                            }
+                        } else if run == 1 {
+                            for (rid, url) in [
+                                ("req-meta", "http://169.254.169.254/latest/meta-data/"),
+                                ("req-pub", "https://93.184.216.34/asset.png"),
+                            ] {
+                                let event = json!({
+                                    "method": "Fetch.requestPaused",
+                                    "params": {
+                                        "requestId": rid,
+                                        "request": { "url": url }
+                                    }
+                                });
+                                let _ = ws.send(Message::Text(event.to_string().into())).await;
+                            }
+                        }
+                        json!({"frameId": "f1"})
+                    }
+                    "Runtime.evaluate" => {
+                        json!({"result": {"value": {"ready": "complete", "url": last_url}}})
+                    }
+                    "Page.captureScreenshot" => {
+                        let data = if params["format"] == "jpeg" {
+                            &encoded_jpeg
+                        } else {
+                            &encoded_png
+                        };
+                        json!({"data": data})
+                    }
+                    _ => json!({}),
+                };
+                let reply = json!({"id": id, "result": result});
+                let _ = ws.send(Message::Text(reply.to_string().into())).await;
+                if method == "Target.disposeBrowserContext" || method == "Browser.close" {
+                    break;
+                }
+            }
+            recorded.lock().unwrap().push(run_calls);
+        }
+    });
+
+    let script_dir = tempfile::tempdir().unwrap();
+    let spawn_log = script_dir.path().join("spawns.log");
+    let script_path = script_dir.path().join("fake-pooled-shot.sh");
+    let script = format!(
+        "#!/bin/sh\necho spawned >> '{}'\nfor arg in \"$@\"; do\n  case \"$arg\" in\n    --user-data-dir=*) dir=\"${{arg#--user-data-dir=}}\" ;;\n  esac\ndone\nprintf '{ws_port}\\n/devtools/browser/deadbeef-0000-4000-8000-000000000020\\n' > \"$dir/DevToolsActivePort\"\nwhile true; do sleep 1; done\n",
+        spawn_log.display(),
+    );
+    std::fs::write(&script_path, script).unwrap();
+    let mut perms = std::fs::metadata(&script_path).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script_path, perms).unwrap();
+
+    let provider = ChromiumScreenshot::new(script_path, Duration::from_secs(10))
+        .unwrap()
+        .with_reuse_browser(true);
+    assert!(provider.reuse_browser());
+
+    let img0 = provider
+        .capture(Source::Html("<p>Pooled HTML</p>".into()), None)
+        .await
+        .unwrap();
+    assert_eq!(image_dimensions(&img0), Some((1, 1)));
+
+    let img1 = provider
+        .capture(
+            Source::Url("https://93.184.216.34/page".parse().unwrap()),
+            Some(Options {
+                format: Some(Format::Jpeg),
+                quality: Some(85),
+                ..Default::default()
+            }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(image_dimensions(&img1), Some((2, 3)));
+
+    // Single Chromium launch reused across HTML and URL captures.
+    assert_eq!(
+        std::fs::read_to_string(&spawn_log).unwrap().lines().count(),
+        1
+    );
+
+    provider.close().await;
+    stub_task.await.unwrap();
+
+    let runs = calls_by_run.lock().unwrap();
+    assert_eq!(runs.len(), 3);
+
+    // Run 0 (HTML): isolated BrowserContext + DocumentOnly egress guard.
+    assert!(
+        runs[0]
+            .iter()
+            .any(|(m, p)| { m == "Target.createTarget" && p["browserContextId"] == "shot-ctx-0" })
+    );
+    assert!(runs[0].iter().any(|(m, p)| {
+        m == "Target.disposeBrowserContext" && p["browserContextId"] == "shot-ctx-0"
+    }));
+    assert!(
+        runs[0]
+            .iter()
+            .any(|(m, p)| m == "Fetch.continueRequest" && p["requestId"] == "req-doc")
+    );
+    assert!(
+        runs[0]
+            .iter()
+            .any(|(m, p)| m == "Fetch.continueRequest" && p["requestId"] == "req-data")
+    );
+    assert!(
+        runs[0]
+            .iter()
+            .any(|(m, p)| m == "Fetch.failRequest" && p["requestId"] == "req-private")
+    );
+    assert!(
+        runs[0]
+            .iter()
+            .any(|(m, p)| m == "Fetch.failRequest" && p["requestId"] == "req-ext")
+    );
+    assert!(!runs[0].iter().any(|(m, _)| m == "Browser.close"));
+
+    // Run 1 (URL): fresh BrowserContext + PublicOnly egress guard.
+    assert!(
+        runs[1]
+            .iter()
+            .any(|(m, p)| { m == "Target.createTarget" && p["browserContextId"] == "shot-ctx-1" })
+    );
+    assert!(runs[1].iter().any(|(m, p)| {
+        m == "Target.disposeBrowserContext" && p["browserContextId"] == "shot-ctx-1"
+    }));
+    assert!(
+        runs[1]
+            .iter()
+            .any(|(m, p)| m == "Fetch.failRequest" && p["requestId"] == "req-meta")
+    );
+    assert!(
+        runs[1]
+            .iter()
+            .any(|(m, p)| m == "Fetch.continueRequest" && p["requestId"] == "req-pub")
+    );
+    assert!(!runs[1].iter().any(|(m, _)| m == "Browser.close"));
+
+    // Run 2: graceful Browser.close on provider.close().
+    assert!(runs[2].iter().any(|(m, _)| m == "Browser.close"));
+}

@@ -2,26 +2,30 @@ use std::{
     path::Path,
     process::Command,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
 };
 
+use async_trait::async_trait;
 use axum::{
     Router,
-    body::Bytes,
+    body::{Body, Bytes, to_bytes},
     extract::Request,
-    routing::{get, post},
+    routing::{any, get, post},
 };
 use flate2::{Compression, write::GzEncoder};
-use http::{HeaderMap, HeaderValue, Request as Outbound, StatusCode};
+use http::{HeaderMap, HeaderValue, Method, Request as Outbound, Response, StatusCode, header};
 use molecule_api::{
     bond::Registry,
-    http::{HttpClient, HttpError, RedirectMode, RequestError, RequestOptions, response_json},
+    http::{
+        CredentialsMode, HttpClient, HttpError, RedirectMode, RequestBody, RequestError,
+        RequestOptions, ResponseType, response_json, response_text,
+    },
 };
 use molecule_api_http::application_client;
-use molecule_api_http::interceptors::{Config, Intercepted};
+use molecule_api_http::interceptors::{Config, Defaults, Intercepted, REDACTED, sanitize_request};
 use serde_json::{Value, json};
 
 #[tokio::test]
@@ -384,8 +388,6 @@ async fn service(app: Router) -> String {
 
 #[tokio::test]
 async fn intercepted_create_sanitize_redirects_and_axios_decompression_contract() {
-    use molecule_api_http::interceptors::{Defaults, REDACTED, sanitize_request};
-
     let foreign = service(Router::new().route("/away", get(|| async { "nope" }))).await;
     let foreign_url = format!("{foreign}/away");
     let app =
@@ -592,4 +594,607 @@ async fn intercepted_create_sanitize_redirects_and_axios_decompression_contract(
     assert_eq!(redacted.headers()["accept"], "application/json");
     assert_eq!(redacted.body(), REDACTED.as_bytes());
     assert_eq!(secret.body(), b"secret-payload");
+}
+
+#[derive(Debug, Eq, PartialEq)]
+struct RecordedCall {
+    uri: String,
+    credentials: Option<CredentialsMode>,
+    response_type: Option<ResponseType>,
+    redirect: RedirectMode,
+}
+
+#[derive(Default)]
+struct RecordingTransport {
+    seen: Mutex<Vec<RecordedCall>>,
+}
+
+#[async_trait]
+impl HttpClient for RecordingTransport {
+    async fn request(
+        &self,
+        request: Outbound<Vec<u8>>,
+        _timeout: Option<Duration>,
+    ) -> Result<Response<Vec<u8>>, HttpError> {
+        self.seen.lock().unwrap().push(RecordedCall {
+            uri: request.uri().to_string(),
+            credentials: request.extensions().get::<CredentialsMode>().copied(),
+            response_type: request.extensions().get::<ResponseType>().copied(),
+            redirect: request
+                .extensions()
+                .get::<RedirectMode>()
+                .copied()
+                .unwrap_or_default(),
+        });
+        Ok(Response::builder()
+            .status(StatusCode::OK)
+            .body(br#"{"recorded":true}"#.to_vec())
+            .unwrap())
+    }
+}
+
+#[tokio::test]
+async fn intercepted_application_relative_urls_default_content_type_extensions_and_error_classification()
+ {
+    let foreign = service(Router::new().route("/away", get(|| async { "foreign" }))).await;
+    let app = Router::new()
+        .route(
+            "/api/echo",
+            any(|request: Request| async {
+                let (parts, data) = request.into_parts();
+                let body = to_bytes(data, 1024).await.unwrap();
+                axum::Json(json!({
+                    "method": parts.method.as_str(),
+                    "query": parts.uri.query(),
+                    "contentTypes": parts
+                        .headers
+                        .get_all("content-type")
+                        .iter()
+                        .map(|value| value.to_str().unwrap())
+                        .collect::<Vec<_>>(),
+                    "client": parts.headers.get("x-client").and_then(|v| v.to_str().ok()),
+                    "child": parts.headers.get("x-child").and_then(|v| v.to_str().ok()),
+                    "body": String::from_utf8_lossy(&body),
+                }))
+            }),
+        )
+        .route(
+            "/api/users",
+            get(|request: Request| async move {
+                axum::Json(json!({
+                    "path": request.uri().path(),
+                    "query": request.uri().query(),
+                }))
+            }),
+        )
+        .route("/api/v1:batchGet", get(|| async { r#"{"batch":true}"# }))
+        .route("/api/malformed", get(|| async { "{not valid json" }))
+        .route("/api/no-content", get(|| async { StatusCode::NO_CONTENT }))
+        .route("/api/empty", get(|| async { "" }))
+        .route("/api/null", get(|| async { "null" }))
+        .route("/api/binary", get(|| async { vec![0x00, 0x7f, 0xff] }))
+        .route(
+            "/api/cookies",
+            get(|| async {
+                Response::builder()
+                    .header("set-cookie", "c1=v1")
+                    .header("set-cookie", "c2=v2")
+                    .body(Body::from(r#"{"ok":true}"#))
+                    .unwrap()
+            }),
+        )
+        .route(
+            "/api/redirect",
+            get(|| async { (StatusCode::TEMPORARY_REDIRECT, [("location", "/api/users")]) }),
+        )
+        .route(
+            "/api/slow",
+            get(|| async {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                StatusCode::OK
+            }),
+        );
+    let origin = service(app).await;
+
+    // Bond Intercepted with base_url and a custom default Content-Type into ApplicationClient.
+    let registry = Registry::default();
+    let app_client = application_client(&registry).unwrap();
+    let parent = Arc::new(
+        Intercepted::new(Config {
+            base_url: Some(format!("{origin}/api")),
+            headers: HeaderMap::from_iter([
+                (
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("application/vnd.api+json"),
+                ),
+                (
+                    http::HeaderName::from_static("x-client"),
+                    HeaderValue::from_static("parent"),
+                ),
+            ]),
+            timeout: Duration::from_secs(5),
+        })
+        .unwrap(),
+    );
+    app_client.set_client(parent.clone()).unwrap();
+    assert!(app_client.has_client());
+
+    // Relative URL delegation (with query + fragment stripping) resolves against Intercepted base_url.
+    let mut query_opts = RequestOptions::default();
+    query_opts.query.push(("q".into(), "a b".into()));
+    let users = app_client
+        .get("/users?role=admin#section", query_opts)
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&users),
+        Ok(Some(json!({
+            "path": "/api/users",
+            "query": "role=admin&q=a%20b",
+        })))
+    );
+
+    // Relative path with colon segment also delegates cleanly through ApplicationClient.
+    let colon = app_client
+        .get("/v1:batchGet", RequestOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&colon),
+        Ok(Some(json!({"batch": true})))
+    );
+    // Direct Intercepted calls also accept bare relative segments without a leading slash.
+    let bare_rel = parent
+        .request(Outbound::get("users").body(Vec::new()).unwrap(), None)
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&bare_rel).unwrap().unwrap()["path"],
+        "/api/users"
+    );
+
+    // Default Content-Type on Intercepted is preserved for POST/PUT/DELETE, while caller overrides win.
+    let posted = app_client
+        .post(
+            "/echo",
+            RequestBody::Json(json!({"name": "widget"})),
+            RequestOptions::default(),
+        )
+        .await
+        .unwrap();
+    let posted_body = response_json::<Value>(&posted).unwrap().unwrap();
+    assert_eq!(posted_body["method"], "POST");
+    assert_eq!(
+        posted_body["contentTypes"],
+        json!(["application/vnd.api+json"])
+    );
+    assert_eq!(posted_body["client"], "parent");
+    assert_eq!(posted_body["body"], r#"{"name":"widget"}"#);
+
+    let put_reply = app_client
+        .put(
+            "/echo",
+            RequestBody::Json(json!({"updated": true})),
+            RequestOptions::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&put_reply).unwrap().unwrap()["contentTypes"],
+        json!(["application/vnd.api+json"])
+    );
+
+    let mut patch_opts = RequestOptions::default();
+    patch_opts.headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/merge-patch+json"),
+    );
+    let patched = app_client
+        .patch(
+            "/echo",
+            RequestBody::Json(json!({"status": "active"})),
+            patch_opts,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&patched).unwrap().unwrap()["contentTypes"],
+        json!(["application/merge-patch+json"])
+    );
+
+    let deleted = app_client
+        .delete(
+            "/echo",
+            RequestBody::Bytes(b"raw-del".to_vec()),
+            RequestOptions::default(),
+        )
+        .await
+        .unwrap();
+    let deleted_body = response_json::<Value>(&deleted).unwrap().unwrap();
+    assert_eq!(deleted_body["method"], "DELETE");
+    assert_eq!(deleted_body["body"], "raw-del");
+
+    let head = app_client
+        .request(
+            Method::HEAD,
+            "/echo",
+            RequestBody::Empty,
+            RequestOptions::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(head.status(), StatusCode::OK);
+    assert!(head.body().is_empty());
+
+    let opts_reply = app_client
+        .request(
+            Method::OPTIONS,
+            "/echo",
+            RequestBody::Empty,
+            RequestOptions::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&opts_reply).unwrap().unwrap()["method"],
+        "OPTIONS"
+    );
+
+    // Protocol-relative and foreign-origin URLs are still rejected.
+    assert!(matches!(
+        app_client
+            .get("//evil.example.test/leak", RequestOptions::default())
+            .await,
+        Err(RequestError::Transport(HttpError::InvalidRequest))
+    ));
+    assert!(matches!(
+        app_client
+            .get(&format!("{foreign}/away"), RequestOptions::default())
+            .await,
+        Err(RequestError::Transport(HttpError::InvalidRequest))
+    ));
+
+    // Derived child via create(Defaults) replaces Content-Type cleanly without sharing parent hooks.
+    let parent_hook_hits = Arc::new(AtomicUsize::new(0));
+    let parent_remove = parent.add_request({
+        let hits = parent_hook_hits.clone();
+        move |req| {
+            hits.fetch_add(1, Ordering::SeqCst);
+            async move { Ok(req) }
+        }
+    });
+    let child = Arc::new(
+        parent
+            .create(Defaults {
+                headers: HeaderMap::from_iter([
+                    (
+                        header::CONTENT_TYPE,
+                        HeaderValue::from_static("application/merge-patch+json"),
+                    ),
+                    (
+                        http::HeaderName::from_static("x-child"),
+                        HeaderValue::from_static("yes"),
+                    ),
+                ]),
+                ..Defaults::default()
+            })
+            .unwrap(),
+    );
+    app_client.replace_client(child.clone());
+    let child_reply = app_client
+        .post(
+            "/echo",
+            RequestBody::Json(json!({"c": 1})),
+            RequestOptions::default(),
+        )
+        .await
+        .unwrap();
+    let child_payload = response_json::<Value>(&child_reply).unwrap().unwrap();
+    assert_eq!(
+        child_payload["contentTypes"],
+        json!(["application/merge-patch+json"])
+    );
+    assert_eq!(child_payload["client"], "parent");
+    assert_eq!(child_payload["child"], "yes");
+    assert_eq!(parent_hook_hits.load(Ordering::SeqCst), 0);
+    parent_remove.remove();
+
+    // CredentialsMode, ResponseType, and RedirectMode flow through Intercepted hooks & transport.
+    let observed_request = Arc::new(Mutex::new(Vec::new()));
+    let observed_response_types = Arc::new(Mutex::new(Vec::new()));
+    let response_hook_calls = Arc::new(AtomicUsize::new(0));
+    let error_hook_seen = Arc::new(Mutex::new(Vec::new()));
+
+    let req_handle = child.add_request({
+        let observed = observed_request.clone();
+        move |req| {
+            let entry = (
+                req.extensions().get::<CredentialsMode>().copied(),
+                req.extensions().get::<ResponseType>().copied(),
+                req.extensions()
+                    .get::<RedirectMode>()
+                    .copied()
+                    .unwrap_or_default(),
+            );
+            observed.lock().unwrap().push(entry);
+            async move { Ok(req) }
+        }
+    });
+    let resp_handle = child.add_response({
+        let observed = observed_response_types.clone();
+        let calls = response_hook_calls.clone();
+        move |resp| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            observed
+                .lock()
+                .unwrap()
+                .push(resp.extensions().get::<ResponseType>().copied());
+            async move { Ok(resp) }
+        }
+    });
+    let err_handle = child.add_error({
+        let seen = error_hook_seen.clone();
+        move |err| {
+            seen.lock().unwrap().push(err);
+            async move { err }
+        }
+    });
+
+    // Multi-valued response headers preserved through response interceptor.
+    let cookie_resp = app_client
+        .get(
+            "/cookies",
+            RequestOptions {
+                credentials: Some(CredentialsMode::Include),
+                response_type: Some(ResponseType::Json),
+                ..RequestOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let set_cookies: Vec<_> = cookie_resp
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .map(|v| v.to_str().unwrap())
+        .collect();
+    assert_eq!(set_cookies, vec!["c1=v1", "c2=v2"]);
+    assert_eq!(
+        *observed_request.lock().unwrap(),
+        vec![(
+            Some(CredentialsMode::Include),
+            Some(ResponseType::Json),
+            RedirectMode::Follow
+        )]
+    );
+    assert_eq!(
+        *observed_response_types.lock().unwrap(),
+        vec![Some(ResponseType::Json)]
+    );
+
+    // ResponseType::Json rejects malformed non-empty JSON, skips response hooks, invokes error hooks.
+    let before_resp_calls = response_hook_calls.load(Ordering::SeqCst);
+    let bad_json = app_client
+        .get(
+            "/malformed",
+            RequestOptions {
+                response_type: Some(ResponseType::Json),
+                ..RequestOptions::default()
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        bad_json,
+        RequestError::Transport(HttpError::InvalidResponse)
+    ));
+    assert_eq!(
+        response_hook_calls.load(Ordering::SeqCst),
+        before_resp_calls
+    );
+    assert_eq!(
+        error_hook_seen.lock().unwrap().last().copied(),
+        Some(HttpError::InvalidResponse)
+    );
+
+    // 204 / empty / null succeed under ResponseType::Json; Text/Blob/ArrayBuffer succeed on non-JSON.
+    for path in ["/no-content", "/empty", "/null"] {
+        let reply = app_client
+            .get(
+                path,
+                RequestOptions {
+                    response_type: Some(ResponseType::Json),
+                    ..RequestOptions::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(response_json::<Value>(&reply), Ok(None));
+    }
+    let text_reply = app_client
+        .get(
+            "/malformed",
+            RequestOptions {
+                response_type: Some(ResponseType::Text),
+                ..RequestOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(response_text(&text_reply), "{not valid json");
+    for rt in [ResponseType::Blob, ResponseType::ArrayBuffer] {
+        let bin = app_client
+            .get(
+                "/binary",
+                RequestOptions {
+                    response_type: Some(rt),
+                    ..RequestOptions::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(bin.body(), &[0x00, 0x7f, 0xff]);
+    }
+
+    // RedirectMode::Manual returns 307 Rejected with Location; RedirectMode::Error returns Unavailable.
+    let manual_err = app_client
+        .get(
+            "/redirect",
+            RequestOptions {
+                redirect: RedirectMode::Manual,
+                ..RequestOptions::default()
+            },
+        )
+        .await
+        .unwrap_err();
+    let manual_resp = manual_err.response().unwrap();
+    assert_eq!(manual_resp.status(), StatusCode::TEMPORARY_REDIRECT);
+    assert_eq!(manual_resp.headers()["location"], "/api/users");
+
+    let error_redirect = app_client
+        .get(
+            "/redirect",
+            RequestOptions {
+                redirect: RedirectMode::Error,
+                ..RequestOptions::default()
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error_redirect,
+        RequestError::Transport(HttpError::Unavailable)
+    ));
+
+    // Timeout and cancellation classification through ApplicationClient -> Intercepted.
+    let timeout_err = app_client
+        .get(
+            "/slow",
+            RequestOptions {
+                timeout: Some(Duration::from_millis(25)),
+                ..RequestOptions::default()
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(timeout_err.is_timeout());
+    assert!(!timeout_err.is_cancelled());
+    let last_hook_err = error_hook_seen.lock().unwrap().last().copied().unwrap();
+    assert!(last_hook_err.is_timeout());
+    assert!(!last_hook_err.is_cancelled());
+
+    let cancel_opts = RequestOptions::default();
+    let cancel_token = cancel_opts.cancel.clone();
+    let (cancelled, ()) = tokio::join!(app_client.get("/slow", cancel_opts), async {
+        tokio::time::sleep(Duration::from_millis(15)).await;
+        cancel_token.cancel();
+    });
+    let cancel_err = cancelled.unwrap_err();
+    assert!(cancel_err.is_cancelled());
+    assert!(!cancel_err.is_timeout());
+
+    req_handle.remove();
+    resp_handle.remove();
+    err_handle.remove();
+
+    // Base-less Intercepted lets a request hook rewrite a relative URI and refuses unrewritten ones.
+    let baseless_reg = Registry::default();
+    let baseless_app = application_client(&baseless_reg).unwrap();
+    let baseless = Arc::new(Intercepted::new(Config::default()).unwrap());
+    baseless_app.set_client(baseless.clone()).unwrap();
+    assert!(matches!(
+        baseless_app
+            .get("/dynamic", RequestOptions::default())
+            .await,
+        Err(RequestError::Transport(HttpError::InvalidRequest))
+    ));
+    let target = format!("{origin}/api/users");
+    baseless.add_request(move |mut req| {
+        let uri = target.parse().unwrap();
+        async move {
+            *req.uri_mut() = uri;
+            Ok(req)
+        }
+    });
+    let rewritten = baseless_app
+        .get("/dynamic", RequestOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&rewritten).unwrap().unwrap()["path"],
+        "/api/users"
+    );
+
+    // Intercepted::with_transport preserves its custom transport across create(Defaults).
+    let transport = Arc::new(RecordingTransport::default());
+    let custom_parent = Intercepted::with_transport(
+        transport.clone(),
+        Config {
+            base_url: Some("https://api.example.test/v1".into()),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let custom_child = Arc::new(custom_parent.create(Defaults::default()).unwrap());
+    let custom_reg = Registry::default();
+    let custom_app = application_client(&custom_reg).unwrap();
+    custom_app.set_client(custom_child).unwrap();
+    let recorded = custom_app
+        .get(
+            "/items",
+            RequestOptions {
+                credentials: Some(CredentialsMode::SameOrigin),
+                response_type: Some(ResponseType::ArrayBuffer),
+                redirect: RedirectMode::Manual,
+                ..RequestOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&recorded),
+        Ok(Some(json!({"recorded": true})))
+    );
+    assert_eq!(
+        *transport.seen.lock().unwrap(),
+        vec![RecordedCall {
+            uri: "https://api.example.test/v1/items".to_owned(),
+            credentials: Some(CredentialsMode::SameOrigin),
+            response_type: Some(ResponseType::ArrayBuffer),
+            redirect: RedirectMode::Manual,
+        }]
+    );
+
+    // sanitize_request preserves RedirectMode/CredentialsMode/ResponseType while redacting secrets.
+    let auth_header = format!("Basic {}-{}", "synth", "token");
+    let cookie_header = format!("sid={}-{}", "synth", "cookie");
+    let api_key_header = format!("{}-{}", "synth", "key");
+    let raw = Outbound::post("https://api.example.test/oauth/token")
+        .header("authorization", auth_header)
+        .header("cookie", cookie_header)
+        .header("x-api-key", api_key_header)
+        .header("accept", "application/json")
+        .extension(RedirectMode::Manual)
+        .extension(CredentialsMode::Include)
+        .extension(ResponseType::Json)
+        .body(b"secret-form-body".to_vec())
+        .unwrap();
+    let safe = sanitize_request(&raw);
+    assert_eq!(safe.headers()["authorization"], REDACTED);
+    assert_eq!(safe.headers()["cookie"], REDACTED);
+    assert_eq!(safe.headers()["x-api-key"], REDACTED);
+    assert_eq!(safe.headers()["accept"], "application/json");
+    assert_eq!(safe.body(), REDACTED.as_bytes());
+    assert_eq!(
+        safe.extensions().get::<RedirectMode>(),
+        Some(&RedirectMode::Manual)
+    );
+    assert_eq!(
+        safe.extensions().get::<CredentialsMode>(),
+        Some(&CredentialsMode::Include)
+    );
+    assert_eq!(
+        safe.extensions().get::<ResponseType>(),
+        Some(&ResponseType::Json)
+    );
 }

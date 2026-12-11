@@ -91,8 +91,11 @@ pub struct ClaudeCodeAgentRuntime {
 impl ClaudeCodeAgentRuntime {
     /// Create a runtime reading the bonded `code-sandbox` provider from `registry`.
     ///
-    /// Without a [`NetworkPolicyApplier`], every run is refused before credentials
-    /// enter the sandbox (matching the M-3 egress enforcement contract).
+    /// Per-run egress enforcement delegates directly to
+    /// [`Sandbox::apply_network`] on the created sandbox handle (or an explicit
+    /// [`NetworkPolicyApplier`] attached via [`Self::with_network_policy`]).
+    /// Sandboxes returning [`SandboxError::Unsupported`] are refused before any
+    /// credential enters the sandbox (matching the M-3 egress enforcement contract).
     pub fn new(registry: Arc<Registry>, config: ClaudeCodeRuntimeConfig) -> Self {
         Self {
             registry,
@@ -278,12 +281,11 @@ impl ClaudeCodeAgentRuntime {
         *sandbox_id = Some(handle.id().to_owned());
 
         // Enforce per-run egress policy BEFORE any credential enters the sandbox (M-3).
-        let Some(policy) = &self.network_policy else {
-            return Err(PhaseError::Failed(
-                "sandbox provider cannot enforce per-run egress; refusing agent run".to_owned(),
-            ));
+        let network_result = match &self.network_policy {
+            Some(policy) => policy.apply_network(handle.id(), &allow_out).await,
+            None => handle.apply_network(&allow_out).await,
         };
-        match policy.apply_network(handle.id(), &allow_out).await {
+        match network_result {
             Ok(()) => {}
             Err(SandboxError::Unsupported) => {
                 return Err(PhaseError::Failed(
@@ -424,7 +426,11 @@ impl ClaudeCodeAgentRuntime {
 
         let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let deadline_ms = total_budget_ms.saturating_sub(elapsed).max(30_000);
-        let model = spec.model.as_deref().unwrap_or(&self.default_model);
+        let model = spec
+            .model
+            .as_deref()
+            .filter(|m| !m.is_empty())
+            .unwrap_or(&self.default_model);
         let flag = model_flag(model);
         let agent_cmd = format!(
             "cd {REPO_DIR} && cat {PROMPT_PATH} | claude -p --output-format json {flag} --dangerously-skip-permissions"

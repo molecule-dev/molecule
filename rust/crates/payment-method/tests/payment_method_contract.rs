@@ -1,4 +1,7 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
 
 use async_trait::async_trait;
 use axum::{
@@ -17,8 +20,8 @@ use molecule_api::{
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_payment_method::{
-    CUSTOMERS_TABLE_NAME, Dialect, PROVIDER_NAME, PaymentMethodStore, PaymentMethods,
-    STRIPE_SECRET_KEY, TABLE_NAME, VerifiedAttachment, register_secrets,
+    AttachPaymentMethodError, CUSTOMERS_TABLE_NAME, Dialect, PROVIDER_NAME, PaymentMethodStore,
+    PaymentMethods, STRIPE_SECRET_KEY, TABLE_NAME, VerifiedAttachment, register_secrets,
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -29,6 +32,7 @@ use uuid::Uuid;
 struct Provider {
     setup: Mutex<Vec<SetupIntentParams>>,
     detached: Mutex<Vec<String>>,
+    methods: Mutex<BTreeMap<String, PaymentMethod>>,
 }
 
 #[async_trait]
@@ -48,6 +52,10 @@ impl PaymentProvider for Provider {
             client_secret: "rust-local-setup-fixture".to_owned(),
             customer_id: customer,
         })
+    }
+
+    async fn payment_method(&self, id: &str) -> Result<Option<PaymentMethod>, PaymentError> {
+        Ok(self.methods.lock().unwrap().get(id).cloned())
     }
 
     async fn detach_payment_method(&self, id: &str) -> Result<bool, PaymentError> {
@@ -559,4 +567,330 @@ async fn sqlite_payment_methods_persists_customer_idempotency_validates_provider
     assert_eq!(store.list(user_a).await.unwrap().len(), 1);
     assert!(store.remove(user_a, m1.id).await.unwrap().is_some());
     assert!(store.list(user_a).await.unwrap().is_empty());
+}
+
+struct MultiRecordLookup {
+    records: BTreeMap<Uuid, String>,
+}
+
+#[async_trait]
+impl PaymentAccountLookup for MultiRecordLookup {
+    async fn lookup(
+        &self,
+        user: Uuid,
+        provider: &str,
+    ) -> Result<Option<CustomerPayment>, PaymentError> {
+        if provider != PROVIDER_NAME {
+            return Ok(None);
+        }
+        Ok(self.records.get(&user).map(|customer_id| CustomerPayment {
+            data: json!({ "customerId": customer_id }),
+            transaction: None,
+        }))
+    }
+}
+
+struct AttachFaultyProvider(PaymentError);
+
+#[async_trait]
+impl PaymentProvider for AttachFaultyProvider {
+    fn provider_name(&self) -> &'static str {
+        PROVIDER_NAME
+    }
+
+    async fn payment_method(&self, _id: &str) -> Result<Option<PaymentMethod>, PaymentError> {
+        Err(self.0)
+    }
+}
+
+#[tokio::test]
+async fn sqlite_attach_payment_method_verifies_provider_customer_ownership_and_defaults() {
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let store = PaymentMethodStore::open(database.clone(), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let service = PaymentMethods::new(store.clone(), auth.clone(), registry.clone());
+    let app = auth.router().merge(service.router());
+
+    let (user_a, token_a) = signup(&app, "rust-attach-a").await;
+    let (user_b, token_b) = signup(&app, "rust-attach-b").await;
+    let (user_c, _) = signup(&app, "rust-attach-c").await;
+    let (user_d, _) = signup(&app, "rust-attach-d").await;
+
+    // 1. Unbonded provider -> 503 paymentMethod.error.attachFailed.
+    let unbonded = service
+        .attach_payment_method(user_a, "pm_unbonded")
+        .await
+        .unwrap_err();
+    assert_eq!(unbonded.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(unbonded.error_key(), "paymentMethod.error.attachFailed");
+
+    // 2. Unsupported and NotConfigured provider failures disambiguate cleanly.
+    registry.bond_named(
+        PAYMENTS,
+        PROVIDER_NAME,
+        Arc::new(AttachFaultyProvider(PaymentError::Unsupported)),
+    );
+    let unsupported = service
+        .attach_payment_method(user_a, "pm_unsupported")
+        .await
+        .unwrap_err();
+    assert_eq!(unsupported.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(unsupported.error_key(), "paymentMethod.error.attachFailed");
+
+    registry.bond_named(
+        PAYMENTS,
+        PROVIDER_NAME,
+        Arc::new(AttachFaultyProvider(PaymentError::NotConfigured(
+            ConfigNotConfigured::new(STRIPE_SECRET_KEY, Some("payments")),
+        ))),
+    );
+    let not_configured = service
+        .attach_payment_method(user_a, "pm_unconfigured")
+        .await
+        .unwrap_err();
+    assert_eq!(not_configured.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(not_configured.error_key(), "config.notConfigured");
+
+    // Bond a full provider for setup + attach verification.
+    let provider = Arc::new(Provider::default());
+    registry.bond_named(PAYMENTS, PROVIDER_NAME, provider.clone());
+
+    // 3. User with no stored customer ID cannot attach any card -> 404.
+    provider.methods.lock().unwrap().insert(
+        "pm_no_customer_yet".to_owned(),
+        PaymentMethod {
+            id: "pm_no_customer_yet".to_owned(),
+            brand: "visa".to_owned(),
+            last4: "4242".to_owned(),
+            exp_month: 12,
+            exp_year: 2030,
+            customer_id: Some("cus_unassigned".to_owned()),
+        },
+    );
+    let no_customer = service
+        .attach_payment_method(user_a, "pm_no_customer_yet")
+        .await
+        .unwrap_err();
+    assert_eq!(no_customer.status(), StatusCode::NOT_FOUND);
+    assert_eq!(no_customer.error_key(), "paymentMethod.error.notFound");
+
+    // Create SetupIntents so user_a and user_b each have persisted provider customer IDs.
+    let (sa, _, intent_a) = call(
+        &app,
+        "POST",
+        "/me/payment-methods/setup-intent",
+        Some(&token_a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(sa, StatusCode::CREATED);
+    let customer_a = intent_a["customerId"].as_str().unwrap().to_owned();
+
+    let (sb, _, intent_b) = call(
+        &app,
+        "POST",
+        "/me/payment-methods/setup-intent",
+        Some(&token_b),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(sb, StatusCode::CREATED);
+    let customer_b = intent_b["customerId"].as_str().unwrap().to_owned();
+
+    // 4. Reject missing PM, empty ID, detached card (customer_id: None), foreign customer, and spoofed PM id.
+    for (lookup_id, method) in [
+        ("pm_missing", None),
+        ("", None),
+        (
+            "pm_detached",
+            Some(PaymentMethod {
+                id: "pm_detached".to_owned(),
+                brand: "visa".to_owned(),
+                last4: "1111".to_owned(),
+                exp_month: 1,
+                exp_year: 2031,
+                customer_id: None,
+            }),
+        ),
+        (
+            "pm_foreign_customer",
+            Some(PaymentMethod {
+                id: "pm_foreign_customer".to_owned(),
+                brand: "visa".to_owned(),
+                last4: "2222".to_owned(),
+                exp_month: 2,
+                exp_year: 2031,
+                customer_id: Some(customer_b.clone()),
+            }),
+        ),
+        (
+            "pm_id_mismatch",
+            Some(PaymentMethod {
+                id: "pm_different_id".to_owned(),
+                brand: "visa".to_owned(),
+                last4: "3333".to_owned(),
+                exp_month: 3,
+                exp_year: 2031,
+                customer_id: Some(customer_a.clone()),
+            }),
+        ),
+    ] {
+        if let Some(method) = method {
+            provider
+                .methods
+                .lock()
+                .unwrap()
+                .insert(lookup_id.to_owned(), method);
+        }
+        let err = service
+            .attach_payment_method(user_a, lookup_id)
+            .await
+            .unwrap_err();
+        assert_eq!(err.status(), StatusCode::NOT_FOUND, "case {lookup_id}");
+        assert_eq!(
+            err.error_key(),
+            "paymentMethod.error.notFound",
+            "case {lookup_id}"
+        );
+    }
+
+    // 5. Owned card attaches with provider-supplied display fields and is_default=true for the first card.
+    provider.methods.lock().unwrap().insert(
+        "pm_a_first".to_owned(),
+        PaymentMethod {
+            id: "pm_a_first".to_owned(),
+            brand: "mastercard".to_owned(),
+            last4: "5555".to_owned(),
+            exp_month: 7,
+            exp_year: 2031,
+            customer_id: Some(customer_a.clone()),
+        },
+    );
+    let first = service
+        .attach_payment_method(user_a, "pm_a_first")
+        .await
+        .unwrap();
+    assert_eq!(first.user_id, user_a);
+    assert_eq!(first.provider, PROVIDER_NAME);
+    assert_eq!(first.provider_customer_id, customer_a);
+    assert_eq!(first.provider_payment_method_id, "pm_a_first");
+    assert_eq!(first.brand, "mastercard");
+    assert_eq!(first.last4, "5555");
+    assert_eq!((first.exp_month, first.exp_year), (7, 2031));
+    assert!(first.is_default);
+
+    // Repeat attach is idempotent and returns the same saved record.
+    let repeat = service
+        .attach_payment_method(user_a, "pm_a_first")
+        .await
+        .unwrap();
+    assert_eq!(repeat.id, first.id);
+    assert_eq!(store.list(user_a).await.unwrap().len(), 1);
+
+    // Second owned card attaches with is_default=false.
+    provider.methods.lock().unwrap().insert(
+        "pm_a_second".to_owned(),
+        PaymentMethod {
+            id: "pm_a_second".to_owned(),
+            brand: "visa".to_owned(),
+            last4: "4242".to_owned(),
+            exp_month: 12,
+            exp_year: 2032,
+            customer_id: Some(customer_a.clone()),
+        },
+    );
+    let second = service
+        .attach_payment_method(user_a, "pm_a_second")
+        .await
+        .unwrap();
+    assert!(!second.is_default);
+    assert_eq!(store.list(user_a).await.unwrap().len(), 2);
+
+    // 6. Another user cannot take over an already-stored payment method even if provider echoes their customer_id.
+    provider
+        .methods
+        .lock()
+        .unwrap()
+        .get_mut("pm_a_first")
+        .unwrap()
+        .customer_id = Some(customer_b.clone());
+    let takeover = service
+        .attach_payment_method(user_b, "pm_a_first")
+        .await
+        .unwrap_err();
+    assert_eq!(takeover.status(), StatusCode::NOT_FOUND);
+    assert_eq!(takeover.error_key(), "paymentMethod.error.notFound");
+
+    // 7. PAYMENT_RECORDS fallback resolves customer ownership when user_c has no stored customer row yet.
+    registry.bond(
+        PAYMENT_RECORDS,
+        Arc::new(MultiRecordLookup {
+            records: BTreeMap::from([
+                (user_c, "cus_records_only".to_owned()),
+                (user_d, "cus_records_only".to_owned()),
+            ]),
+        }),
+    );
+    provider.methods.lock().unwrap().insert(
+        "pm_c_records".to_owned(),
+        PaymentMethod {
+            id: "pm_c_records".to_owned(),
+            brand: "amex".to_owned(),
+            last4: "0005".to_owned(),
+            exp_month: 5,
+            exp_year: 2033,
+            customer_id: Some("cus_records_only".to_owned()),
+        },
+    );
+    let from_records = service
+        .attach_payment_method(user_c, "pm_c_records")
+        .await
+        .unwrap();
+    assert_eq!(from_records.provider_customer_id, "cus_records_only");
+    assert!(from_records.is_default);
+    assert_eq!(
+        store.customer(user_c).await.unwrap().as_deref(),
+        Some("cus_records_only")
+    );
+
+    // Another user claiming the same PAYMENT_RECORDS customer ID is rejected cleanly via unique ownership constraint.
+    provider.methods.lock().unwrap().insert(
+        "pm_d_collision".to_owned(),
+        PaymentMethod {
+            id: "pm_d_collision".to_owned(),
+            brand: "visa".to_owned(),
+            last4: "9999".to_owned(),
+            exp_month: 9,
+            exp_year: 2033,
+            customer_id: Some("cus_records_only".to_owned()),
+        },
+    );
+    let collision = store
+        .attach_payment_method(
+            user_d,
+            "pm_d_collision",
+            provider.clone(),
+            registry.get(PAYMENT_RECORDS),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(collision, AttachPaymentMethodError::NotFound);
+
+    // 8. Existing store.attach(VerifiedAttachment) helper stays intact.
+    let direct = store
+        .attach(attachment(user_a, &customer_a, "pm_direct_verified"))
+        .await
+        .unwrap();
+    assert_eq!(direct.provider_payment_method_id, "pm_direct_verified");
+    assert_eq!(store.list(user_a).await.unwrap().len(), 3);
 }

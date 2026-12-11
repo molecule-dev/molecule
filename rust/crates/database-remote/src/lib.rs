@@ -4,6 +4,7 @@ mod keywords;
 #[cfg(feature = "mysql")]
 mod mysql;
 mod postgres;
+mod remote;
 mod sqlite;
 mod target;
 
@@ -14,6 +15,11 @@ pub use molecule_api::database::{
 #[cfg(feature = "mysql")]
 pub use mysql::MysqlRemote;
 pub use postgres::PostgresRemote;
+pub use remote::{
+    ConnectRemoteHooks, MysqlConnector, PostgresConnector, RemoteDb, RemoteDbConfig,
+    RemoteDbFuture, RemoteQueryResult, RemoteRow, RemoteValue, SqliteConnector, connect_remote,
+    connect_remote_with_addresses, connect_remote_with_hooks,
+};
 pub use rusqlite::types::Value as SqliteValue;
 pub use sqlite::{SqliteRemote, SqliteRoots};
 pub use target::{
@@ -93,7 +99,7 @@ impl Default for RunQueryOptions {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QueryColumn {
     pub name: String,
@@ -101,7 +107,7 @@ pub struct QueryColumn {
     pub data_type: Option<String>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QueryResult {
     pub columns: Vec<QueryColumn>,
@@ -112,19 +118,19 @@ pub struct QueryResult {
     pub truncated: bool,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SchemaInfo {
     pub name: String,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TableType {
     Table,
     View,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct TableInfo {
     pub schema: String,
     pub name: String,
@@ -132,7 +138,7 @@ pub struct TableInfo {
     pub kind: TableType,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnSchema {
     pub name: String,
@@ -143,14 +149,14 @@ pub struct ColumnSchema {
     pub default_value: Option<String>,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct IndexSchema {
     pub name: String,
     pub columns: Vec<String>,
     pub unique: bool,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ForeignKeySchema {
     pub name: String,
@@ -161,7 +167,7 @@ pub struct ForeignKeySchema {
     pub referenced_columns: Vec<String>,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableSchema {
     pub schema: String,

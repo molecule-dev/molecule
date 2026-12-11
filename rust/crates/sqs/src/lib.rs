@@ -19,8 +19,9 @@ use aws_smithy_http_client::pool::{Client as HttpClient, ConnectionPool};
 use aws_smithy_http_client::proxy::ProxyConfig;
 use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
 pub use molecule_api::queue::{
-    Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, Queue, QueueError, QueueFuture,
-    QueueName, QueueProvider, ReceiveOptions,
+    Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, Queue, QueueClient,
+    QueueClientError, QueueError, QueueFuture, QueueName, QueueProvider, ReceiveOptions,
+    SubscribeConfig, Subscription, subscribe, subscribe_with_config,
 };
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use serde_json::json;
@@ -111,10 +112,19 @@ impl fmt::Debug for SqsConfig {
     }
 }
 
+/// Default SQS subscription long-poll wait (20 s) and error backoff (5 s),
+/// matching `@molecule/api-queue-sqs`.
+pub const DEFAULT_SUBSCRIBE_CONFIG: SubscribeConfig = SubscribeConfig {
+    default_wait: Duration::from_secs(20),
+    empty_poll_delay: Duration::from_millis(25),
+    error_backoff: Duration::from_secs(5),
+};
+
 /// A queue provider backed by the official AWS SQS SDK.
 pub struct Sqs {
     client: Client,
     options: SqsOptions,
+    subscribe_config: SubscribeConfig,
     urls: RwLock<HashMap<String, String>>,
     closed: Arc<AtomicBool>,
 }
@@ -132,9 +142,24 @@ impl Sqs {
         Ok(Self {
             client,
             options,
+            subscribe_config: DEFAULT_SUBSCRIBE_CONFIG,
             urls: RwLock::new(HashMap::new()),
             closed: Arc::new(AtomicBool::new(false)),
         })
+    }
+
+    /// Override the default long-poll wait, empty-poll delay, and error backoff used for
+    /// subscriptions created from this SQS provider. `default_wait` must not exceed SQS's
+    /// 20-second `WaitTimeSeconds` maximum.
+    pub fn with_subscribe_config(mut self, config: SubscribeConfig) -> Result<Self> {
+        queue::seconds(config.default_wait, 20)?;
+        self.subscribe_config = config;
+        Ok(self)
+    }
+
+    /// Return the configured subscription long-poll and backoff defaults for this provider.
+    pub fn subscribe_config(&self) -> SubscribeConfig {
+        self.subscribe_config
     }
 
     /// Create an SQS provider from explicit configuration, falling back to environment variables.
@@ -212,6 +237,126 @@ impl Sqs {
     /// Explicitly provision a permitted queue, even when lookup-only mode is enabled.
     pub async fn create_queue(&self, name: QueueName) -> Result<Arc<dyn Queue>> {
         self.open_queue(name, true).await
+    }
+
+    /// List permitted queues visible to this SQS provider.
+    pub async fn list_queues(&self) -> Result<Vec<QueueName>> {
+        self.list_queues_inner().await
+    }
+
+    /// Delete a permitted queue if it exists and evict its cached URL.
+    pub async fn delete_queue(&self, name: QueueName) -> Result<()> {
+        self.delete_queue_inner(name).await
+    }
+
+    /// Verify connectivity to SQS with a bounded `ListQueues` call.
+    pub async fn ping(&self) -> Result<()> {
+        self.ping_inner().await
+    }
+
+    /// Mark this provider and its leased queue handles closed and clear cached URLs.
+    pub async fn close(&self) -> Result<()> {
+        self.close_inner()
+    }
+
+    /// Subscribe to a named queue using this provider's configured long-poll and backoff defaults.
+    pub async fn subscribe(
+        &self,
+        name: QueueName,
+        options: ReceiveOptions,
+        handler: impl for<'a> Fn(&'a Delivery) -> QueueFuture<'a, ()> + Send + Sync + 'static,
+    ) -> Result<Subscription> {
+        self.subscribe_with_config(name, options, self.subscribe_config, handler)
+            .await
+    }
+
+    /// Subscribe to a named queue using explicit long-poll and backoff settings.
+    pub async fn subscribe_with_config(
+        &self,
+        name: QueueName,
+        options: ReceiveOptions,
+        config: SubscribeConfig,
+        handler: impl for<'a> Fn(&'a Delivery) -> QueueFuture<'a, ()> + Send + Sync + 'static,
+    ) -> Result<Subscription> {
+        queue::seconds(config.default_wait, 20)?;
+        if !options.wait.is_zero() {
+            queue::seconds(options.wait, 20)?;
+        }
+        let queue = self.open_queue(name, self.options.auto_create).await?;
+        Ok(subscribe_with_config(queue, options, config, handler))
+    }
+
+    async fn list_queues_inner(&self) -> Result<Vec<QueueName>> {
+        check_open(&self.closed)?;
+        let mut names = Vec::new();
+        let mut token = None;
+        loop {
+            let page = self
+                .client
+                .list_queues()
+                .set_queue_name_prefix(self.options.queue_prefix.clone())
+                .set_next_token(token.clone())
+                .max_results(1000)
+                .send()
+                .await
+                .map_err(|_| QueueError::Unavailable)?;
+            for url in page.queue_urls() {
+                let url = parse_url(url).ok_or(QueueError::Unavailable)?;
+                let name = last_segment(&url).ok_or(QueueError::Unavailable)?;
+                if self.permitted(name) {
+                    names.push(QueueName::new(name)?);
+                }
+            }
+            let Some(next) = page.next_token() else {
+                break;
+            };
+            if token.as_deref() == Some(next) {
+                return Err(QueueError::Unavailable);
+            }
+            token = Some(next.to_owned());
+        }
+        names.sort();
+        names.dedup();
+        Ok(names)
+    }
+
+    async fn delete_queue_inner(&self, name: QueueName) -> Result<()> {
+        if let Some(url) = self.lookup(&name, false).await? {
+            match self.client.delete_queue().queue_url(url).send().await {
+                Ok(_) => {
+                    self.evict_url(name.as_str());
+                }
+                Err(error)
+                    if error
+                        .as_service_error()
+                        .is_some_and(|service| service.is_queue_does_not_exist()) =>
+                {
+                    self.evict_url(name.as_str());
+                }
+                Err(_) => return Err(QueueError::Unavailable),
+            }
+        }
+        Ok(())
+    }
+
+    async fn ping_inner(&self) -> Result<()> {
+        check_open(&self.closed)?;
+        self.client
+            .list_queues()
+            .set_queue_name_prefix(self.options.queue_prefix.clone())
+            .max_results(1)
+            .send()
+            .await
+            .map_err(|_| QueueError::Unavailable)?;
+        Ok(())
+    }
+
+    fn close_inner(&self) -> Result<()> {
+        self.closed.store(true, Ordering::Release);
+        if let Ok(mut cache) = self.urls.write() {
+            cache.clear();
+        }
+        Ok(())
     }
 
     async fn open_queue(&self, name: QueueName, allow_create: bool) -> Result<Arc<dyn Queue>> {
@@ -482,78 +627,19 @@ impl QueueProvider for Sqs {
     }
 
     fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>> {
-        Box::pin(async {
-            check_open(&self.closed)?;
-            let mut names = Vec::new();
-            let mut token = None;
-            loop {
-                let page = self
-                    .client
-                    .list_queues()
-                    .set_queue_name_prefix(self.options.queue_prefix.clone())
-                    .set_next_token(token.clone())
-                    .max_results(1000)
-                    .send()
-                    .await
-                    .map_err(|_| QueueError::Unavailable)?;
-                for url in page.queue_urls() {
-                    let url = parse_url(url).ok_or(QueueError::Unavailable)?;
-                    let name = last_segment(&url).ok_or(QueueError::Unavailable)?;
-                    if self.permitted(name) {
-                        names.push(QueueName::new(name)?);
-                    }
-                }
-                let Some(next) = page.next_token() else {
-                    break;
-                };
-                if token.as_deref() == Some(next) {
-                    return Err(QueueError::Unavailable);
-                }
-                token = Some(next.to_owned());
-            }
-            names.sort();
-            names.dedup();
-            Ok(names)
-        })
+        Box::pin(self.list_queues_inner())
     }
 
     fn delete_queue(&self, name: QueueName) -> QueueFuture<'_, ()> {
-        Box::pin(async move {
-            if let Some(url) = self.lookup(&name, false).await? {
-                self.client
-                    .delete_queue()
-                    .queue_url(url)
-                    .send()
-                    .await
-                    .map_err(|_| QueueError::Unavailable)?;
-                self.evict_url(name.as_str());
-            }
-            Ok(())
-        })
+        Box::pin(self.delete_queue_inner(name))
     }
 
     fn ping(&self) -> QueueFuture<'_, ()> {
-        Box::pin(async {
-            check_open(&self.closed)?;
-            self.client
-                .list_queues()
-                .set_queue_name_prefix(self.options.queue_prefix.clone())
-                .max_results(1)
-                .send()
-                .await
-                .map_err(|_| QueueError::Unavailable)?;
-            Ok(())
-        })
+        Box::pin(self.ping_inner())
     }
 
     fn close(&self) -> QueueFuture<'_, ()> {
-        Box::pin(async {
-            self.closed.store(true, Ordering::Release);
-            if let Ok(mut cache) = self.urls.write() {
-                cache.clear();
-            }
-            Ok(())
-        })
+        Box::pin(async { self.close_inner() })
     }
 }
 

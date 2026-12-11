@@ -7,21 +7,24 @@ use futures_util::TryStreamExt;
 use molecule_api::{
     config::ConfigProvider,
     database::{
-        Cell, DatabaseError, Field, Parameter, QueryResult, Row,
+        Cell, DatabaseConfig, DatabaseError, DatabaseProvider, DatabaseSsl, ErrorKind, Field,
+        Parameter, QueryResult, Row,
         sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature, SqlSupport},
     },
     process_lifecycle::{LifecycleClient, Unregister},
     secrets::{ConfigNotConfigured, Definition, Definitions, SecretValue, environment},
 };
 use sqlx::mysql::types::MySqlTime;
-use sqlx::mysql::{MySqlConnectOptions, MySqlDatabaseError, MySqlPool, MySqlPoolOptions, MySqlRow};
+use sqlx::mysql::{
+    MySqlConnectOptions, MySqlDatabaseError, MySqlPool, MySqlPoolOptions, MySqlRow, MySqlSslMode,
+};
 use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
 use tokio::sync::Mutex;
 use url::Url;
 
 use crate::FailureReporter;
 use crate::InspectionResult;
-use crate::adapter::{implement_pool, register_database_lifecycle};
+use crate::adapter::{ActiveTransactions, implement_pool, register_database_lifecycle};
 
 mod inspection;
 mod migrator;
@@ -31,7 +34,7 @@ mod schema;
 pub use inspection::is_read_only_mysql_statement;
 use parameters::{Invalid, Syntax};
 pub use preflight::{MysqlMigrationIssue, MysqlMigrationRestriction};
-pub use schema::translate_ddl_to_mysql;
+pub use schema::{translate_ddl_to_mysql, translate_ddl_to_mysql_checked};
 
 /// Connection limits and pool timeouts for a MySQL bond.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -49,12 +52,17 @@ impl Default for MysqlSettings {
     }
 }
 
-/// An application-scoped MySQL pool resolved lazily on first use.
-pub struct ConfiguredMysqlPool {
+struct ConfiguredMysqlPoolInner {
     config: Arc<dyn ConfigProvider>,
     settings: MysqlSettings,
     reporter: FailureReporter,
     connection: Mutex<Option<Arc<Mysql>>>,
+}
+
+/// An application-scoped MySQL pool resolved lazily on first use.
+#[derive(Clone)]
+pub struct ConfiguredMysqlPool {
+    inner: Arc<ConfiguredMysqlPoolInner>,
 }
 
 impl ConfiguredMysqlPool {
@@ -68,15 +76,18 @@ impl ConfiguredMysqlPool {
         reporter: FailureReporter,
     ) -> Self {
         Self {
-            config,
-            settings,
-            reporter,
-            connection: Mutex::new(None),
+            inner: Arc::new(ConfiguredMysqlPoolInner {
+                config,
+                settings,
+                reporter,
+                connection: Mutex::new(None),
+            }),
         }
     }
 
     pub async fn is_open(&self) -> bool {
-        self.connection
+        self.inner
+            .connection
             .lock()
             .await
             .as_ref()
@@ -84,24 +95,25 @@ impl ConfiguredMysqlPool {
     }
 
     pub async fn pool(&self) -> Result<Arc<Mysql>, DatabaseError> {
-        let mut connection = self.connection.lock().await;
+        let mut connection = self.inner.connection.lock().await;
         if let Some(pool) = connection
             .as_ref()
             .filter(|database| !database.pool.is_closed())
         {
             return Ok(pool.clone());
         }
-        let options = environment_options(|key| self.config.get(key))
-            .map_err(|error| self.reporter.driver(Operation::Open, error))?;
+        let options = environment_options(|key| self.inner.config.get(key))
+            .map_err(|error| self.inner.reporter.driver(Operation::Open, error))?;
         let pool = Arc::new(
-            Mysql::open_with_settings(options, self.settings, self.reporter.clone()).await?,
+            Mysql::open_with_settings(options, self.inner.settings, self.inner.reporter.clone())
+                .await?,
         );
         *connection = Some(pool.clone());
         Ok(pool)
     }
 
     pub async fn close(&self) {
-        let mut connection = self.connection.lock().await;
+        let mut connection = self.inner.connection.lock().await;
         if let Some(database) = connection.take() {
             database.pool.close().await;
         }
@@ -132,10 +144,66 @@ impl ConfiguredMysqlPool {
     }
 }
 
+impl Database for ConfiguredMysqlPool {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::Mysql
+    }
+
+    fn query<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(async move {
+            let pool = self.pool().await?;
+            pool.query(text, parameters).await
+        })
+    }
+
+    fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+        Box::pin(async move {
+            let pool = self.pool().await?;
+            pool.connect().await
+        })
+    }
+
+    fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+        Box::pin(async move {
+            let pool = self.pool().await?;
+            pool.begin().await
+        })
+    }
+
+    fn stats(&self) -> Option<PoolStats> {
+        self.inner.connection.try_lock().ok().and_then(|guard| {
+            guard
+                .as_ref()
+                .filter(|database| !database.pool.is_closed())
+                .and_then(|database| database.stats())
+        })
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(self.close())
+    }
+}
+
+impl DatabaseProvider for ConfiguredMysqlPool {
+    fn pool(&self) -> Arc<dyn Database> {
+        Arc::new(self.clone())
+    }
+
+    fn create_pool(&self, config: DatabaseConfig) -> Result<Arc<dyn Database>, DatabaseError> {
+        Mysql::from_config(config, self.inner.reporter.clone())
+    }
+}
+
 /// MySQL 8.4 pool with native prepared values.
+#[derive(Clone)]
 pub struct Mysql {
     pool: MySqlPool,
     reporter: FailureReporter,
+    active_transactions: ActiveTransactions,
 }
 
 impl Mysql {
@@ -185,6 +253,70 @@ impl Mysql {
         Self::open_with(options, reporter).await
     }
 
+    fn from_pool(pool: MySqlPool, reporter: FailureReporter) -> Self {
+        Self {
+            pool,
+            reporter,
+            active_transactions: ActiveTransactions::default(),
+        }
+    }
+
+    /// Open MySQL eagerly from a portable [`DatabaseConfig`].
+    pub async fn open_config(
+        config: DatabaseConfig,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let pool_cfg = MysqlPoolConfig::from_database_config(&config)?;
+        let options = connect_options_from_config(&config)
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        let pool = pool_options(pool_cfg, reporter.clone())
+            .connect_with(options)
+            .await
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        Ok(Self::from_pool(pool, reporter))
+    }
+
+    /// Build a concrete lazy MySQL pool from a portable [`DatabaseConfig`].
+    /// Requires an active Tokio runtime; for synchronous startup outside a runtime use [`Self::from_config`].
+    pub fn connect_lazy(
+        config: DatabaseConfig,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let pool_cfg = MysqlPoolConfig::from_database_config(&config)?;
+        let options = connect_options_from_config(&config)
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        if tokio::runtime::Handle::try_current().is_err() {
+            let reason = std::io::Error::other(
+                "Mysql::connect_lazy requires an active Tokio runtime; use Mysql::from_config outside a runtime",
+            );
+            return Err(reporter.driver(
+                Operation::Open,
+                sqlx::Error::Configuration(Box::new(reason)),
+            ));
+        }
+        let pool = pool_options(pool_cfg, reporter.clone()).connect_lazy_with(options);
+        Ok(Self::from_pool(pool, reporter))
+    }
+
+    /// Construct a lazy MySQL pool from a portable [`DatabaseConfig`], matching
+    /// `@molecule/api-database-mysql`'s `createPool(config)`. Works both inside and
+    /// outside an active Tokio runtime while validating configuration eagerly.
+    pub fn from_config(
+        config: DatabaseConfig,
+        reporter: FailureReporter,
+    ) -> Result<Arc<dyn Database>, DatabaseError> {
+        let pool_cfg = MysqlPoolConfig::from_database_config(&config)?;
+        let options = connect_options_from_config(&config)
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        if tokio::runtime::Handle::try_current().is_ok() {
+            let pool = pool_options(pool_cfg, reporter.clone()).connect_lazy_with(options);
+            return Ok(Arc::new(Self::from_pool(pool, reporter)));
+        }
+        Ok(Arc::new(DeferredMysqlPool::new(
+            options, pool_cfg, reporter,
+        )))
+    }
+
     async fn open_with(
         options: MySqlConnectOptions,
         reporter: FailureReporter,
@@ -201,7 +333,7 @@ impl Mysql {
             .connect_with(isolated_options(options))
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
-        Ok(Self { pool, reporter })
+        Ok(Self::from_pool(pool, reporter))
     }
 
     /// Open the selected database, provisioning it when MySQL confirms it is absent.
@@ -218,7 +350,7 @@ impl Mysql {
             .connect_with(options.clone())
             .await
         {
-            Ok(pool) => return Ok(Self { pool, reporter }),
+            Ok(pool) => return Ok(Self::from_pool(pool, reporter)),
             Err(error) => error,
         };
         let Some(database) = options.get_database().filter(|name| {
@@ -244,26 +376,312 @@ impl Mysql {
             .connect_with(options)
             .await
             .map_err(configuration)?;
-        Ok(Self { pool, reporter })
+        Ok(Self::from_pool(pool, reporter))
+    }
+}
+
+impl DatabaseProvider for Mysql {
+    fn pool(&self) -> Arc<dyn Database> {
+        Arc::new(self.clone())
+    }
+
+    fn create_pool(&self, config: DatabaseConfig) -> Result<Arc<dyn Database>, DatabaseError> {
+        Self::from_config(config, self.reporter.clone())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct MysqlPoolConfig {
+    max_connections: u32,
+    min_connections: u32,
+    acquire_timeout: Duration,
+    idle_timeout: Option<Duration>,
+}
+
+impl MysqlPoolConfig {
+    fn from_settings(settings: MysqlSettings) -> Self {
+        Self {
+            max_connections: settings.max_connections.get(),
+            min_connections: 0,
+            acquire_timeout: settings.acquire_timeout,
+            idle_timeout: None,
+        }
+    }
+
+    fn from_database_config(config: &DatabaseConfig) -> Result<Self, DatabaseError> {
+        let defaults = MysqlSettings::default();
+        let max_connections = match config.max {
+            Some(0) => {
+                return Err(DatabaseError::new(
+                    ErrorKind::InvalidParameters,
+                    None,
+                    Some(Box::new(std::io::Error::other(
+                        "database pool max connections must be a positive integer",
+                    ))),
+                ));
+            }
+            Some(max) => max,
+            None => defaults.max_connections.get(),
+        };
+        let min_connections = config.min.unwrap_or(0);
+        if min_connections > max_connections {
+            return Err(DatabaseError::new(
+                ErrorKind::InvalidParameters,
+                None,
+                Some(Box::new(std::io::Error::other(
+                    "database pool min connections cannot exceed max connections",
+                ))),
+            ));
+        }
+        let acquire_timeout = config
+            .connection_timeout_millis
+            .map(Duration::from_millis)
+            .unwrap_or(defaults.acquire_timeout);
+        let idle_timeout = match config.idle_timeout_millis {
+            Some(0) | None => None,
+            Some(ms) => Some(Duration::from_millis(ms)),
+        };
+        Ok(Self {
+            max_connections,
+            min_connections,
+            acquire_timeout,
+            idle_timeout,
+        })
+    }
+}
+
+struct DeferredMysqlPool {
+    options: MySqlConnectOptions,
+    config: MysqlPoolConfig,
+    reporter: FailureReporter,
+    pool: Mutex<Option<Arc<Mysql>>>,
+}
+
+impl DeferredMysqlPool {
+    fn new(
+        options: MySqlConnectOptions,
+        config: MysqlPoolConfig,
+        reporter: FailureReporter,
+    ) -> Self {
+        Self {
+            options,
+            config,
+            reporter,
+            pool: Mutex::new(None),
+        }
+    }
+
+    async fn get_or_init(&self) -> Arc<Mysql> {
+        let mut guard = self.pool.lock().await;
+        if let Some(existing) = guard.as_ref() {
+            return Arc::clone(existing);
+        }
+        let pool = pool_options(self.config, self.reporter.clone())
+            .connect_lazy_with(self.options.clone());
+        let database = Arc::new(Mysql::from_pool(pool, self.reporter.clone()));
+        *guard = Some(Arc::clone(&database));
+        database
+    }
+}
+
+impl Database for DeferredMysqlPool {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::Mysql
+    }
+
+    fn query<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(async move { self.get_or_init().await.query(text, parameters).await })
+    }
+
+    fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+        Box::pin(async move { self.get_or_init().await.connect().await })
+    }
+
+    fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+        Box::pin(async move { self.get_or_init().await.begin().await })
+    }
+
+    fn stats(&self) -> Option<PoolStats> {
+        match self.pool.try_lock() {
+            Ok(guard) => match guard.as_ref() {
+                Some(pool) => pool.stats(),
+                None => Some(PoolStats::default()),
+            },
+            Err(_) => Some(PoolStats::default()),
+        }
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            let mut guard = self.pool.lock().await;
+            if let Some(database) = guard.take() {
+                database.pool.close().await;
+            }
+        })
+    }
+}
+
+fn connect_options_from_config(
+    config: &DatabaseConfig,
+) -> Result<MySqlConnectOptions, sqlx::Error> {
+    connect_options_from_config_with_env(config, environment)
+}
+
+fn connect_options_from_config_with_env(
+    config: &DatabaseConfig,
+    lookup: impl Fn(&str) -> Option<SecretValue>,
+) -> Result<MySqlConnectOptions, sqlx::Error> {
+    let connection_string = config
+        .connection_string
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let has_explicit_config = connection_string.is_some()
+        || config
+            .host
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|s| !s.is_empty())
+        || config.port.is_some()
+        || config
+            .database
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|s| !s.is_empty())
+        || config
+            .user
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|s| !s.is_empty())
+        || config.password.is_some()
+        || config.max.is_some()
+        || config.min.is_some()
+        || config.connection_timeout_millis.is_some()
+        || config.idle_timeout_millis.is_some()
+        || config.ssl.is_some();
+
+    let mut options = if let Some(url) = connection_string {
+        MySqlConnectOptions::from_str(url)?
+    } else if has_explicit_config {
+        let mut base = MySqlConnectOptions::new();
+        if let Some(host) = lookup("MYSQL_HOST").filter(|value| !value.expose().trim().is_empty()) {
+            base = base.host(host.expose().trim());
+        }
+        if let Some(port) = lookup("MYSQL_PORT").filter(|value| !value.expose().trim().is_empty()) {
+            base = base.port(
+                port.expose()
+                    .trim()
+                    .parse()
+                    .map_err(|error| sqlx::Error::Configuration(Box::new(error)))?,
+            );
+        }
+        if let Some(database) =
+            lookup("MYSQL_DATABASE").filter(|value| !value.expose().trim().is_empty())
+        {
+            base = base.database(database.expose().trim());
+        }
+        if let Some(username) =
+            lookup("MYSQL_USER").filter(|value| !value.expose().trim().is_empty())
+        {
+            base = base.username(username.expose().trim());
+        }
+        if let Some(password) = lookup("MYSQL_PASSWORD").filter(|value| !value.expose().is_empty())
+        {
+            base = base.password(password.expose());
+        }
+        base
+    } else {
+        environment_options(lookup)?
+    };
+
+    if let Some(host) = config
+        .host
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        options = options.host(host);
+    }
+    if let Some(port) = config.port {
+        options = options.port(port);
+    }
+    if let Some(database) = config.database.as_deref().filter(|s| !s.is_empty()) {
+        options = options.database(database);
+    }
+    if let Some(user) = config.user.as_deref().filter(|s| !s.is_empty()) {
+        options = options.username(user);
+    }
+    if let Some(password) = config.password.as_deref() {
+        options = options.password(password);
+    }
+    if let Some(ssl) = &config.ssl {
+        options = apply_mysql_ssl(options, ssl);
+    }
+    Ok(isolated_options(options))
+}
+
+fn apply_mysql_ssl(mut options: MySqlConnectOptions, ssl: &DatabaseSsl) -> MySqlConnectOptions {
+    match ssl {
+        DatabaseSsl::Enabled(false) => options.ssl_mode(MySqlSslMode::Disabled),
+        DatabaseSsl::Enabled(true) => options.ssl_mode(MySqlSslMode::VerifyIdentity),
+        DatabaseSsl::Config {
+            reject_unauthorized,
+            ca,
+            key,
+            cert,
+        } => {
+            let mode = if *reject_unauthorized == Some(false) {
+                MySqlSslMode::Required
+            } else {
+                MySqlSslMode::VerifyIdentity
+            };
+            options = options.ssl_mode(mode);
+            if let Some(ca) = ca.as_deref().filter(|s| !s.is_empty()) {
+                if ca.contains("-----BEGIN ") {
+                    options = options.ssl_ca_from_pem(ca.as_bytes().to_vec());
+                } else {
+                    options = options.ssl_ca(ca);
+                }
+            }
+            if let Some(cert) = cert.as_deref().filter(|s| !s.is_empty()) {
+                if cert.contains("-----BEGIN ") {
+                    options = options.ssl_client_cert_from_pem(cert.as_bytes());
+                } else {
+                    options = options.ssl_client_cert(cert);
+                }
+            }
+            if let Some(key) = key.as_deref().filter(|s| !s.is_empty()) {
+                if key.contains("-----BEGIN ") {
+                    options = options.ssl_client_key_from_pem(key.as_bytes());
+                } else {
+                    options = options.ssl_client_key(key);
+                }
+            }
+            options
+        }
     }
 }
 
 fn environment_options(
     lookup: impl Fn(&str) -> Option<SecretValue>,
 ) -> Result<MySqlConnectOptions, sqlx::Error> {
-    if let Some(url) = lookup("MYSQL_URL").filter(|value| !value.expose().is_empty()) {
-        return MySqlConnectOptions::from_str(url.expose());
+    if let Some(url) = lookup("MYSQL_URL").filter(|value| !value.expose().trim().is_empty()) {
+        return MySqlConnectOptions::from_str(url.expose().trim());
     }
 
     let database = lookup("MYSQL_DATABASE")
-        .filter(|value| !value.expose().is_empty())
+        .filter(|value| !value.expose().trim().is_empty())
         .ok_or_else(|| {
             sqlx::Error::Configuration(Box::new(ConfigNotConfigured::new(
                 "MYSQL_URL",
                 Some("the MySQL database connection"),
             )))
         })?;
-    let mut options = MySqlConnectOptions::new().database(database.expose());
+    let mut options = MySqlConnectOptions::new().database(database.expose().trim());
     if let Some(host) = lookup("MYSQL_HOST").filter(|value| !value.expose().trim().is_empty()) {
         options = options.host(host.expose().trim());
     }
@@ -323,12 +741,96 @@ mod environment_tests {
         assert_eq!(options.get_username(), "root");
         assert!(environment_options(|_| None).is_err());
     }
+
+    #[test]
+    fn mysql_config_options_fail_fast_when_unconfigured_and_apply_env_and_ssl_overrides() {
+        // Empty DatabaseConfig with no env vars fails fast naming MYSQL_URL.
+        let missing =
+            connect_options_from_config_with_env(&DatabaseConfig::default(), |_| None).unwrap_err();
+        assert!(missing.to_string().contains("MYSQL_URL"));
+
+        // Whitespace-only connection_string with no env also fails fast.
+        let blank_url = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                connection_string: Some("   ".to_owned()),
+                ..DatabaseConfig::default()
+            },
+            |_| None,
+        )
+        .unwrap_err();
+        assert!(blank_url.to_string().contains("MYSQL_URL"));
+
+        // Whitespace-only MYSQL_URL falls back cleanly to discrete MYSQL_DATABASE.
+        let fallback = connect_options_from_config_with_env(&DatabaseConfig::default(), |key| {
+            Some(SecretValue::new(match key {
+                "MYSQL_URL" => "   ",
+                "MYSQL_DATABASE" => "fallback_db",
+                "MYSQL_HOST" => "db.internal.test",
+                "MYSQL_PORT" => "3309",
+                "MYSQL_USER" => "svc",
+                _ => return None,
+            }))
+        })
+        .unwrap();
+        assert_eq!(fallback.get_host(), "db.internal.test");
+        assert_eq!(fallback.get_port(), 3309);
+        assert_eq!(fallback.get_database(), Some("fallback_db"));
+        assert_eq!(fallback.get_username(), "svc");
+
+        // Explicit partial config succeeds without MYSQL_URL / MYSQL_DATABASE and applies SSL.
+        let explicit = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                host: Some("discrete-host".to_owned()),
+                user: Some("discrete-user".to_owned()),
+                ssl: Some(DatabaseSsl::Config {
+                    reject_unauthorized: Some(false),
+                    ca: None,
+                    key: None,
+                    cert: None,
+                }),
+                ..DatabaseConfig::default()
+            },
+            |_| None,
+        )
+        .unwrap();
+        assert_eq!(explicit.get_host(), "discrete-host");
+        assert_eq!(explicit.get_username(), "discrete-user");
+
+        // DatabaseSsl::Enabled(true) and Enabled(false) apply cleanly.
+        let tls_on = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                host: Some("db.remote.test".to_owned()),
+                ssl: Some(DatabaseSsl::Enabled(true)),
+                ..DatabaseConfig::default()
+            },
+            |_| None,
+        )
+        .unwrap();
+        assert_eq!(tls_on.get_host(), "db.remote.test");
+
+        let tls_off = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                host: Some("db.remote.test".to_owned()),
+                ssl: Some(DatabaseSsl::Enabled(false)),
+                ..DatabaseConfig::default()
+            },
+            |_| None,
+        )
+        .unwrap();
+        assert_eq!(tls_off.get_host(), "db.remote.test");
+    }
 }
 
 fn standard_pool(settings: MysqlSettings, reporter: FailureReporter) -> MySqlPoolOptions {
+    pool_options(MysqlPoolConfig::from_settings(settings), reporter)
+}
+
+fn pool_options(config: MysqlPoolConfig, reporter: FailureReporter) -> MySqlPoolOptions {
     MySqlPoolOptions::new()
-        .max_connections(settings.max_connections.get())
-        .acquire_timeout(settings.acquire_timeout)
+        .max_connections(config.max_connections)
+        .min_connections(config.min_connections)
+        .acquire_timeout(config.acquire_timeout)
+        .idle_timeout(config.idle_timeout)
         .after_release(move |connection, _| {
             let reporter = reporter.clone();
             Box::pin(async move {
@@ -454,7 +956,7 @@ async fn query_with_limit<'a>(
                         .iter()
                         .map(|column| Field {
                             name: column.name().to_owned(),
-                            data_type_id: None,
+                            data_type_id: inspection::type_code(column.type_info().name()),
                         })
                         .collect();
                 }

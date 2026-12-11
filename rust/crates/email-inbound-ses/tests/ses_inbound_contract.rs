@@ -1,12 +1,18 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use axum::{Json, Router, http::header, routing::post};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::HeaderMap;
 use molecule_api::{
     bond::Registry,
-    email::EMAILS,
-    email_inbound::{Attachment, Header, InboundEmailProvider, InboundError, Payload, Reply},
+    email::{Address, EMAILS, EmailTransport, Message, Recipients, SendFuture, SendResult},
+    email_inbound::{
+        Attachment, Header, InboundEmailProvider, InboundError, Payload, Reply,
+        dispatch_bonded_reply,
+    },
     secrets::{Definitions, SecretValue},
 };
 use molecule_api_aws_services::{AwsCredentials, Config, Ses};
@@ -474,5 +480,281 @@ async fn ses_inbound_registers_secrets_validates_payloads_and_dispatches_reply_o
         .await
         .unwrap();
     assert_eq!(sent.id, "<override-id@eu-west-1.amazonses.com>");
+    server.abort();
+}
+
+struct RecordingTransport {
+    sent: Mutex<Vec<(Message, HeaderMap)>>,
+}
+
+impl RecordingTransport {
+    fn new() -> Self {
+        Self {
+            sent: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl EmailTransport for RecordingTransport {
+    fn send_mail(&self, message: Message) -> SendFuture<'_> {
+        self.send_mail_with_headers(message, HeaderMap::new())
+    }
+
+    fn send_mail_with_headers(&self, message: Message, headers: HeaderMap) -> SendFuture<'_> {
+        self.sent.lock().unwrap().push((message, headers));
+        Box::pin(async {
+            Ok(SendResult {
+                accepted: vec!["ok".to_owned()],
+                rejected: Vec::new(),
+                message_id: Some("<recorded-reply@example.invalid>".to_owned()),
+                response: None,
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn ses_inbound_reply_parses_rfc5322_addresses_and_guards_empty_from() {
+    let transport = Arc::new(RecordingTransport::new());
+    let bonds = Arc::new(Registry::default());
+    bonds.bond(EMAILS, transport.clone() as Arc<dyn EmailTransport>);
+    let inbound = SesInbound::new(PublisherPin::default(), bonds.clone()).unwrap();
+
+    // 1) Unquoted RFC 5322 'Display Name <addr@host>' on both original.from and reply.from.
+    let mut original = parse_raw_mime(MIME.as_bytes(), MimeOverrides::default()).unwrap();
+    assert_eq!(original.from, "Rust Sender <rust-sender@example.invalid>");
+    let result = inbound
+        .reply_to(
+            &original,
+            Reply {
+                from: Some("Support Desk <support@desk.example>".to_owned()),
+                text_body: Some("Handling it.".to_owned()),
+                ..Reply::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(result.id, "<recorded-reply@example.invalid>");
+
+    // 2) Quoted RFC 5322 display names with commas/escaped quotes + angle-only address.
+    original.from = "\"Alice, \\\"Jr.\\\"\" <alice@example.invalid>".to_owned();
+    original.to = vec!["<desk@example.invalid>".to_owned()];
+    let direct = dispatch_bonded_reply(
+        &bonds,
+        &original,
+        Reply {
+            text_body: Some("Quoted reply.".to_owned()),
+            ..Reply::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(direct.id, "<recorded-reply@example.invalid>");
+
+    {
+        let recorded = transport.sent.lock().unwrap();
+        assert_eq!(recorded.len(), 2);
+
+        let (ref first_msg, ref first_headers) = recorded[0];
+        assert!(matches!(
+            &first_msg.from,
+            Address::Named { name: Some(name), address }
+                if name == "Support Desk" && address == "support@desk.example"
+        ));
+        assert!(matches!(
+            &first_msg.to,
+            Recipients::One(Address::Named { name: Some(name), address })
+                if name == "Rust Sender" && address == "rust-sender@example.invalid"
+        ));
+        assert_eq!(
+            first_headers
+                .get("in-reply-to")
+                .and_then(|v| v.to_str().ok()),
+            Some("<rust-mail@example.invalid>")
+        );
+
+        let (ref second_msg, _) = recorded[1];
+        assert!(matches!(
+            &second_msg.from,
+            Address::Plain(address) if address == "desk@example.invalid"
+        ));
+        assert!(matches!(
+            &second_msg.to,
+            Recipients::One(Address::Named { name: Some(name), address })
+                if name == "Alice, \"Jr.\"" && address == "alice@example.invalid"
+        ));
+    }
+
+    // 3) Empty/blank/malformed original.from (including synthetic SNS confirmations) and malformed reply.from
+    //    must fail closed with InvalidReply before invoking the bonded transport.
+    let confirmation = notification("SubscriptionConfirmation", "confirm".to_owned());
+    let synthetic = inbound
+        .parse_webhook(
+            &HeaderMap::new(),
+            Payload::Fields(confirmation.as_object().unwrap()),
+        )
+        .await
+        .unwrap();
+    assert!(synthetic.from.is_empty());
+    assert_eq!(
+        inbound
+            .reply_to(
+                &synthetic,
+                Reply {
+                    from: Some("support@desk.example".to_owned()),
+                    text_body: Some("should fail".to_owned()),
+                    ..Reply::default()
+                },
+            )
+            .await
+            .unwrap_err(),
+        InboundError::InvalidReply
+    );
+
+    for bad_from in [
+        "",
+        "   ",
+        "alice@example.invalid\r\nBcc: evil@example.invalid",
+        "Alice <alice@example.invalid",
+        "Alice alice@example.invalid>",
+        "Alice <>",
+        "Alice <has space@example.invalid>",
+    ] {
+        let mut invalid = original.clone();
+        invalid.from = bad_from.to_owned();
+        assert_eq!(
+            inbound
+                .reply_to(
+                    &invalid,
+                    Reply {
+                        from: Some("support@desk.example".to_owned()),
+                        text_body: Some("nope".to_owned()),
+                        ..Reply::default()
+                    },
+                )
+                .await
+                .unwrap_err(),
+            InboundError::InvalidReply,
+            "expected InvalidReply for original.from={bad_from:?}"
+        );
+    }
+
+    assert_eq!(
+        inbound
+            .reply_to(
+                &original,
+                Reply {
+                    from: Some("   ".to_owned()),
+                    text_body: Some("nope".to_owned()),
+                    ..Reply::default()
+                },
+            )
+            .await
+            .unwrap_err(),
+        InboundError::InvalidReply
+    );
+
+    // None of the invalid attempts may invoke the bonded transport.
+    assert_eq!(transport.sent.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn ses_inbound_reply_dispatches_named_rfc5322_addresses_over_ses() {
+    let hits = Arc::new(Mutex::new(0usize));
+    let server_hits = hits.clone();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let handler = post(move |Json(request): Json<Value>| {
+            let server_hits = server_hits.clone();
+            async move {
+                *server_hits.lock().unwrap() += 1;
+                assert_eq!(
+                    request["FromEmailAddress"],
+                    "Support Desk <support@desk.example>"
+                );
+                assert_eq!(
+                    request["Destination"]["ToAddresses"],
+                    json!(["rust-sender@example.invalid"])
+                );
+                let raw = STANDARD
+                    .decode(request["Content"]["Raw"]["Data"].as_str().unwrap())
+                    .unwrap();
+                let round_tripped = parse_raw_mime(&raw, MimeOverrides::default()).unwrap();
+                assert_eq!(round_tripped.from, "Support Desk <support@desk.example>");
+                assert_eq!(round_tripped.to, ["rust-sender@example.invalid"]);
+                assert_eq!(
+                    round_tripped.in_reply_to.as_deref(),
+                    Some("rust-mail@example.invalid")
+                );
+                let mime = String::from_utf8(raw).unwrap();
+                assert!(
+                    mime.contains("Support Desk") && mime.contains("<support@desk.example>"),
+                    "unexpected MIME: {mime}"
+                );
+                assert!(
+                    mime.contains("Rust Sender") && mime.contains("<rust-sender@example.invalid>"),
+                    "unexpected MIME: {mime}"
+                );
+                Json(json!({"MessageId": "named-reply-id"}))
+            }
+        });
+        axum::serve(
+            listener,
+            Router::new().route("/v2/email/outbound-emails", handler),
+        )
+        .await
+        .unwrap();
+    });
+
+    let outbound = Ses::new(
+        AwsCredentials {
+            access_key_id: SecretValue::new("rust-ses-synthetic-id"),
+            secret_access_key: SecretValue::new("rust-ses-synthetic-signing"),
+            session_token: None,
+        },
+        Config {
+            region: "us-east-1".to_owned(),
+            endpoint: Some(format!("http://{address}")),
+            timeout: Duration::from_secs(3),
+        },
+    )
+    .unwrap();
+    let bonds = Arc::new(Registry::default());
+    bonds.bond(EMAILS, Arc::new(outbound));
+    let inbound = SesInbound::new(PublisherPin::default(), bonds).unwrap();
+
+    let mut empty_from = parse_raw_mime(MIME.as_bytes(), MimeOverrides::default()).unwrap();
+    empty_from.from.clear();
+    assert_eq!(
+        inbound
+            .reply_to(
+                &empty_from,
+                Reply {
+                    from: Some("Support Desk <support@desk.example>".to_owned()),
+                    text_body: Some("blocked".to_owned()),
+                    ..Reply::default()
+                },
+            )
+            .await
+            .unwrap_err(),
+        InboundError::InvalidReply
+    );
+    assert_eq!(*hits.lock().unwrap(), 0);
+
+    let original = parse_raw_mime(MIME.as_bytes(), MimeOverrides::default()).unwrap();
+    let sent = inbound
+        .reply_to(
+            &original,
+            Reply {
+                from: Some("Support Desk <support@desk.example>".to_owned()),
+                text_body: Some("Named RFC 5322 reply".to_owned()),
+                ..Reply::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(sent.id, "<named-reply-id@email.amazonses.com>");
+    assert_eq!(*hits.lock().unwrap(), 1);
     server.abort();
 }

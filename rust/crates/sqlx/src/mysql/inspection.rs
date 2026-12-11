@@ -157,3 +157,25 @@ pub(super) fn type_code(name: &str) -> Option<u32> {
         _ => return None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mysql_type_code_maps_wire_types_for_metadata_parity() {
+        assert_eq!(type_code("BOOLEAN"), Some(1));
+        assert_eq!(type_code("TINYINT UNSIGNED"), Some(1));
+        assert_eq!(type_code("INT"), Some(3));
+        assert_eq!(type_code("INT UNSIGNED"), Some(3));
+        assert_eq!(type_code("BIGINT"), Some(8));
+        assert_eq!(type_code("TIMESTAMP"), Some(7));
+        assert_eq!(type_code("DATETIME"), Some(12));
+        assert_eq!(type_code("JSON"), Some(245));
+        assert_eq!(type_code("DECIMAL"), Some(246));
+        assert_eq!(type_code("TEXT"), Some(252));
+        assert_eq!(type_code("VARCHAR"), Some(253));
+        assert_eq!(type_code("CHAR"), Some(254));
+        assert_eq!(type_code("UNKNOWN_TYPE"), None);
+    }
+}

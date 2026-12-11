@@ -18,7 +18,10 @@ use bytes::Bytes;
 use http::{Request, Response, StatusCode, header};
 use molecule_api::{
     bond::Registry,
-    http::{ApplicationClient, HttpClient, HttpError, RedirectMode, ResponseStatusText},
+    http::{
+        ApplicationClient, HttpClient, HttpError, RedirectMode, ResponseStatusText, ResponseType,
+        response_json,
+    },
 };
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Client, Method, RequestBuilder, Url};
@@ -41,7 +44,11 @@ pub fn application_client(registry: &Registry) -> Result<ApplicationClient<'_>> 
 
 /// Create the published fetch-style client with shared bounded transport and registry wiring.
 pub fn fetch_client(registry: &Registry) -> Result<ApplicationClient<'_>> {
-    Ok(ApplicationClient::new(registry, Arc::new(default_fetch()?)).with_fetch_defaults())
+    Ok(ApplicationClient::new(
+        registry,
+        Arc::new(Fetch::fetch_provider(Duration::from_secs(30))?),
+    )
+    .with_fetch_defaults())
 }
 
 fn default_fetch() -> Result<Fetch> {
@@ -58,6 +65,7 @@ pub struct Fetch {
     redirects: usize,
     content_mode: ContentMode,
     restrict_redirect_origin: bool,
+    default_json_content_type: bool,
 }
 
 impl Fetch {
@@ -69,6 +77,7 @@ impl Fetch {
             redirects: 0,
             content_mode: ContentMode::Raw,
             restrict_redirect_origin: false,
+            default_json_content_type: false,
         })
     }
 
@@ -80,10 +89,11 @@ impl Fetch {
         })
     }
 
-    /// Create a Fetch-mode transport with Fetch redirect and `Content-Encoding` semantics.
+    /// Create a Fetch-mode transport with Fetch redirect, JSON default header, and `Content-Encoding` semantics.
     pub fn fetch_provider(timeout: Duration) -> Result<Self> {
         Ok(Self {
             content_mode: ContentMode::Fetch,
+            default_json_content_type: true,
             ..Self::following_redirects(timeout)?
         })
     }
@@ -101,20 +111,30 @@ impl Fetch {
         &self,
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
-    ) -> Result<(Incoming, Instant)> {
+    ) -> Result<SentResponse> {
         let (parts, data) = request.into_parts();
         let redirect = parts
             .extensions
             .get::<RedirectMode>()
             .copied()
             .unwrap_or_default();
+        let response_type = parts.extensions.get::<ResponseType>().copied();
+        let mut method = if self.content_mode == ContentMode::Fetch {
+            normalize_fetch_method(parts.method, !data.is_empty())?
+        } else {
+            parts.method
+        };
         let mut url = Url::parse(&parts.uri.to_string()).map_err(|_| HttpError::InvalidRequest)?;
         check_url(&url).map_err(|_| HttpError::InvalidRequest)?;
         let deadline = Instant::now()
             .checked_add(timeout.unwrap_or(self.timeout))
             .ok_or(HttpError::InvalidRequest)?;
-        let mut method = parts.method;
         let mut headers = parts.headers;
+        if self.default_json_content_type {
+            headers
+                .entry(header::CONTENT_TYPE)
+                .or_insert(HeaderValue::from_static("application/json"));
+        }
         let mut data = Bytes::from(data);
         for redirects in 0..=self.redirects {
             let remaining = deadline.saturating_duration_since(Instant::now());
@@ -140,16 +160,31 @@ impl Fetch {
             let response = send(request).await?;
             let status = response.status();
             if !redirects_on(status) || redirect == RedirectMode::Manual {
-                return Ok((response, deadline));
+                return Ok(SentResponse {
+                    reply: response,
+                    deadline,
+                    head: method == Method::HEAD,
+                    response_type,
+                });
             }
             if redirect == RedirectMode::Error {
                 return Err(HttpError::Unavailable);
             }
             if self.redirects == 0 {
-                return Ok((response, deadline));
+                return Ok(SentResponse {
+                    reply: response,
+                    deadline,
+                    head: method == Method::HEAD,
+                    response_type,
+                });
             }
             let Some(location) = response.headers().get(header::LOCATION) else {
-                return Ok((response, deadline));
+                return Ok(SentResponse {
+                    reply: response,
+                    deadline,
+                    head: method == Method::HEAD,
+                    response_type,
+                });
             };
             if redirects == self.redirects {
                 return Err(HttpError::Unavailable);
@@ -183,6 +218,38 @@ impl Fetch {
         }
         Err(HttpError::Unavailable)
     }
+}
+
+struct SentResponse {
+    reply: Incoming,
+    deadline: Instant,
+    head: bool,
+    response_type: Option<ResponseType>,
+}
+
+fn normalize_fetch_method(method: Method, has_body: bool) -> Result<Method> {
+    let name = method.as_str();
+    if ["CONNECT", "TRACE", "TRACK"]
+        .into_iter()
+        .any(|forbidden| name.eq_ignore_ascii_case(forbidden))
+    {
+        return Err(HttpError::InvalidRequest);
+    }
+    let normalized = [
+        Method::DELETE,
+        Method::GET,
+        Method::HEAD,
+        Method::OPTIONS,
+        Method::POST,
+        Method::PUT,
+    ]
+    .into_iter()
+    .find(|standard| name.eq_ignore_ascii_case(standard.as_str()))
+    .unwrap_or(method);
+    if has_body && matches!(normalized, Method::GET | Method::HEAD) {
+        return Err(HttpError::InvalidRequest);
+    }
+    Ok(normalized)
 }
 
 /// Retain only known representation headers when a redirect changes the request origin.
@@ -223,9 +290,16 @@ impl HttpClient for Fetch {
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
     ) -> Result<Response<Vec<u8>>> {
-        let head = request.method() == Method::HEAD;
-        let (reply, deadline) = self.send_request(request, timeout).await?;
-        response_bytes(accepted(reply)?, self.content_mode, deadline, head).await
+        let sent = self.send_request(request, timeout).await?;
+        let reply = accepted(sent.reply)?;
+        response_bytes(
+            reply,
+            self.content_mode,
+            sent.deadline,
+            sent.head,
+            sent.response_type,
+        )
+        .await
     }
 
     async fn request_with_status(
@@ -233,9 +307,15 @@ impl HttpClient for Fetch {
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
     ) -> Result<Response<Vec<u8>>> {
-        let head = request.method() == Method::HEAD;
-        let (reply, deadline) = self.send_request(request, timeout).await?;
-        response_bytes(reply, self.content_mode, deadline, head).await
+        let sent = self.send_request(request, timeout).await?;
+        response_bytes(
+            sent.reply,
+            self.content_mode,
+            sent.deadline,
+            sent.head,
+            sent.response_type,
+        )
+        .await
     }
 }
 
@@ -244,6 +324,7 @@ async fn response_bytes(
     mode: ContentMode,
     deadline: Instant,
     head: bool,
+    response_type: Option<ResponseType>,
 ) -> Result<Response<Vec<u8>>> {
     let without_entity = head
         || matches!(
@@ -258,8 +339,13 @@ async fn response_bytes(
             reason.as_bytes().iter().copied().map(char::from).collect(),
         ));
     }
+    if let Some(response_type) = response_type {
+        response = response.extension(response_type);
+    }
     *response.headers_mut().ok_or(HttpError::InvalidResponse)? = reply.headers().clone();
-    let bytes = body(reply).await?;
+    let bytes = tokio::time::timeout_at(deadline, body(reply))
+        .await
+        .map_err(|_| HttpError::TimedOut)??;
     let bytes = if mode == ContentMode::Raw {
         bytes
     } else {
@@ -271,7 +357,13 @@ async fn response_bytes(
         .await
         .map_err(|_| HttpError::TimedOut)??
     };
-    response.body(bytes).map_err(|_| HttpError::InvalidResponse)
+    let response = response
+        .body(bytes)
+        .map_err(|_| HttpError::InvalidResponse)?;
+    if response_type == Some(ResponseType::Json) && response.status().is_success() {
+        let _ = response_json::<serde_json::Value>(&response)?;
+    }
+    Ok(response)
 }
 
 /// A client pinned to one provider endpoint with optional sensitive credentials.

@@ -1,7 +1,18 @@
-use std::{net::IpAddr, path::Path, process::Stdio, time::Duration};
+use std::{
+    collections::HashMap,
+    net::{IpAddr, SocketAddr},
+    path::Path,
+    process::Stdio,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
 
 use axum::{
     Router,
+    extract::{Path as AxumPath, State},
     http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
     routing::get,
@@ -13,6 +24,8 @@ use serde_json::{Value, json};
 use tokio::{
     net::{TcpListener, TcpStream},
     process::{Child, Command},
+    sync::Mutex as AsyncMutex,
+    task::JoinHandle,
     time,
 };
 use tokio_tungstenite::{
@@ -55,11 +68,423 @@ pub(super) struct Screenshot {
     pub parameters: Value,
 }
 
+enum RequestGuard {
+    None,
+    PublicOnly,
+    DocumentOnly(String),
+}
+
+impl RequestGuard {
+    fn enabled(&self) -> bool {
+        !matches!(self, Self::None)
+    }
+
+    async fn allows(&self, raw: &str) -> bool {
+        match self {
+            Self::None => true,
+            Self::PublicOnly => admits_request_url(raw).await,
+            Self::DocumentOnly(allowed_url) => {
+                if raw == allowed_url {
+                    return true;
+                }
+                extract_scheme_and_host(raw)
+                    .is_some_and(|(scheme, _)| matches!(scheme.as_str(), "data" | "blob" | "about"))
+            }
+        }
+    }
+}
+
 struct Page {
     socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
     session: String,
+    target_id: Option<String>,
+    context_id: Option<String>,
     sequence: u64,
-    guard_requests: bool,
+    guard: RequestGuard,
+}
+
+struct HtmlServer {
+    address: SocketAddr,
+    documents: Mutex<HashMap<String, String>>,
+    counter: AtomicU64,
+}
+
+struct HtmlRegistration {
+    server: Arc<HtmlServer>,
+    token: String,
+    url: String,
+}
+
+impl Drop for HtmlRegistration {
+    fn drop(&mut self) {
+        if let Ok(mut docs) = self.server.documents.lock() {
+            docs.remove(&self.token);
+        }
+    }
+}
+
+impl HtmlServer {
+    async fn start(isolate: bool) -> Result<(Arc<Self>, JoinHandle<()>), HttpError> {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .map_err(|_| HttpError::Unavailable)?;
+        let address = listener.local_addr().map_err(|_| HttpError::Unavailable)?;
+        let server = Arc::new(Self {
+            address,
+            documents: Mutex::new(HashMap::new()),
+            counter: AtomicU64::new(0),
+        });
+        let host = address.to_string();
+        let route = Router::new()
+            .route(
+                "/render/{token}",
+                get(
+                    move |State(state): State<Arc<HtmlServer>>,
+                          AxumPath(token): AxumPath<String>,
+                          headers: HeaderMap| {
+                        let host = host.clone();
+                        async move {
+                            if headers
+                                .get(header::HOST)
+                                .and_then(|value| value.to_str().ok())
+                                != Some(&host)
+                            {
+                                return StatusCode::FORBIDDEN.into_response();
+                            }
+                            let body = state
+                                .documents
+                                .lock()
+                                .ok()
+                                .and_then(|docs| docs.get(&token).cloned());
+                            let Some(body) = body else {
+                                return StatusCode::NOT_FOUND.into_response();
+                            };
+                            if isolate {
+                                (
+                                    [
+                                        (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+                                        (header::CONTENT_SECURITY_POLICY, CONTENT_POLICY),
+                                        (header::CACHE_CONTROL, "no-store"),
+                                    ],
+                                    body,
+                                )
+                                    .into_response()
+                            } else {
+                                (
+                                    [
+                                        (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+                                        (header::CACHE_CONTROL, "no-store"),
+                                    ],
+                                    body,
+                                )
+                                    .into_response()
+                            }
+                        }
+                    },
+                ),
+            )
+            .with_state(Arc::clone(&server));
+        let task = tokio::spawn(async move {
+            let _ = axum::serve(listener, route).await;
+        });
+        Ok((server, task))
+    }
+
+    fn register(self: &Arc<Self>, html: &str) -> HtmlRegistration {
+        let id = self.counter.fetch_add(1, Ordering::Relaxed);
+        let token = format!("doc-{id}");
+        if let Ok(mut docs) = self.documents.lock() {
+            docs.insert(token.clone(), html.to_owned());
+        }
+        let url = format!("http://{}/render/{token}", self.address);
+        HtmlRegistration {
+            server: Arc::clone(self),
+            token,
+            url,
+        }
+    }
+}
+
+struct PooledBrowser {
+    child: AsyncMutex<Child>,
+    _profile: tempfile::TempDir,
+    debug_url: String,
+    html_server: Arc<HtmlServer>,
+    server_task: JoinHandle<()>,
+}
+
+impl PooledBrowser {
+    async fn is_alive(&self) -> bool {
+        let mut child = self.child.lock().await;
+        matches!(child.try_wait(), Ok(None))
+    }
+
+    async fn shutdown(&self) {
+        let _ = time::timeout(Duration::from_millis(500), async {
+            if let Ok(mut page) = connect_browser(&self.debug_url, RequestGuard::None).await {
+                let _ = page.call("Browser.close", json!({}), false).await;
+            }
+        })
+        .await;
+        let mut child = self.child.lock().await;
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+        self.server_task.abort();
+    }
+}
+
+impl Drop for PooledBrowser {
+    fn drop(&mut self) {
+        self.server_task.abort();
+        if let Ok(mut child) = self.child.try_lock() {
+            let _ = child.start_kill();
+        }
+    }
+}
+
+/// Persistent Chromium process pool with isolated incognito browser contexts per capture.
+pub(crate) struct BrowserPool {
+    block_all_external: bool,
+    state: AsyncMutex<Option<Arc<PooledBrowser>>>,
+}
+
+impl BrowserPool {
+    pub(crate) fn new(block_all_external: bool) -> Self {
+        Self {
+            block_all_external,
+            state: AsyncMutex::new(None),
+        }
+    }
+
+    async fn acquire(&self, launch: &LaunchOptions<'_>) -> Result<Arc<PooledBrowser>, HttpError> {
+        let mut slot = self.state.lock().await;
+        if let Some(existing) = slot.as_ref() {
+            if existing.is_alive().await {
+                return Ok(Arc::clone(existing));
+            }
+            if let Some(dead) = slot.take() {
+                dead.shutdown().await;
+            }
+        }
+        let browser = Arc::new(self.spawn_browser(launch).await?);
+        *slot = Some(Arc::clone(&browser));
+        Ok(browser)
+    }
+
+    async fn invalidate(&self, target: &Arc<PooledBrowser>) {
+        let removed = {
+            let mut slot = self.state.lock().await;
+            if slot
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, target))
+            {
+                slot.take()
+            } else {
+                None
+            }
+        };
+        if let Some(browser) = removed {
+            browser.shutdown().await;
+        }
+    }
+
+    async fn spawn_browser(&self, launch: &LaunchOptions<'_>) -> Result<PooledBrowser, HttpError> {
+        let profile = tempfile::Builder::new()
+            .prefix("rust-chromium-pool-")
+            .tempdir()
+            .map_err(|_| HttpError::Unavailable)?;
+        let (html_server, server_task) = HtmlServer::start(!launch.allow_private_networks).await?;
+        let profile_arg = format!("--user-data-dir={}", profile.path().display());
+
+        let mut process = Command::new(launch.executable);
+        process
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("HOME", profile.path());
+        if launch.headless {
+            process.arg("--headless");
+        }
+        process.args([
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--disable-dev-shm-usage",
+            "--disable-extensions",
+            "--disable-quic",
+            "--remote-debugging-address=127.0.0.1",
+            "--remote-debugging-port=0",
+        ]);
+        process.args(launch.launch_args);
+        if self.block_all_external && !launch.allow_private_networks {
+            let address = html_server.address;
+            process.arg(format!("--proxy-server=http://{address}"));
+            process.arg(format!("--proxy-bypass-list=<-loopback>;{address}"));
+        }
+        process
+            .args([&profile_arg, "about:blank"])
+            .kill_on_drop(true)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let mut child = match process.spawn() {
+            Ok(child) => child,
+            Err(_) => {
+                server_task.abort();
+                return Err(HttpError::Unavailable);
+            }
+        };
+        let debug_url = match debug_socket(profile.path(), &mut child).await {
+            Ok(url) => url,
+            Err(error) => {
+                let _ = child.kill().await;
+                let _ = child.wait().await;
+                server_task.abort();
+                return Err(error);
+            }
+        };
+        Ok(PooledBrowser {
+            child: AsyncMutex::new(child),
+            _profile: profile,
+            debug_url,
+            html_server,
+            server_task,
+        })
+    }
+
+    pub(super) async fn render(
+        &self,
+        launch: &LaunchOptions<'_>,
+        target: Target<'_>,
+        operation: Operation,
+    ) -> Result<Value, HttpError> {
+        time::timeout(launch.deadline, async {
+            let mut pooled = self.acquire(launch).await?;
+            let (registration, target_url, exact_origin, guard) = match target {
+                Target::Html(html) => {
+                    let reg = pooled.html_server.register(html);
+                    let url = reg.url.clone();
+                    let guard = if !launch.allow_private_networks && !self.block_all_external {
+                        RequestGuard::DocumentOnly(url.clone())
+                    } else {
+                        RequestGuard::None
+                    };
+                    (Some(reg), url, true, guard)
+                }
+                Target::Url(url) => {
+                    let guard = if launch.allow_private_networks {
+                        RequestGuard::None
+                    } else {
+                        RequestGuard::PublicOnly
+                    };
+                    (None, url.to_owned(), false, guard)
+                }
+            };
+
+            let page = match Page::new_isolated(&pooled.debug_url, guard).await {
+                Ok(page) => page,
+                Err(HttpError::Unavailable) => {
+                    // Pooled browser may have exited between health check and WS connect;
+                    // drop the stale instance and retry once with a fresh browser.
+                    drop(registration);
+                    self.invalidate(&pooled).await;
+                    pooled = self.acquire(launch).await?;
+                    let (retry_reg, retry_url, retry_exact, retry_guard) = match target {
+                        Target::Html(html) => {
+                            let reg = pooled.html_server.register(html);
+                            let url = reg.url.clone();
+                            let guard =
+                                if !launch.allow_private_networks && !self.block_all_external {
+                                    RequestGuard::DocumentOnly(url.clone())
+                                } else {
+                                    RequestGuard::None
+                                };
+                            (Some(reg), url, true, guard)
+                        }
+                        Target::Url(url) => {
+                            let guard = if launch.allow_private_networks {
+                                RequestGuard::None
+                            } else {
+                                RequestGuard::PublicOnly
+                            };
+                            (None, url.to_owned(), false, guard)
+                        }
+                    };
+                    let page = Page::new_isolated(&pooled.debug_url, retry_guard).await?;
+                    return run_isolated_capture(
+                        page,
+                        &retry_url,
+                        retry_exact,
+                        operation,
+                        retry_reg,
+                    )
+                    .await;
+                }
+                Err(error) => return Err(error),
+            };
+            run_isolated_capture(page, &target_url, exact_origin, operation, registration).await
+        })
+        .await
+        .map_err(|_| HttpError::TimedOut)?
+    }
+
+    pub(crate) async fn close(&self) {
+        let removed = {
+            let mut slot = self.state.lock().await;
+            slot.take()
+        };
+        if let Some(browser) = removed {
+            browser.shutdown().await;
+        }
+    }
+}
+
+async fn run_isolated_capture(
+    mut page: Page,
+    target_url: &str,
+    exact_origin: bool,
+    operation: Operation,
+    _registration: Option<HtmlRegistration>,
+) -> Result<Value, HttpError> {
+    let result = async {
+        if page.guard.enabled() {
+            page.call(
+                "Fetch.enable",
+                json!({"patterns":[{"urlPattern":"*"}]}),
+                true,
+            )
+            .await?;
+        }
+        match operation {
+            Operation::Print(options) => {
+                page.navigate(target_url, exact_origin).await?;
+                page.call("Page.printToPDF", options, true).await
+            }
+            Operation::Screenshot(options) => {
+                page.screenshot(target_url, exact_origin, options).await
+            }
+        }
+    }
+    .await;
+    page.cleanup_isolated().await;
+    result
+}
+
+async fn connect_browser(debug: &str, guard: RequestGuard) -> Result<Page, HttpError> {
+    let config = WebSocketConfig::default()
+        .max_message_size(Some(WIRE_LIMIT))
+        .max_frame_size(Some(WIRE_LIMIT));
+    let (socket, _) = connect_async_with_config(debug, Some(config), false)
+        .await
+        .map_err(|_| HttpError::Unavailable)?;
+    Ok(Page {
+        socket,
+        session: String::new(),
+        target_id: None,
+        context_id: None,
+        sequence: 0,
+        guard,
+    })
 }
 
 fn extract_scheme_and_host(raw: &str) -> Option<(String, Option<&str>)> {
@@ -273,8 +698,13 @@ async fn drive_browser(
     operation: Operation,
 ) -> Result<Value, HttpError> {
     let debug = debug_socket(profile, browser).await?;
-    let mut page = Page::new(&debug, guard_requests).await?;
-    if guard_requests {
+    let guard = if guard_requests {
+        RequestGuard::PublicOnly
+    } else {
+        RequestGuard::None
+    };
+    let mut page = Page::new(&debug, guard).await?;
+    if page.guard.enabled() {
         page.call(
             "Fetch.enable",
             json!({"patterns":[{"urlPattern":"*"}]}),
@@ -332,19 +762,8 @@ async fn debug_socket(profile: &Path, browser: &mut Child) -> Result<String, Htt
 }
 
 impl Page {
-    async fn new(debug: &str, guard_requests: bool) -> Result<Self, HttpError> {
-        let config = WebSocketConfig::default()
-            .max_message_size(Some(WIRE_LIMIT))
-            .max_frame_size(Some(WIRE_LIMIT));
-        let (socket, _) = connect_async_with_config(debug, Some(config), false)
-            .await
-            .map_err(|_| HttpError::Unavailable)?;
-        let mut page = Self {
-            socket,
-            session: String::new(),
-            sequence: 0,
-            guard_requests,
-        };
+    async fn new(debug: &str, guard: RequestGuard) -> Result<Self, HttpError> {
+        let mut page = connect_browser(debug, guard).await?;
         let created = page
             .call("Target.createTarget", json!({"url":"about:blank"}), false)
             .await?;
@@ -363,6 +782,87 @@ impl Page {
             .ok_or(HttpError::InvalidResponse)?
             .to_owned();
         Ok(page)
+    }
+
+    async fn new_isolated(debug: &str, guard: RequestGuard) -> Result<Self, HttpError> {
+        let mut page = connect_browser(debug, guard).await?;
+        let context = page
+            .call(
+                "Target.createBrowserContext",
+                json!({"disposeOnDetach": true}),
+                false,
+            )
+            .await?;
+        let context_id = context["browserContextId"]
+            .as_str()
+            .ok_or(HttpError::InvalidResponse)?
+            .to_owned();
+        page.context_id = Some(context_id.clone());
+
+        let created = match page
+            .call(
+                "Target.createTarget",
+                json!({"url":"about:blank","browserContextId":context_id}),
+                false,
+            )
+            .await
+        {
+            Ok(created) => created,
+            Err(error) => {
+                page.cleanup_isolated().await;
+                return Err(error);
+            }
+        };
+        let target_id = match created["targetId"].as_str() {
+            Some(id) => id.to_owned(),
+            None => {
+                page.cleanup_isolated().await;
+                return Err(HttpError::InvalidResponse);
+            }
+        };
+        page.target_id = Some(target_id.clone());
+
+        let attached = match page
+            .call(
+                "Target.attachToTarget",
+                json!({"targetId":target_id,"flatten":true}),
+                false,
+            )
+            .await
+        {
+            Ok(attached) => attached,
+            Err(error) => {
+                page.cleanup_isolated().await;
+                return Err(error);
+            }
+        };
+        let Some(session) = attached["sessionId"].as_str() else {
+            page.cleanup_isolated().await;
+            return Err(HttpError::InvalidResponse);
+        };
+        page.session = session.to_owned();
+        Ok(page)
+    }
+
+    async fn cleanup_isolated(&mut self) {
+        if let Some(target_id) = self.target_id.take() {
+            let _ = time::timeout(
+                Duration::from_millis(500),
+                self.call("Target.closeTarget", json!({"targetId": target_id}), false),
+            )
+            .await;
+        }
+        if let Some(context_id) = self.context_id.take() {
+            let _ = time::timeout(
+                Duration::from_millis(500),
+                self.call(
+                    "Target.disposeBrowserContext",
+                    json!({"browserContextId": context_id}),
+                    false,
+                ),
+            )
+            .await;
+        }
     }
 
     async fn navigate(&mut self, origin: &str, exact_origin: bool) -> Result<(), HttpError> {
@@ -465,12 +965,12 @@ impl Page {
                     .and_then(|object| object.remove("result"))
                     .ok_or(HttpError::InvalidResponse);
             }
-            if self.guard_requests && response["method"].as_str() == Some("Fetch.requestPaused") {
+            if self.guard.enabled() && response["method"].as_str() == Some("Fetch.requestPaused") {
                 if let Some(request_id) = response["params"]["requestId"].as_str() {
                     let url = response["params"]["request"]["url"]
                         .as_str()
                         .unwrap_or_default();
-                    if admits_request_url(url).await {
+                    if self.guard.allows(url).await {
                         let _ = self
                             .send_command(
                                 "Fetch.continueRequest",

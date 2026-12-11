@@ -276,7 +276,7 @@ impl Outbound {
     }
 }
 
-fn seconds(duration: Duration, maximum: i32) -> Result<i32> {
+pub(crate) fn seconds(duration: Duration, maximum: i32) -> Result<i32> {
     let seconds = duration
         .as_secs()
         .saturating_add(u64::from(duration.subsec_nanos() > 0));

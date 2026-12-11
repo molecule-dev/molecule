@@ -138,8 +138,8 @@ mod runtime_contract {
         agent_run::{ExitStatus, Options, Provider, Spec},
         bond::Registry,
         code_sandbox::{
-            self, DirEntry, ExecOptions, ExecResult, FileChangeCallback, Sandbox, SandboxConfig,
-            SandboxError, SandboxProvider, Status,
+            self, DirEntry, ExecOptions, ExecResult, FileChangeCallback, Sandbox,
+            SandboxCapability, SandboxConfig, SandboxError, SandboxProvider, Status,
         },
         secrets::SecretValue,
     };
@@ -162,12 +162,21 @@ mod runtime_contract {
 
     type ProbeFn = Arc<dyn Fn(&str) -> Option<i32> + Send + Sync>;
 
+    enum NativeNetworkMode {
+        Unsupported,
+        Allow,
+        Fail(SandboxError),
+    }
+
     struct FakeSandbox {
         id: String,
         execs: Mutex<Vec<RecordedExec>>,
         results: Mutex<VecDeque<Result<ExecResult, SandboxError>>>,
         written_files: Mutex<BTreeMap<String, String>>,
         probe_exit: Option<ProbeFn>,
+        network_mode: NativeNetworkMode,
+        applied_network: Mutex<Option<Vec<String>>>,
+        execs_before_network: Mutex<Option<usize>>,
     }
 
     impl FakeSandbox {
@@ -175,12 +184,23 @@ mod runtime_contract {
             results: Vec<Result<ExecResult, SandboxError>>,
             probe_exit: Option<ProbeFn>,
         ) -> Self {
+            Self::with_network_mode(results, probe_exit, NativeNetworkMode::Unsupported)
+        }
+
+        fn with_network_mode(
+            results: Vec<Result<ExecResult, SandboxError>>,
+            probe_exit: Option<ProbeFn>,
+            network_mode: NativeNetworkMode,
+        ) -> Self {
             Self {
                 id: "sbx-test-1".to_owned(),
                 execs: Mutex::new(Vec::new()),
                 results: Mutex::new(results.into_iter().collect()),
                 written_files: Mutex::new(BTreeMap::new()),
                 probe_exit,
+                network_mode,
+                applied_network: Mutex::new(None),
+                execs_before_network: Mutex::new(None),
             }
         }
 
@@ -342,6 +362,30 @@ mod runtime_contract {
         }
 
         fn on_file_change(&self, _callback: FileChangeCallback) {}
+
+        fn supports(&self, capability: SandboxCapability) -> bool {
+            matches!(capability, SandboxCapability::ApplyNetwork)
+                && !matches!(self.network_mode, NativeNetworkMode::Unsupported)
+        }
+
+        fn apply_network<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            allow_out: &'life1 [String],
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            *self.execs_before_network.lock().unwrap() = Some(self.execs.lock().unwrap().len());
+            *self.applied_network.lock().unwrap() = Some(allow_out.to_vec());
+            let result = match &self.network_mode {
+                NativeNetworkMode::Unsupported => Err(SandboxError::Unsupported),
+                NativeNetworkMode::Allow => Ok(()),
+                NativeNetworkMode::Fail(err) => Err(err.clone()),
+            };
+            Box::pin(async move { result })
+        }
     }
 
     struct FakeSandboxProvider {
@@ -802,5 +846,92 @@ mod runtime_contract {
             .unwrap();
         assert_eq!(artifact.exit_status, ExitStatus::Timeout);
         assert_eq!(timeout_provider.destroyed.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn runtime_applies_per_run_egress_natively_via_sandbox_apply_network() {
+        let gh = fake_gh_token();
+        let handle = Arc::new(FakeSandbox::with_network_mode(
+            vec![
+                ok_exec(""), // askpass stage
+                ok_exec(""), // clone
+                ok_exec(""), // askpass cleanup
+                ok_exec(""), // npm install
+                ok_exec(r#"{"result":"native-ok","usage":{"input_tokens":14,"output_tokens":6}}"#),
+                ok_exec("1 file changed\ndiff --git a/a.rs b/a.rs\n+++ b/a.rs"),
+            ],
+            None,
+            NativeNetworkMode::Allow,
+        ));
+        let provider = Arc::new(FakeSandboxProvider::new(handle.clone()));
+        let registry = Arc::new(Registry::default());
+        code_sandbox::set_provider(&registry, provider.clone(), None).unwrap();
+
+        // Standard create_provider without any NetworkPolicyApplier delegates directly to Sandbox::apply_network.
+        let runtime = create_provider(registry, ClaudeCodeRuntimeConfig::default());
+        let mut spec = base_spec();
+        spec.allowed_hosts = Some(vec![
+            "api.custom-app.test".to_owned(),
+            "github.com".to_owned(), // duplicate of runtime host must be deduplicated
+        ]);
+        let mut options = Options::default();
+        options
+            .env
+            .insert("GITHUB_TOKEN".into(), SecretValue::new(gh));
+        options.env.insert(
+            "ANTHROPIC_API_KEY".into(),
+            SecretValue::new(FAKE_ANTHROPIC_KEY),
+        );
+
+        let artifact = runtime.run(&spec, options).await.unwrap();
+        assert_eq!(artifact.exit_status, ExitStatus::Completed);
+        assert_eq!(artifact.patch, "diff --git a/a.rs b/a.rs\n+++ b/a.rs\n");
+        assert_eq!(artifact.usage.unwrap().input_tokens, 14);
+        assert_eq!(
+            provider.destroyed.lock().unwrap().as_slice(),
+            ["sbx-test-1"]
+        );
+
+        // Native Sandbox::apply_network ran BEFORE any exec (including probes and credentials).
+        assert_eq!(*handle.execs_before_network.lock().unwrap(), Some(0));
+        let applied = handle
+            .applied_network
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("Sandbox::apply_network must be invoked");
+        assert_eq!(applied.len(), RUNTIME_ALLOWED_HOSTS.len() + 1);
+        for host in RUNTIME_ALLOWED_HOSTS {
+            assert!(applied.contains(&host.to_owned()));
+        }
+        assert!(applied.contains(&"api.custom-app.test".to_owned()));
+        assert_eq!(
+            handle.probe_execs().len(),
+            RUNTIME_ALLOWED_HOSTS.len() + 1 + 1
+        );
+
+        // A sandbox whose apply_network fails (non-Unsupported) refuses the run before any exec and destroys it.
+        let err_handle = Arc::new(FakeSandbox::with_network_mode(
+            vec![],
+            None,
+            NativeNetworkMode::Fail(SandboxError::ExecutionFailed(
+                "firewall daemon unreachable".to_owned(),
+            )),
+        ));
+        let err_provider = Arc::new(FakeSandboxProvider::new(err_handle.clone()));
+        let err_registry = Arc::new(Registry::default());
+        code_sandbox::set_provider(&err_registry, err_provider.clone(), None).unwrap();
+        let err_runtime = create_provider(err_registry, ClaudeCodeRuntimeConfig::default());
+        let failed = err_runtime
+            .run(&base_spec(), Options::default())
+            .await
+            .unwrap();
+        assert_eq!(failed.exit_status, ExitStatus::Failed);
+        assert!(failed.logs.contains("firewall daemon unreachable"));
+        assert!(err_handle.execs().is_empty());
+        assert_eq!(
+            err_provider.destroyed.lock().unwrap().as_slice(),
+            ["sbx-test-1"]
+        );
     }
 }

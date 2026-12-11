@@ -1826,3 +1826,99 @@ async fn stripe_webhooks_connect_secrets_and_not_configured_contract() {
     assert_eq!(fallback_event.kind, ConnectEventType::AccountUpdated);
     assert_eq!(fallback_event.resource_id.as_deref(), Some("acct_123"));
 }
+
+#[tokio::test]
+async fn stripe_payment_provider_payment_method_populates_customer_id() {
+    let app = Router::new().fallback(|request: Request| async move {
+        assert_eq!(request.method(), Method::GET);
+        match request.uri().path() {
+            "/v1/payment_methods/pm_rust_expanded" => (
+                StatusCode::OK,
+                Json(json!({
+                    "id": "pm_rust_expanded",
+                    "customer": {"id": "cus_rust_owner"},
+                    "card": {"brand": "mastercard", "last4": "5555", "exp_month": 6, "exp_year": 2030}
+                })),
+            ),
+            "/v1/payment_methods/pm_rust_string" => (
+                StatusCode::OK,
+                Json(json!({
+                    "id": "pm_rust_string",
+                    "customer": "cus_rust_string",
+                    "card": {"brand": "visa", "last4": "4242", "exp_month": 12, "exp_year": 2031}
+                })),
+            ),
+            "/v1/payment_methods/pm_rust_detached" => (
+                StatusCode::OK,
+                Json(json!({
+                    "id": "pm_rust_detached",
+                    "customer": null,
+                    "card": {"brand": "amex", "last4": "0005", "exp_month": 3, "exp_year": 2029}
+                })),
+            ),
+            "/v1/payment_methods/pm_rust_empty_customer" => (
+                StatusCode::OK,
+                Json(json!({
+                    "id": "pm_rust_empty_customer",
+                    "customer": "",
+                    "card": {"brand": "visa", "last4": "1111", "exp_month": 4, "exp_year": 2028}
+                })),
+            ),
+            "/v1/payment_methods/pm_rust_noncard" => (
+                StatusCode::OK,
+                Json(json!({"id": "pm_rust_noncard", "type": "sepa_debit"})),
+            ),
+            _ => (StatusCode::NOT_FOUND, Json(json!({}))),
+        }
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let provider = Stripe::with_endpoint("sk_test_rust_fixture", &endpoint).unwrap();
+
+    let expanded = PaymentProvider::payment_method(&provider, "pm_rust_expanded")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(expanded.id, "pm_rust_expanded");
+    assert_eq!(expanded.customer_id.as_deref(), Some("cus_rust_owner"));
+    assert_eq!(expanded.brand, "mastercard");
+    assert_eq!(expanded.last4, "5555");
+    assert_eq!((expanded.exp_month, expanded.exp_year), (6, 2030));
+
+    let string_customer = PaymentProvider::payment_method(&provider, "pm_rust_string")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        string_customer.customer_id.as_deref(),
+        Some("cus_rust_string")
+    );
+
+    let detached = PaymentProvider::payment_method(&provider, "pm_rust_detached")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detached.customer_id, None);
+
+    let empty = PaymentProvider::payment_method(&provider, "pm_rust_empty_customer")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(empty.customer_id, None);
+
+    assert!(
+        PaymentProvider::payment_method(&provider, "pm_rust_noncard")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        PaymentProvider::payment_method(&provider, "pm_rust_missing")
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    server.abort();
+}

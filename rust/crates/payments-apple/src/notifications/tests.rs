@@ -461,3 +461,142 @@ fn apple_v2_enforces_leaf_constraints_renewal_environment_and_parse_consistency(
         Err(PaymentError::InvalidSignature)
     );
 }
+
+#[tokio::test]
+async fn apple_v2_notification_preserves_optional_auto_renews_when_renewal_info_absent_or_present()
+{
+    use http::HeaderMap;
+    use molecule_api::payments::PaymentProvider;
+
+    use crate::{AppleStore, Config};
+
+    let keys = Apples::new(true);
+    let mut store = AppleStore::new(Config::new("rust-receipt-fixture".to_owned())).unwrap();
+    store.notifications = Some(keys.verifier());
+    let now = Utc::now().timestamp_millis();
+    let mut transaction = product("com.rust.fixture");
+    transaction["expiresDate"] = json!(now + 60_000);
+    let headers = HeaderMap::new();
+
+    let build_body = |id: &str, renewal: Option<&str>| {
+        let mut data = json!({
+            "bundleId": "com.rust.fixture",
+            "environment": "Sandbox",
+            "appAppleId": 48866,
+            "signedTransactionInfo": keys.jws(&transaction),
+        });
+        if let Some(renewal) = renewal {
+            data["signedRenewalInfo"] = json!(renewal);
+        }
+        let envelope = keys.jws(&json!({
+            "notificationType": "DID_RENEW",
+            "notificationUUID": id,
+            "signedDate": now,
+            "data": data,
+        }));
+        json!({"signedPayload": envelope}).to_string().into_bytes()
+    };
+
+    // Absent signedRenewalInfo preserves auto_renews: None in both parse_notification and verify_notification.
+    let absent_body = build_body("rust-v2-no-renewal", None);
+    let parsed_absent = store
+        .parse_notification(&absent_body)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(parsed_absent.event_type, "renewed");
+    assert_eq!(parsed_absent.auto_renews, None);
+    let verified_absent = store
+        .verify_notification(&headers, &absent_body)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        verified_absent.entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: None,
+            ..
+        }
+    ));
+
+    // Unverifiable signedRenewalInfo degrades cleanly to auto_renews: None.
+    let invalid_renewal_body = build_body("rust-v2-bad-renewal", Some("rust-forged-renewal"));
+    assert_eq!(
+        store
+            .parse_notification(&invalid_renewal_body)
+            .await
+            .unwrap()
+            .unwrap()
+            .auto_renews,
+        None
+    );
+    assert!(matches!(
+        store
+            .verify_notification(&headers, &invalid_renewal_body)
+            .await
+            .unwrap()
+            .unwrap()
+            .entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: None,
+            ..
+        }
+    ));
+
+    // Present signedRenewalInfo propagates explicit Some(false) and Some(true).
+    let off = keys.jws(&json!({
+        "originalTransactionId": "rust-store-origin",
+        "environment": "Sandbox",
+        "autoRenewStatus": 0
+    }));
+    let off_body = build_body("rust-v2-autorenew-off", Some(&off));
+    assert_eq!(
+        store
+            .parse_notification(&off_body)
+            .await
+            .unwrap()
+            .unwrap()
+            .auto_renews,
+        Some(false)
+    );
+    assert!(matches!(
+        store
+            .verify_notification(&headers, &off_body)
+            .await
+            .unwrap()
+            .unwrap()
+            .entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: Some(false),
+            ..
+        }
+    ));
+
+    let on = keys.jws(&json!({
+        "originalTransactionId": "rust-store-origin",
+        "environment": "Sandbox",
+        "autoRenewStatus": 1
+    }));
+    let on_body = build_body("rust-v2-autorenew-on", Some(&on));
+    assert_eq!(
+        store
+            .parse_notification(&on_body)
+            .await
+            .unwrap()
+            .unwrap()
+            .auto_renews,
+        Some(true)
+    );
+    assert!(matches!(
+        store
+            .verify_notification(&headers, &on_body)
+            .await
+            .unwrap()
+            .unwrap()
+            .entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: Some(true),
+            ..
+        }
+    ));
+}

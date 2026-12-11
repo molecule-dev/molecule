@@ -313,3 +313,373 @@ async fn remote_is_mutating_and_sqlite_roots_edge_cases() {
         Err(RemoteDbError::NotConnected)
     );
 }
+
+#[tokio::test]
+async fn remote_db_trait_and_connect_remote_dispatch_sqlite_postgres_and_mysql() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    use molecule_api::database::DatabaseSsl;
+    #[cfg(feature = "mysql")]
+    use molecule_api_database_remote::MysqlRemote;
+    use molecule_api_database_remote::{
+        ConnectRemoteHooks, PostgresRemote, QueryColumn, QueryResult, RemoteDb, RemoteDbConfig,
+        RemoteQueryResult, RemoteValue, SqliteValue, TableType, connect_remote,
+        connect_remote_with_addresses, connect_remote_with_hooks,
+    };
+    use serde_json::{Map, json};
+
+    // Compile-time check: every engine client implements the polymorphic RemoteDb trait.
+    fn assert_remote_db<T: RemoteDb>() {}
+    assert_remote_db::<SqliteRemote>();
+    assert_remote_db::<PostgresRemote>();
+    #[cfg(feature = "mysql")]
+    assert_remote_db::<MysqlRemote>();
+
+    // RemoteValue round-trip across JSON, Node Buffer encoding, Parameter, and SqliteValue.
+    assert_eq!(RemoteValue::Null.to_json(), json!(null));
+    assert_eq!(RemoteValue::from(true).to_json(), json!(true));
+    assert_eq!(RemoteValue::from(42i64).to_json(), json!(42));
+    assert_eq!(RemoteValue::from(2.5f64).to_json(), json!(2.5));
+    assert_eq!(RemoteValue::from("hello").to_json(), json!("hello"));
+    let buf_val = RemoteValue::from(vec![0xDEu8, 0xAD, 0xBE, 0xEF]);
+    let buf_json = serde_json::to_value(&buf_val).unwrap();
+    assert_eq!(
+        buf_json,
+        json!({"type": "Buffer", "data": [222, 173, 190, 239]})
+    );
+    assert_eq!(RemoteValue::from_json(buf_json), buf_val);
+    let obj_val = RemoteValue::Json(json!({"type": "Buffer", "data": "not-an-array"}));
+    assert_eq!(RemoteValue::from_json(obj_val.to_json()), obj_val);
+    assert_eq!(
+        RemoteValue::Bool(true).to_sqlite_value(),
+        SqliteValue::Integer(1)
+    );
+    assert_eq!(
+        RemoteValue::Bytes(vec![1, 2]).to_sqlite_value(),
+        SqliteValue::Blob(vec![1, 2])
+    );
+
+    // RemoteQueryResult <-> QueryResult lossless conversion & JSON shape.
+    let mut legacy_row = Map::new();
+    legacy_row.insert("id".into(), json!(7));
+    legacy_row.insert("raw".into(), json!({"type": "Buffer", "data": [9, 8]}));
+    let legacy = QueryResult {
+        columns: vec![
+            QueryColumn {
+                name: "id".into(),
+                data_type: Some("INTEGER".into()),
+            },
+            QueryColumn {
+                name: "raw".into(),
+                data_type: Some("BLOB".into()),
+            },
+        ],
+        rows: vec![legacy_row],
+        row_count: 1,
+        execution_time_ms: 3,
+        truncated: false,
+    };
+    let unified = RemoteQueryResult::from(legacy.clone());
+    assert_eq!(unified.rows[0]["id"], RemoteValue::Integer(7));
+    assert_eq!(unified.rows[0]["raw"], RemoteValue::Bytes(vec![9, 8]));
+    let serialized = serde_json::to_value(&unified).unwrap();
+    assert!(serialized.get("truncated").is_none());
+    assert_eq!(serialized["rowCount"], 1);
+    assert_eq!(QueryResult::from(unified), legacy);
+
+    // Empty URL and zero pool_size fail with InvalidConfig before touching any driver.
+    assert_eq!(
+        connect_remote(RemoteDbConfig::new(RemoteDbType::Sqlite, "   "))
+            .await
+            .err(),
+        Some(RemoteDbError::InvalidConfig)
+    );
+    assert_eq!(
+        connect_remote(RemoteDbConfig::new(RemoteDbType::Sqlite, ":memory:").with_pool_size(0))
+            .await
+            .err(),
+        Some(RemoteDbError::InvalidConfig)
+    );
+
+    // Polymorphic SQLite `:memory:` round-trip through connect_remote -> Box<dyn RemoteDb>.
+    let db: Box<dyn RemoteDb> =
+        connect_remote(RemoteDbConfig::new(RemoteDbType::Sqlite, ":memory:"))
+            .await
+            .unwrap();
+    assert_eq!(db.engine_type(), RemoteDbType::Sqlite);
+    assert!(!db.readonly());
+    db.run_query(
+        "CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT NOT NULL, payload BLOB, meta TEXT)",
+        &[],
+        RunQueryOptions::default(),
+    )
+    .await
+    .unwrap();
+    db.run_query(
+        "CREATE VIEW item_names AS SELECT id, name FROM items",
+        &[],
+        RunQueryOptions::default(),
+    )
+    .await
+    .unwrap();
+    let inserted = db
+        .run_query(
+            "INSERT INTO items (id, name, payload, meta) VALUES (?1, ?2, ?3, ?4)",
+            &[
+                RemoteValue::Integer(1),
+                RemoteValue::Text("alpha".into()),
+                RemoteValue::Bytes(vec![1, 2, 3]),
+                RemoteValue::Json(json!({"ok": true})),
+            ],
+            RunQueryOptions::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(inserted.row_count, 1);
+    db.run_query(
+        "INSERT INTO items (id, name, payload, meta) VALUES (?1, ?2, ?3, ?4)",
+        &[
+            RemoteValue::Integer(2),
+            RemoteValue::Text("beta".into()),
+            RemoteValue::Null,
+            RemoteValue::Null,
+        ],
+        RunQueryOptions::default(),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(db.list_schemas().await.unwrap()[0].name, "main");
+    let tables = db.list_tables(None).await.unwrap();
+    assert_eq!(tables.len(), 2);
+    assert_eq!(tables[0].kind, TableType::View);
+    assert_eq!(tables[1].kind, TableType::Table);
+    let schema = db.describe_table("main", "items").await.unwrap();
+    assert_eq!(schema.columns.len(), 4);
+    assert!(schema.columns[0].primary_key);
+
+    let limited = db
+        .run_query(
+            "SELECT id, name, payload FROM items ORDER BY id",
+            &[],
+            RunQueryOptions {
+                max_rows: 1,
+                ..RunQueryOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(limited.row_count, 1);
+    assert!(limited.truncated);
+    assert_eq!(limited.rows[0]["id"], RemoteValue::Integer(1));
+    assert_eq!(limited.rows[0]["name"], RemoteValue::Text("alpha".into()));
+    assert_eq!(
+        limited.rows[0]["payload"],
+        RemoteValue::Bytes(vec![1, 2, 3])
+    );
+    db.disconnect().await;
+    assert_eq!(db.list_schemas().await, Err(RemoteDbError::NotConnected));
+
+    // Scoped SQLite file: refused without roots, opened rw then ro with roots.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("scoped.sqlite");
+    let file_str = file.to_str().unwrap().to_owned();
+    assert_eq!(
+        connect_remote(RemoteDbConfig::new(RemoteDbType::Sqlite, &file_str))
+            .await
+            .err(),
+        Some(RemoteDbError::InvalidConfig)
+    );
+    let roots = SqliteRoots::new([dir.path()]).unwrap();
+    let rw = connect_remote(
+        RemoteDbConfig::new(RemoteDbType::Sqlite, &file_str).with_sqlite_roots(roots.clone()),
+    )
+    .await
+    .unwrap();
+    rw.run_query(
+        "CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT)",
+        &[],
+        RunQueryOptions::default(),
+    )
+    .await
+    .unwrap();
+    rw.run_query(
+        "INSERT INTO kv VALUES (?1, ?2)",
+        &[RemoteValue::from("k1"), RemoteValue::from("v1")],
+        RunQueryOptions::default(),
+    )
+    .await
+    .unwrap();
+    rw.disconnect().await;
+
+    let ro = connect_remote(
+        RemoteDbConfig::new(RemoteDbType::Sqlite, &file_str)
+            .with_sqlite_roots(roots)
+            .with_readonly(true),
+    )
+    .await
+    .unwrap();
+    assert!(ro.readonly());
+    assert_eq!(
+        ro.run_query("DELETE FROM kv", &[], RunQueryOptions::default())
+            .await
+            .unwrap_err(),
+        RemoteDbError::ReadonlyViolation
+    );
+    let read_back = ro
+        .run_query(
+            "SELECT v FROM kv WHERE k = ?1",
+            &[RemoteValue::from("k1")],
+            RunQueryOptions::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(read_back.rows[0]["v"], RemoteValue::Text("v1".into()));
+    ro.disconnect().await;
+
+    // Postgres & MySQL dispatch enforce SSRF before invoking any driver hook and map DatabaseConfig cleanly.
+    let public_v4 = IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34));
+    let private_v4 = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 5));
+    let pg_calls = Arc::new(AtomicUsize::new(0));
+    let pg_calls_hook = Arc::clone(&pg_calls);
+    let pg_hooks = ConnectRemoteHooks {
+        postgres: Some(Arc::new(move |target, cfg| {
+            pg_calls_hook.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move {
+                let db_cfg = target.to_postgres_database_config(cfg.pool_size);
+                assert_eq!(db_cfg.host.as_deref(), Some("db.example.test"));
+                assert_eq!(db_cfg.port, Some(5433));
+                assert_eq!(db_cfg.database.as_deref(), Some("analytics"));
+                assert_eq!(db_cfg.max, Some(6));
+                assert_eq!(db_cfg.connection_timeout_millis, Some(5_000));
+                assert_eq!(db_cfg.ssl, Some(DatabaseSsl::Enabled(true)));
+                let mem = SqliteRemote::connect(":memory:", cfg.readonly, &SqliteRoots::default())
+                    .await?;
+                Ok(Box::new(mem) as Box<dyn RemoteDb>)
+            })
+        })),
+        resolved_addresses: Some(vec![private_v4]),
+        ..ConnectRemoteHooks::default()
+    };
+    assert_eq!(
+        connect_remote_with_hooks(
+            RemoteDbConfig::new(
+                RemoteDbType::Postgresql,
+                "postgresql://reader:pw@db.example.test:5433/analytics?sslmode=verify-full&connect_timeout=5",
+            )
+            .with_pool_size(6)
+            .with_readonly(true),
+            pg_hooks.clone(),
+        )
+        .await
+        .err(),
+        Some(RemoteDbError::RefusedTarget)
+    );
+    assert_eq!(pg_calls.load(Ordering::SeqCst), 0);
+
+    let pg_ok = connect_remote_with_hooks(
+        RemoteDbConfig::new(
+            RemoteDbType::Postgresql,
+            "postgresql://reader:pw@db.example.test:5433/analytics?sslmode=verify-full&connect_timeout=5",
+        )
+        .with_pool_size(6)
+        .with_readonly(true),
+        ConnectRemoteHooks {
+            resolved_addresses: Some(vec![public_v4]),
+            ..pg_hooks
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(pg_calls.load(Ordering::SeqCst), 1);
+    assert!(pg_ok.readonly());
+    pg_ok.disconnect().await;
+
+    // Pinned IP is dialed when sslmode=disable, and sanitized MySQL URL preserves SNI or pins IP safely.
+    let pg_disabled = server_target_with_addresses(
+        "postgres://u@db.example.test/app?sslmode=disable",
+        ServerEngine::Postgresql,
+        vec![public_v4],
+        TargetOptions::default(),
+    )
+    .unwrap()
+    .to_postgres_database_config(2);
+    assert_eq!(pg_disabled.host.as_deref(), Some("93.184.216.34"));
+    assert_eq!(pg_disabled.ssl, Some(DatabaseSsl::Enabled(false)));
+
+    let mysql_verified = server_target_with_addresses(
+        "mysql://bob:p%40ss@db.example.test:3307/shop?ssl-mode=VERIFY_IDENTITY",
+        ServerEngine::Mysql,
+        vec![public_v4],
+        TargetOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        mysql_verified.sanitized_mysql_url(),
+        "mysql://bob:p%40ss@db.example.test:3307/shop?ssl-mode=VERIFY_IDENTITY"
+    );
+    let mysql_plain = server_target_with_addresses(
+        "mysql://bob@db.example.test/shop?ssl-mode=DISABLED",
+        ServerEngine::Mysql,
+        vec![public_v4],
+        TargetOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        mysql_plain.sanitized_mysql_url(),
+        "mysql://bob@93.184.216.34:3306/shop?ssl-mode=DISABLED"
+    );
+
+    // MySQL SSRF refusal happens before feature/driver check in both default and `--features mysql` builds.
+    assert_eq!(
+        connect_remote_with_addresses(
+            RemoteDbConfig::new(RemoteDbType::Mysql, "mysql://bob@db.example.test/shop"),
+            vec![private_v4],
+        )
+        .await
+        .err(),
+        Some(RemoteDbError::RefusedTarget)
+    );
+
+    // Without the `mysql` feature, valid MySQL targets return `DriverNotInstalled` (matching TS `driver-not-installed`).
+    #[cfg(not(feature = "mysql"))]
+    assert_eq!(
+        connect_remote_with_addresses(
+            RemoteDbConfig::new(RemoteDbType::Mysql, "mysql://bob@db.example.test/shop"),
+            vec![public_v4],
+        )
+        .await
+        .err(),
+        Some(RemoteDbError::DriverNotInstalled)
+    );
+
+    // MySQL hook dispatch works under both default and `--features mysql` builds.
+    let mysql_calls = Arc::new(AtomicUsize::new(0));
+    let mysql_calls_hook = Arc::clone(&mysql_calls);
+    let mysql_handle = connect_remote_with_hooks(
+        RemoteDbConfig::new(RemoteDbType::Mysql, "mysql://bob@db.example.test/shop")
+            .with_readonly(true),
+        ConnectRemoteHooks {
+            mysql: Some(Arc::new(move |target, cfg| {
+                mysql_calls_hook.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async move {
+                    assert_eq!(target.database, "shop");
+                    assert_eq!(cfg.engine_type, RemoteDbType::Mysql);
+                    let mem =
+                        SqliteRemote::connect(":memory:", cfg.readonly, &SqliteRoots::default())
+                            .await?;
+                    Ok(Box::new(mem) as Box<dyn RemoteDb>)
+                })
+            })),
+            resolved_addresses: Some(vec![public_v4]),
+            ..ConnectRemoteHooks::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(mysql_calls.load(Ordering::SeqCst), 1);
+    mysql_handle.disconnect().await;
+}

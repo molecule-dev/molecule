@@ -9,7 +9,7 @@ use std::{
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use http::{HeaderMap, Request, Response, Uri};
-use molecule_api::http::{HttpClient, HttpError};
+use molecule_api::http::{CredentialsMode, HttpClient, HttpError, RedirectMode, ResponseType};
 use reqwest::Url;
 
 use crate::{Fetch, ai_transport::secure_endpoint};
@@ -58,6 +58,15 @@ pub fn sanitize_request(request: &RequestBody) -> RequestBody {
         .method(request.method().clone())
         .uri(request.uri().clone())
         .version(request.version());
+    if let Some(redirect) = request.extensions().get::<RedirectMode>().copied() {
+        builder = builder.extension(redirect);
+    }
+    if let Some(credentials) = request.extensions().get::<CredentialsMode>().copied() {
+        builder = builder.extension(credentials);
+    }
+    if let Some(response_type) = request.extensions().get::<ResponseType>().copied() {
+        builder = builder.extension(response_type);
+    }
     if let Some(headers) = builder.headers_mut() {
         for (name, value) in request.headers() {
             if confidential(name.as_str()) || value.is_sensitive() {
@@ -82,6 +91,7 @@ pub fn sanitize_request(request: &RequestBody) -> RequestBody {
 /// A configured client. All hooks belong to this instance and run in registration order.
 pub struct Intercepted {
     transport: Arc<dyn HttpClient>,
+    custom_transport: bool,
     base: Option<Url>,
     default_headers: HeaderMap,
     default_timeout: Duration,
@@ -93,10 +103,18 @@ pub struct Intercepted {
 impl Intercepted {
     pub fn new(config: Config) -> Result<Self> {
         let transport = Arc::new(Fetch::following_origin_redirects(config.timeout)?);
-        Self::with_transport(transport, config)
+        Self::build(transport, config, false)
     }
 
     pub fn with_transport(transport: Arc<dyn HttpClient>, config: Config) -> Result<Self> {
+        Self::build(transport, config, true)
+    }
+
+    fn build(
+        transport: Arc<dyn HttpClient>,
+        config: Config,
+        custom_transport: bool,
+    ) -> Result<Self> {
         let base = config.base_url.as_deref().map(base_url).transpose()?;
         if config.timeout.is_zero()
             || config
@@ -113,6 +131,7 @@ impl Intercepted {
         }
         Ok(Self {
             transport,
+            custom_transport,
             base,
             default_headers: config.headers,
             default_timeout: config.timeout,
@@ -138,7 +157,11 @@ impl Intercepted {
             headers,
             timeout: overrides.timeout.unwrap_or(self.default_timeout),
         };
-        Self::new(config)
+        if self.custom_transport {
+            Self::with_transport(self.transport.clone(), config)
+        } else {
+            Self::new(config)
+        }
     }
 
     pub fn add_request<F, Fut>(&self, callback: F) -> Removal

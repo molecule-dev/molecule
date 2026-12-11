@@ -5,9 +5,11 @@ mod formats;
 
 pub use dates::{date_interpolation, format_calendar_date};
 pub use molecule_api::i18n::{
-    CurrencyCode, DateOptions, DateStyle, DateTimeOptions, DateValue, Direction, FormatError,
-    ListKind, LocaleConfig, NumberOptions, NumberStyle, NumberUnit, RelativeUnit, TimeStyle,
-    UnknownLocale,
+    CurrencyCode, DateOptions, DateStyle, DateTimeOptions, DateValue, Direction, FormatError, I18N,
+    Interpolation, ListKind, LocaleConfig, LocaleProvider, NumberOptions, NumberStyle, NumberUnit,
+    RelativeUnit, TimeStyle, TranslateOptions, Translation, Translations, Translator,
+    UnknownLocale, Values, has_provider, interpolate, interpolate_with_count, lookup, provider,
+    register_locale_module, set_provider, translate,
 };
 
 use std::{
@@ -19,13 +21,7 @@ use fixed_decimal::{Decimal, SignedRoundingMode, UnsignedRoundingMode};
 use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralRules};
 use indexmap::IndexMap;
-use molecule_api::{
-    bond::Registry,
-    i18n::{
-        I18N, LocaleProvider, TranslateOptions, Translation, Translations, Translator, Values,
-        interpolate_with_count, lookup,
-    },
-};
+use molecule_api::bond::Registry;
 use molecule_api_catalogs::{locale_catalog, locale_packages};
 
 struct Locales {
@@ -91,6 +87,52 @@ impl fmt::Display for LocaleSupportRequired {
 
 impl std::error::Error for LocaleSupportRequired {}
 
+/// Error returned by registry-level i18n convenience helpers.
+#[derive(Debug, Eq, PartialEq)]
+pub enum I18nError {
+    LocaleSupportRequired(LocaleSupportRequired),
+    UnknownLocale(UnknownLocale),
+    Format(FormatError),
+}
+
+impl From<LocaleSupportRequired> for I18nError {
+    fn from(error: LocaleSupportRequired) -> Self {
+        Self::LocaleSupportRequired(error)
+    }
+}
+
+impl From<UnknownLocale> for I18nError {
+    fn from(error: UnknownLocale) -> Self {
+        Self::UnknownLocale(error)
+    }
+}
+
+impl From<FormatError> for I18nError {
+    fn from(error: FormatError) -> Self {
+        Self::Format(error)
+    }
+}
+
+impl fmt::Display for I18nError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LocaleSupportRequired(error) => error.fmt(formatter),
+            Self::UnknownLocale(error) => error.fmt(formatter),
+            Self::Format(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for I18nError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::LocaleSupportRequired(error) => Some(error),
+            Self::UnknownLocale(error) => Some(error),
+            Self::Format(error) => Some(error),
+        }
+    }
+}
+
 /// Access locale settings or formatting on the selected application provider.
 pub fn with_locale_provider<T>(
     registry: &Registry,
@@ -101,6 +143,123 @@ pub fn with_locale_provider<T>(
         .locale_provider()
         .map(operation)
         .ok_or(LocaleSupportRequired)
+}
+
+/// Create a simple in-memory i18n bond provider matching `@molecule/api-i18n-simple`.
+pub fn create_simple_i18n_provider(initial_locale: &str, configs: Vec<LocaleConfig>) -> Simple {
+    Simple::new(initial_locale, configs)
+}
+
+/// Return the active locale of the application's bonded (or lazy fallback) i18n provider.
+pub fn get_locale(registry: &Registry) -> Result<String, LocaleSupportRequired> {
+    with_locale_provider(registry, |provider| provider.locale())
+}
+
+/// Set the active locale on the application's i18n provider.
+pub fn set_locale(registry: &Registry, locale: &str) -> Result<(), I18nError> {
+    with_locale_provider(registry, |provider| provider.set_locale(locale))??;
+    Ok(())
+}
+
+/// Return all registered locale configurations on the application's i18n provider.
+pub fn get_locales(registry: &Registry) -> Result<Vec<LocaleConfig>, LocaleSupportRequired> {
+    with_locale_provider(registry, |provider| provider.locales())
+}
+
+/// Return the text direction for the application provider's active locale.
+pub fn get_direction(registry: &Registry) -> Result<Direction, LocaleSupportRequired> {
+    with_locale_provider(registry, |provider| provider.direction())
+}
+
+/// Register a locale configuration on the application's i18n provider.
+pub fn add_locale(registry: &Registry, locale: LocaleConfig) -> Result<(), LocaleSupportRequired> {
+    with_locale_provider(registry, |provider| provider.add_locale(locale))
+}
+
+/// Add translations for a locale on the application's i18n provider.
+pub fn add_translations(
+    registry: &Registry,
+    locale: &str,
+    translations: Translations,
+    namespace: Option<&str>,
+) -> Result<(), LocaleSupportRequired> {
+    with_locale_provider(registry, |provider| {
+        provider.add_translations(locale, translations, namespace);
+    })
+}
+
+/// Check whether a translation key exists on the application's i18n provider.
+pub fn exists(
+    registry: &Registry,
+    key: &str,
+    locale: Option<&str>,
+) -> Result<bool, LocaleSupportRequired> {
+    with_locale_provider(registry, |provider| provider.exists(key, locale))
+}
+
+/// Register typed locale module exports on the application's i18n provider.
+pub fn register_locale_module_in<'a>(
+    registry: &Registry,
+    exports: impl IntoIterator<Item = (&'a str, Translations)>,
+) -> Result<(), LocaleSupportRequired> {
+    with_locale_provider(registry, |provider| {
+        register_locale_module(provider, exports);
+    })
+}
+
+/// Format a number using the application's i18n provider.
+pub fn format_number(
+    registry: &Registry,
+    value: f64,
+    options: NumberOptions,
+) -> Result<String, I18nError> {
+    Ok(with_locale_provider(registry, |provider| {
+        provider.format_number(value, options)
+    })??)
+}
+
+/// Format a calendar date using the application's i18n provider.
+pub fn format_date<'a>(
+    registry: &Registry,
+    value: impl Into<DateValue<'a>>,
+    options: DateOptions,
+) -> Result<String, I18nError> {
+    let value = value.into();
+    Ok(with_locale_provider(registry, |provider| {
+        provider.format_date(value, options)
+    })??)
+}
+
+/// Format a date and/or time using the application's i18n provider.
+pub fn format_date_time<'a>(
+    registry: &Registry,
+    value: impl Into<DateValue<'a>>,
+    options: DateTimeOptions,
+) -> Result<String, I18nError> {
+    let value = value.into();
+    Ok(with_locale_provider(registry, |provider| {
+        provider.format_date_time(value, options)
+    })??)
+}
+
+/// Format a relative timestamp using the application's i18n provider.
+pub fn format_relative_time(
+    registry: &Registry,
+    timestamp_ms: i64,
+    unit: Option<RelativeUnit>,
+) -> Result<String, I18nError> {
+    Ok(with_locale_provider(registry, |provider| {
+        provider.format_relative_time(timestamp_ms, unit)
+    })??)
+}
+
+/// Format a list using the application's i18n provider.
+pub fn format_list(
+    registry: &Registry,
+    values: &[&str],
+    kind: ListKind,
+) -> Result<String, LocaleSupportRequired> {
+    with_locale_provider(registry, |provider| provider.format_list(values, kind))
 }
 
 impl Simple {

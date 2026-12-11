@@ -526,3 +526,305 @@ async fn sprites_rest_lifecycle_filesystem_policies_and_service_reconciliation()
 
     task.abort();
 }
+
+#[tokio::test]
+async fn sprites_provider_sandbox_apply_network_keep_alive_and_egress_verdict_contract() {
+    use std::{
+        sync::{Arc, Mutex},
+        time::Duration,
+    };
+
+    use axum::{
+        body::Bytes,
+        routing::{delete, post, put},
+    };
+    use molecule_api::code_sandbox::{
+        DirEntryType, EgressFilterState, ProviderCapability, SandboxCapability, SandboxConfig,
+        SandboxProvider, SandboxResourcesPatch,
+    };
+    use molecule_api_code_sandbox_flyio_sprites::classify_egress_verdict;
+
+    #[derive(Default)]
+    struct Stub {
+        files: BTreeMap<String, Vec<u8>>,
+        network_rules: Vec<Value>,
+        resource_updates: Vec<Value>,
+    }
+    let state = Arc::new(Mutex::new(Stub::default()));
+    let s_write = Arc::clone(&state);
+    let s_read = Arc::clone(&state);
+    let s_list = Arc::clone(&state);
+    let s_del = Arc::clone(&state);
+    let s_net = Arc::clone(&state);
+    let s_res = Arc::clone(&state);
+
+    let app = Router::new()
+        .route(
+            "/v1/sprites",
+            post(|Json(body): Json<Value>| async move {
+                let name = body["name"].as_str().unwrap().to_owned();
+                Json(json!({
+                    "name": name,
+                    "status": "running",
+                    "url": format!("https://{name}.sprites.app")
+                }))
+            })
+            .get(|| async {
+                Json(json!({
+                    "sprites": [{ "name": "mol-alpha", "status": "running", "url": "https://mol-alpha.sprites.app" }],
+                    "has_more": false
+                }))
+            }),
+        )
+        .route(
+            "/v1/sprites/{name}",
+            get(|Path(name): Path<String>| async move {
+                Json(json!({
+                    "name": name,
+                    "status": "running",
+                    "url": format!("https://{name}.sprites.app")
+                }))
+            })
+            .delete(|| async { StatusCode::NO_CONTENT }),
+        )
+        .route(
+            "/v1/sprites/{name}/fs/write",
+            put(
+                move |HttpQuery(q): HttpQuery<BTreeMap<String, String>>, body: Bytes| {
+                    let s = Arc::clone(&s_write);
+                    async move {
+                        s.lock()
+                            .unwrap()
+                            .files
+                            .insert(q["path"].clone(), body.to_vec());
+                        StatusCode::OK
+                    }
+                },
+            ),
+        )
+        .route(
+            "/v1/sprites/{name}/fs/read",
+            get(move |HttpQuery(q): HttpQuery<BTreeMap<String, String>>| {
+                let s = Arc::clone(&s_read);
+                async move {
+                    if let Some(data) = s.lock().unwrap().files.get(&q["path"]).cloned() {
+                        data.into_response()
+                    } else {
+                        StatusCode::NOT_FOUND.into_response()
+                    }
+                }
+            }),
+        )
+        .route(
+            "/v1/sprites/{name}/fs/list",
+            get(move |HttpQuery(q): HttpQuery<BTreeMap<String, String>>| {
+                let s = Arc::clone(&s_list);
+                async move {
+                    let _ = s;
+                    if q["path"] == "/workspace" {
+                        Json(json!({
+                            "entries": [
+                                { "name": "index.ts", "isDir": false, "size": 42 },
+                                { "name": "src", "isDir": true }
+                            ]
+                        }))
+                        .into_response()
+                    } else {
+                        StatusCode::NOT_FOUND.into_response()
+                    }
+                }
+            }),
+        )
+        .route(
+            "/v1/sprites/{name}/fs/delete",
+            delete(move |HttpQuery(q): HttpQuery<BTreeMap<String, String>>| {
+                let s = Arc::clone(&s_del);
+                async move {
+                    if s.lock().unwrap().files.remove(&q["path"]).is_some() {
+                        StatusCode::OK
+                    } else {
+                        StatusCode::NOT_FOUND
+                    }
+                }
+            }),
+        )
+        .route(
+            "/v1/sprites/{name}/policy/network",
+            post(move |Json(body): Json<Value>| {
+                let s = Arc::clone(&s_net);
+                async move {
+                    s.lock().unwrap().network_rules.push(body);
+                    StatusCode::OK
+                }
+            }),
+        )
+        .route(
+            "/v1/sprites/{name}/policy/resources",
+            post(move |Json(body): Json<Value>| {
+                let s = Arc::clone(&s_res);
+                async move {
+                    s.lock().unwrap().resource_updates.push(body);
+                    StatusCode::OK
+                }
+            }),
+        );
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let provider: Arc<dyn SandboxProvider> = Arc::new(
+        Sprites::new(
+            &SecretValue::new("fixture-sprite-token"),
+            Config {
+                endpoint,
+                ..Config::default()
+            },
+        )
+        .unwrap(),
+    );
+
+    assert_eq!(provider.name(), "flyio-sprites");
+    assert!(
+        provider
+            .hosting_capabilities()
+            .unwrap()
+            .can_host_production()
+    );
+    assert!(provider.supports(ProviderCapability::Describe));
+    assert!(provider.supports(ProviderCapability::Find));
+
+    let sandbox = provider
+        .create(SandboxConfig {
+            project_id: "alpha".to_owned(),
+            ..SandboxConfig::default()
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(sandbox.id(), "mol-alpha");
+    assert_eq!(
+        sandbox.get_preview_url(Some(5173)).as_deref(),
+        Some("https://mol-alpha.sprites.app")
+    );
+    assert!(sandbox.supports(SandboxCapability::ApplyNetwork));
+    assert!(sandbox.supports(SandboxCapability::SetResources));
+    assert!(sandbox.supports(SandboxCapability::ReadFileBytes));
+    assert!(sandbox.supports(SandboxCapability::WriteFileBytes));
+    assert!(!sandbox.supports(SandboxCapability::KeepAlive));
+
+    // apply_network: empty is no-op, invalid domain/IP rejected, valid domains deduplicated & posted
+    sandbox.apply_network(&[]).await.unwrap();
+    assert!(state.lock().unwrap().network_rules.is_empty());
+    assert_eq!(
+        sandbox
+            .apply_network(&["1.1.1.1".to_owned()])
+            .await
+            .unwrap_err(),
+        SandboxError::InvalidConfiguration
+    );
+    assert_eq!(
+        sandbox
+            .apply_network(&["internal.local".to_owned()])
+            .await
+            .unwrap_err(),
+        SandboxError::InvalidConfiguration
+    );
+    sandbox
+        .apply_network(&[
+            "registry.npmjs.org".to_owned(),
+            "*.github.com".to_owned(),
+            "registry.npmjs.org".to_owned(),
+        ])
+        .await
+        .unwrap();
+    assert_eq!(
+        state.lock().unwrap().network_rules,
+        vec![json!({
+            "rules": [
+                { "domain": "registry.npmjs.org", "action": "allow" },
+                { "domain": "*.github.com", "action": "allow" }
+            ]
+        })]
+    );
+
+    // keep_alive and WebSocket exec are honestly reported as Unsupported
+    assert_eq!(
+        sandbox
+            .keep_alive(Duration::from_secs(60))
+            .await
+            .unwrap_err(),
+        SandboxError::Unsupported
+    );
+    assert_eq!(
+        sandbox.exec("echo hi", None).await.unwrap_err(),
+        SandboxError::Unsupported
+    );
+
+    // set_resources: memory allowed, cpu/disk rejected as Unsupported
+    sandbox
+        .set_resources(SandboxResourcesPatch {
+            memory_mb: Some(2048),
+            ..SandboxResourcesPatch::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        state.lock().unwrap().resource_updates,
+        vec![json!({ "memory": { "limit_mb": 2048 } })]
+    );
+    assert_eq!(
+        sandbox
+            .set_resources(SandboxResourcesPatch {
+                cpu: Some(2.0),
+                ..SandboxResourcesPatch::default()
+            })
+            .await
+            .unwrap_err(),
+        SandboxError::Unsupported
+    );
+
+    // Filesystem trait methods
+    sandbox
+        .write_file("/workspace/a.txt", "hello")
+        .await
+        .unwrap();
+    assert_eq!(
+        sandbox.read_file("/workspace/a.txt").await.unwrap(),
+        "hello"
+    );
+    let entries = sandbox.read_dir("/workspace").await.unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].size, Some(42));
+    assert_eq!(entries[1].entry_type, DirEntryType::Directory);
+    sandbox.delete_file("/workspace/a.txt").await.unwrap();
+    assert_eq!(
+        sandbox.read_file("/workspace/a.txt").await.unwrap_err(),
+        SandboxError::NotFound
+    );
+
+    // get, list, destroy through SandboxProvider
+    assert!(provider.get("mol-alpha").await.unwrap().is_some());
+    assert_eq!(provider.list("any").await.unwrap().len(), 1);
+    provider.destroy("mol-alpha").await.unwrap();
+
+    // Two-sided egress verdict classifier
+    assert_eq!(
+        classify_egress_verdict(Some("registry.npmjs.org"), true, false).state,
+        EgressFilterState::Filtered
+    );
+    assert_eq!(
+        classify_egress_verdict(Some("registry.npmjs.org"), true, true).state,
+        EgressFilterState::Open
+    );
+    assert_eq!(
+        classify_egress_verdict(Some("registry.npmjs.org"), false, false).state,
+        EgressFilterState::Inconclusive
+    );
+    assert_eq!(
+        classify_egress_verdict(None, false, true).state,
+        EgressFilterState::Open
+    );
+
+    server.abort();
+}

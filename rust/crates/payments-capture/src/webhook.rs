@@ -1,6 +1,6 @@
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::payments::{
-    NotificationEntitlement, PaymentError, PaymentNotification, SubscriptionStatus,
+    HeaderMap, NotificationEntitlement, PaymentError, PaymentNotification, SubscriptionStatus,
     sign_stripe_signature, verify_stripe_signature,
 };
 use serde::{Deserialize, Serialize};
@@ -234,29 +234,52 @@ impl Capture {
     ) -> Result<Option<PaymentNotification>, PaymentError> {
         let secret = self.webhook_key()?;
         let now = (self.config.clock)();
-        verify_stripe_signature(
+        if let Err(error) = verify_stripe_signature(
             secret,
             raw,
             signature,
             now.timestamp(),
             self.config.webhook_tolerance,
-        )?;
-        let raw_doc: Value = serde_json::from_slice(raw).map_err(|_| PaymentError::InvalidEvent)?;
-        let event: RawEvent =
-            serde_json::from_value(raw_doc.clone()).map_err(|_| PaymentError::InvalidEvent)?;
+        ) {
+            self.record_webhook_delivery(now, None, None, false, None)?;
+            return Err(error);
+        }
+        let Ok(raw_doc) = serde_json::from_slice::<Value>(raw) else {
+            self.record_webhook_delivery(now, None, None, false, None)?;
+            return Err(PaymentError::InvalidEvent);
+        };
+        let Ok(event) = serde_json::from_value::<RawEvent>(raw_doc.clone()) else {
+            self.record_webhook_delivery(now, None, None, false, None)?;
+            return Err(PaymentError::InvalidEvent);
+        };
         let normalized = normalize(&event);
-        let Some(subscription) = normalized.subscription else {
+        let event_id = event.id.filter(|value| !value.is_empty());
+        let Some(subscription) = normalized.subscription.clone() else {
+            self.record_webhook_delivery(now, event_id, Some(event.kind), true, Some(normalized))?;
             return Ok(None);
         };
         let object = &raw_doc["data"]["object"];
-        let id = event.id.ok_or(PaymentError::InvalidEvent)?;
-        let transaction_id = field(&object["id"]).ok_or(PaymentError::InvalidEvent)?;
+        let Some(id) = event_id else {
+            self.record_webhook_delivery(now, None, Some(event.kind), false, None)?;
+            return Err(PaymentError::InvalidEvent);
+        };
+        let Some(transaction_id) = field(&object["id"]) else {
+            self.record_webhook_delivery(now, Some(id), Some(event.kind), false, None)?;
+            return Err(PaymentError::InvalidEvent);
+        };
+        self.record_webhook_delivery(
+            now,
+            Some(id.clone()),
+            Some(event.kind),
+            true,
+            Some(normalized.clone()),
+        )?;
         let created_at = raw_doc["created"]
             .as_i64()
             .unwrap_or_else(|| now.timestamp());
         let entitlement = match normalized.kind.as_str() {
             "canceled" | "expired" => NotificationEntitlement::Revoke,
-            "created" | "renewed" => NotificationEntitlement::Renew {
+            "created" | "renewed" if subscription.is_active => NotificationEntitlement::Renew {
                 product_id: subscription.product_id,
                 price_id: subscription.price_id,
                 expires_at: subscription.expires_at,
@@ -273,6 +296,43 @@ impl Capture {
             recurring_receipt: None,
             entitlement,
         }))
+    }
+
+    pub(crate) fn verify_notification_headers(
+        &self,
+        headers: &HeaderMap,
+        raw: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        let _ = self.webhook_key()?;
+        let Some(signature) = headers
+            .get(CAPTURE_SIGNATURE_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| !value.is_empty())
+        else {
+            self.record_webhook_delivery((self.config.clock)(), None, None, false, None)?;
+            return Err(PaymentError::InvalidSignature);
+        };
+        self.verify_notification_with_signature(signature, raw)
+    }
+
+    fn record_webhook_delivery(
+        &self,
+        received_at: DateTime<Utc>,
+        event_id: Option<String>,
+        kind: Option<String>,
+        verified: bool,
+        result: Option<WebhookEvent>,
+    ) -> Result<(), PaymentError> {
+        let mut state = self.state()?;
+        state.webhook_deliveries.push(WebhookDelivery {
+            received_at,
+            event_id: event_id.clone(),
+            kind,
+            verified,
+            result,
+        });
+        state.record_op("webhook.receive", received_at, event_id);
+        Ok(())
     }
 
     pub fn webhook_events(&self) -> Result<Vec<CapturedWebhookEvent>, PaymentError> {

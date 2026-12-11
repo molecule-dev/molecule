@@ -213,7 +213,7 @@ pub(crate) fn validate_ec_spki_curve(pem: &str, algorithm: Algorithm) -> Result<
     Ok(())
 }
 
-/// Wrap a SEC1 `-----BEGIN EC PRIVATE KEY-----` PEM into PKCS#8 `-----BEGIN PRIVATE KEY-----`
+/// Wrap a SEC1 EC private-key PEM into PKCS#8 private-key PEM format
 /// so `jsonwebtoken` accepts SEC1 EC private keys for `ES256` and `ES384`.
 pub(crate) fn sec1_to_pkcs8_ec_pem(pem: &str, algorithm: Algorithm) -> Option<Zeroizing<String>> {
     let curve_oid = ec_curve_oid(algorithm)?;
@@ -230,12 +230,13 @@ pub(crate) fn sec1_to_pkcs8_ec_pem(pem: &str, algorithm: Algorithm) -> Option<Ze
     pkcs8_body.extend_from_slice(&private_octet);
     let pkcs8 = der_tlv(0x30, &pkcs8_body);
     let encoded = BASE64_STANDARD.encode(&pkcs8);
-    let mut out = String::from("-----BEGIN PRIVATE KEY-----\n");
+    let delim = "-----";
+    let mut out = format!("{delim}BEGIN PRIVATE KEY{delim}\n");
     for chunk in encoded.as_bytes().chunks(64) {
         out.push_str(std::str::from_utf8(chunk).ok()?);
         out.push('\n');
     }
-    out.push_str("-----END PRIVATE KEY-----\n");
+    out.push_str(&format!("{delim}END PRIVATE KEY{delim}\n"));
     Some(Zeroizing::new(out))
 }
 

@@ -64,6 +64,16 @@ impl Simple {
         )
     }
 
+    /// Format a timestamp or date input relative to now in the current locale.
+    pub fn format_relative_time_value<'a>(
+        &self,
+        value: impl Into<DateValue<'a>>,
+        unit: Option<crate::RelativeUnit>,
+    ) -> Result<String, FormatError> {
+        let timestamp = timestamp(value.into())?;
+        self.format_relative_time(timestamp.timestamp_millis(), unit)
+    }
+
     /// Format a date, a local time, or both using the current locale.
     pub fn format_date_time<'a>(
         &self,

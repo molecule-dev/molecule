@@ -1,11 +1,42 @@
 //! Pool lifecycle and transaction ownership are identical for the SQLx drivers.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use futures_util::future::BoxFuture;
 use molecule_api::process_lifecycle::{
     Check, CheckOutcome, Hook, HookAction, LifecycleClient, Unregister,
 };
+
+/// Tracks live root transactions owned by one pool (and its clones) so direct
+/// `Database::query` calls route into an active task-local ambient transaction
+/// without hijacking queries aimed at an unrelated pool.
+#[derive(Clone, Default)]
+pub(crate) struct ActiveTransactions(Arc<AtomicUsize>);
+
+pub(crate) struct ActiveTransactionGuard(Arc<AtomicUsize>);
+
+impl ActiveTransactions {
+    pub(crate) fn acquire(&self) -> ActiveTransactionGuard {
+        self.0.fetch_add(1, Ordering::AcqRel);
+        ActiveTransactionGuard(Arc::clone(&self.0))
+    }
+
+    pub(crate) fn is_active(&self) -> bool {
+        self.0.load(Ordering::Acquire) > 0
+    }
+}
+
+impl Drop for ActiveTransactionGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 pub(crate) fn register_database_lifecycle(
     lifecycle: &LifecycleClient<'_>,
@@ -49,15 +80,40 @@ macro_rules! implement_pool {
         struct TransactionHandle<'a> {
             transaction: sqlx::Transaction<'a, $db>,
             reporter: FailureReporter,
+            _guard: Option<crate::adapter::ActiveTransactionGuard>,
             $($check_commit: bool,)?
         }
 
-        impl Database for $provider {
+        struct DirectPool<'a>(&'a $provider);
+
+        impl Database for DirectPool<'_> {
             fn sql_dialect(&self) -> SqlDialect {
                 SqlDialect::$dialect
             }
 
             fn query<'a>(
+                &'a self,
+                text: &'a str,
+                parameters: &'a [Parameter<'a>],
+            ) -> DatabaseFuture<'a, QueryResult> {
+                self.0.query_direct(text, parameters)
+            }
+
+            fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+                self.0.connect()
+            }
+
+            fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+                self.0.begin()
+            }
+
+            fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+                self.0.close()
+            }
+        }
+
+        impl $provider {
+            fn query_direct<'a>(
                 &'a self,
                 text: &'a str,
                 parameters: &'a [Parameter<'a>],
@@ -75,6 +131,26 @@ macro_rules! implement_pool {
                         .map_err(|error| self.reporter.driver(Operation::Connect, error))?;
                     query_on(&mut connection, &self.reporter, text, parameters).await
                 })
+            }
+        }
+
+        impl Database for $provider {
+            fn sql_dialect(&self) -> SqlDialect {
+                SqlDialect::$dialect
+            }
+
+            fn query<'a>(
+                &'a self,
+                text: &'a str,
+                parameters: &'a [Parameter<'a>],
+            ) -> DatabaseFuture<'a, QueryResult> {
+                if self.active_transactions.is_active() {
+                    return Box::pin(async move {
+                        let direct = DirectPool(self);
+                        molecule_api::database::query_in_context(&direct, text, parameters).await
+                    });
+                }
+                self.query_direct(text, parameters)
             }
 
             fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
@@ -98,9 +174,11 @@ macro_rules! implement_pool {
                         .begin()
                         .await
                         .map_err(|error| self.reporter.driver(Operation::Begin, error))?;
+                    let guard = self.active_transactions.acquire();
                     Ok(Box::new(TransactionHandle {
                         transaction,
                         reporter: self.reporter.clone(),
+                        _guard: Some(guard),
                         $($check_commit: false,)?
                     }) as Box<dyn Transaction>)
                 })
@@ -194,6 +272,7 @@ macro_rules! implement_pool {
                     Ok(Box::new(TransactionHandle {
                         transaction,
                         reporter,
+                        _guard: None,
                         $($check_commit: false,)?
                     }) as Box<dyn Transaction>)
                 })
@@ -204,6 +283,7 @@ macro_rules! implement_pool {
                 Self: 'a,
             {
                 Box::pin(async move {
+                    let _guard = self._guard;
                     let transaction = self.transaction;
                     $(let transaction = if self.$check_commit {
                         $check_commit(transaction)
@@ -224,6 +304,7 @@ macro_rules! implement_pool {
                 Self: 'a,
             {
                 Box::pin(async move {
+                    let _guard = self._guard;
                     self.transaction
                         .rollback()
                         .await

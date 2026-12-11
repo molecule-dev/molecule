@@ -30,7 +30,8 @@ use uuid::Uuid;
 
 use store::SetupIntentError;
 pub use store::{
-    CUSTOMERS_TABLE_NAME, Dialect, PaymentMethodStore, SavedMethod, TABLE_NAME, VerifiedAttachment,
+    AttachPaymentMethodError, CUSTOMERS_TABLE_NAME, Dialect, PaymentMethodStore, SavedMethod,
+    TABLE_NAME, VerifiedAttachment,
 };
 
 pub const PROVIDER_NAME: &str = "stripe";
@@ -86,6 +87,47 @@ impl PaymentMethods {
             .route("/me/payment-methods/{id}", delete(remove))
             .route_layer(middleware::from_fn_with_state(self.clone(), authenticate))
             .with_state(self.clone())
+    }
+
+    /// Verifies provider-side customer ownership and attaches a confirmed payment method for `user_id`.
+    pub async fn attach_payment_method(
+        &self,
+        user_id: Uuid,
+        provider_payment_method_id: &str,
+    ) -> Result<SavedMethod, Error> {
+        let Some(provider) = self.registry.get_named(PAYMENTS, PROVIDER_NAME) else {
+            return Err(self.error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "paymentMethod.error.attachFailed",
+                "A payment method provider is not configured.",
+            ));
+        };
+        self.store
+            .attach_payment_method(
+                user_id,
+                provider_payment_method_id,
+                provider,
+                self.payment_records(),
+            )
+            .await
+            .map_err(|error| match error {
+                AttachPaymentMethodError::NotConfigured(cfg) => Error::new(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "config.notConfigured",
+                    cfg.to_string(),
+                ),
+                AttachPaymentMethodError::Unsupported => self.error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "paymentMethod.error.attachFailed",
+                    "A payment method provider is not configured.",
+                ),
+                AttachPaymentMethodError::NotFound => self.not_found(),
+                AttachPaymentMethodError::Failed => self.error(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "paymentMethod.error.attachFailed",
+                    "Failed to attach payment method",
+                ),
+            })
     }
 
     fn error(&self, status: StatusCode, key: &'static str, fallback: &'static str) -> Error {

@@ -5,6 +5,7 @@ mod restore;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    fmt,
     num::NonZeroUsize,
     path::{Path, PathBuf},
     sync::Arc,
@@ -12,6 +13,7 @@ use std::{
 
 use async_trait::async_trait;
 use molecule_api::{
+    analytics::BondFailures,
     database::Database,
     project_archive::{
         CaptureInput, Detail, Error, ExternalCapture, ExternalRecord, ExternalRestore,
@@ -51,6 +53,20 @@ pub struct Native {
     extensions: PathBuf,
     token: Option<String>,
     token_env: String,
+    config: BTreeMap<String, String>,
+    failures: Option<Arc<BondFailures>>,
+}
+
+impl fmt::Debug for Native {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Native")
+            .field("extensions", &self.extensions)
+            .field("token", &self.token.as_ref().map(|_| "[REDACTED]"))
+            .field("token_env", &self.token_env)
+            .field("config", &self.config)
+            .finish()
+    }
 }
 
 impl Native {
@@ -59,6 +75,8 @@ impl Native {
             extensions,
             token: Some(token),
             token_env: DEFAULT_TOKEN_ENV.to_owned(),
+            config: BTreeMap::new(),
+            failures: None,
         }
     }
 
@@ -71,7 +89,51 @@ impl Native {
             token_env: token_env
                 .filter(|name| !name.is_empty())
                 .unwrap_or_else(|| DEFAULT_TOKEN_ENV.to_owned()),
+            config: BTreeMap::new(),
+            failures: None,
         }
+    }
+
+    /// Pass arbitrary DuckDB/MotherDuck `config` overrides (`connection_timeout`, `session_name`,
+    /// etc.) to every MotherDuck connection opened by this archive session factory.
+    pub fn with_config(mut self, config: BTreeMap<String, String>) -> Self {
+        self.config.extend(config);
+        self
+    }
+
+    /// Attach a single DuckDB/MotherDuck connection setting override.
+    pub fn with_setting(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.config.insert(key.into(), value.into());
+        self
+    }
+
+    /// Forward redacted failure telemetry to the underlying MotherDuck connections.
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
+    /// Return the configured DuckDB/MotherDuck setting overrides.
+    pub fn config(&self) -> &BTreeMap<String, String> {
+        &self.config
+    }
+
+    /// Build the validated `motherduck::Config` for one archive session (including `config`
+    /// overrides and token resolution) before opening a connection.
+    pub fn build_config(
+        &self,
+        database: &DatabaseName,
+        operation: Operation,
+    ) -> Result<Config, Error> {
+        let token = self.resolve_token()?;
+        let target = (operation == Operation::Capture).then(|| database.clone());
+        let config = Config::new(self.extensions.clone(), target, token)
+            .and_then(|cfg| cfg.with_config(self.config.clone()))
+            .map_err(|_| Error::InvalidInput)?;
+        Ok(match &self.failures {
+            Some(failures) => config.with_failure_tracking(Arc::clone(failures)),
+            None => config,
+        })
     }
 
     fn resolve_token(&self) -> Result<String, Error> {
@@ -96,10 +158,7 @@ impl Sessions for Native {
         scratch: &Path,
         operation: Operation,
     ) -> Result<Box<dyn Database>, Error> {
-        let token = self.resolve_token()?;
-        let target = (operation == Operation::Capture).then(|| database.clone());
-        let config =
-            Config::new(self.extensions.clone(), target, token).map_err(|_| Error::InvalidInput)?;
+        let config = self.build_config(database, operation)?;
         let connection = config
             .open_in_directory(scratch.to_owned())
             .await

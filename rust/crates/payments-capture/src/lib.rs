@@ -13,9 +13,10 @@ use std::{
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Days, Months, SecondsFormat, TimeDelta, Utc};
 use molecule_api::payments::{
-    AppOrigin, BillingCancellation, BillingCheckout, BillingOperations, BillingPortal,
-    PaymentError, PaymentMethod, PaymentProvider, PortalSession, SetupIntent, SetupIntentParams,
-    SubscriptionChange, SubscriptionStatus, UpdatedSubscription, VerifiedSubscription,
+    AppOrigin, BillingCancellation, BillingCheckout, BillingOperations, BillingPortal, HeaderMap,
+    NotificationAuthentication, PaymentError, PaymentMethod, PaymentNotification, PaymentProvider,
+    PortalSession, SetupIntent, SetupIntentParams, SubscriptionChange, SubscriptionStatus,
+    UpdatedSubscription, VerifiedSubscription,
 };
 use molecule_api::secrets::SecretValue;
 use serde_json::json;
@@ -606,6 +607,18 @@ impl PaymentProvider for Capture {
             cancellation: Some(self),
             portal: Some(self),
         }
+    }
+
+    fn notification_authentication(&self) -> NotificationAuthentication {
+        NotificationAuthentication::SignedWebhook
+    }
+
+    async fn verify_notification(
+        &self,
+        headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        self.verify_notification_headers(headers, body)
     }
 
     async fn setup_intent(&self, options: SetupIntentParams) -> Result<SetupIntent, PaymentError> {

@@ -25,7 +25,7 @@ use sqlx::{
 use std::{future::Future, pin::Pin};
 use tokio::sync::Mutex;
 
-use crate::adapter::register_database_lifecycle;
+use crate::adapter::{ActiveTransactions, register_database_lifecycle};
 use crate::{FailureReporter, Operation};
 
 mod transaction;
@@ -33,9 +33,11 @@ mod transaction;
 const DEFAULT_PATH: &str = "./data/app.db";
 
 /// A pooled SQLite database. An in-memory database leases one connection.
+#[derive(Clone)]
 pub struct Sqlite {
     pool: SqlitePool,
     reporter: FailureReporter,
+    active_transactions: ActiveTransactions,
 }
 
 /// The lazy SQLite connection shared by one application's migrations and database bond.
@@ -266,7 +268,53 @@ impl Sqlite {
             .connect_with(options)
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
-        Ok(Self { pool, reporter })
+        Ok(Self {
+            pool,
+            reporter,
+            active_transactions: ActiveTransactions::default(),
+        })
+    }
+}
+
+struct DirectSqlite<'a>(&'a Sqlite);
+
+impl Database for DirectSqlite<'_> {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::Sqlite
+    }
+
+    fn query<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        self.0.query_direct(text, parameters)
+    }
+
+    fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+        self.0.connect()
+    }
+
+    fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+        self.0.begin()
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        self.0.close()
+    }
+}
+
+impl Sqlite {
+    fn query_direct<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(async {
+            check_sql_control(text, &self.reporter, false)?;
+            let mut connection = self.acquire().await?;
+            query_on(&mut connection, &self.reporter, text, parameters).await
+        })
     }
 }
 
@@ -280,11 +328,13 @@ impl Database for Sqlite {
         text: &'a str,
         parameters: &'a [Parameter<'a>],
     ) -> DatabaseFuture<'a, QueryResult> {
-        Box::pin(async {
-            check_sql_control(text, &self.reporter, false)?;
-            let mut connection = self.acquire().await?;
-            query_on(&mut connection, &self.reporter, text, parameters).await
-        })
+        if self.active_transactions.is_active() {
+            return Box::pin(async move {
+                let direct = DirectSqlite(self);
+                molecule_api::database::query_in_context(&direct, text, parameters).await
+            });
+        }
+        self.query_direct(text, parameters)
     }
 
     fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
@@ -298,8 +348,9 @@ impl Database for Sqlite {
 
     fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
         Box::pin(async {
-            let root =
-                transaction::Root::begin(self.acquire().await?, self.reporter.clone()).await?;
+            let connection = self.acquire().await?;
+            let guard = self.active_transactions.acquire();
+            let root = transaction::Root::begin(connection, self.reporter.clone(), guard).await?;
             Ok(Box::new(root) as Box<dyn Transaction>)
         })
     }

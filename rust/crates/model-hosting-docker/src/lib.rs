@@ -3,6 +3,7 @@
 #![cfg(unix)]
 
 mod engine;
+pub mod sandbox;
 pub mod sandbox_inventory;
 
 use std::{

@@ -14,11 +14,14 @@ use axum::{Json, Router};
 use futures_util::FutureExt;
 use molecule_api::bond::Registry;
 use molecule_api::queue::{
-    Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, Queue, QueueClient, QueueError,
-    QueueName, QueueProvider, ReceiveOptions, subscribe,
+    Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, Queue, QueueClient,
+    QueueClientError, QueueError, QueueName, QueueProvider, ReceiveOptions, SubscribeConfig,
+    subscribe,
 };
 use molecule_api::secrets::Definitions;
-use molecule_api_sqs::{Sqs, SqsConfig, SqsOptions, create_provider, register_secrets};
+use molecule_api_sqs::{
+    DEFAULT_SUBSCRIBE_CONFIG, Sqs, SqsConfig, SqsOptions, create_provider, register_secrets,
+};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use uuid::Uuid;
@@ -952,4 +955,303 @@ async fn sqs_live_fifo_orders_a_group_and_suppresses_retries() {
     if let Err(failure) = outcome {
         resume_unwind(failure);
     }
+}
+
+#[tokio::test]
+async fn sqs_queue_client_lifecycle_and_configurable_subscribe_defaults() {
+    use std::time::Instant;
+
+    #[derive(Default)]
+    struct ClientStubState {
+        queues: Vec<String>,
+        receive_waits: Vec<i64>,
+        fail_next_receive: bool,
+        deliveries: Vec<Value>,
+        acked: Vec<String>,
+        deleted_urls: Vec<String>,
+        delete_missing_once: bool,
+        get_url_calls: usize,
+    }
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let base_url = endpoint.clone();
+    let state = Arc::new(Mutex::new(ClientStubState::default()));
+
+    let app = Router::new()
+        .fallback(
+            move |State(state): State<Arc<Mutex<ClientStubState>>>,
+                  headers: HeaderMap,
+                  body: Bytes| {
+                let base_url = base_url.clone();
+                async move {
+                    let target = headers
+                        .get("x-amz-target")
+                        .and_then(|value| value.to_str().ok())
+                        .unwrap_or_default();
+                    let payload: Value = serde_json::from_slice(&body).unwrap_or_default();
+                    let mut guard = state.lock().unwrap();
+                    match target {
+                        "AmazonSQS.CreateQueue" => {
+                            let qname = payload["QueueName"].as_str().unwrap().to_owned();
+                            if !guard.queues.contains(&qname) {
+                                guard.queues.push(qname.clone());
+                            }
+                            (
+                                StatusCode::OK,
+                                Json(json!({ "QueueUrl": format!("{base_url}/000000000000/{qname}") })),
+                            )
+                        }
+                        "AmazonSQS.GetQueueUrl" => {
+                            guard.get_url_calls += 1;
+                            let qname = payload["QueueName"].as_str().unwrap();
+                            if guard.queues.iter().any(|q| q == qname) {
+                                (
+                                    StatusCode::OK,
+                                    Json(json!({ "QueueUrl": format!("{base_url}/000000000000/{qname}") })),
+                                )
+                            } else {
+                                (
+                                    StatusCode::BAD_REQUEST,
+                                    Json(json!({
+                                        "__type": "AWS.SimpleQueueService.NonExistentQueue",
+                                        "message": "absent"
+                                    })),
+                                )
+                            }
+                        }
+                        "AmazonSQS.ListQueues" => {
+                            let urls: Vec<String> = guard
+                                .queues
+                                .iter()
+                                .map(|q| format!("{base_url}/000000000000/{q}"))
+                                .collect();
+                            (StatusCode::OK, Json(json!({ "QueueUrls": urls })))
+                        }
+                        "AmazonSQS.DeleteQueue" => {
+                            let url = payload["QueueUrl"].as_str().unwrap().to_owned();
+                            if guard.delete_missing_once {
+                                guard.delete_missing_once = false;
+                                return (
+                                    StatusCode::BAD_REQUEST,
+                                    Json(json!({
+                                        "__type": "AWS.SimpleQueueService.NonExistentQueue",
+                                        "message": "already gone"
+                                    })),
+                                );
+                            }
+                            guard.deleted_urls.push(url.clone());
+                            if let Some(qname) = url.rsplit('/').next() {
+                                guard.queues.retain(|q| q != qname);
+                            }
+                            (StatusCode::OK, Json(json!({})))
+                        }
+                        "AmazonSQS.ReceiveMessage" => {
+                            if let Some(wait) = payload["WaitTimeSeconds"].as_i64() {
+                                guard.receive_waits.push(wait);
+                            }
+                            if guard.fail_next_receive {
+                                guard.fail_next_receive = false;
+                                return (
+                                    StatusCode::INTERNAL_SERVER_ERROR,
+                                    Json(json!({
+                                        "__type": "InternalError",
+                                        "message": "transient receive fault"
+                                    })),
+                                );
+                            }
+                            if let Some(msg) = guard.deliveries.pop() {
+                                (StatusCode::OK, Json(json!({ "Messages": [msg] })))
+                            } else {
+                                (StatusCode::OK, Json(json!({ "Messages": [] })))
+                            }
+                        }
+                        "AmazonSQS.DeleteMessage" => {
+                            guard
+                                .acked
+                                .push(payload["ReceiptHandle"].as_str().unwrap().to_owned());
+                            (StatusCode::OK, Json(json!({})))
+                        }
+                        _ => (StatusCode::OK, Json(json!({}))),
+                    }
+                }
+            },
+        )
+        .with_state(state.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // Default SQS subscribe settings match TS (20s long-poll, 5s error backoff).
+    assert_eq!(
+        DEFAULT_SUBSCRIBE_CONFIG.default_wait,
+        Duration::from_secs(20)
+    );
+    assert_eq!(
+        DEFAULT_SUBSCRIBE_CONFIG.error_backoff,
+        Duration::from_secs(5)
+    );
+
+    let make_config = || SqsConfig {
+        region: Some("us-east-1".into()),
+        access_key_id: Some("stub-client-id".into()),
+        secret_access_key: Some("stub-client-secret".into()),
+        endpoint: Some(endpoint.clone()),
+        auto_create: false,
+        queue_prefix: None,
+    };
+
+    // WaitTimeSeconds > 20s is rejected up front by with_subscribe_config.
+    assert_eq!(
+        create_provider(make_config())
+            .unwrap()
+            .with_subscribe_config(SubscribeConfig {
+                default_wait: Duration::from_secs(21),
+                ..DEFAULT_SUBSCRIBE_CONFIG
+            })
+            .err(),
+        Some(QueueError::UnsupportedOption)
+    );
+
+    let default_provider = Arc::new(create_provider(make_config()).unwrap());
+    assert_eq!(
+        default_provider.subscribe_config(),
+        DEFAULT_SUBSCRIBE_CONFIG
+    );
+
+    // Bond into Registry and exercise QueueClient lifecycle methods.
+    let registry = Registry::default();
+    let client = QueueClient::new(&registry);
+    client.set_provider(default_provider.clone()).unwrap();
+
+    client.ping().await.unwrap();
+    let qname = QueueName::new("client-jobs").unwrap();
+    let _ = client
+        .create_queue(qname.clone(), CreateOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(client.list_queues().await.unwrap(), vec![qname.clone()]);
+
+    // QueueClient::subscribe_with_config applies SQS's 20s long-poll default when wait is ZERO.
+    state.lock().unwrap().deliveries.push(json!({
+        "MessageId": "m-default-wait",
+        "Body": "{\"kind\":\"default\"}",
+        "ReceiptHandle": "rh-default-wait"
+    }));
+    let seen_default = Arc::new(Mutex::new(Vec::new()));
+    let seen_clone = Arc::clone(&seen_default);
+    let sub_default = client
+        .subscribe_with_config(
+            qname.clone(),
+            ReceiveOptions {
+                max_messages: 1,
+                visibility_timeout: None,
+                wait: Duration::ZERO,
+            },
+            default_provider.subscribe_config(),
+            move |delivery| {
+                let seen = Arc::clone(&seen_clone);
+                let id = delivery.id.clone();
+                Box::pin(async move {
+                    seen.lock().unwrap().push(id);
+                    Ok(())
+                })
+            },
+        )
+        .await
+        .unwrap();
+    for _ in 0..40 {
+        if !state.lock().unwrap().acked.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    sub_default.unsubscribe().await;
+    assert_eq!(*seen_default.lock().unwrap(), vec!["m-default-wait"]);
+    assert_eq!(state.lock().unwrap().acked, vec!["rh-default-wait"]);
+    assert_eq!(state.lock().unwrap().receive_waits[0], 20);
+
+    // Custom SubscribeConfig applies configured wait (7s) and backs off after transient receive errors.
+    let custom_cfg = SubscribeConfig {
+        default_wait: Duration::from_secs(7),
+        empty_poll_delay: Duration::from_millis(10),
+        error_backoff: Duration::from_millis(60),
+    };
+    let custom_provider = create_provider(make_config())
+        .unwrap()
+        .with_subscribe_config(custom_cfg)
+        .unwrap();
+    assert_eq!(custom_provider.subscribe_config(), custom_cfg);
+    {
+        let mut guard = state.lock().unwrap();
+        guard.receive_waits.clear();
+        guard.acked.clear();
+        guard.fail_next_receive = true;
+        guard.deliveries.push(json!({
+            "MessageId": "m-after-backoff",
+            "Body": "{\"kind\":\"retry\"}",
+            "ReceiptHandle": "rh-after-backoff"
+        }));
+    }
+    let started = Instant::now();
+    let seen_retry = Arc::new(Mutex::new(Vec::new()));
+    let seen_retry_clone = Arc::clone(&seen_retry);
+    let sub_custom = custom_provider
+        .subscribe(
+            qname.clone(),
+            ReceiveOptions {
+                max_messages: 1,
+                visibility_timeout: None,
+                wait: Duration::ZERO,
+            },
+            move |delivery| {
+                let seen = Arc::clone(&seen_retry_clone);
+                let id = delivery.id.clone();
+                Box::pin(async move {
+                    seen.lock().unwrap().push(id);
+                    Ok(())
+                })
+            },
+        )
+        .await
+        .unwrap();
+    for _ in 0..80 {
+        if !state.lock().unwrap().acked.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    let elapsed = started.elapsed();
+    sub_custom.unsubscribe().await;
+    assert!(
+        elapsed >= Duration::from_millis(45),
+        "expected configured error_backoff delay, elapsed={elapsed:?}"
+    );
+    assert_eq!(*seen_retry.lock().unwrap(), vec!["m-after-backoff"]);
+    assert_eq!(state.lock().unwrap().acked, vec!["rh-after-backoff"]);
+    assert!(state.lock().unwrap().receive_waits.iter().all(|&w| w == 7));
+
+    // QueueClient::delete_queue evicts cached URL even when broker reports NonExistentQueue.
+    state.lock().unwrap().delete_missing_once = true;
+    let url_calls_before = state.lock().unwrap().get_url_calls;
+    client.delete_queue(qname.clone()).await.unwrap();
+    // Next delete_queue must re-query GetQueueUrl because the stale entry was evicted.
+    client.delete_queue(qname.clone()).await.unwrap();
+    assert!(state.lock().unwrap().get_url_calls > url_calls_before);
+    assert!(client.list_queues().await.unwrap().is_empty());
+
+    // QueueClient::close transitions provider to Closed for all subsequent operations.
+    client.close().await.unwrap();
+    assert!(matches!(
+        client.ping().await,
+        Err(QueueClientError::Queue(QueueError::Closed))
+    ));
+    assert!(matches!(
+        client.list_queues().await,
+        Err(QueueClientError::Queue(QueueError::Closed))
+    ));
+    assert!(matches!(
+        client.delete_queue(qname).await,
+        Err(QueueClientError::Queue(QueueError::Closed))
+    ));
+
+    server.abort();
 }

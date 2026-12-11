@@ -9,13 +9,14 @@ use std::{
 use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::{
     payments::{
-        AppOrigin, NotificationEntitlement, PaymentError, SubscriptionStatus, sign_stripe_signature,
+        AppOrigin, HeaderMap, NotificationAuthentication, NotificationEntitlement, PaymentError,
+        PaymentProvider, SetupIntentParams, SubscriptionStatus, sign_stripe_signature,
     },
     secrets::SecretValue,
 };
 use molecule_api_payments_capture::{
-    CAPTURE_SIGNATURE_HEADER, Capture, Config, DEFAULT_WEBHOOK_TOLERANCE_SECONDS, WebhookSource,
-    map_event_type, normalize_status, parse_webhook_event,
+    CAPTURE_SIGNATURE_HEADER, Capture, Card, Config, DEFAULT_WEBHOOK_TOLERANCE_SECONDS,
+    WebhookSource, map_event_type, normalize_status, parse_webhook_event,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -258,4 +259,230 @@ fn capture_webhook_helpers_stripe_status_override_secret_and_notification_verifi
             .unwrap()
             .verified
     );
+}
+
+#[tokio::test]
+async fn capture_payment_provider_verifies_signed_webhook_notifications_and_customer_cards() {
+    let (capture, now) = fixture();
+    assert_eq!(
+        capture.notification_authentication(),
+        NotificationAuthentication::SignedWebhook
+    );
+
+    let user = Uuid::new_v4();
+    capture
+        .change(user, "rust-capture-monthly", NonZeroU32::MIN)
+        .unwrap();
+    let sub = capture.subscriptions().unwrap().remove(0);
+
+    let signed_headers = |header_name: &str, signature: &str| -> HeaderMap {
+        [(header_name.parse().unwrap(), signature.parse().unwrap())]
+            .into_iter()
+            .collect()
+    };
+
+    // Active subscription creation via PaymentProvider::verify_notification -> Renew (including Title-Case header).
+    let created = capture
+        .build_webhook(
+            "customer.subscription.created",
+            WebhookSource::Subscription(&sub.id),
+            None,
+        )
+        .unwrap();
+    let created_note = capture
+        .verify_notification(
+            &signed_headers("Stripe-Signature", &created.signature),
+            &created.raw_body,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(created_note.event_type, "created");
+    assert_eq!(created_note.transaction_id, sub.id);
+    assert_eq!(
+        created_note.customer_id.as_deref(),
+        Some(sub.customer_id.as_str())
+    );
+    assert!(matches!(
+        created_note.entitlement,
+        NotificationEntitlement::Renew {
+            price_id: Some(ref price),
+            auto_renews: Some(true),
+            ..
+        } if price == "rust-capture-monthly"
+    ));
+
+    // Failed renewal (past_due) must NOT grant a Renew entitlement — maps to Observe.
+    capture.fail_renewal(&sub.id).unwrap();
+    let past_due = capture
+        .build_webhook(
+            "customer.subscription.updated",
+            WebhookSource::Subscription(&sub.id),
+            None,
+        )
+        .unwrap();
+    let past_due_note = capture
+        .verify_notification(
+            &signed_headers(CAPTURE_SIGNATURE_HEADER, &past_due.signature),
+            &past_due.raw_body,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(past_due_note.event_type, "renewed");
+    assert!(matches!(
+        past_due_note.entitlement,
+        NotificationEntitlement::Observe
+    ));
+
+    // Recovered active renewal -> Renew; refunded deletion -> Revoke.
+    capture.renew_subscription(&sub.id).unwrap();
+    let renewed = capture
+        .build_webhook(
+            "customer.subscription.updated",
+            WebhookSource::Subscription(&sub.id),
+            None,
+        )
+        .unwrap();
+    let renewed_note = capture
+        .verify_notification(
+            &signed_headers(CAPTURE_SIGNATURE_HEADER, &renewed.signature),
+            &renewed.raw_body,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        renewed_note.entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: Some(true),
+            ..
+        }
+    ));
+
+    capture.refund(&sub.id, None, None, true).unwrap();
+    let deleted = capture
+        .build_webhook(
+            "customer.subscription.deleted",
+            WebhookSource::Subscription(&sub.id),
+            None,
+        )
+        .unwrap();
+    let deleted_note = capture
+        .verify_notification(
+            &signed_headers(CAPTURE_SIGNATURE_HEADER, &deleted.signature),
+            &deleted.raw_body,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(deleted_note.event_type, "canceled");
+    assert!(matches!(
+        deleted_note.entitlement,
+        NotificationEntitlement::Revoke
+    ));
+
+    // Non-subscription events verify cleanly and return Ok(None).
+    let checkout_evt = capture
+        .build_webhook(
+            "checkout.session.completed",
+            WebhookSource::Object(Map::new()),
+            None,
+        )
+        .unwrap();
+    assert!(
+        capture
+            .verify_notification(
+                &signed_headers(CAPTURE_SIGNATURE_HEADER, &checkout_evt.signature),
+                &checkout_evt.raw_body,
+            )
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // Missing header, tampered body, expired signature, invalid JSON, and unconfigured secret fail closed.
+    assert_eq!(
+        capture
+            .verify_notification(&HeaderMap::new(), &created.raw_body)
+            .await,
+        Err(PaymentError::InvalidSignature)
+    );
+    let mut tampered = created.raw_body.clone();
+    tampered.push(b' ');
+    assert_eq!(
+        capture
+            .verify_notification(
+                &signed_headers(CAPTURE_SIGNATURE_HEADER, &created.signature),
+                &tampered,
+            )
+            .await,
+        Err(PaymentError::InvalidSignature)
+    );
+    let stale = capture
+        .build_webhook(
+            "customer.subscription.updated",
+            WebhookSource::Subscription(&sub.id),
+            Some(now - TimeDelta::seconds(301)),
+        )
+        .unwrap();
+    assert_eq!(
+        capture
+            .verify_notification(
+                &signed_headers(CAPTURE_SIGNATURE_HEADER, &stale.signature),
+                &stale.raw_body,
+            )
+            .await,
+        Err(PaymentError::ExpiredSignature)
+    );
+    let broken = b"not-json";
+    let broken_sig = sign_stripe_signature(SECRET.as_bytes(), broken, now.timestamp()).unwrap();
+    assert_eq!(
+        capture
+            .verify_notification(
+                &signed_headers(CAPTURE_SIGNATURE_HEADER, &broken_sig),
+                broken,
+            )
+            .await,
+        Err(PaymentError::InvalidEvent)
+    );
+    let unconfigured = Capture::new(Config::new(
+        AppOrigin::new("http://127.0.0.1:3000").unwrap(),
+    ));
+    assert_eq!(
+        unconfigured
+            .verify_notification(
+                &signed_headers(CAPTURE_SIGNATURE_HEADER, &created.signature),
+                &created.raw_body,
+            )
+            .await,
+        Err(PaymentError::InvalidSignature)
+    );
+
+    let deliveries = capture.webhook_deliveries().unwrap();
+    assert_eq!(deliveries.iter().filter(|entry| entry.verified).count(), 5);
+    assert_eq!(deliveries.iter().filter(|entry| !entry.verified).count(), 4);
+
+    // PaymentProvider::payment_method populates customer_id while attached and clears it on detach.
+    let setup = capture
+        .setup_intent(SetupIntentParams {
+            customer_id: Some(sub.customer_id.clone()),
+            ..SetupIntentParams::default()
+        })
+        .await
+        .unwrap();
+    let card = capture
+        .confirm_setup_intent(&setup.id, Card::default())
+        .unwrap();
+    assert_eq!(card.customer_id.as_deref(), Some(sub.customer_id.as_str()));
+    let fetched = capture.payment_method(&card.id).await.unwrap().unwrap();
+    assert_eq!(
+        fetched.customer_id.as_deref(),
+        Some(sub.customer_id.as_str())
+    );
+    assert!(capture.detach_payment_method(&card.id).await.unwrap());
+    let detached = capture.payment_method(&card.id).await.unwrap().unwrap();
+    assert_eq!(detached.customer_id, None);
+    assert_eq!(detached.last4, "4242");
+    assert_eq!(detached.brand, "visa");
 }

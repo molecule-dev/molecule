@@ -835,3 +835,395 @@ async fn pi_agent_runtime_runs_in_sandbox_enforces_egress_validates_inputs_and_r
     assert_eq!(cancelled.exit_status, ExitStatus::Cancelled);
     assert!(created.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn pi_agent_runtime_applies_per_run_egress_natively_via_sandbox_apply_network() {
+    use std::{
+        collections::{BTreeMap, VecDeque},
+        future::Future,
+        pin::Pin,
+        sync::{Arc, Mutex},
+    };
+
+    use molecule_api::{
+        agent_run::{Provider as AgentRuntimeProvider, Spec},
+        bond::Registry,
+        code_sandbox::{
+            DirEntry, ExecOptions, ExecResult, FileChangeCallback, Sandbox, SandboxCapability,
+            SandboxConfig, SandboxError, SandboxProvider, Status,
+            set_provider as set_sandbox_provider,
+        },
+    };
+    use molecule_api_agent_runtime_pi::{PiRuntimeConfig, RUNTIME_ALLOWED_HOSTS, create_provider};
+
+    enum NativeNetworkBehavior {
+        Allow,
+        Unsupported,
+        Fail(SandboxError),
+    }
+
+    struct NativeSandboxState {
+        execs: Vec<(String, BTreeMap<String, String>)>,
+        exec_results: VecDeque<ExecResult>,
+        applied_network: Option<Vec<String>>,
+        execs_before_network: Option<usize>,
+        behavior: NativeNetworkBehavior,
+    }
+
+    struct NativeSandbox {
+        id: String,
+        state: Arc<Mutex<NativeSandboxState>>,
+    }
+
+    impl Sandbox for NativeSandbox {
+        fn id(&self) -> &str {
+            &self.id
+        }
+        fn status(&self) -> Status {
+            Status::Running
+        }
+        fn start<'life0, 'async_trait>(
+            &'life0 self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(()) })
+        }
+        fn stop<'life0, 'async_trait>(
+            &'life0 self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(()) })
+        }
+        fn sleep<'life0, 'async_trait>(
+            &'life0 self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(()) })
+        }
+        fn wake<'life0, 'async_trait>(
+            &'life0 self,
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(()) })
+        }
+        fn exec<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            command: &'life1 str,
+            opts: Option<ExecOptions>,
+        ) -> Pin<Box<dyn Future<Output = Result<ExecResult, SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            let cmd = command.to_owned();
+            let env = opts.and_then(|o| o.env).unwrap_or_default();
+            Box::pin(async move {
+                let mut guard = self.state.lock().unwrap();
+                guard.execs.push((cmd.clone(), env));
+                if let Some(at) = cmd.find("fetch('https://") {
+                    let rest = &cmd[at + "fetch('https://".len()..];
+                    let host = rest.split('/').next().unwrap_or("");
+                    let exit_code = if host == "example.com" { 1 } else { 0 };
+                    return Ok(ExecResult {
+                        stdout: String::new(),
+                        stderr: String::new(),
+                        exit_code,
+                    });
+                }
+                Ok(guard.exec_results.pop_front().unwrap_or(ExecResult {
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    exit_code: 0,
+                }))
+            })
+        }
+        fn read_file<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            _path: &'life1 str,
+        ) -> Pin<Box<dyn Future<Output = Result<String, SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(String::new()) })
+        }
+        fn write_file<'life0, 'life1, 'life2, 'async_trait>(
+            &'life0 self,
+            _path: &'life1 str,
+            _content: &'life2 str,
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            'life2: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(()) })
+        }
+        fn read_dir<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            _path: &'life1 str,
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<DirEntry>, SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+        fn delete_file<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            _path: &'life1 str,
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(()) })
+        }
+        fn get_preview_url(&self, _port: Option<u16>) -> Option<String> {
+            None
+        }
+        fn on_file_change(&self, _callback: FileChangeCallback) {}
+
+        fn supports(&self, capability: SandboxCapability) -> bool {
+            let guard = self.state.lock().unwrap();
+            matches!(capability, SandboxCapability::ApplyNetwork)
+                && !matches!(guard.behavior, NativeNetworkBehavior::Unsupported)
+        }
+
+        fn apply_network<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            allow_out: &'life1 [String],
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            let hosts = allow_out.to_vec();
+            Box::pin(async move {
+                let mut guard = self.state.lock().unwrap();
+                guard.execs_before_network = Some(guard.execs.len());
+                guard.applied_network = Some(hosts);
+                match &guard.behavior {
+                    NativeNetworkBehavior::Allow => Ok(()),
+                    NativeNetworkBehavior::Unsupported => Err(SandboxError::Unsupported),
+                    NativeNetworkBehavior::Fail(err) => Err(err.clone()),
+                }
+            })
+        }
+    }
+
+    struct NativeProvider {
+        sandbox: Arc<NativeSandbox>,
+        destroyed: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl SandboxProvider for NativeProvider {
+        fn name(&self) -> &str {
+            "native-fake"
+        }
+        fn create<'life0, 'async_trait>(
+            &'life0 self,
+            _config: SandboxConfig,
+        ) -> Pin<
+            Box<dyn Future<Output = Result<Arc<dyn Sandbox>, SandboxError>> + Send + 'async_trait>,
+        >
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            let handle: Arc<dyn Sandbox> = Arc::clone(&self.sandbox) as Arc<dyn Sandbox>;
+            Box::pin(async move { Ok(handle) })
+        }
+        fn get<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            _id: &'life1 str,
+        ) -> Pin<
+            Box<
+                dyn Future<Output = Result<Option<Arc<dyn Sandbox>>, SandboxError>>
+                    + Send
+                    + 'async_trait,
+            >,
+        >
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(None) })
+        }
+        fn list<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            _user_id: &'life1 str,
+        ) -> Pin<
+            Box<
+                dyn Future<Output = Result<Vec<Arc<dyn Sandbox>>, SandboxError>>
+                    + Send
+                    + 'async_trait,
+            >,
+        >
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+        fn destroy<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            id: &'life1 str,
+        ) -> Pin<Box<dyn Future<Output = Result<(), SandboxError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            let id = id.to_owned();
+            let destroyed = Arc::clone(&self.destroyed);
+            Box::pin(async move {
+                destroyed.lock().unwrap().push(id);
+                Ok(())
+            })
+        }
+    }
+
+    let ok = |stdout: &str| ExecResult {
+        stdout: stdout.to_owned(),
+        stderr: String::new(),
+        exit_code: 0,
+    };
+    let ds_stream = concat!(
+        "{\"type\":\"session\",\"version\":3}\n",
+        "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"provider\":\"deepseek\",\"model\":\"deepseek-v4-pro\",\"stopReason\":\"stop\",\"content\":[{\"type\":\"text\",\"text\":\"native pi ok\"}],\"usage\":{\"input\":120,\"output\":45,\"cacheRead\":10,\"cacheWrite\":5}}}\n",
+        "{\"type\":\"agent_settled\"}\n",
+    );
+
+    let state = Arc::new(Mutex::new(NativeSandboxState {
+        execs: Vec::new(),
+        exec_results: vec![
+            ok(""), // clone (no github token -> no askpass)
+            ok(""), // node check
+            ok(""), // npm install
+            ok(ds_stream),
+            ok("1 file changed\ndiff --git a/x.ts b/x.ts\n+++ b/x.ts\n"),
+        ]
+        .into(),
+        applied_network: None,
+        execs_before_network: None,
+        behavior: NativeNetworkBehavior::Allow,
+    }));
+    let destroyed = Arc::new(Mutex::new(Vec::new()));
+    let provider = Arc::new(NativeProvider {
+        sandbox: Arc::new(NativeSandbox {
+            id: "sbx-pi-native".to_owned(),
+            state: Arc::clone(&state),
+        }),
+        destroyed: Arc::clone(&destroyed),
+    });
+    let registry = Arc::new(Registry::default());
+    set_sandbox_provider(&registry, provider, None).unwrap();
+
+    // No NetworkEnforcer attached — delegates directly to Sandbox::apply_network(&allow_out).
+    let runtime = create_provider(registry, PiRuntimeConfig::default());
+    let spec = Spec {
+        repo_url: "https://github.com/acme/widgets".into(),
+        base_branch: None,
+        instructions: "Fix the bug.".into(),
+        timeout_ms: None,
+        allowed_hosts: Some(vec![
+            "api.custom-pi.test".into(),
+            "github.com".into(), // duplicate of runtime host
+        ]),
+        model: Some("deepseek-v4-pro".into()),
+    };
+    let mut opts = Options::default();
+    opts.env.insert(
+        "DEEPSEEK_API_KEY".into(),
+        SecretValue::new("test-fake-deepseek-key"),
+    );
+
+    let artifact = runtime.run(&spec, opts.clone()).await.unwrap();
+    assert_eq!(artifact.exit_status, ExitStatus::Completed);
+    assert_eq!(artifact.patch, "diff --git a/x.ts b/x.ts\n+++ b/x.ts\n");
+    assert_eq!(artifact.usage.unwrap().input_tokens, 120);
+    assert_eq!(*destroyed.lock().unwrap(), vec!["sbx-pi-native".to_owned()]);
+    {
+        let guard = state.lock().unwrap();
+        assert_eq!(guard.execs_before_network, Some(0));
+        let net = guard
+            .applied_network
+            .as_ref()
+            .expect("Sandbox::apply_network must be invoked");
+        assert_eq!(net[0], "api.deepseek.com");
+        assert_eq!(net.len(), 1 + RUNTIME_ALLOWED_HOSTS.len() + 1);
+        for host in RUNTIME_ALLOWED_HOSTS {
+            assert!(net.iter().any(|h| h == host));
+        }
+        assert!(net.iter().any(|h| h == "api.custom-pi.test"));
+        assert!(!net.iter().any(|h| h == "pi.dev"));
+        let probe_count = guard
+            .execs
+            .iter()
+            .filter(|(cmd, _)| cmd.contains("fetch('https://"))
+            .count();
+        assert_eq!(probe_count, net.len() + 1);
+    }
+
+    // Native Unsupported refuses the run before any exec and destroys the sandbox.
+    for (behavior, expected_msg) in [
+        (
+            NativeNetworkBehavior::Unsupported,
+            "cannot enforce per-run egress",
+        ),
+        (
+            NativeNetworkBehavior::Fail(SandboxError::ExecutionFailed(
+                "netfilter rejected rule".to_owned(),
+            )),
+            "netfilter rejected rule",
+        ),
+    ] {
+        let err_state = Arc::new(Mutex::new(NativeSandboxState {
+            execs: Vec::new(),
+            exec_results: VecDeque::new(),
+            applied_network: None,
+            execs_before_network: None,
+            behavior,
+        }));
+        let err_destroyed = Arc::new(Mutex::new(Vec::new()));
+        let err_provider = Arc::new(NativeProvider {
+            sandbox: Arc::new(NativeSandbox {
+                id: "sbx-pi-fail".to_owned(),
+                state: Arc::clone(&err_state),
+            }),
+            destroyed: Arc::clone(&err_destroyed),
+        });
+        let err_registry = Arc::new(Registry::default());
+        set_sandbox_provider(&err_registry, err_provider, None).unwrap();
+        let err_runtime = create_provider(err_registry, PiRuntimeConfig::default());
+        let artifact = err_runtime.run(&spec, opts.clone()).await.unwrap();
+        assert_eq!(artifact.exit_status, ExitStatus::Failed);
+        assert!(artifact.logs.contains(expected_msg));
+        assert!(err_state.lock().unwrap().execs.is_empty());
+        assert_eq!(
+            *err_destroyed.lock().unwrap(),
+            vec!["sbx-pi-fail".to_owned()]
+        );
+    }
+}

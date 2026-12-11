@@ -244,7 +244,10 @@ impl Stripe {
         };
         Ok(result.card.map(|card| SavedCard {
             id: result.id,
-            customer_id: result.customer.map(|customer| customer.as_str().to_owned()),
+            customer_id: result
+                .customer
+                .map(|customer| customer.as_str().to_owned())
+                .filter(|customer| !customer.is_empty()),
             brand: card.brand,
             last4: card.last4,
             exp_month: card.exp_month,

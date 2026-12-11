@@ -2,10 +2,11 @@
 
 mod compose;
 mod layout;
+mod truetype;
 
 pub(crate) use layout::units;
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use async_trait::async_trait;
 use lopdf::Document;
@@ -23,12 +24,33 @@ const MAX_PAGES: usize = 500;
 
 type Result<T> = std::result::Result<T, ServiceError>;
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub enum Font {
     #[default]
     Helvetica,
     Times,
     Courier,
+    /// Path to a custom TrueType (`.ttf`) font file embedded into rendered PDFs.
+    CustomPath(PathBuf),
+}
+
+impl Font {
+    /// Create a custom TrueType font reference from a filesystem path.
+    pub fn custom_path(path: impl Into<PathBuf>) -> Self {
+        Self::CustomPath(path.into())
+    }
+
+    /// Resolve a TS PDFKit-style `defaultFont` value: standard PDF font names map to
+    /// built-in Type1 families, while any other string is treated as a custom `.ttf` path.
+    pub fn from_name_or_path(value: impl AsRef<str>) -> Self {
+        let trimmed = value.as_ref().trim();
+        match trimmed {
+            "" | "Helvetica" | "helvetica" => Self::Helvetica,
+            "Times" | "Times-Roman" | "times" | "times-roman" => Self::Times,
+            "Courier" | "courier" => Self::Courier,
+            _ => Self::CustomPath(PathBuf::from(trimmed)),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -54,6 +76,7 @@ impl Default for Config {
 
 pub struct NativePdf {
     config: Config,
+    custom_font: Option<Arc<truetype::TrueTypeFont>>,
     concurrency: Arc<Semaphore>,
 }
 
@@ -61,6 +84,7 @@ impl Default for NativePdf {
     fn default() -> Self {
         Self {
             config: Config::default(),
+            custom_font: None,
             concurrency: Arc::new(Semaphore::new(2)),
         }
     }
@@ -77,14 +101,26 @@ impl NativePdf {
         {
             return Err(crate::invalid_input());
         }
+        let custom_font = match &config.font {
+            Font::CustomPath(path) => Some(Arc::new(truetype::TrueTypeFont::load(path)?)),
+            Font::Helvetica | Font::Times | Font::Courier => None,
+        };
         Ok(Self {
             config,
+            custom_font,
             ..Self::default()
         })
     }
 
     pub fn config(&self) -> &Config {
         &self.config
+    }
+
+    /// Return the embedded PostScript name of the loaded custom TrueType font, if configured.
+    pub fn custom_font_name(&self) -> Option<&str> {
+        self.custom_font
+            .as_deref()
+            .map(|font| font.postscript_name.as_str())
     }
 
     async fn blocking<R, F>(&self, work: F) -> Result<R>
@@ -121,7 +157,8 @@ impl PdfProvider for NativePdf {
         let html = html.to_owned();
         let options = options.cloned().unwrap_or_default();
         let config = self.config.clone();
-        self.blocking(move || layout::render(&html, &options, &config))
+        let custom_font = self.custom_font.clone();
+        self.blocking(move || layout::render(&html, &options, &config, custom_font.as_deref()))
             .await
     }
 

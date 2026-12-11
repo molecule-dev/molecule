@@ -12,7 +12,7 @@ use serde_json::json;
 use tokio::sync::Semaphore;
 
 use crate::{
-    chromium::{self, LaunchOptions, Operation, Screenshot, Target},
+    chromium::{self, BrowserPool, LaunchOptions, Operation, Screenshot, Target},
     screenshot::{
         MAX_DELAY_MS, MAX_FULL_PAGE_HEIGHT, MAX_HTML_CHARS, MAX_PIXELS, MAX_QUALITY,
         MAX_RESULT_BYTES, MAX_SCALE, MAX_URL_CHARS, MAX_VIEWPORT, MIN_VIEWPORT, fits_capture,
@@ -99,6 +99,8 @@ pub struct ChromiumScreenshot {
     headless: bool,
     launch_args: Vec<String>,
     allow_private_networks: bool,
+    reuse_browser: bool,
+    pool: BrowserPool,
     concurrency: Semaphore,
 }
 
@@ -116,6 +118,8 @@ impl ChromiumScreenshot {
                 .map(|arg| (*arg).to_owned())
                 .collect(),
             allow_private_networks: false,
+            reuse_browser: false,
+            pool: BrowserPool::new(false),
             concurrency: Semaphore::new(2),
         })
     }
@@ -135,6 +139,13 @@ impl ChromiumScreenshot {
         self
     }
 
+    /// Reuse a single Chromium process across captures, isolating each capture
+    /// inside a dedicated DevTools incognito `BrowserContext`.
+    pub fn with_reuse_browser(mut self, reuse: bool) -> Self {
+        self.reuse_browser = reuse;
+        self
+    }
+
     pub fn timeout(&self) -> Duration {
         self.timeout
     }
@@ -149,6 +160,15 @@ impl ChromiumScreenshot {
 
     pub fn allow_private_networks(&self) -> bool {
         self.allow_private_networks
+    }
+
+    pub fn reuse_browser(&self) -> bool {
+        self.reuse_browser
+    }
+
+    /// Gracefully shut down any pooled Chromium process and release its temporary profile.
+    pub async fn close(&self) {
+        self.pool.close().await;
     }
 }
 
@@ -201,19 +221,19 @@ impl ScreenshotProvider for ChromiumScreenshot {
             Source::Html(html) => Target::Html(html),
             Source::Url(url) => Target::Url(url.as_str()),
         };
-        let result = chromium::render(
-            &launch,
-            target,
-            Operation::Screenshot(Screenshot {
-                width,
-                height,
-                scale,
-                full_page,
-                delay: Duration::from_millis(u64::from(options.delay_ms.unwrap_or_default())),
-                parameters,
-            }),
-        )
-        .await?;
+        let operation = Operation::Screenshot(Screenshot {
+            width,
+            height,
+            scale,
+            full_page,
+            delay: Duration::from_millis(u64::from(options.delay_ms.unwrap_or_default())),
+            parameters,
+        });
+        let result = if self.reuse_browser {
+            self.pool.render(&launch, target, operation).await?
+        } else {
+            chromium::render(&launch, target, operation).await?
+        };
         let encoded = result["data"].as_str().ok_or(HttpError::InvalidResponse)?;
         if encoded.len() > crate::base64_bound(MAX_RESULT_BYTES) {
             return Err(crate::input_too_large());

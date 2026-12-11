@@ -2,6 +2,7 @@
 
 pub mod billing;
 pub mod handlers;
+pub mod migrate;
 pub mod setup;
 
 use std::{

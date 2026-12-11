@@ -449,3 +449,266 @@ async fn pglite_archive_handles_leading_slash_ts_tar_and_rejects_unsafe_or_corru
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn pglite_archive_quiesces_live_pool_captures_without_closing_and_refuses_restore_over_open_instance()
+ {
+    use std::{
+        collections::BTreeMap,
+        future::Future,
+        pin::Pin,
+        sync::{
+            Mutex as StdMutex,
+            atomic::{AtomicUsize, Ordering},
+        },
+    };
+
+    use molecule_api::database::{
+        Connection, DatabaseError, DatabaseFuture, ErrorKind, Parameter, QueryResult, SqlDialect,
+        Transaction,
+    };
+    use molecule_api_database_pglite::{
+        InstanceRegistry,
+        archive::{
+            ArchiveVerifier, Counts, DUMP_FORMAT, KIND, QuiescedLiveInstance, canonical_lookup_key,
+        },
+    };
+
+    struct StubLiveDb {
+        checkpoints: AtomicUsize,
+        closes: AtomicUsize,
+        queries: StdMutex<Vec<String>>,
+    }
+
+    impl Database for StubLiveDb {
+        fn sql_dialect(&self) -> SqlDialect {
+            SqlDialect::Postgres
+        }
+        fn query<'a>(
+            &'a self,
+            text: &'a str,
+            _parameters: &'a [Parameter<'a>],
+        ) -> DatabaseFuture<'a, QueryResult> {
+            let stmt = text.to_owned();
+            Box::pin(async move {
+                self.queries.lock().unwrap().push(stmt.clone());
+                if stmt.contains("server_version") {
+                    return Ok(QueryResult {
+                        rows: vec![BTreeMap::from([("v".into(), Cell::Text("17.4".into()))])],
+                        row_count: Some(1),
+                        fields: Vec::new(),
+                    });
+                }
+                if stmt.contains("pg_class") {
+                    return Ok(QueryResult {
+                        rows: vec![
+                            BTreeMap::from([
+                                ("schema".into(), Cell::Text("public".into())),
+                                ("name".into(), Cell::Text("notes".into())),
+                                ("kind".into(), Cell::Text("r".into())),
+                            ]),
+                            BTreeMap::from([
+                                ("schema".into(), Cell::Text("public".into())),
+                                ("name".into(), Cell::Text("notes_id_seq".into())),
+                                ("kind".into(), Cell::Text("S".into())),
+                            ]),
+                        ],
+                        row_count: Some(2),
+                        fields: Vec::new(),
+                    });
+                }
+                if stmt.contains("count(*)") {
+                    return Ok(QueryResult {
+                        rows: vec![BTreeMap::from([("n".into(), Cell::Text("3".into()))])],
+                        row_count: Some(1),
+                        fields: Vec::new(),
+                    });
+                }
+                if stmt.contains("last_value") {
+                    return Ok(QueryResult {
+                        rows: vec![BTreeMap::from([("n".into(), Cell::Text("3".into()))])],
+                        row_count: Some(1),
+                        fields: Vec::new(),
+                    });
+                }
+                if stmt.eq_ignore_ascii_case("CHECKPOINT") {
+                    self.checkpoints.fetch_add(1, Ordering::SeqCst);
+                    return Ok(QueryResult::default());
+                }
+                Err(DatabaseError::new(ErrorKind::Query, None, None))
+            })
+        }
+        fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+            Box::pin(async { Err(DatabaseError::new(ErrorKind::Connection, None, None)) })
+        }
+        fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+            Box::pin(async { Err(DatabaseError::new(ErrorKind::Connection, None, None)) })
+        }
+        fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+            Box::pin(async {
+                self.closes.fetch_add(1, Ordering::SeqCst);
+            })
+        }
+    }
+
+    struct StubVerifier {
+        expected: Counts,
+        verified_dirs: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl ArchiveVerifier for StubVerifier {
+        async fn verify(&self, directory: PathBuf, counts: &Counts) -> Result<(), Error> {
+            assert!(directory.join("PG_VERSION").is_file());
+            assert_eq!(counts, &self.expected);
+            self.verified_dirs.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    let scratch = tempfile::tempdir().unwrap();
+    let data_dir = scratch.path().join("live-pglite");
+    fs::create_dir_all(data_dir.join("base")).unwrap();
+    fs::write(data_dir.join("PG_VERSION"), b"17\n").unwrap();
+    fs::write(data_dir.join("base/16384"), b"page-bytes").unwrap();
+
+    let canonical_key = canonical_lookup_key(&data_dir).unwrap();
+    let db = Arc::new(StubLiveDb {
+        checkpoints: AtomicUsize::new(0),
+        closes: AtomicUsize::new(0),
+        queries: StdMutex::new(Vec::new()),
+    });
+    let live_registry = Arc::new(InstanceRegistry::<QuiescedLiveInstance<StubLiveDb>>::new());
+
+    // Register a live open instance representing the application's running PGlite pool.
+    let app_lease = live_registry
+        .acquire(Some(canonical_key.clone()), || async {
+            Ok(QuiescedLiveInstance::new(
+                Arc::clone(&db),
+                data_dir.clone(),
+                Duration::from_millis(200),
+            ))
+        })
+        .await
+        .unwrap();
+    assert_eq!(live_registry.active_refs(&canonical_key), 1);
+
+    let expected_counts = BTreeMap::from([
+        ("\"public\".\"notes\"".into(), "3".into()),
+        ("sequence \"public\".\"notes_id_seq\"".into(), "3".into()),
+    ]);
+    let verifier = Arc::new(StubVerifier {
+        expected: expected_counts.clone(),
+        verified_dirs: AtomicUsize::new(0),
+    });
+    let engine_cfg = Config {
+        node: PathBuf::from("/rust-fixture/node"),
+        engine_directory: scratch.path().to_path_buf(),
+        data_directory: None,
+        acquire_timeout: Duration::from_millis(200),
+    };
+    let archive = PgliteArchive::new(
+        Arc::new(Paths(vec![
+            DataDir::Folder(data_dir.clone()),
+            DataDir::Memory,
+        ])),
+        engine_cfg,
+        NonZeroUsize::new(1024 * 1024).unwrap(),
+    )
+    .with_coordinator(Arc::new(Arc::clone(&live_registry)))
+    .with_verifier(verifier.clone());
+
+    // 1. Holding an active operation beyond acquire_timeout causes dump_data_dir to time out cleanly.
+    let stuck_op = app_lease.get().acquire_operation().await.unwrap();
+    assert_eq!(
+        app_lease.get().dump_data_dir(64 * 1024).await.unwrap_err(),
+        Error::Unavailable
+    );
+    drop(stuck_op);
+
+    // 2. Capture waits for an active transaction/operation to drain before checkpointing and dumping,
+    //    and leaves the application's live pool open (refs == 1, closes == 0).
+    let active_op = app_lease.get().acquire_operation().await.unwrap();
+    let release_op = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(40)).await;
+        drop(active_op);
+    });
+    let snapshot = archive
+        .capture(CaptureInput {
+            project_id: "rust-pglite-archive",
+            work_dir: scratch.path(),
+        })
+        .await
+        .unwrap();
+    release_op.await.unwrap();
+
+    assert_eq!(live_registry.active_refs(&canonical_key), 1);
+    assert_eq!(db.closes.load(Ordering::SeqCst), 0);
+    assert_eq!(db.checkpoints.load(Ordering::SeqCst), 1);
+    assert_eq!(verifier.verified_dirs.load(Ordering::SeqCst), 1);
+    assert_eq!(snapshot.parts.len(), 1);
+    assert_eq!(snapshot.records.len(), 2);
+    let folder_record = &snapshot.records[0];
+    assert_eq!(folder_record.kind, KIND);
+    let detail = folder_record.detail.as_ref().unwrap();
+    assert!(matches!(
+        detail.get("format"),
+        Some(Detail::Text(fmt)) if fmt == DUMP_FORMAT
+    ));
+    assert!(matches!(
+        detail.get("postgresVersion"),
+        Some(Detail::Text(v)) if v == "17.4"
+    ));
+    let recorded_tables: Counts = match detail.get("tables").unwrap() {
+        Detail::Text(raw) => serde_json::from_str(raw).unwrap(),
+        _ => panic!("expected text tables detail"),
+    };
+    assert_eq!(recorded_tables, expected_counts);
+
+    // 3. Restore refuses to touch a directory currently open in the live registry (JoinedInstanceError parity),
+    //    even if the folder itself were empty!
+    let part_file = scratch.path().join("captured.tar.gz");
+    fs::write(&part_file, &snapshot.parts[0].content).unwrap();
+    let resolve = |_: &str| Ok(part_file.clone());
+    assert_eq!(
+        archive
+            .restore(ExternalRestore {
+                project_id: "rust-pglite-archive",
+                records: &snapshot.records,
+                part_path: &resolve,
+            })
+            .await,
+        Err(Error::InvalidInput)
+    );
+    // Live folder untouched.
+    assert!(data_dir.join("base/16384").is_file());
+
+    // 4. Once the application closes its live pool and the target folder is cleared, restore succeeds.
+    assert!(
+        app_lease
+            .release(|inst| async move {
+                inst.dump_data_dir(0).await.ok();
+            })
+            .await
+            .is_some()
+    );
+    assert!(!live_registry.is_open(&canonical_key));
+    fs::remove_dir_all(&data_dir).unwrap();
+    archive
+        .restore(ExternalRestore {
+            project_id: "rust-pglite-archive",
+            records: &snapshot.records,
+            part_path: &resolve,
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        fs::read_to_string(data_dir.join("PG_VERSION")).unwrap(),
+        "17\n"
+    );
+    assert_eq!(
+        fs::read(data_dir.join("base/16384")).unwrap(),
+        b"page-bytes"
+    );
+    assert_eq!(verifier.verified_dirs.load(Ordering::SeqCst), 2);
+}

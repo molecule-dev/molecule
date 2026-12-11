@@ -586,3 +586,259 @@ async fn llm_agent_rejects_synthesis_tool_request_or_reasoning_only_and_books_cu
     assert_eq!(result.usage.input_tokens, 4000);
     assert_eq!(result.usage.cache_read_input_tokens, Some(3000));
 }
+
+struct BondedAgentTool {
+    cancel_on_execute: bool,
+    saw_live_token: Arc<Mutex<bool>>,
+}
+
+#[async_trait::async_trait]
+impl molecule_api::ai_agents::AgentTool for BondedAgentTool {
+    fn definition(&self) -> molecule_api::ai::Tool {
+        molecule_api::ai::Tool {
+            name: "inspect".into(),
+            description: "Inspect a record".into(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": { "mode": { "type": "string" } },
+                "required": ["mode"]
+            }),
+        }
+    }
+
+    async fn execute(
+        &self,
+        input: serde_json::Value,
+        cancel: molecule_api::ai_agents::CancellationToken,
+    ) -> Result<serde_json::Value, String> {
+        *self.saw_live_token.lock().unwrap() = !cancel.is_cancelled();
+        if self.cancel_on_execute {
+            cancel.cancel();
+            return Ok(serde_json::Value::String("cancelled-after-work".into()));
+        }
+        let mode = input
+            .get("mode")
+            .and_then(|value| value.as_str())
+            .unwrap_or("");
+        if mode == "emoji" {
+            return Ok(serde_json::Value::String(format!("{}😀b", "a".repeat(4))));
+        }
+        Ok(serde_json::Value::String("short".into()))
+    }
+}
+
+#[tokio::test]
+async fn llm_agent_provider_run_honors_all_run_input_fields_and_cancellation_token() {
+    use molecule_api::{
+        ai::{Block, CacheTtl, Content, Thinking},
+        ai_agents::{CancellationToken, require_provider, set_provider},
+    };
+
+    // 1) Bonded Provider::run(RunInput) honors all 5 RunInput fields end-to-end:
+    //    thinking, stream, cache_ttl, max_tool_result_chars, final_synthesis_on_budget_exhaustion
+    //    plus molecule_api::ai_agents::CancellationToken passed to AgentTool.
+    let (ai, calls) = ScriptedAi::new(vec![
+        vec![
+            Event::Thinking {
+                content: "Weighing inspect call.".into(),
+            },
+            Event::ToolUse {
+                id: "t1".into(),
+                name: "inspect".into(),
+                input: serde_json::json!({ "mode": "emoji" }),
+                signature: Some("sig-bonded".into()),
+            },
+            Event::Done {
+                usage: Usage {
+                    input_tokens: 50,
+                    output_tokens: 10,
+                    cache_read_input_tokens: Some(25),
+                    ..Usage::default()
+                },
+                provider: None,
+            },
+        ],
+        vec![
+            Event::Text {
+                content: "BONDED SYNTHESIS ANSWER".into(),
+            },
+            Event::Done {
+                usage: Usage {
+                    input_tokens: 60,
+                    output_tokens: 15,
+                    cache_creation_input_tokens: Some(12),
+                    ..Usage::default()
+                },
+                provider: None,
+            },
+        ],
+    ]);
+    let registry = Arc::new(Registry::default());
+    registry.register(AI, ai).unwrap();
+    set_provider(
+        &registry,
+        Arc::new(LlmAgent::new(registry.clone(), Duration::from_secs(5)).unwrap()),
+    );
+
+    let saw_live_token = Arc::new(Mutex::new(false));
+    let tool = Arc::new(BondedAgentTool {
+        cancel_on_execute: false,
+        saw_live_token: saw_live_token.clone(),
+    });
+    let token = CancellationToken::new();
+    let mut input = RunInput::new(Conversation::Task("audit via bonded Provider::run".into()));
+    input.tools = vec![tool];
+    input.system = Some("stay factual".into());
+    input.model = Some("test-model".into());
+    input.max_tokens = Some(512);
+    input.temperature = Some(0.25);
+    input.max_steps = Some(1);
+    input.thinking = Some(Thinking {
+        budget_tokens: 2048,
+        effort: Some("medium".into()),
+    });
+    input.stream = Some(false);
+    input.cache_ttl = Some(CacheTtl::OneHour);
+    input.max_tool_result_chars = Some(5);
+    input.final_synthesis_on_budget_exhaustion = true;
+    input.cancellation = token.clone();
+
+    let bonded = require_provider(&registry).unwrap();
+    assert_eq!(bonded.name(), "llm");
+    let result = bonded.run(input).await.unwrap();
+
+    assert!(*saw_live_token.lock().unwrap());
+    assert_eq!(result.output, "BONDED SYNTHESIS ANSWER");
+    assert_eq!(result.steps.len(), 1);
+    assert_eq!(
+        result.steps[0].tool_calls[0].result,
+        serde_json::Value::String("aaaa😀b".into())
+    );
+    assert_eq!(result.usage.input_tokens, 110);
+    assert_eq!(result.usage.output_tokens, 25);
+    assert_eq!(result.usage.cache_read_input_tokens, Some(25));
+    assert_eq!(result.usage.cache_creation_input_tokens, Some(12));
+
+    {
+        let recorded = calls.lock().unwrap();
+        assert_eq!(recorded.len(), 2);
+        for (idx, call) in recorded.iter().enumerate() {
+            assert!(!call.stream, "turn {idx} must honor RunInput.stream=false");
+            assert_eq!(call.cache_ttl, Some(CacheTtl::OneHour));
+            let thinking = call.thinking.as_ref().expect("thinking forwarded");
+            assert_eq!(thinking.budget_tokens, 2048);
+            assert_eq!(thinking.effort.as_deref(), Some("medium"));
+            assert_eq!(call.system.as_deref(), Some("stay factual"));
+            assert_eq!(call.model.as_deref(), Some("test-model"));
+            assert_eq!(call.max_tokens, Some(512));
+            assert_eq!(call.temperature, Some(0.25));
+        }
+        assert_eq!(recorded[0].tools.len(), 1);
+        assert!(recorded[1].tools.is_empty());
+        assert_eq!(
+            recorded[1].messages[1].reasoning.as_deref(),
+            Some("Weighing inspect call.")
+        );
+        let Content::Blocks(ref tool_results) = recorded[1].messages[2].content else {
+            panic!("expected tool_result blocks on user turn");
+        };
+        let Block::ToolResult { content, .. } = &tool_results[0] else {
+            panic!("expected tool_result block");
+        };
+        assert!(
+            content
+                .as_str()
+                .unwrap()
+                .starts_with("aaaa\n\n[Truncated: 4 of 7 characters shown")
+        );
+        let Content::Text(ref synthesis_prompt) = recorded[1].messages[3].content else {
+            panic!("expected trailing synthesis instruction");
+        };
+        assert!(synthesis_prompt.contains("no further tool calls are allowed"));
+    }
+
+    // 2) Provider::run rejects max_tool_result_chars = Some(0) BEFORE invoking the model.
+    let (guard_ai, guard_calls) = ScriptedAi::new(vec![vec![
+        Event::Text {
+            content: "unreachable".into(),
+        },
+        Event::Done {
+            usage: Usage::default(),
+            provider: None,
+        },
+    ]]);
+    let guard_reg = Arc::new(Registry::default());
+    guard_reg.register(AI, guard_ai).unwrap();
+    set_provider(
+        &guard_reg,
+        Arc::new(LlmAgent::new(guard_reg.clone(), Duration::from_secs(5)).unwrap()),
+    );
+    let mut bad_input = RunInput::new(Conversation::Task("validate".into()));
+    bad_input.max_tool_result_chars = Some(0);
+    let err = require_provider(&guard_reg)
+        .unwrap()
+        .run(bad_input)
+        .await
+        .unwrap_err();
+    assert!(err.message.contains("maxToolResultChars"));
+    assert!(guard_calls.lock().unwrap().is_empty());
+
+    // 3) CancellationToken firing during step 1 prevents the synthesis turn and preserves progress.
+    let (cancel_ai, cancel_calls) = ScriptedAi::new(vec![
+        vec![
+            Event::ToolUse {
+                id: "c1".into(),
+                name: "inspect".into(),
+                input: serde_json::json!({ "mode": "short" }),
+                signature: None,
+            },
+            Event::Done {
+                usage: Usage {
+                    input_tokens: 17,
+                    output_tokens: 9,
+                    ..Usage::default()
+                },
+                provider: None,
+            },
+        ],
+        vec![
+            Event::Text {
+                content: "must not run".into(),
+            },
+            Event::Done {
+                usage: Usage {
+                    input_tokens: 99,
+                    output_tokens: 99,
+                    ..Usage::default()
+                },
+                provider: None,
+            },
+        ],
+    ]);
+    let cancel_reg = Arc::new(Registry::default());
+    cancel_reg.register(AI, cancel_ai).unwrap();
+    set_provider(
+        &cancel_reg,
+        Arc::new(LlmAgent::new(cancel_reg.clone(), Duration::from_secs(5)).unwrap()),
+    );
+    let cancel_token = CancellationToken::new();
+    let mut cancel_input = RunInput::new(Conversation::Task("cancel before synthesis".into()));
+    cancel_input.tools = vec![Arc::new(BondedAgentTool {
+        cancel_on_execute: true,
+        saw_live_token: Arc::new(Mutex::new(false)),
+    })];
+    cancel_input.max_steps = Some(1);
+    cancel_input.final_synthesis_on_budget_exhaustion = true;
+    cancel_input.cancellation = cancel_token;
+
+    let cancelled = require_provider(&cancel_reg)
+        .unwrap()
+        .run(cancel_input)
+        .await
+        .unwrap_err();
+    assert_eq!(cancelled.message, "Agent run was cancelled");
+    assert_eq!(cancel_calls.lock().unwrap().len(), 1);
+    assert_eq!(cancelled.progress.steps.len(), 1);
+    assert_eq!(cancelled.progress.usage.input_tokens, 17);
+    assert_eq!(cancelled.progress.usage.output_tokens, 9);
+}

@@ -422,3 +422,498 @@ async fn e2b_control_plane_pause_connect_timeout_network_and_egress_verdicts_mat
 
     server.abort();
 }
+
+fn connect_frame(flag: u8, payload: &Value) -> Vec<u8> {
+    let bytes = serde_json::to_vec(payload).unwrap();
+    let mut out = Vec::with_capacity(5 + bytes.len());
+    out.push(flag);
+    out.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+    out.extend_from_slice(&bytes);
+    out
+}
+
+fn connect_exec_reply(stdout: &str, stderr: &str, exit_code: i32) -> Vec<u8> {
+    fn b64(input: &[u8]) -> String {
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in input.chunks(3) {
+            let b0 = chunk[0] as u32;
+            let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+            let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+            let n = (b0 << 16) | (b1 << 8) | b2;
+            out.push(TABLE[((n >> 18) & 63) as usize] as char);
+            out.push(TABLE[((n >> 12) & 63) as usize] as char);
+            out.push(if chunk.len() > 1 {
+                TABLE[((n >> 6) & 63) as usize] as char
+            } else {
+                '='
+            });
+            out.push(if chunk.len() > 2 {
+                TABLE[(n & 63) as usize] as char
+            } else {
+                '='
+            });
+        }
+        out
+    }
+
+    let mut raw = Vec::new();
+    raw.extend_from_slice(&connect_frame(
+        0,
+        &json!({ "event": { "start": { "pid": 42 } } }),
+    ));
+    if !stdout.is_empty() || !stderr.is_empty() {
+        raw.extend_from_slice(&connect_frame(
+            0,
+            &json!({
+                "event": {
+                    "data": {
+                        "stdout": b64(stdout.as_bytes()),
+                        "stderr": b64(stderr.as_bytes()),
+                    }
+                }
+            }),
+        ));
+    }
+    raw.extend_from_slice(&connect_frame(
+        0,
+        &json!({ "event": { "end": { "exitCode": exit_code } } }),
+    ));
+    raw.extend_from_slice(&connect_frame(2, &json!({})));
+    raw
+}
+
+#[tokio::test]
+async fn e2b_provider_sandbox_apply_network_keep_alive_volumes_snapshots_and_envd_contract() {
+    use std::sync::Mutex;
+
+    use molecule_api::{
+        ai_agents::CancellationToken,
+        code_sandbox::{
+            CommitTemplateOptions, DirEntryType, ListTemplatesOptions, ListVolumesOptions,
+            ProviderCapability, SandboxArchiveExportOptions, SandboxCapability, SandboxConfig,
+            SandboxDirectTransferOptions, SandboxProvider,
+        },
+    };
+
+    #[derive(Default)]
+    struct FullStub {
+        volumes: Vec<(String, String)>,
+        snapshots: Vec<(String, String)>,
+        files: BTreeMap<String, Vec<u8>>,
+        last_timeout: Option<u64>,
+        last_network: Option<Value>,
+        connect_bodies: Vec<Value>,
+        removed_paths: Vec<String>,
+        destroyed_ids: Vec<String>,
+        sandbox_live: bool,
+    }
+
+    let state = Arc::new(Mutex::new(FullStub {
+        sandbox_live: true,
+        ..FullStub::default()
+    }));
+
+    let handler = {
+        let state = Arc::clone(&state);
+        move |OriginalUri(uri): OriginalUri,
+              QueryParams(params): QueryParams<BTreeMap<String, String>>,
+              method: Method,
+              headers: HeaderMap,
+              bytes: Bytes| {
+            let state = Arc::clone(&state);
+            async move {
+                let path = uri.path();
+                let mut st = state.lock().unwrap();
+                match (path, method) {
+                    ("/api/v2/sandboxes", Method::POST) => Json(json!({
+                        "sandboxID": "sbx-full-1",
+                        "domain": "e2b.app",
+                        "envdVersion": "1.2.0",
+                        "envdAccessToken": "fixture-envd-token"
+                    }))
+                    .into_response(),
+                    ("/api/v2/sandboxes", Method::GET) => {
+                        let mut rows = vec![json!({
+                            "sandboxID": "sbx-paused-skip",
+                            "templateID": "base",
+                            "state": "paused",
+                            "metadata": { "projectId": "p-paused" }
+                        })];
+                        if st.sandbox_live {
+                            rows.push(json!({
+                                "sandboxID": "sbx-full-1",
+                                "templateID": "team/tpl-1:latest",
+                                "alias": "tpl-1",
+                                "state": "running",
+                                "metadata": { "projectId": "p-1" },
+                                "volumeMounts": [{ "name": "vol-alpha", "path": "/workspace/data" }]
+                            }));
+                        }
+                        Json(Value::Array(rows)).into_response()
+                    }
+                    ("/api/sandboxes/sbx-full-1", Method::GET) => Json(json!({
+                        "sandboxID": "sbx-full-1",
+                        "templateID": "base",
+                        "state": "running",
+                        "metadata": { "projectId": "p-1" },
+                        "volumeMounts": [{ "name": "vol-alpha", "path": "/workspace/data" }]
+                    }))
+                    .into_response(),
+                    ("/api/sandboxes/sbx-full-1/connect", Method::POST) => {
+                        let body = if bytes.is_empty() {
+                            Value::Null
+                        } else {
+                            serde_json::from_slice(&bytes).unwrap()
+                        };
+                        st.connect_bodies.push(body);
+                        Json(json!({
+                            "sandboxID": "sbx-full-1",
+                            "domain": "e2b.app",
+                            "envdVersion": "1.2.0",
+                            "envdAccessToken": "fixture-envd-token"
+                        }))
+                        .into_response()
+                    }
+                    ("/api/sandboxes/sbx-full-1/pause", Method::POST) => {
+                        StatusCode::NO_CONTENT.into_response()
+                    }
+                    ("/api/sandboxes/sbx-full-1/timeout", Method::POST) => {
+                        let body: Value = serde_json::from_slice(&bytes).unwrap();
+                        st.last_timeout = body["timeout"].as_u64();
+                        StatusCode::NO_CONTENT.into_response()
+                    }
+                    ("/api/sandboxes/sbx-full-1/network", Method::PATCH) => {
+                        let body: Value = serde_json::from_slice(&bytes).unwrap();
+                        st.last_network = Some(body);
+                        StatusCode::NO_CONTENT.into_response()
+                    }
+                    ("/api/sandboxes/sbx-full-1", Method::DELETE) => {
+                        st.sandbox_live = false;
+                        st.destroyed_ids.push("sbx-full-1".to_owned());
+                        StatusCode::NO_CONTENT.into_response()
+                    }
+                    ("/api/volumes", Method::GET) => {
+                        let rows: Vec<Value> = st
+                            .volumes
+                            .iter()
+                            .map(|(id, name)| json!({ "volumeID": id, "name": name }))
+                            .collect();
+                        Json(Value::Array(rows)).into_response()
+                    }
+                    ("/api/volumes", Method::POST) => {
+                        let body: Value = serde_json::from_slice(&bytes).unwrap();
+                        let name = body["name"].as_str().unwrap().to_owned();
+                        let id = format!("volid-{}", st.volumes.len() + 1);
+                        st.volumes.push((id.clone(), name.clone()));
+                        Json(json!({ "volumeID": id, "name": name })).into_response()
+                    }
+                    (p, Method::DELETE) if p.starts_with("/api/volumes/") => {
+                        let id = p.trim_start_matches("/api/volumes/");
+                        st.volumes.retain(|(vid, _)| vid != id);
+                        StatusCode::NO_CONTENT.into_response()
+                    }
+                    ("/api/sandboxes/sbx-full-1/snapshots", Method::POST) => {
+                        let body: Value = serde_json::from_slice(&bytes).unwrap();
+                        let name = body["name"].as_str().unwrap().to_owned();
+                        let ref_id = format!("team/{name}:v1");
+                        st.snapshots.push((ref_id.clone(), name));
+                        Json(json!({ "snapshotID": ref_id, "names": [ref_id] })).into_response()
+                    }
+                    ("/api/snapshots", Method::GET) => {
+                        let rows: Vec<Value> = st
+                            .snapshots
+                            .iter()
+                            .map(|(ref_id, _)| json!({ "snapshotID": ref_id, "names": [ref_id] }))
+                            .collect();
+                        Json(Value::Array(rows)).into_response()
+                    }
+                    (p, Method::DELETE) if p.starts_with("/api/templates/") => {
+                        let raw = p.trim_start_matches("/api/templates/");
+                        let decoded = raw.replace("%2F", "/").replace("%3A", ":");
+                        st.snapshots.retain(|(rid, _)| rid != &decoded);
+                        StatusCode::NO_CONTENT.into_response()
+                    }
+                    ("/guest/files", Method::POST) => {
+                        assert_eq!(headers["x-access-token"], "fixture-envd-token");
+                        assert_eq!(headers["e2b-sandbox-id"], "sbx-full-1");
+                        let target = params["path"].clone();
+                        let raw = bytes.to_vec();
+                        let start = raw
+                            .windows(4)
+                            .position(|w| w == b"\r\n\r\n")
+                            .map(|p| p + 4)
+                            .unwrap_or(0);
+                        let end = raw[start..]
+                            .windows(4)
+                            .position(|w| w == b"\r\n--")
+                            .map(|p| start + p)
+                            .unwrap_or(raw.len());
+                        st.files.insert(target, raw[start..end].to_vec());
+                        StatusCode::OK.into_response()
+                    }
+                    ("/guest/files", Method::GET) => {
+                        let target = params["path"].clone();
+                        if let Some(data) = st.files.get(&target) {
+                            data.clone().into_response()
+                        } else if target.starts_with("/tmp/mol-export-") {
+                            b"fake-tar-bytes".to_vec().into_response()
+                        } else {
+                            StatusCode::NOT_FOUND.into_response()
+                        }
+                    }
+                    ("/guest/filesystem.Filesystem/Remove", Method::POST) => {
+                        let body: Value = serde_json::from_slice(&bytes).unwrap();
+                        let target = body["path"].as_str().unwrap().to_owned();
+                        st.files.remove(&target);
+                        st.removed_paths.push(target);
+                        Json(json!({})).into_response()
+                    }
+                    ("/guest/process.Process/Start", Method::POST) => {
+                        assert_eq!(headers["connect-protocol-version"], "1");
+                        let req_json: Value = serde_json::from_slice(&bytes[5..]).unwrap();
+                        let cmd = req_json["process"]["args"][2].as_str().unwrap_or("");
+                        let framed = if cmd.contains("ls -la") {
+                            connect_exec_reply(
+                                "total 8\ndrwxr-xr-x 2 user user 4096 1700000000 src\n-rw-r--r-- 1 user user 12 1700000000 app.ts\nlrwxrwxrwx 1 user user 6 1700000000 link -> app.ts\n",
+                                "",
+                                0,
+                            )
+                        } else if cmd.contains("registry.npmjs.org") {
+                            connect_exec_reply("200", "", 0)
+                        } else if cmd.contains("example.com") || cmd.contains("1.1.1.1") {
+                            connect_exec_reply("000", "", 0)
+                        } else {
+                            connect_exec_reply(&format!("ran:{cmd}"), "err-line", 0)
+                        };
+                        (
+                            [(axum::http::header::CONTENT_TYPE, "application/connect+json")],
+                            framed,
+                        )
+                            .into_response()
+                    }
+                    _ => (StatusCode::NOT_FOUND, format!("unhandled {path}")).into_response(),
+                }
+            }
+        }
+    };
+
+    let router = Router::new().fallback(handler);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let provider: Arc<dyn SandboxProvider> = Arc::new(
+        E2b::new(
+            "fixture-e2b-key",
+            E2bConfig {
+                base_url: format!("http://{addr}/api"),
+                guest_url: Some(format!("http://{addr}/guest")),
+                ..E2bConfig::default()
+            },
+        )
+        .unwrap(),
+    );
+
+    assert_eq!(provider.name(), "e2b");
+    assert!(provider.supports(ProviderCapability::ReadOnly));
+    assert!(provider.supports(ProviderCapability::CreateVolume));
+    assert!(provider.supports(ProviderCapability::CommitTemplate));
+    assert!(provider.supports(ProviderCapability::VerifyEgress));
+
+    // Volumes
+    provider.create_volume("vol-alpha").await.unwrap();
+    assert!(provider.volume_exists("vol-alpha").await.unwrap());
+    let vols = provider
+        .list_volumes(Some(ListVolumesOptions {
+            name_prefix: Some("vol-".to_owned()),
+            attached: Some(true),
+        }))
+        .await
+        .unwrap();
+    assert_eq!(vols.len(), 1);
+
+    // Create + Sandbox trait methods
+    let sandbox = provider
+        .create(SandboxConfig {
+            project_id: "p-1".to_owned(),
+            volume_name: Some("vol-alpha".to_owned()),
+            volume_mount_path: Some("/workspace/data".to_owned()),
+            ..SandboxConfig::default()
+        })
+        .await
+        .unwrap();
+    assert!(sandbox.supports(SandboxCapability::ApplyNetwork));
+    assert!(sandbox.supports(SandboxCapability::KeepAlive));
+    assert!(sandbox.supports(SandboxCapability::Hibernate));
+    assert!(sandbox.supports(SandboxCapability::ExportArchive));
+    assert!(!sandbox.supports(SandboxCapability::Spawn));
+    assert_eq!(
+        sandbox.get_preview_url(Some(5173)).as_deref(),
+        Some("https://5173-sbx-full-1.e2b.app")
+    );
+
+    // apply_network & keep_alive via Sandbox trait
+    sandbox
+        .apply_network(&["registry.npmjs.org".to_owned()])
+        .await
+        .unwrap();
+    assert_eq!(
+        state.lock().unwrap().last_network,
+        Some(json!({ "allowOut": ["registry.npmjs.org"], "denyOut": ["0.0.0.0/0"] }))
+    );
+    sandbox.keep_alive(Duration::from_secs(720)).await.unwrap();
+    assert_eq!(state.lock().unwrap().last_timeout, Some(720));
+    assert_eq!(
+        sandbox.keep_alive(Duration::ZERO).await.unwrap_err(),
+        SandboxError::InvalidConfiguration
+    );
+
+    // Guest envd: exec, read/write/delete files, read_dir w/ symlinks
+    let exec_res = sandbox.exec("echo hi", None).await.unwrap();
+    assert_eq!(exec_res.exit_code, 0);
+    assert_eq!(exec_res.stdout, "ran:echo hi");
+    assert_eq!(exec_res.stderr, "err-line");
+
+    sandbox
+        .write_file("/workspace/hello.txt", "hello-e2b")
+        .await
+        .unwrap();
+    assert_eq!(
+        sandbox.read_file("/workspace/hello.txt").await.unwrap(),
+        "hello-e2b"
+    );
+    let entries = sandbox.read_dir("/workspace").await.unwrap();
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[0].entry_type, DirEntryType::Directory);
+    assert_eq!(entries[2].symlink_target.as_deref(), Some("app.ts"));
+
+    // Read-only passive handle: reads without /connect and refuses mutations
+    let ro = provider.read_only(sandbox.id()).await.unwrap().unwrap();
+    assert_eq!(
+        ro.read_file("/workspace/hello.txt").await.unwrap(),
+        "hello-e2b"
+    );
+    assert_eq!(
+        ro.write_file("/workspace/hello.txt", "blocked")
+            .await
+            .unwrap_err(),
+        SandboxError::Unsupported
+    );
+    assert_eq!(
+        ro.exec("id", None).await.unwrap_err(),
+        SandboxError::Unsupported
+    );
+
+    sandbox.delete_file("/workspace/hello.txt").await.unwrap();
+    assert_eq!(
+        sandbox.read_file("/workspace/hello.txt").await.unwrap_err(),
+        SandboxError::NotFound
+    );
+
+    // Archive export, signed lease + dispose, and import
+    let exported = sandbox
+        .export_files(&SandboxArchiveExportOptions {
+            max_bytes: 1024 * 1024,
+            max_archive_bytes: Some(1024 * 1024),
+            timeout_ms: 10_000,
+        })
+        .await
+        .unwrap();
+    assert_eq!(exported, b"fake-tar-bytes");
+
+    let lease = sandbox
+        .export_archive(&SandboxArchiveExportOptions {
+            max_bytes: 1024 * 1024,
+            max_archive_bytes: Some(1024 * 1024),
+            timeout_ms: 30_000,
+        })
+        .await
+        .unwrap();
+    assert!(lease.url().expose().contains("signature=v1_"));
+    assert!(lease.expires_at() > 0);
+    lease.dispose().await.unwrap();
+
+    sandbox
+        .import_files(
+            b"tar-payload",
+            &SandboxDirectTransferOptions {
+                max_bytes: 1024 * 1024,
+                max_archive_bytes: Some(1024 * 1024),
+                timeout_ms: 10_000,
+                cancellation: CancellationToken::new(),
+                after_extract: Some("echo done".to_owned()),
+            },
+        )
+        .await
+        .unwrap();
+
+    // Hibernate + resume
+    let hib = sandbox.hibernate().await.unwrap();
+    assert!(hib.processes_preserved);
+    assert_eq!(hib.mechanism, "pause");
+    assert_eq!(sandbox.status(), Status::Sleeping);
+    sandbox.resume().await.unwrap();
+    assert_eq!(sandbox.status(), Status::Running);
+
+    // list() skips paused sandboxes and connects without deadline reset
+    let listed = provider.list("any").await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].id(), "sbx-full-1");
+    assert_eq!(
+        state.lock().unwrap().connect_bodies.last(),
+        Some(&Value::Null)
+    );
+
+    // Templates / snapshots: refuses mounted volume capture, blocks delete while in_use
+    assert_eq!(
+        provider
+            .commit_template(CommitTemplateOptions {
+                sandbox_id: "sbx-full-1".to_owned(),
+                template_id: "tpl-bad".to_owned(),
+                capture_paths: Some(vec!["/workspace/data/sub".to_owned()]),
+                label: None,
+            })
+            .await
+            .unwrap_err(),
+        SandboxError::Unsupported
+    );
+    let tpl = provider
+        .commit_template(CommitTemplateOptions {
+            sandbox_id: "sbx-full-1".to_owned(),
+            template_id: "tpl-1".to_owned(),
+            capture_paths: Some(vec!["/opt/app".to_owned()]),
+            label: Some("snap".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(tpl.id, "tpl-1");
+    assert_eq!(
+        provider
+            .list_templates(Some(ListTemplatesOptions {
+                id_prefix: Some("tpl-".to_owned())
+            }))
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(matches!(
+        provider.remove_template("tpl-1").await.unwrap_err(),
+        SandboxError::ExecutionFailed(_)
+    ));
+
+    // verify_egress proves filtered and cleans up probe sandbox
+    let verdict = provider.verify_egress().await.unwrap();
+    assert_eq!(verdict.state, EgressFilterState::Filtered);
+    assert!(!state.lock().unwrap().destroyed_ids.is_empty());
+
+    // Now sandbox is no longer live -> remove_template & remove_volume succeed
+    provider.remove_template("tpl-1").await.unwrap();
+    assert!(provider.get_template("tpl-1").await.unwrap().is_none());
+    provider.remove_volume("vol-alpha").await.unwrap();
+    assert!(!provider.volume_exists("vol-alpha").await.unwrap());
+
+    server.abort();
+}

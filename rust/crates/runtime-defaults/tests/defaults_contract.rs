@@ -1689,3 +1689,607 @@ async fn express_defaults_billing_handlers_analytics_and_dev_fallbacks_contract(
             .any(|(lvl, msg)| *lvl == Level::Warn && msg.contains("[auth] user.private failed"))
     );
 }
+
+#[tokio::test]
+async fn express_defaults_setup_helpers_handlers_and_directory_migrator_contract() {
+    use std::{collections::BTreeMap, num::NonZero};
+
+    use molecule_api::{
+        ai::{AI, AiProvider, Chat, ChatStream},
+        cache::{CACHE, Cache, CacheFuture, Options as CacheOptions},
+        database::migration::{
+            MIGRATOR, MigrationFuture, MigrationPlan, MigrationSummary, Migrator,
+        },
+        geolocation::{GEOLOCATION, GeoResult, GeolocationProvider, LatLng},
+        http::HttpError,
+        payments::{PAYMENTS, PaymentProvider},
+        push::{
+            Notification, PUSH, PushError, PushProvider, SendOptions, SendResult,
+            Subscription as PushSubscription, VapidConfig, VapidKeys,
+        },
+        queue::{QUEUE, Queue, QueueError, QueueFuture, QueueName, QueueProvider},
+        search::{
+            BulkIndexResult, Document, IndexDocument, IndexSchema, SEARCH, SearchError,
+            SearchProvider, SearchQuery, SearchResult, SuggestOptions, Suggestion,
+        },
+        uploads::{FileStream, UPLOADS, Upload, UploadError, UploadProvider, UploadedFile},
+    };
+    use molecule_api_auth::ResourceUser;
+    use molecule_api_runtime_defaults::{
+        handlers::{
+            ValidationIssue, get_param_id, get_user_id, require_user, validate_id_param_checked,
+            validate_uuid_param_checked, validation_error_issues_response,
+        },
+        migrate::create_migrator,
+        setup::{
+            setup_cache_redis_or_memory, setup_database, setup_error_tracking_sentry_or_console,
+            setup_geolocation_mapbox_or_nominatim, setup_jwt_jsonwebtoken,
+            setup_middleware_body_parser_express, setup_middleware_cookie_parser_express,
+            setup_middleware_cors_express, setup_named_ai_provider, setup_password_scrypt,
+            setup_payments_provider, setup_payments_stripe_or_capture,
+            setup_push_web_push_or_capture, setup_queue_redis_or_memory,
+            setup_search_meilisearch_or_fallback, setup_service_device,
+            setup_uploads_s3_or_filesystem,
+        },
+    };
+
+    struct TaggedPayment(&'static str);
+    #[async_trait]
+    impl PaymentProvider for TaggedPayment {
+        fn provider_name(&self) -> &'static str {
+            self.0
+        }
+    }
+
+    struct TaggedSearch(&'static str);
+    #[async_trait]
+    impl SearchProvider for TaggedSearch {
+        async fn create_index(&self, _: &str, _: Option<&IndexSchema>) -> Result<(), SearchError> {
+            Ok(())
+        }
+        async fn delete_index(&self, _: &str) -> Result<(), SearchError> {
+            Ok(())
+        }
+        async fn index(&self, _: &str, _: &str, _: &Document) -> Result<(), SearchError> {
+            Ok(())
+        }
+        async fn bulk_index(
+            &self,
+            _: &str,
+            _: &[IndexDocument],
+        ) -> Result<BulkIndexResult, SearchError> {
+            Ok(BulkIndexResult {
+                indexed: 0,
+                failed: 0,
+                errors: BTreeMap::new(),
+            })
+        }
+        async fn search(&self, _: &str, _: &SearchQuery) -> Result<SearchResult, SearchError> {
+            Ok(SearchResult {
+                hits: Vec::new(),
+                total: 0,
+                page: NonZero::new(1).unwrap(),
+                per_page: 10,
+                processing_time_ms: 0,
+                facets: Some(BTreeMap::new()),
+            })
+        }
+        async fn delete(&self, _: &str, _: &str) -> Result<(), SearchError> {
+            Ok(())
+        }
+        async fn suggest(
+            &self,
+            _: &str,
+            _: &str,
+            _: &SuggestOptions,
+        ) -> Result<Vec<Suggestion>, SearchError> {
+            Ok(vec![Suggestion {
+                text: self.0.to_owned(),
+                score: 1.0,
+                highlighted: None,
+            }])
+        }
+        async fn get_document(&self, _: &str, _: &str) -> Result<Option<Document>, SearchError> {
+            Ok(None)
+        }
+    }
+
+    struct TaggedUpload;
+    #[async_trait]
+    impl UploadProvider for TaggedUpload {
+        async fn upload(&self, _: Upload) -> Result<UploadedFile, UploadError> {
+            Err(UploadError::Unavailable)
+        }
+        async fn get_file(&self, _: &str) -> Result<Option<FileStream>, UploadError> {
+            Ok(None)
+        }
+        async fn delete_file(&self, _: &str) -> Result<(), UploadError> {
+            Ok(())
+        }
+        async fn ping(&self) -> Result<(), UploadError> {
+            Ok(())
+        }
+    }
+
+    struct TaggedPush(&'static str);
+    #[async_trait]
+    impl PushProvider for TaggedPush {
+        fn configure(&self, _: Option<VapidConfig>) -> Result<(), PushError> {
+            Ok(())
+        }
+        fn generate_vapid_keys(&self) -> Result<VapidKeys, PushError> {
+            Ok(VapidKeys {
+                public_key: self.0.to_owned(),
+                private_key: "priv".to_owned(),
+            })
+        }
+        fn public_key(&self) -> Option<String> {
+            Some(self.0.to_owned())
+        }
+        async fn send(
+            &self,
+            _: &PushSubscription,
+            _: &Notification,
+            _: Option<&SendOptions>,
+        ) -> Result<SendResult, PushError> {
+            Ok(SendResult {
+                status_code: 201,
+                body: self.0.to_owned(),
+                headers: BTreeMap::new(),
+            })
+        }
+    }
+
+    struct TaggedGeo(&'static str);
+    #[async_trait]
+    impl GeolocationProvider for TaggedGeo {
+        async fn geocode(&self, _: &str) -> Result<Vec<GeoResult>, HttpError> {
+            Ok(vec![GeoResult {
+                formatted_address: self.0.to_owned(),
+                location: LatLng { lat: 0.0, lng: 0.0 },
+                components: Default::default(),
+                place_id: None,
+                bounds: None,
+            }])
+        }
+        async fn reverse_geocode(&self, _: LatLng) -> Result<Vec<GeoResult>, HttpError> {
+            Ok(Vec::new())
+        }
+    }
+
+    struct TaggedCache(&'static str);
+    impl Cache for TaggedCache {
+        fn get<'a>(&'a self, _: &'a str) -> CacheFuture<'a, Option<Value>> {
+            let tag = self.0;
+            Box::pin(async move { Ok(Some(Value::String(tag.to_owned()))) })
+        }
+        fn set<'a>(&'a self, _: &'a str, _: Value, _: CacheOptions) -> CacheFuture<'a, ()> {
+            Box::pin(async { Ok(()) })
+        }
+        fn delete<'a>(&'a self, _: &'a str) -> CacheFuture<'a, bool> {
+            Box::pin(async { Ok(false) })
+        }
+        fn invalidate_tag<'a>(&'a self, _: &'a str) -> CacheFuture<'a, ()> {
+            Box::pin(async { Ok(()) })
+        }
+        fn clear(&self) -> CacheFuture<'_, ()> {
+            Box::pin(async { Ok(()) })
+        }
+        fn ping(&self) -> CacheFuture<'_, ()> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    struct TaggedQueue(&'static str);
+    impl QueueProvider for TaggedQueue {
+        fn queue(&self, _: QueueName) -> QueueFuture<'_, Arc<dyn Queue>> {
+            Box::pin(async { Err(QueueError::UnsupportedOption) })
+        }
+        fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>> {
+            let name = QueueName::new(self.0).unwrap();
+            Box::pin(async move { Ok(vec![name]) })
+        }
+    }
+
+    struct TaggedAi(&'static str);
+    impl AiProvider for TaggedAi {
+        fn name(&self) -> &str {
+            self.0
+        }
+        fn chat(&self, _: Chat) -> ChatStream<'_> {
+            unreachable!("chat is not invoked by bond registration contract")
+        }
+    }
+
+    #[derive(Default)]
+    struct RecordingMigrator(Mutex<Vec<(Option<String>, Vec<String>)>>);
+    impl Migrator for RecordingMigrator {
+        fn migrate<'a>(&'a self, plan: &'a MigrationPlan) -> MigrationFuture<'a> {
+            let ns = plan.namespace().map(str::to_owned);
+            let names: Vec<String> = plan
+                .entries()
+                .iter()
+                .map(|entry| entry.file.clone())
+                .collect();
+            self.0.lock().unwrap().push((ns, names.clone()));
+            Box::pin(async move {
+                Ok(MigrationSummary {
+                    applied: names,
+                    skipped: Vec::new(),
+                    warnings: Vec::new(),
+                })
+            })
+        }
+    }
+
+    // 1. Handler helpers: get_user_id, require_user, get_param_id, checked param schemas,
+    //    validation_error_issues_response.
+    let bonds = Arc::new(Registry::default());
+    let unauth_req = Request::get("/items").body(Body::empty()).unwrap();
+    assert_eq!(get_user_id(&unauth_req), None);
+    let err_res = require_user(&unauth_req, &bonds).unwrap_err();
+    assert_eq!(err_res.status(), StatusCode::UNAUTHORIZED);
+
+    let uid = Uuid::new_v4();
+    let mut auth_req = Request::get("/items").body(Body::empty()).unwrap();
+    auth_req.extensions_mut().insert(ResourceUser(uid));
+    assert_eq!(get_user_id(&auth_req), Some(uid.to_string()));
+    assert_eq!(require_user(&auth_req, &bonds).unwrap(), uid.to_string());
+
+    let params = BTreeMap::from([
+        ("id".to_owned(), "row-1".to_owned()),
+        ("projectId".to_owned(), "proj-9".to_owned()),
+        ("empty".to_owned(), String::new()),
+    ]);
+    assert_eq!(get_param_id(&params, None), Some("row-1"));
+    assert_eq!(get_param_id(&params, Some("projectId")), Some("proj-9"));
+    assert_eq!(get_param_id(&params, Some("empty")), None);
+    assert_eq!(get_param_id(&params, Some("missing")), None);
+
+    assert_eq!(validate_id_param_checked("abc").unwrap(), "abc");
+    assert_eq!(
+        validate_id_param_checked("").unwrap_err(),
+        vec![ValidationIssue {
+            field: "id".to_owned(),
+            code: "too_small".to_owned(),
+            message: "Too small: expected string to have >=1 characters".to_owned(),
+        }]
+    );
+    let valid_uuid = uid.to_string();
+    assert_eq!(
+        validate_uuid_param_checked(&valid_uuid).unwrap(),
+        valid_uuid.as_str()
+    );
+    let bad_uuid_issues = validate_uuid_param_checked("not-a-uuid").unwrap_err();
+    let val_res = validation_error_issues_response(&bonds, &bad_uuid_issues);
+    assert_eq!(val_res.status(), StatusCode::BAD_REQUEST);
+    let val_json: Value =
+        serde_json::from_slice(&to_bytes(val_res.into_body(), 4096).await.unwrap()).unwrap();
+    assert_eq!(
+        val_json,
+        json!({
+            "error": "Validation failed",
+            "issues": [{"path": ["id"], "code": "invalid_format", "message": "Invalid UUID"}]
+        })
+    );
+
+    // 2. DirectoryMigrator: errors cleanly without MIGRATOR bond, executes multi-dir lexical SQL,
+    //    and treats missing extra dirs as empty.
+    let scratch = std::env::temp_dir().join(format!("mol-rt-migrate-{}", Uuid::new_v4()));
+    let dir_a = scratch.join("01-core");
+    let dir_b = scratch.join("02-extra");
+    let dir_missing = scratch.join("03-absent");
+    std::fs::create_dir_all(&dir_a).unwrap();
+    std::fs::create_dir_all(&dir_b).unwrap();
+    std::fs::write(dir_a.join("002_second.sql"), "SELECT 2;").unwrap();
+    std::fs::write(dir_a.join("001_first.sql"), "SELECT 1;").unwrap();
+    std::fs::write(dir_b.join("010_addon.sql"), "SELECT 10;").unwrap();
+
+    let runner = create_migrator(bonds.clone(), &dir_a, [dir_missing.clone(), dir_b.clone()])
+        .with_namespace("app");
+    assert_eq!(runner.directories().len(), 3);
+    assert!(runner.run().await.is_err());
+
+    let db: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let migrator = Arc::new(RecordingMigrator::default());
+    setup_database(&bonds, db.clone(), Some(migrator.clone()));
+    assert!(bonds.get(DATABASE).is_some());
+    assert!(bonds.get(MIGRATOR).is_some());
+
+    let summary = runner.run().await.unwrap();
+    assert_eq!(
+        summary.applied,
+        vec![
+            "001_first.sql".to_owned(),
+            "002_second.sql".to_owned(),
+            "010_addon.sql".to_owned()
+        ]
+    );
+    let recorded = migrator.0.lock().unwrap().clone();
+    assert_eq!(recorded.len(), 2);
+    assert_eq!(recorded[0].0.as_deref(), Some("app"));
+    assert_eq!(recorded[1].0.as_deref(), Some("app"));
+    let _ = std::fs::remove_dir_all(&scratch);
+
+    // 3. Individual setup helpers: JWT, scrypt, body/cookie/CORS middleware, device service,
+    //    named payment rail, named AI provider.
+    let key_pair = RsaKeyPair::generate().unwrap();
+    let mut cfg_values = Values::new();
+    cfg_values.insert(
+        "JWT_PRIVATE_KEY".into(),
+        SecretValue::new(key_pair.private_pem().to_owned()),
+    );
+    cfg_values.insert(
+        "JWT_PUBLIC_KEY".into(),
+        SecretValue::new(key_pair.public_pem().to_owned()),
+    );
+    cfg_values.insert("SESSION_SECRET".into(), SecretValue::new("s".repeat(40)));
+    cfg_values.insert(
+        "CORS_ORIGIN".into(),
+        SecretValue::new("https://app.example.test"),
+    );
+    let dev_cfg = Settings(cfg_values);
+
+    setup_jwt_jsonwebtoken(&bonds, &dev_cfg, Profile::Standard).unwrap();
+    assert!(bonds.get(JWT).is_some());
+
+    setup_password_scrypt(&bonds);
+    let pw = bonds.require(PASSWORD).unwrap();
+    let hashed = pw.hash("example-passphrase", None).await.unwrap();
+    assert!(pw.compare("example-passphrase", &hashed).await.unwrap());
+
+    setup_middleware_body_parser_express(&bonds, Profile::Standard);
+    assert!(bonds.get(BODY_PARSER).is_some());
+    assert!(bonds.get(JSON_PARSER_FACTORY).is_some());
+    assert!(bonds.get(UPLOAD_PARSER_FACTORY).is_some());
+    setup_middleware_body_parser_express(&bonds, Profile::Portable);
+    assert!(bonds.get(BODY_PARSER).is_some());
+
+    setup_middleware_cookie_parser_express(&bonds, &dev_cfg).unwrap();
+    assert!(bonds.get(COOKIE_PARSER).is_some());
+    assert!(bonds.get(COOKIE_PARSER_FACTORY).is_some());
+
+    setup_middleware_cors_express(&bonds, &dev_cfg);
+    assert!(bonds.get(CORS).is_some());
+    assert!(bonds.get(CORS_FACTORY).is_some());
+
+    let app = App::new(options(Profile::Standard, Some(db.clone()))).unwrap();
+    let auth = app.auth(AuthConfig::default()).await.unwrap();
+    setup_service_device(&bonds, &auth);
+    assert!(bonds.get(DEVICE).is_some());
+
+    setup_payments_provider(&bonds, "custom-rail", Arc::new(TaggedPayment("custom")));
+    assert_eq!(
+        bonds
+            .get_named(PAYMENTS, "custom-rail")
+            .unwrap()
+            .provider_name(),
+        "custom"
+    );
+
+    setup_named_ai_provider(&bonds, "openai", Arc::new(TaggedAi("openai")), true);
+    assert_eq!(bonds.get_named(AI, "openai").unwrap().name(), "openai");
+    assert_eq!(bonds.get(AI).unwrap().name(), "openai");
+
+    // 4. Dev-fallback vs configured vs production-strict setup helpers.
+    let mut prod_values = Values::new();
+    prod_values.insert("NODE_ENV".into(), SecretValue::new("production"));
+    let prod_cfg = Settings(prod_values);
+
+    let mut full_values = Values::new();
+    full_values.insert(
+        "STRIPE_SECRET_KEY".into(),
+        SecretValue::new("stripe-key-configured"),
+    );
+    full_values.insert(
+        "MEILISEARCH_URL".into(),
+        SecretValue::new("http://127.0.0.1:7700"),
+    );
+    full_values.insert("AWS_ACCESS_KEY_ID".into(), SecretValue::new("id"));
+    full_values.insert("AWS_SECRET_ACCESS_KEY".into(), SecretValue::new("sec"));
+    full_values.insert("AWS_S3_BUCKET".into(), SecretValue::new("bkt"));
+    full_values.insert("VAPID_PUBLIC_KEY".into(), SecretValue::new("pub"));
+    full_values.insert("VAPID_PRIVATE_KEY".into(), SecretValue::new("prv"));
+    full_values.insert("MAPBOX_ACCESS_TOKEN".into(), SecretValue::new("tok"));
+    full_values.insert(
+        "REDIS_URL".into(),
+        SecretValue::new("redis://127.0.0.1:6379"),
+    );
+    full_values.insert(
+        "SENTRY_DSN".into(),
+        SecretValue::new("https://sentry.example.test/1"),
+    );
+    let full_cfg = Settings(full_values);
+
+    assert!(setup_payments_stripe_or_capture(
+        &bonds,
+        &dev_cfg,
+        || Arc::new(TaggedPayment("stripe")),
+        || Arc::new(TaggedPayment("capture")),
+    ));
+    assert_eq!(
+        bonds.get_named(PAYMENTS, "stripe").unwrap().provider_name(),
+        "capture"
+    );
+    assert!(!setup_payments_stripe_or_capture(
+        &bonds,
+        &full_cfg,
+        || Arc::new(TaggedPayment("stripe")),
+        || Arc::new(TaggedPayment("capture")),
+    ));
+    assert_eq!(
+        bonds.get_named(PAYMENTS, "stripe").unwrap().provider_name(),
+        "stripe"
+    );
+    assert!(!setup_payments_stripe_or_capture(
+        &bonds,
+        &prod_cfg,
+        || Arc::new(TaggedPayment("stripe")),
+        || Arc::new(TaggedPayment("capture")),
+    ));
+    assert_eq!(
+        bonds.get_named(PAYMENTS, "stripe").unwrap().provider_name(),
+        "stripe"
+    );
+
+    assert!(setup_search_meilisearch_or_fallback(
+        &bonds,
+        &dev_cfg,
+        || Arc::new(TaggedSearch("meili")),
+        || Arc::new(TaggedSearch("postgres")),
+    ));
+    assert_eq!(
+        bonds
+            .require(SEARCH)
+            .unwrap()
+            .suggest("idx", "q", &SuggestOptions::default())
+            .await
+            .unwrap()[0]
+            .text,
+        "postgres"
+    );
+    assert!(!setup_search_meilisearch_or_fallback(
+        &bonds,
+        &prod_cfg,
+        || Arc::new(TaggedSearch("meili")),
+        || Arc::new(TaggedSearch("postgres")),
+    ));
+    assert_eq!(
+        bonds
+            .require(SEARCH)
+            .unwrap()
+            .suggest("idx", "q", &SuggestOptions::default())
+            .await
+            .unwrap()[0]
+            .text,
+        "meili"
+    );
+
+    assert!(setup_uploads_s3_or_filesystem(
+        &bonds,
+        &dev_cfg,
+        || Arc::new(TaggedUpload),
+        || Arc::new(TaggedUpload),
+    ));
+    assert!(!setup_uploads_s3_or_filesystem(
+        &bonds,
+        &full_cfg,
+        || Arc::new(TaggedUpload),
+        || Arc::new(TaggedUpload),
+    ));
+    assert!(bonds.get(UPLOADS).is_some());
+
+    assert!(setup_push_web_push_or_capture(
+        &bonds,
+        &dev_cfg,
+        || Arc::new(TaggedPush("web-push")),
+        || Arc::new(TaggedPush("capture")),
+    ));
+    assert_eq!(
+        bonds.require(PUSH).unwrap().public_key().as_deref(),
+        Some("capture")
+    );
+    assert!(!setup_push_web_push_or_capture(
+        &bonds,
+        &full_cfg,
+        || Arc::new(TaggedPush("web-push")),
+        || Arc::new(TaggedPush("capture")),
+    ));
+    assert_eq!(
+        bonds.require(PUSH).unwrap().public_key().as_deref(),
+        Some("web-push")
+    );
+
+    assert!(setup_geolocation_mapbox_or_nominatim(
+        &bonds,
+        &dev_cfg,
+        || Arc::new(TaggedGeo("mapbox")),
+        || Arc::new(TaggedGeo("nominatim")),
+    ));
+    assert_eq!(
+        bonds
+            .require(GEOLOCATION)
+            .unwrap()
+            .geocode("x")
+            .await
+            .unwrap()[0]
+            .formatted_address,
+        "nominatim"
+    );
+    assert!(!setup_geolocation_mapbox_or_nominatim(
+        &bonds,
+        &prod_cfg,
+        || Arc::new(TaggedGeo("mapbox")),
+        || Arc::new(TaggedGeo("nominatim")),
+    ));
+    assert_eq!(
+        bonds
+            .require(GEOLOCATION)
+            .unwrap()
+            .geocode("x")
+            .await
+            .unwrap()[0]
+            .formatted_address,
+        "mapbox"
+    );
+
+    assert!(setup_cache_redis_or_memory(
+        &bonds,
+        &dev_cfg,
+        || Arc::new(TaggedCache("redis")),
+        || Arc::new(TaggedCache("memory")),
+    ));
+    assert_eq!(
+        bonds.require(CACHE).unwrap().get("k").await.unwrap(),
+        Some(Value::String("memory".to_owned()))
+    );
+    assert!(!setup_cache_redis_or_memory(
+        &bonds,
+        &full_cfg,
+        || Arc::new(TaggedCache("redis")),
+        || Arc::new(TaggedCache("memory")),
+    ));
+    assert_eq!(
+        bonds.require(CACHE).unwrap().get("k").await.unwrap(),
+        Some(Value::String("redis".to_owned()))
+    );
+
+    assert!(setup_queue_redis_or_memory(
+        &bonds,
+        &dev_cfg,
+        || Arc::new(TaggedQueue("redis")),
+        || Arc::new(TaggedQueue("memory")),
+    ));
+    assert_eq!(
+        bonds.require(QUEUE).unwrap().list_queues().await.unwrap()[0].as_str(),
+        "memory"
+    );
+    assert!(!setup_queue_redis_or_memory(
+        &bonds,
+        &prod_cfg,
+        || Arc::new(TaggedQueue("redis")),
+        || Arc::new(TaggedQueue("memory")),
+    ));
+    assert_eq!(
+        bonds.require(QUEUE).unwrap().list_queues().await.unwrap()[0].as_str(),
+        "redis"
+    );
+
+    assert!(setup_error_tracking_sentry_or_console(
+        &bonds,
+        &dev_cfg,
+        || Arc::new(ReportedErrors::default()),
+        || Arc::new(ReportedErrors::default()),
+    ));
+    assert!(!setup_error_tracking_sentry_or_console(
+        &bonds,
+        &full_cfg,
+        || Arc::new(ReportedErrors::default()),
+        || Arc::new(ReportedErrors::default()),
+    ));
+    assert!(bonds.get(ERROR_TRACKING).is_some());
+}

@@ -13,7 +13,8 @@ use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, SecondsFor
 use futures_util::TryStreamExt;
 use molecule_api::config::ConfigProvider;
 use molecule_api::database::{
-    Cell, DatabaseError, ErrorKind, Field, Parameter, ParameterType, QueryResult, Row,
+    Cell, DatabaseConfig, DatabaseError, DatabaseProvider, DatabaseSsl, ErrorKind, Field,
+    Parameter, ParameterType, QueryResult, Row,
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
 };
 use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
@@ -32,7 +33,7 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::FailureReporter;
-use crate::adapter::{implement_pool, register_database_lifecycle};
+use crate::adapter::{ActiveTransactions, implement_pool, register_database_lifecycle};
 
 mod binary_array;
 mod geometry;
@@ -47,30 +48,40 @@ pub use inspection::{InspectionAccess, InspectionOptions, InspectionResult};
 pub use setup::{PostgresSetupError, PostgresSetupFileError, PostgresSetupOptions};
 
 /// PostgreSQL pool using native numbered parameters.
+#[derive(Clone)]
 pub struct Postgres {
     pool: PgPool,
     reporter: FailureReporter,
+    active_transactions: ActiveTransactions,
 }
 
-/// An application-scoped PostgreSQL pool resolved after configuration is available.
-pub struct ConfiguredPostgresPool {
+struct ConfiguredPostgresPoolInner {
     config: Arc<dyn ConfigProvider>,
     reporter: FailureReporter,
     connection: Mutex<Option<Arc<Postgres>>>,
 }
 
+/// An application-scoped PostgreSQL pool resolved after configuration is available.
+#[derive(Clone)]
+pub struct ConfiguredPostgresPool {
+    inner: Arc<ConfiguredPostgresPoolInner>,
+}
+
 impl ConfiguredPostgresPool {
     pub fn new(config: Arc<dyn ConfigProvider>, reporter: FailureReporter) -> Self {
         Self {
-            config,
-            reporter,
-            connection: Mutex::new(None),
+            inner: Arc::new(ConfiguredPostgresPoolInner {
+                config,
+                reporter,
+                connection: Mutex::new(None),
+            }),
         }
     }
 
     /// Whether the configured pool has opened and can still lease connections.
     pub async fn is_open(&self) -> bool {
-        self.connection
+        self.inner
+            .connection
             .lock()
             .await
             .as_ref()
@@ -79,7 +90,7 @@ impl ConfiguredPostgresPool {
 
     /// Open the configured target on first use and reuse it until it closes.
     pub async fn pool(&self) -> Result<Arc<Postgres>, DatabaseError> {
-        let mut connection = self.connection.lock().await;
+        let mut connection = self.inner.connection.lock().await;
         if let Some(pool) = connection
             .as_ref()
             .filter(|database| !database.pool.is_closed())
@@ -87,6 +98,7 @@ impl ConfiguredPostgresPool {
             return Ok(pool.clone());
         }
         let url = self
+            .inner
             .config
             .get("DATABASE_URL")
             .filter(|value| !value.expose().trim().is_empty())
@@ -95,14 +107,15 @@ impl ConfiguredPostgresPool {
                     "DATABASE_URL",
                     Some("the PostgreSQL database connection"),
                 );
-                self.reporter.driver(
+                self.inner.reporter.driver(
                     Operation::Open,
                     sqlx::Error::Configuration(Box::new(reason)),
                 )
             })?;
-        let settings = PostgresSettings::from_config(self.config.as_ref())?;
-        let root = self.config.get("PGSSLROOTCERT");
+        let settings = PostgresSettings::from_config(self.inner.config.as_ref())?;
+        let root = self.inner.config.get("PGSSLROOTCERT");
         let reject_unauthorized = self
+            .inner
             .config
             .get("DATABASE_SSL_REJECT_UNAUTHORIZED")
             .map(|value| value.expose().trim().to_owned());
@@ -111,15 +124,16 @@ impl ConfiguredPostgresPool {
             root.as_ref().map(SecretValue::expose),
             reject_unauthorized.as_deref(),
         )
-        .map_err(|error| self.reporter.driver(Operation::Open, error))?;
-        let pool = Arc::new(Postgres::connect(options, settings, self.reporter.clone()).await?);
+        .map_err(|error| self.inner.reporter.driver(Operation::Open, error))?;
+        let pool =
+            Arc::new(Postgres::connect(options, settings, self.inner.reporter.clone()).await?);
         *connection = Some(pool.clone());
         Ok(pool)
     }
 
     /// Release the current pool without opening an unused connection.
     pub async fn close(&self) {
-        let mut connection = self.connection.lock().await;
+        let mut connection = self.inner.connection.lock().await;
         if let Some(database) = connection.take() {
             database.pool.close().await;
         }
@@ -148,6 +162,78 @@ impl ConfiguredPostgresPool {
                 })
             }),
         )
+    }
+}
+
+impl Database for ConfiguredPostgresPool {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::Postgres
+    }
+
+    fn query<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(async move {
+            let pool = self.pool().await?;
+            pool.query(text, parameters).await
+        })
+    }
+
+    fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+        Box::pin(async move {
+            let pool = self.pool().await?;
+            pool.connect().await
+        })
+    }
+
+    fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+        Box::pin(async move {
+            let pool = self.pool().await?;
+            pool.begin().await
+        })
+    }
+
+    fn begin_schema<'a>(&'a self, resource: &'a str) -> DatabaseFuture<'a, Box<dyn Transaction>> {
+        Box::pin(async move {
+            let pool = self.pool().await?;
+            pool.begin_schema(resource).await
+        })
+    }
+
+    fn schema_query<'a>(
+        &'a self,
+        resource: &'a str,
+        text: &'a str,
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(async move {
+            let pool = self.pool().await?;
+            pool.schema_query(resource, text).await
+        })
+    }
+
+    fn stats(&self) -> Option<PoolStats> {
+        self.inner.connection.try_lock().ok().and_then(|guard| {
+            guard
+                .as_ref()
+                .filter(|database| !database.pool.is_closed())
+                .and_then(|database| database.stats())
+        })
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(self.close())
+    }
+}
+
+impl DatabaseProvider for ConfiguredPostgresPool {
+    fn pool(&self) -> Arc<dyn Database> {
+        Arc::new(self.clone())
+    }
+
+    fn create_pool(&self, config: DatabaseConfig) -> Result<Arc<dyn Database>, DatabaseError> {
+        Postgres::from_config(config, self.inner.reporter.clone())
     }
 }
 
@@ -246,6 +332,70 @@ impl Postgres {
         Self::connect(options, settings, reporter).await
     }
 
+    fn from_pool(pool: PgPool, reporter: FailureReporter) -> Self {
+        Self {
+            pool,
+            reporter,
+            active_transactions: ActiveTransactions::default(),
+        }
+    }
+
+    /// Open PostgreSQL eagerly from a portable [`DatabaseConfig`].
+    pub async fn open_config(
+        config: DatabaseConfig,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let pool_cfg = PostgresPoolConfig::from_database_config(&config)?;
+        let options = connect_options_from_config(&config)
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        let pool = pool_options(pool_cfg)
+            .connect_with(options)
+            .await
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        Ok(Self::from_pool(pool, reporter))
+    }
+
+    /// Build a concrete lazy PostgreSQL pool from a portable [`DatabaseConfig`].
+    /// Requires an active Tokio runtime; for synchronous startup outside a runtime use [`Self::from_config`].
+    pub fn connect_lazy(
+        config: DatabaseConfig,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let pool_cfg = PostgresPoolConfig::from_database_config(&config)?;
+        let options = connect_options_from_config(&config)
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        if tokio::runtime::Handle::try_current().is_err() {
+            let reason = std::io::Error::other(
+                "Postgres::connect_lazy requires an active Tokio runtime; use Postgres::from_config outside a runtime",
+            );
+            return Err(reporter.driver(
+                Operation::Open,
+                sqlx::Error::Configuration(Box::new(reason)),
+            ));
+        }
+        let pool = pool_options(pool_cfg).connect_lazy_with(options);
+        Ok(Self::from_pool(pool, reporter))
+    }
+
+    /// Construct a lazy PostgreSQL pool from a portable [`DatabaseConfig`], matching
+    /// `@molecule/api-database-postgresql`'s `createPool(config)`. Works both inside and
+    /// outside an active Tokio runtime while validating configuration eagerly.
+    pub fn from_config(
+        config: DatabaseConfig,
+        reporter: FailureReporter,
+    ) -> Result<Arc<dyn Database>, DatabaseError> {
+        let pool_cfg = PostgresPoolConfig::from_database_config(&config)?;
+        let options = connect_options_from_config(&config)
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        if tokio::runtime::Handle::try_current().is_ok() {
+            let pool = pool_options(pool_cfg).connect_lazy_with(options);
+            return Ok(Arc::new(Self::from_pool(pool, reporter)));
+        }
+        Ok(Arc::new(DeferredPostgresPool::new(
+            options, pool_cfg, reporter,
+        )))
+    }
+
     async fn connect(
         options: PgConnectOptions,
         settings: PostgresSettings,
@@ -255,7 +405,7 @@ impl Postgres {
             .connect_with(options.disable_statement_logging())
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
-        Ok(Self { pool, reporter })
+        Ok(Self::from_pool(pool, reporter))
     }
 
     /// Open the target database, provisioning it if the server confirms it is missing.
@@ -276,7 +426,7 @@ impl Postgres {
             .map_err(|error| reporter.driver(Operation::Open, error))?
             .disable_statement_logging();
         let initial = match standard_pool(settings).connect_with(options.clone()).await {
-            Ok(pool) => return Ok(Self { pool, reporter }),
+            Ok(pool) => return Ok(Self::from_pool(pool, reporter)),
             Err(error) => error,
         };
         let absent = initial
@@ -308,7 +458,7 @@ impl Postgres {
             (Err(error), Err(_)) => return Err(reporter.driver(Operation::Migrate, error)),
             (Ok(_), Err(error)) => return Err(reporter.driver(Operation::Open, error)),
         };
-        Ok(Self { pool, reporter })
+        Ok(Self::from_pool(pool, reporter))
     }
 
     /// Open one PostgreSQL wire-protocol connection to an isolated local socket.
@@ -334,15 +484,177 @@ impl Postgres {
             .connect_with(options)
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
-        Ok(Self { pool, reporter })
+        Ok(Self::from_pool(pool, reporter))
+    }
+}
+
+impl DatabaseProvider for Postgres {
+    fn pool(&self) -> Arc<dyn Database> {
+        Arc::new(self.clone())
+    }
+
+    fn create_pool(&self, config: DatabaseConfig) -> Result<Arc<dyn Database>, DatabaseError> {
+        Self::from_config(config, self.reporter.clone())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PostgresPoolConfig {
+    max_connections: u32,
+    min_connections: u32,
+    acquire_timeout: Duration,
+    idle_timeout: Option<Duration>,
+}
+
+impl PostgresPoolConfig {
+    fn from_settings(settings: PostgresSettings) -> Self {
+        Self {
+            max_connections: settings.max_connections.get(),
+            min_connections: 0,
+            acquire_timeout: settings.acquire_timeout,
+            idle_timeout: settings.idle_timeout,
+        }
+    }
+
+    fn from_database_config(config: &DatabaseConfig) -> Result<Self, DatabaseError> {
+        let defaults = PostgresSettings::default();
+        let max_connections = match config.max {
+            Some(0) => {
+                return Err(DatabaseError::new(
+                    ErrorKind::InvalidParameters,
+                    None,
+                    Some(Box::new(std::io::Error::other(
+                        "database pool max connections must be a positive integer",
+                    ))),
+                ));
+            }
+            Some(max) => max,
+            None => defaults.max_connections.get(),
+        };
+        let min_connections = config.min.unwrap_or(0);
+        if min_connections > max_connections {
+            return Err(DatabaseError::new(
+                ErrorKind::InvalidParameters,
+                None,
+                Some(Box::new(std::io::Error::other(
+                    "database pool min connections cannot exceed max connections",
+                ))),
+            ));
+        }
+        let acquire_timeout = config
+            .connection_timeout_millis
+            .map(Duration::from_millis)
+            .unwrap_or(defaults.acquire_timeout);
+        let idle_timeout = match config.idle_timeout_millis {
+            Some(0) => None,
+            Some(ms) => Some(Duration::from_millis(ms)),
+            None => defaults.idle_timeout,
+        };
+        Ok(Self {
+            max_connections,
+            min_connections,
+            acquire_timeout,
+            idle_timeout,
+        })
+    }
+}
+
+struct DeferredPostgresPool {
+    options: PgConnectOptions,
+    config: PostgresPoolConfig,
+    reporter: FailureReporter,
+    pool: Mutex<Option<Arc<Postgres>>>,
+}
+
+impl DeferredPostgresPool {
+    fn new(
+        options: PgConnectOptions,
+        config: PostgresPoolConfig,
+        reporter: FailureReporter,
+    ) -> Self {
+        Self {
+            options,
+            config,
+            reporter,
+            pool: Mutex::new(None),
+        }
+    }
+
+    async fn get_or_init(&self) -> Arc<Postgres> {
+        let mut guard = self.pool.lock().await;
+        if let Some(existing) = guard.as_ref() {
+            return Arc::clone(existing);
+        }
+        let pool = pool_options(self.config).connect_lazy_with(self.options.clone());
+        let database = Arc::new(Postgres::from_pool(pool, self.reporter.clone()));
+        *guard = Some(Arc::clone(&database));
+        database
+    }
+}
+
+impl Database for DeferredPostgresPool {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::Postgres
+    }
+
+    fn query<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(async move { self.get_or_init().await.query(text, parameters).await })
+    }
+
+    fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+        Box::pin(async move { self.get_or_init().await.connect().await })
+    }
+
+    fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+        Box::pin(async move { self.get_or_init().await.begin().await })
+    }
+
+    fn begin_schema<'a>(&'a self, resource: &'a str) -> DatabaseFuture<'a, Box<dyn Transaction>> {
+        Box::pin(async move { self.get_or_init().await.begin_schema(resource).await })
+    }
+
+    fn schema_query<'a>(
+        &'a self,
+        resource: &'a str,
+        text: &'a str,
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(async move { self.get_or_init().await.schema_query(resource, text).await })
+    }
+
+    fn stats(&self) -> Option<PoolStats> {
+        match self.pool.try_lock() {
+            Ok(guard) => match guard.as_ref() {
+                Some(pool) => pool.stats(),
+                None => Some(PoolStats::default()),
+            },
+            Err(_) => Some(PoolStats::default()),
+        }
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            let mut guard = self.pool.lock().await;
+            if let Some(database) = guard.take() {
+                database.pool.close().await;
+            }
+        })
     }
 }
 
 fn standard_pool(settings: PostgresSettings) -> PgPoolOptions {
+    pool_options(PostgresPoolConfig::from_settings(settings))
+}
+
+fn pool_options(config: PostgresPoolConfig) -> PgPoolOptions {
     PgPoolOptions::new()
-        .max_connections(settings.max_connections.get())
-        .acquire_timeout(settings.acquire_timeout)
-        .idle_timeout(settings.idle_timeout)
+        .max_connections(config.max_connections)
+        .min_connections(config.min_connections)
+        .acquire_timeout(config.acquire_timeout)
+        .idle_timeout(config.idle_timeout)
         .after_connect(|connection, _metadata| {
             Box::pin(async move {
                 connection
@@ -378,6 +690,201 @@ pub fn is_local_url(input: &str) -> bool {
     let host = host.trim_matches(['[', ']']);
     host.eq_ignore_ascii_case("localhost")
         || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+/// Derive the PostgreSQL TLS configuration from a database URL and process environment,
+/// matching `@molecule/api-database-postgresql`'s verify-by-default `deriveSsl` helper.
+pub fn derive_ssl(database_url: &str) -> DatabaseSsl {
+    let root = std::env::var("PGSSLROOTCERT").ok();
+    let reject_unauthorized = std::env::var("DATABASE_SSL_REJECT_UNAUTHORIZED").ok();
+    derive_ssl_with_env(
+        database_url,
+        root.as_deref(),
+        reject_unauthorized.as_deref(),
+    )
+}
+
+/// Pure variant of [`derive_ssl`] that accepts explicit `PGSSLROOTCERT` and
+/// `DATABASE_SSL_REJECT_UNAUTHORIZED` values.
+pub fn derive_ssl_with_env(
+    database_url: &str,
+    root_cert_path: Option<&str>,
+    reject_unauthorized: Option<&str>,
+) -> DatabaseSsl {
+    if is_local_url(database_url) {
+        return DatabaseSsl::Enabled(false);
+    }
+    if let Some(path) = root_cert_path.filter(|path| !path.is_empty())
+        && let Ok(ca) = std::fs::read_to_string(path)
+    {
+        return DatabaseSsl::Config {
+            reject_unauthorized: Some(true),
+            ca: Some(ca),
+            key: None,
+            cert: None,
+        };
+    }
+    let url_no_verify = url::Url::parse(database_url).is_ok_and(|url| {
+        url.query_pairs()
+            .any(|(key, value)| key == "sslmode" && value == "no-verify")
+    });
+    if reject_unauthorized == Some("false") || url_no_verify {
+        return DatabaseSsl::Config {
+            reject_unauthorized: Some(false),
+            ca: None,
+            key: None,
+            cert: None,
+        };
+    }
+    DatabaseSsl::Enabled(true)
+}
+
+fn connect_options_from_config(config: &DatabaseConfig) -> Result<PgConnectOptions, sqlx::Error> {
+    let root = std::env::var("PGSSLROOTCERT").ok();
+    let reject_unauthorized = std::env::var("DATABASE_SSL_REJECT_UNAUTHORIZED").ok();
+    connect_options_from_config_with_env(config, root.as_deref(), reject_unauthorized.as_deref())
+}
+
+fn connect_options_from_config_with_env(
+    config: &DatabaseConfig,
+    app_root: Option<&str>,
+    reject_unauthorized: Option<&str>,
+) -> Result<PgConnectOptions, sqlx::Error> {
+    let connection_string = config
+        .connection_string
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let mut url_has_explicit_sslmode = false;
+    let mut options = if let Some(url_str) = connection_string {
+        if config.ssl.is_none() {
+            url_has_explicit_sslmode = url::Url::parse(url_str).is_ok_and(|parsed| {
+                parsed.query_pairs().any(|(key, value)| {
+                    key == "sslmode" && !matches!(value.as_ref(), "allow" | "prefer")
+                })
+            });
+            connection_options_with_tls(url_str, app_root, reject_unauthorized)?
+        } else {
+            let mut parsed = url::Url::parse(url_str)
+                .map_err(|error| sqlx::Error::Configuration(Box::new(error)))?;
+            let is_no_verify = parsed
+                .query_pairs()
+                .any(|(key, value)| key == "sslmode" && value == "no-verify");
+            if is_no_verify {
+                let params = parsed
+                    .query_pairs()
+                    .into_owned()
+                    .filter(|(key, _)| key != "sslmode")
+                    .collect::<Vec<_>>();
+                parsed
+                    .query_pairs_mut()
+                    .clear()
+                    .extend_pairs(params)
+                    .append_pair("sslmode", "require");
+            }
+            PgConnectOptions::from_str(parsed.as_str())?.statement_cache_capacity(1)
+        }
+    } else {
+        PgConnectOptions::new_without_pgpass().statement_cache_capacity(1)
+    };
+
+    let host_overridden = config
+        .host
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|s| !s.is_empty());
+    if let Some(host) = config
+        .host
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if host.starts_with('/') {
+            options = options.socket(host);
+        } else {
+            options = options.host(host);
+        }
+    }
+    if let Some(port) = config.port {
+        options = options.port(port);
+    }
+    if let Some(database) = config.database.as_deref().filter(|s| !s.is_empty()) {
+        options = options.database(database);
+    }
+    if let Some(user) = config.user.as_deref().filter(|s| !s.is_empty()) {
+        options = options.username(user);
+    }
+    if let Some(password) = config.password.as_deref() {
+        options = options.password(password);
+    }
+
+    if let Some(ssl) = &config.ssl {
+        options = apply_postgres_ssl(options, ssl);
+    } else if connection_string.is_none() || (host_overridden && !url_has_explicit_sslmode) {
+        let host = options.get_host().trim_matches(['[', ']']);
+        let local = options.get_socket().is_some()
+            || host.eq_ignore_ascii_case("localhost")
+            || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback());
+        let mut has_root_cert = false;
+        if let Some(root) = app_root.filter(|path| !path.is_empty())
+            && std::fs::metadata(root).is_ok_and(|meta| meta.is_file())
+        {
+            options = options.ssl_root_cert(root);
+            has_root_cert = true;
+        }
+        let mode = if local {
+            PgSslMode::Disable
+        } else if !has_root_cert && reject_unauthorized == Some("false") {
+            PgSslMode::Require
+        } else {
+            PgSslMode::VerifyFull
+        };
+        options = options.ssl_mode(mode);
+    }
+
+    Ok(options.disable_statement_logging())
+}
+
+fn apply_postgres_ssl(mut options: PgConnectOptions, ssl: &DatabaseSsl) -> PgConnectOptions {
+    match ssl {
+        DatabaseSsl::Enabled(false) => options.ssl_mode(PgSslMode::Disable),
+        DatabaseSsl::Enabled(true) => options.ssl_mode(PgSslMode::VerifyFull),
+        DatabaseSsl::Config {
+            reject_unauthorized,
+            ca,
+            key,
+            cert,
+        } => {
+            let mode = if *reject_unauthorized == Some(false) {
+                PgSslMode::Require
+            } else {
+                PgSslMode::VerifyFull
+            };
+            options = options.ssl_mode(mode);
+            if let Some(ca) = ca.as_deref().filter(|s| !s.is_empty()) {
+                if ca.contains("-----BEGIN ") {
+                    options = options.ssl_root_cert_from_pem(ca.as_bytes().to_vec());
+                } else {
+                    options = options.ssl_root_cert(ca);
+                }
+            }
+            if let Some(cert) = cert.as_deref().filter(|s| !s.is_empty()) {
+                if cert.contains("-----BEGIN ") {
+                    options = options.ssl_client_cert_from_pem(cert.as_bytes());
+                } else {
+                    options = options.ssl_client_cert(cert);
+                }
+            }
+            if let Some(key) = key.as_deref().filter(|s| !s.is_empty()) {
+                if key.contains("-----BEGIN ") {
+                    options = options.ssl_client_key_from_pem(key.as_bytes());
+                } else {
+                    options = options.ssl_client_key(key);
+                }
+            }
+            options
+        }
+    }
 }
 
 fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
@@ -1220,5 +1727,120 @@ mod tests {
         ));
         assert!(!is_local_url("postgres://u:p@db.example.test:5432/db"));
         assert!(!is_local_url("postgres://u:p@localhost.evil.test:5432/db"));
+    }
+
+    #[test]
+    fn postgres_config_options_respect_discrete_fields_ssl_overrides_and_env_fallbacks() {
+        let discrete = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                host: Some("db.remote.example.test".to_owned()),
+                port: Some(5433),
+                database: Some("appdb".to_owned()),
+                user: Some("appuser".to_owned()),
+                password: Some("apppass".to_owned()),
+                ..DatabaseConfig::default()
+            },
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(discrete.get_host(), "db.remote.example.test");
+        assert_eq!(discrete.get_port(), 5433);
+        assert_eq!(discrete.get_database(), Some("appdb"));
+        assert_eq!(discrete.get_username(), "appuser");
+        assert_eq!(
+            std::mem::discriminant(&discrete.get_ssl_mode()),
+            std::mem::discriminant(&PgSslMode::VerifyFull),
+        );
+
+        let local_discrete = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                host: Some("127.0.0.1".to_owned()),
+                port: Some(5432),
+                database: Some("localdb".to_owned()),
+                ..DatabaseConfig::default()
+            },
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            std::mem::discriminant(&local_discrete.get_ssl_mode()),
+            std::mem::discriminant(&PgSslMode::Disable),
+        );
+
+        // Explicit host override from localhost URL to remote host re-evaluates verify-by-default TLS.
+        let overridden_host = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                connection_string: Some("postgres://u@localhost:5432/app".to_owned()),
+                host: Some("db.remote.example.test".to_owned()),
+                ..DatabaseConfig::default()
+            },
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(overridden_host.get_host(), "db.remote.example.test");
+        assert_eq!(
+            std::mem::discriminant(&overridden_host.get_ssl_mode()),
+            std::mem::discriminant(&PgSslMode::VerifyFull),
+        );
+
+        // Explicit DatabaseSsl::Enabled(false) overrides remote verify-by-default.
+        let disabled = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                connection_string: Some("postgres://u@db.remote.example.test:5432/app".to_owned()),
+                ssl: Some(DatabaseSsl::Enabled(false)),
+                ..DatabaseConfig::default()
+            },
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            std::mem::discriminant(&disabled.get_ssl_mode()),
+            std::mem::discriminant(&PgSslMode::Disable),
+        );
+
+        // Explicit DatabaseSsl::Config with reject_unauthorized = false relaxes to Require.
+        let relaxed = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                host: Some("db.remote.example.test".to_owned()),
+                ssl: Some(DatabaseSsl::Config {
+                    reject_unauthorized: Some(false),
+                    ca: None,
+                    key: None,
+                    cert: None,
+                }),
+                ..DatabaseConfig::default()
+            },
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            std::mem::discriminant(&relaxed.get_ssl_mode()),
+            std::mem::discriminant(&PgSslMode::Require),
+        );
+
+        // Unix socket host path sets socket and defaults to Disable TLS.
+        let socket = connect_options_from_config_with_env(
+            &DatabaseConfig {
+                host: Some("/var/run/postgresql".to_owned()),
+                database: Some("sockdb".to_owned()),
+                ..DatabaseConfig::default()
+            },
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            socket.get_socket().map(std::path::PathBuf::as_path),
+            Some(std::path::Path::new("/var/run/postgresql"))
+        );
+        assert_eq!(
+            std::mem::discriminant(&socket.get_ssl_mode()),
+            std::mem::discriminant(&PgSslMode::Disable),
+        );
     }
 }

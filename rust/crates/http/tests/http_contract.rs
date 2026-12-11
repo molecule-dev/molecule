@@ -9,8 +9,8 @@ use axum::{Json, Router};
 use flate2::{Compression, write};
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::http::{
-    HTTP, HttpClient, HttpError, RedirectMode, RequestBody, RequestError, RequestOptions,
-    request_url, response_json, response_status_text, response_text,
+    CredentialsMode, HTTP, HttpClient, HttpError, RedirectMode, RequestBody, RequestError,
+    RequestOptions, ResponseType, request_url, response_json, response_status_text, response_text,
 };
 use molecule_api_http::{Fetch, ServiceClient, accepted, application_client, fetch_client, send};
 use serde_json::{Value, json};
@@ -1047,4 +1047,773 @@ async fn fetch_client_decodes_encodings_bom_reason_phrases_and_normalizes_method
 
     reason_server.await.unwrap();
     server.abort();
+}
+
+#[tokio::test]
+async fn application_http_core_wire_content_type_response_types_malformed_json_and_error_helpers() {
+    let foreign_app = Router::new().route(
+        "/echo",
+        any(|request: Request<Body>| async {
+            let (parts, _) = request.into_parts();
+            Json(json!({
+                "method": parts.method.as_str(),
+                "hasCookie": parts.headers.contains_key("cookie"),
+                "hasAuthorization": parts.headers.contains_key("authorization"),
+            }))
+        }),
+    );
+    let foreign_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let foreign_base = format!("http://{}", foreign_listener.local_addr().unwrap());
+    let foreign_server =
+        tokio::spawn(async move { axum::serve(foreign_listener, foreign_app).await.unwrap() });
+    let cross_target = format!("{foreign_base}/echo");
+
+    let app =
+        Router::new()
+            .route(
+                "/echo",
+                any(|request: Request<Body>| async {
+                    let (parts, data) = request.into_parts();
+                    let body = to_bytes(data, 1024).await.unwrap();
+                    Json(json!({
+                        "method": parts.method.as_str(),
+                        "query": parts.uri.query(),
+                        "contentTypes": parts
+                            .headers
+                            .get_all("content-type")
+                            .iter()
+                            .map(|value| value.to_str().unwrap())
+                            .collect::<Vec<_>>(),
+                        "hasCookie": parts.headers.contains_key("cookie"),
+                        "hasAuthorization": parts.headers.contains_key("authorization"),
+                        "body": String::from_utf8_lossy(&body),
+                    }))
+                }),
+            )
+            .route(
+                "/json-valid",
+                get(|| async { Json(json!({"ok": true, "items": [1, 2]})) }),
+            )
+            .route(
+                "/json-bom",
+                get(|| async { b"\xef\xbb\xbf{\"bom\":true}".to_vec() }),
+            )
+            .route(
+                "/json-gzip",
+                get(|| async {
+                    let body = gzip(br#"{"compressed":true}"#);
+                    Response::builder()
+                        .header("content-encoding", "gzip")
+                        .header("content-length", body.len())
+                        .body(Body::from(body))
+                        .unwrap()
+                }),
+            )
+            .route("/json-null", get(|| async { "null" }))
+            .route("/json-empty", get(|| async { "" }))
+            .route("/json-bom-only", get(|| async { b"\xef\xbb\xbf".to_vec() }))
+            .route("/no-content", get(|| async { StatusCode::NO_CONTENT }))
+            .route("/malformed", get(|| async { "{not valid json" }))
+            .route(
+                "/malformed-gzip",
+                get(|| async {
+                    let body = gzip(b"{not valid json");
+                    Response::builder()
+                        .header("content-encoding", "gzip")
+                        .header("content-length", body.len())
+                        .body(Body::from(body))
+                        .unwrap()
+                }),
+            )
+            .route("/binary", get(|| async { vec![0x00, 0x7f, 0xff, 0xfe] }))
+            .route(
+                "/error-text",
+                get(|| async {
+                    (
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        [("content-type", "text/plain")],
+                        "plain refusal",
+                    )
+                }),
+            )
+            .route(
+                "/multi-cookie",
+                get(|| async {
+                    Response::builder()
+                        .header("set-cookie", "a=1")
+                        .header("set-cookie", "b=2")
+                        .body(Body::from("{}"))
+                        .unwrap()
+                }),
+            )
+            .route(
+                "/same-redirect",
+                get(|| async { (StatusCode::TEMPORARY_REDIRECT, [("location", "/echo")]) }),
+            )
+            .route(
+                "/cross-redirect",
+                get(move || async move {
+                    (StatusCode::TEMPORARY_REDIRECT, [("location", cross_target)])
+                }),
+            )
+            .route(
+                "/slow",
+                get(|| async {
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    StatusCode::OK
+                }),
+            );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let stalled_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let stalled_url = format!("http://{}/stalled", stalled_listener.local_addr().unwrap());
+    let stalled_server = tokio::spawn(async move {
+        if let Ok((mut stream, _)) = stalled_listener.accept().await {
+            let mut headers = Vec::new();
+            while !headers.ends_with(b"\r\n\r\n") && headers.len() < 4096 {
+                if let Ok(byte) = stream.read_u8().await {
+                    headers.push(byte);
+                } else {
+                    return;
+                }
+            }
+            let _ = stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\npartial")
+                .await;
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        }
+    });
+
+    let registry = Registry::default();
+    let client = application_client(&registry).unwrap();
+    let options = || RequestOptions {
+        base_url: Some(base.clone()),
+        ..RequestOptions::default()
+    };
+
+    // Content-Type preservation (lowercase, custom media types, raw string, default JSON, GET omits).
+    let mut lower_ct = options();
+    lower_ct
+        .headers
+        .insert("content-type", "application/json".parse().unwrap());
+    let seen = client
+        .put(
+            "/echo",
+            RequestBody::Json(json!({"enabled": true})),
+            lower_ct,
+        )
+        .await
+        .unwrap();
+    let seen = response_json::<Value>(&seen).unwrap().unwrap();
+    assert_eq!(seen["contentTypes"], json!(["application/json"]));
+    assert_eq!(seen["body"], r#"{"enabled":true}"#);
+
+    let default_json = client
+        .put("/echo", RequestBody::Json(json!({"id": 1})), options())
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&default_json).unwrap().unwrap()["contentTypes"],
+        json!(["application/json"])
+    );
+
+    let mut merge_patch = options();
+    merge_patch.headers.insert(
+        "content-type",
+        "application/merge-patch+json".parse().unwrap(),
+    );
+    let seen = client
+        .patch(
+            "/echo",
+            RequestBody::Json(json!({"name": "x"})),
+            merge_patch,
+        )
+        .await
+        .unwrap();
+    let seen = response_json::<Value>(&seen).unwrap().unwrap();
+    assert_eq!(
+        seen["contentTypes"],
+        json!(["application/merge-patch+json"])
+    );
+    assert_eq!(seen["body"], r#"{"name":"x"}"#);
+
+    let mut form_opts = options();
+    form_opts.headers.insert(
+        "content-type",
+        "application/x-www-form-urlencoded".parse().unwrap(),
+    );
+    let seen = client
+        .post("/echo", RequestBody::Text("a=1&b=2".into()), form_opts)
+        .await
+        .unwrap();
+    let seen = response_json::<Value>(&seen).unwrap().unwrap();
+    assert_eq!(
+        seen["contentTypes"],
+        json!(["application/x-www-form-urlencoded"])
+    );
+    assert_eq!(seen["body"], "a=1&b=2");
+
+    let text_default = client
+        .post("/echo", RequestBody::Text("hello".into()), options())
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&text_default).unwrap().unwrap()["contentTypes"],
+        json!(["text/plain;charset=UTF-8"])
+    );
+
+    let get_default = client.get("/echo", options()).await.unwrap();
+    assert_eq!(
+        response_json::<Value>(&get_default).unwrap().unwrap()["contentTypes"],
+        json!([])
+    );
+
+    // ResponseType::Json accepts valid/BOM/gzip/null/empty/204 and rejects malformed non-empty JSON.
+    let json_opts = || RequestOptions {
+        response_type: Some(ResponseType::Json),
+        ..options()
+    };
+    let valid = client.get("/json-valid", json_opts()).await.unwrap();
+    assert_eq!(
+        valid.extensions().get::<ResponseType>(),
+        Some(&ResponseType::Json)
+    );
+    assert_eq!(
+        response_json::<Value>(&valid),
+        Ok(Some(json!({"ok": true, "items": [1, 2]})))
+    );
+    let bom = client.get("/json-bom", json_opts()).await.unwrap();
+    assert_eq!(response_json::<Value>(&bom), Ok(Some(json!({"bom": true}))));
+    let gzipped = client.get("/json-gzip", json_opts()).await.unwrap();
+    assert_eq!(
+        response_json::<Value>(&gzipped),
+        Ok(Some(json!({"compressed": true})))
+    );
+    for empty_path in ["/json-null", "/json-empty", "/json-bom-only", "/no-content"] {
+        let reply = client.get(empty_path, json_opts()).await.unwrap();
+        assert_eq!(response_json::<Value>(&reply), Ok(None));
+    }
+    for bad_path in ["/malformed", "/malformed-gzip"] {
+        let err = client.get(bad_path, json_opts()).await.unwrap_err();
+        assert!(matches!(
+            err,
+            RequestError::Transport(HttpError::InvalidResponse)
+        ));
+        assert!(!err.is_timeout());
+        assert!(!err.is_cancelled());
+    }
+    let err_422 = client.get("/error-text", json_opts()).await.unwrap_err();
+    let resp_422 = err_422.response().unwrap();
+    assert_eq!(resp_422.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(response_text(resp_422), "plain refusal");
+    assert_eq!(
+        response_json::<Value>(resp_422),
+        Err(HttpError::InvalidResponse)
+    );
+
+    // ResponseType::{Text, Blob, ArrayBuffer} return raw text and binary payloads verbatim.
+    let as_text = client
+        .get(
+            "/malformed",
+            RequestOptions {
+                response_type: Some(ResponseType::Text),
+                ..options()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        as_text.extensions().get::<ResponseType>(),
+        Some(&ResponseType::Text)
+    );
+    assert_eq!(response_text(&as_text), "{not valid json");
+    for rt in [ResponseType::Blob, ResponseType::ArrayBuffer] {
+        let reply = client
+            .get(
+                "/binary",
+                RequestOptions {
+                    response_type: Some(rt),
+                    ..options()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(reply.extensions().get::<ResponseType>(), Some(&rt));
+        assert_eq!(reply.body(), &[0x00, 0x7f, 0xff, 0xfe]);
+    }
+
+    // Multi-valued response headers preserved; Set-Cookie is never persisted across requests.
+    let cookies = client.get("/multi-cookie", options()).await.unwrap();
+    let set_cookies: Vec<_> = cookies
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .map(|value| value.to_str().unwrap())
+        .collect();
+    assert_eq!(set_cookies, vec!["a=1", "b=2"]);
+    let after_cookie = client.get("/echo", options()).await.unwrap();
+    assert_eq!(
+        response_json::<Value>(&after_cookie).unwrap().unwrap()["hasCookie"],
+        json!(false)
+    );
+
+    // CredentialsMode variants preserve explicit credentials same-origin and strip cross-origin.
+    let auth_value = format!("Bearer {}-{}", "loopback", "fixture");
+    for mode in [
+        CredentialsMode::Omit,
+        CredentialsMode::SameOrigin,
+        CredentialsMode::Include,
+    ] {
+        let make_opts = || {
+            let mut opts = options();
+            opts.credentials = Some(mode);
+            opts.headers
+                .insert("cookie", "session=fixture".parse().unwrap());
+            opts.headers
+                .insert("authorization", auth_value.parse().unwrap());
+            opts
+        };
+        let same = client.get("/same-redirect", make_opts()).await.unwrap();
+        let same = response_json::<Value>(&same).unwrap().unwrap();
+        assert_eq!(same["hasCookie"], json!(true));
+        assert_eq!(same["hasAuthorization"], json!(true));
+
+        let cross = client.get("/cross-redirect", make_opts()).await.unwrap();
+        let cross = response_json::<Value>(&cross).unwrap().unwrap();
+        assert_eq!(cross["hasCookie"], json!(false));
+        assert_eq!(cross["hasAuthorization"], json!(false));
+    }
+
+    // Zero timeout means no custom deadline override; real timeout and cancellation classify cleanly.
+    let zero_timeout = client
+        .get(
+            "/json-valid",
+            RequestOptions {
+                timeout: Some(Duration::ZERO),
+                ..options()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(zero_timeout.status(), StatusCode::OK);
+
+    let timed_out = client
+        .get(
+            "/slow",
+            RequestOptions {
+                timeout: Some(Duration::from_millis(25)),
+                ..options()
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(timed_out.is_timeout());
+    assert!(!timed_out.is_cancelled());
+    assert!(matches!(
+        timed_out,
+        RequestError::Transport(err) if err.is_timeout() && !err.is_cancelled()
+    ));
+
+    let body_timed_out = client
+        .get(
+            &stalled_url,
+            RequestOptions {
+                timeout: Some(Duration::from_millis(40)),
+                ..RequestOptions::default()
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(body_timed_out.is_timeout());
+    assert!(!body_timed_out.is_cancelled());
+
+    let cancel_opts = RequestOptions {
+        timeout: Some(Duration::from_secs(5)),
+        ..options()
+    };
+    let cancel_token = cancel_opts.cancel.clone();
+    let (cancelled, ()) = tokio::join!(client.get("/slow", cancel_opts), async {
+        tokio::time::sleep(Duration::from_millis(15)).await;
+        cancel_token.cancel();
+    });
+    let cancel_err = cancelled.unwrap_err();
+    assert!(cancel_err.is_cancelled());
+    assert!(!cancel_err.is_timeout());
+
+    stalled_server.abort();
+    server.abort();
+    foreign_server.abort();
+}
+
+#[tokio::test]
+async fn fetch_provider_bonded_defaults_content_type_methods_response_types_and_errors() {
+    let foreign_app = Router::new().route(
+        "/echo",
+        any(|request: Request<Body>| async {
+            let (parts, _) = request.into_parts();
+            Json(json!({
+                "hasCookie": parts.headers.contains_key("cookie"),
+                "hasAuthorization": parts.headers.contains_key("authorization"),
+            }))
+        }),
+    );
+    let foreign_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let foreign_base = format!("http://{}", foreign_listener.local_addr().unwrap());
+    let foreign_server =
+        tokio::spawn(async move { axum::serve(foreign_listener, foreign_app).await.unwrap() });
+    let cross_target = format!("{foreign_base}/echo");
+
+    let app =
+        Router::new()
+            .route(
+                "/echo",
+                any(|request: Request<Body>| async {
+                    let (parts, data) = request.into_parts();
+                    let body = to_bytes(data, 1024).await.unwrap();
+                    Json(json!({
+                        "method": parts.method.as_str(),
+                        "query": parts.uri.query(),
+                        "contentTypes": parts
+                            .headers
+                            .get_all("content-type")
+                            .iter()
+                            .map(|value| value.to_str().unwrap())
+                            .collect::<Vec<_>>(),
+                        "hasCookie": parts.headers.contains_key("cookie"),
+                        "hasAuthorization": parts.headers.contains_key("authorization"),
+                        "body": String::from_utf8_lossy(&body),
+                    }))
+                }),
+            )
+            .route(
+                "/redirect-302",
+                post(|| async { (StatusCode::FOUND, [("location", "/echo")]) }),
+            )
+            .route(
+                "/same-redirect",
+                get(|| async { (StatusCode::TEMPORARY_REDIRECT, [("location", "/echo")]) }),
+            )
+            .route(
+                "/cross-redirect",
+                get(move || async move {
+                    (StatusCode::TEMPORARY_REDIRECT, [("location", cross_target)])
+                }),
+            )
+            .route("/malformed", get(|| async { "{not valid json" }))
+            .route(
+                "/malformed-gzip",
+                get(|| async {
+                    let body = gzip(b"{not valid json");
+                    Response::builder()
+                        .header("content-encoding", "gzip")
+                        .header("content-length", body.len())
+                        .body(Body::from(body))
+                        .unwrap()
+                }),
+            )
+            .route("/json-empty", get(|| async { "" }))
+            .route("/no-content", get(|| async { StatusCode::NO_CONTENT }))
+            .route("/binary", get(|| async { vec![1, 2, 250, 255] }))
+            .route(
+                "/missing",
+                get(|| async { (StatusCode::NOT_FOUND, Json(json!({"error": "not found"}))) }),
+            )
+            .route(
+                "/slow",
+                get(|| async {
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    StatusCode::OK
+                }),
+            );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let options = || RequestOptions {
+        base_url: Some(base.clone()),
+        ..RequestOptions::default()
+    };
+
+    // Bond Fetch::fetch_provider into BOTH application_client and fetch_client registries.
+    for use_fetch_wrapper in [false, true] {
+        let registry = Registry::default();
+        let client = if use_fetch_wrapper {
+            fetch_client(&registry).unwrap()
+        } else {
+            application_client(&registry).unwrap()
+        };
+        let provider = Arc::new(Fetch::fetch_provider(Duration::from_secs(5)).unwrap());
+        client.set_client(provider).unwrap();
+        assert!(client.has_client());
+
+        // Default Content-Type: application/json is preserved across GET/POST/PUT/PATCH/DELETE.
+        let get_seen = client.get("/echo", options()).await.unwrap();
+        assert_eq!(
+            response_json::<Value>(&get_seen).unwrap().unwrap()["contentTypes"],
+            json!(["application/json"])
+        );
+        let post_seen = client
+            .post("/echo", RequestBody::Json(json!({"name": "a"})), options())
+            .await
+            .unwrap();
+        let post_payload = response_json::<Value>(&post_seen).unwrap().unwrap();
+        assert_eq!(post_payload["method"], "POST");
+        assert_eq!(post_payload["contentTypes"], json!(["application/json"]));
+        assert_eq!(post_payload["body"], r#"{"name":"a"}"#);
+
+        let put_seen = client
+            .put("/echo", RequestBody::Json(json!({"v": 2})), options())
+            .await
+            .unwrap();
+        assert_eq!(
+            response_json::<Value>(&put_seen).unwrap().unwrap()["contentTypes"],
+            json!(["application/json"])
+        );
+
+        let delete_seen = client
+            .delete("/echo", RequestBody::Empty, options())
+            .await
+            .unwrap();
+        assert_eq!(
+            response_json::<Value>(&delete_seen).unwrap().unwrap()["contentTypes"],
+            json!(["application/json"])
+        );
+
+        // Explicit caller Content-Type is preserved verbatim with zero duplication.
+        let mut custom_patch = options();
+        custom_patch.headers.insert(
+            "content-type",
+            "application/merge-patch+json".parse().unwrap(),
+        );
+        let patch_seen = client
+            .patch(
+                "/echo",
+                RequestBody::Json(json!({"name": "new"})),
+                custom_patch,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            response_json::<Value>(&patch_seen).unwrap().unwrap()["contentTypes"],
+            json!(["application/merge-patch+json"])
+        );
+
+        let mut form_opts = options();
+        form_opts.headers.insert(
+            "content-type",
+            "application/x-www-form-urlencoded".parse().unwrap(),
+        );
+        let form_seen = client
+            .post("/echo", RequestBody::Text("a=1&b=2".into()), form_opts)
+            .await
+            .unwrap();
+        let form_payload = response_json::<Value>(&form_seen).unwrap().unwrap();
+        assert_eq!(
+            form_payload["contentTypes"],
+            json!(["application/x-www-form-urlencoded"])
+        );
+        assert_eq!(form_payload["body"], "a=1&b=2");
+
+        // POST -> 302 redirect to GET drops stale Content-Type.
+        let redirected = client
+            .post(
+                "/redirect-302",
+                RequestBody::Json(json!({"k": 1})),
+                options(),
+            )
+            .await
+            .unwrap();
+        let redirected_payload = response_json::<Value>(&redirected).unwrap().unwrap();
+        assert_eq!(redirected_payload["method"], "GET");
+        assert_eq!(redirected_payload["contentTypes"], json!([]));
+
+        // Method normalization and forbidden method rejection hold when bonded.
+        let normalized = client
+            .request(
+                Method::from_bytes(b"pOsT").unwrap(),
+                "/echo",
+                RequestBody::Text("ok".into()),
+                options(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            response_json::<Value>(&normalized).unwrap().unwrap()["method"],
+            "POST"
+        );
+        let head = client
+            .request(
+                Method::from_bytes(b"hEaD").unwrap(),
+                "/echo",
+                RequestBody::Empty,
+                options(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(head.status(), StatusCode::OK);
+        assert!(head.body().is_empty());
+
+        for forbidden in ["CONNECT", "tRaCe", "TRACK"] {
+            assert!(matches!(
+                client
+                    .request(
+                        forbidden.parse().unwrap(),
+                        "/echo",
+                        RequestBody::Empty,
+                        options(),
+                    )
+                    .await,
+                Err(RequestError::Transport(HttpError::InvalidRequest))
+            ));
+        }
+        assert!(matches!(
+            client
+                .request(
+                    Method::from_bytes(b"gEt").unwrap(),
+                    "/echo",
+                    RequestBody::Text("disallowed".into()),
+                    options(),
+                )
+                .await,
+            Err(RequestError::Transport(HttpError::InvalidRequest))
+        ));
+
+        // Relative URL without base_url is refused by stateless Fetch::fetch_provider.
+        assert!(matches!(
+            client.get("/echo", RequestOptions::default()).await,
+            Err(RequestError::Transport(HttpError::InvalidRequest))
+        ));
+
+        // ResponseType::Json rejects malformed JSON while Text/Blob/ArrayBuffer preserve bytes.
+        for bad_path in ["/malformed", "/malformed-gzip"] {
+            assert!(matches!(
+                client
+                    .get(
+                        bad_path,
+                        RequestOptions {
+                            response_type: Some(ResponseType::Json),
+                            ..options()
+                        },
+                    )
+                    .await,
+                Err(RequestError::Transport(HttpError::InvalidResponse))
+            ));
+        }
+        for empty_path in ["/json-empty", "/no-content"] {
+            let reply = client
+                .get(
+                    empty_path,
+                    RequestOptions {
+                        response_type: Some(ResponseType::Json),
+                        ..options()
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(response_json::<Value>(&reply), Ok(None));
+        }
+        let text = client
+            .get(
+                "/malformed",
+                RequestOptions {
+                    response_type: Some(ResponseType::Text),
+                    ..options()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(response_text(&text), "{not valid json");
+        for rt in [ResponseType::Blob, ResponseType::ArrayBuffer] {
+            let binary = client
+                .get(
+                    "/binary",
+                    RequestOptions {
+                        response_type: Some(rt),
+                        ..options()
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(binary.body(), &[1, 2, 250, 255]);
+        }
+
+        // CredentialsMode preserves explicit credentials same-origin and strips cross-origin.
+        let auth_header = format!("Bearer {}-{}", "fetch", "fixture");
+        let mut same_opts = options();
+        same_opts.credentials = Some(CredentialsMode::Include);
+        same_opts.headers.insert("cookie", "sid=1".parse().unwrap());
+        same_opts
+            .headers
+            .insert("authorization", auth_header.parse().unwrap());
+        let same = client.get("/same-redirect", same_opts).await.unwrap();
+        let same = response_json::<Value>(&same).unwrap().unwrap();
+        assert_eq!(same["hasCookie"], json!(true));
+        assert_eq!(same["hasAuthorization"], json!(true));
+
+        let mut cross_opts = options();
+        cross_opts.credentials = Some(CredentialsMode::Omit);
+        cross_opts
+            .headers
+            .insert("cookie", "sid=1".parse().unwrap());
+        cross_opts
+            .headers
+            .insert("authorization", auth_header.parse().unwrap());
+        let cross = client.get("/cross-redirect", cross_opts).await.unwrap();
+        let cross = response_json::<Value>(&cross).unwrap().unwrap();
+        assert_eq!(cross["hasCookie"], json!(false));
+        assert_eq!(cross["hasAuthorization"], json!(false));
+
+        // 404 preserves response status & JSON body; timeout & cancel classify cleanly.
+        let not_found = client.get("/missing", options()).await.unwrap_err();
+        let missing_resp = not_found.response().unwrap();
+        assert_eq!(missing_resp.status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            response_json::<Value>(missing_resp),
+            Ok(Some(json!({"error": "not found"})))
+        );
+
+        let timeout_err = client
+            .get(
+                "/slow",
+                RequestOptions {
+                    timeout: Some(Duration::from_millis(25)),
+                    ..options()
+                },
+            )
+            .await
+            .unwrap_err();
+        assert!(timeout_err.is_timeout());
+        assert!(!timeout_err.is_cancelled());
+
+        let cancel_opts = options();
+        let token = cancel_opts.cancel.clone();
+        let (cancelled, ()) = tokio::join!(client.get("/slow", cancel_opts), async {
+            tokio::time::sleep(Duration::from_millis(15)).await;
+            token.cancel();
+        });
+        let cancel_err = cancelled.unwrap_err();
+        assert!(cancel_err.is_cancelled());
+        assert!(!cancel_err.is_timeout());
+    }
+
+    // Direct HttpClient call on Fetch::fetch_provider also injects default Content-Type.
+    let direct = Fetch::fetch_provider(Duration::from_secs(5)).unwrap();
+    let direct_reply = direct
+        .request(
+            Request::get(format!("{base}/echo"))
+                .body(Vec::new())
+                .unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&direct_reply).unwrap().unwrap()["contentTypes"],
+        json!(["application/json"])
+    );
+
+    server.abort();
+    foreign_server.abort();
 }

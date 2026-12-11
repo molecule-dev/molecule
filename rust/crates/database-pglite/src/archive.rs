@@ -1,4 +1,4 @@
-//! Capture and re-open checkpointed PGlite data directories.
+//! Capture and re-open checkpointed PGlite data directories, with live-pool quiesce coordination.
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -8,6 +8,7 @@ use std::{
     path::{Component, Path, PathBuf},
     rc::Rc,
     sync::Arc,
+    time::Duration,
 };
 
 use async_trait::async_trait;
@@ -22,8 +23,15 @@ use molecule_api::{
 use molecule_api_sqlx::FailureReporter;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::{Digest, Sha256};
+use tokio::{
+    sync::{OwnedRwLockReadGuard, RwLock},
+    time,
+};
 
-use crate::{Config, Pglite, persistent_directory};
+use crate::{
+    Config, DataDirDump, InstanceLease, InstanceRegistry, Pglite, PgliteCore, PgliteRegistry,
+    global_registry, persistent_directory,
+};
 
 pub const KIND: &str = "pglite";
 pub const DUMP_FORMAT: &str = "pglite-datadir-tar-gzip";
@@ -39,7 +47,7 @@ const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'\'')
     .remove(b'(')
     .remove(b')');
-type Counts = BTreeMap<String, String>;
+pub type Counts = BTreeMap<String, String>;
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum DataDir {
@@ -82,16 +90,175 @@ fn normalize_folder_path(path: &Path) -> Result<PathBuf, Error> {
     Ok(normalized)
 }
 
+/// Resolve a folder path to the same canonical key used by [`InstanceRegistry`] without
+/// creating missing directories on disk.
+pub fn canonical_lookup_key(path: &Path) -> Option<String> {
+    let name = path.file_name()?;
+    let parent = path.parent()?;
+    if let Ok(canonical_parent) = fs::canonicalize(parent) {
+        return canonical_parent.join(name).to_str().map(str::to_owned);
+    }
+    path.to_str().map(str::to_owned)
+}
+
 #[async_trait]
 pub trait DataDirectories: Send + Sync {
     async fn directories(&self, project: &str) -> Result<Vec<DataDir>, Error>;
 }
 
-/// Archives offline persistent folders and records volatile declarations explicitly.
+/// Handle to a joined live in-process PGlite instance that can be quiesced and dumped without
+/// closing the application's pool.
+#[async_trait]
+pub trait LivePoolHandle: Send + Sync {
+    async fn dump_data_dir(&self, max_bytes: usize) -> Result<DataDirDump, Error>;
+    async fn release(&self);
+}
+
+/// Coordinates archive capture and restore with live in-process PGlite pools.
+#[async_trait]
+pub trait LivePoolCoordinator: Send + Sync {
+    async fn join_live(&self, canonical_dir: &str) -> Option<Box<dyn LivePoolHandle>>;
+    fn is_open(&self, canonical_dir: &str) -> bool;
+}
+
+/// Verifies an extracted PGlite data directory matches its captured table and sequence counts.
+#[async_trait]
+pub trait ArchiveVerifier: Send + Sync {
+    async fn verify(&self, directory: PathBuf, counts: &Counts) -> Result<(), Error>;
+}
+
+struct RegistryLiveHandle {
+    lease: InstanceLease<PgliteCore>,
+}
+
+#[async_trait]
+impl LivePoolHandle for RegistryLiveHandle {
+    async fn dump_data_dir(&self, max_bytes: usize) -> Result<DataDirDump, Error> {
+        self.lease
+            .get()
+            .dump_data_dir(max_bytes)
+            .await
+            .map_err(|error| {
+                if error.code() == Some("SIZE_LIMIT") {
+                    Error::SizeLimit
+                } else {
+                    Error::Unavailable
+                }
+            })
+    }
+
+    async fn release(&self) {
+        let _ = self
+            .lease
+            .release(|core| async move {
+                let _ = core.stop_retaining_lease().await;
+            })
+            .await;
+    }
+}
+
+#[async_trait]
+impl LivePoolCoordinator for PgliteRegistry {
+    async fn join_live(&self, canonical_dir: &str) -> Option<Box<dyn LivePoolHandle>> {
+        self.join_if_open(canonical_dir)
+            .map(|lease| Box::new(RegistryLiveHandle { lease }) as Box<dyn LivePoolHandle>)
+    }
+
+    fn is_open(&self, canonical_dir: &str) -> bool {
+        PgliteRegistry::is_open(self, canonical_dir)
+    }
+}
+
+/// Reusable quiesce-coordinated live instance wrapper for deterministic archive coordination
+/// over any [`Database`] implementation backed by an on-disk data directory.
+pub struct QuiescedLiveInstance<D> {
+    database: Arc<D>,
+    quiesce: Arc<RwLock<()>>,
+    data_dir: PathBuf,
+    acquire_timeout: Duration,
+}
+
+impl<D: Database + 'static> QuiescedLiveInstance<D> {
+    pub fn new(database: Arc<D>, data_dir: PathBuf, acquire_timeout: Duration) -> Self {
+        Self {
+            database,
+            quiesce: Arc::new(RwLock::new(())),
+            data_dir,
+            acquire_timeout,
+        }
+    }
+
+    /// Acquire a shared read lease representing an in-flight query or open transaction.
+    /// Live dumps wait until all active read leases drop (or fail after `acquire_timeout`).
+    pub async fn acquire_operation(&self) -> Result<OwnedRwLockReadGuard<()>, Error> {
+        time::timeout(self.acquire_timeout, self.quiesce.clone().read_owned())
+            .await
+            .map_err(|_| Error::Unavailable)
+    }
+
+    /// Quiesce active operations, count tables/sequences, run `CHECKPOINT`, and capture a
+    /// gzipped tar archive of the data directory without closing the live database.
+    pub async fn dump_data_dir(&self, max_bytes: usize) -> Result<DataDirDump, Error> {
+        let _quiesce = time::timeout(self.acquire_timeout, self.quiesce.clone().write_owned())
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        let (postgres_version, tables) = describe_database(self.database.as_ref()).await?;
+        self.database
+            .query("CHECKPOINT", &[])
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        let path = self.data_dir.clone();
+        let bytes = tokio::task::spawn_blocking(move || dump(&path, max_bytes))
+            .await
+            .map_err(|_| Error::Unavailable)??;
+        Ok(DataDirDump {
+            bytes,
+            tables,
+            postgres_version,
+        })
+    }
+}
+
+struct QuiescedLeaseHandle<D: Database + 'static> {
+    lease: InstanceLease<QuiescedLiveInstance<D>>,
+}
+
+#[async_trait]
+impl<D: Database + 'static> LivePoolHandle for QuiescedLeaseHandle<D> {
+    async fn dump_data_dir(&self, max_bytes: usize) -> Result<DataDirDump, Error> {
+        self.lease.get().dump_data_dir(max_bytes).await
+    }
+
+    async fn release(&self) {
+        let _ = self
+            .lease
+            .release(|instance| async move {
+                instance.database.close().await;
+            })
+            .await;
+    }
+}
+
+#[async_trait]
+impl<D: Database + 'static> LivePoolCoordinator for Arc<InstanceRegistry<QuiescedLiveInstance<D>>> {
+    async fn join_live(&self, canonical_dir: &str) -> Option<Box<dyn LivePoolHandle>> {
+        self.join_if_open(canonical_dir)
+            .map(|lease| Box::new(QuiescedLeaseHandle { lease }) as Box<dyn LivePoolHandle>)
+    }
+
+    fn is_open(&self, canonical_dir: &str) -> bool {
+        InstanceRegistry::is_open(self, canonical_dir)
+    }
+}
+
+/// Archives persistent PGlite folders (coordinating with live in-process pools when open, or
+/// opening offline folders cleanly) and records volatile `memory://` declarations explicitly.
 pub struct PgliteArchive {
     directories: Arc<dyn DataDirectories>,
     engine: Config,
     max_bytes: NonZeroUsize,
+    coordinator: Arc<dyn LivePoolCoordinator>,
+    verifier: Option<Arc<dyn ArchiveVerifier>>,
 }
 
 impl PgliteArchive {
@@ -104,7 +271,21 @@ impl PgliteArchive {
             directories,
             engine,
             max_bytes,
+            coordinator: Arc::new(global_registry().clone()),
+            verifier: None,
         }
+    }
+
+    /// Override the live-pool coordinator used to join open instances and guard restores.
+    pub fn with_coordinator(mut self, coordinator: Arc<dyn LivePoolCoordinator>) -> Self {
+        self.coordinator = coordinator;
+        self
+    }
+
+    /// Override the post-extract archive verifier (defaults to reopening with the PGlite engine).
+    pub fn with_verifier(mut self, verifier: Arc<dyn ArchiveVerifier>) -> Self {
+        self.verifier = Some(verifier);
+        self
     }
 
     async fn declared(&self, project: &str) -> Result<Vec<DataDir>, Error> {
@@ -137,8 +318,11 @@ impl PgliteArchive {
     }
 
     async fn verify(&self, directory: PathBuf, counts: &Counts) -> Result<(), Error> {
+        if let Some(verifier) = &self.verifier {
+            return verifier.verify(directory, counts).await;
+        }
         let pool = self.open(directory).await?;
-        let observed = describe(&pool).await?.1;
+        let observed = describe_database(&pool).await?.1;
         pool.stop_retaining_lease()
             .await
             .map_err(|_| Error::Unavailable)?;
@@ -175,36 +359,48 @@ impl ExternalStateProvider for PgliteArchive {
                 continue;
             };
             let id = path.to_str().ok_or(Error::UnsafePath)?.to_owned();
-            let database = self.open(path.clone()).await?;
-            let (version, counts) = describe(&database).await?;
-            database
-                .query("CHECKPOINT", &[])
-                .await
-                .map_err(|_| Error::Unavailable)?;
-            let lease = database
-                .stop_retaining_lease()
-                .await
-                .map_err(|_| Error::Unavailable)?;
-            let content = tokio::task::spawn_blocking(move || {
-                let _lease = lease;
-                dump(&path, remaining)
-            })
-            .await
-            .map_err(|_| Error::Unavailable)??;
+            let lookup_key = canonical_lookup_key(&path).unwrap_or_else(|| id.clone());
+
+            let (version, counts, content) =
+                if let Some(live) = self.coordinator.join_live(&lookup_key).await {
+                    let result = live.dump_data_dir(remaining).await;
+                    live.release().await;
+                    let dumped = result?;
+                    (dumped.postgres_version, dumped.tables, dumped.bytes)
+                } else {
+                    let database = self.open(path.clone()).await?;
+                    let (version, counts) = describe_database(&database).await?;
+                    database
+                        .query("CHECKPOINT", &[])
+                        .await
+                        .map_err(|_| Error::Unavailable)?;
+                    let lease = database
+                        .stop_retaining_lease()
+                        .await
+                        .map_err(|_| Error::Unavailable)?;
+                    let content = tokio::task::spawn_blocking(move || {
+                        let _lease = lease;
+                        dump(&path, remaining)
+                    })
+                    .await
+                    .map_err(|_| Error::Unavailable)??;
+                    (version, counts, content)
+                };
+
             remaining = remaining
                 .checked_sub(content.len())
                 .ok_or(Error::SizeLimit)?;
             let temporary = tempfile::tempdir().map_err(|_| Error::Unavailable)?;
             let verify_target = temporary.path().join("rust-pglite-verify");
             let bytes = content.clone();
-            let path = verify_target.clone();
+            let verify_path = verify_target.clone();
             let limit = self.max_bytes.get();
-            tokio::task::spawn_blocking(move || extract(&bytes, &path, limit))
+            tokio::task::spawn_blocking(move || extract(&bytes, &verify_path, limit))
                 .await
                 .map_err(|_| Error::Unavailable)??;
             self.verify(verify_target, &counts).await?;
 
-            let path = part_name(&id);
+            let part_path = part_name(&id);
             let digest = hex::encode(Sha256::digest(&content));
             let detail = BTreeMap::from([
                 ("format".into(), Detail::Text(DUMP_FORMAT.into())),
@@ -220,7 +416,7 @@ impl ExternalStateProvider for PgliteArchive {
                 ("postgresVersion".into(), Detail::Text(version)),
             ]);
             capture.parts.push(Part {
-                path: path.clone(),
+                path: part_path.clone(),
                 content,
                 mode: Some(0o600),
                 kind: Some("database".into()),
@@ -234,7 +430,7 @@ impl ExternalStateProvider for PgliteArchive {
             capture.records.push(ExternalRecord {
                 kind: KIND.into(),
                 id,
-                part: Some(path),
+                part: Some(part_path),
                 detail: Some(detail),
             });
         }
@@ -299,6 +495,13 @@ impl ExternalStateProvider for PgliteArchive {
                 return Err(Error::InvalidArtifact);
             }
 
+            // Refuse to restore into a directory held open by an in-process pool (JoinedInstanceError parity).
+            if let Some(lookup_key) = canonical_lookup_key(&target)
+                && self.coordinator.is_open(&lookup_key)
+            {
+                return Err(Error::InvalidInput);
+            }
+
             let (_, lease) = persistent_directory(&target)
                 .await
                 .map_err(|_| Error::Unavailable)?;
@@ -318,6 +521,11 @@ impl ExternalStateProvider for PgliteArchive {
             plans.push((target, lease, staging, staging_target));
         }
         for (target, _lease, _staging, staging_target) in plans {
+            if let Some(lookup_key) = canonical_lookup_key(&target)
+                && self.coordinator.is_open(&lookup_key)
+            {
+                return Err(Error::InvalidInput);
+            }
             require_fresh(&target)?;
             let was_empty = target.exists();
             if was_empty {
@@ -348,7 +556,7 @@ fn part_name(id: &str) -> String {
     )
 }
 
-async fn describe(db: &Pglite) -> Result<(String, Counts), Error> {
+pub(crate) async fn describe_database(db: &dyn Database) -> Result<(String, Counts), Error> {
     let version = db
         .query("SELECT current_setting('server_version') AS v", &[])
         .await

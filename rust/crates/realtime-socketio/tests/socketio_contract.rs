@@ -436,3 +436,199 @@ async fn socketio_guards_presence_idempotence_disconnect_and_app_events_match_co
 
     provider.close().await;
 }
+
+#[tokio::test]
+async fn socketio_port_precedence_server_options_no_payload_events_and_closed_semantics_contract() {
+    use molecule_api_realtime_socketio::{
+        ServerOptions, create_provider_with_options, resolve_port_from,
+    };
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+    // 1. Port resolution precedence: explicit > SOCKETIO_PORT > PORT + 1000 > 3000.
+    assert_eq!(
+        resolve_port_from(Some(4100), Some("4200"), Some("3001")),
+        4100
+    );
+    assert_eq!(resolve_port_from(None, Some("4200"), Some("3001")), 4200);
+    assert_eq!(resolve_port_from(None, Some("bad"), Some("3001")), 4001);
+    assert_eq!(resolve_port_from(None, Some("0"), Some("3001")), 4001);
+    assert_eq!(resolve_port_from(None, None, Some("65000")), 3000); // overflow -> fallback
+    assert_eq!(resolve_port_from(None, None, None), 3000);
+
+    // 2. Option & Config validation.
+    assert!(
+        create_provider_with_options(
+            Config::default(),
+            ServerOptions {
+                max_payload: Some(0),
+                ..ServerOptions::default()
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        create_provider_with_options(
+            Config::default(),
+            ServerOptions {
+                req_path: Some("no-leading-slash".into()),
+                ..ServerOptions::default()
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        create_provider_with_options(
+            Config {
+                namespace: "/".into(),
+                application_events: vec!["molecule:spoof".into()],
+            },
+            ServerOptions::default()
+        )
+        .is_err()
+    );
+
+    // 3. Custom req_path + custom namespace + deduplicated application_events + remoteAddress
+    //    + no-payload application event dispatch.
+    let (layer, provider) = create_provider_with_options(
+        Config {
+            namespace: "/chat".into(),
+            application_events: vec!["ping".into(), "ping".into()],
+        },
+        ServerOptions {
+            req_path: Some("/rt".into()),
+            max_payload: Some(64 * 1024),
+            max_buffer_size: Some(32),
+            ping_interval: Some(Duration::from_secs(10)),
+            ping_timeout: Some(Duration::from_secs(5)),
+            connect_timeout: Some(Duration::from_secs(5)),
+        },
+    )
+    .unwrap();
+    let provider = Arc::new(provider);
+
+    let remote_addrs = Arc::new(Mutex::new(Vec::<Option<String>>::new()));
+    let seen_msgs = Arc::new(Mutex::new(Vec::<(String, String, Value)>::new()));
+    {
+        let r = Arc::clone(&remote_addrs);
+        provider.on_connection(Arc::new(move |_, meta| {
+            r.lock().unwrap().push(
+                meta.get("remoteAddress")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+            );
+        }));
+        let m = Arc::clone(&seen_msgs);
+        provider.on_message(Arc::new(move |room, _, ev, data| {
+            m.lock()
+                .unwrap()
+                .push((room.to_owned(), ev.to_owned(), data.clone()));
+        }));
+    }
+
+    let app = Router::new()
+        .route("/health", get(|| async { "ok" }))
+        .layer(layer);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+
+    let mut req = format!("ws://{address}/rt/?EIO=4&transport=websocket")
+        .into_client_request()
+        .unwrap();
+    req.headers_mut()
+        .insert("x-forwarded-for", "203.0.113.10, 10.0.0.1".parse().unwrap());
+    let (mut socket, _) = connect_async(req).await.unwrap();
+    assert!(frame(&mut socket).await.starts_with('0'));
+    // Connect to custom namespace /chat.
+    socket
+        .send(Message::Text("40/chat,{}".into()))
+        .await
+        .unwrap();
+    let ack = frame(&mut socket).await;
+    let ack_json: Value = serde_json::from_str(ack.strip_prefix("40/chat,").unwrap()).unwrap();
+    let client_id = ack_json["sid"].as_str().unwrap().to_owned();
+
+    // Join protocol room on /chat and send a no-payload application event `42/chat,["ping"]`.
+    socket
+        .send(Message::Text(
+            format!("42/chat,{}", json!(["molecule:join", { "room": "ops" }])).into(),
+        ))
+        .await
+        .unwrap();
+    let joined_raw = frame(&mut socket).await;
+    assert!(joined_raw.contains("molecule:joined"));
+    let _presence_raw = frame(&mut socket).await;
+
+    socket
+        .send(Message::Text("42/chat,[\"ping\"]".into()))
+        .await
+        .unwrap();
+    timeout(Duration::from_secs(3), async {
+        while seen_msgs.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        *seen_msgs.lock().unwrap(),
+        vec![("ops".to_owned(), "ping".to_owned(), Value::Null)]
+    );
+    assert_eq!(
+        *remote_addrs.lock().unwrap(),
+        vec![Some("203.0.113.10".to_owned())]
+    );
+
+    // 4. join_room checks RoomNotFound before ClientNotFound and treats max_clients: Some(0) as unbounded.
+    assert_eq!(
+        provider.join_room("missing-room", "missing-client").await,
+        Err(RealtimeError::RoomNotFound)
+    );
+    let unbounded = provider
+        .create_room(
+            "open".into(),
+            RoomOptions {
+                max_clients: Some(0),
+                ..RoomOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        provider.join_room(&unbounded.id, "missing-client").await,
+        Err(RealtimeError::ClientNotFound)
+    );
+    provider.join_room(&unbounded.id, &client_id).await.unwrap();
+
+    // 5. After close(), every Provider operation fails consistently with RealtimeError::Closed.
+    provider.close().await;
+    assert_eq!(
+        provider
+            .create_room("late".into(), RoomOptions::default())
+            .await,
+        Err(RealtimeError::Closed)
+    );
+    assert_eq!(
+        provider.join_room(&unbounded.id, &client_id).await,
+        Err(RealtimeError::Closed)
+    );
+    assert_eq!(
+        provider.leave_room(&unbounded.id, &client_id).await,
+        Err(RealtimeError::Closed)
+    );
+    assert_eq!(
+        provider.broadcast("ops", "ev", json!({})).await,
+        Err(RealtimeError::Closed)
+    );
+    assert_eq!(
+        provider.send_to(&client_id, "ev", json!({})).await,
+        Err(RealtimeError::Closed)
+    );
+    assert_eq!(
+        provider.get_presence("ops").await,
+        Err(RealtimeError::Closed)
+    );
+    assert_eq!(provider.get_rooms().await, Err(RealtimeError::Closed));
+}

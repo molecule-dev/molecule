@@ -1,7 +1,7 @@
 //! Shared Axum handler, ownership-guard, schema-param, and auth-analytics middleware helpers
 //! matching `@molecule/api-bonds-default-express`.
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use axum::{
     extract::{Request, State},
@@ -146,9 +146,73 @@ pub async fn require_auth(
     }
 }
 
+/// Read the authenticated user ID placed on `request` by [`require_auth`] (`getUserId`).
+pub fn get_user_id(request: &Request) -> Option<String> {
+    request
+        .extensions()
+        .get::<ResourceUser>()
+        .map(|user| user.0.to_string())
+}
+
+/// Like [`get_user_id`], but returns a standard 401 JSON error response when unauthenticated
+/// (`requireUser`).
+pub fn require_user(request: &Request, bonds: &Registry) -> Result<String, Response> {
+    get_user_id(request).ok_or_else(|| unauthorized_response(bonds))
+}
+
+/// Read a route parameter by name (defaulting to `"id"`), returning `None` if missing or empty
+/// (`getParamId`).
+pub fn get_param_id<'a>(
+    params: &'a BTreeMap<String, String>,
+    name: Option<&str>,
+) -> Option<&'a str> {
+    let key = name.filter(|k| !k.is_empty()).unwrap_or("id");
+    params
+        .get(key)
+        .map(String::as_str)
+        .filter(|v| !v.is_empty())
+}
+
+/// Structured validation issue matching zod's `ValidationError` issue shape.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ValidationIssue {
+    pub field: String,
+    pub code: String,
+    pub message: String,
+}
+
+/// Build a 400 validation error response directly from structured [`ValidationIssue`] entries.
+pub fn validation_error_issues_response(bonds: &Registry, issues: &[ValidationIssue]) -> Response {
+    let encoded: Vec<String> = issues
+        .iter()
+        .map(|issue| {
+            format!(
+                r#"{{"path":[{}],"code":{},"message":{}}}"#,
+                json_str(&issue.field),
+                json_str(&issue.code),
+                json_str(&issue.message)
+            )
+        })
+        .collect();
+    validation_error_response(bonds, &format!("[{}]", encoded.join(",")))
+}
+
 /// Validate a non-empty route `:id` parameter (`idParamSchema`).
 pub fn validate_id_param(value: &str) -> bool {
     !value.is_empty()
+}
+
+/// Validate a non-empty route `:id` parameter, returning structured issues on failure.
+pub fn validate_id_param_checked(value: &str) -> Result<&str, Vec<ValidationIssue>> {
+    if validate_id_param(value) {
+        Ok(value)
+    } else {
+        Err(vec![ValidationIssue {
+            field: "id".to_owned(),
+            code: "too_small".to_owned(),
+            message: "Too small: expected string to have >=1 characters".to_owned(),
+        }])
+    }
 }
 
 /// Validate a canonical UUID route `:id` parameter (`uuidParamSchema`).
@@ -168,6 +232,19 @@ pub fn validate_uuid_param(value: &str) -> bool {
         }
     }
     true
+}
+
+/// Validate a canonical UUID route `:id` parameter, returning structured issues on failure.
+pub fn validate_uuid_param_checked(value: &str) -> Result<&str, Vec<ValidationIssue>> {
+    if validate_uuid_param(value) {
+        Ok(value)
+    } else {
+        Err(vec![ValidationIssue {
+            field: "id".to_owned(),
+            code: "invalid_format".to_owned(),
+            message: "Invalid UUID".to_owned(),
+        }])
+    }
 }
 
 /// State passed to [`track_auth_event`] middleware.

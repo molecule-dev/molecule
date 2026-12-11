@@ -11,6 +11,7 @@ pub use wav::{
 };
 
 use std::{
+    fmt,
     path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
@@ -51,10 +52,66 @@ const WINDOW_SAMPLES: usize = SAMPLE_RATE as usize * WHISTLE_MAX_CLIP_SECONDS;
 const MAX_OUTPUT: u64 = 8 * 1024 * 1024;
 const MAX_KEYWORD_BYTES: usize = 16 * 1024;
 
+/// Stage classification for [`WhistleEngineError`], matching TS `@molecule/api-ai-speech-whistle`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WhistleEngineErrorCode {
+    DownloadFailed,
+    LoadFailed,
+    TranscribeFailed,
+    StreamFailed,
+}
+
+impl WhistleEngineErrorCode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::DownloadFailed => "download-failed",
+            Self::LoadFailed => "load-failed",
+            Self::TranscribeFailed => "transcribe-failed",
+            Self::StreamFailed => "stream-failed",
+        }
+    }
+}
+
+/// Typed engine error matching TS `WhistleEngineError`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WhistleEngineError {
+    pub code: WhistleEngineErrorCode,
+    pub message: String,
+}
+
+impl WhistleEngineError {
+    pub fn new(code: WhistleEngineErrorCode, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for WhistleEngineError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for WhistleEngineError {}
+
 /// Normalize keyword biasing list into Whistle's newline-separated string format.
 pub fn normalize_keywords(keywords: &[&str]) -> Option<String> {
     let joined = keywords.join("\n");
     (!joined.is_empty()).then_some(joined)
+}
+
+/// Resolve a BCP-47 or ISO 639-1 language tag against Whistle's 7 supported languages.
+/// Returns `Ok(None)` when absent or empty (auto-detect), or `Err(HttpError::InvalidRequest)`
+/// when the language is outside `WHISTLE_LANGUAGES`.
+pub fn resolve_language(value: Option<&str>) -> Result<Option<String>, HttpError> {
+    language(value)
+}
+
+/// Create a Whistle speech provider from trusted local runtime and model paths.
+pub fn create_provider(config: Config) -> Result<Whistle, HttpError> {
+    Whistle::new(config)
 }
 
 /// Trusted local paths to the runtime, engine glue, and matching model files.
@@ -147,6 +204,11 @@ impl Whistle {
             config: Arc::new(config),
             engine: Arc::new(Semaphore::new(1)),
         })
+    }
+
+    /// Inspect the immutable provider configuration.
+    pub fn config(&self) -> &Config {
+        &self.config
     }
 
     pub fn from_env(node: impl AsRef<Path>) -> Result<Self, HttpError> {

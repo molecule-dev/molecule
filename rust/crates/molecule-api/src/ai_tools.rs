@@ -1,4 +1,67 @@
-//! Defensive output and source redaction helpers for model-facing tools.
+//! Shared AI agent tools, execution backends, shell/runtime analyzers, diagnostics, and redaction helpers.
+
+pub mod backend_local;
+pub mod backend_sandbox;
+pub mod browser_probe;
+pub mod command_plan;
+pub mod command_position;
+pub mod cut_run;
+pub mod edit_excerpt;
+pub mod failure_kind;
+pub mod inline_script;
+pub mod input_normalizer;
+pub mod line_diff;
+pub mod no_test_run;
+pub mod output_filter;
+pub mod pipeline_exit_note;
+pub mod playwright_feedback;
+pub mod playwright_report;
+pub mod request_test_exclusions;
+pub mod schemas;
+pub mod server_command;
+pub mod sleep_peek;
+pub mod source_code;
+pub mod suite_overlap;
+pub mod system_prompt;
+pub mod tool_catalog;
+pub mod tools;
+pub mod tools_exec;
+pub mod trace_artifacts;
+pub mod trace_artifacts_script;
+pub mod types;
+pub mod utilities;
+pub mod utilities_failures;
+
+pub use backend_local::*;
+pub use backend_sandbox::*;
+pub use browser_probe::*;
+pub use command_plan::*;
+pub use command_position::*;
+pub use cut_run::*;
+pub use edit_excerpt::*;
+pub use failure_kind::*;
+pub use inline_script::*;
+pub use input_normalizer::*;
+pub use line_diff::*;
+pub use no_test_run::*;
+pub use output_filter::*;
+pub use pipeline_exit_note::*;
+pub use playwright_feedback::*;
+pub use playwright_report::*;
+pub use request_test_exclusions::*;
+pub use schemas::*;
+pub use server_command::*;
+pub use sleep_peek::*;
+pub use source_code::*;
+pub use suite_overlap::*;
+pub use system_prompt::*;
+pub use tool_catalog::*;
+pub use tools::*;
+pub use trace_artifacts::*;
+pub use trace_artifacts_script::*;
+pub use types::*;
+pub use utilities::*;
+pub use utilities_failures::*;
 
 use std::{borrow::Cow, sync::LazyLock};
 

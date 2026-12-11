@@ -99,11 +99,26 @@ fn receipt_response(data: &str, environment: &str) -> Value {
     } else {
         "com.rust.fixture"
     };
-    json!({
+    let mut body = json!({
         "status":0, "environment":environment, "receipt":{"bundle_id":bundle_id},
         "latest_receipt_info":[{"product_id":"rust-product","original_transaction_id":"rust-obsolete","expires_date_ms":"1600000000000"},latest],
-        "pending_renewal_info":[{"original_transaction_id":"rust-purchase","auto_renew_status":"0"}],
-    })
+    });
+    match data {
+        "rust-no-renewal-info" => {}
+        "rust-unmatched-renewal" => {
+            body["pending_renewal_info"] =
+                json!([{"original_transaction_id":"rust-different","auto_renew_status":"1"}]);
+        }
+        "rust-autorenew-on" => {
+            body["pending_renewal_info"] =
+                json!([{"original_transaction_id":"rust-purchase","auto_renew_status":"1"}]);
+        }
+        _ => {
+            body["pending_renewal_info"] =
+                json!([{"original_transaction_id":"rust-purchase","auto_renew_status":"0"}]);
+        }
+    }
+    body
 }
 
 #[tokio::test]
@@ -405,4 +420,85 @@ async fn apple_v1_notifications_secrets_in_app_fallback_and_normalization_match_
         normalize_subscription(expired_sub, None).status,
         SubscriptionStatus::Expired
     );
+}
+
+#[tokio::test]
+async fn apple_v1_notification_preserves_optional_auto_renews_when_pending_renewal_info_absent() {
+    use http::HeaderMap;
+    use molecule_api::payments::NotificationEntitlement;
+
+    let fixture = Fixture::start().await;
+    let provider = fixture.provider(false);
+    let headers = HeaderMap::new();
+
+    // Absent pending_renewal_info -> auto_renews stays None (not coerced to Some(true)).
+    for receipt in ["rust-no-renewal-info", "rust-unmatched-renewal"] {
+        let body = json!({
+            "notification_type": "DID_RENEW",
+            "unified_receipt": { "latest_receipt": receipt }
+        })
+        .to_string()
+        .into_bytes();
+
+        let parsed = provider
+            .parse_notification(&body)
+            .await
+            .unwrap()
+            .expect("parsed V1 notification");
+        assert_eq!(parsed.event_type, "renewed");
+        assert_eq!(parsed.product_id.as_deref(), Some("rust-product"));
+        assert_eq!(parsed.transaction_id.as_deref(), Some("rust-purchase"));
+        assert_eq!(parsed.auto_renews, None);
+
+        let verified = provider
+            .verify_notification(&headers, &body)
+            .await
+            .unwrap()
+            .expect("verified V1 notification");
+        assert!(matches!(
+            verified.entitlement,
+            NotificationEntitlement::Renew {
+                product_id: Some(ref product),
+                auto_renews: None,
+                ..
+            } if product == "rust-product"
+        ));
+    }
+
+    // Explicit auto_renew_status="1" propagates Some(true) through both entry points.
+    let enabled_body = json!({
+        "notification_type": "DID_RENEW",
+        "unified_receipt": { "latest_receipt": "rust-autorenew-on" }
+    })
+    .to_string()
+    .into_bytes();
+    assert_eq!(
+        provider
+            .parse_notification(&enabled_body)
+            .await
+            .unwrap()
+            .unwrap()
+            .auto_renews,
+        Some(true)
+    );
+    assert!(matches!(
+        provider
+            .verify_notification(&headers, &enabled_body)
+            .await
+            .unwrap()
+            .unwrap()
+            .entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: Some(true),
+            ..
+        }
+    ));
+
+    // verify_receipt still infers auto_renews = Some(true) when active without pending_renewal_info, matching TS.
+    let verified_receipt = provider
+        .verify_receipt("rust-no-renewal-info", "rust-product")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(verified_receipt.auto_renews, Some(true));
 }

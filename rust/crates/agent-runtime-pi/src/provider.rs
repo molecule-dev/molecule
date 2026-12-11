@@ -87,6 +87,13 @@ pub struct PiAgentRuntime {
 }
 
 impl PiAgentRuntime {
+    /// Create a runtime reading the bonded `code-sandbox` provider from `registry`.
+    ///
+    /// Per-run egress enforcement delegates directly to
+    /// [`Sandbox::apply_network`] on the created sandbox handle (or an explicit
+    /// [`NetworkEnforcer`] attached via [`Self::with_network_enforcer`]).
+    /// Sandboxes returning [`SandboxError::Unsupported`] are refused before any
+    /// credential enters the sandbox (matching the M-3 egress enforcement contract).
     pub fn new(registry: Arc<Registry>, config: PiRuntimeConfig) -> Self {
         let mut model_map = default_model_map();
         model_map.extend(config.model_map);
@@ -215,20 +222,16 @@ impl PiAgentRuntime {
                 .map_err(RunFailure::from_sandbox)?;
             sandbox_id = Some(handle.id().to_owned());
 
-            let Some(enforcer) = &self.network_enforcer else {
-                return Err(RunFailure::Failed(
-                    "sandbox provider cannot enforce per-run egress; refusing agent run".to_owned(),
-                ));
+            let network_result = match &self.network_enforcer {
+                Some(enforcer) => enforcer(Arc::clone(&handle), allow_out.clone()).await,
+                None => handle.apply_network(&allow_out).await,
             };
-            enforcer(Arc::clone(&handle), allow_out.clone())
-                .await
-                .map_err(|err| match err {
-                    SandboxError::Unsupported => RunFailure::Failed(
-                        "sandbox provider cannot enforce per-run egress; refusing agent run"
-                            .to_owned(),
-                    ),
-                    other => RunFailure::from_sandbox(other),
-                })?;
+            network_result.map_err(|err| match err {
+                SandboxError::Unsupported => RunFailure::Failed(
+                    "sandbox provider cannot enforce per-run egress; refusing agent run".to_owned(),
+                ),
+                other => RunFailure::from_sandbox(other),
+            })?;
 
             assert_egress(&handle, &allow_out).await?;
             check_cancelled(&options)?;
@@ -602,6 +605,8 @@ fn is_valid_github_repo_url(url: &str) -> bool {
 
 fn is_repo_segment(segment: &str) -> bool {
     !segment.is_empty()
+        && segment != "."
+        && segment != ".."
         && segment
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-'))

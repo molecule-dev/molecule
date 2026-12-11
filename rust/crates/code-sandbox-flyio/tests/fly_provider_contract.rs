@@ -899,3 +899,545 @@ async fn fly_provider_lifecycle_retries_exec_and_egress_contract() {
 
     server.abort();
 }
+
+#[tokio::test]
+async fn fly_templates_storage_sigv4_imports_and_lifecycle_journal_contract() {
+    use async_trait::async_trait;
+    use axum::{body::Bytes, extract::OriginalUri, http::Method};
+    use chrono::{DateTime, Utc};
+    use molecule_api::{
+        ai_agents::CancellationToken,
+        code_sandbox::{
+            ActivateOptions, CommitTemplateOptions, ListTemplatesOptions,
+            SandboxArchiveExportOptions, SandboxDirectTransferOptions,
+        },
+    };
+    use molecule_api_code_sandbox_flyio::{
+        lifecycle::{
+            FlyCreateAddressIntent, FlyCreateAttempt, FlyCreateAttemptJournal,
+            FlyCreateAttemptState, FlyCreateVolumeIntent, ReconcileCreateAttemptsOptions,
+        },
+        storage::{MAX_PRESIGN_EXPIRY_SECONDS, ObjectStore, S3ObjectStore, S3StoreConfig},
+        templates::{
+            archive_key, assert_capture_path, assert_template_id, lease_key, template_ref,
+        },
+    };
+
+    // Pure validation contracts
+    assert_template_id("react-vite_v1.0").unwrap();
+    assert_eq!(
+        assert_template_id("../bad").unwrap_err(),
+        SandboxError::InvalidConfiguration
+    );
+    assert_capture_path("/workspace/src").unwrap();
+    assert_eq!(
+        assert_capture_path("/workspace/*.ts").unwrap_err(),
+        SandboxError::InvalidConfiguration
+    );
+    assert_eq!(
+        assert_capture_path("/workspace/../etc").unwrap_err(),
+        SandboxError::InvalidConfiguration
+    );
+
+    // 1) Stub S3 server validating SigV4 headers, XML ListObjectsV2, HEAD/GET/PUT/DELETE
+    #[derive(Default)]
+    struct S3Stub {
+        objects: BTreeMap<String, Vec<u8>>,
+        saw_sigv4_auth: bool,
+    }
+    let s3_state = Arc::new(Mutex::new(S3Stub::default()));
+    let s3_handler = {
+        let s3_state = Arc::clone(&s3_state);
+        move |OriginalUri(uri): OriginalUri,
+              HttpQuery(params): HttpQuery<BTreeMap<String, String>>,
+              method: Method,
+              headers: HeaderMap,
+              body: Bytes| {
+            let s3_state = Arc::clone(&s3_state);
+            async move {
+                let mut st = s3_state.lock().unwrap();
+                if headers
+                    .get("authorization")
+                    .and_then(|v| v.to_str().ok())
+                    .is_some_and(|v| v.starts_with("AWS4-HMAC-SHA256 Credential=test-s3-access/"))
+                {
+                    st.saw_sigv4_auth = true;
+                }
+                let raw_path = uri.path().trim_start_matches('/');
+                let key = raw_path
+                    .strip_prefix("tpl-bucket/")
+                    .unwrap_or(raw_path)
+                    .to_owned();
+                match method {
+                    Method::GET if params.get("list-type").map(String::as_str) == Some("2") => {
+                        let prefix = params.get("prefix").cloned().unwrap_or_default();
+                        let mut xml = String::from(
+                            r#"<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated>"#,
+                        );
+                        let now_iso = Utc::now().to_rfc3339();
+                        for (k, v) in &st.objects {
+                            if k.starts_with(&prefix) {
+                                xml.push_str(&format!(
+                                    "<Contents><Key>{k}</Key><Size>{}</Size><LastModified>{now_iso}</LastModified></Contents>",
+                                    v.len()
+                                ));
+                            }
+                        }
+                        xml.push_str("</ListBucketResult>");
+                        (StatusCode::OK, xml).into_response()
+                    }
+                    Method::HEAD => {
+                        if let Some(data) = st.objects.get(&key) {
+                            (StatusCode::OK, [("content-length", data.len().to_string())])
+                                .into_response()
+                        } else {
+                            StatusCode::NOT_FOUND.into_response()
+                        }
+                    }
+                    Method::GET => {
+                        if let Some(data) = st.objects.get(&key) {
+                            (StatusCode::OK, data.clone()).into_response()
+                        } else {
+                            StatusCode::NOT_FOUND.into_response()
+                        }
+                    }
+                    Method::PUT => {
+                        st.objects.insert(key, body.to_vec());
+                        StatusCode::OK.into_response()
+                    }
+                    Method::DELETE => {
+                        st.objects.remove(&key);
+                        StatusCode::NO_CONTENT.into_response()
+                    }
+                    _ => StatusCode::METHOD_NOT_ALLOWED.into_response(),
+                }
+            }
+        }
+    };
+    let s3_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let s3_addr = s3_listener.local_addr().unwrap();
+    let s3_server = tokio::spawn(async move {
+        axum::serve(s3_listener, Router::new().fallback(s3_handler))
+            .await
+            .unwrap()
+    });
+
+    let store = Arc::new(
+        S3ObjectStore::new(S3StoreConfig {
+            bucket: "tpl-bucket".to_owned(),
+            endpoint: Some(format!("http://{s3_addr}")),
+            region: "auto".to_owned(),
+            access_key_id: "test-s3-access".to_owned(),
+            secret_access_key: SecretValue::new("test-s3-secret"),
+            session_token: None,
+            force_path_style: true,
+            prefix: "mol-tpls".to_owned(),
+            timeout: Duration::from_secs(10),
+        })
+        .unwrap(),
+    );
+
+    // Verify presigned URL format + 7-day ceiling clamping
+    let presigned_put = store
+        .presign_put(
+            "mol-tpls/t1/archive.tar.gz",
+            MAX_PRESIGN_EXPIRY_SECONDS + 500,
+        )
+        .await
+        .unwrap();
+    assert!(presigned_put.contains("X-Amz-Algorithm=AWS4-HMAC-SHA256"));
+    assert!(presigned_put.contains(&format!("X-Amz-Expires={MAX_PRESIGN_EXPIRY_SECONDS}")));
+    assert!(presigned_put.contains("X-Amz-Signature="));
+
+    // 2) In-memory durable create-attempt journal
+    #[derive(Default)]
+    struct MemoryJournal {
+        rows: Mutex<BTreeMap<String, FlyCreateAttempt>>,
+    }
+    #[async_trait]
+    impl FlyCreateAttemptJournal for MemoryJournal {
+        async fn assert_create_allowed(&self) -> Result<(), SandboxError> {
+            Ok(())
+        }
+        async fn begin(&self, attempt: FlyCreateAttempt) -> Result<(), SandboxError> {
+            self.rows
+                .lock()
+                .unwrap()
+                .insert(attempt.attempt_id.clone(), attempt);
+            Ok(())
+        }
+        async fn get(&self, attempt_id: &str) -> Result<Option<FlyCreateAttempt>, SandboxError> {
+            Ok(self.rows.lock().unwrap().get(attempt_id).cloned())
+        }
+        async fn for_app(&self, app_name: &str) -> Result<Vec<FlyCreateAttempt>, SandboxError> {
+            Ok(self
+                .rows
+                .lock()
+                .unwrap()
+                .values()
+                .filter(|r| r.app_name == app_name)
+                .cloned()
+                .collect())
+        }
+        async fn mark_state(
+            &self,
+            attempt_id: &str,
+            state: FlyCreateAttemptState,
+            sandbox_id: Option<&str>,
+        ) -> Result<(), SandboxError> {
+            if let Some(row) = self.rows.lock().unwrap().get_mut(attempt_id) {
+                row.state = state;
+                if let Some(sid) = sandbox_id {
+                    row.sandbox_id = Some(sid.to_owned());
+                }
+            }
+            Ok(())
+        }
+        async fn record_machine_provenance(
+            &self,
+            attempt_id: &str,
+            machine_id: &str,
+        ) -> Result<(), SandboxError> {
+            if let Some(row) = self.rows.lock().unwrap().get_mut(attempt_id) {
+                row.machine_id = Some(machine_id.to_owned());
+                row.machine_created_by_attempt_id = Some(attempt_id.to_owned());
+            }
+            Ok(())
+        }
+        async fn reclaimable(
+            &self,
+            _cutoff: DateTime<Utc>,
+        ) -> Result<Vec<FlyCreateAttempt>, SandboxError> {
+            Ok(self
+                .rows
+                .lock()
+                .unwrap()
+                .values()
+                .filter(|r| {
+                    matches!(
+                        r.state,
+                        FlyCreateAttemptState::Failed | FlyCreateAttemptState::Abandoned
+                    )
+                })
+                .cloned()
+                .collect())
+        }
+        async fn forget(&self, attempt_id: &str) -> Result<(), SandboxError> {
+            self.rows.lock().unwrap().remove(attempt_id);
+            Ok(())
+        }
+    }
+    let journal = Arc::new(MemoryJournal::default());
+
+    // 3) Stub Fly API handling apps, machines, exec (capture, restore, export, import, direct pull), delete
+    #[derive(Default)]
+    struct FlyStub {
+        exec_commands: Vec<String>,
+        deleted_machines: Vec<String>,
+        deleted_volumes: Vec<String>,
+        deleted_apps: Vec<String>,
+    }
+    let fly_state = Arc::new(Mutex::new(FlyStub::default()));
+    let s3_for_fly = Arc::clone(&s3_state);
+    let fly_handler = {
+        let fly_state = Arc::clone(&fly_state);
+        move |OriginalUri(uri): OriginalUri, method: Method, body: Bytes| {
+            let fly_state = Arc::clone(&fly_state);
+            let s3_for_fly = Arc::clone(&s3_for_fly);
+            async move {
+                let path = uri.path();
+                let mut st = fly_state.lock().unwrap();
+                match (method, path) {
+                    (Method::GET, p)
+                        if p.starts_with("/v1/apps/")
+                            && !p.contains("/machines")
+                            && !p.contains("/volumes")
+                            && !p.contains("/network") =>
+                    {
+                        Json(json!({ "name": p.trim_start_matches("/v1/apps/") })).into_response()
+                    }
+                    (Method::POST, "/v1/apps") => StatusCode::CREATED.into_response(),
+                    (Method::DELETE, p)
+                        if p.starts_with("/v1/apps/")
+                            && !p.contains("/machines")
+                            && !p.contains("/volumes") =>
+                    {
+                        st.deleted_apps
+                            .push(p.trim_start_matches("/v1/apps/").to_owned());
+                        StatusCode::ACCEPTED.into_response()
+                    }
+                    (Method::POST, p) if p.ends_with("/machines") => Json(json!({
+                        "id": "abcdef01234567",
+                        "state": "started",
+                        "config": { "metadata": { "molecule-sandbox.managed": "true" } }
+                    }))
+                    .into_response(),
+                    (Method::GET, p) if p.ends_with("/machines") => Json(json!([])).into_response(),
+                    (Method::POST, p) if p.ends_with("/start") => StatusCode::OK.into_response(),
+                    (Method::GET, p) if p.ends_with("/wait") => StatusCode::OK.into_response(),
+                    (Method::DELETE, p) if p.contains("/machines/") => {
+                        st.deleted_machines.push(p.to_owned());
+                        StatusCode::OK.into_response()
+                    }
+                    (Method::DELETE, p) if p.contains("/volumes/") => {
+                        st.deleted_volumes.push(p.to_owned());
+                        StatusCode::OK.into_response()
+                    }
+                    (Method::POST, p) if p.ends_with("/exec") => {
+                        let req: Value = serde_json::from_slice(&body).unwrap_or_default();
+                        let cmd = req["command"]
+                            .as_array()
+                            .and_then(|arr| arr.last())
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_owned();
+                        st.exec_commands.push(cmd.clone());
+                        if cmd.contains("curl --fail-with-body -sS -X PUT") {
+                            // Simulate in-Machine upload into the stub S3 store.
+                            s3_for_fly.lock().unwrap().objects.insert(
+                                "mol-tpls/tpl-web/archive.tar.gz".to_owned(),
+                                b"gz-tar".to_vec(),
+                            );
+                        }
+                        if cmd.contains("base64 -w0") {
+                            return Json(json!({
+                                "stdout": "ZmFrZS10YXI=",
+                                "stderr": "",
+                                "exit_code": 0
+                            }))
+                            .into_response();
+                        }
+                        Json(json!({ "stdout": "ok", "stderr": "", "exit_code": 0 }))
+                            .into_response()
+                    }
+                    _ => Json(json!({})).into_response(),
+                }
+            }
+        }
+    };
+    let fly_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let fly_addr = fly_listener.local_addr().unwrap();
+    let fly_server = tokio::spawn(async move {
+        axum::serve(fly_listener, Router::new().fallback(fly_handler))
+            .await
+            .unwrap()
+    });
+
+    let mut cfg = Config::for_org("org-test", "mol-sandbox");
+    cfg.endpoint = format!("http://{fly_addr}/v1");
+    cfg.request_gap = Duration::ZERO;
+    cfg.retry_base_delay = Duration::from_millis(5);
+    cfg.template_store = Some(store.clone());
+    cfg.template_transfer_timeout_ms = 30_000;
+    cfg.create_attempt_journal = Some(journal.clone());
+
+    let provider = FlySandbox::new(&SecretValue::new("fixture-fly-token"), cfg).unwrap();
+    assert!(provider.supports(ProviderCapability::CommitTemplate));
+    assert!(provider.supports(ProviderCapability::GetTemplate));
+    assert!(provider.supports(ProviderCapability::ListTemplates));
+    assert!(provider.supports(ProviderCapability::RemoveTemplate));
+
+    // Commit template -> verifies SigV4 S3 store interaction + manifest creation
+    let tpl = provider
+        .commit_template(CommitTemplateOptions {
+            sandbox_id: "mol-sandbox-src:abcdef01234567".to_owned(),
+            template_id: "tpl-web".to_owned(),
+            capture_paths: Some(vec!["/workspace".to_owned()]),
+            label: Some("starter".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(tpl.id, "tpl-web");
+    assert_eq!(tpl.template_ref, template_ref(store.as_ref(), "tpl-web"));
+    assert_eq!(tpl.size_bytes, Some(6));
+    assert!(s3_state.lock().unwrap().saw_sigv4_auth);
+
+    let got = provider.get_template("tpl-web").await.unwrap().unwrap();
+    assert_eq!(got.label.as_deref(), Some("starter"));
+    assert_eq!(
+        provider
+            .list_templates(Some(ListTemplatesOptions {
+                id_prefix: Some("tpl-".to_owned())
+            }))
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+
+    // Active restore lease blocks template removal
+    let active_lease = lease_key(store.as_ref(), "tpl-web", "active-1");
+    store
+        .put_text(&active_lease, "1", "text/plain")
+        .await
+        .unwrap();
+    assert!(matches!(
+        provider.remove_template("tpl-web").await.unwrap_err(),
+        SandboxError::ExecutionFailed(_)
+    ));
+    store.remove(&[active_lease]).await.unwrap();
+
+    // Create sandbox restoring from template_id + verify journal recorded Serving
+    let sandbox = provider
+        .create(SandboxConfig {
+            project_id: "proj-tpl".to_owned(),
+            template_id: Some("tpl-web".to_owned()),
+            ..SandboxConfig::default()
+        })
+        .await
+        .unwrap();
+    assert!(sandbox.supports(SandboxCapability::ExportFiles));
+    assert!(sandbox.supports(SandboxCapability::ImportFiles));
+    assert!(sandbox.supports(SandboxCapability::ImportFilesFrom));
+    assert!(!sandbox.supports(SandboxCapability::ApplyNetwork));
+    assert!(!sandbox.supports(SandboxCapability::KeepAlive));
+    assert_eq!(
+        sandbox
+            .apply_network(&["registry.npmjs.org".to_owned()])
+            .await
+            .unwrap_err(),
+        SandboxError::Unsupported
+    );
+    assert_eq!(
+        sandbox
+            .keep_alive(Duration::from_secs(60))
+            .await
+            .unwrap_err(),
+        SandboxError::Unsupported
+    );
+    assert!(
+        fly_state
+            .lock()
+            .unwrap()
+            .exec_commands
+            .iter()
+            .any(|c| c.contains("-perm /6000"))
+    );
+
+    // Activate with custom wait_for_ready_ms
+    let activated = provider
+        .activate(
+            sandbox.id(),
+            Some(ActivateOptions {
+                wait_for_ready_ms: Some(5_000),
+            }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(activated.id(), sandbox.id());
+
+    // export_files, store-backed import_files, and direct import_files_from
+    let exported = sandbox
+        .export_files(&SandboxArchiveExportOptions {
+            max_bytes: 1024 * 1024,
+            max_archive_bytes: Some(1024 * 1024),
+            timeout_ms: 10_000,
+        })
+        .await
+        .unwrap();
+    assert_eq!(exported, b"fake-tar");
+
+    sandbox
+        .import_files(
+            b"raw-tar-bytes",
+            &SandboxDirectTransferOptions {
+                max_bytes: 1024 * 1024,
+                max_archive_bytes: Some(1024 * 1024),
+                timeout_ms: 10_000,
+                cancellation: CancellationToken::new(),
+                after_extract: Some("echo imported".to_owned()),
+            },
+        )
+        .await
+        .unwrap();
+
+    sandbox
+        .import_files_from(
+            &SecretValue::new(format!(
+                "http://{s3_addr}/tpl-bucket/{}",
+                archive_key(store.as_ref(), "tpl-web")
+            )),
+            &SandboxDirectTransferOptions {
+                max_bytes: 1024 * 1024,
+                max_archive_bytes: Some(1024 * 1024),
+                timeout_ms: 10_000,
+                cancellation: CancellationToken::new(),
+                after_extract: Some("echo direct-ok".to_owned()),
+            },
+        )
+        .await
+        .unwrap();
+
+    // Remove template once no leases exist
+    provider.remove_template("tpl-web").await.unwrap();
+    assert!(provider.get_template("tpl-web").await.unwrap().is_none());
+
+    // Durable journal reconciliation reclaims failed attempt resources
+    journal
+        .begin(FlyCreateAttempt {
+            attempt_id: "att-failed-1".to_owned(),
+            project_id: "proj-dead".to_owned(),
+            app_name: "mol-sandbox-proj-dead".to_owned(),
+            state: FlyCreateAttemptState::Failed,
+            generation: Some(1),
+            sandbox_id: None,
+            machine_create_failed: Some(false),
+            machine_create_outcome: None,
+            machine_id: Some("deadbeef000001".to_owned()),
+            machine_created_by_attempt_id: Some("att-failed-1".to_owned()),
+            app_created_by_attempt_id: Some("att-failed-1".to_owned()),
+            app_create_resolved: Some(true),
+            machine_adopted: None,
+            volumes: vec![FlyCreateVolumeIntent {
+                id: Some("vol_dead1".to_owned()),
+                name: "vol_dead".to_owned(),
+                logical_name: None,
+                workspace: false,
+                resolved: Some(true),
+                created_by_attempt_id: Some("att-failed-1".to_owned()),
+                adopted_by_attempt_id: None,
+            }],
+            addresses: vec![FlyCreateAddressIntent {
+                target_app: "molecule-pg-tenant".to_owned(),
+                network: "mol-sandbox-proj-dead".to_owned(),
+                ip: Some("fdaa::99".to_owned()),
+                owned: true,
+                resolved: true,
+            }],
+        })
+        .await
+        .unwrap();
+    let reconciled = provider
+        .reconcile_create_attempts(Some(ReconcileCreateAttemptsOptions::default()))
+        .await
+        .unwrap();
+    assert_eq!(reconciled.deleted, 1);
+    assert_eq!(reconciled.failed, 0);
+    assert!(journal.get("att-failed-1").await.unwrap().is_none());
+    assert!(
+        fly_state
+            .lock()
+            .unwrap()
+            .deleted_machines
+            .iter()
+            .any(|p| p.contains("deadbeef000001"))
+    );
+    assert!(
+        fly_state
+            .lock()
+            .unwrap()
+            .deleted_volumes
+            .iter()
+            .any(|p| p.contains("vol_dead1"))
+    );
+    assert!(
+        fly_state
+            .lock()
+            .unwrap()
+            .deleted_apps
+            .contains(&"mol-sandbox-proj-dead".to_owned())
+    );
+
+    fly_server.abort();
+    s3_server.abort();
+}

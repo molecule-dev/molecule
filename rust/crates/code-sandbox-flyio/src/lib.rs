@@ -4,10 +4,14 @@ pub mod egress;
 pub mod exec;
 pub mod flycast;
 pub mod ids;
+pub mod lifecycle;
+pub mod storage;
+pub mod templates;
 pub mod utilities;
 
 use std::{
     collections::{BTreeMap, HashSet},
+    fmt,
     sync::{Arc, RwLock},
     time::Duration,
 };
@@ -16,10 +20,12 @@ use async_trait::async_trait;
 use http::{Method, StatusCode, header};
 use molecule_api::{
     code_sandbox::{
-        ActivateOptions, CpuKind, Descriptor, DirEntry, DirEntryType, EgressFilterState,
-        EgressVerdict, ExecOptions, ExecResult, FileChangeCallback, ProductionHostingCapabilities,
-        ProviderCapability, Query, RestartPolicy, Sandbox, SandboxCapability, SandboxConfig,
-        SandboxError, SandboxIdleAction, SandboxInventory, SandboxProvider, Status,
+        ActivateOptions, CommitTemplateOptions, CpuKind, Descriptor, DirEntry, DirEntryType,
+        EgressFilterState, EgressVerdict, ExecOptions, ExecResult, FileChangeCallback,
+        ListTemplatesOptions, ProductionHostingCapabilities, ProviderCapability, Query,
+        RestartPolicy, Sandbox, SandboxArchiveExportOptions, SandboxCapability, SandboxConfig,
+        SandboxDirectTransferOptions, SandboxError, SandboxIdleAction, SandboxInventory,
+        SandboxProvider, SandboxTemplate, Status,
     },
     http::HttpError,
     secrets::{Definition, Definitions, SecretValue},
@@ -50,6 +56,16 @@ use crate::{
     ids::{
         app_name_for_project, map_machine_state, parse_sandbox_id, to_sandbox_id,
         workspace_volume_name,
+    },
+    lifecycle::{
+        FlyCreateAttempt, FlyCreateAttemptJournal, FlyCreateAttemptState,
+        FlyCreateReconcileSummary, ReconcileCreateAttemptsOptions,
+    },
+    storage::{ObjectStore, S3ObjectStore, S3StoreConfig},
+    templates::{
+        DEFAULT_PRESIGN_EXPIRY_SECONDS, DEFAULT_TRANSFER_TIMEOUT_MS, MAX_ARCHIVE_BYTES,
+        archive_key, build_restore_command, commit_template_impl, get_template_impl,
+        get_template_manifest, lease_key, list_templates_impl, next_lease_id, remove_template_impl,
     },
     utilities::{base64_decode, base64_encode, shell_quote},
 };
@@ -152,7 +168,7 @@ pub enum Scope {
 }
 
 /// Configuration for [`FlySandbox`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Config {
     pub endpoint: String,
     pub scope: Scope,
@@ -175,12 +191,34 @@ pub struct Config {
     pub egress_allowed_ports: Option<Vec<FlyNetworkPolicyPort>>,
     pub egress_policy_name: String,
     pub private_services: Option<Vec<FlyPrivateService>>,
+    pub private_services_by_region: BTreeMap<String, Vec<FlyPrivateService>>,
     pub egress_probe_targets: Option<Vec<String>>,
     pub egress_probe_timeout_ms: u64,
     pub egress_probe_image: Option<String>,
     pub request_gap: Duration,
     pub max_attempts: usize,
     pub retry_base_delay: Duration,
+    pub template_store: Option<Arc<dyn ObjectStore>>,
+    pub template_presign_expiry_seconds: u64,
+    pub template_transfer_timeout_ms: u64,
+    pub template_max_archive_bytes: u64,
+    pub create_attempt_journal: Option<Arc<dyn FlyCreateAttemptJournal>>,
+}
+
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("endpoint", &self.endpoint)
+            .field("scope", &self.scope)
+            .field("region", &self.region)
+            .field("base_image", &self.base_image)
+            .field("has_template_store", &self.template_store.is_some())
+            .field(
+                "has_create_attempt_journal",
+                &self.create_attempt_journal.is_some(),
+            )
+            .finish()
+    }
 }
 
 impl Config {
@@ -208,12 +246,18 @@ impl Config {
             egress_allowed_ports: None,
             egress_policy_name: DEFAULT_EGRESS_POLICY_NAME.into(),
             private_services: None,
+            private_services_by_region: BTreeMap::new(),
             egress_probe_targets: None,
             egress_probe_timeout_ms: DEFAULT_PROBE_TIMEOUT_MS,
             egress_probe_image: None,
             request_gap: REQUEST_GAP,
             max_attempts: DEFAULT_MAX_ATTEMPTS,
             retry_base_delay: Duration::from_secs(1),
+            template_store: None,
+            template_presign_expiry_seconds: DEFAULT_PRESIGN_EXPIRY_SECONDS,
+            template_transfer_timeout_ms: DEFAULT_TRANSFER_TIMEOUT_MS,
+            template_max_archive_bytes: MAX_ARCHIVE_BYTES,
+            create_attempt_journal: None,
         }
     }
 
@@ -402,6 +446,9 @@ impl FlySandbox {
         {
             config.request_gap = Duration::from_millis(gap_ms);
         }
+        if let Some(store_cfg) = S3StoreConfig::from_env() {
+            config.template_store = Some(Arc::new(S3ObjectStore::new(store_cfg)?));
+        }
         Self::new(&SecretValue::new(token), config)
     }
 
@@ -488,6 +535,120 @@ impl FlySandbox {
         }
         Ok(())
     }
+
+    /// Deliberately retire exact recorded resources for one create attempt in the durable journal.
+    pub async fn destroy_attempt(&self, attempt_id: &str) -> Result<(), SandboxError> {
+        let Some(journal) = &self.inner.config.create_attempt_journal else {
+            return Err(SandboxError::Unsupported);
+        };
+        let Some(attempt) = journal.get(attempt_id).await? else {
+            return Ok(());
+        };
+        self.reclaim_attempt(&attempt).await?;
+        journal.forget(attempt_id).await
+    }
+
+    /// Reconcile failed, abandoned, or timed-out durable create attempts from the journal.
+    pub async fn reconcile_create_attempts(
+        &self,
+        opts: Option<ReconcileCreateAttemptsOptions>,
+    ) -> Result<FlyCreateReconcileSummary, SandboxError> {
+        let Some(journal) = &self.inner.config.create_attempt_journal else {
+            return Ok(FlyCreateReconcileSummary::default());
+        };
+        let opts = opts.unwrap_or_default();
+        let now = opts.now.unwrap_or_else(chrono::Utc::now);
+        let timeout_ms = opts.create_timeout_ms.unwrap_or(10 * 60 * 1000) as i64;
+        let cutoff = now - chrono::Duration::milliseconds(timeout_ms);
+        let candidates = if let Some(ref attempt_id) = opts.attempt_id {
+            journal.get(attempt_id).await?.into_iter().collect()
+        } else {
+            journal.reclaimable(cutoff).await?
+        };
+        let mut summary = FlyCreateReconcileSummary::default();
+        for attempt in candidates {
+            if attempt.state == FlyCreateAttemptState::Serving {
+                continue;
+            }
+            match self.reclaim_attempt(&attempt).await {
+                Ok(()) => {
+                    if journal.forget(&attempt.attempt_id).await.is_ok() {
+                        summary.deleted += 1;
+                    } else {
+                        summary.failed += 1;
+                    }
+                }
+                Err(_) => summary.failed += 1,
+            }
+        }
+        Ok(summary)
+    }
+
+    async fn reclaim_attempt(&self, attempt: &FlyCreateAttempt) -> Result<(), SandboxError> {
+        if let Some(ref machine_id) = attempt.machine_id
+            && attempt.machine_created_by_attempt_id.as_deref() == Some(&attempt.attempt_id)
+        {
+            self.inner
+                .request_raw(RequestSpec {
+                    method: Method::DELETE,
+                    paths: &["apps", &attempt.app_name, "machines", machine_id],
+                    query: &[("force", "true")],
+                    body: None,
+                    timeout: None,
+                    attempts: self.inner.config.max_attempts,
+                    null_on_not_found: true,
+                    extra_retry_statuses: &[],
+                    retry_filter: None,
+                })
+                .await
+                .map_err(|f| f.error)?;
+        }
+        for vol in &attempt.volumes {
+            if let Some(ref vol_id) = vol.id
+                && vol.resolved == Some(true)
+                && vol.created_by_attempt_id.as_deref() == Some(&attempt.attempt_id)
+                && !vol.workspace
+            {
+                let _ = self
+                    .inner
+                    .request_raw(RequestSpec {
+                        method: Method::DELETE,
+                        paths: &["apps", &attempt.app_name, "volumes", vol_id],
+                        query: &[],
+                        body: None,
+                        timeout: None,
+                        attempts: self.inner.config.max_attempts,
+                        null_on_not_found: true,
+                        extra_retry_statuses: &[],
+                        retry_filter: None,
+                    })
+                    .await;
+            }
+        }
+        let mut owned_routes = BTreeMap::new();
+        for addr in &attempt.addresses {
+            if addr.owned
+                && addr.resolved
+                && let Some(ref ip) = addr.ip
+            {
+                owned_routes.insert(addr.target_app.clone(), ip.clone());
+            }
+        }
+        if !owned_routes.is_empty() {
+            self.inner
+                .release_private_routes(
+                    &owned_routes,
+                    self.inner.network_for(&attempt.app_name).as_deref(),
+                )
+                .await;
+        }
+        if attempt.app_created_by_attempt_id.as_deref() == Some(&attempt.attempt_id)
+            && attempt.app_create_resolved == Some(true)
+        {
+            let _ = self.destroy_app(&attempt.app_name).await;
+        }
+        Ok(())
+    }
 }
 
 impl FlyInner {
@@ -532,6 +693,16 @@ impl FlyInner {
     fn private_services(&self) -> Option<&[FlyPrivateService]> {
         if !self.app_per_project() {
             return None;
+        }
+        self.config.private_services.as_deref()
+    }
+
+    fn private_services_for_region(&self, region: &str) -> Option<&[FlyPrivateService]> {
+        if !self.app_per_project() {
+            return None;
+        }
+        if let Some(regional) = self.config.private_services_by_region.get(region) {
+            return Some(regional.as_slice());
         }
         self.config.private_services.as_deref()
     }
@@ -1169,7 +1340,21 @@ impl FlyInner {
     }
 
     async fn wait_for_started(&self, app: &str, machine_id: &str) -> Result<(), SandboxError> {
-        let total_seconds = self.config.start_timeout_seconds.max(1);
+        self.wait_for_started_with_timeout(
+            app,
+            machine_id,
+            Duration::from_secs(self.config.start_timeout_seconds.max(1)),
+        )
+        .await
+    }
+
+    async fn wait_for_started_with_timeout(
+        &self,
+        app: &str,
+        machine_id: &str,
+        budget: Duration,
+    ) -> Result<(), SandboxError> {
+        let total_seconds = budget.as_secs().max(1);
         let deadline = Instant::now() + Duration::from_secs(total_seconds);
         loop {
             let remaining = deadline
@@ -1451,18 +1636,34 @@ impl SandboxProvider for FlySandbox {
     }
 
     fn supports(&self, capability: ProviderCapability) -> bool {
-        matches!(
-            capability,
+        match capability {
             ProviderCapability::Activate
-                | ProviderCapability::Describe
-                | ProviderCapability::Find
-                | ProviderCapability::VerifyEgress
-        )
+            | ProviderCapability::Describe
+            | ProviderCapability::Find
+            | ProviderCapability::VerifyEgress => true,
+            ProviderCapability::CommitTemplate
+            | ProviderCapability::GetTemplate
+            | ProviderCapability::ListTemplates
+            | ProviderCapability::RemoveTemplate => self.inner.config.template_store.is_some(),
+            _ => false,
+        }
     }
 
     async fn create(&self, config: SandboxConfig) -> Result<Arc<dyn Sandbox>, SandboxError> {
-        if config.template_id.is_some() {
-            return Err(SandboxError::Unsupported);
+        let template_manifest = if let Some(ref template_id) = config.template_id {
+            let Some(ref store) = self.inner.config.template_store else {
+                return Err(SandboxError::Unsupported);
+            };
+            let manifest = get_template_manifest(store.as_ref(), template_id)
+                .await?
+                .ok_or(SandboxError::NotFound)?;
+            Some((template_id.clone(), manifest))
+        } else {
+            None
+        };
+
+        if let Some(ref journal) = self.inner.config.create_attempt_journal {
+            journal.assert_create_allowed().await?;
         }
 
         // Validate every `.flycast` host across both env and self_delivered_env BEFORE provisioning.
@@ -1472,21 +1673,49 @@ impl SandboxProvider for FlySandbox {
                 combined_env.insert(k.clone(), v.clone());
             }
         }
-        assert_private_routes_for_env(Some(&combined_env), self.inner.private_services())?;
-
         let region = config
             .region
             .as_deref()
             .filter(|r| !r.is_empty())
             .unwrap_or(&self.inner.config.region)
             .to_owned();
+        assert_private_routes_for_env(
+            Some(&combined_env),
+            self.inner.private_services_for_region(&region),
+        )?;
+
         let app = self.inner.resolve_app(&config.project_id)?;
+        let attempt_id = format!("att-{}", next_lease_id());
+        if let Some(ref journal) = self.inner.config.create_attempt_journal {
+            journal
+                .begin(FlyCreateAttempt {
+                    attempt_id: attempt_id.clone(),
+                    project_id: config.project_id.clone(),
+                    app_name: app.clone(),
+                    state: FlyCreateAttemptState::Creating,
+                    generation: Some(1),
+                    sandbox_id: None,
+                    machine_create_failed: None,
+                    machine_create_outcome: None,
+                    machine_id: None,
+                    machine_created_by_attempt_id: None,
+                    app_created_by_attempt_id: None,
+                    app_create_resolved: None,
+                    machine_adopted: None,
+                    volumes: Vec::new(),
+                    addresses: Vec::new(),
+                })
+                .await?;
+        }
         let (private_routes, _) = self.inner.ensure_app(&app, true).await?;
 
         let prefix = &self.inner.config.metadata_prefix;
         let mut metadata = BTreeMap::new();
         metadata.insert(format!("{prefix}.projectId"), config.project_id.clone());
         metadata.insert(format!("{prefix}.managed"), "true".into());
+        if let Some((ref tpl_id, _)) = template_manifest {
+            metadata.insert(format!("{prefix}.templateId"), tpl_id.clone());
+        }
         if !private_routes.is_empty() {
             metadata.insert(
                 format!("{prefix}.{PRIVATE_ROUTES_METADATA_SUFFIX}"),
@@ -1614,8 +1843,73 @@ impl SandboxProvider for FlySandbox {
         if created.id.is_empty() {
             return Err(HttpError::InvalidResponse.into());
         }
+        if let Some(ref journal) = self.inner.config.create_attempt_journal {
+            let _ = journal
+                .record_machine_provenance(&attempt_id, &created.id)
+                .await;
+        }
         self.inner.wait_for_started(&app, &created.id).await?;
-        Ok(self.inner.build_sandbox(&app, &created.id, Status::Running))
+        let sandbox = self.inner.build_sandbox(&app, &created.id, Status::Running);
+
+        if let Some((tpl_id, manifest)) = template_manifest
+            && let Some(ref store) = self.inner.config.template_store
+        {
+            let l_key = lease_key(store.as_ref(), &tpl_id, &next_lease_id());
+            let _ = store.put_text(&l_key, "1", "text/plain").await;
+            let restore_res: Result<(), SandboxError> = async {
+                let get_url = store
+                    .presign_get(
+                        &archive_key(store.as_ref(), &tpl_id),
+                        self.inner.config.template_presign_expiry_seconds,
+                    )
+                    .await?;
+                let cmd = build_restore_command(
+                    &manifest.capture_paths,
+                    &get_url,
+                    self.inner.config.template_max_archive_bytes,
+                );
+                let exec_res = sandbox
+                    .exec(
+                        &cmd,
+                        Some(ExecOptions {
+                            cwd: Some("/".to_owned()),
+                            timeout: Some(self.inner.config.template_transfer_timeout_ms),
+                            ..ExecOptions::default()
+                        }),
+                    )
+                    .await?;
+                if exec_res.exit_code != 0 {
+                    return Err(SandboxError::ExecutionFailed(format!(
+                        "Fly template restore failed (exit {}): {}",
+                        exec_res.exit_code,
+                        exec_res.stderr.trim()
+                    )));
+                }
+                Ok(())
+            }
+            .await;
+            let _ = store.remove(&[l_key]).await;
+            if let Err(err) = restore_res {
+                let _ = self.destroy(sandbox.id()).await;
+                if let Some(ref journal) = self.inner.config.create_attempt_journal {
+                    let _ = journal
+                        .mark_state(&attempt_id, FlyCreateAttemptState::Failed, None)
+                        .await;
+                }
+                return Err(err);
+            }
+        }
+
+        if let Some(ref journal) = self.inner.config.create_attempt_journal {
+            let _ = journal
+                .mark_state(
+                    &attempt_id,
+                    FlyCreateAttemptState::Serving,
+                    Some(sandbox.id()),
+                )
+                .await;
+        }
+        Ok(sandbox)
     }
 
     async fn get(&self, id: &str) -> Result<Option<Arc<dyn Sandbox>>, SandboxError> {
@@ -1786,11 +2080,133 @@ impl SandboxProvider for FlySandbox {
     async fn activate(
         &self,
         id: &str,
-        _opts: Option<ActivateOptions>,
+        opts: Option<ActivateOptions>,
     ) -> Result<Arc<dyn Sandbox>, SandboxError> {
         let (app, machine_id) = parse_sandbox_id(id)?;
-        self.inner.start_machine(app, machine_id).await?;
+        let budget = opts
+            .and_then(|o| o.wait_for_ready_ms)
+            .filter(|&ms| ms > 0)
+            .map(Duration::from_millis);
+        match self
+            .inner
+            .request_raw(RequestSpec {
+                method: Method::POST,
+                paths: &["apps", app, "machines", machine_id, "start"],
+                query: &[],
+                body: None,
+                timeout: None,
+                attempts: self.inner.config.max_attempts,
+                null_on_not_found: false,
+                extra_retry_statuses: &[],
+                retry_filter: None,
+            })
+            .await
+        {
+            Ok(_) => {}
+            Err(failure) => {
+                let state = self
+                    .inner
+                    .read_machine(app, machine_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|m| m.state);
+                match state.as_deref() {
+                    Some("started") => {
+                        return Ok(self.inner.build_sandbox(app, machine_id, Status::Running));
+                    }
+                    Some("starting") => {}
+                    _ => return Err(failure.error),
+                }
+            }
+        }
+        if let Some(wait_budget) = budget {
+            self.inner
+                .wait_for_started_with_timeout(app, machine_id, wait_budget)
+                .await?;
+        } else {
+            self.inner.wait_for_started(app, machine_id).await?;
+        }
         Ok(self.inner.build_sandbox(app, machine_id, Status::Running))
+    }
+
+    async fn commit_template(
+        &self,
+        opts: CommitTemplateOptions,
+    ) -> Result<SandboxTemplate, SandboxError> {
+        let Some(ref store) = self.inner.config.template_store else {
+            return Err(SandboxError::Unsupported);
+        };
+        let (app, machine_id) = parse_sandbox_id(&opts.sandbox_id)?;
+        let app_owned = app.to_owned();
+        let machine_owned = machine_id.to_owned();
+        self.inner.start_machine(&app_owned, &machine_owned).await?;
+        let inner = Arc::clone(&self.inner);
+        let timeout_ms = self.inner.config.template_transfer_timeout_ms;
+        commit_template_impl(
+            store.as_ref(),
+            opts,
+            self.inner.config.template_presign_expiry_seconds,
+            self.inner.config.template_max_archive_bytes,
+            move |cmd| async move {
+                let raw = MachineRawExec {
+                    inner,
+                    app: app_owned,
+                    machine_id: machine_owned,
+                };
+                exec_command(
+                    &raw,
+                    &cmd,
+                    Some(&ExecOptions {
+                        cwd: Some("/".to_owned()),
+                        timeout: Some(timeout_ms),
+                        ..ExecOptions::default()
+                    }),
+                    "/",
+                )
+                .await
+            },
+        )
+        .await
+    }
+
+    async fn get_template(&self, id: &str) -> Result<Option<SandboxTemplate>, SandboxError> {
+        let Some(ref store) = self.inner.config.template_store else {
+            return Err(SandboxError::Unsupported);
+        };
+        get_template_impl(
+            store.as_ref(),
+            id,
+            self.inner.config.template_transfer_timeout_ms,
+        )
+        .await
+    }
+
+    async fn list_templates(
+        &self,
+        opts: Option<ListTemplatesOptions>,
+    ) -> Result<Vec<SandboxTemplate>, SandboxError> {
+        let Some(ref store) = self.inner.config.template_store else {
+            return Err(SandboxError::Unsupported);
+        };
+        list_templates_impl(
+            store.as_ref(),
+            opts,
+            self.inner.config.template_transfer_timeout_ms,
+        )
+        .await
+    }
+
+    async fn remove_template(&self, id: &str) -> Result<(), SandboxError> {
+        let Some(ref store) = self.inner.config.template_store else {
+            return Err(SandboxError::Unsupported);
+        };
+        remove_template_impl(
+            store.as_ref(),
+            id,
+            self.inner.config.template_transfer_timeout_ms,
+        )
+        .await
     }
 
     async fn describe(&self, id: &str) -> Result<Option<Descriptor>, SandboxError> {
@@ -2213,6 +2629,9 @@ impl Sandbox for FlyMachineSandbox {
             SandboxCapability::ReadFileBytes
                 | SandboxCapability::WriteFileBytes
                 | SandboxCapability::SetIdleAction
+                | SandboxCapability::ExportFiles
+                | SandboxCapability::ImportFiles
+                | SandboxCapability::ImportFilesFrom
         )
     }
 
@@ -2223,6 +2642,210 @@ impl Sandbox for FlyMachineSandbox {
             .await?;
         self.set_status(status);
         Ok(())
+    }
+
+    async fn export_files(
+        &self,
+        opts: &SandboxArchiveExportOptions,
+    ) -> Result<Vec<u8>, SandboxError> {
+        if opts.max_bytes == 0 || opts.timeout_ms == 0 {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let tmp = format!("/tmp/mol-export-{}.tar", next_lease_id());
+        let quoted = shell_quote(&tmp);
+        let cmd = format!("tar -cf {quoted} -C / workspace");
+        let res = self
+            .exec(
+                &cmd,
+                Some(ExecOptions {
+                    cwd: Some("/".to_owned()),
+                    timeout: Some(opts.timeout_ms),
+                    ..ExecOptions::default()
+                }),
+            )
+            .await?;
+        if res.exit_code != 0 {
+            let _ = self.delete_file(&tmp).await;
+            return Err(SandboxError::ExecutionFailed(format!(
+                "Fly export_files tar failed (exit {}): {}",
+                res.exit_code,
+                res.stderr.trim()
+            )));
+        }
+        let data_res = self.read_file_bytes(&tmp).await;
+        let _ = self.delete_file(&tmp).await;
+        let data = data_res?;
+        let limit = opts.max_archive_bytes.unwrap_or(opts.max_bytes);
+        if (data.len() as u64) > limit {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        Ok(data)
+    }
+
+    async fn import_files(
+        &self,
+        archive: &[u8],
+        opts: &SandboxDirectTransferOptions,
+    ) -> Result<(), SandboxError> {
+        if opts.cancellation.is_cancelled() {
+            return Err(SandboxError::Timeout);
+        }
+        let max_archive = opts.max_archive_bytes.unwrap_or(opts.max_bytes);
+        if (archive.len() as u64) > max_archive {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let is_gzip = archive.len() >= 2 && archive[0] == 0x1f && archive[1] == 0x8b;
+        let tar_flag = if is_gzip { "-xzf" } else { "-xf" };
+        let ext = if is_gzip { "tar.gz" } else { "tar" };
+        let timeout = Some(opts.timeout_ms.max(1));
+
+        if let Some(ref store) = self.inner.config.template_store {
+            let prefix = store.prefix().trim_matches('/');
+            let key = if prefix.is_empty() {
+                format!("imports/{}.{ext}", next_lease_id())
+            } else {
+                format!("{prefix}/imports/{}.{ext}", next_lease_id())
+            };
+            let content_type = if is_gzip {
+                "application/gzip"
+            } else {
+                "application/x-tar"
+            };
+            store
+                .put_bytes(&key, archive.to_vec(), content_type)
+                .await?;
+            let pull_res: Result<(), SandboxError> = async {
+                let get_url = store
+                    .presign_get(&key, self.inner.config.template_presign_expiry_seconds)
+                    .await?;
+                let mut cmd = format!(
+                    "set -eu; tmp=$(mktemp /tmp/mol-import-XXXXXX.{ext}); trap 'rm -f \"$tmp\"' EXIT; \
+                     curl -fsS --max-filesize {max_archive} -o \"$tmp\" {}; \
+                     tar {tar_flag} \"$tmp\" -C {WORKSPACE_PATH} --no-same-owner --no-same-permissions",
+                    shell_quote(&get_url)
+                );
+                if let Some(ref hook) = opts.after_extract
+                    && !hook.trim().is_empty()
+                {
+                    cmd.push_str("; ");
+                    cmd.push_str(hook);
+                }
+                let res = self
+                    .exec(
+                        &cmd,
+                        Some(ExecOptions {
+                            cwd: Some(WORKSPACE_PATH.to_owned()),
+                            timeout,
+                            ..ExecOptions::default()
+                        }),
+                    )
+                    .await?;
+                if res.exit_code != 0 {
+                    return Err(SandboxError::ExecutionFailed(format!(
+                        "Fly store-backed import_files failed (exit {}): {}",
+                        res.exit_code,
+                        res.stderr.trim()
+                    )));
+                }
+                Ok(())
+            }
+            .await;
+            let _ = store.remove(&[key]).await;
+            return pull_res;
+        }
+
+        let tmp = format!("/tmp/mol-import-{}.{ext}", next_lease_id());
+        self.write_file_bytes(&tmp, archive).await?;
+        let mut cmd = format!(
+            "mkdir -p {WORKSPACE_PATH} && tar {tar_flag} {} -C {WORKSPACE_PATH} --no-same-owner --no-same-permissions",
+            shell_quote(&tmp)
+        );
+        if let Some(ref hook) = opts.after_extract
+            && !hook.trim().is_empty()
+        {
+            cmd.push_str(" && ");
+            cmd.push_str(hook);
+        }
+        let res = self
+            .exec(
+                &cmd,
+                Some(ExecOptions {
+                    cwd: Some(WORKSPACE_PATH.to_owned()),
+                    timeout,
+                    ..ExecOptions::default()
+                }),
+            )
+            .await;
+        let _ = self.delete_file(&tmp).await;
+        let res = res?;
+        if res.exit_code != 0 {
+            return Err(SandboxError::ExecutionFailed(format!(
+                "Fly exec-staged import_files failed (exit {}): {}",
+                res.exit_code,
+                res.stderr.trim()
+            )));
+        }
+        Ok(())
+    }
+
+    async fn import_files_from(
+        &self,
+        source_url: &SecretValue,
+        opts: &SandboxDirectTransferOptions,
+    ) -> Result<(), SandboxError> {
+        if opts.cancellation.is_cancelled() {
+            return Err(SandboxError::Timeout);
+        }
+        let parsed =
+            Url::parse(source_url.expose()).map_err(|_| SandboxError::InvalidConfiguration)?;
+        if !secure_endpoint(&parsed) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let max_archive = opts.max_archive_bytes.unwrap_or(opts.max_bytes);
+        if max_archive == 0 || opts.timeout_ms == 0 {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let mut script = format!(
+            "set -eu; tmp=$(mktemp /tmp/mol-direct-XXXXXX.tar.gz); trap 'rm -f \"$tmp\"' EXIT; \
+             curl -fsS --max-filesize {max_archive} -o \"$tmp\" {} || exit 75; \
+             size=$(wc -c < \"$tmp\"); [ \"$size\" -le {max_archive} ] || exit 65; \
+             tar -tzf \"$tmp\" | while IFS= read -r entry; do case \"$entry\" in /*|*../*|..|*/..) exit 66;; esac; done; \
+             mkdir -p {WORKSPACE_PATH}; tar -xzf \"$tmp\" -C {WORKSPACE_PATH} --no-same-owner --no-same-permissions",
+            shell_quote(source_url.expose())
+        );
+        if let Some(ref hook) = opts.after_extract
+            && !hook.trim().is_empty()
+        {
+            script.push_str("; ");
+            script.push_str(hook);
+        }
+        let res = self
+            .exec(
+                &script,
+                Some(ExecOptions {
+                    cwd: Some(WORKSPACE_PATH.to_owned()),
+                    timeout: Some(opts.timeout_ms),
+                    ..ExecOptions::default()
+                }),
+            )
+            .await?;
+        match res.exit_code {
+            0 => Ok(()),
+            65 => Err(SandboxError::InvalidConfiguration),
+            66 => Err(SandboxError::InvalidConfiguration),
+            code => Err(SandboxError::ExecutionFailed(format!(
+                "Fly direct import_files_from failed (exit {code}): {}",
+                res.stderr.trim()
+            ))),
+        }
+    }
+
+    async fn apply_network(&self, _allow_out: &[String]) -> Result<(), SandboxError> {
+        Err(SandboxError::Unsupported)
+    }
+
+    async fn keep_alive(&self, _timeout: Duration) -> Result<(), SandboxError> {
+        Err(SandboxError::Unsupported)
     }
 }
 

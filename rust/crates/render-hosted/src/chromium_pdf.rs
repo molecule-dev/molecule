@@ -1,19 +1,23 @@
 //! Chromium document rendering backed by the DevTools protocol.
 
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use molecule_api::{
     http::{HttpError, ServiceError},
-    pdf::{Metadata, Options, PageFormat, PdfProvider, Watermark},
+    pdf::{Metadata, Options, PageFormat, PdfProvider, Rasterize, Watermark},
 };
 use serde_json::{Map, Value, json};
 use tokio::sync::Semaphore;
 
 use crate::{
-    chromium::{self, LaunchOptions, Target},
+    chromium::{self, BrowserPool, LaunchOptions, Target},
     programmatic_pdf::{NativePdf, interpolate_html, units, validate_html},
+    raster,
 };
 
 pub use crate::chromium::{DEFAULT_LAUNCH_ARGS, DEFAULT_TIMEOUT};
@@ -21,15 +25,19 @@ pub use crate::chromium::{DEFAULT_LAUNCH_ARGS, DEFAULT_TIMEOUT};
 const OUTPUT_LIMIT: usize = 32 * 1024 * 1024;
 type Result<T> = std::result::Result<T, ServiceError>;
 
-/// Uses a fresh browser profile and an isolated loopback document on each call.
+/// Uses either a fresh browser profile per call or a persistent pooled browser
+/// with isolated incognito browser contexts per capture (`with_reuse_browser(true)`).
 pub struct ChromiumPdf {
     executable: PathBuf,
     timeout: Duration,
     headless: bool,
     launch_args: Vec<String>,
     allow_private_networks: bool,
+    reuse_browser: bool,
+    poppler: Option<PathBuf>,
     delimiters: (String, String),
     documents: NativePdf,
+    pool: BrowserPool,
     concurrency: Semaphore,
 }
 
@@ -47,8 +55,11 @@ impl ChromiumPdf {
                 .map(|arg| (*arg).to_owned())
                 .collect(),
             allow_private_networks: false,
+            reuse_browser: false,
+            poppler: raster::find_poppler(),
             delimiters: ("{{".into(), "}}".into()),
             documents: NativePdf::default(),
+            pool: BrowserPool::new(true),
             concurrency: Semaphore::new(2),
         })
     }
@@ -76,6 +87,25 @@ impl ChromiumPdf {
         self
     }
 
+    /// Reuse a single Chromium process across renders, isolating each capture
+    /// inside a dedicated DevTools incognito `BrowserContext`.
+    pub fn with_reuse_browser(mut self, reuse: bool) -> Self {
+        self.reuse_browser = reuse;
+        self
+    }
+
+    /// Override the Poppler `pdftoppm` executable used by `to_images`, or pass `None`
+    /// to disable PDF rasterization.
+    pub fn with_poppler_path(mut self, poppler: Option<PathBuf>) -> Result<Self> {
+        if let Some(path) = &poppler
+            && !path.is_absolute()
+        {
+            return Err(crate::invalid_input());
+        }
+        self.poppler = poppler;
+        Ok(self)
+    }
+
     pub fn timeout(&self) -> Duration {
         self.timeout
     }
@@ -90,6 +120,19 @@ impl ChromiumPdf {
 
     pub fn allow_private_networks(&self) -> bool {
         self.allow_private_networks
+    }
+
+    pub fn reuse_browser(&self) -> bool {
+        self.reuse_browser
+    }
+
+    pub fn poppler_path(&self) -> Option<&Path> {
+        self.poppler.as_deref()
+    }
+
+    /// Gracefully shut down any pooled Chromium process and release its temporary profile.
+    pub async fn close(&self) {
+        self.pool.close().await;
     }
 }
 
@@ -114,12 +157,22 @@ impl PdfProvider for ChromiumPdf {
             allow_private_networks: self.allow_private_networks,
             deadline: self.timeout,
         };
-        let value = chromium::render(
-            &launch,
-            Target::Html(html),
-            chromium::Operation::Print(parameters),
-        )
-        .await?;
+        let value = if self.reuse_browser {
+            self.pool
+                .render(
+                    &launch,
+                    Target::Html(html),
+                    chromium::Operation::Print(parameters),
+                )
+                .await?
+        } else {
+            chromium::render(
+                &launch,
+                Target::Html(html),
+                chromium::Operation::Print(parameters),
+            )
+            .await?
+        };
         let data = value["data"].as_str().ok_or(HttpError::InvalidResponse)?;
         if data.len() > crate::base64_bound(OUTPUT_LIMIT) {
             return Err(crate::input_too_large());
@@ -163,6 +216,14 @@ impl PdfProvider for ChromiumPdf {
 
     async fn metadata(&self, pdf: &[u8]) -> Result<Metadata> {
         self.documents.metadata(pdf).await
+    }
+
+    async fn to_images(&self, pdf: &[u8], options: Option<&Rasterize>) -> Result<Vec<Vec<u8>>> {
+        let _permit = tokio::time::timeout(self.timeout, self.concurrency.acquire())
+            .await
+            .map_err(|_| HttpError::TimedOut)?
+            .map_err(|_| HttpError::Unavailable)?;
+        raster::to_images(self.poppler.as_deref(), pdf, options, self.timeout).await
     }
 }
 

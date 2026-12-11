@@ -1380,3 +1380,170 @@ fn simple_i18n_sanitizes_initial_locales_formats_compound_units_and_negative_cur
         "5-4-2026"
     );
 }
+
+#[test]
+fn core_i18n_registry_convenience_helpers_delegate_to_bonded_and_fallback_providers() {
+    use molecule_api_i18n_simple::{
+        I18nError, add_locale, add_translations, exists, format_date, format_date_time,
+        format_list, format_number, format_relative_time, get_direction, get_locale, get_locales,
+        register_locale_module_in, set_locale,
+    };
+
+    let registry = Registry::default();
+    assert!(!has_provider(&registry));
+    assert_eq!(get_locale(&registry).unwrap(), "en");
+    assert!(has_provider(&registry));
+    assert_eq!(get_direction(&registry).unwrap(), Direction::Ltr);
+
+    register_locale_module_in(
+        &registry,
+        [
+            ("en", messages(&[("hello", "Hello {{ name }}")])),
+            ("zhTW", messages(&[("hello", "你好 {{ name }}")])),
+        ],
+    )
+    .unwrap();
+    add_locale(
+        &registry,
+        LocaleConfig {
+            code: "ar".into(),
+            name: "Arabic".into(),
+            direction: Some(Direction::Rtl),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    add_translations(&registry, "ar", messages(&[("hello", "مرحبا")]), Some("ui")).unwrap();
+
+    assert_eq!(
+        get_locales(&registry)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.code)
+            .collect::<Vec<_>>(),
+        vec!["en", "zh-TW", "ar"]
+    );
+    assert_eq!(
+        set_locale(&registry, "missing"),
+        Err(I18nError::UnknownLocale(
+            molecule_api_i18n_simple::UnknownLocale("missing".into())
+        ))
+    );
+    set_locale(&registry, "ar").unwrap();
+    assert_eq!(get_locale(&registry).unwrap(), "ar");
+    assert_eq!(get_direction(&registry).unwrap(), Direction::Rtl);
+    assert!(exists(&registry, "ui.hello", None).unwrap());
+
+    set_locale(&registry, "en").unwrap();
+    assert_eq!(
+        format_number(&registry, 1234.5, NumberOptions::default()).unwrap(),
+        "1,234.5"
+    );
+    assert_eq!(
+        format_number(
+            &registry,
+            1.0,
+            NumberOptions {
+                minimum_fraction_digits: Some(5),
+                maximum_fraction_digits: Some(2),
+                ..Default::default()
+            }
+        ),
+        Err(I18nError::Format(FormatError::FractionDigits))
+    );
+    assert!(format_date(&registry, "2026-04-25", DateOptions::default()).is_ok());
+    assert!(
+        format_date_time(
+            &registry,
+            "2026-04-25T10:37:42Z",
+            DateTimeOptions {
+                time_style: Some(TimeStyle::Medium),
+                ..Default::default()
+            }
+        )
+        .unwrap()
+        .contains(":42")
+    );
+    let now = chrono::Utc::now().timestamp_millis();
+    assert_eq!(
+        format_relative_time(&registry, now, Some(RelativeUnit::Day)).unwrap(),
+        "today"
+    );
+    assert_eq!(
+        format_list(&registry, &["A", "B", "C"], ListKind::Conjunction).unwrap(),
+        "A, B, and C"
+    );
+
+    // A translation-only provider surfaces LocaleSupportRequired cleanly across helpers.
+    struct MinimalTranslator;
+    impl Translator for MinimalTranslator {
+        fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+            key.to_owned()
+        }
+    }
+    set_provider(&registry, Arc::new(MinimalTranslator)).unwrap();
+    assert_eq!(get_locale(&registry), Err(LocaleSupportRequired));
+    assert_eq!(
+        set_locale(&registry, "en"),
+        Err(I18nError::LocaleSupportRequired(LocaleSupportRequired))
+    );
+    assert_eq!(
+        format_number(&registry, 1.0, NumberOptions::default()),
+        Err(I18nError::LocaleSupportRequired(LocaleSupportRequired))
+    );
+}
+
+#[test]
+fn simple_i18n_factory_and_typed_relative_time_values_cover_bond_contract() {
+    use molecule_api_i18n_simple::create_simple_i18n_provider;
+
+    let provider = create_simple_i18n_provider(
+        "fr",
+        vec![LocaleConfig {
+            code: "fr".into(),
+            name: "French".into(),
+            direction: Some(Direction::Ltr),
+            translations: messages(&[
+                ("item_one", "{{count}} article"),
+                ("item_other", "{{count}} articles"),
+            ]),
+            ..Default::default()
+        }],
+    );
+    assert_eq!(provider.locale(), "fr");
+    assert_eq!(
+        provider.translate(
+            "item",
+            None,
+            TranslateOptions {
+                count: Some(1.0),
+                ..Default::default()
+            }
+        ),
+        "1 article"
+    );
+    assert_eq!(
+        provider.translate(
+            "item",
+            None,
+            TranslateOptions {
+                count: Some(2.0),
+                ..Default::default()
+            }
+        ),
+        "2 articles"
+    );
+
+    // Typed relative time helper accepts DateTime<Utc>, epoch millis, and ISO strings.
+    let now = chrono::Utc::now();
+    assert_eq!(
+        provider
+            .format_relative_time_value(now, Some(RelativeUnit::Day))
+            .unwrap(),
+        "aujourd’hui"
+    );
+    assert_eq!(
+        provider.format_relative_time_value("not-a-date", None),
+        Err(FormatError::InvalidDate)
+    );
+}

@@ -27,7 +27,7 @@ const SCHEMA_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_QUERY_TIMEOUT: Duration = Duration::from_secs(300);
 const MAX_RESULT_BYTES: usize = 16 * 1024 * 1024;
 
-#[derive(Default)]
+#[derive(Clone, Debug, Default)]
 pub struct SqliteRoots(Vec<PathBuf>);
 
 impl SqliteRoots {

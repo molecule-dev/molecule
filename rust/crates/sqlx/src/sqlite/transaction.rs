@@ -10,6 +10,7 @@ use molecule_api::database::{
 use sqlx::{Connection as _, pool::PoolConnection};
 
 use super::{FailureReporter, Operation, check_sql_control, query_on};
+use crate::adapter::ActiveTransactionGuard;
 
 // SQLx counts transaction depth independently of SQLite. An engine rollback can
 // end every scope without updating that counter. Own the scopes and use SQLite's
@@ -17,6 +18,7 @@ use super::{FailureReporter, Operation, check_sql_control, query_on};
 pub(super) struct Root {
     connection: PoolConnection<sqlx::Sqlite>,
     reporter: FailureReporter,
+    _guard: ActiveTransactionGuard,
     rolled_back: Arc<AtomicBool>,
     next_savepoint: u64,
     abandoned: Option<u64>,
@@ -26,10 +28,12 @@ impl Root {
     pub(super) async fn begin(
         connection: PoolConnection<sqlx::Sqlite>,
         reporter: FailureReporter,
+        guard: ActiveTransactionGuard,
     ) -> Result<Self, DatabaseError> {
         let mut root = Self {
             connection,
             reporter,
+            _guard: guard,
             rolled_back: Arc::new(AtomicBool::new(false)),
             next_savepoint: 0,
             abandoned: None,

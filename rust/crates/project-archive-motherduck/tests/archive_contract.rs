@@ -459,3 +459,192 @@ async fn motherduck_archive_handles_multi_db_empty_declarations_env_tokens_and_p
     assert_eq!(rows.rows[0]["name"], Cell::Text("ok".into()));
     alpha_dst.close().await;
 }
+
+#[tokio::test]
+async fn motherduck_archive_passes_config_overrides_and_tracks_bond_failures() {
+    use std::collections::BTreeMap;
+
+    use molecule_api::{
+        analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
+        bond::Registry,
+        data_store::{DataStoreProvider, FindManyOptions},
+        database::{
+            SqlDialect,
+            migration::{MigrationPlan, Migrator},
+        },
+    };
+    use molecule_api_database_motherduck::Motherduck;
+    use tokio::sync::Notify;
+
+    let working = tempfile::tempdir().unwrap();
+    let token = ["archive", "md", "token", "fixture"].join("-");
+    let native = Native::new(working.path().to_path_buf(), token.clone())
+        .with_config(BTreeMap::from([
+            ("session_name".to_owned(), "archive-worker".to_owned()),
+            ("connection_timeout".to_owned(), "20".to_owned()),
+        ]))
+        .with_setting("saas_mode", "true");
+
+    // Debug output redacts the token and surfaces non-secret config overrides.
+    let debug = format!("{native:?}");
+    assert!(!debug.contains(&token));
+    assert!(debug.contains("[REDACTED]"));
+    assert!(debug.contains("archive-worker"));
+
+    // build_config passes config overrides to motherduck::Config for both Capture and Restore.
+    let db_name = DatabaseName::new("alpha").unwrap();
+    let capture_cfg = native.build_config(&db_name, Operation::Capture).unwrap();
+    assert_eq!(capture_cfg.connection_string(), "md:alpha");
+    assert_eq!(
+        capture_cfg.config().get("session_name").map(String::as_str),
+        Some("archive-worker")
+    );
+    assert_eq!(
+        capture_cfg
+            .config()
+            .get("connection_timeout")
+            .map(String::as_str),
+        Some("20")
+    );
+    assert_eq!(
+        capture_cfg.config().get("saas_mode").map(String::as_str),
+        Some("true")
+    );
+
+    let restore_cfg = native.build_config(&db_name, Operation::Restore).unwrap();
+    assert_eq!(restore_cfg.connection_string(), "md:");
+    assert_eq!(restore_cfg.config(), capture_cfg.config());
+
+    // Reserved security overrides are rejected before DuckDB opens.
+    for reserved in [
+        "motherduck_token",
+        "enable_external_access",
+        "allowed_directories",
+        "extension_directory",
+    ] {
+        let bad =
+            Native::new(working.path().to_path_buf(), token.clone()).with_setting(reserved, "true");
+        assert_eq!(
+            bad.build_config(&db_name, Operation::Capture).unwrap_err(),
+            Error::InvalidInput
+        );
+        assert!(matches!(
+            bad.open(&db_name, working.path(), Operation::Capture).await,
+            Err(Error::InvalidInput)
+        ));
+    }
+
+    // End-to-end live Tokio verification of Motherduck SqlDialect::DuckDb, DuckDb JSON store,
+    // migrations, and redacted BondFailures analytics delivery.
+    struct CaptureAnalytics {
+        events: tokio::sync::Mutex<Vec<Event>>,
+        seen: Notify,
+    }
+    #[async_trait]
+    impl Analytics for CaptureAnalytics {
+        async fn identify(&self, _user: User) -> Result<(), AnalyticsError> {
+            Ok(())
+        }
+        async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+            self.events.lock().await.push(event);
+            self.seen.notify_one();
+            Ok(())
+        }
+        async fn page(&self, _page: PageView) -> Result<(), AnalyticsError> {
+            Ok(())
+        }
+    }
+
+    let app_registry = Arc::new(Registry::default());
+    let analytics = Arc::new(CaptureAnalytics {
+        events: tokio::sync::Mutex::new(Vec::new()),
+        seen: Notify::new(),
+    });
+    app_registry
+        .register(ANALYTICS, analytics.clone() as Arc<dyn Analytics>)
+        .unwrap();
+    let failures = Arc::new(BondFailures::attached(&app_registry));
+
+    let duckdb = Arc::new(
+        DuckDb::open(Config {
+            location: Location::Memory,
+        })
+        .await
+        .unwrap(),
+    );
+    let motherduck = Arc::new(Motherduck::from_duckdb(duckdb).with_failure_tracking(failures));
+    assert_eq!(motherduck.sql_dialect(), SqlDialect::DuckDb);
+
+    // Apply migration and read DuckDB JSON column through Motherduck::store().
+    let plan = MigrationPlan::embedded(
+        "archive-test",
+        [(
+            "0001_docs.sql",
+            "CREATE TABLE docs (id VARCHAR PRIMARY KEY, meta JSON);",
+        )],
+    )
+    .unwrap();
+    let summary = motherduck.migrate(&plan).await.unwrap();
+    assert_eq!(summary.applied, vec!["0001_docs.sql"]);
+    motherduck
+        .query(
+            "INSERT INTO docs VALUES ('d1', '{\"kind\":\"report\",\"count\":3}')",
+            &[],
+        )
+        .await
+        .unwrap();
+    let store = motherduck.store();
+    let found = store
+        .find_many("docs", FindManyOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["meta"]["kind"], "report");
+    assert_eq!(found[0]["meta"]["count"], 3);
+
+    // Failing query emits redacted BondFailure event under bond `database-motherduck`.
+    assert!(
+        motherduck
+            .query("SELECT * FROM nonexistent_table_xyz", &[])
+            .await
+            .is_err()
+    );
+    tokio::time::timeout(std::time::Duration::from_secs(2), analytics.seen.notified())
+        .await
+        .unwrap();
+
+    // Failing migration emits redacted BondFailure event under operation `migrate`.
+    let bad_plan = MigrationPlan::embedded(
+        "archive-test",
+        [(
+            "0002_bad.sql",
+            "CREATE TABLE bad (id VARCHAR, p VARCHAR REFERENCES docs(id) ON DELETE CASCADE);",
+        )],
+    )
+    .unwrap();
+    assert!(motherduck.migrate(&bad_plan).await.is_err());
+    tokio::time::timeout(std::time::Duration::from_secs(2), analytics.seen.notified())
+        .await
+        .unwrap();
+
+    let recorded = analytics.events.lock().await;
+    assert_eq!(recorded.len(), 2);
+    assert_eq!(recorded[0].name, "bond.failure");
+    assert_eq!(
+        recorded[0].properties.as_ref().unwrap()["bond"],
+        "database-motherduck"
+    );
+    assert_eq!(
+        recorded[0].properties.as_ref().unwrap()["operation"],
+        "query"
+    );
+    assert_eq!(
+        recorded[1].properties.as_ref().unwrap()["bond"],
+        "database-motherduck"
+    );
+    assert_eq!(
+        recorded[1].properties.as_ref().unwrap()["operation"],
+        "migrate"
+    );
+    motherduck.close().await;
+}

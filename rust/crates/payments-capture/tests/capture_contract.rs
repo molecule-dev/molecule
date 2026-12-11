@@ -10,8 +10,8 @@ use chrono::{DateTime, Utc};
 use molecule_api::{
     bond::Registry,
     payments::{
-        AppOrigin, PAYMENTS, PaymentError, PaymentProvider, SetupIntentParams, SubscriptionChange,
-        SubscriptionStatus,
+        AppOrigin, PAYMENTS, PaymentError, PaymentMethod, PaymentProvider, SetupIntentParams,
+        SubscriptionChange, SubscriptionStatus,
     },
 };
 use molecule_api_payments_capture::{Capture, Card, CheckoutState, Config, Interval, Price};
@@ -104,6 +104,10 @@ async fn capture_card_setup_is_idempotent_and_preserves_only_safe_display_fields
             .is_err()
     );
     assert_eq!(
+        card.customer_id.as_deref(),
+        Some(first.customer_id.as_str())
+    );
+    assert_eq!(
         capture.payment_method(&card.id).await.unwrap().unwrap(),
         card
     );
@@ -111,7 +115,10 @@ async fn capture_card_setup_is_idempotent_and_preserves_only_safe_display_fields
     assert!(!capture.detach_payment_method(&card.id).await.unwrap());
     assert_eq!(
         capture.payment_method(&card.id).await.unwrap().unwrap(),
-        card
+        PaymentMethod {
+            customer_id: None,
+            ..card.clone()
+        }
     );
     let same_customer = capture
         .setup_intent(SetupIntentParams {

@@ -238,3 +238,130 @@ fn active_comment(rest: &[u8], syntax: &Syntax) -> Option<usize> {
     let skipped_by_maria = header == 3 && syntax.maria && (50700..=99999).contains(&version);
     (syntax.version >= version && !skipped_by_maria).then_some(end)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn param_texts<'a>(bound: &[Parameter<'a>]) -> Vec<&'a str> {
+        bound
+            .iter()
+            .map(|p| match p {
+                Parameter::Text(s) => *s,
+                _ => panic!("expected text parameter"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn mysql_placeholder_binding_reorders_validates_and_respects_session_syntax() {
+        let default_syntax = Syntax::from_server("", "8.4.0");
+        let params = [Parameter::Text("first"), Parameter::Text("second")];
+
+        // Out-of-order and repeated numbered placeholders alongside literals, identifiers,
+        // dollar strings, and comments.
+        let sql = "SELECT 'it''s $4', \"quoted $6 ?\", `col$7`, name$9, $body$ $8 ? $body$, /* $7 ? */ $2, $1, $2 -- $6 ?\n# $4 ?";
+        let (converted, bound) = bind(sql, &params, &default_syntax).unwrap();
+        assert!(converted.contains("/* $7 ? */ ?, ?, ? -- $6 ?"));
+        assert!(converted.contains("'it''s $4'"));
+        assert!(converted.contains("$body$ $8 ? $body$"));
+        assert_eq!(param_texts(&bound), vec!["second", "first", "second"]);
+
+        // Double-digit placeholders ($10, $11).
+        let eleven: Vec<Parameter<'_>> = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"]
+            .into_iter()
+            .map(Parameter::Text)
+            .collect();
+        let (converted, bound) = bind(
+            "SELECT * FROM t WHERE a = $10 AND b = $11",
+            &eleven,
+            &default_syntax,
+        )
+        .unwrap();
+        assert_eq!(converted, "SELECT * FROM t WHERE a = ? AND b = ?");
+        assert_eq!(param_texts(&bound), vec!["j", "k"]);
+
+        // Native `?` placeholders pass through 1:1.
+        let (converted, bound) = bind(
+            "INSERT INTO t (a, b) VALUES (?, ?)",
+            &params,
+            &default_syntax,
+        )
+        .unwrap();
+        assert_eq!(converted, "INSERT INTO t (a, b) VALUES (?, ?)");
+        assert_eq!(param_texts(&bound), vec!["first", "second"]);
+
+        // Validation failures: $0, missing value, unused extra value, mixed $1/?, unused native.
+        for (bad_sql, bad_params) in [
+            ("SELECT $0", &params[..1]),
+            ("SELECT $1, $2", &params[..1]),
+            ("SELECT $1", &params[..]),
+            ("SELECT $1, ?", &params[..]),
+            ("SELECT 1", &params[..1]),
+        ] {
+            assert!(
+                matches!(
+                    bind(bad_sql, bad_params, &default_syntax),
+                    Err(Invalid::Parameters)
+                ),
+                "expected Invalid::Parameters for {bad_sql}"
+            );
+        }
+
+        // Session sql_mode: NO_BACKSLASH_ESCAPES + ANSI_QUOTES.
+        let ansi_syntax = Syntax::from_server("NO_BACKSLASH_ESCAPES,ANSI_QUOTES", "8.4.0");
+        let (converted, bound) = bind(
+            r#"SELECT 'C:\' AS path, $1 AS "$alias""#,
+            &params[..1],
+            &ansi_syntax,
+        )
+        .unwrap();
+        assert_eq!(converted, r#"SELECT 'C:\' AS path, ? AS "$alias""#);
+        assert_eq!(param_texts(&bound), vec!["first"]);
+
+        // Executable version comments on MySQL vs MariaDB.
+        let (converted, bound) = bind(
+            "SELECT (2 /*!80000 + $1 */ /*!99999 + $9 */) AS n",
+            &params[..1],
+            &default_syntax,
+        )
+        .unwrap();
+        assert_eq!(
+            converted,
+            "SELECT (2 /*!80000 + ? */ /*!99999 + $9 */) AS n"
+        );
+        assert_eq!(param_texts(&bound), vec!["first"]);
+
+        let maria_syntax = Syntax::from_server("", "11.4.2-MariaDB");
+        let (converted, bound) = bind(
+            "SELECT (2 /*M!100500 + $1 */ /*!80000 + $9 */) AS n",
+            &params[..1],
+            &maria_syntax,
+        )
+        .unwrap();
+        assert_eq!(
+            converted,
+            "SELECT (2 /*M!100500 + ? */ /*!80000 + $9 */) AS n"
+        );
+        assert_eq!(param_texts(&bound), vec!["first"]);
+
+        // Raw transaction control commands are rejected regardless of leading comments.
+        for tx_sql in [
+            "BEGIN",
+            "/* lead */ START TRANSACTION",
+            "COMMIT",
+            "ROLLBACK",
+            "SAVEPOINT sp1",
+            "RELEASE SAVEPOINT sp1",
+            "XA START 'x1'",
+        ] {
+            assert!(
+                matches!(
+                    bind(tx_sql, &[], &default_syntax),
+                    Err(Invalid::Transaction)
+                ),
+                "expected Invalid::Transaction for {tx_sql}"
+            );
+        }
+    }
+}

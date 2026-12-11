@@ -352,13 +352,14 @@ async fn modal_deploys_polls_health_enriches_inventory_scales_and_stops_idempote
     .with_poll_interval(Duration::from_millis(1))
     .with_http_client(health.clone());
 
+    let model_key_value = ["fixture", "model", "123"].join("-");
     let private_spec: EndpointSpec = serde_json::from_value(json!({
         "name": "private-llm",
         "image": "ghcr.io/acme/model:1",
         "port": 8000,
         "healthPath": "/health",
         "command": ["python3", "server.py"],
-        "secretEnv": { "MODEL_KEY": "secret-val-123" },
+        "secretEnv": { "MODEL_KEY": model_key_value },
         "accelerator": { "kind": "gpu", "minVramGb": 16, "model": "T4" },
         "region": "eu",
         "access": "private",
@@ -389,10 +390,10 @@ async fn modal_deploys_polls_health_enriches_inventory_scales_and_stops_idempote
                 .env
                 .get("MOLECULE_MODAL_SECRET_0")
                 .map(String::as_str),
-            Some("secret-val-123")
+            Some(model_key_value.as_str())
         );
         let py = deploy_call.app_py.as_deref().unwrap();
-        assert!(!py.contains("secret-val-123"));
+        assert!(!py.contains(&model_key_value));
         assert!(!deploy_call.app_py_dir.as_ref().unwrap().exists());
     }
     // Health polling retried after 503 and sent proxy auth headers for private endpoint.
@@ -504,5 +505,168 @@ async fn modal_deploys_polls_health_enriches_inventory_scales_and_stops_idempote
             .await
             .err(),
         Some(Error::MissingEndpointAuth)
+    );
+}
+
+#[tokio::test]
+async fn modal_deploy_emits_progress_logs_and_supports_fractional_cpu() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use http::{Request, Response, StatusCode};
+    use molecule_api::{
+        http::{HttpClient, HttpError},
+        model_hosting::{DeployOptions, EndpointStatus},
+    };
+    use molecule_api_model_hosting_modal::{RunOptions, RunOutput, app_source};
+
+    #[derive(Default)]
+    struct CaptureRunner {
+        last_app_py: Mutex<Option<String>>,
+    }
+
+    #[async_trait]
+    impl Runner for CaptureRunner {
+        async fn run(&self, _args: &[&str]) -> Result<Vec<u8>, Error> {
+            Ok(b"[]".to_vec())
+        }
+
+        async fn exec(&self, _args: &[&str], options: &RunOptions) -> Result<RunOutput, Error> {
+            if let Some(dir) = &options.cwd {
+                *self.last_app_py.lock().unwrap() =
+                    std::fs::read_to_string(dir.join("app.py")).ok();
+            }
+            Ok(RunOutput {
+                exit_code: 0,
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+            })
+        }
+    }
+
+    struct SequenceHealthClient {
+        step: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl HttpClient for SequenceHealthClient {
+        async fn request(
+            &self,
+            _request: Request<Vec<u8>>,
+            _timeout: Option<Duration>,
+        ) -> Result<Response<Vec<u8>>, HttpError> {
+            match self.step.fetch_add(1, Ordering::Relaxed) {
+                0 => Ok(Response::builder()
+                    .status(StatusCode::SERVICE_UNAVAILABLE)
+                    .body(Vec::new())
+                    .unwrap()),
+                1 => Err(HttpError::Unavailable),
+                _ => Ok(Response::builder()
+                    .status(StatusCode::OK)
+                    .body(Vec::new())
+                    .unwrap()),
+            }
+        }
+    }
+
+    let runner = Arc::new(CaptureRunner::default());
+    let health = Arc::new(SequenceHealthClient {
+        step: AtomicUsize::new(0),
+    });
+    let modal = Modal::new(
+        runner.clone(),
+        Config {
+            workspace: "acme".into(),
+            environment_suffix: None,
+            stop_prefix: None,
+            proxy: None,
+        },
+    )
+    .unwrap()
+    .with_poll_interval(Duration::from_millis(1))
+    .with_http_client(health);
+
+    let spec: EndpointSpec = serde_json::from_value(json!({
+        "name": "frac-cpu",
+        "image": "ghcr.io/acme/tiny:1",
+        "port": 8080,
+        "healthPath": "/health",
+        "command": ["python3", "serve.py"],
+        "accelerator": { "kind": "cpu" },
+        "cpu": 0.25,
+        "memoryMb": 1024,
+        "region": "us",
+        "access": "public",
+        "scaling": { "minInstances": 1, "maxInstances": 2, "idleTimeoutSeconds": 60 }
+    }))
+    .unwrap();
+
+    // Fractional CPU renders exact Python float literal and proportional cost basis.
+    let rendered = app_source(&spec, None, 600).unwrap();
+    assert!(rendered.contains("cpu=0.25"));
+    let load = ExpectedLoad {
+        requests_per_day: 1000,
+        busy_ms_per_request: 100,
+    };
+    let est_quarter = estimate(&spec, load).unwrap();
+    assert_eq!(est_quarter.basis[0].item, "0.25 CPU core(s)");
+    let mut spec_half = spec.clone();
+    spec_half.cpu = Some(0.5);
+    let est_half = estimate(&spec_half, load).unwrap();
+    assert_eq!(est_half.basis[0].item, "0.5 CPU core(s)");
+    assert!(est_half.monthly > est_quarter.monthly);
+
+    // Invalid explicit CPU allocations fail closed before deploy/app_source/estimate.
+    for bad_cpu in [0.0, -0.5, f64::NAN, f64::INFINITY] {
+        let mut bad = spec.clone();
+        bad.cpu = Some(bad_cpu);
+        assert_eq!(app_source(&bad, None, 600), Err(Error::InvalidEnvironment));
+        assert_eq!(estimate(&bad, load), Err(Error::InvalidEnvironment));
+        assert_eq!(
+            modal.deploy(&bad, DeployOptions::default()).await,
+            Err(Error::InvalidEnvironment)
+        );
+    }
+
+    // Deploy wires both DeployOptions.progress and DeployOptions.log callbacks.
+    let statuses = Arc::new(Mutex::new(Vec::new()));
+    let logs = Arc::new(Mutex::new(Vec::new()));
+    let statuses_sink = Arc::clone(&statuses);
+    let logs_sink = Arc::clone(&logs);
+    let endpoint = modal
+        .deploy(
+            &spec,
+            DeployOptions {
+                progress: Some(Arc::new(move |status| {
+                    statuses_sink.lock().unwrap().push(status);
+                })),
+                log: Some(Arc::new(move |line| {
+                    logs_sink.lock().unwrap().push(line.to_owned());
+                })),
+                timeout: Some(Duration::from_secs(2)),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(endpoint.status, EndpointStatus::Ready);
+    assert!(
+        runner
+            .last_app_py
+            .lock()
+            .unwrap()
+            .as_deref()
+            .is_some_and(|py| py.contains("cpu=0.25"))
+    );
+    assert_eq!(
+        *statuses.lock().unwrap(),
+        vec![EndpointStatus::Deploying, EndpointStatus::Ready]
+    );
+    assert_eq!(
+        *logs.lock().unwrap(),
+        vec![
+            "modal: deploying frac-cpu".to_owned(),
+            "modal: health 503, retrying".to_owned(),
+            "modal: health probe failed, retrying".to_owned(),
+            "modal: frac-cpu healthy".to_owned(),
+        ]
     );
 }

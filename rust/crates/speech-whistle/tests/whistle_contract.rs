@@ -537,3 +537,276 @@ var createNeedle = async function () {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn whistle_contract_covers_defaults_serialization_cancellation_and_engine_failures() {
+    use molecule_api::{
+        ai_speech::{DiarizeParams, SpeechParams},
+        http::HttpError,
+    };
+    use molecule_api_ai_speech_whistle::{
+        WHISTLE_SAMPLE_RATE, WhistleEngineError, WhistleEngineErrorCode, create_provider,
+        resolve_language,
+    };
+
+    // Language resolver + typed WhistleEngineError metadata.
+    assert_eq!(resolve_language(None), Ok(None));
+    assert_eq!(resolve_language(Some("")), Ok(None));
+    assert_eq!(resolve_language(Some("FR-ca")), Ok(Some("fr".into())));
+    assert_eq!(resolve_language(Some("ja")), Err(HttpError::InvalidRequest));
+    let eng_err = WhistleEngineError::new(
+        WhistleEngineErrorCode::DownloadFailed,
+        "remote fetch unavailable",
+    );
+    assert_eq!(eng_err.code.as_str(), "download-failed");
+    assert_eq!(WhistleEngineErrorCode::LoadFailed.as_str(), "load-failed");
+    assert_eq!(
+        WhistleEngineErrorCode::TranscribeFailed.as_str(),
+        "transcribe-failed"
+    );
+    assert_eq!(
+        WhistleEngineErrorCode::StreamFailed.as_str(),
+        "stream-failed"
+    );
+    assert_eq!(eng_err.to_string(), "remote fetch unavailable");
+
+    let Some(node) = find_node() else {
+        return;
+    };
+    let dir =
+        std::env::temp_dir().join(format!("molecule-whistle-defaults-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let glue = dir.join("needle.js");
+    let wasm = dir.join("needle.wasm");
+    let weights = dir.join("whistle.cact");
+    let trace_file = dir.join("stream-trace.log");
+    let fail_flag = dir.join("fail-mode.txt");
+
+    let glue_src = format!(
+        r#"
+import {{ appendFileSync, existsSync, readFileSync }} from 'node:fs';
+export default async function createNeedle() {{
+  let bump = 16;
+  let lastJson = '';
+  const modeFile = {fail_flag};
+  const traceFile = {trace_file};
+  const mode = () => (existsSync(modeFile) ? readFileSync(modeFile, 'utf8').trim() : '');
+  return {{
+    HEAPU8: new Uint8Array(64 * 1024 * 1024),
+    _malloc(n) {{
+      if (mode() === 'malloc') return 0;
+      const p = bump;
+      bump += n;
+      return p;
+    }},
+    _free() {{}},
+    _needle_load() {{ return mode() === 'load' ? -1 : 0; }},
+    _needle_models() {{ return mode() === 'models' ? 0 : 2; }},
+    _needle_last_error() {{ return 0; }},
+    UTF8ToString() {{ return lastJson; }},
+    ccall(name, _rt, _at, args) {{
+      if (mode() === 'ccall') return -1;
+      if (name === 'needle_transcribe') {{
+        const lang = args[2] || 'auto';
+        const kw = args[3] || 'none';
+        lastJson = JSON.stringify({{ text: lang + ':' + kw, language: lang === 'auto' ? 'en' : lang }});
+        return 1;
+      }}
+      if (name === 'needle_stream_transcribe_process') {{
+        const kw = args[3] || 'none';
+        appendFileSync(traceFile, 'process:' + kw + '\n');
+        lastJson = JSON.stringify({{ text: kw, pending: '' }});
+        return 1;
+      }}
+      if (name === 'needle_stream_transcribe_stop') {{
+        appendFileSync(traceFile, 'stop\n');
+        lastJson = JSON.stringify({{ text: '', pending: '' }});
+        return 1;
+      }}
+      return -1;
+    }},
+  }};
+}}
+"#,
+        fail_flag = serde_json::to_string(fail_flag.to_str().unwrap()).unwrap(),
+        trace_file = serde_json::to_string(trace_file.to_str().unwrap()).unwrap(),
+    );
+    std::fs::write(dir.join("package.json"), r#"{"type":"module"}"#).unwrap();
+    std::fs::write(&glue, glue_src).unwrap();
+    std::fs::write(&wasm, [0u8; 32]).unwrap();
+    std::fs::write(&weights, [1u8, 2, 3, 4]).unwrap();
+
+    // create_provider validates defaults and exposes Config.
+    let provider = create_provider(Config {
+        node: node.clone(),
+        glue: glue.clone(),
+        wasm: wasm.clone(),
+        weights: weights.clone(),
+        language: Some("es-ES".into()),
+        keywords: Some("DefaultTerm".into()),
+        deadline: Duration::from_secs(15),
+    })
+    .unwrap();
+    assert_eq!(provider.config().language.as_deref(), Some("es"));
+    assert_eq!(provider.config().keywords.as_deref(), Some("DefaultTerm"));
+
+    // STT-only refusals match SpeechProvider contract.
+    let bonded: &dyn SpeechProvider = &provider;
+    assert_eq!(
+        bonded.synthesize(&SpeechParams::default()).await.err(),
+        Some(HttpError::InvalidRequest)
+    );
+    assert_eq!(
+        bonded.stream(&SpeechParams::default()).await.err(),
+        Some(HttpError::InvalidRequest)
+    );
+    assert_eq!(
+        bonded.list_voices().await.err(),
+        Some(HttpError::InvalidRequest)
+    );
+    assert_eq!(
+        bonded.translate(&SpeechRecording::default()).await.err(),
+        Some(HttpError::InvalidRequest)
+    );
+    assert_eq!(
+        bonded.diarize(&DiarizeParams::default()).await.err(),
+        Some(HttpError::InvalidRequest)
+    );
+    assert_eq!(
+        bonded
+            .transcribe_stream(
+                Box::pin(stream::empty()),
+                TranscribeStreamParams {
+                    diarize: Some(true),
+                    ..Default::default()
+                },
+            )
+            .await
+            .err(),
+        Some(HttpError::InvalidRequest)
+    );
+
+    // Config defaults flow into transcribe(), and per-call options override them.
+    let wav1s = build_raw_wav(1, 1, WHISTLE_SAMPLE_RATE, 16, &vec![0u8; 32_000]);
+    let defaulted = bonded
+        .transcribe(&TranscribeParams {
+            recording: SpeechRecording {
+                audio: wav1s.clone(),
+                ..Default::default()
+            },
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(defaulted.language.as_deref(), Some("es"));
+    assert_eq!(defaulted.text, "es:DefaultTerm");
+
+    let overridden = bonded
+        .transcribe(&TranscribeParams {
+            recording: SpeechRecording {
+                audio: wav1s.clone(),
+                prompt: Some("CustomTerm".into()),
+                ..Default::default()
+            },
+            language: Some("pl-PL".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(overridden.language.as_deref(), Some("pl"));
+    assert_eq!(overridden.text, "pl:CustomTerm");
+
+    // Engine failure modes surface as Unavailable and never poison subsequent calls.
+    for mode in ["malloc", "load", "models", "ccall"] {
+        std::fs::write(&fail_flag, mode).unwrap();
+        assert_eq!(
+            bonded
+                .transcribe(&TranscribeParams {
+                    recording: SpeechRecording {
+                        audio: wav1s.clone(),
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                })
+                .await
+                .err(),
+            Some(HttpError::Unavailable),
+            "expected Unavailable for failure mode {mode}"
+        );
+    }
+    let _ = std::fs::remove_file(&fail_flag);
+    assert_eq!(
+        bonded
+            .transcribe(&TranscribeParams {
+                recording: SpeechRecording {
+                    audio: wav1s,
+                    ..Default::default()
+                },
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .text,
+        "es:DefaultTerm"
+    );
+
+    // Concurrent transcribe_stream sessions serialize on the single-engine gate without interleaving.
+    let _ = std::fs::remove_file(&trace_file);
+    let block_1s = vec![0u8; WHISTLE_SAMPLE_RATE as usize * 2];
+    let make_stream = |prompt: &str| {
+        let frames = vec![Ok(block_1s.clone()), Ok(block_1s.clone())];
+        let prompt = prompt.to_owned();
+        let p = provider.clone();
+        async move {
+            let mut evs = SpeechProvider::transcribe_stream(
+                &p,
+                Box::pin(stream::iter(frames)),
+                TranscribeStreamParams {
+                    prompt: Some(prompt),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+            let mut final_text = None;
+            while let Some(ev) = evs.next().await {
+                if let TranscriptionStreamEvent::Final { text, .. } = ev {
+                    final_text = Some(text);
+                }
+            }
+            final_text
+        }
+    };
+    let (res_a, res_b) = tokio::join!(make_stream("STREAM_A"), make_stream("STREAM_B"));
+    assert_eq!(res_a.as_deref(), Some("STREAM_A STREAM_A"));
+    assert_eq!(res_b.as_deref(), Some("STREAM_B STREAM_B"));
+    let trace_lines: Vec<String> = std::fs::read_to_string(&trace_file)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    // One stream's two blocks + stop must complete before the other stream's first block starts.
+    assert_eq!(trace_lines.len(), 6);
+    assert_eq!(trace_lines[2], "stop");
+    assert_eq!(trace_lines[5], "stop");
+    assert_eq!(trace_lines[0], trace_lines[1]);
+    assert_eq!(trace_lines[3], trace_lines[4]);
+    assert_ne!(trace_lines[0], trace_lines[3]);
+
+    // Cancellation releases the worker cleanly so a following stream completes.
+    let params = TranscribeStreamParams::default();
+    let token = params.cancellation.clone();
+    let mut cancelled = bonded
+        .transcribe_stream(Box::pin(stream::pending()), params)
+        .await
+        .unwrap();
+    token.cancel();
+    assert!(cancelled.next().await.is_none());
+    drop(cancelled);
+    assert_eq!(
+        make_stream("AFTER_CANCEL").await.as_deref(),
+        Some("AFTER_CANCEL AFTER_CANCEL")
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

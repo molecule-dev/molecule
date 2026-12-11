@@ -4,6 +4,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use futures_util::StreamExt;
+pub use molecule_api::ai_agents::CancellationToken;
 use molecule_api::{
     ai::{self, Block, CacheTtl, Chat, Content, Event, Message, Role, Thinking, Tool, Usage},
     ai_agents::{
@@ -129,11 +130,12 @@ impl LlmAgent {
             }
         };
 
-        let provider = match ai::provider(&self.registry, input.provider.as_deref()) {
-            Some(provider) => provider,
-            None => {
-                let message = if let Some(name) = input.provider.as_deref() {
-                    translate(
+        let provider_name = input.provider.as_deref().filter(|name| !name.is_empty());
+        let provider = match provider_name {
+            Some(name) => match ai::provider(&self.registry, Some(name)) {
+                Some(provider) => provider,
+                None => {
+                    let message = translate(
                         &self.registry,
                         "ai-agents.error.aiProviderNotFound",
                         Some(&BTreeMap::from([(
@@ -144,12 +146,16 @@ impl LlmAgent {
                             default_value: Some("AI provider \"{{name}}\" is not bonded."),
                             ..Default::default()
                         },
-                    )
-                } else {
-                    "AI chat provider is not bonded".to_owned()
-                };
-                return Err(failure(&message, Vec::new(), Usage::default()));
-            }
+                    );
+                    return Err(failure(&message, Vec::new(), Usage::default()));
+                }
+            },
+            None => match ai::require_provider(&self.registry) {
+                Ok(provider) => provider,
+                Err(error) => {
+                    return Err(failure(&error.to_string(), Vec::new(), Usage::default()));
+                }
+            },
         };
 
         let deadline = Instant::now().checked_add(self.timeout).ok_or_else(|| {
@@ -170,6 +176,12 @@ impl LlmAgent {
         let mut last_text = String::new();
 
         for _step in 0..max_steps {
+            if input.cancellation.is_cancelled() {
+                return Err(failure("Agent run was cancelled", steps, usage));
+            }
+            if Instant::now() >= deadline {
+                return Err(failure("Agent run timed out", steps, usage));
+            }
             let chat = Chat {
                 messages: messages.clone(),
                 tools: tool_definitions.clone(),
@@ -336,6 +348,12 @@ impl LlmAgent {
         }
 
         if options.final_synthesis_on_budget_exhaustion {
+            if input.cancellation.is_cancelled() {
+                return Err(failure("Agent run was cancelled", steps, usage));
+            }
+            if Instant::now() >= deadline {
+                return Err(failure("Agent run timed out", steps, usage));
+            }
             let mut synthesis_messages = messages;
             synthesis_messages.push(Message {
                 role: Role::User,

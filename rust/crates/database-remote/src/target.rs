@@ -1,11 +1,13 @@
 //! SSRF and URL-injection validation for remote PostgreSQL and MySQL database targets.
 
 use std::collections::{BTreeMap, HashSet};
+use std::fmt::Write as _;
 use std::net::{IpAddr, SocketAddr};
 
+use molecule_api::database::{DatabaseConfig, DatabaseSsl};
 use molecule_api::uptime::is_public_address;
 
-use crate::RemoteDbError;
+use crate::{DEFAULT_TIMEOUT_MS, RemoteDbError};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ServerEngine {
@@ -30,6 +32,136 @@ pub struct ServerTarget {
     pub password: Option<String>,
     pub resolved_addresses: Vec<SocketAddr>,
     pub query_params: BTreeMap<String, String>,
+}
+
+impl ServerTarget {
+    /// Build a sanitized PostgreSQL [`DatabaseConfig`] from this validated target.
+    ///
+    /// Pins the resolved IP address when TLS hostname verification is not required, and preserves
+    /// the original hostname when `verify-ca` / `verify-full` TLS is active so SNI and SAN checks pass.
+    pub fn to_postgres_database_config(&self, pool_size: u32) -> DatabaseConfig {
+        let pinned = self
+            .resolved_addresses
+            .first()
+            .map(|addr| addr.ip().to_string())
+            .unwrap_or_else(|| self.host.clone());
+        let is_loopback = self
+            .resolved_addresses
+            .first()
+            .is_some_and(|addr| addr.ip().is_loopback());
+
+        let (ssl, dial_host) = match self.query_params.get("sslmode").map(String::as_str) {
+            Some("disable") => (DatabaseSsl::Enabled(false), pinned),
+            Some("no-verify" | "require") => (
+                DatabaseSsl::Config {
+                    reject_unauthorized: Some(false),
+                    ca: None,
+                    key: None,
+                    cert: None,
+                },
+                pinned,
+            ),
+            Some("verify-ca" | "verify-full") => (DatabaseSsl::Enabled(true), self.host.clone()),
+            _ if is_loopback => (DatabaseSsl::Enabled(false), pinned),
+            _ => (DatabaseSsl::Enabled(true), self.host.clone()),
+        };
+
+        let timeout_ms = self
+            .query_params
+            .get("connect_timeout")
+            .and_then(|value| value.parse::<u64>().ok())
+            .filter(|&secs| secs > 0)
+            .map_or(DEFAULT_TIMEOUT_MS, |secs| secs.saturating_mul(1_000));
+
+        DatabaseConfig {
+            host: Some(dial_host),
+            port: Some(self.port),
+            database: (!self.database.is_empty()).then(|| self.database.clone()),
+            user: self.username.clone(),
+            password: self.password.clone(),
+            connection_string: None,
+            max: Some(pool_size),
+            min: None,
+            connection_timeout_millis: Some(timeout_ms),
+            idle_timeout_millis: None,
+            ssl: Some(ssl),
+        }
+    }
+
+    /// Reconstruct a canonical, parameter-sanitized MySQL connection URL from this validated target.
+    pub fn sanitized_mysql_url(&self) -> String {
+        let ssl_mode = self
+            .query_params
+            .get("ssl-mode")
+            .map(|value| value.to_ascii_uppercase().replace('-', "_"));
+        let needs_hostname = matches!(ssl_mode.as_deref(), Some("VERIFY_CA" | "VERIFY_IDENTITY"));
+        let host_segment = if needs_hostname {
+            format_url_host(&self.host)
+        } else if let Some(addr) = self.resolved_addresses.first() {
+            match addr.ip() {
+                IpAddr::V4(v4) => v4.to_string(),
+                IpAddr::V6(v6) => format!("[{v6}]"),
+            }
+        } else {
+            format_url_host(&self.host)
+        };
+
+        let mut url = String::from("mysql://");
+        match (&self.username, &self.password) {
+            (Some(user), Some(pass)) => {
+                url.push_str(&percent_encode_userinfo(user));
+                url.push(':');
+                url.push_str(&percent_encode_userinfo(pass));
+                url.push('@');
+            }
+            (Some(user), None) => {
+                url.push_str(&percent_encode_userinfo(user));
+                url.push('@');
+            }
+            (None, Some(pass)) => {
+                url.push(':');
+                url.push_str(&percent_encode_userinfo(pass));
+                url.push('@');
+            }
+            (None, None) => {}
+        }
+        let _ = write!(url, "{host_segment}:{}/{}", self.port, self.database);
+        if let Some(mode) = ssl_mode {
+            let _ = write!(url, "?ssl-mode={mode}");
+        }
+        url
+    }
+
+    /// Build a sanitized MySQL [`DatabaseConfig`] from this validated target without falling back
+    /// to ambient `MYSQL_*` environment variables.
+    pub fn to_mysql_database_config(&self, pool_size: u32) -> DatabaseConfig {
+        DatabaseConfig {
+            connection_string: Some(self.sanitized_mysql_url()),
+            max: Some(pool_size),
+            connection_timeout_millis: Some(DEFAULT_TIMEOUT_MS),
+            ..DatabaseConfig::default()
+        }
+    }
+}
+
+fn format_url_host(host: &str) -> String {
+    if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]")
+    } else {
+        host.to_owned()
+    }
+}
+
+fn percent_encode_userinfo(input: &str) -> String {
+    let mut encoded = String::with_capacity(input.len());
+    for byte in input.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(char::from(byte));
+        } else {
+            let _ = write!(encoded, "%{byte:02X}");
+        }
+    }
+    encoded
 }
 
 const PG_ALLOWED_PARAMS: &[&str] = &[

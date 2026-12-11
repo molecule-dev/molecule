@@ -216,12 +216,11 @@ impl Capture {
         &self,
         method_id: &str,
     ) -> Result<Option<PaymentMethod>, PaymentError> {
-        Ok(self
-            .state()?
-            .cards
-            .methods
-            .get(method_id)
-            .map(|entry| entry.method.clone()))
+        Ok(self.state()?.cards.methods.get(method_id).map(|entry| {
+            let mut method = entry.method.clone();
+            method.customer_id = entry.customer_id.clone();
+            method
+        }))
     }
 
     pub(super) fn detach_captured_method(&self, method_id: &str) -> Result<bool, PaymentError> {
@@ -230,7 +229,10 @@ impl Capture {
             .cards
             .methods
             .get_mut(method_id)
-            .and_then(|entry| entry.customer_id.take())
+            .and_then(|entry| {
+                entry.method.customer_id = None;
+                entry.customer_id.take()
+            })
             .is_some();
         if detached {
             state.record_op(

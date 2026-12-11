@@ -2,7 +2,9 @@
 
 use std::{
     collections::HashSet,
+    net::SocketAddr,
     sync::{Arc, Mutex, Weak},
+    time::Duration,
 };
 
 use async_trait::async_trait;
@@ -83,21 +85,45 @@ pub struct SocketRealtime {
     inner: Arc<Inner>,
 }
 
-/// Resolve the standalone Socket.IO listening port using the TS precedence:
-/// explicit port -> `SOCKETIO_PORT` -> `PORT + 1000` -> `3000`.
-pub fn resolve_port(explicit: Option<u16>) -> u16 {
-    if let Some(port) = explicit {
+/// Transport-level Socket.IO / Engine.IO options corresponding to TS `serverOptions`.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ServerOptions {
+    /// HTTP/WebSocket mount path (defaults to `"/socket.io"`).
+    pub req_path: Option<String>,
+    /// Maximum wire payload size in bytes (capped at `MAX_WIRE_BYTES` when omitted).
+    pub max_payload: Option<u64>,
+    /// Maximum buffered packets per connection (defaults to `64`).
+    pub max_buffer_size: Option<usize>,
+    /// Engine.IO ping interval.
+    pub ping_interval: Option<Duration>,
+    /// Engine.IO ping timeout.
+    pub ping_timeout: Option<Duration>,
+    /// Socket.IO namespace connect timeout.
+    pub connect_timeout: Option<Duration>,
+}
+
+/// Resolve the standalone Socket.IO listening port from explicit value and env strings
+/// using the TS precedence: explicit port -> `SOCKETIO_PORT` -> `PORT + 1000` -> `3000`.
+pub fn resolve_port_from(
+    explicit: Option<u16>,
+    socketio_port: Option<&str>,
+    api_port: Option<&str>,
+) -> u16 {
+    if let Some(port) = explicit
+        && port > 0
+    {
         return port;
     }
-    if let Ok(raw) = std::env::var("SOCKETIO_PORT")
+    if let Some(raw) = socketio_port
         && let Ok(port) = raw.trim().parse::<u16>()
         && port > 0
     {
         return port;
     }
-    if let Ok(raw) = std::env::var("PORT")
-        && let Ok(api_port) = raw.trim().parse::<u16>()
-        && let Some(port) = api_port.checked_add(1000)
+    if let Some(raw) = api_port
+        && let Ok(api) = raw.trim().parse::<u16>()
+        && api > 0
+        && let Some(port) = api.checked_add(1000)
         && port > 0
     {
         return port;
@@ -105,14 +131,35 @@ pub fn resolve_port(explicit: Option<u16>) -> u16 {
     3000
 }
 
+/// Resolve the standalone Socket.IO listening port using the TS precedence:
+/// explicit port -> `SOCKETIO_PORT` -> `PORT + 1000` -> `3000`.
+pub fn resolve_port(explicit: Option<u16>) -> u16 {
+    let socketio = std::env::var("SOCKETIO_PORT").ok();
+    let api = std::env::var("PORT").ok();
+    resolve_port_from(explicit, socketio.as_deref(), api.as_deref())
+}
+
 /// Alias matching `@molecule/api-realtime-socketio`'s `createProvider`.
 pub fn create_provider(config: Config) -> Result<(SocketIoLayer, SocketRealtime)> {
     SocketRealtime::new(config)
 }
 
+/// Create a Socket.IO realtime provider with custom Engine.IO/Socket.IO [`ServerOptions`].
+pub fn create_provider_with_options(
+    config: Config,
+    options: ServerOptions,
+) -> Result<(SocketIoLayer, SocketRealtime)> {
+    SocketRealtime::with_options(config, options)
+}
+
 impl SocketRealtime {
     /// Returns a Tower layer for the application's Axum HTTP server.
     pub fn new(config: Config) -> Result<(SocketIoLayer, Self)> {
+        Self::with_options(config, ServerOptions::default())
+    }
+
+    /// Returns a Tower layer configured with custom Engine.IO/Socket.IO [`ServerOptions`].
+    pub fn with_options(config: Config, options: ServerOptions) -> Result<(SocketIoLayer, Self)> {
         if !config.namespace.starts_with('/')
             || !valid(&config.namespace)
             || config.application_events.len() > 128
@@ -123,13 +170,45 @@ impl SocketRealtime {
         {
             return Err(RealtimeError::InvalidInput);
         }
-        let (layer, io) = SocketIo::builder()
-            .max_payload(MAX_WIRE_BYTES)
-            .max_buffer_size(64)
-            .build_layer();
+        if let Some(path) = &options.req_path
+            && (!path.starts_with('/') || !valid(path))
+        {
+            return Err(RealtimeError::InvalidInput);
+        }
+        if options.max_payload == Some(0)
+            || options.max_buffer_size == Some(0)
+            || options.ping_interval.is_some_and(|d| d.is_zero())
+            || options.ping_timeout.is_some_and(|d| d.is_zero())
+            || options.connect_timeout.is_some_and(|d| d.is_zero())
+        {
+            return Err(RealtimeError::InvalidInput);
+        }
+        let mut unique_events = Vec::with_capacity(config.application_events.len());
+        let mut seen = HashSet::with_capacity(config.application_events.len());
+        for event in config.application_events {
+            if seen.insert(event.clone()) {
+                unique_events.push(event);
+            }
+        }
+        let mut builder = SocketIo::builder()
+            .max_payload(options.max_payload.unwrap_or(MAX_WIRE_BYTES))
+            .max_buffer_size(options.max_buffer_size.unwrap_or(64));
+        if let Some(path) = options.req_path {
+            builder = builder.req_path(path);
+        }
+        if let Some(ping_interval) = options.ping_interval {
+            builder = builder.ping_interval(ping_interval);
+        }
+        if let Some(ping_timeout) = options.ping_timeout {
+            builder = builder.ping_timeout(ping_timeout);
+        }
+        if let Some(connect_timeout) = options.connect_timeout {
+            builder = builder.connect_timeout(connect_timeout);
+        }
+        let (layer, io) = builder.build_layer();
         let inner = Arc::new(Inner {
             state: Mutex::default(),
-            application_events: config.application_events,
+            application_events: unique_events,
         });
         let weak = Arc::downgrade(&inner);
         io.ns(
@@ -181,22 +260,31 @@ fn connect(inner: &Arc<Inner>, socket: SocketRef, auth: Metadata) {
     on_message(inner, &socket);
     on_disconnect(inner, &socket);
     let mut metadata = Metadata::new();
-    let headers = &socket.req_parts().headers;
+    let req_parts = socket.req_parts();
+    let headers = &req_parts.headers;
     if let Some(remote) = headers
         .get("x-forwarded-for")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.split(',').next())
         .map(str::trim)
         .filter(|v| !v.is_empty())
+        .map(str::to_owned)
         .or_else(|| {
             headers
                 .get("x-real-ip")
                 .and_then(|v| v.to_str().ok())
                 .map(str::trim)
                 .filter(|v| !v.is_empty())
+                .map(str::to_owned)
+        })
+        .or_else(|| {
+            req_parts
+                .extensions
+                .get::<SocketAddr>()
+                .map(ToString::to_string)
         })
     {
-        metadata.insert("remoteAddress".into(), Value::String(remote.to_owned()));
+        metadata.insert("remoteAddress".into(), Value::String(remote));
     }
     for handler in reactions {
         handler(&client, &metadata);
@@ -395,9 +483,7 @@ fn on_message(inner: &Arc<Inner>, socket: &SocketRef) {
                 let Some(inner) = weak.upgrade() else {
                     return;
                 };
-                let Ok(data) = data else {
-                    return;
-                };
+                let data = data.unwrap_or(Value::Null);
                 let client = socket.id.to_string();
                 let (rooms, hooks) = {
                     let state = inner.state.lock().expect("Socket.IO state");
@@ -494,6 +580,12 @@ impl Provider for SocketRealtime {
 
     async fn join_room(&self, room: &str, client: &str) -> Result<()> {
         let mut state = self.inner.state.lock().expect("Socket.IO state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
+        if !state.managed.contains_key(room) {
+            return Err(RealtimeError::RoomNotFound);
+        }
         let socket = state
             .sockets
             .get(client)
@@ -514,6 +606,7 @@ impl Provider for SocketRealtime {
         let limit = managed
             .options
             .max_clients
+            .filter(|&n| n > 0)
             .unwrap_or(MAX_ROOM_CLIENTS)
             .min(MAX_ROOM_CLIENTS);
         if managed.members.len() >= limit || count >= MAX_MEMBERSHIPS {
@@ -526,6 +619,9 @@ impl Provider for SocketRealtime {
 
     async fn leave_room(&self, room: &str, client: &str) -> Result<()> {
         let mut state = self.inner.state.lock().expect("Socket.IO state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         let socket = state.sockets.get(client).cloned();
         let managed = state
             .managed
@@ -544,6 +640,9 @@ impl Provider for SocketRealtime {
 
     async fn broadcast(&self, room: &str, event: &str, data: Value) -> Result<()> {
         let state = self.inner.state.lock().expect("Socket.IO state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         let mut clients = HashSet::new();
         if let Some(managed) = state.managed.get(room) {
             clients.extend(managed.members.keys());
@@ -561,6 +660,9 @@ impl Provider for SocketRealtime {
 
     async fn send_to(&self, client: &str, event: &str, data: Value) -> Result<()> {
         let state = self.inner.state.lock().expect("Socket.IO state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         let socket = state
             .sockets
             .get(client)
@@ -612,6 +714,9 @@ impl Provider for SocketRealtime {
 
     async fn get_presence(&self, room: &str) -> Result<Vec<Presence>> {
         let state = self.inner.state.lock().expect("Socket.IO state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         let members = state
             .managed
             .get(room)
@@ -623,6 +728,9 @@ impl Provider for SocketRealtime {
 
     async fn get_rooms(&self) -> Result<Vec<Room>> {
         let state = self.inner.state.lock().expect("Socket.IO state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         let rooms = state
             .managed
             .iter()

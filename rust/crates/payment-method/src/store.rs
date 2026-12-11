@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{fmt, sync::Arc};
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::{
@@ -36,6 +36,36 @@ impl From<DatabaseError> for SetupIntentError {
             ErrorKind::UniqueViolation => Self::CustomerConflict,
             _ => Self::Failed,
         }
+    }
+}
+
+/// Failure returned while verifying provider ownership and attaching a saved payment method.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AttachPaymentMethodError {
+    NotConfigured(ConfigNotConfigured),
+    Unsupported,
+    NotFound,
+    Failed,
+}
+
+impl fmt::Display for AttachPaymentMethodError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotConfigured(cfg) => fmt::Display::fmt(cfg, formatter),
+            Self::Unsupported => {
+                formatter.write_str("A payment method provider is not configured.")
+            }
+            Self::NotFound => formatter.write_str("Payment method not found."),
+            Self::Failed => formatter.write_str("Failed to attach payment method."),
+        }
+    }
+}
+
+impl std::error::Error for AttachPaymentMethodError {}
+
+impl From<DatabaseError> for AttachPaymentMethodError {
+    fn from(_error: DatabaseError) -> Self {
+        Self::Failed
     }
 }
 
@@ -210,6 +240,128 @@ impl PaymentMethodStore {
                     }
                 }
                 Ok(intent)
+            })
+        })
+        .await
+    }
+
+    pub async fn attach_payment_method(
+        &self,
+        user_id: Uuid,
+        provider_payment_method_id: &str,
+        provider: Arc<dyn PaymentProvider>,
+        records: Option<Arc<dyn PaymentAccountLookup>>,
+    ) -> std::result::Result<SavedMethod, AttachPaymentMethodError> {
+        let dialect = self.dialect;
+        let method_id = provider_payment_method_id.to_owned();
+        with_transaction::<_, AttachPaymentMethodError>(self.database.as_ref(), move |transaction| {
+            Box::pin(async move {
+                lock_account(transaction, dialect, user_id).await?;
+                let stored = stored_customer_tx(transaction, user_id).await?;
+                let mut customer_id = stored.clone();
+                if customer_id.is_none() {
+                    customer_id = method_customer_tx(transaction, user_id).await?;
+                }
+                if customer_id.is_none() {
+                    if let Some(records) = records {
+                        if let Ok(Some(payment)) = records.lookup(user_id, PROVIDER_NAME).await {
+                            customer_id = payment
+                                .data
+                                .get("customerId")
+                                .and_then(|value| value.as_str())
+                                .filter(|value| !value.is_empty())
+                                .map(str::to_owned);
+                        }
+                    }
+                }
+                let pm = match provider.payment_method(&method_id).await {
+                    Ok(Some(method)) => method,
+                    Ok(None) | Err(PaymentError::NotFound | PaymentError::InvalidInput) => {
+                        return Err(AttachPaymentMethodError::NotFound);
+                    }
+                    Err(PaymentError::NotConfigured(cfg)) => {
+                        return Err(AttachPaymentMethodError::NotConfigured(cfg));
+                    }
+                    Err(PaymentError::Unsupported) => {
+                        return Err(AttachPaymentMethodError::Unsupported);
+                    }
+                    Err(_) => return Err(AttachPaymentMethodError::Failed),
+                };
+                let Some(customer_id) = customer_id.filter(|id| !id.is_empty()) else {
+                    return Err(AttachPaymentMethodError::NotFound);
+                };
+                if method_id.trim().is_empty()
+                    || pm.id != method_id
+                    || pm.customer_id.as_deref() != Some(customer_id.as_str())
+                {
+                    return Err(AttachPaymentMethodError::NotFound);
+                }
+                if stored.is_none() {
+                    if let Err(error) = transaction
+                        .query(
+                            "INSERT INTO payment_method_customers (\"userId\", provider, \"customerId\") VALUES ($1, $2, $3)",
+                            &[
+                                Parameter::Uuid(user_id),
+                                Parameter::Text(PROVIDER_NAME),
+                                Parameter::Text(&customer_id),
+                            ],
+                        )
+                        .await
+                    {
+                        return Err(match error.kind() {
+                            ErrorKind::UniqueViolation => AttachPaymentMethodError::NotFound,
+                            _ => AttachPaymentMethodError::Failed,
+                        });
+                    }
+                }
+                let existing = transaction
+                    .query(
+                        "SELECT * FROM payment_methods WHERE \"providerPaymentMethodId\" = $1",
+                        &[Parameter::Text(&pm.id)],
+                    )
+                    .await?
+                    .rows
+                    .into_iter()
+                    .next()
+                    .map(saved)
+                    .transpose()?;
+                if let Some(existing) = existing {
+                    if existing.user_id != user_id || existing.provider_customer_id != customer_id {
+                        return Err(AttachPaymentMethodError::NotFound);
+                    }
+                    return Ok(existing);
+                }
+                let any = transaction
+                    .query(
+                        "SELECT 1 FROM payment_methods WHERE \"userId\" = $1 LIMIT 1",
+                        &[Parameter::Uuid(user_id)],
+                    )
+                    .await?;
+                let is_default = any.rows.is_empty();
+                let params = [
+                    Parameter::Uuid(Uuid::new_v4()),
+                    Parameter::Uuid(user_id),
+                    Parameter::Text(PROVIDER_NAME),
+                    Parameter::Text(&customer_id),
+                    Parameter::Text(&pm.id),
+                    Parameter::Text(&pm.last4),
+                    Parameter::Text(&pm.brand),
+                    Parameter::Integer(i64::from(pm.exp_month)),
+                    Parameter::Integer(i64::from(pm.exp_year)),
+                    Parameter::Boolean(is_default),
+                    Parameter::Timestamp(Utc::now()),
+                ];
+                let row = transaction
+                    .query(
+                        "INSERT INTO payment_methods (id, \"userId\", provider, \"providerCustomerId\", \"providerPaymentMethodId\", last4, brand, \"expMonth\", \"expYear\", \"isDefault\", \"createdAt\") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *",
+                        &params,
+                    )
+                    .await?
+                    .rows
+                    .into_iter()
+                    .next()
+                    .ok_or_else(decode_error)?;
+                Ok(saved(row)?)
             })
         })
         .await

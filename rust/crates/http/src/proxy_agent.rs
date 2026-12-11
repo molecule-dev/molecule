@@ -243,6 +243,7 @@ impl Agents {
             redirects: 0,
             content_mode: crate::ContentMode::Raw,
             restrict_redirect_origin: false,
+            default_json_content_type: false,
         });
         cache.insert(key, fetch.clone());
         Ok(Some(fetch))

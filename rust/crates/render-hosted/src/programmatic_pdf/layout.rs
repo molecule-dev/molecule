@@ -11,17 +11,36 @@ use molecule_api::{
 };
 use serde_json::{Map, Value};
 
-use super::{Config, Font, MAX_HTML_BYTES, MAX_PAGES, Result, save};
+use super::{Config, Font, MAX_HTML_BYTES, MAX_PAGES, Result, save, truetype::TrueTypeFont};
 
-pub(super) fn render(html: &str, options: &Options, config: &Config) -> Result<Vec<u8>> {
+pub(super) fn render(
+    html: &str,
+    options: &Options,
+    config: &Config,
+    custom_font: Option<&TrueTypeFont>,
+) -> Result<Vec<u8>> {
     let bounds = Bounds::new(options)?;
     let mut doc = Document::with_version("1.5");
     let root = doc.new_object_id();
-    let (regular, bold, italic, bold_italic) = config.font.names();
-    let regular = font(&mut doc, regular);
-    let bold = font(&mut doc, bold);
-    let italic = font(&mut doc, italic);
-    let bold_italic = font(&mut doc, bold_italic);
+    let (regular, bold, italic, bold_italic, char_width_ratio) = if let Some(custom) = custom_font {
+        let embedded = custom.embed(&mut doc);
+        (
+            embedded,
+            embedded,
+            embedded,
+            embedded,
+            custom.avg_width_ratio(),
+        )
+    } else {
+        let (regular, bold, italic, bold_italic) = config.font.standard_names();
+        (
+            font(&mut doc, regular),
+            font(&mut doc, bold),
+            font(&mut doc, italic),
+            font(&mut doc, bold_italic),
+            0.54,
+        )
+    };
     let resources = doc.add_object(dictionary! {
         "Font" => dictionary! {
             "F1" => regular,
@@ -73,7 +92,7 @@ pub(super) fn render(html: &str, options: &Options, config: &Config) -> Result<V
                 let max_indent = (bounds.width - bounds.left - bounds.right - size * 2.0).max(0.0);
                 let x = bounds.left + indent.min(max_indent);
                 let available = (bounds.width - x - bounds.right).max(size);
-                let width = (available / (size * 0.54)).floor() as usize;
+                let width = (available / (size * char_width_ratio)).floor() as usize;
                 let font_key = if heading > 0 {
                     "F2"
                 } else {
@@ -139,9 +158,9 @@ fn heading_size(level: u8) -> Option<f32> {
 }
 
 impl Font {
-    fn names(self) -> (&'static str, &'static str, &'static str, &'static str) {
+    fn standard_names(&self) -> (&'static str, &'static str, &'static str, &'static str) {
         match self {
-            Self::Helvetica => (
+            Self::Helvetica | Self::CustomPath(_) => (
                 "Helvetica",
                 "Helvetica-Bold",
                 "Helvetica-Oblique",

@@ -264,3 +264,41 @@ fn quoted_literal(value: &str) -> Result<String, sqlx::Error> {
         value.replace('\\', "\\\\").replace('\'', "''")
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn postgres_setup_substitutes_all_quoted_placeholders_and_rejects_invalid_inputs() {
+        let dir = Path::new(".");
+        let pw = SecretValue::new(r"pw'with\slash");
+        let options = PostgresSetupOptions {
+            database: Some("app\"db"),
+            user: Some("app_user"),
+            password: Some(&pw),
+            ..PostgresSetupOptions::new(dir)
+        };
+        let sql = r#"
+            -- "molecule-database" in line comment stays untouched
+            /* "molecule-user" in block comment stays untouched */
+            CREATE DATABASE "molecule-database";
+            GRANT ALL ON DATABASE "molecule-database" TO "molecule-user";
+            ALTER ROLE "molecule-user" WITH PASSWORD 'molecule-password';
+            SELECT $$'molecule-password'$$ AS dollar_literal;
+        "#;
+        let out = substitute(sql, &options).unwrap();
+        assert!(out.contains(r#"-- "molecule-database" in line comment"#));
+        assert!(out.contains(r#"/* "molecule-user" in block comment"#));
+        assert!(out.contains(r#"CREATE DATABASE "app""db";"#));
+        assert!(out.contains(r#"GRANT ALL ON DATABASE "app""db" TO "app_user";"#));
+        assert!(out.contains(r#"WITH PASSWORD E'pw''with\\slash';"#));
+        assert!(out.contains(r#"SELECT $$'molecule-password'$$ AS dollar_literal;"#));
+
+        // NUL bytes and identifiers > 63 bytes are rejected.
+        let bad_id = "a".repeat(64);
+        assert!(quoted_identifier(&bad_id).is_err());
+        assert!(quoted_identifier("bad\0name").is_err());
+        assert!(quoted_literal("bad\0pw").is_err());
+    }
+}
