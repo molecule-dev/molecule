@@ -60,7 +60,7 @@ func TestE2BScopedControlPlaneAndProcessProtocol(t *testing.T) {
 				request.Metadata[scopeLabel] != "go-fixture-team" || request.Metadata[projectLabel] != "go-fixture-project" ||
 				request.Network.AllowPublicTraffic || len(request.Network.DenyOut) != 1 || request.Network.DenyOut[0] != "0.0.0.0/0" ||
 				len(request.Network.AllowOut) != 1 || r.Header.Get("Idempotency-Key") == "" ||
-				!request.AutoPause || request.AutoPauseMemory == nil || !*request.AutoPauseMemory ||
+				!request.AutoPause || request.AutoPauseMemory == nil || !*request.AutoPauseMemory || request.AutoResume == nil || request.AutoResume.Enabled ||
 				len(request.Mounts) != 1 || request.Mounts[0].Path != "/workspace/data" || request.Env["GO_VERIFY"] != "go-fixture-value" {
 				t.Error("sandbox creation lost network, persistence, scope, or idempotency settings")
 			}

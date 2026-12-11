@@ -126,6 +126,10 @@ type network struct {
 	AllowPublicTraffic bool     `json:"allowPublicTraffic"`
 }
 
+type resumeControl struct {
+	Enabled bool `json:"enabled"`
+}
+
 type createWire struct {
 	Template        string            `json:"templateID"`
 	Metadata        map[string]string `json:"metadata"`
@@ -133,6 +137,7 @@ type createWire struct {
 	Timeout         int               `json:"timeout"`
 	AutoPause       bool              `json:"autoPause"`
 	AutoPauseMemory *bool             `json:"autoPauseMemory,omitempty"`
+	AutoResume      *resumeControl    `json:"autoResume"`
 	AllowInternet   *bool             `json:"allow_internet_access,omitempty"`
 	Network         network           `json:"network"`
 	Mounts          []mount           `json:"volumeMounts,omitempty"`
@@ -237,7 +242,7 @@ func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesa
 		labels[key] = value
 	}
 	body := createWire{Template: template, Metadata: labels, Env: maps.Clone(input.Env), Timeout: seconds(lifetime),
-		AutoPause: !input.Ephemeral, Network: network{AllowPublicTraffic: p.config.AllowPublicTraffic}}
+		AutoPause: !input.Ephemeral, AutoResume: &resumeControl{Enabled: false}, Network: network{AllowPublicTraffic: p.config.AllowPublicTraffic}}
 	if body.AutoPause {
 		memory := true
 		body.AutoPauseMemory = &memory
@@ -342,39 +347,55 @@ func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesan
 		parameters.Set("state", "paused")
 	}
 	result := make([]codesandbox.Descriptor, 0)
+	err := p.visitSandboxRows(ctx, parameters, func(row sandboxWire) error {
+		if query.ProjectID != "" && row.Metadata[projectLabel] != query.ProjectID {
+			return nil
+		}
+		item, err := describe(row)
+		if err != nil || !segmentPattern.MatchString(row.ID) {
+			return codesandbox.ErrUpstream
+		}
+		if query.Matches(item) {
+			result = append(result, item)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (p *Provider) visitSandboxRows(ctx context.Context, parameters url.Values, visit func(sandboxWire) error) error {
 	seen := make(map[string]bool)
 	for range 100 {
 		reply, err := p.send(ctx, http.MethodGet, "/v2/sandboxes", parameters, nil, nil)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		var rows []sandboxWire
 		if json.Unmarshal(reply.Body, &rows) != nil || rows == nil {
-			return nil, codesandbox.ErrUpstream
+			return codesandbox.ErrUpstream
 		}
 		for _, row := range rows {
-			if row.Metadata[scopeLabel] != p.config.Scope || query.ProjectID != "" && row.Metadata[projectLabel] != query.ProjectID {
+			if row.Metadata[scopeLabel] != p.config.Scope {
 				continue
 			}
-			item, err := describe(row)
-			if err != nil || !segmentPattern.MatchString(row.ID) {
-				return nil, codesandbox.ErrUpstream
-			}
-			if query.Matches(item) {
-				result = append(result, item)
+			if err := visit(row); err != nil {
+				return err
 			}
 		}
 		next := reply.Header.Get("X-Next-Token")
 		if next == "" {
-			return result, nil
+			return nil
 		}
 		if len(next) > 4096 || seen[next] {
-			return nil, codesandbox.ErrUpstream
+			return codesandbox.ErrUpstream
 		}
 		seen[next] = true
 		parameters.Set("nextToken", next)
 	}
-	return nil, codesandbox.ErrUpstream
+	return codesandbox.ErrUpstream
 }
 
 func (p *Provider) destroyCreated(ctx context.Context, id string) error {

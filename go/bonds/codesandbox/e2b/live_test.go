@@ -136,3 +136,75 @@ func TestE2BIsolatedSandboxLive(t *testing.T) {
 		t.Fatal("deleted sandbox was not reported missing")
 	}
 }
+
+func TestE2BScopedVolumeAPILive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_VOLUME") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B volume verification requires configured credentials and explicit opt-in")
+	}
+	scope := "go-" + strings.ToLower(rand.Text())
+	name := scope + "-workspace"
+	provider, err := New(Config{Scope: scope, Template: "base", Lifetime: 2 * time.Minute})
+	if err != nil {
+		t.Fatal("could not initialize E2B volume verification")
+	}
+	check := func(step string, err error) {
+		t.Helper()
+		if err != nil {
+			var vendor *vendorwire.Failure
+			if errors.As(err, &vendor) {
+				t.Fatalf("%s failed with HTTP %d", step, vendor.Status)
+			}
+			t.Fatalf("%s failed (%T)", step, err)
+		}
+	}
+	ctx := t.Context()
+	exists, err := provider.VolumeExists(ctx, name)
+	check("list E2B volumes", err)
+	if exists {
+		t.Fatal("the freshly generated volume name already exists")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		defer cancel()
+		if err := provider.RemoveVolume(cleanup, name); err != nil {
+			t.Error("could not clean up the isolated E2B volume")
+		}
+	})
+	check("create isolated volume", provider.CreateVolume(ctx, name))
+	check("reapply isolated volume creation", provider.CreateVolume(ctx, name))
+	const mountPath = "/mnt/go-workspace"
+	const file = mountPath + "/go-durability-probe"
+	marker := []byte("go-e2b-volume-persistence")
+	boot := func() codesandbox.Sandbox {
+		t.Helper()
+		handle, err := provider.Create(ctx, codesandbox.Create{ProjectID: scope, Ephemeral: true, VolumeName: name, VolumeMountPath: mountPath})
+		check("boot disposable sandbox with its isolated volume", err)
+		t.Cleanup(func() {
+			cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			if err := provider.Destroy(cleanup, handle.ID()); err != nil {
+				t.Error("could not clean up the disposable E2B volume sandbox")
+			}
+		})
+		return handle
+	}
+	first := boot()
+	check("write the isolated E2B volume fixture", first.WriteFile(ctx, file, marker))
+	volumes, err := provider.ListVolumes(ctx, codesandbox.ListVolumesOptions{NamePrefix: name})
+	check("read scoped attached volume state", err)
+	if len(volumes) != 1 || volumes[0].Name != name || !volumes[0].Attached {
+		t.Fatal("the scoped volume did not report its observed attachment")
+	}
+	check("destroy the first disposable sandbox", provider.Destroy(ctx, first.ID()))
+	second := boot()
+	data, err := second.ReadFile(ctx, file)
+	check("read the volume after replacing the sandbox", err)
+	if second.ID() == first.ID() || !bytes.Equal(data, marker) {
+		t.Fatal("the scoped volume did not preserve its files across sandbox replacement")
+	}
+	check("destroy the second disposable sandbox", provider.Destroy(ctx, second.ID()))
+	check("remove isolated volume", provider.RemoveVolume(ctx, name))
+	if found, err := provider.VolumeExists(ctx, name); err != nil || found {
+		t.Fatal("the disposable volume was not removed")
+	}
+}
