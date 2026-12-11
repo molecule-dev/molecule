@@ -193,10 +193,31 @@ enum InBandErrors {
     PreserveKey,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum UsageSelection {
+    MostComplete,
+    FinalOnly,
+}
+
 async fn collect_chat(
     provider: &dyn AiProvider,
     params: Chat,
     in_band_errors: InBandErrors,
+) -> Result<(String, Option<Usage>), TextError> {
+    collect_chat_usage(
+        provider,
+        params,
+        in_band_errors,
+        UsageSelection::MostComplete,
+    )
+    .await
+}
+
+async fn collect_chat_usage(
+    provider: &dyn AiProvider,
+    params: Chat,
+    in_band_errors: InBandErrors,
+    usage_selection: UsageSelection,
 ) -> Result<(String, Option<Usage>), TextError> {
     const MAX_TEXT_BYTES: usize = 1024 * 1024;
     let cancel = params.cancellation.clone();
@@ -219,6 +240,12 @@ async fn collect_chat(
                     return Err(TextError::OutputTooLarge);
                 }
                 text.push_str(&content);
+            }
+            Some(Ok(Event::Usage { .. })) if usage_selection == UsageSelection::FinalOnly => {}
+            Some(Ok(Event::Done {
+                usage: reported, ..
+            })) if usage_selection == UsageSelection::FinalOnly => {
+                usage = Some(reported);
             }
             Some(Ok(
                 Event::Usage { usage: reported }

@@ -7,13 +7,17 @@ use async_trait::async_trait;
 use molecule_api::{
     ai::{Chat, Role, Usage},
     bond::{Category, Registry},
-    middleware::validation::coerce_number,
+    middleware::validation::{coerce_number, trim_coercion_whitespace},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
-use crate::{ProviderAccess, TextError, chat_provider, complete, message, resolve, set_named};
+use crate::{
+    InBandErrors, ProviderAccess, TextError, UsageSelection, chat_provider, collect_chat_usage,
+    message, resolve, set_named,
+};
 
 pub const CLASSIFICATION: Category<dyn Classifier> = Category::new("ai-classification");
 
@@ -139,25 +143,23 @@ impl Classifier for Llm {
             "Candidate labels: {labels}\n\nText to classify:\n{}",
             input.text
         );
-        let (text, usage) = complete(
+        let (text, usage) = collect_chat_usage(
             provider.as_ref(),
             Chat {
                 messages: vec![message(Role::User, user)],
                 system: Some(system.join("\n")),
                 temperature: Some(0.0),
                 model: input.model,
+                stream: false,
                 cancellation: input.cancellation,
                 ..Chat::default()
             },
+            InBandErrors::Fail,
+            UsageSelection::FinalOnly,
         )
         .await?;
         normalize(&text, input.labels, usage)
     }
-}
-
-#[derive(Deserialize)]
-struct ParsedScores {
-    scores: BTreeMap<String, Value>,
 }
 
 fn normalize(
@@ -165,30 +167,41 @@ fn normalize(
     candidates: Vec<String>,
     usage: Option<Usage>,
 ) -> Result<ClassifyResult, TextError> {
-    let source = source
-        .find("```")
-        .and_then(|start| {
-            let rest = source.get(start + 3..)?;
-            let end = rest.find("```")?;
-            Some(&rest[..end])
-        })
-        .unwrap_or(source);
+    let source = fenced_payload(source).unwrap_or(source);
     let start = source.find('{').ok_or(TextError::InvalidScores)?;
-    let parsed = serde_json::Deserializer::from_str(&source[start..])
-        .into_iter::<ParsedScores>()
+    let mut parsed = serde_json::Deserializer::from_str(&source[start..])
+        .into_iter::<BTreeMap<String, Box<RawValue>>>()
         .next()
         .ok_or(TextError::InvalidScores)?
         .map_err(|_| TextError::InvalidScores)?;
+    let scores = parsed.remove("scores").ok_or(TextError::InvalidScores)?;
+    let scores: BTreeMap<String, Box<RawValue>> =
+        serde_json::from_str(scores.get()).map_err(|_| TextError::InvalidScores)?;
     let mut labels: Vec<_> = candidates
         .into_iter()
         .map(|label| {
-            let score = parsed.scores.get(&label).map_or(0.0, score_value);
+            let score = scores
+                .get(&label)
+                .and_then(|value| serde_json::from_str(value.get()).ok())
+                .as_ref()
+                .map_or(0.0, score_value);
             LabelScore { label, score }
         })
         .collect();
     labels.sort_by(|left, right| right.score.total_cmp(&left.score));
     let top = labels[0].label.clone();
     Ok(ClassifyResult { labels, top, usage })
+}
+
+fn fenced_payload(source: &str) -> Option<&str> {
+    let (_, tail) = source.split_once("```")?;
+    let (payload, _) = tail.split_once("```")?;
+    let payload = match payload.get(..4) {
+        Some(language) if language.eq_ignore_ascii_case("json") => &payload[4..],
+        _ => payload,
+    };
+    let payload = trim_coercion_whitespace(payload);
+    (!payload.is_empty()).then_some(payload)
 }
 
 fn score_value(value: &Value) -> f64 {

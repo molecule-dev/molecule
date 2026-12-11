@@ -1,5 +1,6 @@
 use std::{
     collections::VecDeque,
+    process::Command,
     sync::{Arc, Mutex},
 };
 
@@ -8,16 +9,167 @@ use molecule_api::{
     ai::{AI, AiProvider, Chat, ChatStream, Content, Event, Usage},
     bond::Registry,
 };
+use molecule_api_ai_openai::{OpenAi, Options as OpenAiOptions};
 use molecule_api_ai_text::{
     TextError,
-    classification::{self, Classifier, ClassifyInput},
+    classification::{self, Classifier, ClassifyInput, ClassifyResult},
     summarization::{
         self, CachedSummary, ChatSource, LlmConfig, SummarizeInput, Summarizer, SummaryCache,
         SummaryFormat,
     },
 };
-use serde_json::json;
+use serde::Deserialize;
+use serde_json::{Value, json};
 use uuid::Uuid;
+
+#[tokio::test]
+#[ignore = "requires the pinned published classification and AI provider packages"]
+async fn classifier_matches_published_prompt_routing_and_score_contracts() {
+    #[derive(Debug, Deserialize, PartialEq)]
+    struct Call {
+        name: String,
+        messages: Vec<Value>,
+        system: Option<String>,
+        stream: bool,
+        model: Option<String>,
+        temperature: Option<f64>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Case {
+        input: ClassifyInput,
+        chunks: Vec<String>,
+        provider_fails: bool,
+        only_usage: bool,
+        expected: Value,
+        calls: Vec<Call>,
+    }
+
+    let reference = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/classification-reference.mjs"
+        ))
+        .arg(
+            std::env::var_os("MOLECULE_TEST_CLASSIFICATION_LLM_JS_MODULE")
+                .expect("set the published classification provider path"),
+        )
+        .output()
+        .expect("the published provider fixture starts");
+    assert!(
+        reference.status.success(),
+        "published classifier fixture failed"
+    );
+    let cases: Vec<Case> = serde_json::from_slice(&reference.stdout).unwrap();
+    assert_eq!(cases.len(), 13);
+    for case in cases {
+        let mut response: Vec<_> = case.chunks.iter().map(|chunk| text(chunk)).collect();
+        if case.provider_fails {
+            response.push(Event::Error {
+                message: "rust-private-output".into(),
+                error_key: None,
+            });
+        }
+        response.push(Event::Usage {
+            usage: Usage {
+                input_tokens: 37,
+                output_tokens: 29,
+                ..Usage::default()
+            },
+        });
+        if !case.only_usage {
+            response.push(done(17, 9));
+        }
+        let default = Arc::new(FakeChat::new([response.clone()]));
+        let named = Arc::new(FakeChat::new([response]));
+        let registry = Arc::new(Registry::default());
+        registry.bond(AI, default.clone());
+        registry.bond_named(AI, "rust-named", named.clone());
+        let native = classification::Llm::new(&registry)
+            .classify(case.input)
+            .await;
+        match case.expected.as_str() {
+            None => assert_eq!(
+                native.unwrap(),
+                serde_json::from_value::<ClassifyResult>(case.expected).unwrap()
+            ),
+            Some(reason) => assert_eq!(
+                native.unwrap_err(),
+                match reason {
+                    "labels" => TextError::MissingLabels,
+                    "provider" => TextError::MissingChatProvider,
+                    "scores" => TextError::InvalidScores,
+                    "model" => TextError::ProviderFailed,
+                    _ => panic!("unknown fixture failure"),
+                }
+            ),
+        }
+        let mut calls = Vec::new();
+        for (name, chat) in [("rust-default", default), ("rust-named", named)] {
+            for call in chat.calls.lock().unwrap().iter() {
+                let messages: Vec<_> = call
+                    .messages
+                    .iter()
+                    .map(|message| {
+                        let Content::Text(content) = &message.content else {
+                            panic!("expected a text prompt");
+                        };
+                        json!({"role":message.role,"content":content})
+                    })
+                    .collect();
+                calls.push(Call {
+                    name: name.to_owned(),
+                    messages,
+                    system: call.system.clone(),
+                    stream: call.stream,
+                    model: call.model.clone(),
+                    temperature: call.temperature,
+                });
+            }
+        }
+        assert_eq!(calls, case.calls);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the configured OpenAI sandbox credential"]
+async fn classifier_live_openai_returns_only_scoped_candidate_labels() {
+    let key = std::env::var("OPENAI_API_KEY").expect("configure the OpenAI sandbox credential");
+    let provider = OpenAi::new(Some(&key), OpenAiOptions::default())
+        .unwrap_or_else(|_| panic!("OpenAI configuration unavailable"));
+    let registry = Arc::new(Registry::default());
+    registry.bond_named(AI, "rust-live-openai", Arc::new(provider));
+    let result = classification::Llm::new(&registry)
+        .classify(ClassifyInput {
+            text: "Synthetic Rust fixture: please update the credit card on my latest invoice."
+                .into(),
+            labels: ["rust-billing", "rust-weather"].map(str::to_owned).to_vec(),
+            instructions: Some(
+                "Billing concerns credit cards and invoices. Weather concerns forecasts.".into(),
+            ),
+            model: Some("gpt-4.1-mini".into()),
+            provider: Some("rust-live-openai".into()),
+            ..ClassifyInput::default()
+        })
+        .await
+        .unwrap_or_else(|_| panic!("live classification failed"));
+    assert_eq!(result.top, "rust-billing");
+    assert_eq!(result.labels.len(), 2);
+    assert_eq!(result.labels[1].label, "rust-weather");
+    assert!(
+        result
+            .labels
+            .iter()
+            .all(|label| (0.0..=1.0).contains(&label.score))
+    );
+    let usage = result
+        .usage
+        .expect("live classification reports token usage");
+    assert!(usage.input_tokens > 0 && usage.output_tokens > 0);
+}
 
 #[tokio::test]
 async fn classifier_resolves_chat_lazily_and_normalizes_only_requested_labels() {
