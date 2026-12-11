@@ -9762,8 +9762,14 @@
         "@molecule/api-bond",
         "@molecule/api-instance-leadership"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "postgres_leadership_hands_off_to_and_from_the_published_node_provider",
+          "mode": "local-live",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "receipt": "rust/evidence/postgres-leadership-published-demotion-local-live.json"
+        },
         {
           "case": "postgres_leadership_hands_off_to_and_from_the_published_node_provider",
           "mode": "local-live",

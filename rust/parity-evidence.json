@@ -7982,6 +7982,12 @@
         "case": "postgres_leadership_hands_off_to_and_from_the_published_node_provider",
         "mode": "local-live",
         "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+        "receipt": "rust/evidence/postgres-leadership-published-demotion-local-live.json"
+      },
+      {
+        "case": "postgres_leadership_hands_off_to_and_from_the_published_node_provider",
+        "mode": "local-live",
+        "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
         "receipt": "rust/evidence/postgres-leadership-dedicated-connector-live.json"
       },
       {
@@ -8006,7 +8012,7 @@
       "rust/crates/instance-leadership/src/lib.rs",
       "rust/crates/instance-leadership/src/postgres.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-jwt": {
     "checks": [
