@@ -9,11 +9,61 @@ use std::{
     pin::Pin,
 };
 
-use super::DatabaseError;
+use super::{Cell, DatabaseError, Parameter, SqlDialect, Transaction};
 use crate::bond::Category;
+use crate::data_store::Identifier;
 
 pub const MIGRATOR: Category<dyn Migrator> = Category::new("database-migrator");
 pub const MIGRATION_LEDGER: &str = "_molecule_migrations";
+
+/// PostgreSQL defaults used in the published Molecule schemas.
+#[derive(Clone, Copy)]
+pub enum ColumnDefault {
+    RandomUuid,
+    CurrentTimestamp,
+    Integer(i32),
+}
+
+pub const UUID_ID: (&str, ColumnDefault) = ("id", ColumnDefault::RandomUuid);
+pub const CREATED_AT: (&str, ColumnDefault) = ("createdAt", ColumnDefault::CurrentTimestamp);
+pub const UPDATED_AT: (&str, ColumnDefault) = ("updatedAt", ColumnDefault::CurrentTimestamp);
+
+/// Install missing PostgreSQL defaults without replacing defaults already set by the application.
+/// Call this inside the resource's schema transaction, after creating its tables.
+pub async fn ensure_postgres_defaults(
+    transaction: &mut dyn Transaction,
+    tables: &[(&str, &[(&str, ColumnDefault)])],
+) -> Result<(), DatabaseError> {
+    if transaction.sql_dialect() != SqlDialect::Postgres {
+        return Ok(());
+    }
+    for &(table, columns) in tables {
+        let table = Identifier::new(table)?.to_string();
+        let missing = transaction.query(
+            "SELECT attname::text AS name FROM pg_attribute \
+             WHERE attrelid = $1::text::regclass AND attnum > 0 AND NOT attisdropped AND NOT atthasdef",
+            &[Parameter::Text(&table)],
+        ).await?;
+        for &(name, default) in columns {
+            if missing
+                .rows
+                .iter()
+                .any(|row| matches!(row.get("name"), Some(Cell::Text(field)) if field == name))
+            {
+                let column = Identifier::new(name)?;
+                let expression = match default {
+                    ColumnDefault::RandomUuid => "gen_random_uuid()".to_owned(),
+                    ColumnDefault::CurrentTimestamp => "now()".to_owned(),
+                    ColumnDefault::Integer(value) => value.to_string(),
+                };
+                let statement =
+                    format!("ALTER TABLE {table} ALTER COLUMN {column} SET DEFAULT {expression}");
+                transaction.query(&statement, &[]).await?;
+            }
+        }
+    }
+    Ok(())
+}
 
 pub struct Migration {
     pub file: String,

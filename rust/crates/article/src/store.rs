@@ -11,7 +11,9 @@ use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::bond::Registry;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
+    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+    migration::{CREATED_AT, UPDATED_AT, UUID_ID, ensure_postgres_defaults},
+    with_transaction,
 };
 use molecule_api::search::Document;
 use molecule_api_utilities::slug::{UniqueError, UniqueOptions, unique_slug};
@@ -80,31 +82,45 @@ impl ArticlesStore {
         database: Arc<dyn Database>,
         dialect: Dialect,
     ) -> Result<Self, DatabaseError> {
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                transaction.query(SCHEMA, &[]).await?;
-                transaction.query(TAGS, &[]).await?;
-                for (table, column, definition) in UPGRADES {
-                    match dialect {
-                        Dialect::Postgres => {
-                            let sql = format!(r#"ALTER TABLE "{table}" ADD COLUMN IF NOT EXISTS "{column}" {definition}"#);
-                            transaction.query(&sql, &[]).await?;
-                        }
-                        Dialect::Sqlite => {
-                            let sql = format!("SELECT name FROM pragma_table_info('{table}') WHERE name = $1");
-                            if transaction.query(&sql, &[Parameter::Text(column)]).await?.rows.is_empty() {
-                                let sql = format!(r#"ALTER TABLE "{table}" ADD COLUMN "{column}" {definition}"#);
-                                transaction.query(&sql, &[]).await?;
-                            }
-                        }
+        let mut transaction = database.begin_schema("articles").await?;
+        transaction.query(SCHEMA, &[]).await?;
+        transaction.query(TAGS, &[]).await?;
+        for (table, column, definition) in UPGRADES {
+            match dialect {
+                Dialect::Postgres => {
+                    let sql = format!(
+                        r#"ALTER TABLE "{table}" ADD COLUMN IF NOT EXISTS "{column}" {definition}"#
+                    );
+                    transaction.query(&sql, &[]).await?;
+                }
+                Dialect::Sqlite => {
+                    let sql =
+                        format!("SELECT name FROM pragma_table_info('{table}') WHERE name = $1");
+                    if transaction
+                        .query(&sql, &[Parameter::Text(column)])
+                        .await?
+                        .rows
+                        .is_empty()
+                    {
+                        let sql =
+                            format!(r#"ALTER TABLE "{table}" ADD COLUMN "{column}" {definition}"#);
+                        transaction.query(&sql, &[]).await?;
                     }
                 }
-                for statement in INDEXES {
-                    transaction.query(statement, &[]).await?;
-                }
-                Ok::<_, DatabaseError>(())
-            })
-        }).await?;
+            }
+        }
+        for statement in INDEXES {
+            transaction.query(statement, &[]).await?;
+        }
+        ensure_postgres_defaults(
+            transaction.as_mut(),
+            &[
+                ("articles", &[UUID_ID, CREATED_AT, UPDATED_AT]),
+                ("article_tags", &[UUID_ID, CREATED_AT]),
+            ],
+        )
+        .await?;
+        transaction.commit().await?;
         Ok(Self {
             database,
             dialect,

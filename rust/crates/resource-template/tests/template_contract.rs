@@ -7,7 +7,7 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
-    database::{Database, Parameter},
+    database::{Cell, Database, Parameter},
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_resource_template::{
@@ -40,7 +40,30 @@ async fn postgres_templates_isolate_visibility_and_version_changes() {
     let database = Postgres::open(&url, FailureReporter::default())
         .await
         .unwrap();
-    contract(Arc::new(database), Dialect::Postgres).await;
+    let database = Arc::new(database);
+    contract(database.clone(), Dialect::Postgres).await;
+
+    // Published providers omit generated columns when they create a template.
+    let resource = format!("rust-template-defaults-{}", Uuid::new_v4().simple());
+    let mut transaction = database.begin().await.unwrap();
+    let result = transaction
+        .query(
+            r#"INSERT INTO "resource-templates" ("resourceType", slug, name, snapshot)
+           VALUES ($1, 'rust-generated-columns', 'Rust template fixture', '{}'::jsonb)
+           RETURNING id, "createdAt" = "updatedAt" AS timestamps_match"#,
+            &[Parameter::Text(&resource)],
+        )
+        .await
+        .unwrap();
+    let [row] = result.rows.as_slice() else {
+        panic!("expected one generated template")
+    };
+    assert!(matches!(row.get("id"), Some(Cell::Text(id)) if Uuid::parse_str(id).is_ok()));
+    assert!(matches!(
+        row.get("timestamps_match"),
+        Some(Cell::Boolean(true))
+    ));
+    transaction.rollback().await.unwrap();
 }
 
 #[test]

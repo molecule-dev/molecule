@@ -4,7 +4,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Page},
     database::{
-        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
+        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+        migration::{CREATED_AT, UPDATED_AT, UUID_ID, ensure_postgres_defaults},
+        with_transaction,
     },
 };
 use serde::Serialize;
@@ -49,7 +51,7 @@ impl TemplateStore {
         database: Arc<dyn Database>,
         dialect: Dialect,
     ) -> Result<Self, DatabaseError> {
-        let mut transaction = database.begin().await?;
+        let mut transaction = database.begin_schema(TABLE).await?;
         for statement in include_str!("schema.sql")
             .split(';')
             .map(str::trim)
@@ -57,6 +59,11 @@ impl TemplateStore {
         {
             transaction.query(statement, &[]).await?;
         }
+        ensure_postgres_defaults(
+            transaction.as_mut(),
+            &[(TABLE, &[UUID_ID, CREATED_AT, UPDATED_AT])],
+        )
+        .await?;
         transaction.commit().await?;
         Ok(Self { database, dialect })
     }

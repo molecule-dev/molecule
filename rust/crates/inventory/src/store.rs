@@ -4,7 +4,9 @@ use chrono::Utc;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
-    Transaction, with_transaction,
+    Transaction,
+    migration::{CREATED_AT, ColumnDefault, UPDATED_AT, UUID_ID, ensure_postgres_defaults},
+    with_transaction,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -48,39 +50,46 @@ pub struct Inventory {
 
 impl Inventory {
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                for statement in SCHEMA {
-                    transaction.query(statement, &[]).await?;
-                }
-                if transaction.sql_dialect() == SqlDialect::Postgres {
-                    transaction
-                        .query(
-                            r#"ALTER TABLE inventory_reservations ADD COLUMN IF NOT EXISTS "userId" TEXT CHECK (length("userId") > 0)"#,
-                            &[],
-                        )
-                        .await?;
-                } else if transaction.sql_dialect() == SqlDialect::Sqlite
-                    && transaction
-                        .query(
-                            "SELECT name FROM pragma_table_info('inventory_reservations') WHERE name = 'userId'",
-                            &[],
-                        )
-                        .await?
-                        .rows
-                        .is_empty()
-                {
-                    transaction
-                        .query(
-                            r#"ALTER TABLE inventory_reservations ADD COLUMN "userId" TEXT CHECK (length("userId") > 0)"#,
-                            &[],
-                        )
-                        .await?;
-                }
-                Ok(())
-            })
-        })
+        let mut transaction = database.begin_schema(STOCK).await?;
+        for statement in SCHEMA {
+            transaction.query(statement, &[]).await?;
+        }
+        if transaction.sql_dialect() == SqlDialect::Postgres {
+            transaction.query(
+                r#"ALTER TABLE inventory_reservations ADD COLUMN IF NOT EXISTS "userId" TEXT CHECK (length("userId") > 0)"#,
+                &[],
+            ).await?;
+        } else if transaction.sql_dialect() == SqlDialect::Sqlite
+            && transaction.query(
+                "SELECT name FROM pragma_table_info('inventory_reservations') WHERE name = 'userId'",
+                &[],
+            ).await?.rows.is_empty()
+        {
+            transaction.query(
+                r#"ALTER TABLE inventory_reservations ADD COLUMN "userId" TEXT CHECK (length("userId") > 0)"#,
+                &[],
+            ).await?;
+        }
+        ensure_postgres_defaults(
+            transaction.as_mut(),
+            &[
+                (
+                    STOCK,
+                    &[
+                        UUID_ID,
+                        CREATED_AT,
+                        UPDATED_AT,
+                        ("total", ColumnDefault::Integer(0)),
+                        ("reserved", ColumnDefault::Integer(0)),
+                        ("lowStockThreshold", ColumnDefault::Integer(10)),
+                    ],
+                ),
+                (RESERVATIONS, &[UUID_ID, CREATED_AT]),
+                (MOVEMENTS, &[UUID_ID, CREATED_AT]),
+            ],
+        )
         .await?;
+        transaction.commit().await?;
         Ok(Self {
             database: database.clone(),
             data: DataStore::new(database),

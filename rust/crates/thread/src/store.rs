@@ -4,7 +4,9 @@ use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order, Page},
     database::{
-        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
+        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+        migration::{CREATED_AT, UPDATED_AT, UUID_ID, ensure_postgres_defaults},
+        with_transaction,
     },
 };
 use uuid::Uuid;
@@ -45,15 +47,20 @@ pub struct ThreadStore {
 
 impl ThreadStore {
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                for statement in SCHEMA {
-                    transaction.query(statement, &[]).await?;
-                }
-                Ok::<_, DatabaseError>(())
-            })
-        })
+        let mut transaction = database.begin_schema(THREADS).await?;
+        for statement in SCHEMA {
+            transaction.query(statement, &[]).await?;
+        }
+        ensure_postgres_defaults(
+            transaction.as_mut(),
+            &[
+                (THREADS, &[UUID_ID, CREATED_AT, UPDATED_AT]),
+                (MESSAGES, &[UUID_ID, CREATED_AT, UPDATED_AT]),
+                (READ_STATUS, &[UPDATED_AT]),
+            ],
+        )
         .await?;
+        transaction.commit().await?;
         Ok(Self { database })
     }
 

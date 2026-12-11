@@ -4,7 +4,11 @@ use chrono::{DateTime, Utc};
 use molecule_api::{
     bond::Registry,
     data_store::{Comparison, DataStore, Filter, Identifier, Order, Page},
-    database::{Cell, Database, DatabaseError, ErrorKind, Parameter, Row, with_transaction},
+    database::{
+        Cell, Database, DatabaseError, ErrorKind, Parameter, Row,
+        migration::{CREATED_AT, UPDATED_AT, UUID_ID, ensure_postgres_defaults},
+        with_transaction,
+    },
 };
 use molecule_api_realtime::REALTIME;
 use serde::de::DeserializeOwned;
@@ -57,19 +61,23 @@ impl MessageStore {
         database: Arc<dyn Database>,
         registry: Arc<Registry>,
     ) -> Result<Self, DatabaseError> {
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                for statement in include_str!("../schema/messages.sql")
-                    .split(';')
-                    .map(str::trim)
-                    .filter(|line| !line.is_empty())
-                {
-                    transaction.query(statement, &[]).await?;
-                }
-                Ok::<_, DatabaseError>(())
-            })
-        })
+        let mut transaction = database.begin_schema("message_threads").await?;
+        for statement in include_str!("../schema/messages.sql")
+            .split(';')
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+        {
+            transaction.query(statement, &[]).await?;
+        }
+        ensure_postgres_defaults(
+            transaction.as_mut(),
+            &[
+                ("message_threads", &[UUID_ID, CREATED_AT, UPDATED_AT]),
+                ("messages", &[UUID_ID, CREATED_AT]),
+            ],
+        )
         .await?;
+        transaction.commit().await?;
         Ok(Self { database, registry })
     }
 

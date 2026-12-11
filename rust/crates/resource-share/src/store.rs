@@ -3,7 +3,10 @@ use std::{num::NonZeroU32, sync::Arc};
 use chrono::{DateTime, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order, Page},
-    database::{Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row},
+    database::{
+        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+        migration::{CREATED_AT, UPDATED_AT, UUID_ID, ensure_postgres_defaults},
+    },
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -21,7 +24,7 @@ pub struct ShareStore {
 
 impl ShareStore {
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        let mut transaction = database.begin().await?;
+        let mut transaction = database.begin_schema(GRANTS).await?;
         for statement in include_str!("schema.sql")
             .split(';')
             .map(str::trim)
@@ -29,6 +32,14 @@ impl ShareStore {
         {
             transaction.query(statement, &[]).await?;
         }
+        ensure_postgres_defaults(
+            transaction.as_mut(),
+            &[
+                (GRANTS, &[UUID_ID, CREATED_AT, UPDATED_AT]),
+                (LINKS, &[UUID_ID, CREATED_AT, UPDATED_AT]),
+            ],
+        )
+        .await?;
         transaction.commit().await?;
         Ok(Self { database })
     }
