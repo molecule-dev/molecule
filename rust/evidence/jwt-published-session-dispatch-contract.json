@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f336a4605526a590045a0cde930cd5aa9fca1c29",
+  "sourceTree": "394d7bab78a7cfe033e7977d3588a81b9fb21db4",
+  "cases": [
+    "jwt_session_matches_published_sync_and_async_bond_dispatch"
+  ],
+  "referencePackages": {
+    "@molecule/api-jwt": "1.1.0",
+    "@molecule/api-jwt-jsonwebtoken": "1.0.6"
+  },
+  "scope": "The published Node session entry and Rust agreed on explicit application binding, synchronous signer and asynchronous signer dispatch, signed session claims, expiration, and malformed-token inspection. Rust preserves distinct verified and unverified claim types and tested isolation between application registries.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

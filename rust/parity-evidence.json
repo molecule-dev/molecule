@@ -7919,6 +7919,12 @@
         "case": "configured_ec_signer_loads_matching_pem_keys_from_the_profile_directory",
         "mode": "contract",
         "path": "rust/crates/jwt/tests/jwt_contract.rs"
+      },
+      {
+        "case": "jwt_session_matches_published_sync_and_async_bond_dispatch",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs",
+        "receipt": "rust/evidence/jwt-published-session-dispatch-contract.json"
       }
     ],
     "implementation": [
@@ -8014,6 +8020,12 @@
         "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
         "url": "https://github.com/molecule-dev/mlcl/blob/7dd90d97070761ed4c5717ea4b24b0f58a455f3a/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json"
+      },
+      {
+        "case": "jwt_session_matches_published_sync_and_async_bond_dispatch",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs",
+        "receipt": "rust/evidence/jwt-published-session-dispatch-contract.json"
       }
     ],
     "implementation": [
