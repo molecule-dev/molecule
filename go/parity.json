@@ -4872,6 +4872,12 @@
           "path": "go/utilities/audiorender/render_test.go",
           "case": "TestAudioRenderFFmpegFormatsAndTimeline",
           "receipt": "go/evidence/local-live-audio-published-mix-d39a159c81.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/audiorender/render_test.go",
+          "case": "TestAudioQueuedRemoteMediaRequiresTrustedOptions",
+          "receipt": "go/evidence/local-live-audio-remote-media-4f5dc20440.json"
         }
       ],
       "implementation": [
