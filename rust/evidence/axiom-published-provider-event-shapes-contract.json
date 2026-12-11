@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "1594676f6c36025a0d93181493e12e7c629cb93e",
+  "sourceTree": "51da9e98d8e2f736bb12c4bc9a66ff3be2884edf",
+  "verifiedAt": "2026-12-11T08:22:45Z",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "contract",
+  "cases": [
+    "axiom_analytics_and_logger_match_published_event_shapes"
+  ],
+  "referencePackages": {
+    "@molecule/api-analytics-axiom": "1.0.4",
+    "@molecule/api-logger-axiom": "1.0.5"
+  },
+  "scope": "The pinned Node providers and Rust matched six records captured at the same HTTP fixture. All analytics event kinds, reserved property precedence, empty fields, timestamps, app stamps, logger threshold and local forwarding, ECMAScript numeric messages, and structured logs matched."
+}

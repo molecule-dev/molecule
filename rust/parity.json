@@ -3283,7 +3283,7 @@
       "dependencies": [
         "@molecule/api-analytics"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "axiom_matches_published_rejected_record_counts_on_loopback",
@@ -3331,6 +3331,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
           "receipt": "rust/evidence/axiom-raw-ingester-regression-live.json"
+        },
+        {
+          "case": "axiom_analytics_and_logger_match_published_event_shapes",
+          "mode": "contract",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+          "receipt": "rust/evidence/axiom-published-provider-event-shapes-contract.json"
+        },
+        {
+          "case": "axiom_live_rust_sandbox_event",
+          "mode": "vendor-live",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+          "receipt": "rust/evidence/axiom-analytics-current-event-shape-vendor-live.json"
         }
       ],
       "implementation": [
@@ -10950,7 +10962,7 @@
         "@molecule/api-analytics-axiom",
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "axiom_matches_published_rejected_record_counts_on_loopback",
@@ -11005,6 +11017,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
           "receipt": "rust/evidence/axiom-log-delivery-counters-live.json"
+        },
+        {
+          "case": "axiom_analytics_and_logger_match_published_event_shapes",
+          "mode": "contract",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+          "receipt": "rust/evidence/axiom-published-provider-event-shapes-contract.json"
+        },
+        {
+          "case": "axiom_log_live_rust_sandbox_record",
+          "mode": "vendor-live",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+          "receipt": "rust/evidence/axiom-logger-current-event-shape-vendor-live.json"
         }
       ],
       "implementation": [
