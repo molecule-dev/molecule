@@ -1448,8 +1448,14 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "molecule_hosted_embedding_contract_matches_the_published_provider",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+          "receipt": "rust/evidence/molecule-embeddings-published-broker-contract.json"
+        },
         {
           "case": "molecule_hosted_batches_by_count_and_utf16_and_validates_before_sending",
           "mode": "stub-server",
