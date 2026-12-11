@@ -287,6 +287,9 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 			}
 			return reply.Status, reply.Header, nil, err
 		})
+		if p.cfg.Name == "minimax" && response.Status == http.StatusBadRequest {
+			return emitMiniMaxBadRequest(ctx, input, response.Body, emit)
+		}
 		if err != nil {
 			var upstream *httpclient.Error
 			if errors.As(err, &upstream) {
@@ -353,18 +356,22 @@ func (p *Provider) streamAttempt(ctx context.Context, input ai.Chat, model strin
 			}
 		}, err
 	})
-	if err != nil {
+	if response.Body != nil {
+		defer response.Body.Close()
+	}
+	if p.cfg.Name == "minimax" && response.Status == http.StatusBadRequest {
+		var body []byte
 		if response.Body != nil {
-			_ = response.Body.Close()
+			body, _ = io.ReadAll(io.LimitReader(response.Body, maxMiniMaxErrorBody+1))
 		}
+		return nil, emitMiniMaxBadRequest(streamContext, input, body, emit)
+	}
+	if err != nil {
 		var upstream *httpclient.Error
 		if errors.As(err, &upstream) {
 			input.ReportHTTPRejection(upstream.Status)
 		}
 		return nil, errors.Join(ai.ErrProvider, err)
-	}
-	if response.Body != nil {
-		defer response.Body.Close()
 	}
 	if response.Status < 200 || response.Status >= 300 {
 		input.ReportHTTPRejection(response.Status)
