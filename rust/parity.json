@@ -17535,7 +17535,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "catalog_route_failures_keep_their_operation_specific_error_keys",
@@ -17552,6 +17552,12 @@
           "mode": "local-live",
           "path": "rust/crates/product/tests/product_contract.rs",
           "receipt": "rust/evidence/docker-postgres-product-subscriber-live.json"
+        },
+        {
+          "case": "products_share_catalog_and_variants_with_the_published_provider",
+          "mode": "local-live",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "receipt": "rust/evidence/product-published-express-postgres-live.json"
         },
         {
           "case": "Injected public product and variant catalog preflight and fail-closed operator policy on standalone and React projects with live SQLite and PostgreSQL",
