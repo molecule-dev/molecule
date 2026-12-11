@@ -267,6 +267,18 @@ type Sandbox interface {
 	DeleteFile(context.Context, string) error
 }
 
+// FileReader only reads bytes. It cannot run commands, extend a deadline, or wake a sandbox.
+type FileReader interface {
+	ReadFile(context.Context, string) ([]byte, error)
+}
+
+// ReadOnlyProvider opens passive file access when the sandbox is already available.
+// A nil reader and no error means the requested sandbox is currently unavailable for passive access.
+type ReadOnlyProvider interface {
+	Provider
+	ReadOnly(context.Context, string) (FileReader, error)
+}
+
 // LifecycleController can stop a sandbox's processes and start it again.
 // A stopped handle remains valid. Only persistent storage survives a stop.
 type LifecycleController interface {

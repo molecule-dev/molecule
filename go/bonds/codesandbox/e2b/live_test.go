@@ -298,3 +298,61 @@ func TestE2BScopedSnapshotLive(t *testing.T) {
 		t.Fatal("the scoped snapshot was left behind")
 	}
 }
+
+func TestE2BReadOnlyLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_READONLY") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B passive access verification requires configured credentials and explicit opt-in")
+	}
+	scope := "go-" + strings.ToLower(rand.Text())
+	p, err := New(Config{Scope: scope, Template: "base", Lifetime: 3 * time.Minute})
+	if err != nil {
+		t.Fatal("could not configure passive E2B verification")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	instance, err := p.Create(ctx, codesandbox.Create{ProjectID: scope, Ephemeral: true})
+	if err != nil {
+		t.Fatal("could not create isolated E2B sandbox")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := p.Destroy(cleanup, instance.ID()); err != nil {
+			t.Error("could not clean up the passive E2B fixture")
+		}
+	})
+	const filename = "/tmp/go-passive-read.bin"
+	expected := []byte{'g', 'o', '-', 0, 253}
+	if err := instance.WriteFile(ctx, filename, expected); err != nil {
+		t.Fatal("could not write the isolated passive-read fixture")
+	}
+	before, err := p.Describe(ctx, instance.ID())
+	if err != nil || before.EndsAt.IsZero() {
+		t.Fatal("could not observe the sandbox deadline")
+	}
+	reader, err := p.ReadOnly(ctx, instance.ID())
+	if err != nil || reader == nil {
+		t.Fatal("the running E2B sandbox did not expose passive access")
+	}
+	data, err := reader.ReadFile(ctx, filename)
+	if err != nil || !bytes.Equal(data, expected) {
+		t.Fatal("the running E2B sandbox did not preserve exact passive file bytes")
+	}
+	after, err := p.Describe(ctx, instance.ID())
+	if err != nil || !after.EndsAt.Equal(before.EndsAt) {
+		t.Fatal("passive access changed the sandbox deadline")
+	}
+	if err := instance.Sleep(ctx); err != nil {
+		t.Fatal("could not suspend the passive-access fixture")
+	}
+	if _, err := reader.ReadFile(ctx, filename); !errors.Is(err, codesandbox.ErrUnsupported) {
+		t.Fatal("an existing passive reader accessed a paused sandbox")
+	}
+	if fresh, err := p.ReadOnly(ctx, instance.ID()); err != nil || fresh != nil {
+		t.Fatal("a paused sandbox issued a new passive reader")
+	}
+	sleeping, err := p.Describe(ctx, instance.ID())
+	if err != nil || sleeping.Status != codesandbox.Sleeping {
+		t.Fatal("passive reads woke the suspended sandbox")
+	}
+}

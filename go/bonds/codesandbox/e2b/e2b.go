@@ -139,6 +139,10 @@ type resumeControl struct {
 	Enabled bool `json:"enabled"`
 }
 
+type sandboxLifecycle struct {
+	AutoResume *bool `json:"autoResume"`
+}
+
 type createWire struct {
 	Template        string            `json:"templateID"`
 	Metadata        map[string]string `json:"metadata"`
@@ -163,6 +167,7 @@ type sandboxWire struct {
 	StartedAt  time.Time         `json:"startedAt"`
 	EndsAt     time.Time         `json:"endAt"`
 	Mounts     []mount           `json:"volumeMounts"`
+	Lifecycle  *sandboxLifecycle `json:"lifecycle"`
 }
 
 func validLifetime(value time.Duration) bool {
