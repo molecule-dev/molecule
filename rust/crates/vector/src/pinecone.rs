@@ -17,7 +17,7 @@ use tokio::time::{Instant, sleep};
 use crate::Result;
 
 const CONTROL: &str = "https://api.pinecone.io";
-const API_VERSION: &str = "2025-04";
+const API_VERSION: &str = "2026-04";
 const UPSERT_BATCH: usize = 100;
 const ID_BATCH: usize = 1000;
 const CONTENT: &str = "_content";

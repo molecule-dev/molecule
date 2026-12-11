@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
     num::NonZeroUsize,
+    path::Path as FilePath,
+    process::Command,
     sync::{Arc, Mutex},
 };
 
@@ -14,7 +16,7 @@ use axum::{
 };
 use molecule_api::{
     secrets::SecretValue,
-    vector::{Collection, Embedding, Metric, Query, Record, VectorError, VectorStore},
+    vector::{Collection, Embedding, Match, Metric, Query, Record, VectorError, VectorStore},
 };
 use molecule_api_vector::pinecone::{Pinecone, PineconeOptions};
 use serde_json::{Map, Value, json};
@@ -142,6 +144,105 @@ async fn pinecone_enforces_index_scope_and_normalizes_batch_filter_and_score_con
     assert!(provider.list_collections().await.unwrap().is_empty());
 }
 
+#[tokio::test]
+#[ignore = "requires the exact published Pinecone package and SDK for the loopback contract"]
+async fn pinecone_matches_the_published_provider_on_the_same_protocol_fixture() {
+    let module = std::env::var_os("MOLECULE_TEST_PINECONE_JS_MODULE").unwrap();
+    let service = Fixture::open().await;
+    let provider = Pinecone::new(
+        Some(SecretValue::new("fixture-pinecone-key")),
+        PineconeOptions {
+            endpoint: service.endpoint.clone(),
+            prefix: "rust-".into(),
+            ..PineconeOptions::default()
+        },
+    )
+    .unwrap();
+    let publish = |phase: &'static str| {
+        let module = module.clone();
+        let endpoint = service.endpoint.clone();
+        async move {
+            let reference =
+                FilePath::new(env!("CARGO_MANIFEST_DIR")).join("tests/pinecone-reference.mjs");
+            let output = tokio::task::spawn_blocking(move || {
+                Command::new("node")
+                    .env_clear()
+                    .env("PATH", std::env::var_os("PATH").unwrap())
+                    .arg(reference)
+                    .arg(module)
+                    .arg(endpoint)
+                    .arg(phase)
+                    .output()
+                    .unwrap()
+            })
+            .await
+            .unwrap();
+            let diagnostics = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                output.status.success(),
+                "published Pinecone failed at {}",
+                diagnostics
+                    .lines()
+                    .find(|line| line.starts_with("rust-pinecone-check-"))
+                    .unwrap_or("initialization")
+            );
+            serde_json::from_slice::<Value>(&output.stdout).unwrap()
+        }
+    };
+    let published = publish("write").await;
+    assert_eq!(service.data.batches.lock().unwrap().as_slice(), &[100, 1]);
+    provider
+        .create_collection(&Collection {
+            name: "fixtures".into(),
+            dimension: NonZeroUsize::new(3).unwrap(),
+            metric: Some(Metric::Euclidean),
+        })
+        .await
+        .unwrap();
+    assert_eq!(provider.list_collections().await.unwrap(), ["fixtures"]);
+    let query = Query {
+        min_score: Some(0.45),
+        filters: serde_json::from_value(json!([
+            {"field":"category","operator":"eq","value":"rust-fixture"},
+            {"field":"rank","operator":"gte","value":2},
+        ]))
+        .unwrap(),
+        ..Query::new(embedding(vec![1.0, 2.0, 3.0]))
+    };
+    let native = provider.query("fixtures", &query).await.unwrap();
+    let reference: Vec<Match> = serde_json::from_value(published["results"].clone()).unwrap();
+    assert_eq!(native.len(), 1);
+    assert_eq!(reference.len(), 1);
+    assert_eq!(native[0].record, reference[0].record);
+    assert_eq!(native[0].score, reference[0].score);
+    let saved = provider
+        .fetch(
+            "fixtures",
+            &["rust-record-2".into(), "rust-record-100".into()],
+        )
+        .await
+        .unwrap();
+    assert_eq!(saved, [native[0].record.clone()]);
+    let added = Record {
+        id: "rust-native-record".into(),
+        embedding: embedding(vec![2.0, 1.0, 3.0]),
+        metadata: serde_json::from_value(json!({"rank":2,"enabled":true})).unwrap(),
+        content: Some("rust native Pinecone fixture".into()),
+    };
+    provider
+        .upsert("fixtures", std::slice::from_ref(&added))
+        .await
+        .unwrap();
+    let native_read = publish("read-and-delete").await;
+    assert_eq!(
+        serde_json::from_value::<Vec<Record>>(native_read["records"].clone())
+            .unwrap()
+            .as_slice(),
+        std::slice::from_ref(&added)
+    );
+    assert!(provider.list_collections().await.unwrap().is_empty());
+}
+
 fn embedding(value: Vec<f32>) -> Embedding {
     Embedding::try_from(value).unwrap()
 }
@@ -199,7 +300,7 @@ async fn authenticate(request: Request, next: Next) -> Response {
         || header
             .get("x-pinecone-api-version")
             .and_then(|value| value.to_str().ok())
-            != Some("2025-04")
+            != Some("2026-04")
     {
         return StatusCode::UNAUTHORIZED.into_response();
     }

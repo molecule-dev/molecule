@@ -2075,6 +2075,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-vector-store-chroma@1.0.3
           export MOLECULE_TEST_CHROMA_JS_MODULE="$fixture/node_modules/@molecule/api-ai-vector-store-chroma/dist/index.js"
           cargo +stable test -p molecule-api-vector --locked --test vector_contract -- --ignored
+      - name: Compare Pinecone providers on loopback
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-vector-store-pinecone@1.0.3
+          export MOLECULE_TEST_PINECONE_JS_MODULE="$fixture/node_modules/@molecule/api-ai-vector-store-pinecone/dist/index.js"
+          cargo +stable test -p molecule-api-vector --locked --test pinecone_contract -- --ignored
       - name: Run live MinIO upload and deployment contracts
         working-directory: rust
         env:
