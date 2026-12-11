@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const [modules, owner, other, nativeId] = process.argv.slice(2)
 const endpoint = process.env.MOLECULE_TEST_POSTGRESQL_URL
-assert.ok(endpoint && /^\/rust-notification-[a-f0-9]{32}$/u.test(new URL(endpoint).pathname))
+const path = process.env.MOLECULE_TEST_NOTIFICATION_SQLITE_FILE
+assert.ok(Boolean(endpoint) !== Boolean(path))
+if (endpoint) {
+  assert.match(new URL(endpoint).pathname, /^\/rust-notification-[a-f0-9]{32}$/u)
+} else {
+  assert.equal(basename(path), 'rust-notification.sqlite')
+}
 const load = (name) => import(pathToFileURL(join(modules, '@molecule', name, 'dist', 'index.js')))
 const { setPool, setStore } = await load('api-database')
-const { createPool, createStore } = await load('api-database-postgresql')
+const { createPool, createStore } = await load(
+  endpoint ? 'api-database-postgresql' : 'api-database-sqlite',
+)
 const { createProvider } = await load('api-notification-center-database')
-const pool = createPool({ connectionString: endpoint, max: 3 })
+const pool = createPool(endpoint ? { connectionString: endpoint, max: 3 } : { path })
 setPool(pool)
 setStore(createStore(pool))
 const provider = createProvider()

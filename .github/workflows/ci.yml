@@ -1797,8 +1797,8 @@ jobs:
           (
             fixture="$(mktemp -d)"
             trap 'rm -rf "$fixture"' EXIT
-            npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-notification-center-database@1.0.4 @molecule/api-database-postgresql@1.4.5 @molecule/api-database@1.4.0
-            MOLECULE_TEST_NOTIFICATION_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-notification-resource --locked --test notification_provider_interop postgres_notifications_are_shared_with_the_published_database_provider -- --ignored --exact
+            npm install --prefix "$fixture" --no-audit --no-fund --no-package-lock @molecule/api-notification-center-database@1.0.4 @molecule/api-database-postgresql@1.4.5 @molecule/api-database-sqlite@1.5.0 @molecule/api-database@1.4.0
+            MOLECULE_TEST_NOTIFICATION_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-notification-resource --locked --test notification_provider_interop -- --ignored
           )
           cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract postgres -- --ignored
           cargo +stable test -p molecule-api-order --locked --test order_contract postgres_orders_reprice_and_serialize_owned_lifecycle -- --ignored --exact

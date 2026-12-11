@@ -1,4 +1,9 @@
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use molecule_api::{
     database::{Cell, Database, Parameter},
@@ -7,10 +12,15 @@ use molecule_api::{
     },
 };
 use molecule_api_notification_center_database::DatabaseNotificationCenter;
-use molecule_api_sqlx::{FailureReporter, Postgres};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite, SqliteSettings};
 use serde_json::{Value, json};
 use url::Url;
 use uuid::Uuid;
+
+enum Fixture {
+    Postgres(Url),
+    Sqlite(PathBuf),
+}
 
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL provisioning and the published Node notification provider"]
@@ -31,7 +41,12 @@ async fn postgres_notifications_are_shared_with_the_published_database_provider(
             .await
             .unwrap(),
     );
-    let outcome = tokio::spawn(exercise(database.clone(), target, modules)).await;
+    let outcome = tokio::spawn(exercise(
+        database.clone(),
+        Fixture::Postgres(target),
+        modules,
+    ))
+    .await;
     database.close().await;
     admin
         .query(&format!("DROP DATABASE \"{name}\" WITH (FORCE)"), &[])
@@ -41,7 +56,27 @@ async fn postgres_notifications_are_shared_with_the_published_database_provider(
     outcome.unwrap();
 }
 
-async fn exercise(database: Arc<Postgres>, target: Url, modules: std::ffi::OsString) {
+#[tokio::test]
+#[ignore = "requires the published Node SQLite and notification providers"]
+async fn sqlite_notifications_are_shared_with_the_published_database_provider() {
+    let modules = std::env::var_os("MOLECULE_TEST_NOTIFICATION_JS_MODULES")
+        .expect("install the pinned Node notification center provider");
+    let scratch =
+        std::env::temp_dir().join(format!("rust-notification-{}", Uuid::new_v4().simple()));
+    std::fs::create_dir(&scratch).unwrap();
+    let path = scratch.join("rust-notification.sqlite");
+    let database = Arc::new(
+        Sqlite::open_path(&path, SqliteSettings::default(), FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let outcome = tokio::spawn(exercise(database.clone(), Fixture::Sqlite(path), modules)).await;
+    database.close().await;
+    std::fs::remove_dir_all(scratch).unwrap();
+    outcome.unwrap();
+}
+
+async fn exercise(database: Arc<dyn Database>, fixture: Fixture, modules: OsString) {
     let owner = Uuid::new_v4();
     let other = Uuid::new_v4();
     let provider = DatabaseNotificationCenter::open(database.clone())
@@ -64,34 +99,36 @@ async fn exercise(database: Arc<Postgres>, target: Url, modules: std::ffi::OsStr
         )
         .await
         .unwrap();
-    for sql in [
-        "ALTER TABLE notifications ALTER COLUMN updated_at DROP DEFAULT",
-        "ALTER TABLE notification_preferences ALTER COLUMN created_at DROP DEFAULT,
-         ALTER COLUMN updated_at DROP DEFAULT",
-    ] {
-        database.query(sql, &[]).await.unwrap();
+    if matches!(fixture, Fixture::Postgres(_)) {
+        for sql in [
+            "ALTER TABLE notifications ALTER COLUMN updated_at DROP DEFAULT",
+            "ALTER TABLE notification_preferences ALTER COLUMN created_at DROP DEFAULT,
+             ALTER COLUMN updated_at DROP DEFAULT",
+        ] {
+            database.query(sql, &[]).await.unwrap();
+        }
     }
     let provider = DatabaseNotificationCenter::open(database.clone())
         .await
         .unwrap();
-    let outcome = tokio::time::timeout(
-        Duration::from_secs(25),
-        tokio::process::Command::new("node")
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap())
-            .env("MOLECULE_TEST_POSTGRESQL_URL", target.as_str())
-            .kill_on_drop(true)
-            .arg(
-                Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("tests/notification-provider-reference.mjs"),
-            )
-            .arg(modules)
-            .args([owner.to_string(), other.to_string(), native.id.to_string()])
-            .output(),
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let mut command = tokio::process::Command::new("node");
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .kill_on_drop(true)
+        .arg(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/notification-provider-reference.mjs"),
+        )
+        .arg(modules)
+        .args([owner.to_string(), other.to_string(), native.id.to_string()]);
+    match fixture {
+        Fixture::Postgres(target) => command.env("MOLECULE_TEST_POSTGRESQL_URL", target.as_str()),
+        Fixture::Sqlite(path) => command.env("MOLECULE_TEST_NOTIFICATION_SQLITE_FILE", path),
+    };
+    let outcome = tokio::time::timeout(Duration::from_secs(25), command.output())
+        .await
+        .unwrap()
+        .unwrap();
     assert!(
         outcome.status.success(),
         "published notification fixture failed"
@@ -127,7 +164,10 @@ async fn exercise(database: Arc<Postgres>, target: Url, modules: std::ffi::OsStr
         )
         .await
         .unwrap();
-    assert_eq!(timestamps.rows[0]["recorded"], Cell::Boolean(true));
+    assert!(matches!(
+        timestamps.rows[0]["recorded"],
+        Cell::Boolean(true) | Cell::Integer(1)
+    ));
     let preferences = provider.get_preferences(owner).await.unwrap();
     assert!(!preferences.email);
     assert!(preferences.channels["rust-reminders"]);
