@@ -77,8 +77,17 @@ func (h handlers) chat(w http.ResponseWriter, r *http.Request, viewer identity) 
 		return
 	}
 	var input aiconversation.Input
-	if r.ContentLength != 0 && !httpmiddleware.ParseJSON(r, w, &input) {
-		return
+	if r.ContentLength != 0 {
+		var raw json.RawMessage
+		if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+			return
+		}
+		var err error
+		input, err = aiconversation.DecodeChatInput(raw)
+		if err != nil {
+			conversationResponse(w, 0, nil, err, "updateFailed", "Failed to update conversation")
+			return
+		}
 	}
 	controller := http.NewResponseController(w)
 	started := false
@@ -115,7 +124,7 @@ func conversationResponse(w http.ResponseWriter, status int, value any, err erro
 	case errors.Is(err, aiconversation.ErrForbidden):
 		httpmiddleware.WriteError(w, http.StatusForbidden, "conversation.error.forbidden", "Access denied")
 	case errors.Is(err, aiconversation.ErrMessage):
-		httpmiddleware.WriteError(w, http.StatusBadRequest, "conversation.error.messageRequired", "Message is required")
+		httpmiddleware.WriteError(w, http.StatusBadRequest, "conversation.error.messageRequired", "message is required")
 	case errors.Is(err, aiconversation.ErrAttachment):
 		httpmiddleware.WriteError(w, http.StatusBadRequest, "conversation.error.invalidAttachment", "Invalid attachment")
 	case errors.Is(err, aiconversation.ErrModel):

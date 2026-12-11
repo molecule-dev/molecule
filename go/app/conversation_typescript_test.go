@@ -16,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/aiconversation"
 )
 
@@ -61,6 +62,17 @@ func TestPublishedConversationHistorySharesPostgreSQL(t *testing.T) {
 	if messages := conversationMessages(f, path, ownerToken); len(messages) != 0 {
 		t.Fatal("Go did not normalize the legacy conversation history")
 	}
+	malformed := []string{
+		`[]`, `{"Message":"go-wrong-field"}`, `{"message":7}`,
+		`{"message":"go-wrong-model","model":true}`, `{"message":"go-null-attachments","attachments":null}`,
+		`{"message":"go-null-entry","attachments":[null]}`,
+		`{"message":"go-missing-mime","attachments":[{"MediaType":"image/png","data":"Z28="}]}`,
+		`{"message":"go-invalid-filename","attachments":[{"mediaType":"image/png","data":"Z28=","filename":7}]}`,
+	}
+	malformedJSON, err := json.Marshal(malformed)
+	if err != nil {
+		t.Fatal(err)
+	}
 	const script = `
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
@@ -69,7 +81,7 @@ import {setProvider} from '@molecule/api-ai';
 import {setPool,setStore} from '@molecule/api-database';
 import {createPool,createStore} from '@molecule/api-database-postgresql';
 import {requestHandlerMap} from '@molecule/api-resource-ai-conversation';
-const [owner,outsider,project,legacy]=process.argv.slice(1);
+const [owner,outsider,project,legacy,malformed]=process.argv.slice(1);
 const pool=createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL});
 setPool(pool);
 setStore(createStore(pool));
@@ -101,6 +113,13 @@ try {
   const denied=await call('GET',outsider,403);
   const legacyRow=await call('GET',owner,200);
   assert.deepEqual(legacyRow,{messages:[]});
+  const invalid=[];
+  for (const body of JSON.parse(malformed)) {
+    const response=await fetch(path,{method:'POST',headers:{'content-type':'application/json','x-go-subject':owner},body});
+    assert.equal(response.status,400);
+    invalid.push(await response.json());
+  }
+  assert.deepEqual(await call('GET',owner,200),legacyRow);
   await call('DELETE',outsider,403,'?conversationId='+legacy);
   await call('DELETE',owner,204,'?conversationId='+legacy);
   const messages=[{role:'user',content:'go-published-history',timestamp:'2026-12-11T08:00:00.000Z'}];
@@ -109,7 +128,7 @@ try {
   const complete=await call('GET',owner,200);
   assert.deepEqual(complete,{messages});
   const response=await fetch(path,{method:'POST',headers:{'content-type':'application/json','x-go-subject':owner},
-    body:JSON.stringify({message:'go-shared-prompt'})});
+    body:JSON.stringify({message:'go-shared-prompt',model:null})});
   assert.equal(response.status,200);
   assert.match(response.headers.get('content-type'),/^text\/event-stream/);
   const events=(await response.text()).split('\n').filter(line=>line.startsWith('data: ')).map(line=>JSON.parse(line.slice(6)));
@@ -118,7 +137,7 @@ try {
   assert.deepEqual(stream.map(event=>event.type),['conversation','text','tool_use','done']);
   const after=await call('GET',owner,200);
   assert.deepEqual(after.messages.map(message=>message.content),['go-published-history','go-shared-prompt','go-shared-reply']);
-  process.stdout.write(JSON.stringify({anonymous,denied,complete,after,stream}));
+  process.stdout.write(JSON.stringify({anonymous,denied,complete,after,stream,invalid}));
 } finally {
   await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
   await pool.end();
@@ -126,7 +145,7 @@ try {
 `
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, owner, outsider, project, legacy)
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, owner, outsider, project, legacy, string(malformedJSON))
 	command.Dir = fixture
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_REFERENCE_DATABASE_URL=" + dsn}
 	output, err := command.Output()
@@ -134,8 +153,9 @@ try {
 		Anonymous, Denied struct{ ErrorKey string }
 		Complete, After   struct{ Messages []aiconversation.Message }
 		Stream            []aiconversation.Event
+		Invalid           []httpmiddleware.ErrorBody
 	}
-	if err != nil || json.Unmarshal(output, &reference) != nil || len(reference.Complete.Messages) != 1 {
+	if err != nil || json.Unmarshal(output, &reference) != nil || len(reference.Complete.Messages) != 1 || len(reference.Invalid) != len(malformed) {
 		t.Fatal("the published conversation resource did not complete its shared PostgreSQL checks")
 	}
 	for _, probe := range []struct {
@@ -147,6 +167,12 @@ try {
 		if json.Unmarshal(f.call(probe.code, "GET", path, probe.token, "").Body.Bytes(), &response) != nil ||
 			probe.key == "" || response.ErrorKey != probe.key {
 			t.Fatal("Go and the published TypeScript resource returned different conversation access errors")
+		}
+	}
+	for index, body := range malformed {
+		var response httpmiddleware.ErrorBody
+		if json.Unmarshal(f.call(400, "POST", path, ownerToken, body).Body.Bytes(), &response) != nil || response != reference.Invalid[index] {
+			t.Fatalf("Go returned a different published validation error for malformed chat request %d", index+1)
 		}
 	}
 	if messages := conversationMessages(f, path, ownerToken); !reflect.DeepEqual(messages, reference.After.Messages) {
@@ -164,7 +190,7 @@ try {
 		"messages": string(baseline), "aiContext": `{}`}); err != nil {
 		t.Fatal("could not restore the common stream input")
 	}
-	reply := f.call(200, "POST", path, ownerToken, `{"message":"go-shared-prompt"}`)
+	reply := f.call(200, "POST", path, ownerToken, `{"message":"go-shared-prompt","model":null}`)
 	var events []aiconversation.Event
 	for line := range strings.SplitSeq(reply.Body.String(), "\n") {
 		if payload, ok := strings.CutPrefix(line, "data: "); ok {
