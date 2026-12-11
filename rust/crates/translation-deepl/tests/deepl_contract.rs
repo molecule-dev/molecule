@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{path::Path, process::Command};
 
 use axum::extract::{OriginalUri, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -11,6 +12,7 @@ use molecule_api::ai_translation::{
 };
 use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
+use molecule_api::secrets::Definitions;
 use molecule_api_translation_deepl::{Config, DeepL};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -84,6 +86,112 @@ async fn listener() -> (
     let base = format!("http://{}", listener.local_addr().unwrap());
     let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     (base, requests, task)
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published DeepL translation provider"]
+async fn deepl_matches_published_batches_options_retries_and_metadata() {
+    let module = std::env::var_os("MOLECULE_TEST_DEEPL_JS_MODULE")
+        .expect("set the published DeepL provider entry point");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/deepl-reference.mjs");
+    let (reference_base, mut reference_calls, reference_task) = listener().await;
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture)
+            .arg(module)
+            .arg(reference_base)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published DeepL translation fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let definitions = Definitions::default();
+    DeepL::register_secrets(&definitions);
+    let secret = &reference["secrets"][0];
+    let definition = definitions.get(secret["key"].as_str().unwrap()).unwrap();
+    assert_eq!(secret["description"], definition.description);
+    assert_eq!(secret["required"], definition.required);
+    assert_eq!(secret["helpUrl"], json!(definition.help_url));
+    assert_eq!(secret["example"], json!(definition.example));
+
+    let (base, mut calls, task) = listener().await;
+    let provider = DeepL::new(
+        "rust-deepl-fixture:fx",
+        Config {
+            base_url: Some(base),
+            default_formality: Formality::More,
+            default_model_type: ModelType::QualityOptimized,
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let translate = |text: &str| TranslateParams::new(Text::One(text.to_owned()), "DE");
+    let empty = provider
+        .translate(&TranslateParams::new(Text::Many(Vec::new()), "DE"))
+        .await
+        .unwrap();
+    let mut inputs = vec!["rust < & {{rust_name}} and {{rust_name}} &lt;".to_owned()];
+    inputs.extend((0..51).map(|index| format!("rust-fixture-{index}")));
+    let mut batch = TranslateParams::new(Text::Many(inputs), "DE");
+    batch.source_lang = Some("EN".to_owned());
+    batch.preserve_formatting = Some(false);
+    batch.glossary_id = Some("rust-glossary".to_owned());
+    batch.context = Some("rust-context".to_owned());
+    batch.protect = ["rust_name", "{{rust_name}}", "&lt;", ""]
+        .map(str::to_owned)
+        .to_vec();
+    let batch = provider.translate(&batch).await.unwrap();
+    let mut markup = translate("<p>{{rust_a}} &lt;</p>");
+    markup.tag_handling = Some(TagHandling::Html);
+    markup.protect = vec!["{{rust_a}}".to_owned()];
+    markup.formality = Some(Formality::Default);
+    markup.model_type = Some(ModelType::LatencyOptimized);
+    let markup = provider.translate(&markup).await.unwrap();
+    let retry = provider.translate(&translate("rust-retry")).await.unwrap();
+    assert_eq!(
+        provider.translate(&translate("rust-quota")).await,
+        Err(HttpError::Rejected(456))
+    );
+    let target = provider
+        .supported_languages(Some(LanguageType::Target))
+        .await
+        .unwrap();
+    let source = provider.supported_languages(None).await.unwrap();
+    let usage = provider.usage().await.unwrap();
+    for (name, value) in [
+        ("empty", json!(empty)),
+        ("batch", json!(batch)),
+        ("markup", json!(markup)),
+        ("retry", json!(retry)),
+        ("target", json!(target)),
+        ("source", json!(source)),
+        ("usage", json!(usage)),
+    ] {
+        assert_eq!(reference[name], value, "DeepL response mismatch for {name}");
+    }
+    for _ in 0..9 {
+        let (reference_path, reference_headers, reference_body) =
+            reference_calls.try_recv().unwrap();
+        let (path, headers, body) = calls.try_recv().unwrap();
+        assert_eq!(path, reference_path);
+        assert_eq!(body, reference_body);
+        assert!(headers[header::AUTHORIZATION] == reference_headers[header::AUTHORIZATION]);
+        assert_eq!(
+            headers.get(header::CONTENT_TYPE),
+            reference_headers.get(header::CONTENT_TYPE)
+        );
+    }
+    assert!(calls.try_recv().is_err());
+    assert!(reference_calls.try_recv().is_err());
+    task.abort();
+    reference_task.abort();
 }
 
 #[tokio::test]

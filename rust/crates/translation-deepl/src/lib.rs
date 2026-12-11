@@ -11,6 +11,7 @@ use molecule_api::ai_translation::{
     TranslatedText, TranslationResult, TranslationUsage, Translator,
 };
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
 use molecule_api_http::ai_transport::{retry_after, secure_endpoint};
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde::de::DeserializeOwned;
@@ -47,6 +48,17 @@ pub struct DeepL {
 }
 
 impl DeepL {
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(Definition {
+            help_url: Some("https://www.deepl.com/en/your-account/keys".to_owned()),
+            example: Some("279a2e9d-...:fx".to_owned()),
+            ..Definition::required(
+                "DEEPL_API_KEY",
+                "DeepL API key — Copy the authentication key from your DeepL account (free keys end with \":fx\").",
+            )
+        });
+    }
+
     /// Choose the API tier by key type unless the deployment provides a trusted override.
     pub fn new(key: &str, config: Config) -> Result<Self, HttpError> {
         let base = config
