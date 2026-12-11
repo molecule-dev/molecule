@@ -365,8 +365,9 @@ func (r *Renderer) build(session Session, options Options, destination string, r
 			args = append(args, "-protocol_whitelist", "file", "-f", demuxer, "-i", file)
 			label := fmt.Sprintf("[clip%d]", input)
 			trim := fmt.Sprintf("atrim=start=%s:end=%s,asetpts=PTS-STARTPTS,aformat=sample_rates=%d", numeric(clip.SourceOffset), numeric(clip.SourceOffset+clip.Duration), rate)
-			if delay := int64(math.Round(clip.StartTime * float64(rate))); delay > 0 {
-				trim += fmt.Sprintf(",adelay=%dS:all=1", delay)
+			// The published worker places clips on whole-millisecond boundaries.
+			if delay := int64(math.Round(clip.StartTime * 1000)); delay > 0 {
+				trim += fmt.Sprintf(",adelay=%d:all=1", delay)
 			}
 			filters = append(filters, fmt.Sprintf("[%d:a]%s%s", input, trim, label))
 			clips = append(clips, label)

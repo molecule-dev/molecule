@@ -37,7 +37,7 @@ func TestAudioRenderArgvConfinement(t *testing.T) {
 		Effects: []Effect{{Kind: "lowpass", Params: map[string]any{"frequency": 2200}}, {Kind: "future-effect", Params: map[string]any{"placeholder": true}}}}}}
 	command, err := app.Build(session, options, name)
 	if err != nil || !slices.Contains(command.Args, "file") || !slices.Contains(command.Args, source) ||
-		!strings.Contains(command.FilterGraph, "adelay=800S:all=1") || !strings.Contains(command.FilterGraph, "lowpass=f=2200") ||
+		!strings.Contains(command.FilterGraph, "adelay=100:all=1") || !strings.Contains(command.FilterGraph, "lowpass=f=2200") ||
 		!strings.Contains(command.FilterGraph, "atrim=start=0.02:end=0.1") || strings.Contains(command.FilterGraph, "future-effect") {
 		t.Fatalf("the command lost sample timing, effects, or path policy: %v", err)
 	}
