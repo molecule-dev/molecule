@@ -43,16 +43,17 @@ type Config struct {
 	// DisableServerTools supports Zhipu model rehosts that accept only function tools.
 	DisableServerTools bool
 	// WaitForCredit retries DeepSeek account-balance rejections with a cancelable caller context.
-	WaitForCredit  bool
-	ModelAliases   map[string]string
-	QuotaSemantics QuotaSemantics
-	Retry          RetryPolicy
-	OnRateLimit    func(ai.RateLimitEvent)
-	StreamTimeouts StreamTimeouts
-	OnStreamStall  func(ai.StreamStallEvent)
-	Timeout        time.Duration
-	Client         httpclient.StreamingClient `json:"-"`
-	localContract  bool
+	WaitForCredit   bool
+	ModelAliases    map[string]string
+	QuotaSemantics  QuotaSemantics
+	Retry           RetryPolicy
+	OnRateLimit     func(ai.RateLimitEvent)
+	StreamTimeouts  StreamTimeouts
+	OnStreamStall   func(ai.StreamStallEvent)
+	Timeout         time.Duration
+	Client          httpclient.StreamingClient `json:"-"`
+	localContract   bool
+	miniMaxChatPath string
 }
 
 // Provider implements one OpenAI-compatible chat endpoint.
@@ -142,7 +143,7 @@ func New(cfg Config) (*Provider, error) {
 	nativeDeepSeek := cfg.API == ChatCompletions && cfg.Name == "deepseek" && address.Scheme == "https" && strings.EqualFold(address.Hostname(), "api.deepseek.com") &&
 		(address.Port() == "" || address.Port() == "443") && (address.EscapedPath() == "/chat/completions" || address.EscapedPath() == "/v1/chat/completions")
 	return &Provider{cfg: cfg, client: cfg.Client, host: address.Hostname(), nativeDeepSeek: nativeDeepSeek,
-		toolResponses: toolResponsesEndpoint(cfg.Name, address)}, nil
+		toolResponses: toolResponsesEndpoint(cfg, address)}, nil
 }
 
 func usesToolResponses(name string) bool {
@@ -158,7 +159,8 @@ func vendorChatConventions(name string) bool {
 	return name == "deepseek" || name == "zhipu" || usesToolResponses(name)
 }
 
-func toolResponsesEndpoint(name string, endpoint *url.URL) string {
+func toolResponsesEndpoint(config Config, endpoint *url.URL) string {
+	name := config.Name
 	if endpoint.Scheme != "https" || endpoint.Port() != "" && endpoint.Port() != "443" {
 		return ""
 	}
@@ -169,7 +171,21 @@ func toolResponsesEndpoint(name string, endpoint *url.URL) string {
 		if host != "api.moonshot.ai" && host != "api.moonshot.cn" {
 			return ""
 		}
-	case "xai", "alibaba", "minimax":
+	case "minimax":
+		if !canUseToolResponsesHost(name, host) {
+			return ""
+		}
+		chatPath := config.miniMaxChatPath
+		if chatPath == "" {
+			chatPath = "/v1/chat/completions"
+		}
+		if prefix, found := strings.CutSuffix(endpoint.EscapedPath(), chatPath); found {
+			address := *endpoint
+			address.RawPath = prefix + path
+			address.Path, _ = url.PathUnescape(address.RawPath)
+			return address.String()
+		}
+	case "xai", "alibaba":
 		const completionsPath = "/v1/chat/completions"
 		if !canUseToolResponsesHost(name, host) || !strings.HasSuffix(endpoint.Path, completionsPath) {
 			return ""

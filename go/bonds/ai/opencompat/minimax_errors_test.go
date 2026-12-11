@@ -113,6 +113,80 @@ func TestMiniMaxUnknownModelsFailBeforeEitherTransport(t *testing.T) {
 	}
 }
 
+func TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride(t *testing.T) {
+	for _, sample := range []struct {
+		name, base, searchPath string
+	}{
+		{"international", "https://api.minimax.io/go-prefix", "/v1/responses"},
+		{"escaped-prefix", "https://api.minimax.io/go%2Fprefix", "/v1/responses"},
+		{"china", "https://api.minimaxi.com", "/v1/responses"},
+		{"rehost", "https://go-minimax.example.test", "/go-chat"},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			const chatPath = "/go-chat"
+			var requested []string
+			config, err := opencompat.ConfigurationWithLookup("minimax", func(name string) string {
+				return map[string]string{"MINIMAX_BASE_URL": sample.base, "MINIMAX_API_KEY": "go-test-only", "MINIMAX_COMPLETIONS_PATH": chatPath}[name]
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			config.Client = moonshotResponsesFixture{do: func(request httpclient.Request) (httpclient.Response, error) {
+				requested = append(requested, request.URL)
+				payload := `{"choices":[{"message":{"content":"Go answer"},"finish_reason":"stop"}]}`
+				if strings.HasSuffix(request.URL, "/v1/responses") {
+					payload = `{"status":"completed","output":[]}`
+				}
+				return httpclient.Response{Status: http.StatusOK, Body: []byte(payload)}, nil
+			}}
+			provider, err := opencompat.New(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := ai.Chat{NonStreaming: true, Messages: []ai.Message{{Role: ai.User, Text: new("Go fixture")}}}
+			for _, tools := range [][]ai.ServerTool{nil, {{Type: "web_search", Name: "go-web-search"}}} {
+				input.ServerTools = tools
+				if err := provider.Chat(t.Context(), input, func(ai.Event) error { return nil }); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := []string{sample.base + chatPath, sample.base + sample.searchPath}
+			if !reflect.DeepEqual(requested, want) {
+				t.Fatal("MiniMax conflated the configurable chat route with the vendor's Responses route")
+			}
+			t.Run("published", func(t *testing.T) {
+				fixture := os.Getenv("MOLECULE_TEST_HOSTED_TOOL_RESPONSES_NODE_DIR")
+				if fixture == "" {
+					t.Skip("requires the pinned published MiniMax provider")
+				}
+				command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedMiniMaxPaths, sample.base, chatPath)
+				command.Dir = fixture
+				command.Env = []string{"PATH=" + os.Getenv("PATH")}
+				output, err := command.Output()
+				var observed []string
+				if err != nil || json.Unmarshal(output, &observed) != nil || !reflect.DeepEqual(observed, want) {
+					t.Fatal("MiniMax routed the request differently from the published provider")
+				}
+			})
+		})
+	}
+}
+
+const publishedMiniMaxPaths = `
+import {createProvider} from '@molecule/api-ai-minimax';
+const provider=createProvider({apiKey:'go-test-only',baseUrl:process.argv[1],completionsPath:process.argv[2]});
+const seen=[];
+globalThis.fetch=async(url)=>{
+  seen.push(String(url));
+  return Response.json(String(url).endsWith('/v1/responses') ? {status:'completed',output:[]} :
+    {choices:[{message:{content:'Go answer'},finish_reason:'stop'}]});
+};
+for (const serverTools of [[],[{type:'web_search',name:'go-web-search'}]]) {
+  for await (const _ of provider.chat({stream:false,messages:[{role:'user',content:'Go fixture'}],serverTools})) {}
+}
+process.stdout.write(JSON.stringify(seen));
+`
+
 func TestMiniMaxRetryAfterDeltaOrExponentialBackoff(t *testing.T) {
 	for _, item := range []struct {
 		name, header string

@@ -101,6 +101,13 @@ func ConfigurationWithLookup(name string, lookup func(string) string) (Config, e
 		}
 		configured := Config{Name: name, Endpoint: strings.TrimRight(base, "/") + path, APIKey: key, DefaultModel: model, API: api,
 			AllowAnonymous: profile.Anonymous, IncludeUsage: profile.IncludeUsage, UseCompletionTokenLimit: profile.CompletionTokenLimit}
+		if name == "minimax" {
+			completions, err := url.Parse(path)
+			if err != nil {
+				return Config{}, errors.New("ai: invalid MiniMax completion path")
+			}
+			configured.miniMaxChatPath = completions.EscapedPath()
+		}
 		if name == "openai" {
 			configured.Retry.MaxRetries = 3
 		}
