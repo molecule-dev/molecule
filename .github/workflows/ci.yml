@@ -1267,6 +1267,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-translation-deepl@1.1.2 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_DEEPL_JS_MODULE="$fixture/node_modules/@molecule/api-ai-translation-deepl/dist/index.js"
           cargo +stable test -p molecule-api-translation-deepl --locked --test deepl_contract deepl_matches_published_batches_options_retries_and_metadata -- --exact --ignored
+      - name: Compare LLM translation with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-translation-llm@1.1.3 @molecule/api-ai@1.6.3 @molecule/api-ai-translation@1.1.1
+          export MOLECULE_TEST_LLM_TRANSLATION_JS_MODULE="$fixture/node_modules/@molecule/api-ai-translation-llm/dist/index.js"
+          cargo +stable test -p molecule-api-ai-text --locked --test translation_contract llm_translation_matches_published_batch_routing_prompts_and_catalog -- --exact --ignored
       - name: Compare Alibaba chat controls and usage with the published provider
         working-directory: rust
         run: |
