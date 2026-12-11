@@ -6,13 +6,77 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestAudioRequestValidationMatchesPublishedHandler(t *testing.T) {
+	const session = `{"duration":1,"channels":[]}`
+	const badOptions = "options has an invalid sampleRate, channels or bitrate"
+	const badFormat = "options.format must be one of: wav, mp3, flac"
+	const badSession = "session has an invalid duration, masterVolume, channel or clip"
+	cases := []struct{ Body, Error string }{
+		{`{"session":` + session + `,"options":[]}`, "`options` must be an object"},
+		{`{"session":` + session + `,"options":{"format":null}}`, badFormat},
+		{`{"session":` + session + `,"options":{"format":"go-unknown"}}`, badFormat},
+		{`{"session":` + session + `,"options":{"sampleRate":"8000"}}`, badOptions},
+		{`{"session":` + session + `,"options":{"channels":null}}`, badOptions},
+		{`{"session":` + session + `,"options":{"bitrate":128}}`, badOptions},
+		{`{"session":{"channels":[]}}`, badSession},
+		{`{"session":{"duration":null,"channels":[]}}`, badSession},
+		{`{"session":{"duration":1,"masterVolume":null,"channels":[]}}`, badSession},
+	}
+	for _, fixture := range cases {
+		_, _, err := parseAudioRequest(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/render/audio", strings.NewReader(fixture.Body)))
+		if err == nil || err.Error() != fixture.Error {
+			t.Fatalf("audio request did not return %q", fixture.Error)
+		}
+	}
+	request := httptest.NewRequest(http.MethodPost, "/render/audio", strings.NewReader(`{"session":`+session+`,"options":{"sampleRate":8000.0,"channels":2e0}}`))
+	if _, options, err := parseAudioRequest(httptest.NewRecorder(), request); err != nil || options.SampleRate != 8000 || options.Channels != 2 {
+		t.Fatal("integer sample rates and channel counts must accept JSON decimal and exponent notation")
+	}
+	t.Run("published-handler", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_AUDIO_NODE_DIR")
+		if fixture == "" {
+			t.Skip("requires the pinned TypeScript audio routes")
+		}
+		const script = `
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createAudioRenderRoutes } from '@molecule/api-audio-render';
+const routes = createAudioRenderRoutes({mediaRoot: process.argv[1], outputDir: process.argv[1]});
+for (const fixture of JSON.parse(readFileSync(0,'utf8'))) {
+  let status, body;
+  await routes.enqueue({body: JSON.parse(fixture.Body)}, {
+    setStatus(code) { status = code; }, sendJson(value) { body = value; },
+  });
+  assert.equal(status, 400);
+  assert.deepEqual(body, {error: fixture.Error});
+}
+`
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, t.TempDir())
+		command.Dir = fixture
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		input, err := json.Marshal(cases)
+		if err != nil {
+			t.Fatal(err)
+		}
+		command.Stdin = bytes.NewReader(input)
+		if err := command.Run(); err != nil {
+			t.Fatal("the published audio route disagreed with the request validation fixtures")
+		}
+	})
+}
 
 func TestAudioFFmpegMixMatchesPublishedWorker(t *testing.T) {
 	fixture := os.Getenv("MOLECULE_TEST_AUDIO_NODE_DIR")

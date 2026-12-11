@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 // RouteOptions supplies trusted caller identity and optional application validation.
@@ -118,27 +121,52 @@ func parseAudioRequest(w http.ResponseWriter, r *http.Request) (Session, Options
 	if json.Unmarshal(fields["channels"], &channels) != nil || channels == nil {
 		return Session{}, Options{}, errors.New("session.channels must be an array")
 	}
-	var session Session
-	if json.Unmarshal(parts["session"], &session) != nil {
-		return Session{}, Options{}, errors.New("session has an invalid duration, masterVolume, channel or clip")
+	options, err := parseAudioOptions(parts["options"])
+	if err != nil {
+		return Session{}, Options{}, err
 	}
-	var options Options
-	if raw, seen := parts["options"]; seen {
-		var settings map[string]json.RawMessage
-		if json.Unmarshal(raw, &settings) != nil {
-			return Session{}, Options{}, errors.New("`options` must be an object")
-		}
-		for _, field := range []string{"format", "sampleRate", "channels", "bitrate"} {
-			if string(settings[field]) == "null" {
-				return Session{}, Options{}, ErrOptions
-			}
-		}
-		if json.Unmarshal(raw, &options) != nil {
-			return Session{}, Options{}, ErrOptions
-		}
+	var session Session
+	if validation.JSONType(fields["duration"]) != "number" ||
+		len(fields["masterVolume"]) != 0 && validation.JSONType(fields["masterVolume"]) != "number" ||
+		json.Unmarshal(parts["session"], &session) != nil {
+		return Session{}, Options{}, errors.New("session has an invalid duration, masterVolume, channel or clip")
 	}
 	resolved, err := normalize(options)
 	return session, resolved, err
+}
+
+func parseAudioOptions(raw json.RawMessage) (Options, error) {
+	var settings map[string]json.RawMessage
+	if len(raw) != 0 && json.Unmarshal(raw, &settings) != nil {
+		return Options{}, errors.New("`options` must be an object")
+	}
+	options := Options{Format: MP3}
+	if format := settings["format"]; len(format) != 0 {
+		if validation.JSONType(format) != "string" || json.Unmarshal(format, &options.Format) != nil ||
+			options.Format != MP3 && options.Format != WAV && options.Format != FLAC {
+			return Options{}, errors.New("options.format must be one of: wav, mp3, flac")
+		}
+	}
+	invalid := errors.New("options has an invalid sampleRate, channels or bitrate")
+	for _, field := range []struct {
+		key    string
+		target *int
+	}{{"sampleRate", &options.SampleRate}, {"channels", &options.Channels}} {
+		raw := settings[field.key]
+		if len(raw) == 0 {
+			continue
+		}
+		var number float64
+		if validation.JSONType(raw) != "number" || json.Unmarshal(raw, &number) != nil || number < 1 || number > math.MaxInt32 || math.Trunc(number) != number {
+			return Options{}, invalid
+		}
+		*field.target = int(number)
+	}
+	if bitrate := settings["bitrate"]; len(bitrate) != 0 &&
+		(validation.JSONType(bitrate) != "string" || json.Unmarshal(bitrate, &options.Bitrate) != nil) {
+		return Options{}, invalid
+	}
+	return options, nil
 }
 
 type jobResponseBody struct {
