@@ -36,7 +36,9 @@ func TestPublishedRevenueCatSubscriberContract(t *testing.T) {
 	const fixtureSigning = "go-revenuecat-signature"
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	date := func(offset time.Duration) string { return now.Add(offset).Format(time.RFC3339) }
-	active := revenuecat.Subscription{PurchasedAt: date(-2 * time.Hour), ExpiresAt: date(2 * time.Hour), Transaction: json.RawMessage(`5400123`)}
+	purchased, expires, management := date(-2*time.Hour), date(2*time.Hour), "https://billing.example.test/go-revenuecat"
+	active := revenuecat.Subscription{PurchasedAt: purchased, ExpiresAt: expires, Transaction: json.RawMessage(`5400123`),
+		OriginalPurchaseAt: &purchased, OwnershipType: "PURCHASED", Store: "app_store"}
 	trial, paused, refunded, intro, unsubscribed := active, active, active, active, active
 	trial.PeriodType = "TrIaL"
 	paused.ResumeAt = date(3 * time.Hour)
@@ -44,9 +46,12 @@ func TestPublishedRevenueCatSubscriberContract(t *testing.T) {
 	intro.PeriodType = "intro"
 	unsubscribed.UnsubscribeAt = date(-time.Hour)
 	grace := revenuecat.Subscription{ExpiresAt: date(-time.Hour), GraceUntil: date(4 * time.Hour), BillingIssue: date(-time.Hour)}
-	subscriber := revenuecat.Subscriber{OriginalUserID: user,
+	subscriber := revenuecat.Subscriber{OriginalUserID: user, FirstSeen: purchased, ManagementURL: &management, OriginalPurchaseAt: &purchased,
 		Entitlements: map[string]revenuecat.Entitlement{
-			"go-paid": {ProductID: "go-active"}, "go-one-off": {ProductID: "go-absent"},
+			"go-paid": {ProductID: "go-active", PurchasedAt: purchased, ExpiresAt: &expires}, "go-one-off": {ProductID: "go-absent", PurchasedAt: purchased},
+		},
+		NonSubscriptions: map[string][]revenuecat.NonSubscription{
+			"go-absent": {{ID: "go-one-time-transaction", PurchasedAt: purchased, IsSandbox: true, Store: "play_store"}},
 		},
 		Subscriptions: map[string]revenuecat.Subscription{
 			"go-active": active, "go-trial": trial, "go-paused": paused, "go-refunded": refunded,
@@ -54,6 +59,8 @@ func TestPublishedRevenueCatSubscriberContract(t *testing.T) {
 			"go-expired": {ExpiresAt: date(0)}, "go-no-expiry": {},
 		},
 	}
+	requestTime := now.UnixMilli()
+	envelope := revenuecat.SubscriberResponse{Subscriber: &subscriber, RequestDate: date(0), RequestMillis: &requestTime}
 	var requests atomic.Int32
 	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer "+fixtureKey || r.Header.Get("Accept") != "application/json" {
@@ -64,7 +71,11 @@ func TestPublishedRevenueCatSubscriberContract(t *testing.T) {
 		case "/v1/subscribers/go-revenuecat%2Fmember%2042":
 			requests.Add(1)
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"subscriber": subscriber})
+			_ = json.NewEncoder(w).Encode(envelope)
+		case "/v1/subscribers/go-new-customer":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"subscriber":{"original_app_user_id":"go-new-customer"}}`))
 		case "/v1/subscribers/go-absent":
 			w.WriteHeader(http.StatusNotFound)
 		case "/v1/subscribers/go-throttled":
@@ -81,14 +92,20 @@ func TestPublishedRevenueCatSubscriberContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	native, err := provider.GetSubscriber(ctx, user)
-	if err != nil || native.OriginalUserID != user {
-		t.Fatal("Go did not fetch the escaped subscriber through the fixture API")
+	response, err := provider.GetSubscriberResponse(ctx, user)
+	received, receivedErr := json.Marshal(response)
+	expected, expectedErr := json.Marshal(envelope)
+	if err != nil || receivedErr != nil || expectedErr != nil || string(received) != string(expected) {
+		t.Fatal("Go did not preserve the escaped subscriber's typed envelope")
 	}
-	if _, err := provider.GetSubscriber(ctx, "go-absent"); !errors.Is(err, payments.ErrInvalidProof) {
-		t.Fatal("Go did not reject a missing RevenueCat subscriber")
+	native := *response.Subscriber
+	if customer, err := provider.GetSubscriber(ctx, "go-new-customer"); err != nil || customer.OriginalUserID != "go-new-customer" || len(customer.Subscriptions) != 0 {
+		t.Fatal("Go did not accept a newly created customer without subscriptions")
 	}
 	var failure *revenuecat.APIError
+	if _, err := provider.GetSubscriber(ctx, "go-absent"); !errors.Is(err, payments.ErrInvalidProof) || !errors.As(err, &failure) || failure.Status != http.StatusNotFound {
+		t.Fatal("Go did not reject a missing RevenueCat subscriber")
+	}
 	if _, err := provider.GetSubscriber(ctx, "go-throttled"); !errors.As(err, &failure) || failure.Status != 429 || failure.Code != "42994" ||
 		strings.Contains(failure.Error(), "go-private-upstream-diagnostic") {
 		t.Fatal("RevenueCat discarded safe error details or included the private upstream message")
@@ -123,7 +140,18 @@ const [id,now,body,signature] = process.argv.slice(1);
 Date.now = () => Number(now);
 setConfig({get:(key,fallback)=>process.env[key] ?? fallback});
 assert.equal(getBaseUrl(), process.env.REVENUECAT_BASE_URL);
-const {subscriber} = await getSubscriber(id);
+const response = await getSubscriber(id);
+const {subscriber} = response;
+assert.equal(response.request_date_ms,Number(now));
+assert.equal(Date.parse(response.request_date),Number(now));
+assert.equal(subscriber.management_url,'https://billing.example.test/go-revenuecat');
+assert.equal(subscriber.first_seen,subscriber.original_purchase_date);
+assert.equal(subscriber.entitlements['go-paid'].purchase_date,subscriber.first_seen);
+assert.deepEqual(subscriber.non_subscriptions['go-absent'],[{id:'go-one-time-transaction',is_sandbox:true,purchase_date:subscriber.first_seen,store:'play_store'}]);
+assert.equal(subscriber.subscriptions['go-active'].ownership_type,'PURCHASED');
+const {subscriber:newCustomer} = await getSubscriber('go-new-customer');
+assert.equal(newCustomer.original_app_user_id,'go-new-customer');
+assert.equal(getLatestSubscription(newCustomer),null);
 await assert.rejects(getSubscriber('go-absent'), error=>error instanceof RevenueCatApiError && error.status===404);
 await assert.rejects(getSubscriber('go-throttled'), error=>error instanceof RevenueCatApiError && error.status===429 && error.code==='42994');
 assert.equal(subscriber.original_app_user_id,id);

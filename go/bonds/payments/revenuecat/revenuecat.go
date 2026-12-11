@@ -47,26 +47,51 @@ var integerID = regexp.MustCompile(`^[0-9]{1,100}$`)
 var apiErrorCode = regexp.MustCompile(`^(?:[0-9]{1,9}|[a-z][a-z0-9_.-]{0,31})$`)
 
 type Entitlement struct {
-	ProductID string `json:"product_identifier"`
+	ProductID   string  `json:"product_identifier"`
+	PurchasedAt string  `json:"purchase_date"`
+	ExpiresAt   *string `json:"expires_date"`
+	GraceUntil  *string `json:"grace_period_expires_date,omitempty"`
 }
 
 type Subscription struct {
-	ResumeAt      string          `json:"auto_resume_date"`
-	BillingIssue  string          `json:"billing_issues_detected_at"`
-	ExpiresAt     string          `json:"expires_date"`
-	GraceUntil    string          `json:"grace_period_expires_date"`
-	IsSandbox     bool            `json:"is_sandbox"`
-	PeriodType    string          `json:"period_type"`
-	PurchasedAt   string          `json:"purchase_date"`
-	RefundedAt    string          `json:"refunded_at"`
-	Transaction   json.RawMessage `json:"store_transaction_id"`
-	UnsubscribeAt string          `json:"unsubscribe_detected_at"`
+	ResumeAt           string          `json:"auto_resume_date"`
+	BillingIssue       string          `json:"billing_issues_detected_at"`
+	ExpiresAt          string          `json:"expires_date"`
+	GraceUntil         string          `json:"grace_period_expires_date"`
+	IsSandbox          bool            `json:"is_sandbox"`
+	OriginalPurchaseAt *string         `json:"original_purchase_date,omitempty"`
+	OwnershipType      string          `json:"ownership_type,omitempty"`
+	PeriodType         string          `json:"period_type"`
+	PurchasedAt        string          `json:"purchase_date"`
+	RefundedAt         string          `json:"refunded_at"`
+	Store              string          `json:"store,omitempty"`
+	Transaction        json.RawMessage `json:"store_transaction_id"`
+	UnsubscribeAt      string          `json:"unsubscribe_detected_at"`
+}
+
+// NonSubscription is a one-time purchase reported by the subscriber API.
+type NonSubscription struct {
+	ID          string `json:"id"`
+	IsSandbox   bool   `json:"is_sandbox,omitempty"`
+	PurchasedAt string `json:"purchase_date"`
+	Store       string `json:"store,omitempty"`
 }
 
 type Subscriber struct {
-	Entitlements   map[string]Entitlement  `json:"entitlements"`
-	Subscriptions  map[string]Subscription `json:"subscriptions"`
-	OriginalUserID string                  `json:"original_app_user_id"`
+	Entitlements       map[string]Entitlement       `json:"entitlements"`
+	FirstSeen          string                       `json:"first_seen,omitempty"`
+	ManagementURL      *string                      `json:"management_url,omitempty"`
+	NonSubscriptions   map[string][]NonSubscription `json:"non_subscriptions,omitempty"`
+	OriginalUserID     string                       `json:"original_app_user_id"`
+	OriginalPurchaseAt *string                      `json:"original_purchase_date,omitempty"`
+	Subscriptions      map[string]Subscription      `json:"subscriptions"`
+}
+
+// SubscriberResponse contains the customer and RevenueCat's response timestamp.
+type SubscriberResponse struct {
+	Subscriber    *Subscriber `json:"subscriber"`
+	RequestDate   string      `json:"request_date,omitempty"`
+	RequestMillis *int64      `json:"request_date_ms,omitempty"`
 }
 
 type Match struct {
@@ -135,11 +160,20 @@ func validID(id string) bool {
 }
 
 func (p *Provider) GetSubscriber(ctx context.Context, id string) (Subscriber, error) {
+	response, err := p.GetSubscriberResponse(ctx, id)
+	if err != nil {
+		return Subscriber{}, err
+	}
+	return *response.Subscriber, nil
+}
+
+// GetSubscriberResponse reads customer information using the configured API key.
+func (p *Provider) GetSubscriberResponse(ctx context.Context, id string) (SubscriberResponse, error) {
 	if p.apiKey == "" {
-		return Subscriber{}, missingConfiguration(apiKeyEnv, "purchase verification")
+		return SubscriberResponse{}, missingConfiguration(apiKeyEnv, "purchase verification")
 	}
 	if !validID(id) {
-		return Subscriber{}, payments.ErrInvalidProof
+		return SubscriberResponse{}, payments.ErrInvalidProof
 	}
 	headers := make(http.Header)
 	headers.Set("Authorization", "Bearer "+p.apiKey)
@@ -148,10 +182,7 @@ func (p *Provider) GetSubscriber(ctx context.Context, id string) (Subscriber, er
 	response, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodGet, URL: path, Header: headers})
 	if err != nil {
 		if ctx.Err() != nil {
-			return Subscriber{}, ctx.Err()
-		}
-		if response.Status == http.StatusNotFound {
-			return Subscriber{}, payments.ErrInvalidProof
+			return SubscriberResponse{}, ctx.Err()
 		}
 		failure := &APIError{Status: response.Status}
 		var diagnostic struct{ Code json.RawMessage }
@@ -164,13 +195,16 @@ func (p *Provider) GetSubscriber(ctx context.Context, id string) (Subscriber, er
 				failure.Code = code
 			}
 		}
-		return Subscriber{}, failure
+		if response.Status == http.StatusNotFound {
+			return SubscriberResponse{}, errors.Join(payments.ErrInvalidProof, failure)
+		}
+		return SubscriberResponse{}, failure
 	}
-	var body struct{ Subscriber *Subscriber }
+	var body SubscriberResponse
 	if json.Unmarshal(response.Body, &body) != nil || body.Subscriber == nil {
-		return Subscriber{}, &APIError{Status: response.Status}
+		return SubscriberResponse{}, &APIError{Status: response.Status}
 	}
-	return *body.Subscriber, nil
+	return body, nil
 }
 
 func FindSubscription(subscriber Subscriber, id string) (Match, bool) {
