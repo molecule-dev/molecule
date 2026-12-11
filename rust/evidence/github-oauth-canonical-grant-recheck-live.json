@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "case": "github_live_rejects_a_synthetic_grant_with_configured_application",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-11T02:40:13Z",
+  "runtimeCommit": "6756e3b7bcf650a032d1c2b51c27bdf0f8a79404",
+  "sourceTree": "12e47b0343406b8595e3fe25ba7bed0745286f61",
+  "environment": "Codex Cloud",
+  "scope": {
+    "operation": "GitHub canonical token endpoint checked the configured OAuth client identifier and secret with a disposable invalid grant. The Rust provider checked the same refusal through its public verifier.",
+    "credentialSlots": 2,
+    "fixturePrefix": "rust-",
+    "httpStatus": 200,
+    "oauthGrantResult": "bad_verification_code",
+    "accessTokensIssued": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
