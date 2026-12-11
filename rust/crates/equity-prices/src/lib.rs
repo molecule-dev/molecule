@@ -10,6 +10,7 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use http::{Method, StatusCode, header};
 use molecule_api::equity_prices::EquityError;
 use molecule_api::http::HttpError;
+use molecule_api::middleware::validation::{coerce_numeric_text, trim_coercion_whitespace};
 use molecule_api::secrets::SecretValue;
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, accepted, json, send};
@@ -68,9 +69,13 @@ impl EquityClient {
 }
 
 fn retry_after(value: &str) -> Option<u64> {
-    let value = value.trim();
-    if let Ok(seconds) = value.parse::<f64>() {
-        return (seconds.is_finite() && seconds >= 0.0).then(|| seconds.ceil() as u64);
+    let value = trim_coercion_whitespace(value);
+    if value.is_empty() {
+        return None;
+    }
+    let seconds = coerce_numeric_text(value);
+    if seconds.is_finite() && seconds >= 0.0 {
+        return Some(seconds.ceil() as u64);
     }
     let end = DateTime::parse_from_rfc2822(value)
         .ok()?

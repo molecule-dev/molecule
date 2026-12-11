@@ -1226,6 +1226,14 @@ jobs:
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract openai_keyless_batches_and_refusals_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_multimodal_payload_and_usage_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_bounded_vendor_errors_match_the_published_provider -- --exact --ignored
+      - name: Compare Polygon equity prices with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-equity-prices-polygon@1.0.5
+          export MOLECULE_TEST_POLYGON_JS_MODULE="$fixture/node_modules/@molecule/api-equity-prices-polygon/dist/index.js"
+          cargo +stable test -p molecule-api-equity-prices --locked --test equity_contract polygon_matches_published_market_data_and_rate_limit_hints -- --exact --ignored
       - name: Compare Pino and Winston transport formats with the published providers
         working-directory: rust
         run: |

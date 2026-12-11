@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
 
 use axum::extract::{OriginalUri, State};
 use axum::http::{StatusCode, header};
@@ -6,13 +6,14 @@ use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
 use molecule_api::bond::Registry;
 use molecule_api::equity_prices::{
-    EQUITY_PRICES, EquityError, EquityPricesProvider, HistoricalRange,
+    EQUITY_PRICES, EquityError, EquityPricesProvider, EquityQuote, Fundamentals, HistoricalBar,
+    HistoricalRange, SymbolMatch,
 };
 use molecule_api::secrets::Definitions;
 use molecule_api_equity_prices::{
     AlphaVantage, AlphaVantageConfig, Iex, IexConfig, Polygon, PolygonConfig, sanitize_polygon_url,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use url::form_urlencoded;
@@ -67,6 +68,13 @@ fn polygon_reply(path: &str, query: &Query) -> Response {
         return (
             StatusCode::TOO_MANY_REQUESTS,
             [(header::RETRY_AFTER, "Wed, 21 Oct 2015 07:28:00 GMT")],
+        )
+            .into_response();
+    }
+    if path.ends_with("RUST-LIMIT-RADIX") {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "0x10")],
         )
             .into_response();
     }
@@ -380,6 +388,93 @@ async fn retired_iex_contract_uses_fixture_for_chart_fundamentals_search_and_quo
 }
 
 #[tokio::test]
+#[ignore = "requires the pinned published Polygon provider"]
+async fn polygon_matches_published_market_data_and_rate_limit_hints() {
+    let (base_url, mut observed, server) = listener().await;
+    let provider = Polygon::new(
+        Some("rust-polygon-fixture"),
+        PolygonConfig {
+            base_url: base_url.clone(),
+            ..PolygonConfig::default()
+        },
+    )
+    .unwrap();
+    let quote = provider.quote("RUST").await.unwrap();
+    let historical = provider
+        .historical("RUST", HistoricalRange::OneMonth)
+        .await
+        .unwrap();
+    let matches = provider.search_symbol("Rust fixture").await.unwrap();
+    let fundamentals = provider.fundamentals("RUST-NOQUOTE").await.unwrap();
+    let exchanges = provider.supported_exchanges().await.unwrap();
+    let mut limits = Vec::new();
+    for symbol in ["RUST-LIMIT", "RUST-LIMIT-DATE", "RUST-LIMIT-RADIX"] {
+        let error = provider.quote(symbol).await.unwrap_err();
+        let EquityError::RateLimited {
+            retry_after_seconds,
+        } = error
+        else {
+            panic!("expected a normalized Polygon rate limit");
+        };
+        assert!(!error.to_string().contains("rust-polygon-fixture"));
+        limits.push(json!([error.code(), retry_after_seconds]));
+    }
+    assert_eq!(
+        limits,
+        [
+            json!(["RATE_LIMITED", 15]),
+            json!(["RATE_LIMITED", 0]),
+            json!(["RATE_LIMITED", 16]),
+        ]
+    );
+    let mut native = std::iter::from_fn(|| observed.try_recv().ok()).collect::<Vec<_>>();
+    native.sort();
+    assert_eq!(native.len(), 10);
+
+    let module = std::env::var_os("MOLECULE_TEST_POLYGON_JS_MODULE").unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/polygon-reference.mjs");
+    let mut command = tokio::process::Command::new("node");
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(module)
+        .arg(base_url)
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(Duration::from_secs(30), command.output())
+        .await
+        .expect("published Polygon probe timed out")
+        .unwrap();
+    assert!(output.status.success(), "published Polygon probe failed");
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        quote,
+        serde_json::from_value::<EquityQuote>(reference["quote"].clone()).unwrap()
+    );
+    assert_eq!(
+        historical,
+        serde_json::from_value::<Vec<HistoricalBar>>(reference["historical"].clone()).unwrap()
+    );
+    assert_eq!(
+        matches,
+        serde_json::from_value::<Vec<SymbolMatch>>(reference["matches"].clone()).unwrap()
+    );
+    assert_eq!(
+        fundamentals,
+        serde_json::from_value::<Fundamentals>(reference["fundamentals"].clone()).unwrap()
+    );
+    assert_eq!(
+        exchanges,
+        serde_json::from_value::<Vec<String>>(reference["exchanges"].clone()).unwrap()
+    );
+    assert_eq!(json!(limits), reference["limits"]);
+    let mut published = std::iter::from_fn(|| observed.try_recv().ok()).collect::<Vec<_>>();
+    published.sort();
+    assert_eq!(native, published);
+    server.abort();
+}
+
+#[tokio::test]
 #[ignore = "requires configured Alpha Vantage credentials and reads a public stock quote"]
 async fn alpha_vantage_live_reads_public_equity_quote() {
     let provider =
@@ -418,4 +513,32 @@ async fn polygon_live_reads_equity_aggregates_and_lists_exchanges() {
         .await
         .unwrap_or_else(|error| panic!("Polygon exchanges failed: {error}"));
     assert!(!venues.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "requires configured Polygon credentials for public equity symbol search"]
+async fn polygon_live_searches_public_equity_symbols() {
+    let provider = Polygon::from_environment().expect("Polygon configuration unavailable");
+    let matches = provider
+        .search_symbol("IBM")
+        .await
+        .unwrap_or_else(|error| panic!("Polygon ticker search failed: {error}"));
+    assert!(
+        matches
+            .iter()
+            .any(|entry| entry.symbol == "IBM" && !entry.name.is_empty())
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires Polygon financial reference entitlement for a public equity"]
+async fn polygon_live_reads_public_equity_fundamentals() {
+    let provider = Polygon::from_environment().expect("Polygon configuration unavailable");
+    let fundamentals = provider
+        .fundamentals("IBM")
+        .await
+        .unwrap_or_else(|error| panic!("Polygon fundamentals failed: {error}"));
+    assert_eq!(fundamentals.symbol, "IBM");
+    assert!(fundamentals.market_cap.is_some_and(|value| value > 0.0));
+    assert!(fundamentals.eps.is_some_and(f64::is_finite));
 }
