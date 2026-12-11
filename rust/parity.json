@@ -17445,7 +17445,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_projects_preserve_owner_isolation_and_merge_configuration",
@@ -17465,6 +17465,12 @@
           "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
           "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
+        },
+        {
+          "case": "projects_share_rust_initialized_postgres_with_the_published_service",
+          "mode": "local-live",
+          "path": "rust/crates/project/tests/project_contract.rs",
+          "receipt": "rust/evidence/project-published-express-postgres-local-live.json"
         }
       ],
       "implementation": [
