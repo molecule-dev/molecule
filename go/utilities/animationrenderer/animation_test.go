@@ -65,6 +65,78 @@ func TestAnimationKeyframesAndLottieShapes(t *testing.T) {
 	}
 }
 
+func TestAnimationLottieLinePaths(t *testing.T) {
+	line := Layer{ID: "go-vector-line", Kind: "line", Shape: map[string]any{
+		"x1": 2, "y1": 3, "x2": 10, "y2": 4, "stroke": "#ff8800", "strokeWidth": 2,
+	}}
+	renderer, err := New(nil, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type shapePath struct {
+		Vertices [2][2]float64 `json:"v"`
+		Incoming [2][2]float64 `json:"i"`
+		Outgoing [2][2]float64 `json:"o"`
+		Closed   bool          `json:"c"`
+	}
+	for _, animated := range []bool{false, true} {
+		if animated {
+			line.Tracks = map[string][]Keyframe{"x2": {{Time: 0, Value: 10}, {Time: 1, Value: 26}}}
+		}
+		result, err := renderer.Render(t.Context(), Document{Width: 40, Height: 20, Duration: 1, FPS: 4, Layers: []Layer{line}}, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var document struct {
+			Layers []struct {
+				Shapes []struct {
+					Items []struct {
+						Type     string `json:"ty"`
+						Geometry struct {
+							Animated int             `json:"a"`
+							Data     json.RawMessage `json:"k"`
+						} `json:"ks"`
+					} `json:"it"`
+				} `json:"shapes"`
+			} `json:"layers"`
+		}
+		if json.Unmarshal(result.Buffer, &document) != nil || len(document.Layers) != 1 || len(document.Layers[0].Shapes) != 1 {
+			t.Fatal("Lottie output did not contain the line layer")
+		}
+		items := document.Layers[0].Shapes[0].Items
+		if len(items) != 3 || items[0].Type != "sh" || items[1].Type != "st" || items[2].Type != "tr" {
+			t.Fatal("Lottie line omitted its path, stroke, or transform")
+		}
+		geometry := items[0].Geometry
+		first := shapePath{Vertices: [2][2]float64{{2, 3}, {10, 4}}}
+		if !animated {
+			var path shapePath
+			if json.Unmarshal(geometry.Data, &path) != nil || geometry.Animated != 0 || path != first {
+				t.Fatal("static Lottie line was not an open path with straight tangents")
+			}
+			continue
+		}
+		var keys []struct {
+			Time  int         `json:"t"`
+			Start []shapePath `json:"s"`
+			End   []shapePath `json:"e"`
+		}
+		if json.Unmarshal(geometry.Data, &keys) != nil || geometry.Animated != 1 || len(keys) != 4 {
+			t.Fatal("animated line lost its four path keyframes")
+		}
+		for i, key := range keys {
+			want := first
+			want.Vertices[1][0] += float64(i * 4)
+			if key.Time != i || len(key.Start) != 1 || key.Start[0] != want {
+				t.Fatalf("the Lottie line endpoint did not follow keyframe %d", i)
+			}
+			if i == len(keys)-1 && len(key.End) != 0 || i < len(keys)-1 && (len(key.End) != 1 || key.End[0].Vertices[1][0] != want.Vertices[1][0]+4) {
+				t.Fatal("the Lottie line did not connect to the next frame")
+			}
+		}
+	}
+}
+
 type fixtureCanvas struct{}
 
 func (fixtureCanvas) Render(_ context.Context, scene canvasrender.Document, options canvasrender.Options) (canvasrender.Result, error) {

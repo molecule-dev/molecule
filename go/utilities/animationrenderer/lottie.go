@@ -99,6 +99,15 @@ func lottieShapes(samples []canvasrender.Layer) ([]attributes, error) {
 				shapes = append(shapes, style)
 			}
 		}
+	case "line":
+		shapes = append(shapes, attributes{"ty": "sh", "d": 1, "ks": linePath(samples)})
+		stroke, err := lottiePaint(samples, "stroke")
+		if err != nil {
+			return nil, err
+		}
+		if stroke != nil {
+			shapes = append(shapes, stroke)
+		}
 	default:
 		return nil, ErrDocument
 	}
@@ -113,6 +122,28 @@ func lottieShapes(samples []canvasrender.Layer) ([]attributes, error) {
 		"o": curve(samples, func(l canvasrender.Layer) []float64 { return []float64{optional(getTransform(l).Opacity, 1) * 100} })}
 	shapes = append(shapes, transform)
 	return []attributes{{"ty": "gr", "it": shapes}}, nil
+}
+
+func linePath(samples []canvasrender.Layer) attributes {
+	vertices := make([][2][2]float64, len(samples))
+	for i, sample := range samples {
+		vertices[i] = [2][2]float64{{sample.X1, sample.Y1}, {sample.X2, sample.Y2}}
+	}
+	path := func(points [2][2]float64) attributes {
+		return attributes{"i": [2][2]float64{}, "o": [2][2]float64{}, "v": points, "c": false}
+	}
+	if !slices.ContainsFunc(vertices, func(current [2][2]float64) bool { return current != vertices[0] }) {
+		return constant(path(vertices[0]))
+	}
+	keyframes := make([]attributes, 0, len(vertices))
+	for i, points := range vertices {
+		var end any
+		if i+1 < len(vertices) {
+			end = []attributes{path(vertices[i+1])}
+		}
+		keyframes = append(keyframes, linearKeyframe(i, []attributes{path(points)}, end))
+	}
+	return attributes{"a": 1, "k": keyframes}
 }
 
 func lottiePaint(samples []canvasrender.Layer, field string) (attributes, error) {
@@ -193,13 +224,21 @@ func values(samples [][]float64) attributes {
 	}
 	keys := make([]attributes, 0, len(samples))
 	for index, sample := range samples {
-		key := attributes{"t": index, "s": sample}
+		var end any
 		if index+1 < len(samples) {
-			key["e"] = samples[index+1]
-			key["i"] = attributes{"x": []float64{1}, "y": []float64{1}}
-			key["o"] = attributes{"x": []float64{0}, "y": []float64{0}}
+			end = samples[index+1]
 		}
-		keys = append(keys, key)
+		keys = append(keys, linearKeyframe(index, sample, end))
 	}
 	return attributes{"a": 1, "k": keys}
+}
+
+func linearKeyframe(frame int, start, end any) attributes {
+	key := attributes{"t": frame, "s": start}
+	if end != nil {
+		key["e"] = end
+		key["i"] = attributes{"x": []float64{1}, "y": []float64{1}}
+		key["o"] = attributes{"x": []float64{0}, "y": []float64{0}}
+	}
+	return key
 }
