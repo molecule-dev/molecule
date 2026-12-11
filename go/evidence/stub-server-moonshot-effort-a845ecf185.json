@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "a845ecf1859398e9372983fa6aa5744b6c60b6fa",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T15:56:00Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/moonshot_typescript_test.go",
+      "case": "TestMoonshotMatchesPublishedChatCompletions",
+      "status": "passed"
+    }
+  ]
+}

@@ -2040,6 +2040,18 @@
         "path": "go/bonds/ai/opencompat/moonshot_test.go",
         "case": "TestMoonshotRetryAfterHeader/published_provider",
         "receipt": "go/evidence/stub-server-moonshot-retry-0f4694b1dc.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/moonshot_typescript_test.go",
+        "case": "TestMoonshotMatchesPublishedChatCompletions",
+        "receipt": "go/evidence/stub-server-moonshot-effort-a845ecf185.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/moonshot_live_chat_test.go",
+        "case": "TestMoonshotLiveChatEvents/native_reasoning_effort",
+        "receipt": "go/evidence/vendor-live-moonshot-effort-a845ecf185.json"
       }
     ]
   },
