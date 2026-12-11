@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b3199afae6b362f0d64c728036c72860ad680494",
+  "sourceTree": "95b77a99aa6524dcf9fc711a76a4d016a7f7d6c8",
+  "environment": "saved molecule Codex Cloud, Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Fifteen native resource tests initialized one disposable PostgreSQL database before all fifteen published Express comparisons used it. The first complete replay reproduced SQLSTATE 23502 in the trash writer when trashedAt had no default. The second complete replay passed after the Rust startup supplied that default and the published UUID default. The native SQLite trash contract and strict Clippy also passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_article_contract",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
+          "path": "rust/crates/firmware/tests/firmware_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
+          "path": "rust/crates/inventory/tests/inventory_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_messages_scope_threads_and_emit_authenticated_realtime_events",
+          "path": "rust/crates/message/tests/message_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_properties_scope_drafts_mutations_and_transactional_child_writes",
+          "path": "rust/crates/property/tests/property_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+          "path": "rust/crates/review/tests/review_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+          "path": "rust/crates/resource-share/tests/share_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_templates_isolate_visibility_and_version_changes",
+          "path": "rust/crates/resource-template/tests/template_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_thread_contract",
+          "path": "rust/crates/thread/tests/thread_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_trash_covers_restore_rollback_and_ownership",
+          "path": "rust/crates/trash/tests/trash_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 15,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -15923,6 +15923,12 @@
           "mode": "local-live",
           "path": "rust/crates/article/tests/article_contract.rs",
           "receipt": "rust/evidence/postgres-resource-defaults-cross-runtime-live.json"
+        },
+        {
+          "case": "postgres_article_contract",
+          "mode": "local-live",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -15970,6 +15976,12 @@
           "runtimeCommit": "99c7ce243fc7abd70ca93ee75a7c88a94ec2b07e",
           "url": "https://github.com/molecule-dev/mlcl/blob/bb352fbf30b84bed055c1f65a05a6abfb3f6ae7e/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-booking-meeting-live.json"
+        },
+        {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "mode": "local-live",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -16431,6 +16443,12 @@
           "runtimeCommit": "211ae3679512e67c9fd76c767522c6789e87520a",
           "url": "https://github.com/molecule-dev/mlcl/blob/663c8ae63d9c297c6daeace19e257e0c51dac554/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-event-type-live.json"
+        },
+        {
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "mode": "local-live",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -16536,6 +16554,12 @@
           "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
           "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
+        },
+        {
+          "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
+          "mode": "local-live",
+          "path": "rust/crates/firmware/tests/firmware_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -16727,6 +16751,12 @@
           "mode": "local-live",
           "path": "rust/crates/inventory/tests/inventory_contract.rs",
           "receipt": "rust/evidence/postgres-resource-defaults-cross-runtime-live.json"
+        },
+        {
+          "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
+          "mode": "local-live",
+          "path": "rust/crates/inventory/tests/inventory_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -16872,6 +16902,12 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
           "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
           "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "mode": "local-live",
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -16967,6 +17003,12 @@
           "mode": "local-live",
           "path": "rust/crates/message/tests/message_contract.rs",
           "receipt": "rust/evidence/postgres-resource-defaults-cross-runtime-live.json"
+        },
+        {
+          "case": "postgres_messages_scope_threads_and_emit_authenticated_realtime_events",
+          "mode": "local-live",
+          "path": "rust/crates/message/tests/message_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -17327,6 +17369,12 @@
           "runtimeCommit": "a2e64d74cb1d63e7502b4a5451786c216f1b01fa",
           "url": "https://github.com/molecule-dev/mlcl/blob/0fe30ba285997b9309d4bc87c1527a587b2daf09/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-property-live.json"
+        },
+        {
+          "case": "postgres_properties_scope_drafts_mutations_and_transactional_child_writes",
+          "mode": "local-live",
+          "path": "rust/crates/property/tests/property_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -17485,6 +17533,12 @@
           "mode": "local-live",
           "path": "rust/crates/review/tests/review_contract.rs",
           "receipt": "rust/evidence/review-shared-schema-defaults-docker-live.json"
+        },
+        {
+          "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+          "mode": "local-live",
+          "path": "rust/crates/review/tests/review_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -17538,6 +17592,12 @@
           "mode": "local-live",
           "path": "rust/crates/room-type/tests/room_type_contract.rs",
           "receipt": "rust/evidence/room-type-published-filters-local-live.json"
+        },
+        {
+          "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "mode": "local-live",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -17590,6 +17650,12 @@
           "mode": "local-live",
           "path": "rust/crates/resource-share/tests/share_contract.rs",
           "receipt": "rust/evidence/postgres-resource-defaults-cross-runtime-live.json"
+        },
+        {
+          "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+          "mode": "local-live",
+          "path": "rust/crates/resource-share/tests/share_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -17693,6 +17759,12 @@
           "mode": "local-live",
           "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
           "receipt": "rust/evidence/subscriber-published-lifecycle-local-live.json"
+        },
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "mode": "local-live",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -17845,6 +17917,12 @@
           "mode": "local-live",
           "path": "rust/crates/resource-template/tests/template_contract.rs",
           "receipt": "rust/evidence/postgres-resource-defaults-cross-runtime-live.json"
+        },
+        {
+          "case": "postgres_templates_isolate_visibility_and_version_changes",
+          "mode": "local-live",
+          "path": "rust/crates/resource-template/tests/template_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -17895,6 +17973,12 @@
           "mode": "local-live",
           "path": "rust/crates/thread/tests/thread_contract.rs",
           "receipt": "rust/evidence/postgres-resource-defaults-cross-runtime-live.json"
+        },
+        {
+          "case": "postgres_thread_contract",
+          "mode": "local-live",
+          "path": "rust/crates/thread/tests/thread_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
@@ -20236,6 +20320,12 @@
           "mode": "local-live",
           "path": "rust/crates/trash/tests/trash_contract.rs",
           "receipt": "rust/evidence/trash-published-query-postgres-live.json"
+        },
+        {
+          "case": "postgres_trash_covers_restore_rollback_and_ownership",
+          "mode": "local-live",
+          "path": "rust/crates/trash/tests/trash_contract.rs",
+          "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
         }
       ],
       "implementation": [
