@@ -1484,6 +1484,7 @@ jobs:
           export MOLECULE_TEST_GIT_WORKSPACE_JS_MODULE="$fixture/node_modules/@molecule/api-git-workspace/dist/index.js"
           cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_discovery_matches_published_partial_mirror_and_link_reporting -- --exact --ignored
           cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_bundle_integrity_matches_published_restore_verification -- --exact --ignored
+          cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_restore_matches_published_branches_detached_head_and_unborn_head -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh

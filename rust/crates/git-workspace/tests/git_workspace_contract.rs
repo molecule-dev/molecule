@@ -5,7 +5,9 @@ use std::{
     time::Duration,
 };
 
-use molecule_api_git_workspace::{Error, Git, Options, Unreadable, discover, parse_porcelain_z};
+use molecule_api_git_workspace::{
+    Error, Git, Options, RestoreHead, Unreadable, discover, parse_porcelain_z,
+};
 
 fn git(directory: &Path, args: &[&str]) -> Vec<u8> {
     let output = Command::new("/usr/bin/git")
@@ -187,6 +189,15 @@ async fn workspace_bundle_integrity_matches_published_restore_verification() {
         .map(|entry| entry["restorable"].as_bool().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(restored, native.map(|result| result.is_ok()));
+    for (reference, fixture) in expected
+        .iter()
+        .zip([complete, truncated, incremental, invalid])
+    {
+        assert_eq!(
+            provider.verify_bundle(&fixture).await.is_ok(),
+            reference["header"]
+        );
+    }
 }
 
 #[tokio::test]
@@ -210,6 +221,191 @@ async fn workspace_bundle_restores_sha256_object_format() {
         .await
         .unwrap();
     provider.verify_bundle_restorable(&bundle).await.unwrap();
+    provider.verify_bundle(&bundle).await.unwrap();
+    let destination = root.path().join("rust-restored-sha256");
+    provider
+        .restore_repo(&bundle, &destination, RestoreHead::Detached)
+        .await
+        .unwrap();
+    assert_eq!(
+        git(&destination, &["rev-parse", "--show-object-format"]),
+        b"sha256\n"
+    );
+    assert_eq!(
+        git(&repository, &["rev-parse", "HEAD"]),
+        git(&destination, &["rev-parse", "HEAD"])
+    );
+}
+
+async fn restored_workspaces() -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("rust-source");
+    fs::create_dir(&source).unwrap();
+    git(&source, &["init", "-b", "rust-main"]);
+    let note = source.join("rust-file with space.txt");
+    fs::write(&note, b"Rust original checkpoint\n").unwrap();
+    git(&source, &["add", "--", "rust-file with space.txt"]);
+    git(&source, &["commit", "-m", "Rust checkpoint"]);
+    git(&source, &["branch", "rust-aaa"]);
+    git(&source, &["tag", "rust-marker"]);
+    git(&source, &["notes", "add", "-m", "Rust archived note"]);
+    git(
+        &source,
+        &["update-ref", "refs/remotes/rust-remote/rust-main", "HEAD"],
+    );
+    fs::write(&note, b"Rust newest stash\n").unwrap();
+    git(&source, &["stash", "push", "-m", "Rust newest stash"]);
+    let discovery = discover(root.path(), Options::default()).await.unwrap();
+    let provider = Git::new("/usr/bin/git".into(), Duration::from_secs(5)).unwrap();
+    let worktree = root.path().join("rust-worktree.bundle");
+    provider
+        .bundle_repo(&discovery.repositories[0], &worktree)
+        .await
+        .unwrap();
+    let rust_branch = root.path().join("rust-native-branch");
+    fs::create_dir(&rust_branch).unwrap();
+    provider
+        .restore_repo(
+            &worktree,
+            &rust_branch,
+            RestoreHead::Branch("rust-main".into()),
+        )
+        .await
+        .unwrap();
+    let rust_detached = root.path().join("rust-native-detached");
+    provider
+        .restore_repo(&worktree, &rust_detached, RestoreHead::Detached)
+        .await
+        .unwrap();
+    let rust_automatic = root.path().join("rust-native-automatic");
+    provider
+        .restore_repo(&worktree, &rust_automatic, RestoreHead::Automatic)
+        .await
+        .unwrap();
+    assert_eq!(
+        git(&rust_branch, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        b"rust-main\n"
+    );
+    assert_eq!(
+        git(&rust_detached, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        b"HEAD\n"
+    );
+    assert_eq!(
+        git(&rust_automatic, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        b"rust-aaa\n"
+    );
+    for destination in [&rust_branch, &rust_detached, &rust_automatic] {
+        assert_eq!(git(destination, &["show-ref"]), git(&source, &["show-ref"]));
+        assert_eq!(
+            git(destination, &["rev-parse", "HEAD"]),
+            git(&source, &["rev-parse", "HEAD"])
+        );
+        assert_eq!(git(destination, &["remote"]), b"");
+        assert_eq!(
+            fs::read(destination.join("rust-file with space.txt")).unwrap(),
+            b"Rust original checkpoint\n"
+        );
+        assert!(git(destination, &["status", "--porcelain"]).is_empty());
+    }
+
+    let protected = root.path().join("rust-protected");
+    fs::create_dir(&protected).unwrap();
+    fs::write(protected.join("rust-keep.txt"), b"existing data\n").unwrap();
+    assert_eq!(
+        provider
+            .restore_repo(&worktree, &protected, RestoreHead::Automatic)
+            .await,
+        Err(Error::ExistingDestination)
+    );
+    assert_eq!(
+        fs::read(protected.join("rust-keep.txt")).unwrap(),
+        b"existing data\n"
+    );
+    let missing_branch = root.path().join("rust-native-missing-branch");
+    assert_eq!(
+        provider
+            .restore_repo(
+                &worktree,
+                &missing_branch,
+                RestoreHead::Branch("rust-missing".into())
+            )
+            .await,
+        Err(Error::InvalidRestoreHead)
+    );
+    assert!(!missing_branch.exists());
+
+    git(&source, &["symbolic-ref", "HEAD", "refs/heads/rust-unborn"]);
+    let unborn = root.path().join("rust-unborn.bundle");
+    provider
+        .bundle_repo(&discovery.repositories[0], &unborn)
+        .await
+        .unwrap();
+    let rust_unborn = root.path().join("rust-native-unborn");
+    provider
+        .restore_repo(
+            &unborn,
+            &rust_unborn,
+            RestoreHead::Branch("refs/heads/rust-unborn".into()),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        git(&rust_unborn, &["symbolic-ref", "HEAD"]),
+        b"refs/heads/rust-unborn\n"
+    );
+    assert_eq!(
+        git(&rust_unborn, &["show-ref"]),
+        git(&source, &["show-ref"])
+    );
+    assert!(!rust_unborn.join("rust-file with space.txt").exists());
+    assert!(git(&rust_unborn, &["ls-files"]).is_empty());
+    root
+}
+
+#[tokio::test]
+async fn workspace_restores_all_refs_and_explicit_head_states_without_overwriting_files() {
+    restored_workspaces().await;
+}
+
+#[tokio::test]
+#[ignore = "requires the published Molecule git-workspace module"]
+async fn workspace_restore_matches_published_branches_detached_head_and_unborn_head() {
+    let workspace = restored_workspaces().await;
+    let root = workspace.path();
+    let module = std::env::var_os("MOLECULE_TEST_GIT_WORKSPACE_JS_MODULE").unwrap();
+    let output = tokio::process::Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/discovery-reference.mjs"
+        ))
+        .arg(module)
+        .arg(root)
+        .arg("restore")
+        .output()
+        .await
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published Git restore fixture failed"
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["restored"], 3);
+    for state in ["branch", "detached", "unborn"] {
+        let native = root.join(format!("rust-native-{state}"));
+        let reference = root.join(format!("rust-node-{state}"));
+        assert_eq!(git(&native, &["show-ref"]), git(&reference, &["show-ref"]));
+        assert_eq!(
+            fs::read(native.join(".git/HEAD")).unwrap(),
+            fs::read(reference.join(".git/HEAD")).unwrap()
+        );
+        assert_eq!(
+            git(&native, &["ls-files", "-s"]),
+            git(&reference, &["ls-files", "-s"])
+        );
+        assert_eq!(git(&native, &["remote"]), git(&reference, &["remote"]));
+    }
 }
 
 #[cfg(unix)]

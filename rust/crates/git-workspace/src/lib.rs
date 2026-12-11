@@ -1,5 +1,7 @@
 //! Discover Git repositories and archive their committed refs in verified bundles.
 
+mod restore;
+
 use std::{
     collections::HashSet,
     fs::{self, File},
@@ -10,6 +12,8 @@ use std::{
 };
 
 use tokio::{io::AsyncReadExt, process::Command, time::timeout};
+
+pub use restore::RestoreHead;
 
 const DEFAULT_SKIP: &[&str] = &[
     ".git",
@@ -30,6 +34,8 @@ pub enum Error {
     TimedOut,
     MissingRefs,
     ExistingBundle,
+    ExistingDestination,
+    InvalidRestoreHead,
     InvalidBundle,
 }
 
@@ -43,6 +49,8 @@ impl std::fmt::Display for Error {
             Self::TimedOut => "Git workspace operation timed out",
             Self::MissingRefs => "Git repository does not have commits to archive",
             Self::ExistingBundle => "a Git bundle already exists at the destination",
+            Self::ExistingDestination => "restore destination is not an empty directory",
+            Self::InvalidRestoreHead => "Git bundle does not contain the requested HEAD state",
             Self::InvalidBundle => "Git rejected the staged bundle",
         })
     }
@@ -357,34 +365,6 @@ impl Git {
             }
         })?;
         Ok(())
-    }
-
-    /// Verify a standalone bundle by restoring its objects and refs in a private bare repository.
-    pub async fn verify_bundle_restorable(&self, bundle: &Path) -> Result<(), Error> {
-        if !bundle.is_absolute() {
-            return Err(Error::UnsafeMetadata);
-        }
-        if !bundle
-            .symlink_metadata()
-            .is_ok_and(|metadata| metadata.is_file())
-        {
-            return Err(Error::InvalidBundle);
-        }
-        let scratch = tempfile::Builder::new()
-            .prefix("rust-git-verify-")
-            .tempdir()
-            .map_err(|_| Error::Unavailable)?;
-        let mut command = self.command(scratch.path());
-        command
-            .env("GIT_ALLOW_PROTOCOL", "file")
-            .args(["clone", "--bare", "--no-local", "--quiet", "--"])
-            .arg(bundle)
-            .arg(scratch.path().join("restored.git"));
-        self.run_command(command)
-            .await?
-            .success
-            .then_some(())
-            .ok_or(Error::InvalidBundle)
     }
 
     async fn run(

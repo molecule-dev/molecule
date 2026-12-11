@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const [modulePath, root, mode] = process.argv.slice(2)
-const { discoverRepos, verifyBundle, verifyBundleRestorable } = await import(
+const { discoverRepos, restoreRepo, verifyBundle, verifyBundleRestorable } = await import(
   pathToFileURL(modulePath)
 )
 const git = (args, { cwd = root } = {}) =>
@@ -19,7 +19,7 @@ const git = (args, { cwd = root } = {}) =>
           GIT_CONFIG_GLOBAL: '/dev/null',
           GIT_CONFIG_NOSYSTEM: '1',
           GIT_TERMINAL_PROMPT: '0',
-          GIT_ALLOW_PROTOCOL: mode === 'bundles' ? 'file' : '',
+          GIT_ALLOW_PROTOCOL: mode === 'bundles' || mode === 'restore' ? 'file' : '',
         },
       },
       (error, stdout, stderr) => {
@@ -42,6 +42,15 @@ if (mode === 'bundles') {
     })
   }
   process.stdout.write(JSON.stringify(evidence))
+} else if (mode === 'restore') {
+  for (const [bundle, name, options] of [
+    ['rust-worktree.bundle', 'rust-node-branch', { headBranch: 'rust-main' }],
+    ['rust-worktree.bundle', 'rust-node-detached', { detachedHead: true }],
+    ['rust-unborn.bundle', 'rust-node-unborn', { headBranch: 'rust-unborn' }],
+  ]) {
+    await restoreRepo(git, join(root, bundle), join(root, name), options)
+  }
+  process.stdout.write(JSON.stringify({ restored: 3 }))
 } else {
   const { repos, unreadable } = await discoverRepos(git, root)
   process.stdout.write(
