@@ -27811,6 +27811,12 @@
           "path": "go/infrastructure/defaulthttp/process_test.go",
           "case": "TestStandardProcessServesLiveReadinessAndDrains/https",
           "receipt": "go/evidence/local-live-sse-lifecycle-6605c92be5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/process_test.go",
+          "case": "TestStandardProcessCleansUpFailedStartup",
+          "receipt": "go/evidence/local-live-server-startup-cleanup-916eaa2d68.json"
         }
       ],
       "implementation": [
