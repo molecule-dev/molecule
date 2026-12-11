@@ -574,6 +574,21 @@ describe('webhooks: build → handleWebhookEvent round trip', () => {
     }
   })
 
+  it('accepts Title-Case Stripe-Signature headers', async () => {
+    const payments = make()
+    const subId = await subscribe(payments)
+    const built = payments.buildWebhookRequest({
+      type: 'customer.subscription.updated',
+      subscriptionId: subId,
+      status: 'active',
+    })
+    const res = await payments.handleWebhookEvent!({
+      body: built.rawBody,
+      headers: { 'Stripe-Signature': built.headers['stripe-signature'] },
+    })
+    expect(res?.type).toBe('renewed')
+  })
+
   it('resolves the secret from options, then env, then the dev default', () => {
     expect(make().webhookSecret).toBe(DEFAULT_CAPTURE_WEBHOOK_SECRET)
     process.env.PAYMENTS_CAPTURE_WEBHOOK_SECRET = 'whsec_from_env'

@@ -7,6 +7,7 @@
  * @returns Formatted currency string.
  */
 export function formatCurrency(amount: number, currency: string = 'USD', locale?: string): string {
+  if (!Number.isFinite(amount)) return ''
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount)
 }
 
@@ -23,6 +24,7 @@ export function formatCurrencyCompact(
   currency: string = 'USD',
   locale?: string,
 ): string {
+  if (!Number.isFinite(amount)) return ''
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',

@@ -509,6 +509,15 @@ describe('Utility Functions', () => {
 
       expect(getEventDuration(event)).toBe(1440) // 24 hours
     })
+
+    it('should return 0 when event dates are invalid', () => {
+      const event: CalendarEvent = {
+        ...mockEvent,
+        startDate: 'not-a-date',
+        endDate: '2024-01-16T00:00:00Z',
+      }
+      expect(getEventDuration(event)).toBe(0)
+    })
   })
 
   describe('formatEventTimeRange', () => {
@@ -574,6 +583,15 @@ describe('Utility Functions', () => {
       // Just verify it doesn't throw with a different locale
       const result = formatEventTimeRange(event, 'de-DE')
       expect(result).toBeDefined()
+    })
+
+    it('should return empty string for invalid dates', () => {
+      const event: CalendarEvent = {
+        ...mockEvent,
+        startDate: 'not-a-date',
+        endDate: '2024-01-15T11:00:00Z',
+      }
+      expect(formatEventTimeRange(event)).toBe('')
     })
   })
 

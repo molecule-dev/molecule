@@ -170,6 +170,15 @@ describe('@molecule/api-recurring-schedule', () => {
       expect(() => nextOccurrence(rule)).toThrow(/Duplicate byDay/)
     })
 
+    it('nextOccurrence rejects an invalid after date instead of spinning', () => {
+      const rule: RecurrenceRule = {
+        frequency: 'DAILY',
+        startDate: '2026-01-05T09:00:00.000Z',
+      }
+      expect(() => nextOccurrence(rule, 'not-a-date')).toThrow(/valid ISO date/)
+      expect(() => nextOccurrence(rule, new Date('invalid'))).toThrow(/valid ISO date/)
+    })
+
     it('expandOccurrences rejects a rule with a duplicated byDay instead of emitting each Monday twice', () => {
       const rule: RecurrenceRule = {
         frequency: 'WEEKLY',

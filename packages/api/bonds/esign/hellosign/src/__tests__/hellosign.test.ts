@@ -511,6 +511,17 @@ describe('HelloSign provider', () => {
       expect(ev.signerEmail).toBeUndefined()
       expect(ev.signatureRequestId).toBe('sig_no_sigs')
     })
+    it('throws tagged config.notConfigured (503) when HELLOSIGN_API_KEY is missing and rejects { json: "null" } cleanly', async () => {
+      const { processWebhook } = await import('../provider.js')
+      await expect(processWebhook({}, { json: 'null' })).rejects.toThrow(
+        'webhook body is not an object',
+      )
+      delete process.env.HELLOSIGN_API_KEY
+      await expect(processWebhook({}, validBody())).rejects.toMatchObject({
+        statusCode: 503,
+        errorKey: 'config.notConfigured',
+      })
+    })
   })
 
   describe('provider object', () => {

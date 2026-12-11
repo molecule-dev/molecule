@@ -244,6 +244,18 @@ describe('@molecule/app-i18n-i18next × REAL i18next', () => {
     // Exactly 2h back (rounding is stable for any sub-minute test overhead).
     expect(formatDate(new Date(Date.now() - 2 * 3_600_000), { relative: true })).toBe('2 hours ago')
     expect(formatDate('not-a-date')).toBe('Invalid Date')
+    expect(p.formatRelativeTime(new Date('invalid'))).toBe('Invalid Date')
+    expect(p.formatRelativeTime(Number.NaN)).toBe('Invalid Date')
+    expect(p.formatNumber(Number.NaN)).toBe('')
+    expect(p.formatNumber(Number.POSITIVE_INFINITY)).toBe('')
+  })
+
+  it('falls back to defaultLocale for Intl formatting before initialize() runs', () => {
+    const p = createI18nextProvider({ defaultLocale: 'en', detection: false, locales: LOCALES })
+    expect(p.formatNumber(1234.5)).toBe('1,234.5')
+    expect(p.formatDate(new Date('2024-01-15T12:00:00Z'))).toBeTruthy()
+    expect(p.formatRelativeTime(new Date(Date.now() - 60_000))).toBeTruthy()
+    expect(p.formatList(['a', 'b'])).toContain('a')
   })
 
   it('CONSUMER PROPERTY: a detected REGIONAL variant (?lng=en-US) resolves to its registered base locale', async () => {

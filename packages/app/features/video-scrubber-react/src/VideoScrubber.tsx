@@ -166,6 +166,7 @@ export function selectClosestThumbnail(
  * @returns The display string (e.g. `#42`).
  */
 export function formatFrameNumber(frame: number): string {
+  if (!Number.isFinite(frame)) return '#0'
   return `#${Math.max(0, Math.round(frame))}`
 }
 
@@ -256,6 +257,7 @@ export function VideoScrubber(props: VideoScrubberProps): JSX.Element {
    */
   function onKeyDown(event: KitKeyboardEvent): void {
     if (!onSeek) return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const { key, shiftKey } = event
     let next: number | null = null
     if (key === 'ArrowLeft') {

@@ -16,13 +16,13 @@ const FILE_SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
  * @returns A formatted file size string with the appropriate unit.
  */
 export const getHumanFileSize = (bytes: number, decimals = 2): string => {
-  if (bytes === 0) return '0 B'
+  if (!Number.isFinite(bytes) || bytes === 0) return '0 B'
   if (bytes < 0) return '-' + getHumanFileSize(-bytes, decimals)
 
   const k = 1024
-  const dm = decimals < 0 ? 0 : decimals
+  const dm = Number.isFinite(decimals) ? Math.min(100, Math.max(0, Math.trunc(decimals))) : 0
   const i = Math.floor(Math.log(bytes) / Math.log(k))
-  const index = Math.min(i, FILE_SIZE_UNITS.length - 1)
+  const index = Math.max(0, Math.min(i, FILE_SIZE_UNITS.length - 1))
 
   return `${parseFloat((bytes / Math.pow(k, index)).toFixed(dm))} ${FILE_SIZE_UNITS[index]}`
 }
@@ -36,6 +36,7 @@ export const getHumanFileSize = (bytes: number, decimals = 2): string => {
  * @returns The formatted number string (e.g. `"1,234,567"`).
  */
 export const formatNumber = (value: number, locale = 'en-US'): string => {
+  if (!Number.isFinite(value)) return ''
   return new Intl.NumberFormat(locale).format(value)
 }
 
@@ -48,6 +49,7 @@ export const formatNumber = (value: number, locale = 'en-US'): string => {
  * @returns The formatted currency string (e.g. `"$1,234.56"`).
  */
 export const formatCurrency = (value: number, currency = 'USD', locale = 'en-US'): string => {
+  if (!Number.isFinite(value)) return ''
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
@@ -64,9 +66,11 @@ export const formatCurrency = (value: number, currency = 'USD', locale = 'en-US'
  * @returns The formatted percentage string (e.g. `"75%"`).
  */
 export const formatPercent = (value: number, decimals = 0, locale = 'en-US'): string => {
+  if (!Number.isFinite(value)) return ''
+  const dm = Number.isFinite(decimals) ? Math.min(20, Math.max(0, Math.trunc(decimals))) : 0
   return new Intl.NumberFormat(locale, {
     style: 'percent',
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
+    minimumFractionDigits: dm,
+    maximumFractionDigits: dm,
   }).format(value)
 }

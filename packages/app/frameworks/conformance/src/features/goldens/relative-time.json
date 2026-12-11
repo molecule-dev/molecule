@@ -94,7 +94,7 @@
    },
    "an unparseable date renders the fallback text": {
     "snapshots": [
-     "<time datetime=\"not-a-date\">\nin NaNs\n</time>\n@route /"
+     "<time datetime=\"not-a-date\">\n</time>\n@route /"
     ],
     "calls": []
    },

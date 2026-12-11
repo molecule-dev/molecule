@@ -9,6 +9,15 @@ import { type Accessor, createEffect, createSignal, on } from 'solid-js'
 import { readValue } from './accessor.js'
 import type { ListNavigation, UseListNavigationOptions } from './types.js'
 
+/** Returns `true` when the key event originated in a `<textarea>`. */
+function isTextareaTarget(target: EventTarget | null): boolean {
+  return (
+    Boolean(target) &&
+    typeof target === 'object' &&
+    (target as { tagName?: string }).tagName?.toUpperCase() === 'TEXTAREA'
+  )
+}
+
 /**
  * Arrow keys move the active item, Home/End jump, Enter selects it, Escape
  * calls back. The index resets when the list length changes so a stale
@@ -36,7 +45,20 @@ export function useListNavigation(
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) return
-    const { count, onSelect, onEscape, loop = true } = read()
+    const {
+      count,
+      onSelect,
+      onEscape,
+      loop = true,
+      homeEnd,
+      selectOnTab = false,
+      selectFirstOnEnter = false,
+    } = read()
+    const allowHomeEnd = homeEnd ?? !isTextareaTarget(event.target)
+    const resolveSelectIndex = (): number => {
+      const current = activeIndex()
+      return current >= 0 && current < count ? current : selectFirstOnEnter && count > 0 ? 0 : -1
+    }
     switch (event.key) {
       case 'ArrowDown':
         if (!count) return
@@ -49,21 +71,32 @@ export function useListNavigation(
         setActiveIndex((i) => (i <= 0 ? (loop ? count - 1 : 0) : i - 1))
         break
       case 'Home':
-        if (!count) return
+        if (!count || !allowHomeEnd) return
         event.preventDefault()
         setActiveIndex(0)
         break
       case 'End':
-        if (!count) return
+        if (!count || !allowHomeEnd) return
         event.preventDefault()
         setActiveIndex(count - 1)
         break
-      case 'Enter':
-        if (activeIndex() >= 0 && activeIndex() < count && onSelect) {
+      case 'Enter': {
+        const targetIndex = resolveSelectIndex()
+        if (targetIndex >= 0 && onSelect) {
           event.preventDefault()
-          onSelect(activeIndex())
+          onSelect(targetIndex)
         }
         break
+      }
+      case 'Tab': {
+        if (!selectOnTab || event.shiftKey) return
+        const targetIndex = resolveSelectIndex()
+        if (targetIndex >= 0 && onSelect) {
+          event.preventDefault()
+          onSelect(targetIndex)
+        }
+        break
+      }
       case 'Escape':
         if (onEscape) {
           event.preventDefault()

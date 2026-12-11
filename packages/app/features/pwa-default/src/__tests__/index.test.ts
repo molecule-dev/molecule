@@ -247,5 +247,14 @@ describe('@molecule/app-pwa-default', () => {
         vi.unstubAllGlobals()
       }
     })
+
+    it('inherits the app font instead of hardcoding a system font stack on the update banner', () => {
+      registerPWA()
+      swCallbacks.onNeedRefresh?.()
+      const styleEl = document.getElementById('pwa-update-style')
+      expect(styleEl).not.toBeNull()
+      expect(styleEl!.textContent).toContain('font-family: var(--font-sans, inherit);')
+      expect(styleEl!.textContent).not.toContain('system-ui')
+    })
   })
 })

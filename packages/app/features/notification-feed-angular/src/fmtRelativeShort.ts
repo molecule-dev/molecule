@@ -9,6 +9,7 @@
  */
 export function fmtRelativeShort(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime()
+  if (!Number.isFinite(ms)) return ''
   if (ms < 0) return '0m'
   const minutes = Math.floor(ms / 60_000)
   if (minutes < 60) return `${minutes}m`

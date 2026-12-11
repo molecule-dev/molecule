@@ -305,17 +305,20 @@ export const updateSubscription = async (
 
 /**
  * Verifies a Stripe webhook signature and parses the event payload.
- * Requires `STRIPE_WEBHOOK_SECRET` env var.
+ * Uses `secretOverride` when supplied, otherwise falls back to
+ * `STRIPE_WEBHOOK_SECRET`.
  *
  * @param payload - The raw request body (string or Buffer).
  * @param signature - The `stripe-signature` header value.
+ * @param secretOverride - Optional signing secret override (e.g. `STRIPE_CONNECT_WEBHOOK_SECRET`).
  * @returns The verified webhook event with type and data.
  */
 export const verifyWebhookSignature = (
   payload: string | Buffer,
   signature: string,
+  secretOverride?: string,
 ): WebhookEventResult => {
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
+  const webhookSecret = secretOverride || process.env.STRIPE_WEBHOOK_SECRET
   if (!webhookSecret) {
     // Same actionable config-missing treatment as getClient(): the error names
     // the exact key + setup URL (from the registered secret definition) so a

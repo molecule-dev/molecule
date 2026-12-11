@@ -251,6 +251,14 @@ describe('@molecule/app-i18n-react-i18next', () => {
       const result = formatDate(new Date())
       expect(result).toBeTruthy()
     })
+
+    it('should guard invalid dates and non-finite numbers', () => {
+      const { formatDate, formatNumber } = useI18n()
+      expect(formatNumber(Number.NaN)).toBe('')
+      expect(formatNumber(Number.POSITIVE_INFINITY)).toBe('')
+      expect(() => formatDate('not-a-date')).not.toThrow()
+      expect(formatDate(new Date('invalid'))).toBeTruthy()
+    })
   })
 
   describe('Re-exported react-i18next components', () => {

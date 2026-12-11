@@ -32,8 +32,14 @@ type TranslateFn = (
  * @returns A short clock-style label.
  */
 export function formatHour(hour: number): string {
-  const hh = Math.floor(hour)
-  const mm = Math.round((hour - hh) * 60)
+  if (!Number.isFinite(hour)) return ''
+  const clamped = Math.max(0, hour)
+  let hh = Math.floor(clamped)
+  let mm = Math.round((clamped - hh) * 60)
+  if (mm === 60) {
+    hh += 1
+    mm = 0
+  }
   const period = hh >= 12 ? 'PM' : 'AM'
   const display = ((hh + 11) % 12) + 1
   return mm === 0 ? `${display} ${period}` : `${display}:${String(mm).padStart(2, '0')} ${period}`

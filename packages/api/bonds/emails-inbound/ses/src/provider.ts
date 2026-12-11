@@ -193,8 +193,8 @@ export const verifySignature = async (
   }
   if (!isSnsPayload(parsed)) return false
 
-  const expectedTopic = process.env.AWS_SES_INBOUND_TOPIC_ARN
-  const expectedAccount = process.env.AWS_SES_INBOUND_ACCOUNT_ID
+  const expectedTopic = process.env.AWS_SES_INBOUND_TOPIC_ARN?.trim() || undefined
+  const expectedAccount = process.env.AWS_SES_INBOUND_ACCOUNT_ID?.trim() || undefined
 
   if (expectedTopic === undefined && expectedAccount === undefined) {
     // Fail closed: without an origin pin, "signature valid" only proves some

@@ -43,4 +43,9 @@ describe('formatCurrency', () => {
     // exactly 2 decimal digits and a currency prefix.
     expect(formatCurrency(1.005, 'USD', 'en-US')).toMatch(/^\$1\.\d{2}$/)
   })
+
+  it('returns empty string for non-finite amounts', () => {
+    expect(formatCurrency(Number.NaN, 'USD', 'en-US')).toBe('')
+    expect(formatCurrency(Number.POSITIVE_INFINITY, 'USD', 'en-US')).toBe('')
+  })
 })

@@ -324,12 +324,20 @@ describe('@molecule/app-utilities', () => {
         expect(timeAgo(now - 31557600000, true)).toBe('1y ago')
       })
 
-      it('should handle invalid dates', () => {
-        // Invalid date string results in NaN timestamp, which produces NaN in calculations
-        // The actual implementation might return 'NaN years ago' or similar
-        const result = timeAgo('invalid-date')
-        // Just verify it returns a string (implementation-specific behavior)
-        expect(typeof result).toBe('string')
+      it('should handle invalid dates without returning NaN', () => {
+        expect(timeAgo('invalid-date')).toBe('')
+        expect(timeAgo(new Date('not-a-date'))).toBe('')
+        expect(timeAgo(Number.NaN)).toBe('')
+        expect(timeAgo(Number.POSITIVE_INFINITY)).toBe('')
+        expect(timeAgo('invalid-date', { invalidFallback: 'unknown' })).toBe('unknown')
+      })
+
+      it('should accept options object with custom now and abbreviate', () => {
+        const base = new Date('2025-06-01T12:00:00Z')
+        const fiveMinEarlier = new Date('2025-06-01T11:55:00Z')
+        expect(timeAgo(fiveMinEarlier, { now: base })).toBe('5 minutes ago')
+        expect(timeAgo(fiveMinEarlier, { now: base.getTime(), abbreviate: true })).toBe('5m ago')
+        expect(timeAgo(fiveMinEarlier, { now: Number.NaN, invalidFallback: '-' })).toBe('-')
       })
 
       it('should handle future dates (returns just now)', () => {
@@ -422,6 +430,15 @@ describe('@molecule/app-utilities', () => {
       it('should handle negative numbers', () => {
         expect(getHumanFileSize(-1024)).toBe('-1 KB')
       })
+
+      it('should guard fractional bytes, non-finite values, and extreme decimals', () => {
+        expect(getHumanFileSize(0.5)).toBe('0.5 B')
+        expect(getHumanFileSize(Number.NaN)).toBe('0 B')
+        expect(getHumanFileSize(Number.POSITIVE_INFINITY)).toBe('0 B')
+        expect(getHumanFileSize(Number.NEGATIVE_INFINITY)).toBe('0 B')
+        expect(getHumanFileSize(1024, 150)).toBe('1 KB')
+        expect(getHumanFileSize(1024, Number.NaN)).toBe('1 KB')
+      })
     })
 
     describe('formatNumber', () => {
@@ -491,6 +508,14 @@ describe('@molecule/app-utilities', () => {
       it('should handle negative percentages', () => {
         expect(formatPercent(-0.1)).toBe('-10%')
       })
+
+      it('should guard non-finite numbers and extreme decimal counts', () => {
+        expect(formatNumber(Number.NaN)).toBe('')
+        expect(formatNumber(Number.POSITIVE_INFINITY)).toBe('')
+        expect(formatCurrency(Number.NaN)).toBe('')
+        expect(formatPercent(Number.NaN)).toBe('')
+        expect(formatPercent(0.5, 999)).toContain('50')
+      })
     })
   })
 
@@ -546,6 +571,12 @@ describe('@molecule/app-utilities', () => {
         expect(parseQueryString('?query=hello+world')).toEqual({ query: 'hello world' })
         expect(parseQueryString('?query=hello%20world')).toEqual({ query: 'hello world' })
       })
+
+      it('should handle prototype property names safely', () => {
+        const result = parseQueryString('?toString=hello&__proto__=bad')
+        expect(result.toString).toBe('hello')
+        expect(Object.hasOwn(result, '__proto__')).toBe(false)
+      })
     })
 
     describe('isInternalUrl', () => {
@@ -566,6 +597,18 @@ describe('@molecule/app-utilities', () => {
       it('should identify external URLs', () => {
         expect(isInternalUrl('https://other.com/page')).toBe(false)
         expect(isInternalUrl('http://example.com/page')).toBe(false) // Different protocol
+      })
+
+      it('should reject javascript and protocol-relative URLs even without window.location', () => {
+        Object.defineProperty(window, 'location', {
+          value: undefined,
+          writable: true,
+        })
+        expect(isInternalUrl('javascript:alert(1)')).toBe(false)
+        expect(isInternalUrl('data:text/html,hi')).toBe(false)
+        expect(isInternalUrl('//evil.com/path')).toBe(false)
+        expect(isInternalUrl('/\\evil.com/path')).toBe(false)
+        expect(isInternalUrl('/dashboard')).toBe(true)
       })
     })
 

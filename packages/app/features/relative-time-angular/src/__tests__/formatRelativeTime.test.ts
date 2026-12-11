@@ -124,3 +124,21 @@ describe('formatRelativeTime — unit boundaries', () => {
     expect(formatRelativeTime(NOW - 3_600_000, NOW, 'en-US')).toContain('hour')
   })
 })
+
+describe('formatRelativeTime — styles and invalid dates', () => {
+  it('returns empty string for invalid dates or non-finite timestamps', () => {
+    expect(formatRelativeTime('not-a-date', NOW, 'en-US')).toBe('')
+    expect(formatRelativeTime(new Date('invalid'), NOW, 'en-US')).toBe('')
+    expect(formatRelativeTime(Number.NaN, NOW, 'en-US')).toBe('')
+    expect(formatRelativeTime(NOW - 60_000, Number.NaN, 'en-US')).toBe('')
+  })
+
+  it('supports short, narrow, and compact styles', () => {
+    expect(formatRelativeTime(NOW - 5 * 60_000, NOW, 'en-US', 'compact')).toBe('5m ago')
+    expect(formatRelativeTime(NOW + 2 * 3_600_000, NOW, 'en-US', 'compact')).toBe('in 2h')
+    expect(formatRelativeTime(NOW - 62 * 86_400_000, NOW, 'en-US', 'compact')).toBe('2mo ago')
+    expect(formatRelativeTime(NOW, NOW, 'en-US', 'compact')).toBe('now')
+    expect(formatRelativeTime(NOW - 5 * 60_000, NOW, 'en-US', 'short')).toContain('min')
+    expect(formatRelativeTime(NOW - 5 * 60_000, NOW, 'en-US', 'narrow')).toContain('5')
+  })
+})

@@ -500,6 +500,20 @@ describe('Stripe Connect', () => {
         processConnectWebhook({ 'stripe-signature': 'invalid_signature' }, '{}'),
       ).toThrow('Webhook signature verification failed')
     })
+    it('accepts Title-Case Stripe-Signature and Stripe-Account headers and prefers STRIPE_CONNECT_WEBHOOK_SECRET', async () => {
+      process.env.STRIPE_CONNECT_WEBHOOK_SECRET = 'whsec_connect_only'
+      try {
+        const { processConnectWebhook } = await import('../connect.js')
+        const event = processConnectWebhook(
+          { 'Stripe-Signature': 'transfer.created', 'Stripe-Account': 'acct_case' },
+          '{"id":"evt"}',
+        )
+        expect(event.type).toBe('transfer.created')
+        expect(event.accountId).toBe('acct_case')
+      } finally {
+        delete process.env.STRIPE_CONNECT_WEBHOOK_SECRET
+      }
+    })
   })
 
   describe('index re-exports', () => {

@@ -91,6 +91,7 @@
    */
   function onKeyDown(event: KeyboardEvent): void {
     if (typeof onSeek !== 'function') return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const frame = timeToFrame(clampedTime, safeFps)
     const { key, shiftKey } = event
     let next: number | null = null

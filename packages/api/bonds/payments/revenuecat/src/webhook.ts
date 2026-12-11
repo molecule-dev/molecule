@@ -184,15 +184,13 @@ export const authenticateWebhook = (
       )
       return false
     }
-    const tolerance = Number(
-      getConfig<string>(
-        'REVENUECAT_WEBHOOK_TOLERANCE_SECONDS',
-        String(DEFAULT_SIGNATURE_TOLERANCE_SECONDS),
-      ),
+    const toleranceRaw = getConfig<string>(
+      'REVENUECAT_WEBHOOK_TOLERANCE_SECONDS',
+      String(DEFAULT_SIGNATURE_TOLERANCE_SECONDS),
     )
-    const toleranceSeconds = Number.isFinite(tolerance)
-      ? tolerance
-      : DEFAULT_SIGNATURE_TOLERANCE_SECONDS
+    const tolerance = toleranceRaw?.trim() ? Number(toleranceRaw) : Number.NaN
+    const toleranceSeconds =
+      Number.isFinite(tolerance) && tolerance > 0 ? tolerance : DEFAULT_SIGNATURE_TOLERANCE_SECONDS
 
     if (!verifyWebhookSignature(rawBody, header, signingSecret, toleranceSeconds, now)) {
       logger.warn('RevenueCat webhook: HMAC signature failed verification — rejecting')

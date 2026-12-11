@@ -31,6 +31,7 @@ import type {
   SignerStatus,
   SignerWithStatus,
 } from '@molecule/api-esign'
+import { configNotConfiguredError } from '@molecule/api-secrets'
 
 const logger = getLogger()
 
@@ -64,15 +65,27 @@ interface HelloSignSignatureRequestRaw {
 const sanitizeError = (err: unknown, fallback: string): Error => {
   const apiKey = process.env.HELLOSIGN_API_KEY
   let message = err instanceof Error ? err.message : String(err)
-  if (apiKey && apiKey.length > 0 && message.includes(apiKey)) {
+  const leaked = Boolean(apiKey && apiKey.length > 0 && message.includes(apiKey))
+  if (leaked) {
     message = fallback
   }
-  return new Error(message || fallback)
+  const out = new Error(message || fallback)
+  if (!leaked && err && typeof err === 'object') {
+    const tagged = err as { statusCode?: unknown; errorKey?: unknown }
+    if (typeof tagged.statusCode === 'number') {
+      ;(out as Error & { statusCode?: number }).statusCode = tagged.statusCode
+    }
+    if (typeof tagged.errorKey === 'string') {
+      ;(out as Error & { errorKey?: string }).errorKey = tagged.errorKey
+    }
+  }
+  return out
 }
 
 /**
- * Reads the HelloSign API key from the environment, throwing a generic
- * error if it is missing. The error message NEVER contains the key value.
+ * Reads the HelloSign API key from the environment, throwing a tagged
+ * configuration error if it is missing. The error message NEVER contains
+ * the key value.
  *
  * @returns The API key string.
  * @throws {Error} If `HELLOSIGN_API_KEY` is not configured.
@@ -80,7 +93,7 @@ const sanitizeError = (err: unknown, fallback: string): Error => {
 const requireApiKey = (): string => {
   const key = process.env.HELLOSIGN_API_KEY
   if (!key) {
-    throw new Error('HELLOSIGN_API_KEY is not set. E-signature requests will not work.')
+    throw configNotConfiguredError('HELLOSIGN_API_KEY', 'e-signature')
   }
   return key
 }
@@ -549,8 +562,12 @@ export const processWebhook = async (
       'json' in (body as Record<string, unknown>) &&
       typeof (body as Record<string, unknown>).json === 'string'
     ) {
-      payload = JSON.parse((body as Record<string, string>).json) as Record<string, unknown>
-    } else if (body && typeof body === 'object') {
+      const parsedJson: unknown = JSON.parse((body as Record<string, string>).json)
+      if (!parsedJson || typeof parsedJson !== 'object' || Array.isArray(parsedJson)) {
+        throw new Error('HelloSign webhook body is not an object.')
+      }
+      payload = parsedJson as Record<string, unknown>
+    } else if (body && typeof body === 'object' && !Array.isArray(body)) {
       payload = body as Record<string, unknown>
     } else {
       throw new Error('HelloSign webhook body is not an object.')

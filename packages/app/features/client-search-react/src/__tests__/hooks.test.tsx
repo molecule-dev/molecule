@@ -161,4 +161,38 @@ describe('useListNavigation', () => {
     h.rerender()
     expect(h.value().activeIndex).toBe(-1)
   })
+
+  it('supports homeEnd opt-out, skips Home/End in textareas, and handles selectOnTab and selectFirstOnEnter', () => {
+    const onSelect = vi.fn()
+    const h = renderHook(() =>
+      useListNavigation({ count: 3, onSelect, selectOnTab: true, selectFirstOnEnter: true }),
+    )
+    const ta = document.createElement('textarea')
+    const homeInTa = key('Home', { target: ta })
+    const endInTa = key('End', { target: ta })
+    act(() => h.value().onKeyDown(homeInTa))
+    act(() => h.value().onKeyDown(endInTa))
+    expect(h.value().activeIndex).toBe(-1)
+    expect(homeInTa.preventDefault).not.toHaveBeenCalled()
+    expect(endInTa.preventDefault).not.toHaveBeenCalled()
+
+    // selectFirstOnEnter selects index 0 on Enter and Tab when activeIndex is -1.
+    act(() => h.value().onKeyDown(key('Enter')))
+    expect(onSelect).toHaveBeenLastCalledWith(0)
+    act(() => h.value().onKeyDown(key('Tab')))
+    expect(onSelect).toHaveBeenLastCalledWith(0)
+
+    // Shift+Tab never triggers selection.
+    const shiftTab = key('Tab', { shiftKey: true })
+    act(() => h.value().onKeyDown(shiftTab))
+    expect(onSelect).toHaveBeenCalledTimes(2)
+    expect(shiftTab.preventDefault).not.toHaveBeenCalled()
+
+    // homeEnd: false leaves Home/End untouched on any target.
+    const hNoHomeEnd = renderHook(() => useListNavigation({ count: 3, homeEnd: false }))
+    const homeEv = key('Home')
+    act(() => hNoHomeEnd.value().onKeyDown(homeEv))
+    expect(hNoHomeEnd.value().activeIndex).toBe(-1)
+    expect(homeEv.preventDefault).not.toHaveBeenCalled()
+  })
 })

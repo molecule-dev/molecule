@@ -67,7 +67,7 @@ async function mount(props: Record<string, unknown>): Promise<Mounted> {
     standalone: true,
     imports: [RelativeTime],
     changeDetection: ChangeDetectionStrategy.Eager,
-    template: `<time mol-relative-time [date]="p['date']" [locale]="p['locale']"></time>`,
+    template: `<time mol-relative-time [date]="p['date']" [locale]="p['locale']" [formatStyle]="p['formatStyle']" [titleLocale]="p['titleLocale']"></time>`,
   })(
     class SpecHost {
       /** The props the template binds. */
@@ -122,5 +122,14 @@ describe('RelativeTime locale', () => {
     await provider.setLocale('fr')
     m.refresh()
     expect(m.label).toBe('5 minutes ago')
+  })
+
+  it('formats compact style via formatStyle prop and guards invalid dates', async () => {
+    const compact = await mount({ date: FIVE_MINUTES_AGO, formatStyle: 'compact' })
+    mounted.push(compact)
+    expect(compact.label).toBe('5m ago')
+    const invalid = await mount({ date: new Date('invalid'), titleLocale: 'en-US' })
+    mounted.push(invalid)
+    expect(invalid.label).toBe('')
   })
 })

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useLocale } from '@molecule/app-react'
 import { Text } from '@molecule/app-ui-react/elements'
 
-import { formatRelativeTime } from './formatRelativeTime.js'
+import { formatRelativeTime, type RelativeTimeStyle } from './formatRelativeTime.js'
 
 /** Props accepted by the {@link RelativeTime} component. */
 export interface RelativeTimeProps {
@@ -15,6 +15,8 @@ export interface RelativeTimeProps {
    * label follows a locale switch; an explicit `locale` still wins.
    */
   locale?: string
+  /** Output width (`'long'`, `'short'`, `'narrow'`, or `'compact'` e.g. `"5m ago"`). Defaults to `'long'`. */
+  formatStyle?: RelativeTimeStyle
   /** Auto-refresh interval (ms). Defaults to 60_000 (1 min). Set 0 to disable. */
   refreshMs?: number
   /** When provided, renders the absolute date in a `title` attribute for hover tooltip. */
@@ -41,6 +43,7 @@ export interface RelativeTimeProps {
 export function RelativeTime({
   date,
   locale,
+  formatStyle,
   refreshMs = 60_000,
   titleLocale,
   className,
@@ -56,21 +59,18 @@ export function RelativeTime({
     const id = setInterval(() => setNow(Date.now()), refreshMs)
     return () => clearInterval(id)
   }, [refreshMs])
-  const iso =
-    date instanceof Date
-      ? date.toISOString()
-      : typeof date === 'string'
-        ? date
-        : new Date(date).toISOString()
+  const parsedDate = date instanceof Date ? date : new Date(date)
+  const valid = Number.isFinite(parsedDate.getTime())
+  const iso = typeof date === 'string' ? date : valid ? parsedDate.toISOString() : undefined
   const titleFmt =
-    titleLocale !== undefined
+    titleLocale !== undefined && valid
       ? new Intl.DateTimeFormat(titleLocale, { dateStyle: 'full', timeStyle: 'short' }).format(
-          new Date(iso),
+          parsedDate,
         )
       : undefined
   return (
     <Text as="time" dateTime={iso} title={titleFmt} className={className}>
-      {formatRelativeTime(date, now, locale ?? activeLocale)}
+      {formatRelativeTime(date, now, locale ?? activeLocale, formatStyle)}
     </Text>
   )
 }

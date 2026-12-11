@@ -136,6 +136,28 @@ describe('verifySignature', () => {
     }).toString()
     expect(await verifySignature({}, body)).toBe(true)
   })
+
+  it('verifies with MAILGUN_WEBHOOK_SIGNING_KEY when MAILGUN_API_KEY is unset', async () => {
+    const webhookKey = 'whsec-mailgun-signing-key'
+    delete process.env.MAILGUN_API_KEY
+    process.env.MAILGUN_WEBHOOK_SIGNING_KEY = webhookKey
+    vi.resetModules()
+    const { verifySignature } = await import('../provider.js')
+    const body = buildSignedFormBody({ From: 'a@x', Subject: 'hi' }, webhookKey)
+    expect(await verifySignature({}, body)).toBe(true)
+  })
+
+  it('prefers MAILGUN_WEBHOOK_SIGNING_KEY over MAILGUN_API_KEY when both are set', async () => {
+    const webhookKey = 'whsec-distinct-from-api-key'
+    process.env.MAILGUN_API_KEY = TEST_API_KEY
+    process.env.MAILGUN_WEBHOOK_SIGNING_KEY = webhookKey
+    vi.resetModules()
+    const { verifySignature } = await import('../provider.js')
+    const signedWithWebhookKey = buildSignedFormBody({ Subject: 'ok' }, webhookKey)
+    const signedWithApiKey = buildSignedFormBody({ Subject: 'wrong-key' }, TEST_API_KEY)
+    expect(await verifySignature({}, signedWithWebhookKey)).toBe(true)
+    expect(await verifySignature({}, signedWithApiKey)).toBe(false)
+  })
 })
 
 describe('parseWebhookPayload', () => {

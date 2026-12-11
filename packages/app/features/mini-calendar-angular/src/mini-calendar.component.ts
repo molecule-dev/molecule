@@ -21,7 +21,7 @@ import type { MiniCalendarProps } from './types.js'
  */
 function toDate(v: Date | string | undefined): Date | undefined {
   if (!v) return undefined
-  if (v instanceof Date) return v
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v
   const d = new Date(v)
   return isNaN(+d) ? undefined : d
 }
@@ -105,7 +105,7 @@ export class MiniCalendar implements OnInit, MiniCalendarProps {
    * Reads the initial visible month once — React's `useState` semantics.
    */
   ngOnInit(): void {
-    this.internalMonth.set(startOfMonth(this.month ?? this.selectedDate() ?? new Date()))
+    this.internalMonth.set(startOfMonth(toDate(this.month) ?? this.selectedDate() ?? new Date()))
   }
 
   /**
@@ -189,7 +189,8 @@ export class MiniCalendar implements OnInit, MiniCalendarProps {
    * @returns The first day of the visible month.
    */
   visibleMonth(): Date {
-    if (this.month) return startOfMonth(this.month)
+    const controlled = toDate(this.month)
+    if (controlled) return startOfMonth(controlled)
     return this.internalMonth() ?? startOfMonth(new Date())
   }
 
@@ -310,7 +311,7 @@ export class MiniCalendar implements OnInit, MiniCalendarProps {
   navigate(delta: number): void {
     const current = this.visibleMonth()
     const next = new Date(current.getFullYear(), current.getMonth() + delta, 1)
-    if (!this.month) this.internalMonth.set(next)
+    if (!toDate(this.month)) this.internalMonth.set(next)
     this.onMonthChange?.(next)
   }
 }

@@ -26,11 +26,19 @@ export const useI18n = (): {
     t: (key: string, values?: InterpolationValues) => t(key, values as Record<string, unknown>),
     locale: i18n.language,
     setLocale: (locale: string) => i18n.changeLanguage(locale),
-    formatNumber: (value: number, options?: NumberFormatOptions) =>
-      new Intl.NumberFormat(i18n.language, options as Intl.NumberFormatOptions).format(value),
+    formatNumber: (value: number, options?: NumberFormatOptions) => {
+      if (!Number.isFinite(value)) return ''
+      return new Intl.NumberFormat(
+        i18n.language || undefined,
+        options as Intl.NumberFormatOptions,
+      ).format(value)
+    },
     formatDate: (value: Date | number | string, options?: DateFormatOptions) => {
       const date = value instanceof Date ? value : new Date(value)
-      return new Intl.DateTimeFormat(i18n.language, {
+      if (!Number.isFinite(date.getTime())) {
+        return t('i18n.date.invalidDate', { defaultValue: 'Invalid Date' })
+      }
+      return new Intl.DateTimeFormat(i18n.language || undefined, {
         dateStyle: options?.dateStyle,
         timeStyle: options?.timeStyle,
       } as Intl.DateTimeFormatOptions).format(date)

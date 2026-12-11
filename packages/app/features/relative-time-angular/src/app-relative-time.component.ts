@@ -15,7 +15,7 @@ import {
 
 import { useLocale } from '@molecule/app-angular'
 
-import { formatRelativeTime } from './formatRelativeTime.js'
+import { formatRelativeTime, type RelativeTimeStyle } from './formatRelativeTime.js'
 import type { RelativeTimeProps } from './types.js'
 
 /**
@@ -30,7 +30,7 @@ import type { RelativeTimeProps } from './types.js'
 @Component({
   selector: 'time[mol-relative-time]',
   standalone: true,
-  inputs: ['date', 'locale', 'refreshMs', 'titleLocale', 'className'],
+  inputs: ['date', 'locale', 'formatStyle', 'refreshMs', 'titleLocale', 'className'],
   host: {
     '[attr.datetime]': 'iso()',
     '[attr.title]': 'title()',
@@ -46,6 +46,8 @@ export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDes
    * label follows a locale switch; an explicit `locale` still wins.
    */
   locale?: string
+  /** Output width (`'long'`, `'short'`, `'narrow'`, or `'compact'` e.g. `"5m ago"`). Defaults to `'long'`. */
+  formatStyle?: RelativeTimeStyle
   /** Auto-refresh interval (ms). Defaults to 60_000 (1 min). Set 0 to disable. */
   refreshMs?: number
   /** When provided, renders the absolute date in a `title` attribute for hover tooltip. */
@@ -64,14 +66,12 @@ export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDes
 
   /**
    * The `<time>` element's `datetime` value.
-   * @returns The ISO string React writes.
+   * @returns The ISO string React writes, or undefined for invalid dates.
    */
-  iso(): string {
-    return this.date instanceof Date
-      ? this.date.toISOString()
-      : typeof this.date === 'string'
-        ? this.date
-        : new Date(this.date).toISOString()
+  iso(): string | undefined {
+    if (typeof this.date === 'string') return this.date
+    const d = this.date instanceof Date ? this.date : new Date(this.date)
+    return Number.isFinite(d.getTime()) ? d.toISOString() : undefined
   }
 
   /**
@@ -79,12 +79,13 @@ export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDes
    * @returns The formatted date, or undefined for no `title` attribute.
    */
   title(): string | undefined {
-    return this.titleLocale !== undefined
-      ? new Intl.DateTimeFormat(this.titleLocale, {
-          dateStyle: 'full',
-          timeStyle: 'short',
-        }).format(new Date(this.iso()))
-      : undefined
+    if (this.titleLocale === undefined) return undefined
+    const d = this.date instanceof Date ? this.date : new Date(this.date)
+    if (!Number.isFinite(d.getTime())) return undefined
+    return new Intl.DateTimeFormat(this.titleLocale, {
+      dateStyle: 'full',
+      timeStyle: 'short',
+    }).format(d)
   }
 
   /**
@@ -95,7 +96,12 @@ export class RelativeTime implements RelativeTimeProps, OnChanges, OnInit, OnDes
    * @returns The relative time string.
    */
   text(): string {
-    return formatRelativeTime(this.date, this.clock(), this.locale ?? this.language())
+    return formatRelativeTime(
+      this.date,
+      this.clock(),
+      this.locale ?? this.language(),
+      this.formatStyle,
+    )
   }
 
   /**

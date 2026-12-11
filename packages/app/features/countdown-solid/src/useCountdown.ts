@@ -62,7 +62,7 @@ export function useCountdown(
     const current = ts()
     const tick = tickOf(read(tickMs))
     setState(computeState(current, Date.now()))
-    if (tick <= 0) return
+    if (!Number.isFinite(tick) || tick <= 0) return
     const id = setInterval(() => setState(computeState(current, Date.now())), tick)
     onCleanup(() => clearInterval(id))
   })

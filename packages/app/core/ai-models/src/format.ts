@@ -11,6 +11,7 @@
  * @returns Formatted string.
  */
 export function formatTokenCount(tokens: number): string {
+  if (!Number.isFinite(tokens)) return '0'
   if (tokens >= 1_000_000) {
     const m = tokens / 1_000_000
     return `${Number.isInteger(m) ? m : m.toFixed(1).replace(/\.0$/, '')}M`

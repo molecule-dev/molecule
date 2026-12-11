@@ -44,7 +44,14 @@ export const CurrencyDisplay: Component<CurrencyDisplayProps> = (props) => {
   /** React's condition: an original amount above the current one. */
   const discount = (): Discount | undefined => {
     const original = props.originalAmount
-    if (original === undefined || original <= props.amount) return undefined
+    if (
+      original === undefined ||
+      !Number.isFinite(props.amount) ||
+      !Number.isFinite(original) ||
+      !(original > props.amount)
+    ) {
+      return undefined
+    }
     const saved = original - props.amount
     return {
       original,
