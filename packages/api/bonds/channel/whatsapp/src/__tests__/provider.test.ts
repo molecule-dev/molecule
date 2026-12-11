@@ -347,6 +347,13 @@ describe('@molecule/api-channel-whatsapp', () => {
       return `sha256=${createHmac('sha256', SAMPLE_APP_SECRET).update(body).digest('hex')}`
     }
 
+    it('accepts uppercase hex and surrounding whitespace in X-Hub-Signature-256', () => {
+      const p = makeProvider()
+      const body = '{"entry":[]}'
+      const upper = `  sha256=${createHmac('sha256', SAMPLE_APP_SECRET).update(body).digest('hex').toUpperCase()}  `
+      expect(p.verifyWebhookSignature({ 'X-Hub-Signature-256': upper }, body)).toBe(true)
+    })
+
     it('returns false when no app secret is configured', () => {
       const p = createProvider({ accessToken: SAMPLE_TOKEN, phoneNumberId: SAMPLE_PHONE_ID })
       expect(p.verifyWebhookSignature({ 'x-hub-signature-256': signed('{}') }, '{}')).toBe(false)

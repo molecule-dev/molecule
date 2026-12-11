@@ -428,15 +428,27 @@ const toConnectEventType = (raw: string): ConnectWebhookEventType => {
   }
 }
 
+/** Case-insensitive header lookup for Express, Hono, Fetch, and Lambda adapters. */
+const readHeader = (
+  headers: Record<string, string | string[] | undefined> | undefined,
+  lowerName: string,
+): string | undefined => {
+  if (!headers) return undefined
+  const direct = headers[lowerName]
+  if (direct !== undefined) return Array.isArray(direct) ? direct[0] : direct
+  const key = Object.keys(headers).find((k) => k.toLowerCase() === lowerName)
+  const value = key ? headers[key] : undefined
+  return Array.isArray(value) ? value[0] : value
+}
+
 /**
  * Verifies and normalizes a Stripe Connect webhook event.
  *
- * Reuses the same `STRIPE_WEBHOOK_SECRET` env var as the standard webhook
- * pipeline (and the same signature verification logic) — Connect events
- * arrive on the same webhook endpoint when the platform's webhook is
- * configured to receive Connect events.
+ * Prefers `STRIPE_CONNECT_WEBHOOK_SECRET` when set (Stripe enforces separate
+ * webhook endpoints for account vs. Connect events) and falls back to
+ * `STRIPE_WEBHOOK_SECRET` when unset.
  *
- * @param headers - Request headers (looks up `stripe-signature`).
+ * @param headers - Request headers (case-insensitive lookup for `stripe-signature` and `stripe-account`).
  * @param body - The raw request body (string or Buffer).
  * @returns The verified, normalized Connect webhook event.
  */
@@ -444,19 +456,19 @@ export const processConnectWebhook = (
   headers: Record<string, string | string[] | undefined>,
   body: string | Buffer,
 ): ConnectWebhookEvent => {
-  const sigHeader = headers['stripe-signature']
-  const signature = Array.isArray(sigHeader) ? sigHeader[0] : sigHeader
+  const signature = readHeader(headers, 'stripe-signature')
   if (!signature) {
     throw new Error('Missing stripe-signature header')
   }
 
-  const verified = verifyWebhookSignature(body, signature)
+  const verified = verifyWebhookSignature(
+    body,
+    signature,
+    process.env.STRIPE_CONNECT_WEBHOOK_SECRET || undefined,
+  )
   const rawType = verified.type
   const data = verified.data.object
-  const accountIdFromHeader = headers['stripe-account']
-  const accountId = Array.isArray(accountIdFromHeader)
-    ? accountIdFromHeader[0]
-    : accountIdFromHeader
+  const accountId = readHeader(headers, 'stripe-account')
 
   const resourceId = typeof data.id === 'string' ? data.id : undefined
   const dataAccount = typeof data.account === 'string' ? data.account : undefined

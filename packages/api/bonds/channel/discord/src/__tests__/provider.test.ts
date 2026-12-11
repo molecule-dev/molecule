@@ -345,6 +345,14 @@ describe('@molecule/api-channel-discord', () => {
       ).toBe(false)
     })
 
+    it('returns false when the signature has trailing non-hex characters', () => {
+      const { publicHex, privateKey } = generateEd25519KeyPair()
+      const provider = createProvider({ publicKey: publicHex })
+      const { headers, body } = signWebhook(privateKey, '{"type":1}')
+      headers['x-signature-ed25519'] = `${headers['x-signature-ed25519']}zzzz`
+      expect(provider.verifyWebhookSignature(headers, body)).toBe(false)
+    })
+
     it('returns false when the signature is the wrong byte length', () => {
       const { publicHex, privateKey } = generateEd25519KeyPair()
       const provider = createProvider({ publicKey: publicHex })

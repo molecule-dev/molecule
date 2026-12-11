@@ -32,6 +32,7 @@ import type {
   KycWebhookEventType,
   KycWebhookHeaders,
 } from '@molecule/api-kyc'
+import { configNotConfiguredError } from '@molecule/api-secrets'
 
 import type { StripeIdentityProviderOptions } from './types.js'
 
@@ -200,13 +201,18 @@ const parseSignatureHeader = (raw: string): { timestamp: number; signatures: str
   let timestamp: number | undefined
   const signatures: string[] = []
   for (const pair of raw.split(',')) {
-    const [key, value] = pair.split('=')
+    const eq = pair.indexOf('=')
+    if (eq === -1) continue
+    const key = pair.slice(0, eq).trim()
+    const value = pair.slice(eq + 1).trim()
     if (!key || !value) continue
     if (key === 't') {
-      const parsed = Number.parseInt(value, 10)
-      if (!Number.isNaN(parsed)) timestamp = parsed
+      if (/^\d+$/.test(value)) {
+        const parsed = Number.parseInt(value, 10)
+        if (Number.isSafeInteger(parsed)) timestamp = parsed
+      }
     } else if (key === 'v1') {
-      signatures.push(value)
+      signatures.push(value.toLowerCase())
     }
   }
   if (timestamp === undefined || signatures.length === 0) return null
@@ -264,9 +270,10 @@ export const verifyStripeSignature = (
     throw new Error('Stripe Identity webhook signature expired')
   }
 
-  const payloadString = typeof payload === 'string' ? payload : payload.toString('utf8')
-  const signedPayload = `${parsed.timestamp}.${payloadString}`
-  const expected = createHmac('sha256', secret).update(signedPayload, 'utf8').digest('hex')
+  const expected = createHmac('sha256', secret)
+    .update(`${parsed.timestamp}.`, 'utf8')
+    .update(payload)
+    .digest('hex')
 
   for (const candidate of parsed.signatures) {
     if (safeEqualHex(candidate, expected)) return
@@ -401,7 +408,7 @@ export const createProvider = (options: StripeIdentityProviderOptions = {}): Kyc
   const getSecretKey = (): string => {
     const key = options.secretKey ?? process.env.STRIPE_SECRET_KEY
     if (!key) {
-      throw new Error('Stripe Identity bond is missing STRIPE_SECRET_KEY (or secretKey option).')
+      throw configNotConfiguredError('STRIPE_SECRET_KEY', 'identity verification')
     }
     return key
   }
@@ -409,8 +416,9 @@ export const createProvider = (options: StripeIdentityProviderOptions = {}): Kyc
   const getWebhookSecret = (): string => {
     const secret = options.webhookSecret ?? process.env.STRIPE_IDENTITY_WEBHOOK_SECRET
     if (!secret) {
-      throw new Error(
-        'Stripe Identity bond is missing STRIPE_IDENTITY_WEBHOOK_SECRET (or webhookSecret option).',
+      throw configNotConfiguredError(
+        'STRIPE_IDENTITY_WEBHOOK_SECRET',
+        'identity verification webhooks',
       )
     }
     return secret

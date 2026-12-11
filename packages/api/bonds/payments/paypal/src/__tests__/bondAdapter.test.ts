@@ -541,6 +541,29 @@ describe('PayPal Bond Adapter', () => {
       )
       expect(result).toEqual({ type: 'VAULT.PAYMENT-TOKEN.CREATED' })
     })
+    it('accepts uppercase PAYPAL-* headers (non-Express adapters)', async () => {
+      const { paymentProvider } = await import('../bondAdapter.js')
+      mockVerifyWebhookSignature.mockResolvedValue({
+        id: 'WH-UPPER',
+        type: 'VAULT.PAYMENT-TOKEN.CREATED',
+        resource: {},
+      })
+      const result = await paymentProvider.handleWebhookEvent!({
+        rawBody: JSON.stringify({
+          id: 'WH-UPPER',
+          event_type: 'VAULT.PAYMENT-TOKEN.CREATED',
+          resource: {},
+        }),
+        headers: {
+          'PAYPAL-TRANSMISSION-ID': 'tx-1',
+          'PAYPAL-TRANSMISSION-TIME': '2026-01-01T00:00:00Z',
+          'PAYPAL-TRANSMISSION-SIG': 'sig-1',
+          'PAYPAL-CERT-URL': 'https://api.paypal.com/cert.pem',
+          'PAYPAL-AUTH-ALGO': 'SHA256withRSA',
+        },
+      })
+      expect(result).toEqual({ type: 'VAULT.PAYMENT-TOKEN.CREATED' })
+    })
   })
 
   // ─── updateSubscription ──────────────────────────────────────────────────

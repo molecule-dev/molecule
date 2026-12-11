@@ -173,18 +173,13 @@ export class DiscordChannelProvider implements ChannelProvider {
   verifyWebhookSignature(headers: Record<string, string>, body: string | Uint8Array): boolean {
     if (!this.publicKeyHex) return false
 
-    const signatureHex = pickHeader(headers, 'x-signature-ed25519')
+    const signatureHex = pickHeader(headers, 'x-signature-ed25519')?.trim()
     const timestamp = pickHeader(headers, 'x-signature-timestamp')
     if (!signatureHex || !timestamp) return false
+    if (!/^[0-9a-fA-F]{128}$/.test(signatureHex)) return false
+    if (!/^[0-9a-fA-F]{64}$/.test(this.publicKeyHex)) return false
 
-    let signatureBytes: Buffer
-    try {
-      signatureBytes = Buffer.from(signatureHex, 'hex')
-    } catch (_error) {
-      // Malformed hex in the signature header — treat as invalid, not a server error.
-      return false
-    }
-    if (signatureBytes.length !== 64) return false
+    const signatureBytes = Buffer.from(signatureHex, 'hex')
 
     const bodyBytes = typeof body === 'string' ? Buffer.from(body, 'utf8') : Buffer.from(body)
     const signedPayload = Buffer.concat([Buffer.from(timestamp, 'utf8'), bodyBytes])

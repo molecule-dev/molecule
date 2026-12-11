@@ -401,6 +401,49 @@ describe('Stripe Identity provider', () => {
         verifyStripeSignature(body, header, WEBHOOK_SECRET, 300, timestamp * 1000),
       ).not.toThrow()
     })
+    it('accepts whitespace-padded headers, uppercase hex, and raw Buffers while rejecting trailing timestamp garbage', () => {
+      const body = Buffer.from('{"hello":"world"}', 'utf8')
+      const timestamp = 1_700_000_000
+      const sig = createHmac('sha256', WEBHOOK_SECRET)
+        .update(`${timestamp}.`, 'utf8')
+        .update(body)
+        .digest('hex')
+        .toUpperCase()
+
+      expect(() =>
+        verifyStripeSignature(
+          body,
+          `t=${timestamp}, v1=${sig}`,
+          WEBHOOK_SECRET,
+          300,
+          timestamp * 1000 + 1000,
+        ),
+      ).not.toThrow()
+
+      expect(() =>
+        verifyStripeSignature(
+          body,
+          `t=${timestamp}garbage,v1=${sig}`,
+          WEBHOOK_SECRET,
+          300,
+          timestamp * 1000,
+        ),
+      ).toThrow('Stripe Identity webhook signature malformed')
+    })
+
+    it('throws tagged config.notConfigured (503) when STRIPE_SECRET_KEY or STRIPE_IDENTITY_WEBHOOK_SECRET is missing', async () => {
+      delete process.env.STRIPE_SECRET_KEY
+      delete process.env.STRIPE_IDENTITY_WEBHOOK_SECRET
+      const p = createProvider({ fetch: stubbedFetch([]) })
+      await expect(p.getVerificationStatus('vs_1')).rejects.toMatchObject({
+        statusCode: 503,
+        errorKey: 'config.notConfigured',
+      })
+      await expect(p.processWebhook({}, '{}')).rejects.toMatchObject({
+        statusCode: 503,
+        errorKey: 'config.notConfigured',
+      })
+    })
   })
 })
 

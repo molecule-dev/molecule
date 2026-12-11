@@ -429,10 +429,10 @@ export class WhatsAppChannelProvider implements ChannelProvider {
     if (!this.appSecret) return false
 
     const lower = normaliseHeaders(headers)
-    const provided = lower[SIGNATURE_HEADER]
+    const provided = lower[SIGNATURE_HEADER]?.trim()
     if (!provided || !provided.startsWith(SIGNATURE_PREFIX)) return false
 
-    const givenHex = provided.slice(SIGNATURE_PREFIX.length)
+    const givenHex = provided.slice(SIGNATURE_PREFIX.length).trim().toLowerCase()
     const expectedHex = createHmac('sha256', this.appSecret)
       .update(bodyToBuffer(body))
       .digest('hex')
