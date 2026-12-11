@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -49,7 +50,12 @@ func verifyPublishedMeetingHTTP(t *testing.T, reference string, publishedSchema 
 	owner, ownerID := f.signup("go-meeting-mixed-owner")
 	other, otherID := f.signup("go-meeting-mixed-other")
 	const route = "/api/meetings"
-	original := f.call(201, "POST", route, owner, `{"title":"go-native-meeting","attendees":[{"name":"Go attendee","email":"go-attendee@example.test"}],"scheduled_at":"2026-12-08T10:00:00+02:00"}`)
+	start := "2026-12-08T10:00:00+02:00"
+	if !publishedSchema {
+		start = "2026-12-08T08:00"
+	}
+	payload := fmt.Sprintf(`{"title":"go-native-meeting","attendees":[{"name":"Go attendee","email":"go-attendee@example.test"}],"scheduled_at":%q}`, start)
+	original := f.call(201, "POST", route, owner, payload)
 	var created meeting.Meeting
 	if json.Unmarshal(original.Body.Bytes(), &created) != nil || !isID(created.ID) {
 		t.Fatal("Go could not write to the shared meeting schema")
@@ -102,7 +108,9 @@ try {
   assert.equal(referenceAction.due_date,'2026-12-15');
   assert.equal((await call('GET','?status=completed',owner,200)).total,2);
   assert.deepEqual((await call('GET','?status=completed',other,200)).data,[]);
-  process.stdout.write(JSON.stringify({goMeeting,goAction,changed,reference,referenceAction,errors:[unauthorized,hidden,malformed]}));
+  const local = await call('POST','',owner,201,{title:'go-local-time',scheduled_at:'2026-12-08T08:00'});
+  assert.equal(local.scheduled_at,goMeeting.scheduled_at);
+  process.stdout.write(JSON.stringify({goMeeting,goAction,changed,reference,referenceAction,local,errors:[unauthorized,hidden,malformed]}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();
@@ -115,8 +123,8 @@ try {
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REFERENCE_DATABASE_URL=" + dsn}
 	output, err := command.Output()
 	var result struct {
-		GoMeeting, GoAction, Changed, Reference, ReferenceAction map[string]any
-		Errors                                                   []map[string]any
+		GoMeeting, GoAction, Changed, Reference, ReferenceAction, Local map[string]any
+		Errors                                                          []map[string]any
 	}
 	if err != nil || json.Unmarshal(output, &result) != nil || len(result.Errors) != 3 {
 		t.Fatal("the published meeting router did not finish the shared PostgreSQL fixture")
@@ -129,6 +137,11 @@ try {
 		}
 	}
 	match(original.Body.Bytes(), result.GoMeeting, "Go-created meeting")
+	localID, _ := result.Local["id"].(string)
+	if !isID(localID) {
+		t.Fatal("TypeScript did not create the local-time meeting")
+	}
+	match(f.call(200, "GET", route+"/"+localID, owner, "").Body.Bytes(), result.Local, "Meeting created with a local timestamp")
 	match(f.call(200, "GET", path, owner, "").Body.Bytes(), result.Changed, "TypeScript meeting update")
 	var actions []map[string]any
 	if json.Unmarshal(f.call(200, "GET", path+"/action-items", owner, "").Body.Bytes(), &actions) != nil || len(actions) != 1 || !reflect.DeepEqual(actions[0], result.GoAction) {

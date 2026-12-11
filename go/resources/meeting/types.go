@@ -135,15 +135,17 @@ func timestamp(value *string) (*time.Time, error) {
 	if value == nil {
 		return nil, nil
 	}
-	date, err := time.Parse(time.RFC3339Nano, *value)
-	if err != nil {
-		date, err = time.Parse(time.DateOnly, *value)
+	input := strings.TrimSpace(*value)
+	// Browser datetime-local controls omit an offset. Interpret them in UTC,
+	// consistently with the default timestamp storage of the API.
+	for _, format := range []string{time.RFC3339Nano, "2006-01-02 15:04:05Z07:00", "2006-01-02T15:04:05",
+		"2006-01-02T15:04", time.DateTime, "2006-01-02 15:04", time.DateOnly} {
+		if date, err := time.Parse(format, input); err == nil {
+			date = date.UTC()
+			return &date, nil
+		}
 	}
-	if err != nil {
-		return nil, ErrInput
-	}
-	date = date.UTC()
-	return &date, nil
+	return nil, ErrInput
 }
 
 func safeRecording(value string) bool {
