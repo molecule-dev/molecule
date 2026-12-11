@@ -1268,8 +1268,9 @@ jobs:
             MOLECULE_TEST_PUPPETEER_PDF_NODE_DIR="$fixture/puppeteer" \
             MOLECULE_TEST_PUPPETEER_SCREENSHOT_NODE_DIR="$fixture/puppeteer" \
             go test -race -count=1 -v \
-              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive|PDFMatchesPublishedProvider|ScreenshotsMatchPublishedProvider)|Canvas(ChromiumPNGAndPDFLive|HTTPContract|PortablePDF|SVGFractionalCoordinates)|AnimationLottieSVGPaths)$' \
-              ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer ./utilities/canvasrender ./utilities/animationrenderer
+              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive|PDFMatchesPublishedProvider|ScreenshotsMatchPublishedProvider|ReusesProcessWithoutSharingCaptureState)|Canvas(ChromiumPNGAndPDFLive|HTTPContract|PortablePDF|SVGFractionalCoordinates)|AnimationLottieSVGPaths)$' \
+              ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer ./internal/browsercapture \
+              ./utilities/canvasrender ./utilities/animationrenderer
       - name: Prepare the TypeScript fixture client
         run: |
           fixture="$RUNNER_TEMP/go-typescript-fixture-fetch"
@@ -1313,6 +1314,7 @@ jobs:
             @molecule/api-search-typesense@1.0.6 \
             @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 \
             @molecule/api-workflow-database@1.0.5 @molecule/api-workflow@1.0.4 @molecule/api-i18n@1.0.6 \
+            @molecule/api-ai-workflow-engine@1.0.4 @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4 \
             @molecule/api-permissions-custom@1.0.5 @molecule/api-permissions-casbin@1.0.5 @molecule/api-permissions@1.0.4 casbin@5.51.1 \
             @molecule/api-payments-capture@1.0.5 @molecule/api-payments-revenuecat@1.0.6 @molecule/api-payments@1.2.4 \
             @molecule/api-payments-google@2.0.2 \
@@ -1324,6 +1326,7 @@ jobs:
           printf 'MOLECULE_TEST_SQLITE_SEARCH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_TYPESENSE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_WORKFLOW_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_WORKFLOW_ENGINE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_PERMISSIONS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_PAYMENT_CAPTURE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_REVENUECAT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
