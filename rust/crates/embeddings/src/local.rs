@@ -208,6 +208,9 @@ impl Local {
         let deadline = self.config.request_timeout;
         let work = async {
             let _slot = self.queue.lock().await;
+            if self.cancellation.is_cancelled() {
+                return Err(HttpError::Unavailable);
+            }
             self.worker
                 .infer(
                     inputs,
@@ -220,6 +223,7 @@ impl Local {
                 .await
         };
         tokio::select! {
+            biased;
             _=self.cancellation.cancelled()=>Err(HttpError::Unavailable),
             result=timeout(deadline,work)=>result.map_err(|_|HttpError::TimedOut)?,
         }
@@ -276,6 +280,8 @@ impl Default for GemmaConfig {
         Self {
             worker: Config {
                 model: EMBEDDINGGEMMA_MODEL.into(),
+                pooling: Pooling::None,
+                batch_size: NonZeroUsize::new(16).unwrap(),
                 ..Config::default()
             },
             dimensions: NonZeroUsize::new(768).unwrap(),
@@ -297,15 +303,24 @@ pub struct EmbeddingGemma {
 impl EmbeddingGemma {
     pub fn new(worker: Arc<dyn Inference>, config: GemmaConfig) -> Result<Self> {
         validate_dimensions(config.dimensions)?;
-        if config.modalities.is_empty() || config.modalities.contains(&Modality::Video) {
+        if config.modalities.contains(&Modality::Video) {
             return Err(HttpError::InvalidConfiguration);
         }
+        let first = |modality| config.modalities.iter().position(|item| *item == modality);
+        use Modality::{Audio, Image, Text};
+        let modalities: &'static [Modality] = match (first(Image), first(Audio)) {
+            (None, None) => &[Text],
+            (Some(_), None) => &[Text, Image],
+            (None, Some(_)) => &[Text, Audio],
+            (Some(image), Some(audio)) if image < audio => &[Text, Image, Audio],
+            (Some(_), Some(_)) => &[Text, Audio, Image],
+        };
         Ok(Self {
             local: Local::new(worker, config.worker)?,
             dimensions: config.dimensions,
             task: config.task,
             apply_prefixes: config.apply_prefixes,
-            modalities: config.modalities,
+            modalities,
         })
     }
 
