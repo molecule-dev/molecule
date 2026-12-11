@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "89726fef602a9adf2dc7e14fd4c8e595af149e8e",
+  "sourceTree": "47f19a8f251ba783600d65372dce72cd1af2f737",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-notification-center-database@1.0.4",
+    "driversNpm": ["@molecule/api-database-sqlite@1.5.0", "@molecule/api-database-postgresql@1.4.5", "@molecule/api-database-mysql@1.6.0"]
+  },
+  "tests": { "passed": 3, "failed": 0, "ignored": 0 },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_notifications_are_shared_with_the_published_database_provider",
+          "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_notifications_are_shared_with_the_published_database_provider",
+          "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "MySQL": {
+      "cases": [
+        {
+          "case": "mysql_notifications_are_shared_with_the_published_database_provider",
+          "path": "rust/crates/notification-resource/tests/notification_mysql_interop.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The native and published providers shared persisted notification and preference records across SQLite, Docker PostgreSQL and Docker MySQL. The contract covers default and application-managed tables, single and bulk creation, owner-scoped paging, marking and deletion, read counters, and preference initialization and partial updates. SQLite and PostgreSQL returned the same public JSON values for an explicit zero limit and nonzero offset. Separate Workerd and native SQLite cases verify the bulk policy with and without an interactive transaction."
+}

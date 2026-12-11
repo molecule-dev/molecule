@@ -12460,7 +12460,7 @@
         "@molecule/api-database",
         "@molecule/api-notification-center"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_notification_http_and_provider_contract",
@@ -12476,13 +12476,13 @@
           "case": "postgres_notifications_are_shared_with_the_published_database_provider",
           "mode": "local-live",
           "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
-          "receipt": "rust/evidence/notification-application-tables-published-local-live.json"
+          "receipt": "rust/evidence/notification-provider-database-public-contract.json"
         },
         {
           "case": "sqlite_notifications_are_shared_with_the_published_database_provider",
           "mode": "local-live",
           "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
-          "receipt": "rust/evidence/notification-application-tables-published-local-live.json"
+          "receipt": "rust/evidence/notification-provider-database-public-contract.json"
         },
         {
           "case": "notification_bulk_is_atomic_on_sqlite_and_sequential_on_d1",
@@ -12500,7 +12500,7 @@
           "case": "mysql_notifications_are_shared_with_the_published_database_provider",
           "mode": "local-live",
           "path": "rust/crates/notification-resource/tests/notification_mysql_interop.rs",
-          "receipt": "rust/evidence/mysql-notification-provider-published-interoperability.json"
+          "receipt": "rust/evidence/notification-provider-database-public-contract.json"
         },
         {
           "case": "Notification preferences persisted through the injected database bond in the four scaffold cases",
