@@ -316,10 +316,7 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 		return payments.Verified{}, err
 	}
 	if proof.Receipt != "" {
-		p.ledger.mu.Lock()
-		p.log("verifyReceipt", "", "refused")
-		p.ledger.mu.Unlock()
-		return payments.Verified{}, ErrUnsupported
+		return p.VerifyReceipt(ctx, proof.Receipt, proof.ProductID)
 	}
 	p.ledger.mu.Lock()
 	defer p.ledger.mu.Unlock()
@@ -352,6 +349,31 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 		ProductID: sub.ProductID, PriceID: sub.PriceID, TransactionID: sub.ID, CustomerID: sub.CustomerID,
 		BuyerRef: owner, ViaCheckout: owner != "", ExpiresAt: &end, AutoRenews: &auto,
 	}, nil
+}
+
+// VerifyReceipt refuses native App Store receipts. Hosted checkout grants use VerifyPayment.
+func (p *Provider) VerifyReceipt(ctx context.Context, _ string, productID string) (payments.Verified, error) {
+	return payments.Verified{}, p.refuseStoreOperation(ctx, "verifyReceipt", productID)
+}
+
+// VerifyPurchase refuses native Google Play purchase tokens.
+func (p *Provider) VerifyPurchase(ctx context.Context, _ string, productID string) (payments.Verified, error) {
+	return payments.Verified{}, p.refuseStoreOperation(ctx, "verifyPurchase", productID)
+}
+
+// ParseNotification refuses native store notifications. Simulated events are signed webhooks.
+func (p *Provider) ParseNotification(ctx context.Context, _ any) (payments.Notification, error) {
+	return payments.Notification{}, p.refuseStoreOperation(ctx, "parseNotification", "")
+}
+
+func (p *Provider) refuseStoreOperation(ctx context.Context, method, reference string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	p.ledger.mu.Lock()
+	p.log(method, reference, "refused")
+	p.ledger.mu.Unlock()
+	return fmt.Errorf("%s is unsupported for hosted checkout: %w", method, ErrUnsupported)
 }
 
 func (p *Provider) Portal(ctx context.Context, customerID, destination string) (payments.HostedSession, error) {

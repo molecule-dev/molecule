@@ -9,11 +9,74 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/payments"
 )
+
+func TestCaptureRefusesNativeStoreOperations(t *testing.T) {
+	provider, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const opaque = "go-fixture-native-proof"
+	const product = "go-fixture-product"
+	ctx := t.Context()
+	_, receiptErr := provider.VerifyReceipt(ctx, opaque, product)
+	_, purchaseErr := provider.VerifyPurchase(ctx, opaque, product)
+	_, notificationErr := provider.ParseNotification(ctx, map[string]any{"proof": opaque})
+	operations := provider.Snapshot().Operations
+	if len(operations) != 3 {
+		t.Fatal("the capture provider did not record all refused store operations")
+	}
+	type refusal struct {
+		Method, Key, Outcome, Reference string
+		Status                          int
+	}
+	actual := make([]refusal, 0, len(operations))
+	for index, err := range []error{receiptErr, purchaseErr, notificationErr} {
+		op := operations[index]
+		var tagged *CaptureError
+		if !errors.Is(err, ErrUnsupported) || !errors.As(err, &tagged) || !strings.Contains(err.Error(), op.Method) ||
+			strings.Contains(err.Error(), opaque) || strings.Contains(op.Reference, opaque) || op.Outcome != "refused" {
+			t.Fatal("a refused store operation lost its typed error or exposed the opaque proof")
+		}
+		actual = append(actual, refusal{op.Method, tagged.ErrorKey(), op.Outcome, op.Reference, tagged.StatusCode()})
+	}
+	t.Run("published", func(t *testing.T) {
+		reference := os.Getenv("MOLECULE_TEST_PAYMENT_CAPTURE_NODE_DIR")
+		if reference == "" {
+			t.Skip("requires the pinned published TypeScript payments capture provider")
+		}
+		const script = `
+import assert from 'node:assert/strict';
+import {createPaymentsCaptureProvider,PaymentsCaptureLedger} from '@molecule/api-payments-capture';
+const provider = createPaymentsCaptureProvider({ledger: new PaymentsCaptureLedger()});
+const [proof,product] = process.argv.slice(1);
+const refusals = [];
+for (const [name,args] of [['verifyReceipt',[proof,product]], ['verifyPurchase',[proof,product]], ['parseNotification',[{proof}]]]) {
+  const error = await provider[name](...args).then(()=>null,(error)=>error);
+  assert.ok(error.message.includes(name) && !error.message.includes(proof));
+  const op = provider.getCaptured().operations.at(-1);
+  assert.ok(!JSON.stringify(op).includes(proof));
+  refusals.push({Method:op.method, Key:error.errorKey, Outcome:op.outcome, Reference:op.args.productId ?? '', Status:error.statusCode});
+}
+process.stdout.write(JSON.stringify(refusals));
+`
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, opaque, product)
+		command.Dir = reference
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		output, err := command.Output()
+		var expected []refusal
+		if err != nil || json.Unmarshal(output, &expected) != nil || !reflect.DeepEqual(actual, expected) {
+			t.Fatal("the Go and published Capture providers refused or recorded different store operations")
+		}
+	})
+}
 
 func TestPublishedTypeScriptCaptureWebhookContract(t *testing.T) {
 	reference := os.Getenv("MOLECULE_TEST_PAYMENT_CAPTURE_NODE_DIR")
