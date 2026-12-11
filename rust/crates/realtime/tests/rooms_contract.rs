@@ -4,7 +4,7 @@ use chrono::{TimeZone, Utc};
 use futures_util::{SinkExt, StreamExt};
 use molecule_api::{bond::Registry, database::Database};
 use molecule_api_realtime::{
-    Realtime,
+    JoinRequest, Realtime, RealtimeError,
     rooms::{Create, Error, Role, Rooms, channel_for},
     ws::Ws,
 };
@@ -60,14 +60,17 @@ async fn rooms_share_the_native_postgresql_schema_with_the_published_service() {
     let realtime = Arc::new(Realtime::new(Arc::new(Registry::default())));
     let rooms = Rooms::open(
         Arc::new(database),
-        realtime,
-        Arc::new(|_| Box::pin(async { Ok(None) })),
+        realtime.clone(),
+        Arc::new(|request| Box::pin(identify_from_fixture_header(request))),
     )
     .await
     .unwrap();
+    let ws = Arc::new(Ws::default());
+    realtime.set_provider(ws.clone());
 
     let owner = Uuid::new_v4();
     let guest = Uuid::new_v4();
+    let outsider = Uuid::new_v4();
     let seeded = published_rooms(&fixture, &address, &["seed", &owner.to_string()]);
     let payload: Value = serde_json::from_slice(&seeded).unwrap();
     let room = Uuid::parse_str(payload["id"].as_str().unwrap()).unwrap();
@@ -76,10 +79,64 @@ async fn rooms_share_the_native_postgresql_schema_with_the_published_service() {
         .await
         .unwrap();
     assert_eq!(host.room_id, room);
-    let joined = rooms.join_room(room, guest, None).await.unwrap();
+    let joined = rooms
+        .join_room(room, guest, Some("rust-published-code"))
+        .await
+        .unwrap();
     assert_eq!(joined.role, Role::Guest);
     assert_eq!(rooms.list_members(room, owner).await.unwrap().len(), 2);
-    published_rooms(
+    let errors = [
+        rooms
+            .join_room(room, outsider, Some("rust-invalid-code"))
+            .await
+            .unwrap_err()
+            .to_string(),
+        rooms
+            .join_room(room, outsider, Some("rust-published-code"))
+            .await
+            .unwrap_err()
+            .to_string(),
+        rooms
+            .assert_can_act(room, guest, Some(Role::Host))
+            .await
+            .unwrap_err()
+            .to_string(),
+    ];
+    let (url, server) = serve_fixture_websocket(ws).await;
+    let mut socket = connect(&url, guest).await;
+    let channel = channel_for(room);
+    socket
+        .send(Message::Text(
+            json!({"event":"molecule:join","data":{"room":channel}})
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(next(&mut socket).await["event"], "molecule:joined");
+    assert_eq!(next(&mut socket).await["event"], "molecule:presence");
+    let mut subscription = rooms.subscribe(room, guest).await.unwrap();
+    let event = rooms
+        .broadcast(
+            room,
+            owner,
+            Role::Host,
+            "rust-room-event".to_owned(),
+            json!({"value":"rust-room-payload"}),
+            Some(Utc.with_ymd_and_hms(2026, 6, 1, 7, 30, 0).unwrap()),
+        )
+        .await
+        .unwrap();
+    let frame = next(&mut socket).await;
+    assert_eq!(
+        timeout(Duration::from_secs(3), subscription.receive())
+            .await
+            .unwrap()
+            .unwrap(),
+        event
+    );
+    drop(subscription);
+    let verified = published_rooms(
         &fixture,
         &address,
         &[
@@ -87,11 +144,25 @@ async fn rooms_share_the_native_postgresql_schema_with_the_published_service() {
             &owner.to_string(),
             &room.to_string(),
             &guest.to_string(),
+            &outsider.to_string(),
         ],
+    );
+    let published: Value = serde_json::from_slice(&verified).unwrap();
+    let event = json!(event);
+    assert_eq!(published["event"], event);
+    assert_eq!(published["errors"], json!(errors));
+    assert_eq!(
+        published["frames"],
+        json!([{
+            "channel": channel,
+            "kind": frame["event"],
+            "data": frame["data"],
+        }])
     );
     assert!(
         matches!(rooms.join_room(room, guest, None).await, Err(Error::NotFound(id)) if id == room)
     );
+    server.abort();
 }
 
 fn published_rooms(fixture: &OsStr, address: &str, arguments: &[&str]) -> Vec<u8> {
@@ -124,15 +195,7 @@ async fn contract(database: Arc<dyn Database>) {
     let rooms = Rooms::open(
         database.clone(),
         realtime.clone(),
-        Arc::new(|request| {
-            Box::pin(async move {
-                Ok(request
-                    .headers
-                    .get("x-rust-account")
-                    .and_then(|header| header.to_str().ok())
-                    .and_then(|value| Uuid::parse_str(value).ok()))
-            })
-        }),
+        Arc::new(|request| Box::pin(identify_from_fixture_header(request))),
     )
     .await
     .unwrap();
@@ -207,12 +270,7 @@ async fn contract(database: Arc<dyn Database>) {
         [Role::Host, Role::Guest]
     );
 
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("ws://{}/rust-rooms", listener.local_addr().unwrap());
-    let router = ws.router("/rust-rooms");
-    let server = tokio::spawn(async move {
-        axum::serve(listener, router).await.unwrap();
-    });
+    let (url, server) = serve_fixture_websocket(ws).await;
     let mut socket = connect(&url, member.user_id).await;
     let mut stranger = connect(&url, outsider).await;
     let room_channel = channel_for(room.id);
@@ -311,6 +369,24 @@ async fn contract(database: Arc<dyn Database>) {
     ));
     server.abort();
     database.close().await;
+}
+
+async fn identify_from_fixture_header(request: JoinRequest) -> Result<Option<Uuid>, RealtimeError> {
+    Ok(request
+        .headers
+        .get("x-rust-account")
+        .and_then(|header| header.to_str().ok())
+        .and_then(|value| Uuid::parse_str(value).ok()))
+}
+
+async fn serve_fixture_websocket(ws: Arc<Ws>) -> (String, tokio::task::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/rust-rooms", listener.local_addr().unwrap());
+    let router = ws.router("/rust-rooms");
+    let server = tokio::spawn(async move {
+        axum::serve(listener, router).await.unwrap();
+    });
+    (url, server)
 }
 
 async fn connect(url: &str, user: Uuid) -> Socket {
