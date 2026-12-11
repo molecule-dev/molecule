@@ -1,6 +1,7 @@
 package handlebars
 
 import (
+	"maps"
 	"math"
 	"regexp"
 	"strconv"
@@ -9,6 +10,24 @@ import (
 	"github.com/mailgun/raymond/v2"
 	"github.com/molecule-dev/molecule/go/core/templating"
 )
+
+func mergePartialContext(context any, options *raymond.Options) map[string]any {
+	fields := make(map[string]any)
+	switch value := context.(type) {
+	case map[string]any:
+		maps.Copy(fields, value)
+	case []any:
+		for index, item := range value {
+			fields[strconv.Itoa(index)] = item
+		}
+	case string:
+		for index, codeUnit := range utf16.Encode([]rune(value)) {
+			fields[strconv.Itoa(index)] = string(rune(codeUnit))
+		}
+	}
+	maps.Copy(fields, options.Hash())
+	return fields
+}
 
 func registerBuiltins(engine *raymond.Template, overrides map[string]templating.Helper) {
 	builtins := map[string]any{

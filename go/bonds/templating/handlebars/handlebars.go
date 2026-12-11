@@ -53,11 +53,13 @@ var namePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_./-]{0,127}$`)
 const escapeHelper = "__molecule_hbs_escape"
 const missingPartialHelper = "__molecule_hbs_missing_partial"
 const selectPartialHelper = "__molecule_hbs_select_partial"
+const partialContextHelper = "__molecule_hbs_partial_context"
 
 var escapeHTML = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;", "`", "&#x60;", "=", "&#x3D;")
 
 func validHelper(name string, helper templating.Helper) bool {
-	return helper != nil && namePattern.MatchString(name) && name != escapeHelper && name != missingPartialHelper && name != selectPartialHelper
+	return helper != nil && namePattern.MatchString(name) && name != escapeHelper && name != missingPartialHelper &&
+		name != selectPartialHelper && name != partialContextHelper
 }
 
 func New(config Config) (*Provider, error) {
@@ -210,6 +212,7 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 		}
 		return name
 	})
+	engine.RegisterHelper(partialContextHelper, mergePartialContext)
 	if len(unregistered) != 0 {
 		// Raymond returns error values raised during evaluation to the caller.
 		engine.RegisterHelper(missingPartialHelper, func() string { panic(ErrTemplate) })
@@ -264,20 +267,20 @@ func interpolationText(value any) string {
 }
 
 func parse(source string) (*template, error) {
-	if len(source) > 256<<10 || strings.Contains(source, escapeHelper) || strings.Contains(source, missingPartialHelper) || strings.Contains(source, selectPartialHelper) {
+	if len(source) > 256<<10 || strings.Contains(source, escapeHelper) || strings.Contains(source, missingPartialHelper) ||
+		strings.Contains(source, selectPartialHelper) || strings.Contains(source, partialContextHelper) {
 		return nil, ErrTemplate
 	}
 	program, err := parser.Parse(source)
 	if err != nil {
 		return nil, ErrTemplate
 	}
-	var imports []string
-	var expressions, partialNames []int
-	if !describe(program, &imports, &expressions, &partialNames, 0) {
+	syntax := templateSyntax{partialContexts: make(map[int]bool)}
+	if !syntax.describe(program, 0) {
 		return nil, ErrTemplate
 	}
-	if len(expressions) > 0 || len(partialNames) > 0 {
-		if source, err = rewriteExpressions(source, expressions, partialNames); err != nil {
+	if len(syntax.interpolations) > 0 || len(syntax.partialNames) > 0 || len(syntax.partialContexts) > 0 {
+		if source, err = syntax.rewrite(source); err != nil {
 			return nil, err
 		}
 	}
@@ -285,20 +288,38 @@ func parse(source string) (*template, error) {
 	if err != nil {
 		return nil, ErrTemplate
 	}
-	return &template{value: parsed, imports: imports, dynamic: len(partialNames) != 0}, nil
+	return &template{value: parsed, imports: syntax.imports, dynamic: len(syntax.partialNames) != 0}, nil
 }
 
-func rewriteExpressions(source string, positions, partialNames []int) (string, error) {
+type templateSyntax struct {
+	imports         []string
+	interpolations  []int
+	partialNames    []int
+	partialContexts map[int]bool // true means the context was implicit
+}
+
+func (syntax templateSyntax) rewrite(source string) (string, error) {
 	var output strings.Builder
 	tokens := lexer.Scan(source)
 	start, next := 0, 0
 	partial, nested := 0, 0
+	var merging bool
+	var merged int
 	var opening lexer.Token
 	for {
 		token := tokens.NextToken()
+		if implicit, found := syntax.partialContexts[token.Pos]; found {
+			output.WriteString(source[start:token.Pos])
+			output.WriteString("(" + partialContextHelper + " ")
+			if implicit {
+				output.WriteString("this ")
+			}
+			start = token.Pos
+			merging = true
+		}
 		switch token.Kind {
 		case lexer.TokenEOF:
-			if next != len(positions) || partial != len(partialNames) || nested != 0 {
+			if next != len(syntax.interpolations) || partial != len(syntax.partialNames) || nested != 0 || merged != len(syntax.partialContexts) {
 				return "", ErrTemplate
 			}
 			output.WriteString(source[start:])
@@ -308,7 +329,7 @@ func rewriteExpressions(source string, positions, partialNames []int) (string, e
 		case lexer.TokenOpenSexpr:
 			if nested != 0 {
 				nested++
-			} else if partial < len(partialNames) && token.Pos == partialNames[partial] {
+			} else if partial < len(syntax.partialNames) && token.Pos == syntax.partialNames[partial] {
 				output.WriteString(source[start:token.Pos])
 				output.WriteString("(" + selectPartialHelper + " ")
 				start = token.Pos
@@ -327,10 +348,17 @@ func rewriteExpressions(source string, positions, partialNames []int) (string, e
 				partial++
 			}
 		case lexer.TokenOpen, lexer.TokenOpenUnescaped:
-			if next < len(positions) && token.Pos == positions[next] {
+			if next < len(syntax.interpolations) && token.Pos == syntax.interpolations[next] {
 				opening = token
 			}
 		case lexer.TokenClose, lexer.TokenCloseUnescaped:
+			if merging {
+				output.WriteString(source[start:token.Pos])
+				output.WriteByte(')')
+				start = token.Pos
+				merging = false
+				merged++
+			}
 			if opening.Kind != lexer.TokenOpen && opening.Kind != lexer.TokenOpenUnescaped {
 				continue
 			}
@@ -357,7 +385,7 @@ func rewriteExpressions(source string, positions, partialNames []int) (string, e
 	}
 }
 
-func describe(program *ast.Program, imports *[]string, expressions, partialNames *[]int, depth int) bool {
+func (syntax *templateSyntax) describe(program *ast.Program, depth int) bool {
 	if program == nil {
 		return true
 	}
@@ -367,21 +395,34 @@ func describe(program *ast.Program, imports *[]string, expressions, partialNames
 	for _, raw := range program.Body {
 		switch node := raw.(type) {
 		case *ast.PartialStatement:
+			if node.Hash != nil && len(node.Hash.Pairs) > 0 {
+				switch len(node.Params) {
+				case 0:
+					syntax.partialContexts[node.Hash.Pairs[0].Loc.Pos] = true
+				case 1:
+					argument := node.Params[0]
+					start := argument.Location().Pos
+					if path, ok := argument.(*ast.PathExpression); ok && path.Data {
+						start--
+					}
+					syntax.partialContexts[start] = false
+				}
+			}
 			if name, ok := node.Name.(*ast.SubExpression); ok {
-				*partialNames = append(*partialNames, name.Loc.Pos)
+				syntax.partialNames = append(syntax.partialNames, name.Loc.Pos)
 				continue
 			}
 			name, ok := ast.HelperNameStr(node.Name)
 			if !ok || !namePattern.MatchString(name) {
 				return false
 			}
-			*imports = append(*imports, name)
+			syntax.imports = append(syntax.imports, name)
 		case *ast.BlockStatement:
-			if !describe(node.Program, imports, expressions, partialNames, depth+1) || !describe(node.Inverse, imports, expressions, partialNames, depth+1) {
+			if !syntax.describe(node.Program, depth+1) || !syntax.describe(node.Inverse, depth+1) {
 				return false
 			}
 		case *ast.MustacheStatement:
-			*expressions = append(*expressions, node.Loc.Pos)
+			syntax.interpolations = append(syntax.interpolations, node.Loc.Pos)
 		}
 	}
 	return true
