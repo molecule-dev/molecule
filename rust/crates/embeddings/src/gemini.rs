@@ -10,14 +10,18 @@ use molecule_api::embeddings::{
     Batch, Content, Embedder, InputType, Media, MediaSource, Modality, Options, Task, Usage,
 };
 use molecule_api::http::HttpError;
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use molecule_api::vector::Embedding;
 use molecule_api_http::ServiceClient;
 use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use url::Url;
 
-use crate::{Result, add, client, post};
+use crate::{Result, add, client, post, token_count};
 
 const DEFAULT_HOST: &str = "https://generativelanguage.googleapis.com/v1beta";
+const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
 /// Gemini embedding endpoint, default model, dimensions, and task-prefix policy.
 pub struct GeminiOptions {
@@ -53,28 +57,32 @@ pub struct Gemini {
 impl Gemini {
     /// Configure an explicit key, or omit it when using a custom keyless gateway.
     pub fn new(key: Option<&str>, options: GeminiOptions) -> Result<Self> {
-        if options.model.is_empty()
-            || (key.is_none_or(str::is_empty)
-                && options.base_url.trim_end_matches('/') == DEFAULT_HOST)
-        {
+        let endpoint = Url::parse(options.base_url.trim_end_matches('/'))
+            .map_err(|_| HttpError::InvalidConfiguration)?;
+        let official = endpoint.domain().is_some_and(|domain| {
+            domain.trim_end_matches('.') == "generativelanguage.googleapis.com"
+        });
+        if options.model.is_empty() || (key.is_none_or(str::is_empty) && official) {
             return Err(HttpError::InvalidConfiguration);
         }
         let credential = key
             .filter(|value| !value.is_empty())
             .map(|value| (HeaderName::from_static("x-goog-api-key"), value.to_owned()));
         Ok(Self {
-            http: client(&options.base_url, credential, options.timeout)?,
+            http: client(endpoint.as_str(), credential, options.timeout)?,
             options,
         })
     }
 
     /// Read Gemini credentials and an optional API base URL from the environment.
     pub fn from_env() -> Result<Self> {
-        let key = std::env::var("GOOGLE_AI_API_KEY")
-            .or_else(|_| std::env::var("GEMINI_API_KEY"))
-            .ok();
+        let key = ["GOOGLE_AI_API_KEY", "GEMINI_API_KEY"]
+            .into_iter()
+            .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()));
         let mut options = GeminiOptions::default();
-        if let Ok(url) = std::env::var("GOOGLE_AI_BASE_URL") {
+        if let Ok(url) = std::env::var("GOOGLE_AI_BASE_URL")
+            && !url.is_empty()
+        {
             options.base_url = url;
         }
         Self::new(key.as_deref(), options)
@@ -100,7 +108,7 @@ impl Gemini {
         let mut parts = Vec::new();
         if let Some(text) = input.text.as_deref() {
             let text = PLACEHOLDERS.replace_all(text, "");
-            let text = text.trim();
+            let text = trim_coercion_whitespace(&text);
             if !text.is_empty() {
                 parts.push(self.text(text, options));
             }
@@ -150,12 +158,10 @@ impl Gemini {
                 &["models", &operation],
                 &Requests { requests },
                 &[429, 500, 503],
-                None,
+                Some(MAX_RESPONSE_BYTES),
             )
             .await?;
-            let prompt = reply
-                .usage_metadata
-                .map_or(0, |usage| usage.prompt_token_count);
+            let prompt = token_count(&reply.usage_metadata["promptTokenCount"]);
             let vectors = reply
                 .embeddings
                 .into_iter()
@@ -255,19 +261,13 @@ struct Requests<'a> {
 #[serde(rename_all = "camelCase")]
 struct Reply {
     embeddings: Vec<Vector>,
-    usage_metadata: Option<Metadata>,
+    #[serde(default)]
+    usage_metadata: Value,
 }
 
 #[derive(Deserialize)]
 struct Vector {
     values: Embedding,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Metadata {
-    #[serde(default)]
-    prompt_token_count: u64,
 }
 
 #[async_trait]

@@ -16,6 +16,7 @@ use molecule_api_http::ai_transport::retry_after_seconds;
 use molecule_api_http::{ServiceClient, accepted, json, json_with_limit, send};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 use url::Url;
 
 pub use gemini::{Gemini, GeminiOptions, prefix};
@@ -60,6 +61,16 @@ async fn post<T: DeserializeOwned>(
         tokio::time::sleep(Duration::from_secs(delay)).await;
         attempt += 1;
     }
+}
+
+fn token_count(value: &Value) -> u64 {
+    if let Some(value) = value.as_u64() {
+        return value;
+    }
+    value
+        .as_f64()
+        .filter(|value| (0.0..u64::MAX as f64).contains(value) && value.fract() == 0.0)
+        .map_or(0, |value| value as u64)
 }
 
 fn add(

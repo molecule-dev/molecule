@@ -2,6 +2,7 @@ use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -374,23 +375,7 @@ async fn openai_sparse_gateway_contract(module: Option<&Path>) -> (Vec<Batch>, O
         );
     }
     let reference = if let Some(module) = module {
-        let script =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/openai-embeddings-reference.mjs");
-        let output = tokio::process::Command::new("node")
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap())
-            .arg(script)
-            .arg(module)
-            .arg(versioned)
-            .kill_on_drop(true)
-            .output()
-            .await
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "published OpenAI embedding probe failed"
-        );
-        Some(serde_json::from_slice(&output.stdout).unwrap())
+        Some(published_embeddings("openai-embeddings-reference.mjs", module, &versioned).await)
     } else {
         None
     };
@@ -410,6 +395,26 @@ async fn openai_sparse_gateway_contract(module: Option<&Path>) -> (Vec<Batch>, O
     (batches, reference)
 }
 
+async fn published_embeddings(script: &str, module: &Path, base_url: &str) -> Vec<Batch> {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(script);
+    let mut command = tokio::process::Command::new("node");
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(module)
+        .arg(base_url)
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(Duration::from_secs(30), command.output())
+        .await
+        .expect("published embedding probe timed out")
+        .unwrap();
+    assert!(output.status.success(), "published embedding probe failed");
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
 async fn gemini(
     State(published): State<mpsc::UnboundedSender<Value>>,
     headers: HeaderMap,
@@ -417,15 +422,35 @@ async fn gemini(
 ) -> Json<Value> {
     assert_eq!(headers["x-goog-api-key"], "rust-gemini-fixture");
     let expected = body["requests"].as_array().unwrap().len();
-    published.send(body).unwrap();
+    let input = body["requests"][0]["content"]["parts"][0]["text"]
+        .as_str()
+        .unwrap_or_default();
     let vectors = (0..expected)
         .map(|_| json!({"values":vec![0.1_f32;128]}))
         .collect::<Vec<_>>();
-    Json(json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":expected*3}}))
+    let response = if input.ends_with("rust-gemini-decimal-usage") {
+        json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":3.0}})
+    } else if input.ends_with("rust-gemini-invalid-usage") {
+        json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":-3}})
+    } else {
+        json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":expected*3}})
+    };
+    published.send(body).unwrap();
+    Json(response)
 }
 
 #[tokio::test]
 async fn gemini_prefixes_tasks_and_embeds_multimodal_parts_together() {
+    assert!(matches!(
+        Gemini::new(
+            None,
+            GeminiOptions {
+                base_url: "https://GENERATIVELANGUAGE.GOOGLEAPIS.COM./v1beta/".to_owned(),
+                ..GeminiOptions::default()
+            }
+        ),
+        Err(HttpError::InvalidConfiguration)
+    ));
     let (observed, mut requests) = mpsc::unbounded_channel();
     let app = Router::new()
         .route(
@@ -516,6 +541,83 @@ async fn gemini_prefixes_tasks_and_embeds_multimodal_parts_together() {
         Err(HttpError::InvalidRequest)
     ));
     assert!(requests.try_recv().is_err());
+    worker.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the published Gemini embeddings package"]
+async fn gemini_multimodal_payload_and_usage_match_the_published_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_GEMINI_EMBEDDINGS_JS_MODULE").unwrap();
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route(
+            "/v1beta/models/gemini-embedding-2:batchEmbedContents",
+            post(gemini),
+        )
+        .with_state(observed);
+    let (base_url, worker) = serve(app).await;
+    let endpoint = format!("{base_url}/v1beta/");
+    let provider = Gemini::new(
+        Some("rust-gemini-fixture"),
+        GeminiOptions {
+            base_url: endpoint.clone(),
+            dimensions: NonZeroUsize::new(128),
+            batch_size: NonZeroUsize::MIN,
+            ..GeminiOptions::default()
+        },
+    )
+    .unwrap();
+    let query = provider
+        .embed(
+            &[
+                "rust-gemini-decimal-usage".to_owned(),
+                "rust-gemini-invalid-usage".to_owned(),
+            ],
+            Options {
+                task: Some(Task::QuestionAnswering),
+                input_type: Some(InputType::Query),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(query.usage.prompt_tokens, 3);
+    assert_eq!(query.usage.total_tokens, 3);
+    let multimodal = provider
+        .embed_content(
+            &[Content {
+                text: Some("\u{feff}rust-caption <|image|> <|audio|>\u{feff}".to_owned()),
+                image: Some(Media {
+                    mime_type: "image/png".to_owned(),
+                    source: MediaSource::Bytes(vec![1, 2, 3]),
+                }),
+                audio: Some(Media {
+                    mime_type: "audio/wav".to_owned(),
+                    source: MediaSource::Uri(
+                        Url::parse("gs://rust-fixture/rust-sample.wav").unwrap(),
+                    ),
+                }),
+                video: None,
+            }],
+            Options::default(),
+        )
+        .await
+        .unwrap();
+    let reference = published_embeddings(
+        "gemini-embeddings-reference.mjs",
+        Path::new(&module),
+        &endpoint,
+    )
+    .await;
+    assert_eq!(reference.len(), 2);
+    for (actual, expected) in [query, multimodal].into_iter().zip(reference) {
+        assert_eq!(actual.model, expected.model);
+        assert_eq!(actual.usage, expected.usage);
+        assert_eq!(actual.embeddings, expected.embeddings);
+    }
+    let recorded = std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>();
+    assert_eq!(recorded.len(), 6);
+    assert_eq!(recorded[..3], recorded[3..]);
     worker.abort();
 }
 

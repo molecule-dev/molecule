@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
 
-use crate::{Result, add, client, post};
+use crate::{Result, add, client, post, token_count};
 
 const MAX_RESPONSE_BYTES: usize = 170_000_000;
 
@@ -102,16 +102,6 @@ struct Reply {
 struct Indexed {
     index: usize,
     embedding: Embedding,
-}
-
-fn token_count(value: &Value) -> u64 {
-    if let Some(value) = value.as_u64() {
-        return value;
-    }
-    value
-        .as_f64()
-        .filter(|value| (0.0..u64::MAX as f64).contains(value) && value.fract() == 0.0)
-        .map_or(0, |value| value as u64)
 }
 
 #[async_trait]
