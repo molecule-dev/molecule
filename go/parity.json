@@ -1659,6 +1659,36 @@
           "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
           "case": "TestGemmaONNXPythonReferenceLive",
           "receipt": "go/evidence/local-live-embeddinggemma-multimodal-38a7d280a1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaHelpersMatchPublishedProvider",
+          "receipt": "go/evidence/local-live-embeddinggemma-empty-text-2a4cad9cf6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaMultimodalONNXMatchesPublishedProvider",
+          "receipt": "go/evidence/local-live-embeddinggemma-empty-text-2a4cad9cf6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaONNXPythonReferenceLive",
+          "receipt": "go/evidence/local-live-embeddinggemma-empty-text-2a4cad9cf6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaPrefixesAndMatryoshka",
+          "receipt": "go/evidence/local-live-embeddinggemma-empty-text-2a4cad9cf6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaTypedMediaAndScope",
+          "receipt": "go/evidence/local-live-embeddinggemma-empty-text-2a4cad9cf6.json"
         }
       ],
       "implementation": [
@@ -26582,6 +26612,30 @@
           "path": "go/resources/payment/plans_test.go",
           "case": "TestPublishedDefaultPlan",
           "receipt": "go/evidence/local-live-payment-plan-localization-4b8bd42ab9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_test.go",
+          "case": "TestPostgreSQLPaymentRecords",
+          "receipt": "go/evidence/local-live-payment-record-identities-d8001e4174.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_typescript_test.go",
+          "case": "TestPublishedPaymentRecordsSharePostgreSQL/Go",
+          "receipt": "go/evidence/local-live-payment-record-identities-d8001e4174.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_typescript_test.go",
+          "case": "TestPublishedPaymentRecordsSharePostgreSQL/Published",
+          "receipt": "go/evidence/local-live-payment-record-identities-d8001e4174.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_test.go",
+          "case": "TestSQLitePaymentRecords",
+          "receipt": "go/evidence/local-live-payment-record-identities-d8001e4174.json"
         }
       ],
       "implementation": [

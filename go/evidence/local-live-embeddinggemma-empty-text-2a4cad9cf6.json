@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2a4cad9cf6a26f31e81785ae20d8cdc1aae56271",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T13:24:02Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaHelpersMatchPublishedProvider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaMultimodalONNXMatchesPublishedProvider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaONNXPythonReferenceLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaPrefixesAndMatryoshka",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaTypedMediaAndScope",
+      "status": "passed"
+    }
+  ]
+}
