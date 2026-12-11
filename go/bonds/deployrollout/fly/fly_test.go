@@ -4,7 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +19,39 @@ const (
 	firstID  = "ab1234567890cd"
 	secondID = "cd1234567890ab"
 )
+
+func TestFlyctlUsesOwnedWorkingDirectoryAndSanitizesFailures(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a POSIX flyctl fixture")
+	}
+	root := t.TempDir()
+	project := filepath.Join(root, "go-fly-project")
+	if err := os.Mkdir(project, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "flyctl"), []byte(`#!/bin/sh
+case "$1" in
+  explain) printf '%s\n%s\n' "${PWD##*/}" "$2" ;;
+  fail) printf 'go-private-flyctl-diagnostic\n' >&2; exit 7 ;;
+  *) exit 2 ;;
+esac
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
+	run := Flyctl(project)
+	if out, err := run(t.Context(), []string{"explain", "go single argument"}); err != nil || string(out) != "go-fly-project\ngo single argument\n" {
+		t.Fatal("the Fly runner changed the working directory or split an argument")
+	}
+	if _, err := run(t.Context(), []string{"fail"}); err == nil || strings.Contains(err.Error(), "go-private-flyctl-diagnostic") {
+		t.Fatal("the Fly runner did not return a safe command failure")
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := run(canceled, []string{"explain"}); !errors.Is(err, context.Canceled) {
+		t.Fatal("the Fly runner lost the caller's cancellation")
+	}
+}
 
 func TestFlyMachineReadinessTargets(t *testing.T) {
 	const payload = `[

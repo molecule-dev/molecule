@@ -96,59 +96,66 @@ func imageRef(value json.RawMessage) string {
 	if json.Unmarshal(value, &text) == nil {
 		return text
 	}
-	var image struct{ Registry, Repository, Digest, Tag string }
-	if json.Unmarshal(value, &image) != nil || image.Registry == "" || image.Repository == "" {
+	image := flyObject(value)
+	registry, repository := flyText(image["registry"]), flyText(image["repository"])
+	if registry == "" || repository == "" {
 		return ""
 	}
-	name := image.Registry + "/" + image.Repository
-	if image.Digest != "" {
-		return name + "@" + image.Digest
+	name := registry + "/" + repository
+	if digest := flyText(image["digest"]); digest != "" {
+		return name + "@" + digest
 	}
-	if image.Tag != "" {
-		return name + ":" + image.Tag
+	if tag := flyText(image["tag"]); tag != "" {
+		return name + ":" + tag
 	}
 	return ""
 }
 
 func ParseMachineList(data []byte) ([]Machine, error) {
-	var listing []struct {
-		ID, State, Version string
-		InstanceID         string          `json:"instance_id"`
-		ImageRef           json.RawMessage `json:"image_ref"`
-		Config             struct {
-			Image    json.RawMessage
-			Services []struct {
-				Checks []struct {
-					Grace json.RawMessage `json:"grace_period"`
-				}
-			}
-		}
-	}
+	var listing []json.RawMessage
 	if len(data) > maxListBytes || json.Unmarshal(data, &listing) != nil || listing == nil {
 		return nil, errOutput
 	}
 	result := make([]Machine, 0, len(listing))
-	for _, item := range listing {
-		ref := imageRef(item.Config.Image)
+	for _, row := range listing {
+		item := flyObject(row)
+		config := flyObject(item["config"])
+		ref := imageRef(config["image"])
 		if ref == "" {
-			ref = imageRef(item.ImageRef)
+			ref = imageRef(item["image_ref"])
 		}
-		version := item.InstanceID
+		version := flyText(item["instance_id"])
 		if version == "" {
-			version = item.Version
+			version = flyText(item["version"])
 		}
-		machine := Machine{Instance: deployrollout.Instance{ID: item.ID}, State: item.State, ImageRef: ref, Version: version}
-		for _, service := range item.Config.Services {
-			for _, check := range service.Checks {
-				var grace string
-				if json.Unmarshal(check.Grace, &grace) == nil {
-					machine.GracePeriod = max(machine.GracePeriod, ParseFlyDuration(grace))
-				}
+		machine := Machine{Instance: deployrollout.Instance{ID: flyText(item["id"])}, State: flyText(item["state"]), ImageRef: ref, Version: version}
+		for _, service := range flyArray(config["services"]) {
+			for _, check := range flyArray(flyObject(service)["checks"]) {
+				grace := ParseFlyDuration(flyText(flyObject(check)["grace_period"]))
+				machine.GracePeriod = max(machine.GracePeriod, grace)
 			}
 		}
 		result = append(result, machine)
 	}
 	return result, nil
+}
+
+func flyText(raw json.RawMessage) string {
+	var text string
+	_ = json.Unmarshal(raw, &text)
+	return text
+}
+
+func flyObject(raw json.RawMessage) map[string]json.RawMessage {
+	var fields map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &fields)
+	return fields
+}
+
+func flyArray(raw json.RawMessage) []json.RawMessage {
+	var items []json.RawMessage
+	_ = json.Unmarshal(raw, &items)
+	return items
 }
 
 func AssertHomogeneous(machines []Machine) (Target, error) {
