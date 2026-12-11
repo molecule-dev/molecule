@@ -429,7 +429,7 @@ describe('parseWebhookEvent', () => {
     expect(parseWebhookEvent({ event: event({ type: 'TEST' }) }, NOW)).toEqual({ type: 'test' })
   })
 
-  it('leaves expiresAt undefined for a lifetime purchase (null expiration)', () => {
+  it('leaves expiresAt undefined for a lifetime purchase (null expiration) or out-of-range expiration_at_ms', () => {
     const parsed = parseWebhookEvent(
       { event: event({ type: 'NON_RENEWING_PURCHASE', expiration_at_ms: null }) },
       NOW,
@@ -438,6 +438,14 @@ describe('parseWebhookEvent', () => {
     expect(parsed!.subscription).toBeDefined()
     expect(parsed!.subscription!.expiresAt).toBeUndefined()
     expect(parsed?.subscription?.autoRenews).toBe(false)
+
+    const overflow = parseWebhookEvent(
+      { event: event({ type: 'RENEWAL', expiration_at_ms: 9e15 }) },
+      NOW,
+    )
+    expect(overflow).not.toBeNull()
+    expect(overflow!.subscription).toBeDefined()
+    expect(overflow!.subscription!.expiresAt).toBeUndefined()
   })
 
   it('REJECTS a SANDBOX event by default (fail-closed) — a sandbox purchase is free', () => {

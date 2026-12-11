@@ -1,5 +1,11 @@
 # @molecule/app-amount-input-react
 
+## 4.0.6
+
+### Patch Changes
+
+- Guard non-finite numbers and invalid dates across countdown, currency, amount-input, mini-calendar, and settings-actions-bar components
+
 ## 4.0.5
 
 ### Patch Changes

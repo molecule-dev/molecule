@@ -356,6 +356,25 @@ describe('useTagInput with app-owned markup', () => {
     expect(listed()).toEqual([])
     expect(onSubmit).not.toHaveBeenCalled()
   })
+
+  it('ignores Shift+Tab and modifier-held delimiter keys', () => {
+    const { input } = renderEditor()
+    type(input, 'draft')
+    for (const init of [
+      { key: 'Tab', shiftKey: true },
+      { key: ',', ctrlKey: true },
+      { key: ',', metaKey: true },
+      { key: 'Enter', ctrlKey: true },
+    ]) {
+      const notCanceled = input.dispatchEvent(
+        new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }),
+      )
+      flushSync()
+      expect(notCanceled).toBe(true)
+    }
+    expect(listed()).toEqual([])
+    expect(input.value).toBe('draft')
+  })
 })
 
 /**

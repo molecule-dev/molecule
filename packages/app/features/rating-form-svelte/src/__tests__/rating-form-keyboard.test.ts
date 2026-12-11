@@ -183,4 +183,21 @@ describe('RatingForm keyboard', () => {
       '-1',
     ])
   })
+
+  it('ignores arrow, Home and End keys when a modifier key is held', () => {
+    const container = render({ defaultRating: 3 })
+    focus(container, 3)
+    for (const init of [
+      { key: 'ArrowLeft', altKey: true },
+      { key: 'ArrowRight', metaKey: true },
+      { key: 'Home', ctrlKey: true },
+      { key: 'End', ctrlKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
+      stars(container)[2]!.dispatchEvent(event)
+      flushSync()
+      expect(event.defaultPrevented).toBe(false)
+      expect(checked(container)).toBe(3)
+    }
+  })
 })

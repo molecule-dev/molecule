@@ -189,3 +189,65 @@ describe('a URL-encoded body', () => {
     expect(await next.json()).toEqual({ note: 10 })
   })
 })
+
+describe('a JSON body error', () => {
+  it('tags malformed JSON errors with statusCode 400 and middleware.error.badRequest', async () => {
+    const server = express()
+    server.use(provider as express.RequestHandler)
+    server.post('/json', (_req, res) => {
+      res.json({ ok: true })
+    })
+    server.use(
+      (
+        error: { statusCode?: number; errorKey?: string },
+        _req: express.Request,
+        res: express.Response,
+        _next: express.NextFunction,
+      ) => {
+        res.status(error.statusCode ?? 500).json({ errorKey: error.errorKey ?? null })
+      },
+    )
+    const listening = server.listen(0, '127.0.0.1')
+    await once(listening, 'listening')
+    servers.push(listening)
+    const { port } = listening.address() as AddressInfo
+
+    const res = await fetch(`http://127.0.0.1:${port}/json`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"broken":',
+    })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ errorKey: 'middleware.error.badRequest' })
+  })
+
+  it('tags oversized JSON bodies with statusCode 413 and middleware.error.payloadTooLarge', async () => {
+    const server = express()
+    server.use(provider as express.RequestHandler)
+    server.post('/json', (_req, res) => {
+      res.json({ ok: true })
+    })
+    server.use(
+      (
+        error: { statusCode?: number; errorKey?: string },
+        _req: express.Request,
+        res: express.Response,
+        _next: express.NextFunction,
+      ) => {
+        res.status(error.statusCode ?? 500).json({ errorKey: error.errorKey ?? null })
+      },
+    )
+    const listening = server.listen(0, '127.0.0.1')
+    await once(listening, 'listening')
+    servers.push(listening)
+    const { port } = listening.address() as AddressInfo
+
+    const res = await fetch(`http://127.0.0.1:${port}/json`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ data: 'x'.repeat(2_200_000) }),
+    })
+    expect(res.status).toBe(413)
+    expect(await res.json()).toEqual({ errorKey: 'middleware.error.payloadTooLarge' })
+  })
+})

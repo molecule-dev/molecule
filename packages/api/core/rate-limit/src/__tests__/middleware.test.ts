@@ -138,20 +138,44 @@ describe('createRateLimitMiddleware', () => {
     expect(next).not.toHaveBeenCalled()
   })
 
-  it('should apply options when provided', async () => {
+  it('passes per-call limit options and keyPrefix to consume() without mutating global provider config', async () => {
     const mockConfigure = vi.fn()
     const mockConsume = vi.fn().mockResolvedValue(makeResult())
-    setProvider(makeMockProvider({ configure: mockConfigure, consume: mockConsume }))
+    const mockRefund = vi.fn().mockResolvedValue(undefined)
+    setProvider(
+      makeMockProvider({ configure: mockConfigure, consume: mockConsume, refund: mockRefund }),
+    )
 
-    const options = { windowMs: 60_000, max: 50 }
-    const middleware = createRateLimitMiddleware(options)
-    const req = makeMockReq()
-    const { res } = makeMockRes()
-    const next = vi.fn()
+    const loginLimiter = createRateLimitMiddleware({
+      windowMs: 60_000,
+      max: 5,
+      keyPrefix: 'login:',
+      skipSuccessfulRequests: true,
+    })
+    const apiLimiter = createRateLimitMiddleware({
+      windowMs: 60_000,
+      max: 100,
+      keyPrefix: 'api:',
+    })
 
-    await middleware(req, res as never, next)
+    const req = makeMockReq('10.0.0.9')
+    const { res: loginRes, finish: finishLogin } = makeMockRes()
+    const { res: apiRes } = makeMockRes()
 
-    expect(mockConfigure).toHaveBeenCalledWith(options)
+    await loginLimiter(req, loginRes as never, vi.fn())
+    await apiLimiter(req, apiRes as never, vi.fn())
+    finishLogin(200)
+
+    expect(mockConfigure).not.toHaveBeenCalled()
+    expect(mockConsume).toHaveBeenNthCalledWith(1, 'login:10.0.0.9', 1, {
+      windowMs: 60_000,
+      max: 5,
+    })
+    expect(mockConsume).toHaveBeenNthCalledWith(2, 'api:10.0.0.9', 1, {
+      windowMs: 60_000,
+      max: 100,
+    })
+    expect(mockRefund).toHaveBeenCalledWith('login:10.0.0.9')
   })
 
   it('should use "unknown" when req.ip is undefined', async () => {

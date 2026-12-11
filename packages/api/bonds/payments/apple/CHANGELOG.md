@@ -1,5 +1,11 @@
 # @molecule/api-payments-apple
 
+## 1.0.9
+
+### Patch Changes
+
+- Guard non-string credentials and bcrypt password-length errors in user auth handlers without orphaning rows, and guard out-of-range timestamps before calling `toISOString()` across payment, e-signature, wearable, and crypto price bonds.
+
 ## 1.0.8
 
 ### Patch Changes

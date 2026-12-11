@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-video",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Video playback core with renderer-specific provider bindings and built-in HTML5 playback",
   "type": "module",
   "main": "dist/index.js",

@@ -20,7 +20,7 @@ export const flagCreateSchema = z.object({
   rollout_percentage: z.number().int().min(0).max(100).optional(),
   is_enabled: z.boolean().optional(),
   environment: z.string().min(1).max(64).optional(),
-  stale_days: z.number().int().min(0).optional(),
+  stale_days: z.number().int().min(0).max(32767).optional(),
 })
 
 /** Zod schema for validating a feature flag update payload. */
@@ -32,7 +32,7 @@ export const flagUpdateSchema = z.object({
   is_enabled: z.boolean().optional(),
   state: z.enum(FLAG_STATES).optional(),
   environment: z.string().min(1).max(64).optional(),
-  stale_days: z.number().int().min(0).optional(),
+  stale_days: z.number().int().min(0).max(32767).optional(),
 })
 
 /** Zod schema for validating feature flag list query parameters. */

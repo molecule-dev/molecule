@@ -10,9 +10,12 @@ import {
   findById,
   findMany,
   findOne,
+  getPool,
+  hasPool,
   type OrderBy,
   updateById,
   type WhereCondition,
+  withTransaction,
 } from '@molecule/api-database'
 
 import type { AvailabilityRuleRow, AvailabilitySlot, EventTypeRow, LocationKind } from './types.js'
@@ -153,16 +156,20 @@ export async function setAvailabilityRulesForUser(
     timezone: string
   }>,
 ): Promise<AvailabilityRuleRow[]> {
-  // Replace all rules for the user with the given set.
-  const existing = await listAvailabilityRulesForUser(userId)
-  for (const r of existing) await deleteById(RULES_TABLE, r.id)
-  for (const rule of rules) {
-    await create<AvailabilityRuleRow>(RULES_TABLE, {
-      user_id: userId,
-      ...rule,
-    } as Partial<AvailabilityRuleRow>)
+  const replace = async (): Promise<AvailabilityRuleRow[]> => {
+    const existing = await listAvailabilityRulesForUser(userId)
+    for (const r of existing) await deleteById(RULES_TABLE, r.id)
+    for (const rule of rules) {
+      await create<AvailabilityRuleRow>(RULES_TABLE, {
+        user_id: userId,
+        ...rule,
+      } as Partial<AvailabilityRuleRow>)
+    }
+    return listAvailabilityRulesForUser(userId)
   }
-  return listAvailabilityRulesForUser(userId)
+  return hasPool() && typeof getPool().transaction === 'function'
+    ? withTransaction(replace)
+    : replace()
 }
 
 /**
@@ -179,10 +186,12 @@ export function generateSlots(opts: {
   rules: Pick<AvailabilityRuleRow, 'day_of_week' | 'start_minute' | 'end_minute'>[]
 }): AvailabilitySlot[] {
   const day = new Date(opts.date + 'T00:00:00Z')
+  if (Number.isNaN(day.getTime())) return []
   const dayOfWeek = day.getUTCDay()
   const rulesForDay = opts.rules.filter((r) => r.day_of_week === dayOfWeek)
   const totalSlotMinutes =
     opts.durationMinutes + (opts.bufferBeforeMinutes ?? 0) + (opts.bufferAfterMinutes ?? 0)
+  if (!Number.isFinite(totalSlotMinutes) || totalSlotMinutes <= 0) return []
 
   const slots: AvailabilitySlot[] = []
   for (const rule of rulesForDay) {

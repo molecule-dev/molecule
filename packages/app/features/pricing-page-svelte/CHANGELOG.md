@@ -1,5 +1,11 @@
 # @molecule/app-pricing-page-svelte
 
+## 1.1.4
+
+### Patch Changes
+
+- Bind DOMPurify lazily with fail-closed SSR sanitization and listener cleanup in Quill, block backslash protocol-relative URLs in push-sw, and validate checkout redirect URLs across billing and pricing-page bindings.
+
 ## 1.1.3
 
 ### Patch Changes

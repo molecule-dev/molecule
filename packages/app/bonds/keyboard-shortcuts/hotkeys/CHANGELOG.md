@@ -1,5 +1,11 @@
 # @molecule/app-keyboard-shortcuts-hotkeys
 
+## 1.0.4
+
+### Patch Changes
+
+- Support stacked shortcut registrations with owner-isolated disposers and layout-independent `event.key` matching for single punctuation keys such as `?` and `#`.
+
 ## 1.0.1
 
 ### Patch Changes

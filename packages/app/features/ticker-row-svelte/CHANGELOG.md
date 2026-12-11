@@ -1,5 +1,11 @@
 # @molecule/app-ticker-row-svelte
 
+## 1.1.7
+
+### Patch Changes
+
+- Guard media time and financial delta/date/amount formatters against negative, invalid, and non-finite inputs across all framework bindings.
+
 ## 1.1.6
 
 ### Patch Changes

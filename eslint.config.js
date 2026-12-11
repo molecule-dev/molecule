@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import eslint from '@eslint/js'
@@ -253,6 +254,7 @@ const SVELTE_NAMING_CONVENTION = NAMING_CONVENTION.map((entry) =>
 
 const REPO_ROOT = fileURLToPath(new URL('.', import.meta.url))
 const TAILWIND_BOND_STYLESHEET = join(REPO_ROOT, 'packages/app/bonds/ui/tailwind/theme.css')
+const TAILWIND_NODE_BASE = dirname(createRequire(import.meta.url).resolve('@tailwindcss/node'))
 /**
  * Which class names the Tailwind build turns into CSS here: stock Tailwind with the Tailwind
  * bond's theme, the build every app starts from. Only tests are judged by it (they may hand a
@@ -262,7 +264,7 @@ const TAILWIND = await tailwindOracleForStylesheets(
   [
     {
       css: `@import "tailwindcss";\n${readFileSync(TAILWIND_BOND_STYLESHEET, 'utf8')}`,
-      base: REPO_ROOT,
+      base: TAILWIND_NODE_BASE,
       source: TAILWIND_BOND_STYLESHEET,
     },
   ],

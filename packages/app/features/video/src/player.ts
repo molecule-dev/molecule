@@ -106,8 +106,11 @@ export const createNativePlayer = (config: PlayerConfig): BrowserVideoPlayer => 
     ['error', 'error'],
   ]
 
+  const nativeListeners: Array<[string, EventListener]> = []
   for (const [nativeEvent, playerEvent] of eventMap) {
-    video.addEventListener(nativeEvent, () => emit(playerEvent))
+    const listener: EventListener = () => emit(playerEvent)
+    nativeListeners.push([nativeEvent, listener])
+    video.addEventListener(nativeEvent, listener)
   }
 
   let sources = config.sources
@@ -293,11 +296,15 @@ export const createNativePlayer = (config: PlayerConfig): BrowserVideoPlayer => 
       return canvas.toDataURL('image/png')
     },
     destroy: () => {
+      for (const [nativeEvent, listener] of nativeListeners) {
+        video.removeEventListener(nativeEvent, listener)
+      }
+      nativeListeners.length = 0
+      eventHandlers.clear()
       video.pause()
       video.src = ''
       video.load()
       video.remove()
-      eventHandlers.clear()
     },
   }
 }

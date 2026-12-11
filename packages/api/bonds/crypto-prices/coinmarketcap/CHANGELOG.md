@@ -1,5 +1,11 @@
 # @molecule/api-crypto-prices-coinmarketcap
 
+## 1.0.4
+
+### Patch Changes
+
+- Guard non-string credentials and bcrypt password-length errors in user auth handlers without orphaning rows, and guard out-of-range timestamps before calling `toISOString()` across payment, e-signature, wearable, and crypto price bonds.
+
 ## 1.0.1
 
 ### Patch Changes

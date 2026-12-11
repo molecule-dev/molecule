@@ -38,6 +38,23 @@ export async function seen(req: MoleculeRequest, res: MoleculeResponse): Promise
     await markSeen(userId, parsed.data.upToId)
     res.status(204).end()
   } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined
+    const message =
+      typeof error === 'object' && error !== null
+        ? (error as { message?: unknown }).message
+        : undefined
+    if (
+      code === '22P02' &&
+      typeof message === 'string' &&
+      /invalid input syntax for type uuid/i.test(message)
+    ) {
+      res.status(400).json({
+        error: 'Invalid activity ID',
+        errorKey: 'activityFeed.error.validationFailed',
+      })
+      return
+    }
     logger.error('Failed to mark activities as seen', { userId, error })
     res.status(500).json({
       error: t('activityFeed.error.markSeenFailed', undefined, {

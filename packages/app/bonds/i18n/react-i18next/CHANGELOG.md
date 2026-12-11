@@ -1,5 +1,13 @@
 # @molecule/app-i18n-react-i18next
 
+## 1.0.10
+
+### Patch Changes
+
+- Guard invalid dates, non-finite numbers, and unset locales across i18n formatters
+- Updated dependencies
+  - @molecule/app-i18n-i18next@1.0.9
+
 ## 1.0.9
 
 ### Patch Changes

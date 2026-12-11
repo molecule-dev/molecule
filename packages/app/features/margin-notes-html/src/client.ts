@@ -131,6 +131,12 @@ export function attachMarginNotes(doc: Document = document): void {
       })
       block.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return
+        if (event.altKey || event.ctrlKey || event.metaKey) return
+        if (
+          (event.target as Element | null)?.closest('a, button, input, select, textarea') ||
+          (event.target as HTMLElement | null)?.isContentEditable
+        )
+          return
         event.preventDefault()
         pinned = pinned === block ? null : block
         render()

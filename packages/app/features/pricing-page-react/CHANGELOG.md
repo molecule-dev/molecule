@@ -1,5 +1,11 @@
 # @molecule/app-pricing-page-react
 
+## 4.1.2
+
+### Patch Changes
+
+- Bind DOMPurify lazily with fail-closed SSR sanitization and listener cleanup in Quill, block backslash protocol-relative URLs in push-sw, and validate checkout redirect URLs across billing and pricing-page bindings.
+
 ## 4.1.1
 
 ### Patch Changes

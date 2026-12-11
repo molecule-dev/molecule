@@ -124,6 +124,20 @@ describe('@molecule/api-resource-property handlers', () => {
       )
     })
 
+    it('returns 400 for non-string fields, non-2-letter countryCode, or out-of-range coordinates', async () => {
+      for (const body of [
+        { name: 42, ...validAddress },
+        { name: 'Main', ...validAddress, countryCode: 'USA' },
+        { name: 'Main', ...validAddress, latitude: 95 },
+        { name: 'Main', ...validAddress, longitude: -200 },
+      ]) {
+        const res = mockRes()
+        await create(mockReq({ body }), res)
+        expect(res.status).toHaveBeenCalledWith(400)
+        expect(mockCreate).not.toHaveBeenCalled()
+      }
+    })
+
     it('returns 400 when address is missing', async () => {
       const req = mockReq({ body: { name: 'Main' } })
       const res = mockRes()

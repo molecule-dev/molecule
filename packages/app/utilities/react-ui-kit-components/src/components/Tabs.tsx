@@ -54,6 +54,7 @@ export function createTabs(
       // users never have to Tab through every trigger to reach the one they
       // want. Disabled tabs are skipped; a disabled Tabs disables every tab.
       const handleKeyDown = (event: KitKeyboardEvent): void => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return
         const enabled = disabled ? [] : items.filter((item) => !item.disabled)
         if (enabled.length === 0) return
         const currentIndex = enabled.findIndex((item) => item.value === activeValue)

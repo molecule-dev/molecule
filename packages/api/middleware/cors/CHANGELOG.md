@@ -1,5 +1,11 @@
 # @molecule/api-middleware-cors
 
+## 1.2.0
+
+### Minor Changes
+
+- Add mobile Capacitor runtime and publishing support: opt-in Android Capacitor CORS origin, native FCM/APNs push routing, native device-toggle registration, and iOS/Android Fastlane GitHub Actions workflow generation.
+
 ## 1.1.0
 
 ### Minor Changes

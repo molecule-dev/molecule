@@ -1,5 +1,11 @@
 # @molecule/api-emails-inbound-ses
 
+## 1.1.6
+
+### Patch Changes
+
+- Treat blank `AWS_SES_INBOUND_TOPIC_ARN` and `AWS_SES_INBOUND_ACCOUNT_ID` env values as unset so webhook verification fails closed with `config.notConfigured`.
+
 ## 1.1.5
 
 ### Patch Changes

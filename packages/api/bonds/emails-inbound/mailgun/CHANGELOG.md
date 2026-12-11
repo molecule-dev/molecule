@@ -1,5 +1,12 @@
 # @molecule/api-emails-inbound-mailgun
 
+## 1.0.6
+
+### Patch Changes
+
+- Harden API resource schema, query, date, and numeric bounds validation across 17 resource packages, wrap event-type availability rule replacement in a transaction, and register optional Mailgun and Stripe Connect webhook signing secrets.
+- Support `MAILGUN_WEBHOOK_SIGNING_KEY` (falling back to `MAILGUN_API_KEY`) when verifying Mailgun inbound webhook signatures.
+
 ## 1.0.5
 
 ### Patch Changes

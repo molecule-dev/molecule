@@ -1,5 +1,11 @@
 # @molecule/app-settings-actions-bar-svelte
 
+## 1.1.4
+
+### Patch Changes
+
+- Guard non-finite numbers and invalid dates across countdown, currency, amount-input, mini-calendar, and settings-actions-bar components
+
 ## 1.1.3
 
 ### Patch Changes

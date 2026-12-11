@@ -33,10 +33,11 @@ const TABLE = 'journal_entries'
 const MOOD_TABLE = 'mood_entries'
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Coerce a date-like value to an ISO-8601 string, defaulting to now. */
+/** Coerce a date-like value to an ISO-8601 string, defaulting to now on empty/invalid input. */
 function toIso(d: string | Date | null | undefined): string {
   if (!d) return new Date().toISOString()
-  return new Date(d).toISOString()
+  const parsed = new Date(d)
+  return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString()
 }
 
 /** Parse a JSON string into a typed array, returning `[]` on invalid input. */

@@ -533,6 +533,13 @@ describe('@molecule/app-ui-react × REAL react-dom + REAL @molecule/app-ui bonds
     fireEvent.keyDown(focused(), { key: 'Home' })
     fireEvent.keyDown(focused(), { key: 'End' })
     expect(document.activeElement).toBe(third)
+
+    // Modifier-held shortcuts (Alt+ArrowLeft, Meta+ArrowRight, Ctrl+Home) are left to the browser.
+    fireEvent.keyDown(focused(), { key: 'ArrowLeft', altKey: true })
+    fireEvent.keyDown(focused(), { key: 'ArrowRight', metaKey: true })
+    fireEvent.keyDown(focused(), { key: 'Home', ctrlKey: true })
+    expect(document.activeElement).toBe(third)
+    expect(third.getAttribute('aria-selected')).toBe('true')
   })
 
   it('Tabs: variant/size are read from props and passed to tabsList/tabsTrigger/tabsContent — not silently dropped', () => {

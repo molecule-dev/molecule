@@ -179,6 +179,12 @@ export const parseCaptureWebhookEvent = (event: {
   const priceId = firstItem?.price?.id ? String(firstItem.price.id) : undefined
   const periodEnd = (firstItem?.current_period_end ?? object.current_period_end) as
     number | undefined
+  const periodEndMs =
+    typeof periodEnd === 'number' && periodEnd !== 0 ? periodEnd * 1000 : Number.NaN
+  const expiresAt =
+    Number.isFinite(periodEndMs) && Math.abs(periodEndMs) <= 8.64e15
+      ? new Date(periodEndMs).toISOString()
+      : undefined
   const rawStatus = typeof object.status === 'string' ? object.status : undefined
 
   return {
@@ -187,7 +193,7 @@ export const parseCaptureWebhookEvent = (event: {
       customerId: object.customer ? String(object.customer) : undefined,
       productId,
       priceId,
-      expiresAt: periodEnd ? new Date(periodEnd * 1000).toISOString() : undefined,
+      expiresAt,
       autoRenews:
         event.type !== 'customer.subscription.deleted' &&
         !object.canceled_at &&

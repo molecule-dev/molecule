@@ -1,5 +1,11 @@
 # @molecule/app-relative-time-react
 
+## 4.1.2
+
+### Patch Changes
+
+- Add `short`, `narrow`, and `compact` formatting styles (`formatStyle` prop on `RelativeTime`) and safely return an empty string instead of throwing or producing `NaN` on invalid dates.
+
 ## 4.1.1
 
 ### Patch Changes

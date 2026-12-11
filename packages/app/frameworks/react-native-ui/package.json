@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ui-react-native",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "React Native UI component implementations for molecule.dev",
   "homepage": "https://www.molecule.dev/packages/app-ui-react-native",
   "type": "module",
@@ -52,21 +52,21 @@
   "devDependencies": {
     "@molecule/app-bond": "1.1.0",
     "@molecule/app-client-search": "1.0.4",
-    "@molecule/app-client-search-react": "1.2.1",
+    "@molecule/app-client-search-react": "1.2.2",
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-drag-drop": "1.2.1",
     "@molecule/app-feature-animation-canvas-react": "4.1.1",
     "@molecule/app-feature-canvas-react": "4.1.0",
     "@molecule/app-file-picker": "1.1.0",
-    "@molecule/app-filesystem": "1.1.1",
+    "@molecule/app-filesystem": "1.1.2",
     "@molecule/app-flow-canvas-react": "4.2.0",
     "@molecule/app-fonts": "1.4.1",
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-icons-molecule": "1.0.3",
     "@molecule/app-image-gallery-editor-react": "5.1.1",
     "@molecule/app-kanban-board-react": "4.1.1",
-    "@molecule/app-logger": "1.1.0",
+    "@molecule/app-logger": "1.1.1",
     "@molecule/app-map-drawing-react": "4.1.1",
     "@molecule/app-mind-map-canvas-react": "4.1.0",
     "@molecule/app-react": "5.0.3",
@@ -75,7 +75,7 @@
     "@molecule/app-routing-react-navigation": "1.1.2",
     "@molecule/app-spreadsheet-grid-react": "4.1.1",
     "@molecule/app-ui": "1.19.0",
-    "@molecule/app-ui-react": "4.15.4",
+    "@molecule/app-ui-react": "4.15.5",
     "@molecule/app-ui-tailwind": "1.7.0",
     "@molecule/app-whiteboard-canvas-react": "4.1.0",
     "@react-native-community/slider": "4.5.6",
@@ -134,6 +134,6 @@
     }
   },
   "dependencies": {
-    "@molecule/app-react-ui-kit-components": "1.1.0"
+    "@molecule/app-react-ui-kit-components": "1.1.1"
   }
 }

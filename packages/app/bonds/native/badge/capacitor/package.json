@@ -1,0 +1,58 @@
+{
+  "name": "@molecule/app-badge-capacitor",
+  "version": "1.0.0",
+  "description": "Capacitor app icon badge provider for @molecule/app-badge",
+  "homepage": "https://www.molecule.dev/packages/app-badge-capacitor",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "badge",
+    "capacitor",
+    "mobile"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/bonds/native/badge/capacitor"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@molecule/app-badge": "1.0.4",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "peerDependencies": {
+    "@capawesome/capacitor-badge": "^7.0.0 || ^8.0.0 || ^9.0.0",
+    "@molecule/app-badge": "^1.0.1"
+  },
+  "peerDependenciesMeta": {
+    "@capawesome/capacitor-badge": {
+      "optional": true
+    },
+    "@molecule/app-badge": {
+      "optional": true
+    }
+  }
+}

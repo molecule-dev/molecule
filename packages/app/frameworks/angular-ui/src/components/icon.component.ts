@@ -4,9 +4,11 @@
  * @module
  */
 
-import { Component, ElementRef, inject, type OnChanges } from '@angular/core'
+import { Component, ElementRef, inject, type OnChanges, type OnInit } from '@angular/core'
 
 import { getIcon, type IconData, type IconName } from '@molecule/app-icons'
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
 
 /**
  * Props for {@link Icon} (React's `IconProps`, in Angular's form).
@@ -52,21 +54,9 @@ export interface IconProps {
     '[attr.aria-hidden]': 'ariaHiddenAttr()',
     '[attr.focusable]': 'decorative() ? "false" : null',
   },
-  template: `@if (failed) {
-      <svg:circle cx="10" cy="10" r="8" fill="currentColor" opacity="0.15" />
-    } @else {
-      @for (p of paths(); track $index) {
-        <svg:path
-          [attr.d]="p.d"
-          [attr.fill]="p.fill"
-          [attr.fill-rule]="p.fillRule"
-          [attr.clip-rule]="p.clipRule"
-          [attr.opacity]="p.opacity"
-        />
-      }
-    }`,
+  template: '',
 })
-export class Icon implements OnChanges {
+export class Icon implements OnChanges, OnInit {
   /** The glyph name from the bonded icon set. */
   name!: IconProps['name']
   /** Width and height in pixels (default 20). */
@@ -91,10 +81,27 @@ export class Icon implements OnChanges {
     return this.size ?? 20
   }
 
+  private synced = false
+
+  /**
+   * Ensures bare host elements without bound inputs still render their fallback.
+   */
+  ngOnInit(): void {
+    if (!this.synced) this.syncGlyph()
+  }
+
   /**
    * Resolves the icon, warning once per render pass like React does.
    */
   ngOnChanges(): void {
+    this.syncGlyph()
+  }
+
+  /**
+   * Resolves the icon by name and updates the SVG children.
+   */
+  private syncGlyph(): void {
+    this.synced = true
     this.failed = false
     this.resolved = undefined
     try {
@@ -106,8 +113,40 @@ export class Icon implements OnChanges {
       )
       this.failed = true
     }
+    this.syncChildren()
+  }
+
+  /**
+   * Synchronizes the `<svg>` children (placeholder circle, raw SVG markup, or paths).
+   */
+  private syncChildren(): void {
+    const el = this.host.nativeElement
+    const doc = el.ownerDocument
+    el.innerHTML = ''
+    if (this.failed) {
+      const circle = doc.createElementNS(SVG_NS, 'circle')
+      circle.setAttribute('cx', '10')
+      circle.setAttribute('cy', '10')
+      circle.setAttribute('r', '8')
+      circle.setAttribute('fill', 'currentColor')
+      circle.setAttribute('opacity', '0.15')
+      el.appendChild(circle)
+      return
+    }
     const svg = this.resolved?.svg
-    if (svg) (this.host.nativeElement as SVGSVGElement).innerHTML = svg
+    if (svg) {
+      el.innerHTML = svg
+      return
+    }
+    for (const p of this.paths()) {
+      const path = doc.createElementNS(SVG_NS, 'path')
+      path.setAttribute('d', p.d)
+      if (p.fill !== undefined) path.setAttribute('fill', p.fill)
+      if (p.fillRule !== undefined) path.setAttribute('fill-rule', p.fillRule)
+      if (p.clipRule !== undefined) path.setAttribute('clip-rule', p.clipRule)
+      if (p.opacity !== undefined) path.setAttribute('opacity', String(p.opacity))
+      el.appendChild(path)
+    }
   }
 
   private resolved?: IconData

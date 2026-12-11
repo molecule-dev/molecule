@@ -1,5 +1,11 @@
 # @molecule/app-rich-text-quill
 
+## 1.0.10
+
+### Patch Changes
+
+- Bind DOMPurify lazily with fail-closed SSR sanitization and listener cleanup in Quill, block backslash protocol-relative URLs in push-sw, and validate checkout redirect URLs across billing and pricing-page bindings.
+
 ## 1.0.9
 
 ### Patch Changes

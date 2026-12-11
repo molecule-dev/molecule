@@ -155,6 +155,19 @@ describe('paymentProvider.verifyReceipt', () => {
     expect(out?.autoRenews).toBe(false)
   })
 
+  it('returns undefined expiresAt instead of throwing on out-of-range expires_date_ms', async () => {
+    mockVerifyReceipt.mockResolvedValue({ status: 0 })
+    mockGetLatestSubscription.mockReturnValue({
+      product_id: 'com.app.pro',
+      original_transaction_id: 'txn-1',
+      expires_date_ms: '999999999999999999',
+    })
+    mockIsSubscriptionActive.mockReturnValue(true)
+    const out = await paymentProvider.verifyReceipt!('receipt', 'com.app.pro')
+    expect(out).not.toBeNull()
+    expect(out!.expiresAt).toBeUndefined()
+  })
+
   it('returns null + logs on thrown error (network/parse failure)', async () => {
     mockVerifyReceipt.mockRejectedValue(new Error('network down'))
     const out = await paymentProvider.verifyReceipt!('receipt', 'com.app.pro')

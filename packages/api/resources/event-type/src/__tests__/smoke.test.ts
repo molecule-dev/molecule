@@ -51,4 +51,34 @@ describe('package smoke', () => {
     expect(mod).toBeDefined()
     expect(typeof mod).toBe('object')
   })
+
+  it('rejects impossible calendar dates and inverted availability rules', async () => {
+    const { availabilityQuerySchema, availabilityRuleSchema } = await import('../validation.js')
+    expect(availabilityQuerySchema.safeParse({ date: '2026-02-31' }).success).toBe(false)
+    expect(availabilityQuerySchema.safeParse({ date: '2026-02-28' }).success).toBe(true)
+    expect(
+      availabilityRuleSchema.safeParse({
+        day_of_week: 1,
+        start_minute: 600,
+        end_minute: 600,
+        timezone: 'UTC',
+      }).success,
+    ).toBe(false)
+    expect(
+      availabilityRuleSchema.safeParse({
+        day_of_week: 1,
+        start_minute: 600,
+        end_minute: 500,
+        timezone: 'UTC',
+      }).success,
+    ).toBe(false)
+    expect(
+      availabilityRuleSchema.safeParse({
+        day_of_week: 1,
+        start_minute: 540,
+        end_minute: 600,
+        timezone: 'UTC',
+      }).success,
+    ).toBe(true)
+  })
 })

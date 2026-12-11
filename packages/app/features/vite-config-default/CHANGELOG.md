@@ -1,5 +1,12 @@
 # @molecule/app-vite-config-default
 
+## 1.11.1
+
+### Patch Changes
+
+- Bind DOMPurify lazily with fail-closed SSR sanitization and listener cleanup in Quill, block backslash protocol-relative URLs in push-sw, and validate checkout redirect URLs across billing and pricing-page bindings.
+- Support optional `suppressWhenFocused` on web-push payloads in `push-sw.js` and sanitize `notificationclick` target URLs against unsafe schemes.
+
 ## 1.11.0
 
 ### Minor Changes

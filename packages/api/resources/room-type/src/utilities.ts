@@ -93,21 +93,21 @@ export function validateCreateInput(input: Record<string, unknown>): string | nu
   }
   if (
     typeof input.capacity !== 'number' ||
-    !Number.isFinite(input.capacity) ||
+    !Number.isInteger(input.capacity) ||
     input.capacity < 1
   ) {
     return 'roomType.error.invalidCapacity'
   }
   if (
     typeof input.baseRateCents !== 'number' ||
-    !Number.isFinite(input.baseRateCents) ||
+    !Number.isSafeInteger(input.baseRateCents) ||
     input.baseRateCents < 0
   ) {
     return 'roomType.error.invalidRate'
   }
   if (
     typeof input.totalUnits !== 'number' ||
-    !Number.isFinite(input.totalUnits) ||
+    !Number.isInteger(input.totalUnits) ||
     input.totalUnits < 0
   ) {
     return 'roomType.error.invalidTotalUnits'

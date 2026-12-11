@@ -24,9 +24,10 @@ describe('@molecule/api-trash validation', () => {
       expect(() => trashItemSchema.parse({})).toThrow()
     })
 
-    it('rejects negative or non-integer ttlMs', () => {
+    it('rejects negative, non-integer, or overflowing ttlMs', () => {
       expect(() => trashItemSchema.parse({ snapshot: {}, ttlMs: -1 })).toThrow()
       expect(() => trashItemSchema.parse({ snapshot: {}, ttlMs: 1.5 })).toThrow()
+      expect(() => trashItemSchema.parse({ snapshot: {}, ttlMs: 9e15 })).toThrow()
     })
 
     it('rejects oversized reason strings', () => {

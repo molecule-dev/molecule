@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-margin-notes-html",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Framework-free long-form reading layout with notes beside each paragraph, rendered as an HTML string (build time or server) plus a small browser script: aligned sticky notes column, margin marks, two-way hover, switchable note kinds, and a phone bar that follows the reader",
   "homepage": "https://www.molecule.dev/packages/app-margin-notes-html",
   "type": "module",
@@ -40,7 +40,7 @@
     "@molecule/app-i18n": "^1.0.1"
   },
   "devDependencies": {
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "typescript": "6.0.3",

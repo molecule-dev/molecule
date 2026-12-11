@@ -163,6 +163,8 @@ export function useTagInput({
   function onKeyDown(e: TextFieldKeyEvent): void {
     // Enter can confirm an input-method composition before it is a tag delimiter.
     if (e.isComposing) return
+    // Leave modified shortcuts (Cmd/Ctrl+, settings, Ctrl+Enter submit, etc.) to the browser/app.
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     const draft = draftRef.current
     const tags = current.current.value
     if (e.key === 'Enter') {
@@ -170,7 +172,7 @@ export function useTagInput({
       // submit the enclosing form while the user is only adding a tag.
       e.preventDefault()
       if (draft.trim()) commit()
-    } else if (e.key === ',' || e.key === 'Tab') {
+    } else if (e.key === ',' || (e.key === 'Tab' && !e.shiftKey)) {
       if (draft.trim()) {
         e.preventDefault()
         commit()

@@ -8,7 +8,7 @@ export const propsSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   userId: z.string().uuid(),
-  platformKey: z.enum(['', 'stripe', 'apple', 'google']).default(''),
+  platformKey: z.string().default(''),
   transactionId: z.string().optional(),
   productId: z.string(),
   data: z.record(z.string(), z.unknown()).optional(),

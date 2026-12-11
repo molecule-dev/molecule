@@ -4,7 +4,7 @@
  * @module
  */
 
-import DOMPurify from 'dompurify'
+import createDOMPurify from 'dompurify'
 import Quill from 'quill'
 import type Delta from 'quill-delta'
 
@@ -36,6 +36,22 @@ const escapeHtmlText = (text: string): string =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
 
+let purifier: ReturnType<typeof createDOMPurify> | null = null
+
+/**
+ * Lazily binds DOMPurify to the live `window` so module evaluation before jsdom/browser
+ * setup never leaves it as a no-op, and fails closed when no DOM is present.
+ *
+ * @returns A supported DOMPurify instance, or `null` when no DOM is available.
+ */
+const getPurifier = (): ReturnType<typeof createDOMPurify> | null => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null
+  if (!purifier || !purifier.isSupported) {
+    purifier = createDOMPurify(window)
+  }
+  return purifier.isSupported ? purifier : null
+}
+
 /**
  * Creates a Quill-based rich text provider implementing the molecule `RichTextProvider` interface.
  * Supports toolbar presets (`minimal`, `standard`, `full`), HTML/text/delta value conversion,
@@ -60,7 +76,11 @@ export const createQuillProvider = (defaultOptions?: Partial<QuillOptions>): Ric
       // resource-load handlers (<img src=x onerror>, <svg onload>), so raw untrusted
       // HTML here is a stored-XSS sink. Mirror the simple provider's P5FE-10 fix and
       // return the sanitized html so downstream renders are safe too. [P5FE-30]
-      const clean = DOMPurify.sanitize(html)
+      const activePurifier = getPurifier()
+      if (!activePurifier) {
+        return { text: '', html: '', delta: undefined }
+      }
+      const clean = activePurifier.sanitize(html)
       const div = document.createElement('div')
       div.innerHTML = clean
       return {

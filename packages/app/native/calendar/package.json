@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-device-calendar",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Device/OS calendar access core — read and write the user's real iOS/Android calendars through a swappable provider; not the in-app calendar UI.",
   "type": "module",
   "main": "dist/index.js",

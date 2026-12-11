@@ -81,6 +81,11 @@ describe('computeEndTime', () => {
 
     expect(endTime).toBe('2024-06-15T10:15:00.000Z')
   })
+
+  it('throws RangeError for unparseable startTime or overflowing duration', () => {
+    expect(() => computeEndTime('not-a-date', 60)).toThrow(RangeError)
+    expect(() => computeEndTime('2024-06-15T10:00:00.000Z', 1e15)).toThrow(RangeError)
+  })
 })
 
 describe('generateTimeSlots', () => {

@@ -13,6 +13,17 @@ import { basePropsSchema } from '@molecule/api-resource/schema'
 
 // --- Services ---
 
+/** Validates an HTTP or HTTPS URL without embedded credentials. */
+const serviceUrlSchema = z
+  .string()
+  .url()
+  .refine((value) => {
+    const url = URL.parse(value)
+    return Boolean(
+      url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password,
+    )
+  }, 'A monitored service must have an HTTP or HTTPS URL')
+
 /**
  * Full schema for a monitored service.
  */
@@ -20,15 +31,7 @@ export const servicePropsSchema = basePropsSchema.extend({
   /** Display name of the service. */
   name: z.string(),
   /** URL to check for uptime. */
-  url: z
-    .string()
-    .url()
-    .refine((value) => {
-      const url = URL.parse(value)
-      return Boolean(
-        url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password,
-      )
-    }, 'A monitored service must have an HTTP or HTTPS URL'),
+  url: serviceUrlSchema,
   /** HTTP method to use for the health check. */
   method: z.enum(['GET', 'HEAD', 'POST']).default('GET'),
   /** Expected HTTP status code from the health check. */
@@ -68,9 +71,27 @@ export const createServicePropsSchema = servicePropsSchema.pick({
 export type CreateServiceProps = z.infer<typeof createServicePropsSchema>
 
 /**
- * Schema for updating an existing service (all fields optional).
+ * Schema for updating an existing service (all fields optional, no defaults so
+ * omitted fields are never overwritten during a partial PATCH).
  */
-export const updateServicePropsSchema = createServicePropsSchema.partial()
+export const updateServicePropsSchema = z.object({
+  /** Display name of the service. */
+  name: z.string().optional(),
+  /** URL to check for uptime. */
+  url: serviceUrlSchema.optional(),
+  /** HTTP method to use for the health check. */
+  method: z.enum(['GET', 'HEAD', 'POST']).optional(),
+  /** Expected HTTP status code from the health check. */
+  expectedStatus: z.number().int().optional(),
+  /** Request timeout in milliseconds. */
+  timeoutMs: z.number().int().optional(),
+  /** Interval between checks in milliseconds. */
+  intervalMs: z.number().int().optional(),
+  /** Optional group name for organizing services. */
+  groupName: z.string().optional(),
+  /** Whether the service is actively monitored. */
+  enabled: z.boolean().optional(),
+})
 
 /**
  * Updatable service fields.

@@ -3,6 +3,7 @@ import { validateBody } from '@molecule/api-middleware-validation'
 import type { MoleculeRequest, MoleculeResponse, MoleculeRouter } from '@molecule/api-resource'
 import { getParamId, requireUser } from '@molecule/api-resource'
 
+import { isValidDateInput } from './dateValidation.js'
 import {
   adherenceRate,
   createMedicationForOwner,
@@ -47,6 +48,20 @@ export function mountMedicationRoutes(router: MoleculeRouter): void {
   router.get('/adherence', async (req: MoleculeRequest, res: MoleculeResponse) => {
     const userId = requireUser(res)
     if (!userId) return
+    if (
+      (req.query.from !== undefined &&
+        (typeof req.query.from !== 'string' || !isValidDateInput(req.query.from))) ||
+      (req.query.to !== undefined &&
+        (typeof req.query.to !== 'string' || !isValidDateInput(req.query.to)))
+    ) {
+      res.status(400).json({
+        error: t('resource.error.badRequest', undefined, {
+          defaultValue: 'Bad request.',
+        }),
+        errorKey: 'resource.error.badRequest',
+      })
+      return
+    }
     const from =
       (req.query.from as string) ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
     const to = (req.query.to as string) ?? new Date().toISOString()
@@ -103,6 +118,20 @@ export function mountMedicationRoutes(router: MoleculeRouter): void {
   router.get('/:id/logs', async (req: MoleculeRequest, res: MoleculeResponse) => {
     const userId = requireUser(res)
     if (!userId) return
+    if (
+      (req.query.from !== undefined &&
+        (typeof req.query.from !== 'string' || !isValidDateInput(req.query.from))) ||
+      (req.query.to !== undefined &&
+        (typeof req.query.to !== 'string' || !isValidDateInput(req.query.to)))
+    ) {
+      res.status(400).json({
+        error: t('resource.error.badRequest', undefined, {
+          defaultValue: 'Bad request.',
+        }),
+        errorKey: 'resource.error.badRequest',
+      })
+      return
+    }
     const logs = await listLogs(getParamId(req), userId, {
       from: typeof req.query.from === 'string' ? req.query.from : undefined,
       to: typeof req.query.to === 'string' ? req.query.to : undefined,

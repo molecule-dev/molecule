@@ -17,31 +17,68 @@ export const createServiceWorkerController = (
   getRegistration: () => ServiceWorkerRegistration | null
 } => {
   let registration: ServiceWorkerRegistration | null = null
+  let updateFoundListener: (() => void) | null = null
+  let controllerChangeListener: (() => void) | null = null
+  let installingWorker: ServiceWorker | null = null
+  let stateChangeListener: (() => void) | null = null
+
+  const detachListeners = (): void => {
+    if (installingWorker && stateChangeListener) {
+      installingWorker.removeEventListener?.('statechange', stateChangeListener)
+    }
+    installingWorker = null
+    stateChangeListener = null
+
+    if (registration && updateFoundListener) {
+      registration.removeEventListener?.('updatefound', updateFoundListener)
+    }
+    updateFoundListener = null
+
+    if (
+      controllerChangeListener &&
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator
+    ) {
+      navigator.serviceWorker.removeEventListener?.('controllerchange', controllerChangeListener)
+    }
+    controllerChangeListener = null
+  }
 
   const controller: ServiceWorkerController = {
     async register(scriptUrl = '/service-worker.js') {
-      if (!('serviceWorker' in navigator)) {
+      if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
         return null
       }
 
       try {
+        detachListeners()
         registration = await navigator.serviceWorker.register(scriptUrl)
 
-        registration.addEventListener('updatefound', () => {
-          const newWorker = registration?.installing
-
-          newWorker?.addEventListener('statechange', () => {
+        updateFoundListener = () => {
+          if (installingWorker && stateChangeListener) {
+            installingWorker.removeEventListener?.('statechange', stateChangeListener)
+          }
+          const newWorker = registration?.installing ?? null
+          installingWorker = newWorker
+          if (!newWorker) {
+            stateChangeListener = null
+            return
+          }
+          stateChangeListener = () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
               updateState({ isServiceWorkerWaiting: true })
               emit('service-worker-waiting', { registration })
             }
-          })
-        })
+          }
+          newWorker.addEventListener('statechange', stateChangeListener)
+        }
+        registration.addEventListener('updatefound', updateFoundListener)
 
         // Handle controller change (new SW activated)
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
+        controllerChangeListener = () => {
           emit('service-worker-activated', {})
-        })
+        }
+        navigator.serviceWorker.addEventListener('controllerchange', controllerChangeListener)
 
         return registration
       } catch (err) {
@@ -54,6 +91,7 @@ export const createServiceWorkerController = (
       if (!registration) return false
 
       try {
+        detachListeners()
         await registration.unregister()
         registration = null
         return true
@@ -89,7 +127,9 @@ export const createServiceWorkerController = (
     },
 
     postMessage(message: unknown) {
-      navigator.serviceWorker.controller?.postMessage(message)
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.controller?.postMessage(message)
+      }
     },
   }
 

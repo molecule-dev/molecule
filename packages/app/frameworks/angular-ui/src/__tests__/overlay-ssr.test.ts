@@ -24,6 +24,7 @@ import {
   ResponsiveAppShellDrawer,
   ResponsiveAppShellTopBar,
 } from '../components/responsive-app-shell.component.js'
+import { MolIconSvg, type ResolvedIcon } from '../utilities/render-icon.js'
 
 vi.mock('@molecule/app-angular', async (importOriginal) => {
   const { signal } = await import('@angular/core')
@@ -136,4 +137,41 @@ it('renders the mobile shell and omits hosted drawer content in Node', async () 
   expect(shell.querySelector('main')?.textContent).toBe('Page content')
   expect(shell.textContent).not.toContain('Drawer content')
   expect(shell.querySelector('[role="dialog"]')).toBeNull()
+})
+
+it('renders raw svg-backed MolIconSvg glyphs on a Node server without SVGElement.innerHTML', async () => {
+  const rawIcon: ResolvedIcon = {
+    icon: {
+      paths: [],
+      svg: '<circle cx="10" cy="10" r="6"></circle>',
+      viewBox: '0 0 20 20',
+    },
+    className: '',
+    stroked: false,
+    viewBox: '0 0 20 20',
+  }
+  const IconHost = Component({
+    selector: 'mol-ssr-raw-icon-test',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    imports: [MolIconSvg],
+    template: '<svg mol-icon [data]="icon"></svg>',
+  })(
+    class SpecRawIconSsrHost {
+      readonly icon = rawIcon
+    },
+  )
+  const markup = await renderApplication(
+    (context) =>
+      bootstrapApplication(
+        IconHost,
+        { providers: [provideZonelessChangeDetection(), provideServerRendering()] },
+        context,
+      ),
+    { document: '<!doctype html><mol-ssr-raw-icon-test></mol-ssr-raw-icon-test>' },
+  )
+  const fragment = JSDOM.fragment(markup)
+  const circle = fragment.querySelector('svg[mol-icon] circle')
+  expect(circle?.getAttribute('cx')).toBe('10')
+  expect(circle?.getAttribute('r')).toBe('6')
 })

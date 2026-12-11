@@ -1,5 +1,11 @@
 # @molecule/app-video
 
+## 2.0.1
+
+### Patch Changes
+
+- Guard keyboard handlers against modified shortcuts and interactive descendants, clean up event listeners and timers across app packages, and preserve Angular icon DOM and sanitized SVG rendering.
+
 ## 2.0.0
 
 ### Major Changes

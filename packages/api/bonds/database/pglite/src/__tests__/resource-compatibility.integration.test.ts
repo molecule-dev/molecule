@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createPool } from '../pool.js'
+import { createStore } from '../store.js'
 import type { PglitePool } from '../types.js'
 
 const PAYMENT_METHODS = `
@@ -133,5 +134,35 @@ describe('PGlite SQL features (real engine)', () => {
     await db.query(`DELETE FROM "parents" WHERE "id" = $1`, [uuid(31)])
     const rows = await db.query<{ n: string }>(`SELECT count(*) AS n FROM "children"`)
     expect(Number(rows.rows[0]?.n)).toBe(0)
+  })
+
+  it('returns null / affected: 0 on non-UUID id lookups and normalizes NaN limit/offset on a real UUID table', async () => {
+    const db = await open()
+    await db.exec(ADDRESSES)
+    const store = createStore(db)
+    await store.create('addresses', {
+      id: uuid(41),
+      userId: uuid(42),
+      isDefaultShipping: true,
+    })
+
+    await expect(store.findById('addresses', 'not-a-uuid')).resolves.toBeNull()
+    await expect(
+      store.updateById('addresses', 'not-a-uuid', { isDefaultShipping: false }),
+    ).resolves.toEqual({ data: null, affected: 0 })
+    await expect(store.updateById('addresses', 'not-a-uuid', {})).resolves.toEqual({
+      data: null,
+      affected: 0,
+    })
+    await expect(store.deleteById('addresses', 'not-a-uuid')).resolves.toEqual({
+      data: null,
+      affected: 0,
+    })
+
+    const rows = await store.findMany('addresses', {
+      limit: Number.NaN,
+      offset: Number.NaN,
+    })
+    expect(rows).toHaveLength(1)
   })
 })

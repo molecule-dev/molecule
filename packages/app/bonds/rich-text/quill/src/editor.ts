@@ -67,8 +67,10 @@ export const createQuillEditor = (quill: Quill, container: HTMLElement): RichTex
     },
   )
 
-  quill.root.addEventListener('focus', () => emit('focus', undefined))
-  quill.root.addEventListener('blur', () => emit('blur', undefined))
+  const onFocus = (): void => emit('focus', undefined)
+  const onBlur = (): void => emit('blur', undefined)
+  quill.root.addEventListener('focus', onFocus)
+  quill.root.addEventListener('blur', onBlur)
 
   return {
     getValue,
@@ -161,6 +163,8 @@ export const createQuillEditor = (quill: Quill, container: HTMLElement): RichTex
     getEditorInstance: () => quill,
 
     destroy: (): void => {
+      quill.root.removeEventListener('focus', onFocus)
+      quill.root.removeEventListener('blur', onBlur)
       eventHandlers.clear()
 
       // Quill has no destroy() and the snow theme injects its toolbar as a

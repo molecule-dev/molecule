@@ -6,7 +6,6 @@ import os
 from collections.abc import Mapping
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, field_validator
@@ -24,7 +23,7 @@ from molecule_api.resource_schema import partial, pick
 
 class PaymentFields(BaseModel):
     userId: UUID
-    platformKey: Literal["", "stripe", "apple", "google"] = ""
+    platformKey: str = ""
     transactionId: str = None  # type: ignore[assignment] - optional, not nullable
     productId: str
     data: dict[str, object] = None  # type: ignore[assignment]

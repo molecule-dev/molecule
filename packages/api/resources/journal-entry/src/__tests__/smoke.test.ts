@@ -51,4 +51,14 @@ describe('package smoke', () => {
     expect(mod).toBeDefined()
     expect(typeof mod).toBe('object')
   })
+
+  it('rejects unparseable written_at values in createEntrySchema', async () => {
+    const { createEntrySchema } = await import('../validation.js')
+    expect(createEntrySchema.safeParse({ body: 'hi', written_at: 'not-a-date' }).success).toBe(
+      false,
+    )
+    expect(
+      createEntrySchema.safeParse({ body: 'hi', written_at: '2026-05-13T08:00:00.000Z' }).success,
+    ).toBe(true)
+  })
 })

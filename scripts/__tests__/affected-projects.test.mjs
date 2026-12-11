@@ -233,6 +233,33 @@ describe('source-only affected scope', { timeout: 30000 }, () => {
     expect(actual.stdout + actual.stderr).not.toContain('unrelated package')
   }, 30000)
 
+  it('keeps vitest-less dependents for ESLint and transitive traversal without triggering Vitest fallback', () => {
+    const f = fixture()
+    // Add a runtime-only package (no vitest.config.ts) depending on @molecule/a, with c depending on it.
+    f.change({
+      'packages/api/core/hono/package.json': JSON.stringify({
+        name: '@molecule/hono',
+        version: '1.0.0',
+        dependencies: { '@molecule/a': '1.0.0' },
+      }),
+      'packages/api/core/hono/src/index.ts': 'export const hono = 1\n',
+      'packages/api/core/c/package.json': JSON.stringify({
+        name: '@molecule/c',
+        version: '1.0.0',
+        dependencies: { '@molecule/hono': '1.0.0' },
+      }),
+    })
+    f.change({ 'packages/api/core/a/src/index.ts': 'export const value=2\n' })
+    expect(f.select().stdout).toBe(
+      'packages/api/core/a packages/api/core/b packages/api/core/c packages/api/core/hono scripts/__tests__',
+    )
+    const actual = f.consume()
+    expect(actual.status, actual.stdout + actual.stderr).toBe(0)
+    expect(actual.stderr).not.toContain('running Vitest unchanged')
+    expect(actual.stderr).toContain('skipped 1 package dir(s) with no Vitest config')
+    expect(actual.stdout + actual.stderr).not.toContain('unrelated package')
+  }, 30000)
+
   it('fails a package-only push when a repository guard fails', () => {
     const f = fixture()
     // A guard that a package change (not a scripts/ change) turns red, the way

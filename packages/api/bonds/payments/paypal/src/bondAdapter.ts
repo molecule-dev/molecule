@@ -422,12 +422,14 @@ export const paymentProvider: PaymentProvider = {
           }
 
           const nextBillingTime = subscription.billing_info?.next_billing_time
+          const parsedNextBilling = nextBillingTime ? Date.parse(nextBillingTime) : Number.NaN
           return {
             updated: true,
             subscription: {
-              expiresAt: nextBillingTime
-                ? new Date(Date.parse(nextBillingTime)).toISOString()
-                : undefined,
+              expiresAt:
+                Number.isFinite(parsedNextBilling) && Math.abs(parsedNextBilling) <= 8.64e15
+                  ? new Date(parsedNextBilling).toISOString()
+                  : undefined,
               autoRenews: subscription.status === 'ACTIVE',
             },
           }

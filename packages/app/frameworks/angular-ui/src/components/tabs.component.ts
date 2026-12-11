@@ -326,6 +326,7 @@ export class Tabs implements OnInit, HasElement<HTMLDivElement> {
    */
   handleKeyDown(event: KeyboardEvent): void {
     if (this.disabled) return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const enabled = this.items.filter((item) => !item.disabled)
     if (enabled.length === 0) return
     const active = this.activeValue()

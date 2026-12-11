@@ -318,4 +318,15 @@ describe('useTagInput with app-owned markup', () => {
     expect(listed()).toEqual([])
     expect(onSubmit).not.toHaveBeenCalled()
   })
+
+  it('ignores Shift+Tab and modifier-held delimiter keys', () => {
+    const { input } = mount()
+    fireEvent.change(input, { target: { value: 'draft' } })
+    expect(fireEvent.keyDown(input, { key: 'Tab', shiftKey: true })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: ',', ctrlKey: true })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: ',', metaKey: true })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })).toBe(true)
+    expect(listed()).toEqual([])
+    expect(input.value).toBe('draft')
+  })
 })

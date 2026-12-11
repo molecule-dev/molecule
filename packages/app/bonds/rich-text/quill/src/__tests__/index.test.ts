@@ -136,6 +136,17 @@ describe('Quill Rich Text Provider', () => {
       expect(value.text).toContain('ok')
     })
 
+    it('htmlToValue fails closed when window is unavailable (SSR)', () => {
+      const provider = createQuillProvider()
+      vi.stubGlobal('window', undefined)
+      try {
+        const value = provider.htmlToValue('<img src=x onerror="alert(1)"><p>ok</p>')
+        expect(value).toEqual({ text: '', html: '', delta: undefined })
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
     it('should convert text to value', () => {
       const provider = createQuillProvider()
       const value = provider.textToValue('Hello\nWorld')
@@ -916,6 +927,20 @@ describe('Type exports', () => {
     const editor = provider.createEditor({ container })
     const assertType = <T>(_: T): void => {}
     assertType<RichTextEditor>(editor)
+  })
+
+  it('detaches focus and blur DOM listeners on destroy', () => {
+    const container = document.createElement('div')
+    const editor = createQuillEditor(mockQuillInstance as unknown as Quill, container)
+    editor.destroy()
+    expect(mockQuillInstance.root.removeEventListener).toHaveBeenCalledWith(
+      'focus',
+      expect.any(Function),
+    )
+    expect(mockQuillInstance.root.removeEventListener).toHaveBeenCalledWith(
+      'blur',
+      expect.any(Function),
+    )
   })
 
   it('should export RichTextValue type', () => {

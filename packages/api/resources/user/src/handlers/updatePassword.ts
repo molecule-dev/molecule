@@ -57,9 +57,11 @@ export const updatePassword = ({
   return async (req: UpdatePasswordRequest, res?: MoleculeResponse) => {
     try {
       const id = req.params.id
-      const { currentPassword, newPassword } = req.body
+      const rawBody =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+      const { currentPassword, newPassword } = rawBody
 
-      if (!newPassword) {
+      if (typeof newPassword !== 'string' || !newPassword) {
         return {
           statusCode: 400,
           body: {
@@ -106,7 +108,7 @@ export const updatePassword = ({
 
       // If user has a password, verify the current one.
       if (secrets?.passwordHash) {
-        if (!currentPassword) {
+        if (typeof currentPassword !== 'string' || !currentPassword) {
           return {
             statusCode: 400,
             body: {
@@ -129,7 +131,27 @@ export const updatePassword = ({
       }
 
       // Hash and store the new password, and clear any outstanding reset token.
-      const passwordHash = await hash(newPassword)
+      let passwordHash: string
+      try {
+        passwordHash = await hash(newPassword)
+      } catch (error) {
+        if (error instanceof RangeError) {
+          return {
+            statusCode: 400,
+            body: {
+              error: t(
+                'user.error.passwordTooLong',
+                { max: 72 },
+                {
+                  defaultValue: 'Password must be at most {{max}} characters',
+                },
+              ),
+              errorKey: 'user.error.passwordTooLong',
+            },
+          }
+        }
+        throw error
+      }
       await updateById(`${tableName}Secrets`, id, {
         passwordHash,
         passwordResetToken: null,

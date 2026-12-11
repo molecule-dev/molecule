@@ -143,6 +143,30 @@ describe('attachMarginNotes', () => {
     $('[data-mn-switches="side"] [data-mn-kind="prompt"]').click()
     expect($('[data-mn-where="gutter"][data-mn-note="p0"]').hasAttribute('hidden')).toBe(false)
   })
+
+  it('ignores Enter and Space dispatched from interactive descendants inside a block', () => {
+    const block = $('#b2')
+    const link = document.createElement('a')
+    link.href = 'https://example.com'
+    link.textContent = 'reference'
+    block.appendChild(link)
+    const enterEvent = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    link.dispatchEvent(enterEvent)
+    expect(enterEvent.defaultPrevented).toBe(false)
+    expect(block.hasAttribute('data-mn-pinned')).toBe(false)
+    const spaceEvent = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    })
+    link.dispatchEvent(spaceEvent)
+    expect(spaceEvent.defaultPrevented).toBe(false)
+    expect(block.hasAttribute('data-mn-pinned')).toBe(false)
+  })
 })
 
 describe('the phone bar reserves its space at the end of the page', () => {

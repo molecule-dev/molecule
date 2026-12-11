@@ -1,5 +1,11 @@
 # @molecule/app-health
 
+## 1.0.6
+
+### Patch Changes
+
+- Guard non-finite numbers and invalid dates in core and native formatting utilities
+
 ## 1.0.5
 
 ### Patch Changes

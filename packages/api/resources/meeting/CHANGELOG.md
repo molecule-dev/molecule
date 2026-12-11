@@ -1,5 +1,11 @@
 # @molecule/api-resource-meeting
 
+## 1.1.2
+
+### Patch Changes
+
+- Harden API resource schema, query, date, and numeric bounds validation across 17 resource packages, wrap event-type availability rule replacement in a transaction, and register optional Mailgun and Stripe Connect webhook signing secrets.
+
 ## 1.1.1
 
 ### Patch Changes

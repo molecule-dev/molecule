@@ -35,7 +35,7 @@ import type { VerifyReceiptResponse } from './types.js'
 const toISOExpires = (expiresDateMs: string | undefined): string | undefined => {
   if (!expiresDateMs) return undefined
   const ms = parseInt(expiresDateMs, 10)
-  if (isNaN(ms)) return undefined
+  if (!Number.isFinite(ms) || Math.abs(ms) > 8.64e15) return undefined
   return new Date(ms).toISOString()
 }
 

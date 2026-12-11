@@ -1,5 +1,11 @@
 # @molecule/api-formula-engine
 
+## 1.0.5
+
+### Patch Changes
+
+- Guard invalid dates in formula coercion and recurring schedule next-occurrence lookup
+
 ## 1.0.4
 
 ### Patch Changes

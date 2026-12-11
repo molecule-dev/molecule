@@ -1,5 +1,11 @@
 # @molecule/app-filesystem
 
+## 1.1.2
+
+### Patch Changes
+
+- Guard non-finite numbers and invalid dates in core and native formatting utilities
+
 ## 1.1.1
 
 ### Patch Changes

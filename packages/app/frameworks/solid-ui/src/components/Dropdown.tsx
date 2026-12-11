@@ -405,6 +405,10 @@ export const Dropdown = withDisplayName<WithRef<DropdownProps<string>, HTMLDivEl
     const events: GlobalEventHandlers = el
     events.addEventListener('click', handleTriggerClick)
     events.addEventListener('keydown', handleTriggerKeyDown)
+    onCleanup(() => {
+      events.removeEventListener('click', handleTriggerClick)
+      events.removeEventListener('keydown', handleTriggerKeyDown)
+    })
     createRenderEffect(() => {
       el.setAttribute('aria-expanded', String(isOpen()))
       if (isOpen()) el.setAttribute('aria-controls', menuId)

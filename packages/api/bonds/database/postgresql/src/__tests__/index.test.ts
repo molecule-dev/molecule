@@ -762,6 +762,50 @@ describe('@molecule/api-database-postgresql', () => {
       const sql = mockQuery.mock.calls[mockQuery.mock.calls.length - 1][0] as string
       expect(sql).toContain('LIMIT 25')
     })
+
+    it('normalizes non-finite and fractional limits/offsets instead of emitting invalid SQL', async () => {
+      await store.findMany('users', { limit: Number.NaN, offset: Number.NaN })
+      const nanSql = mockQuery.mock.calls[mockQuery.mock.calls.length - 1][0] as string
+      expect(nanSql).toContain('LIMIT 10000')
+      expect(nanSql).not.toContain('NaN')
+
+      await store.findMany('users', { limit: 12.9, offset: Number.POSITIVE_INFINITY })
+      const fracSql = mockQuery.mock.calls[mockQuery.mock.calls.length - 1][0] as string
+      expect(fracSql).toContain('LIMIT 12')
+      expect(fracSql).not.toContain('Infinity')
+      expect(fracSql).not.toContain('OFFSET')
+    })
+
+    it('returns null / affected: 0 when Postgres raises 22P02 for a non-UUID id on findById/updateById/deleteById', async () => {
+      const uuidErr = Object.assign(new Error('invalid input syntax for type uuid: "not-a-uuid"'), {
+        code: '22P02',
+      })
+      mockQuery.mockRejectedValueOnce(uuidErr)
+      await expect(store.findById('users', 'not-a-uuid')).resolves.toBeNull()
+
+      mockQuery.mockRejectedValueOnce(uuidErr)
+      await expect(store.updateById('users', 'not-a-uuid', { name: 'x' })).resolves.toEqual({
+        data: null,
+        affected: 0,
+      })
+
+      mockQuery.mockRejectedValueOnce(uuidErr)
+      await expect(store.updateById('users', 'not-a-uuid', {})).resolves.toEqual({
+        data: null,
+        affected: 0,
+      })
+
+      mockQuery.mockRejectedValueOnce(uuidErr)
+      await expect(store.deleteById('users', 'not-a-uuid')).resolves.toEqual({
+        data: null,
+        affected: 0,
+      })
+
+      // Non-22P02 errors still propagate
+      const dbErr = new Error('connection lost')
+      mockQuery.mockRejectedValueOnce(dbErr)
+      await expect(store.findById('users', 'not-a-uuid')).rejects.toBe(dbErr)
+    })
   })
 
   describe('offset validation', () => {

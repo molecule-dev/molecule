@@ -37,8 +37,9 @@ const PACKAGES_DIR = join(import.meta.dirname, '..', 'packages')
 const isMoleculePackage = (name) => name.startsWith('@molecule/')
 
 /**
- * React Native / Expo native modules can't be installed from npm in a non-RN
- * context. These packages are only built/tested with the RN toolchain.
+ * React Native / Expo / Capacitor native runtime plugins can't (or shouldn't) be
+ * installed from npm in a non-mobile build context. These packages are only
+ * installed in consumer mobile apps (e.g. via `mlcl mobile init`).
  */
 const SKIP_PACKAGES = new Set([
   'react-native',
@@ -50,6 +51,19 @@ const SKIP_PACKAGES = new Set([
   'expo-notifications',
   'expo-constants',
   'expo-splash-screen',
+  '@capacitor/core',
+  '@capacitor/app',
+  '@capacitor/haptics',
+  '@capacitor/keyboard',
+  '@capacitor/local-notifications',
+  '@capacitor/network',
+  '@capacitor/preferences',
+  '@capacitor/push-notifications',
+  '@capacitor/share',
+  '@capacitor/splash-screen',
+  '@capacitor/status-bar',
+  '@capawesome/capacitor-badge',
+  '@revenuecat/purchases-capacitor',
 ])
 
 /**
