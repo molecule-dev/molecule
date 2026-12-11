@@ -76,6 +76,12 @@ const NESTED_DATE_ARRAYS: &str = r#"
            ARRAY[['2026-07-07 02:03:04.5678+02', NULL], ['10000-01-01 00:00:00+00', 'infinity']]::timestamptz[][] AS instants
 "#;
 
+const NESTED_DECIMAL_ARRAYS: &str = r#"
+    SELECT ARRAY[[789.1200, NULL, -0.125], [7.0000, 0, -9007199254740993]]::numeric[][] AS finite_values,
+           ARRAY[['NaN'::numeric, 'Infinity'::numeric], ['-Infinity'::numeric, '1e1200'::numeric]] AS nonfinite_values,
+           ARRAY[['0.000000000000013'::numeric, NULL], ['12345678901.23456'::numeric, '1e-500'::numeric]] AS scaled_values
+"#;
+
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL and the published database driver"]
 async fn postgres_nested_value_arrays_match_the_published_driver() {
@@ -131,6 +137,34 @@ async fn postgres_nested_dates_match_published_driver_iso_output() {
     assert_eq!(row["days"][1][0], "-000001-01-01T00:00:00.000Z");
     assert_eq!(row["instants"][1][0], "+010000-01-01T00:00:00.000Z");
     assert!(row["clocks"][1][1].is_null());
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published database driver"]
+async fn postgres_nested_decimal_arrays_use_published_number_semantics() {
+    let url = test_url();
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let plain = database.query(NESTED_DECIMAL_ARRAYS, &[]).await;
+    let bound = database
+        .query(
+            &format!("{NESTED_DECIMAL_ARRAYS} WHERE $1::text = 'rust-decimal-array'"),
+            &[Parameter::Text("rust-decimal-array")],
+        )
+        .await;
+    let expected = decode_reference(
+        published_result(url, NESTED_DECIMAL_ARRAYS.to_owned())
+            .await
+            .unwrap(),
+    );
+    database.close().await;
+    assert_eq!(wire_report(plain.unwrap()), expected);
+    assert_eq!(wire_report(bound.unwrap()), expected);
+    let row = &expected["rows"][0];
+    assert_eq!(row["finite_values"][1][2], -9_007_199_254_740_992i64);
+    assert_eq!(row["nonfinite_values"], json!([[null, null], [null, null]]));
+    assert_eq!(row["scaled_values"][1][1], 0);
 }
 
 #[tokio::test]

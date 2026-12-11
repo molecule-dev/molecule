@@ -962,6 +962,7 @@ fn array_element_decoder(oid: i32) -> Option<ArrayElementDecoder> {
             let micros = i64::from_be_bytes(bytes.try_into().ok()?);
             Some(postgres_array_date_time(micros.div_euclid(1000)))
         },
+        1700 => numeric::decode_array_element,
         2950 => |bytes| {
             Some(Value::String(
                 Uuid::from_bytes(bytes.try_into().ok()?).to_string(),
