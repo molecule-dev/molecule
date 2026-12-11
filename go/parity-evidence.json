@@ -18988,14 +18988,50 @@
       {
         "mode": "local-live",
         "path": "go/app/oauth_test.go",
+        "case": "TestSQLiteOAuthHTTP",
+        "receipt": "go/evidence/local-live-oauth-two-factor-257f755b72.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestSQLiteOAuthHTTP",
+        "receipt": "go/evidence/local-live-oauth-totp-enrollment-38c8f3b629.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
         "case": "TestPostgreSQLOAuthHTTP/go-schema",
         "receipt": "go/evidence/local-live-oauth-profile-ec3f06ce60.json"
       },
       {
         "mode": "local-live",
         "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP/go-schema",
+        "receipt": "go/evidence/local-live-oauth-two-factor-257f755b72.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP/go-schema",
+        "receipt": "go/evidence/local-live-oauth-totp-enrollment-38c8f3b629.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
         "case": "TestPostgreSQLOAuthHTTP/typescript-jsonb",
         "receipt": "go/evidence/local-live-oauth-profile-ec3f06ce60.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP/typescript-jsonb",
+        "receipt": "go/evidence/local-live-oauth-two-factor-257f755b72.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP/typescript-jsonb",
+        "receipt": "go/evidence/local-live-oauth-totp-enrollment-38c8f3b629.json"
       },
       {
         "mode": "contract",
