@@ -26,32 +26,14 @@ type moonshotResponsesFixture struct {
 }
 
 func TestMoonshotNativeResponsesLive(t *testing.T) {
-	if os.Getenv("MOLECULE_TEST_LIVE_AI") != "1" {
-		t.Skip("live Moonshot Responses verification is opt-in")
-	}
-	config, err := opencompat.Configuration("moonshot")
-	if err != nil {
-		t.Fatal("could not configure the Moonshot provider")
-	}
-	if config.APIKey == "" {
-		t.Skip("the Moonshot credential is absent")
-	}
-	endpoint, err := url.Parse(config.Endpoint)
-	if err != nil || endpoint.Scheme != "https" || (endpoint.Hostname() != "api.moonshot.ai" && endpoint.Hostname() != "api.moonshot.cn") {
-		t.Skip("native Moonshot web search requires a deployment credential on an official HTTPS endpoint")
-	}
-	config.Timeout = 80 * time.Second
-	provider, err := opencompat.New(config)
-	if err != nil {
-		t.Fatal("could not initialize the native Moonshot provider")
-	}
+	provider := newLiveMoonshot(t)
 	question := "Run one web_search for the latest published European Central Bank EUR-to-USD reference rate. Use the live source to report the publication date, rate, and ECB URL. If the live source is unavailable, say so."
 	request := ai.Chat{RequestID: "go-moonshot-native-stream-search", Model: "kimi-k3.1-pro",
 		Messages: []ai.Message{{Role: ai.User, Text: &question}}, Thinking: &ai.Thinking{Effort: "low"}, MaxTokens: 1200,
 		ServerTools: []ai.ServerTool{{Type: "web_search", Name: "go-public-search"}}}
 	var done *ai.Usage
 	var answer strings.Builder
-	err = provider.Chat(t.Context(), request, func(event ai.Event) error {
+	err := provider.Chat(t.Context(), request, func(event ai.Event) error {
 		if event.Type == "text" {
 			answer.WriteString(event.Content)
 		}
@@ -84,6 +66,31 @@ func TestMoonshotNativeResponsesLive(t *testing.T) {
 			t.Fatal("the metered Moonshot search did not produce an answer")
 		}
 	})
+}
+
+func newLiveMoonshot(t *testing.T) *opencompat.Provider {
+	t.Helper()
+	if os.Getenv("MOLECULE_TEST_LIVE_AI") != "1" {
+		t.Skip("live Moonshot verification is opt-in")
+	}
+	config, err := opencompat.Configuration("moonshot")
+	if err != nil {
+		t.Fatal("could not configure the Moonshot provider")
+	}
+	if config.APIKey == "" {
+		t.Skip("the Moonshot credential is absent")
+	}
+	endpoint, err := url.Parse(config.Endpoint)
+	if err != nil || endpoint.Scheme != "https" || endpoint.Port() != "" && endpoint.Port() != "443" ||
+		endpoint.Hostname() != "api.moonshot.ai" && endpoint.Hostname() != "api.moonshot.cn" {
+		t.Skip("live Moonshot verification requires an official HTTPS endpoint")
+	}
+	config.Timeout = 80 * time.Second
+	provider, err := opencompat.New(config)
+	if err != nil {
+		t.Fatal("could not initialize the native Moonshot provider")
+	}
+	return provider
 }
 
 func (f moonshotResponsesFixture) Open(_ context.Context, request httpclient.Request) (httpclient.StreamResponse, error) {
