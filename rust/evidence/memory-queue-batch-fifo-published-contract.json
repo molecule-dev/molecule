@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b5812a0ecd18b0e333faacc1199b16488086a1eb",
+  "sourceTree": "2733d64c41fed13d79c4076dcb1342a345e643ba",
+  "cases": ["memory_batch_fifo_operations_match_the_published_queue"],
+  "reference": {
+    "npm": "@molecule/api-queue-memory@1.0.6",
+    "fixture": "rust/crates/queue/tests/memory-operations-reference.mjs"
+  },
+  "scope": "The published package and Rust agreed on first-creation options, queue creation order, FIFO sendBatch identifiers, group ordering, deduplication, visibility after ack and nack, receive counts, purge, and stale handles after deletion. Nine native memory queue checks and strict Clippy also passed.",
+  "referenceDifference": "The published memory provider clears its queues on close and accepts new ones afterward. Rust gives close a terminal state and rejects requests to create a new queue. The fixtures assert both outcomes.",
+  "tests": {
+    "passed": 10,
+    "failed": 0,
+    "ignored": 0
+  }
+}

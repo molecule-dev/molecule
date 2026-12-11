@@ -12399,6 +12399,12 @@
         "mode": "contract",
         "path": "rust/crates/queue/tests/queue_contract.rs",
         "receipt": "rust/evidence/memory-queue-published-terminal-delay-contract.json"
+      },
+      {
+        "case": "memory_batch_fifo_operations_match_the_published_queue",
+        "mode": "contract",
+        "path": "rust/crates/queue/tests/queue_contract.rs",
+        "receipt": "rust/evidence/memory-queue-batch-fifo-published-contract.json"
       }
     ],
     "implementation": [
