@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
-const [readingPath, postgresPath, workflow, ownerIds] = process.argv.slice(2)
+const [readingPath, postgresPath, workflow, ownerIds, preserveRows] = process.argv.slice(2)
 const databaseUrl = new URL(process.env.DATABASE_URL)
 assert(databaseUrl.pathname.startsWith('/rust-'))
 const readingsModule = pathToFileURL(readingPath)
@@ -34,6 +34,14 @@ app.use(
 const server = app.listen(0, '127.0.0.1')
 try {
   await once(server, 'listening')
+  if (preserveRows) {
+    const schema = /^-c search_path=(rust_readings_[0-9a-f]{32})$/.exec(
+      databaseUrl.searchParams.get('options') ?? '',
+    )?.[1]
+    assert(schema)
+    const { rows } = await pool.query('SELECT current_schema() AS schema')
+    assert.equal(rows[0].schema, schema)
+  }
   const origin = `http://127.0.0.1:${server.address().port}`
   const responses = []
   for (const [method, path, principal, body] of cases) {
@@ -63,7 +71,9 @@ try {
     server.close((error) => (error ? reject(error) : resolve())),
   )
   try {
-    await pool.query('DELETE FROM readings WHERE owner_id IN ($1, $2)', owners)
+    if (!preserveRows) {
+      await pool.query('DELETE FROM readings WHERE owner_id IN ($1, $2)', owners)
+    }
   } finally {
     await closeDefaultPool()
   }

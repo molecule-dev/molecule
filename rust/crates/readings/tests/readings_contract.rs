@@ -411,6 +411,15 @@ async fn postgres_readings_persist_scoped_batches_and_compute_time_buckets() {
 type RouteCase<'a> = (&'a str, &'a str, Option<usize>, Value);
 
 async fn published_readings_cases(url: &str, cases: &[RouteCase<'_>]) -> Value {
+    run_published_readings_cases(url, cases, [Uuid::new_v4(), Uuid::new_v4()], false).await
+}
+
+async fn run_published_readings_cases(
+    url: &str,
+    cases: &[RouteCase<'_>],
+    owners: [Uuid; 2],
+    preserve_rows: bool,
+) -> Value {
     let reading_path = std::env::var_os("MOLECULE_TEST_READINGS_JS_MODULE").unwrap();
     let pg_path = std::env::var_os("MOLECULE_TEST_READINGS_PG_JS_MODULE").unwrap();
     let url = url.to_owned();
@@ -428,7 +437,8 @@ async fn published_readings_cases(url: &str, cases: &[RouteCase<'_>]) -> Value {
             .arg(reading_path)
             .arg(pg_path)
             .arg(cases_json)
-            .arg(json!([Uuid::new_v4(), Uuid::new_v4()]).to_string())
+            .arg(json!(owners).to_string())
+            .arg(if preserve_rows { "keep" } else { "" })
             .output()
     })
     .await
@@ -628,4 +638,121 @@ async fn readings_lifecycle_matches_published_express_on_live_databases() {
         native["responses"][2][1][0]["bucket_at"],
         "2026-02-07T03:30:00.000Z"
     );
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published Express readings and database packages"]
+async fn postgres_readings_interoperate_with_published_service_in_one_schema() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    let url = url::Url::parse(&url).unwrap();
+    assert!(url.path().starts_with("/rust-"));
+    let schema = format!("rust_readings_{}", Uuid::new_v4().simple());
+    let mut native_url = url.clone();
+    native_url
+        .query_pairs_mut()
+        .append_pair("options[search_path]", &schema);
+    let mut published_url = url.clone();
+    published_url
+        .query_pairs_mut()
+        .append_pair("options", &format!("-c search_path={schema}"));
+
+    let admin = Postgres::open(url.as_str(), FailureReporter::default())
+        .await
+        .unwrap();
+    admin
+        .query(&format!("CREATE SCHEMA {schema}"), &[])
+        .await
+        .unwrap();
+    let database = Arc::new(
+        Postgres::open(native_url.as_str(), FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let active = database
+        .query("SELECT current_schema() AS schema", &[])
+        .await
+        .unwrap();
+    assert_eq!(active.rows[0]["schema"], Cell::Text(schema.clone()));
+    let (app, store) = fixture_app(database.clone(), AggregationDialect::Postgres).await;
+    let (owner, token) = register(&app).await;
+    let other = Uuid::new_v4();
+    let timestamps = ["2026-02-08T00:02:00.125Z", "2026-02-08T00:04:00.250Z"];
+    let (status, original) = call(
+        &app,
+        "POST",
+        "/readings",
+        Some(&token),
+        json!({"sensor_id":"rust-meter","metric":"rust-energy","value":2.5,
+            "recorded_at":timestamps[0],"metadata":{"levels":[1,{"active":true}]}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(original["unit"], Value::Null);
+    let original_id = Uuid::parse_str(original["id"].as_str().unwrap()).unwrap();
+
+    database
+        .query("ALTER TABLE readings ALTER COLUMN id DROP DEFAULT", &[])
+        .await
+        .unwrap();
+    ReadingStore::open(database.clone(), AggregationDialect::Postgres)
+        .await
+        .unwrap();
+    let insert = database
+        .query(
+            "INSERT INTO readings (owner_id, sensor_id, metric, value)
+             VALUES ($1, 'rust-unrelated-sensor', 'rust-energy', 4) RETURNING id",
+            &[Parameter::Uuid(other)],
+        )
+        .await
+        .unwrap();
+    assert!(matches!(&insert.rows[0]["id"], Cell::Text(id) if Uuid::parse_str(id).is_ok()));
+
+    let raw_path = "/readings?metric=rust-energy&sensor_id=rust-meter&from=2026-02-08T00:02:00.125Z&to=2026-02-08T00:04:00.250Z";
+    let grouped_path = "/readings?metric=rust-energy&sensor_id=rust-meter&granularity=5min";
+    let cases = [
+        ("GET", raw_path, Some(0), Value::Null),
+        (
+            "POST",
+            "/readings",
+            Some(0),
+            json!({"sensor_id":"rust-meter","metric":"rust-energy","value":5.75,
+                "unit":"kwh","recorded_at":timestamps[1],"metadata":{"source":"rust-published"}}),
+        ),
+        ("GET", raw_path, Some(0), Value::Null),
+        ("GET", grouped_path, Some(0), Value::Null),
+    ];
+    let expected =
+        run_published_readings_cases(published_url.as_str(), &cases, [owner, other], true).await;
+    let responses = expected["responses"].as_array().unwrap();
+    assert_eq!(responses[0][0], 200);
+    assert_eq!(responses[0][1].as_array().unwrap().len(), 1);
+    assert_eq!(responses[0][1][0]["recorded_at"], timestamps[0]);
+    assert_eq!(responses[1][0], 201);
+    assert_eq!(responses[1][1]["recorded_at"], timestamps[1]);
+    assert_eq!(expected["counts"], json!([2, 1]));
+    assert_eq!(store.count(owner).await.unwrap(), 2);
+    assert_eq!(store.count(other).await.unwrap(), 1);
+
+    for (path, response) in [(raw_path, &responses[2]), (grouped_path, &responses[3])] {
+        let (status, data) = call(&app, "GET", path, Some(&token), Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(response, &json!([status.as_u16(), data]));
+    }
+    let original_row = database
+        .query(
+            "SELECT metadata FROM readings WHERE id = $1 AND owner_id = $2",
+            &[Parameter::Uuid(original_id), Parameter::Uuid(owner)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        original_row.rows[0]["metadata"],
+        Cell::Json(original["metadata"].clone())
+    );
+    database.close().await;
+    admin
+        .query(&format!("DROP SCHEMA {schema} CASCADE"), &[])
+        .await
+        .unwrap();
+    admin.close().await;
 }

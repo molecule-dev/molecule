@@ -5,7 +5,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -56,6 +56,23 @@ impl ReadingStore {
     ) -> Result<Self, DatabaseError> {
         let mut tx = database.begin_schema("readings").await?;
         tx.query(SCHEMA, &[]).await?;
+        if database.sql_dialect() == SqlDialect::Postgres {
+            // Preserve the published schema default for both new tables and existing Rust tables.
+            let missing_default = tx
+                .query(
+                    "SELECT 1 FROM pg_catalog.pg_attribute
+                     WHERE attrelid = 'readings'::regclass AND attname = 'id' AND NOT atthasdef",
+                    &[],
+                )
+                .await?;
+            if !missing_default.rows.is_empty() {
+                tx.query(
+                    "ALTER TABLE readings ALTER COLUMN id SET DEFAULT gen_random_uuid()",
+                    &[],
+                )
+                .await?;
+            }
+        }
         for index in INDEXES {
             tx.query(index, &[]).await?;
         }
