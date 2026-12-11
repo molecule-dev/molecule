@@ -1343,6 +1343,16 @@ jobs:
             @molecule/api-resource-template@1.1.1 @molecule/api-database@1.4.0 \
             @molecule/api-database-postgresql@1.4.5 @molecule/api-resource@1.6.0 express@5.3.0
           printf 'MOLECULE_TEST_TEMPLATE_HTTP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published cart and meeting references
+        run: |
+          fixture="$RUNNER_TEMP/go-cart-meeting-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-bond@1.0.5 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 \
+            @molecule/api-resource@1.6.0 @molecule/api-resource-cart@1.0.7 @molecule/api-resource-meeting@1.1.1 \
+            @molecule/api-resource-article@1.10.1 @molecule/api-resource-project@1.0.15 \
+            @molecule/api-resource-reaction@1.1.2 @molecule/api-resource-share@1.0.12 \
+            @molecule/api-resource-template@1.1.1 express@5.3.0
+          printf 'MOLECULE_TEST_CART_NODE_DIR=%s\nMOLECULE_TEST_MEETING_NODE_DIR=%s\n' "$fixture" "$fixture" >> "$GITHUB_ENV"
       - name: Install the published comment and activity resource references
         run: |
           fixture="$RUNNER_TEMP/go-comments"
