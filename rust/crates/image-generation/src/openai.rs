@@ -49,17 +49,19 @@ pub struct OpenAi {
 
 impl OpenAi {
     pub fn register_secrets(definitions: &Definitions) {
-        definitions.register(Definition::required(
+        let mut definition = Definition::required(
             "OPENAI_API_KEY",
-            "OpenAI bearer key for image generation.",
-        ));
+            "OpenAI API key — Create a secret key on the OpenAI platform (API keys page).",
+        );
+        definition.help_url = Some("https://platform.openai.com/api-keys".to_owned());
+        definition.example = Some("sk-proj-...".to_owned());
+        definitions.register(definition);
     }
 
     pub fn new(key: &SecretValue, config: OpenAiConfig) -> Result<Self, HttpError> {
         let mut endpoint =
             Url::parse(&config.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&endpoint)
-            || key.expose().trim().is_empty()
             || config.default_model.is_empty()
             || config.default_size.is_empty()
         {
@@ -72,18 +74,22 @@ impl OpenAi {
                 .pop_if_empty()
                 .push("v1");
         }
+        // A gateway can authenticate the application independently of an API key.
+        let authorization = if key.expose().is_empty() {
+            "Bearer".to_owned()
+        } else {
+            format!("Bearer {}", key.expose())
+        };
         let client = ServiceClient::new(
             endpoint.as_str(),
-            Some((AUTHORIZATION, format!("Bearer {}", key.expose()))),
+            Some((AUTHORIZATION, authorization)),
             config.timeout,
         )?;
         Ok(Self { client, config })
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
-        let key = SecretValue::new(
-            std::env::var("OPENAI_API_KEY").map_err(|_| HttpError::InvalidConfiguration)?,
-        );
+        let key = SecretValue::new(std::env::var("OPENAI_API_KEY").unwrap_or_default());
         let mut config = OpenAiConfig::default();
         if let Ok(url) = std::env::var("OPENAI_BASE_URL") {
             config.base_url = url;
@@ -157,14 +163,14 @@ impl EditRequest<'_> {
     fn form(&self) -> Result<Form, HttpError> {
         let mut form = Form::new()
             .text("model", self.model.to_owned())
-            .text("prompt", self.prompt.to_owned())
-            .part("image", png_part(self.image.clone(), "image.png")?);
-        if let Some(size) = self.size.filter(|size| !size.is_empty()) {
-            form = form.text("size", size.to_owned());
-        }
+            .text("prompt", self.prompt.to_owned());
         if let Some(count) = self.count {
             form = form.text("n", count.to_string());
         }
+        if let Some(size) = self.size.filter(|size| !size.is_empty()) {
+            form = form.text("size", size.to_owned());
+        }
+        form = form.part("image", png_part(self.image.clone(), "image.png")?);
         if let Some(mask) = &self.mask {
             form = form.part("mask", png_part(mask.clone(), "mask.png")?);
         }
@@ -223,10 +229,11 @@ impl ImageProvider for OpenAi {
                 prompt: params.prompt,
                 n: params.count.unwrap_or(1),
                 size,
-                quality: params
-                    .quality
-                    .filter(|value| !value.is_empty())
-                    .or(self.config.default_quality.as_deref()),
+                quality: params.quality.filter(|value| !value.is_empty()).or(self
+                    .config
+                    .default_quality
+                    .as_deref()
+                    .filter(|value| !value.is_empty())),
                 output_format: gpt.then_some("png"),
                 response_format: (!gpt && params.response_format == Some(ResponseFormat::Base64))
                     .then_some("b64_json"),
@@ -279,12 +286,13 @@ fn normalize_size<'a>(size: &'a str, model: &str) -> &'a str {
     {
         return size;
     }
-    let dimensions = size
-        .split_once('x')
-        .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)));
-    match dimensions {
-        Some((w, h)) if w > 0 && h > 0 && w > h => landscape,
-        Some((w, h)) if w > 0 && h > 0 && h > w => portrait,
+    let mut dimensions = size.split('x').map(|part| part.trim().parse::<f64>());
+    let (Some(Ok(width)), Some(Ok(height))) = (dimensions.next(), dimensions.next()) else {
+        return "1024x1024";
+    };
+    match (width, height) {
+        (w, h) if w.is_finite() && h.is_finite() && w > h && h > 0.0 => landscape,
+        (w, h) if w.is_finite() && h.is_finite() && h > w && w > 0.0 => portrait,
         _ => "1024x1024",
     }
 }
