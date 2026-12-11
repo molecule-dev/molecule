@@ -15787,13 +15787,32 @@
           "runtimeCommit": "87031bb8831ecc9f44e86e350f71c2564cc0c927",
           "url": "https://github.com/molecule-dev/mlcl/blob/e533ad0929a842669fd85b8fd6e40e2d4abbd2fd/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-workspace-invoice-activity-live.json"
+        },
+        {
+          "case": "sqlite_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions",
+          "mode": "contract",
+          "path": "rust/crates/activity-feed/tests/activity_feed_contract.rs",
+          "receipt": "rust/evidence/activity-feed-published-routes-contract.json"
+        },
+        {
+          "case": "postgres_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions",
+          "mode": "local-live",
+          "path": "rust/crates/activity-feed/tests/activity_feed_contract.rs",
+          "receipt": "rust/evidence/activity-feed-published-express-postgres-local-live.json"
+        },
+        {
+          "case": "activity_feed_matches_published_routes_on_live_postgres",
+          "mode": "local-live",
+          "path": "rust/crates/activity-feed/tests/activity_feed_contract.rs",
+          "receipt": "rust/evidence/activity-feed-published-express-postgres-local-live.json"
         }
       ],
       "implementation": [
         "rust/crates/activity-feed/src/lib.rs",
         "rust/crates/activity-feed/src/store.rs",
         "rust/crates/activity-feed/schema/postgresql.sql",
-        "rust/crates/activity-feed/schema/sqlite.sql"
+        "rust/crates/activity-feed/schema/sqlite.sql",
+        "rust/crates/activity-feed/src/validation.rs"
       ]
     },
     "@molecule/api-resource-address": {

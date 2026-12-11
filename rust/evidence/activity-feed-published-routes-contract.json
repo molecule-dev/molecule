@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "82f709af3aa8d276f52447a47db1a908484b5ee5",
+  "sourceTree": "16ead4a7384cc210d6b99379bb3bb19b92ab2cc9",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "mode": "contract",
+  "cases": [
+    "sqlite_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions"
+  ],
+  "scope": "The native live SQLite driver passed session-owned activity creation, filtering and pagination, separate read cursors, and the SQLite behavior for a cursor without a corresponding activity.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
