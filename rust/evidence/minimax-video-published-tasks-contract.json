@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "ca323984eaccaccd102804bdbe428d1d15705ecc",
+  "sourceTree": "5fefa411cc77f8140a841c7b6c54636004affef3",
+  "cases": ["minimax_video_matches_published_tasks_and_safe_diagnostics"],
+  "reference": {
+    "package": "@molecule/api-ai-video-generation-minimax@1.1.0",
+    "fixture": "rust/crates/video-generation/tests/minimax-video-reference.mjs"
+  },
+  "scope": "Both providers made twelve matching requests to an isolated fixture. The comparison covered text and first-frame jobs, model and resolution defaults, wide and portrait routing, prompt expansion, polling, epoch and fractional timestamps, setup metadata, and service error statuses and codes. Rust limits exposed diagnostics and validates first-frame inputs. Both native tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

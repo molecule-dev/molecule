@@ -2370,10 +2370,22 @@
         "path": "rust/crates/video-generation/tests/minimax_contract.rs"
       },
       {
+        "case": "minimax_video_matches_published_tasks_and_safe_diagnostics",
+        "mode": "stub-server",
+        "path": "rust/crates/video-generation/tests/minimax_contract.rs",
+        "receipt": "rust/evidence/minimax-video-published-tasks-contract.json"
+      },
+      {
         "case": "minimax_live_generates_one_short_synthetic_video",
         "mode": "vendor-live",
         "path": "rust/crates/video-generation/tests/minimax_contract.rs",
         "receipt": "rust/evidence/minimax-video-generation-live.json"
+      },
+      {
+        "case": "minimax_live_generates_one_short_synthetic_video",
+        "mode": "vendor-live",
+        "path": "rust/crates/video-generation/tests/minimax_contract.rs",
+        "receipt": "rust/evidence/minimax-video-current-contract-vendor-live.json"
       }
     ],
     "implementation": [
