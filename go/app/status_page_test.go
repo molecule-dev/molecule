@@ -44,7 +44,7 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 	const catalog = home + "/services"
 	const incidents = home + "/incidents"
 	access := custom.New(custom.Config{})
-	sink := &capturedAnalytics{events: make(chan analytics.Event, 16)}
+	sink := &capturedAnalytics{events: make(chan analytics.Event, 32)}
 	claimActors := make(map[string]statuspage.AdminClaims)
 	resolveClaims := func(_ context.Context, actor string) (statuspage.AdminClaims, error) {
 		if claims, ok := claimActors[actor]; ok {
@@ -193,7 +193,9 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 	if count, err := store.Count(t.Context(), "incidents", nil); err != nil || count != 0 {
 		t.Fatal("service removal did not cascade dependent incident records")
 	}
-	for _, eventName := range []string{"service.created", "service.created", "service.updated", "incident.created", "incident.updated", "service.deleted"} {
+	for _, eventName := range []string{
+		"user.signup", "user.signup", "service.created", "service.created", "service.updated", "incident.created", "incident.updated", "service.deleted",
+	} {
 		select {
 		case received := <-sink.events:
 			if received.Name != eventName || received.Properties["url"] != nil {

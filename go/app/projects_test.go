@@ -148,7 +148,7 @@ func projectsHTTP(t *testing.T, pool database.Pool) {
 	f.call(204, "DELETE", key, owner, "")
 	f.call(403, "GET", key, owner, "")
 	f.call(404, "GET", key+"/versions", owner, "")
-	for _, name := range []string{"project.created", "project.created", "project.deleted"} {
+	for _, name := range []string{"user.signup", "user.signup", "project.created", "project.created", "project.deleted"} {
 		select {
 		case event := <-sink.events:
 			if event.Name != name || event.Properties["envVars"] != nil || event.Properties["settings"] != nil {
