@@ -68,13 +68,17 @@ func verifyPublishedDirectMessages(t *testing.T, fixture string, publishedSchema
 		t.Fatal("Go could not create the shared pagination thread")
 	}
 	seedDirectMessagePages(t, pool, first, paginationThread.ID)
-	cursors := []string{"2026-12-07T00:01Z", "2026-12-07T01:01+0100", "2026-12-07t01:01:00+0100", "2026-12-07T00:00:59.999999999Z"}
+	cursors := []string{"2026-12-07T00:01Z", "2026-12-07T01:01+0100", "2026-12-07t01:01:00+0100", "2026-12-07T00:00:59.999999999Z",
+		"2026-12-07T00:01", "2026-12-07T02:01:00.001", "2026-12", "2026"}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	args := append([]string{"--input-type=module", "--eval", publishedDirectMessagesProgram, first, second, outsider, native.ID, sent.ID}, cursors...)
 	command := exec.CommandContext(ctx, "node", args...)
 	command.Dir = fixture
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_REFERENCE_DATABASE_URL=" + dsn}
+	if zone, configured := os.LookupEnv("TZ"); configured {
+		command.Env = append(command.Env, "TZ="+zone)
+	}
 	output, err := command.Output()
 	if err != nil {
 		t.Fatal("the published direct message provider could not exercise the shared database")

@@ -114,8 +114,14 @@ func directMessageCursor(value string) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	value = strings.ToUpper(value)
-	for _, format := range []string{time.RFC3339Nano, "2006-01-02T15:04Z07:00", "2006-01-02T15:04:05-0700", "2006-01-02T15:04-0700", time.DateOnly} {
+	for _, format := range []string{time.RFC3339Nano, "2006-01-02T15:04Z07:00", "2006-01-02T15:04:05-0700", "2006-01-02T15:04-0700", time.DateOnly, "2006-01", "2006"} {
 		if date, err := time.Parse(format, value); err == nil {
+			return date.UTC().Truncate(time.Millisecond), true
+		}
+	}
+	// JavaScript interprets an ISO date-time without an offset in the process time zone.
+	for _, format := range []string{"2006-01-02T15:04:05", "2006-01-02T15:04"} {
+		if date, err := time.ParseInLocation(format, value, time.Local); err == nil {
 			return date.UTC().Truncate(time.Millisecond), true
 		}
 	}
