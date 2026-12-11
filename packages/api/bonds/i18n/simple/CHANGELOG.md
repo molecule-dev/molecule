@@ -1,5 +1,11 @@
 # @molecule/api-i18n-simple
 
+## 1.0.4
+
+### Patch Changes
+
+- Guard invalid dates, non-finite numbers, and unset locales across i18n formatters
+
 ## 1.0.3
 
 ### Patch Changes

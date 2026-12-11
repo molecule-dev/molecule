@@ -1,5 +1,11 @@
 # @molecule/api-mock-server
 
+## 1.2.3
+
+### Patch Changes
+
+- Replace raw NUL byte in `app-fixtures.ts` template literal with an explicit `\0` escape so the source file remains valid UTF-8 text.
+
 ## 1.2.2
 
 ### Patch Changes

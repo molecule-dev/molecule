@@ -1,5 +1,11 @@
 # @molecule/app-ai-models
 
+## 1.4.5
+
+### Patch Changes
+
+- Guard non-finite numbers and invalid dates in core and native formatting utilities
+
 ## 1.4.4
 
 ### Patch Changes

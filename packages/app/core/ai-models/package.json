@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ai-models",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "description": "App-side client + UI metadata for the AI model catalog (loader + brand colors + token formatter)",
   "type": "module",
   "main": "dist/index.js",

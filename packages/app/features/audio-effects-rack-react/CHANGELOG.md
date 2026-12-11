@@ -1,5 +1,11 @@
 # @molecule/app-feature-audio-effects-rack-react
 
+## 4.1.2
+
+### Patch Changes
+
+- Guard keyboard handlers against modified shortcuts and interactive descendants, clean up event listeners and timers across app packages, and preserve Angular icon DOM and sanitized SVG rendering.
+
 ## 4.1.1
 
 ### Patch Changes

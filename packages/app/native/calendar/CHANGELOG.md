@@ -1,5 +1,11 @@
 # @molecule/app-device-calendar
 
+## 1.0.5
+
+### Patch Changes
+
+- Guard non-finite numbers and invalid dates in core and native formatting utilities
+
 ## 1.0.4
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-kyc-stripe-identity
 
+## 1.0.7
+
+### Patch Changes
+
+- Throw tagged `config.notConfigured` errors when secrets are missing, preserve error tags through HelloSign error sanitization, and harden Stripe Identity signature parsing for whitespace, strict timestamps, uppercase hex, and raw Buffers.
+
 ## 1.0.6
 
 ### Patch Changes

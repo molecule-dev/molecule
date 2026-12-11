@@ -1,5 +1,11 @@
 # @molecule/app-rating-form-svelte
 
+## 1.1.5
+
+### Patch Changes
+
+- Guard keyboard handlers against modified shortcuts and interactive descendants, clean up event listeners and timers across app packages, and preserve Angular icon DOM and sanitized SVG rendering.
+
 ## 1.1.4
 
 ### Patch Changes

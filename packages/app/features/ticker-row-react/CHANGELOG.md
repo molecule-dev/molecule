@@ -1,5 +1,11 @@
 # @molecule/app-ticker-row-react
 
+## 4.1.3
+
+### Patch Changes
+
+- Guard media time and financial delta/date/amount formatters against negative, invalid, and non-finite inputs across all framework bindings.
+
 ## 4.1.2
 
 ### Patch Changes

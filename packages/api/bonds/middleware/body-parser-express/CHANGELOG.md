@@ -1,5 +1,11 @@
 # @molecule/api-middleware-body-parser-express
 
+## 2.1.3
+
+### Patch Changes
+
+- Return clean client errors for malformed JSON bodies and invalid UUID lookups, pass per-route rate-limit options without mutating global config, guard non-string crypto inputs, and warn once on unsupported Sprites file watching.
+
 ## 2.1.2
 
 ### Patch Changes

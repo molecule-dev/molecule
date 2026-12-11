@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@molecule/api-bond": "1.0.5",
-    "@molecule/api-i18n": "1.0.6",
+    "@molecule/api-i18n": "1.0.7",
     "@molecule/api-model-hosting": "1.0.3",
     "@molecule/api-secrets": "1.0.2",
     "@types/node": "26.6.5",

@@ -1,5 +1,12 @@
 # @molecule/api-payments-capture
 
+## 1.0.6
+
+### Patch Changes
+
+- Guard non-string credentials and bcrypt password-length errors in user auth handlers without orphaning rows, and guard out-of-range timestamps before calling `toISOString()` across payment, e-signature, wearable, and crypto price bonds.
+- Use case-insensitive webhook header lookups across payment adapters, support `STRIPE_CONNECT_WEBHOOK_SECRET` on Stripe Connect webhooks, and reject blank or non-positive RevenueCat replay tolerances.
+
 ## 1.0.5
 
 ### Patch Changes

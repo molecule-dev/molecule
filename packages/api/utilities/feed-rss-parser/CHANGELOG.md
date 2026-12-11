@@ -1,5 +1,11 @@
 # @molecule/api-feed-rss-parser
 
+## 1.0.6
+
+### Patch Changes
+
+- Replace raw SOH control byte in `utilities.ts` with an explicit `\x01` escape so the source file remains valid UTF-8 text.
+
 ## 1.0.5
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-feature-video-scrubber-angular
 
+## 1.2.2
+
+### Patch Changes
+
+- Guard invalid timestamps, non-finite numbers, and browser modifier shortcuts across notification-feed, day-timeline, class-schedule, video-scrubber, and video-timeline components
+
 ## 1.2.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-channel-whatsapp
 
+## 1.0.6
+
+### Patch Changes
+
+- Validate Discord Ed25519 signature/key hex strictly and normalize whitespace and hex casing in WhatsApp `X-Hub-Signature-256` verification.
+
 ## 1.0.5
 
 ### Patch Changes

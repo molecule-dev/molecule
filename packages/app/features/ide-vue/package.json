@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ide-vue",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "Vue IDE components for molecule.dev workspace",
   "homepage": "https://www.molecule.dev/packages/app-ide-vue",
   "type": "module",
@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@molecule/app-ide-panel-logic": "1.4.2",
+    "@molecule/app-ide-panel-logic": "1.4.3",
     "material-file-icons": "2.4.0"
   },
   "peerDependencies": {
@@ -74,22 +74,22 @@
   },
   "devDependencies": {
     "@molecule/app-ai-chat": "1.8.1",
-    "@molecule/app-ai-models": "1.4.4",
+    "@molecule/app-ai-models": "1.4.5",
     "@molecule/app-ai-voice": "1.0.3",
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-code-editor": "1.0.3",
     "@molecule/app-country-flags": "1.0.3",
     "@molecule/app-framework-conformance": "0.0.0",
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-ide": "1.1.0",
     "@molecule/app-live-preview": "1.0.3",
     "@molecule/app-locales-ide": "1.13.0",
-    "@molecule/app-logger": "1.1.0",
+    "@molecule/app-logger": "1.1.1",
     "@molecule/app-storage": "1.1.1",
     "@molecule/app-ui": "1.19.0",
     "@molecule/app-ui-tailwind": "1.7.0",
-    "@molecule/app-ui-vue": "1.11.6",
+    "@molecule/app-ui-vue": "1.11.7",
     "@molecule/app-vue": "4.0.2",
     "@testing-library/dom": "10.4.2",
     "@types/node": "26.6.5",

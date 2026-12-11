@@ -55,12 +55,12 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@molecule/app-filesystem": "1.1.1",
+    "@molecule/app-filesystem": "1.1.2",
     "@molecule/app-icons": "1.0.5",
-    "@molecule/app-logger": "1.1.0",
+    "@molecule/app-logger": "1.1.1",
     "@molecule/app-react": "5.0.3",
     "@molecule/app-ui": "1.19.0",
-    "@molecule/app-ui-react": "4.15.4",
+    "@molecule/app-ui-react": "4.15.5",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

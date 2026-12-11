@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-channel-discord",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Discord channel bond — implements @molecule/api-channel for sendMessage, ed25519 webhook signature verification, and inbound interaction parsing.",
   "type": "module",
   "main": "dist/index.js",

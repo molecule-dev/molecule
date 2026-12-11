@@ -38,7 +38,7 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@molecule/app-status-bar": "1.0.4",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

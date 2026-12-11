@@ -1,5 +1,11 @@
 # @molecule/app-logger
 
+## 1.1.1
+
+### Patch Changes
+
+- Guard non-finite numbers and invalid dates in core and native formatting utilities
+
 ## 1.1.0
 
 ### Minor Changes

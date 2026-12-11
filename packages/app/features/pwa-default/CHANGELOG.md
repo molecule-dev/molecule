@@ -1,5 +1,12 @@
 # @molecule/app-pwa-default
 
+## 1.1.4
+
+### Patch Changes
+
+- Guard keyboard handlers against modified shortcuts and interactive descendants, clean up event listeners and timers across app packages, and preserve Angular icon DOM and sanitized SVG rendering.
+- Inherit the application font (`var(--font-sans, inherit)`) on the PWA update banner instead of overriding with a hardcoded system font stack.
+
 ## 1.1.3
 
 ### Patch Changes

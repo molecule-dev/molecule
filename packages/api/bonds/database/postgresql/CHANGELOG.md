@@ -1,5 +1,11 @@
 # @molecule/api-database-postgresql
 
+## 1.4.6
+
+### Patch Changes
+
+- Return clean client errors for malformed JSON bodies and invalid UUID lookups, pass per-route rate-limit options without mutating global config, guard non-string crypto inputs, and warn once on unsupported Sprites file watching.
+
 ## 1.4.5
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-client-search-react
 
+## 1.2.2
+
+### Patch Changes
+
+- Leave `Home` and `End` untouched inside `<textarea>` elements by default in `useListNavigation`, and add `homeEnd`, `selectOnTab`, and `selectFirstOnEnter` options.
+
 ## 1.2.1
 
 ### Patch Changes

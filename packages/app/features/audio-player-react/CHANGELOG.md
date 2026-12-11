@@ -1,5 +1,11 @@
 # @molecule/app-audio-player-react
 
+## 4.2.2
+
+### Patch Changes
+
+- Guard media time and financial delta/date/amount formatters against negative, invalid, and non-finite inputs across all framework bindings.
+
 ## 4.2.1
 
 ### Patch Changes

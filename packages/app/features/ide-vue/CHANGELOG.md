@@ -1,5 +1,13 @@
 # @molecule/app-ide-vue
 
+## 1.1.7
+
+### Patch Changes
+
+- Guard IDE formatters, timestamp range handling, localStorage persistence, IME composition, keyboard shortcuts navigation, and Vue composer keydown listener cleanup.
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.4.3
+
 ## 1.1.6
 
 ### Patch Changes

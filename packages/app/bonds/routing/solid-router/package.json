@@ -31,7 +31,7 @@
   "devDependencies": {
     "@molecule/app-bond": "1.1.0",
     "@molecule/app-framework-conformance": "0.0.0",
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@molecule/app-solid": "4.0.3",
     "@solidjs/router": "0.16.1",
     "@types/node": "26.6.5",

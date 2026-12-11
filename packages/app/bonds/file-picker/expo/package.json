@@ -47,8 +47,8 @@
   },
   "devDependencies": {
     "@molecule/app-file-picker": "1.1.0",
-    "@molecule/app-filesystem": "1.1.1",
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-filesystem": "1.1.2",
+    "@molecule/app-i18n": "1.4.1",
     "@types/node": "26.6.5",
     "expo-document-picker": "13.1.6",
     "expo-file-system": "18.1.11",

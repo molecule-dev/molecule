@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-feature-video-scrubber-vue",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Frame-accurate video scrubber for video-editor — timeline strip with thumbnail filmstrip, playhead, and frame-by-frame stepping; composes with @molecule/app-feature-video-timeline-react",
   "homepage": "https://www.molecule.dev/packages/app-feature-video-scrubber-vue",
   "type": "module",
@@ -55,10 +55,10 @@
   },
   "devDependencies": {
     "@molecule/app-framework-conformance": "0.0.0",
-    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-ui": "1.19.0",
-    "@molecule/app-ui-vue": "1.11.6",
+    "@molecule/app-ui-vue": "1.11.7",
     "@molecule/app-vue": "4.0.2",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

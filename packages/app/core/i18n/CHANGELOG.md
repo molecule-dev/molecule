@@ -1,5 +1,11 @@
 # @molecule/app-i18n
 
+## 1.4.1
+
+### Patch Changes
+
+- Guard invalid dates, non-finite numbers, and unset locales across i18n formatters
+
 ## 1.4.0
 
 ### Minor Changes

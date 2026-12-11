@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.0.11
+
+### Patch Changes
+
+- Guard keyboard handlers against modified shortcuts and interactive descendants, clean up event listeners and timers across app packages, and preserve Angular icon DOM and sanitized SVG rendering.
+
 ## 1.0.10
 
 ### Patch Changes

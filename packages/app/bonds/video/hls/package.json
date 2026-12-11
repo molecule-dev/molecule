@@ -38,7 +38,7 @@
     "@molecule/app-video": "^2.0.0"
   },
   "devDependencies": {
-    "@molecule/app-video": "2.0.0",
+    "@molecule/app-video": "2.0.1",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
