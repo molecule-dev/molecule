@@ -6,7 +6,8 @@ use std::{
 };
 
 use molecule_api_git_workspace::{
-    Error, Git, Options, RestoreHead, Unreadable, discover, parse_porcelain_z,
+    ArchivedRepository, Error, Git, MismatchKind, Options, ReconstructionReport, RestoreHead,
+    Unreadable, discover, parse_porcelain_z,
 };
 
 fn git(directory: &Path, args: &[&str]) -> Vec<u8> {
@@ -35,6 +36,176 @@ fn git_workspace_parses_porcelain_paths_and_rename_pairs() {
     assert_eq!(
         parse_porcelain_z("M  ordinary\0R  new name\0old name\0?? rust fixture\0"),
         ["M  ordinary", "R  new name <- old name", "?? rust fixture"],
+    );
+}
+
+#[tokio::test]
+async fn workspace_reconstruction_checks_hidden_changes_and_nested_mirrors() {
+    workspace_reconstruction_contract(false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule git-workspace module"]
+async fn workspace_reconstruction_matches_published_gate() {
+    workspace_reconstruction_contract(true).await;
+}
+
+async fn workspace_reconstruction_contract(compare_published: bool) {
+    let sandbox = tempfile::Builder::new()
+        .prefix("rust-git-workspace-")
+        .tempdir()
+        .unwrap();
+    let root = sandbox.path().join("rust-workspace");
+    let work = root.join("rust-app");
+    fs::create_dir_all(&work).unwrap();
+    git(&work, &["init", "-b", "rust-main"]);
+    let tracked = work.join("rust-content.txt");
+    fs::write(&tracked, b"rust committed fixture\n").unwrap();
+    git(&work, &["add", "rust-content.txt"]);
+    git(&work, &["commit", "-m", "Rust known workspace"]);
+    git(&root, &["clone", "--bare", "rust-app", "rust-mirror.git"]);
+    git(&root, &["init", "--bare", "rust-empty.git"]);
+    let provider = Git::new("/usr/bin/git".into(), Duration::from_secs(5)).unwrap();
+    let discovery = discover(&root, Options::default()).await.unwrap();
+    let mut archives = Vec::new();
+    for repo in discovery.repositories {
+        if repo.path == Path::new("rust-empty.git") {
+            continue;
+        }
+        let bundle = sandbox.path().join(repo.path.with_extension("bundle"));
+        provider.bundle_repo(&repo, &bundle).await.unwrap();
+        archives.push(ArchivedRepository {
+            repository: repo.path,
+            bundle,
+        });
+    }
+
+    let clean = provider
+        .verify_workspace_reconstruction(&root, &archives)
+        .await
+        .unwrap();
+    assert!(clean.is_complete(), "{:?}", clean.mismatches);
+    assert_eq!(clean.checked_repositories, 2);
+    if compare_published {
+        compare_reconstruction(&root, &archives, &clean, sandbox.path());
+    }
+
+    git(
+        &work,
+        &["update-index", "--assume-unchanged", "rust-content.txt"],
+    );
+    fs::write(&tracked, b"rust deliberately hidden fixture\n").unwrap();
+    fs::write(work.join("rust-untracked.txt"), b"rust untracked fixture\n").unwrap();
+    git(&work, &["branch", "rust-added-after-archive"]);
+    git(
+        &root,
+        &[
+            "clone",
+            "--bare",
+            "rust-app",
+            "rust-mirror.git/objects/rust-nested.git",
+        ],
+    );
+    let dirty = provider
+        .verify_workspace_reconstruction(&root, &archives)
+        .await
+        .unwrap();
+    assert!(!dirty.is_complete());
+    assert_eq!(dirty.checked_repositories, 2);
+    for (kind, path) in [
+        (
+            MismatchKind::UnattestableContent,
+            "rust-app/rust-content.txt",
+        ),
+        (MismatchKind::UncommittedWork, "rust-app"),
+        (MismatchKind::Reference, "rust-app"),
+        (
+            MismatchKind::UnarchivedRepository,
+            "rust-mirror.git/objects/rust-nested.git",
+        ),
+    ] {
+        assert!(
+            dirty
+                .mismatches
+                .iter()
+                .any(|mismatch| mismatch.kind == kind && mismatch.path == Path::new(path)),
+            "{:?}",
+            dirty.mismatches
+        );
+    }
+    assert_eq!(
+        fs::read(&tracked).unwrap(),
+        b"rust deliberately hidden fixture\n"
+    );
+    if compare_published {
+        compare_reconstruction(&root, &archives, &dirty, sandbox.path());
+    }
+
+    let corrupt = sandbox.path().join("rust-corrupt.bundle");
+    fs::write(&corrupt, b"rust corrupt bundle fixture").unwrap();
+    archives[0].bundle = corrupt;
+    let incomplete = provider
+        .verify_workspace_reconstruction(&root, &archives)
+        .await
+        .unwrap();
+    assert_eq!(incomplete.checked_repositories, 1);
+    assert!(
+        incomplete
+            .mismatches
+            .iter()
+            .any(|mismatch| mismatch.kind == MismatchKind::UnrestorableBundle)
+    );
+    if compare_published {
+        compare_reconstruction(&root, &archives, &incomplete, sandbox.path());
+    }
+}
+
+fn compare_reconstruction(
+    root: &Path,
+    archives: &[ArchivedRepository],
+    actual: &ReconstructionReport,
+    scratch: &Path,
+) {
+    let scratch = tempfile::Builder::new()
+        .prefix("rust-node-restore-")
+        .tempdir_in(scratch)
+        .unwrap();
+    let archives: Vec<_> = archives.iter().map(|archive| {
+        serde_json::json!({"repoPath": archive.repository, "bundlePath": archive.bundle})
+    }).collect();
+    let module = std::env::var_os("MOLECULE_TEST_GIT_WORKSPACE_JS_MODULE").unwrap();
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/discovery-reference.mjs"
+        ))
+        .arg(module)
+        .arg(root)
+        .arg("reconstruction")
+        .arg(scratch.path())
+        .arg(serde_json::to_string(&archives).unwrap())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published reconstruction fixture failed"
+    );
+    let expected: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut mismatches: Vec<_> = actual
+        .mismatches
+        .iter()
+        .map(|mismatch| format!("{} {}", mismatch.kind.as_str(), mismatch.path.display()))
+        .collect();
+    mismatches.sort();
+    assert_eq!(
+        serde_json::json!({
+            "ok": actual.is_complete(),
+            "checkedRepos": actual.checked_repositories,
+            "mismatches": mismatches,
+        }),
+        expected
     );
 }
 

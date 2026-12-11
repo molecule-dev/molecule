@@ -2,6 +2,7 @@
 
 mod remote;
 mod restore;
+mod verify;
 
 use std::{
     collections::HashSet,
@@ -15,6 +16,7 @@ use std::{
 use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
 pub use restore::RestoreHead;
+pub use verify::{ArchivedRepository, MismatchKind, ReconstructionMismatch, ReconstructionReport};
 
 const DEFAULT_SKIP: &[&str] = &[
     ".git",
@@ -98,34 +100,41 @@ impl Default for Options {
 
 pub async fn discover(root: &Path, options: Options) -> Result<Discovery, Error> {
     let root = root.to_path_buf();
-    tokio::task::spawn_blocking(move || discover_blocking(&root, options))
+    tokio::task::spawn_blocking(move || discover_blocking(&root, options, false))
         .await
         .map_err(|_| Error::Unavailable)?
 }
 
-fn discover_blocking(root: &Path, options: Options) -> Result<Discovery, Error> {
+fn discover_blocking(
+    root: &Path,
+    options: Options,
+    inspect_admin: bool,
+) -> Result<Discovery, Error> {
     let canonical = fs::canonicalize(root).map_err(|_| Error::InvalidWorkspace)?;
     fs::read_dir(&canonical).map_err(|_| Error::InvalidWorkspace)?;
     let mut discovered = Discovery::default();
     let mut stack = vec![(canonical.clone(), 0)];
     while let Some((directory, depth)) = stack.pop() {
         let relative = relative_to(&canonical, &directory)?;
-        match git_layout(&canonical, &directory) {
-            Ok(Some((git_directory, bare))) => {
-                discovered.repositories.push(Repository {
-                    path: relative.clone(),
-                    bare,
-                    directory: directory.clone(),
-                    git_directory,
-                });
-                if bare {
-                    continue;
+        let admin = inspect_admin && directory != canonical && directory.ends_with(".git");
+        if !admin {
+            match git_layout(&canonical, &directory) {
+                Ok(Some((git_directory, bare))) => {
+                    discovered.repositories.push(Repository {
+                        path: relative.clone(),
+                        bare,
+                        directory: directory.clone(),
+                        git_directory,
+                    });
+                    if bare && !inspect_admin {
+                        continue;
+                    }
                 }
+                Ok(None) => {}
+                Err(_) => discovered
+                    .unreadable
+                    .push((relative.clone(), Unreadable::Metadata)),
             }
-            Ok(None) => {}
-            Err(_) => discovered
-                .unreadable
-                .push((relative.clone(), Unreadable::Metadata)),
         }
         let entries = match fs::read_dir(&directory) {
             Ok(entries) => entries,
@@ -145,7 +154,10 @@ fn discover_blocking(root: &Path, options: Options) -> Result<Discovery, Error> 
             };
             let child = entry.path();
             let kind = entry.file_type().map_err(|_| Error::Unavailable)?;
-            if entry.file_name() == ".git" {
+            let name = entry.file_name();
+            if (!inspect_admin && name == ".git")
+                || (admin && (name == "modules" || name == "worktrees"))
+            {
                 continue;
             }
             if kind.is_symlink() {
@@ -159,7 +171,6 @@ fn discover_blocking(root: &Path, options: Options) -> Result<Discovery, Error> 
             if !kind.is_dir() {
                 continue;
             }
-            let name = entry.file_name();
             if name
                 .to_str()
                 .is_some_and(|name| options.skip_dirs.contains(name))

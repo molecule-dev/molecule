@@ -1487,6 +1487,7 @@ jobs:
           cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_bundle_integrity_matches_published_restore_verification -- --exact --ignored
           cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_restore_matches_published_branches_detached_head_and_unborn_head -- --exact --ignored
           cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract remote_head_checks_match_live_offsite_and_workspace_mirror_behavior -- --exact --ignored
+          cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_reconstruction_matches_published_gate -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh

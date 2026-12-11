@@ -3,8 +3,14 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const [modulePath, root, mode] = process.argv.slice(2)
-const { discoverRepos, headOnRemote, restoreRepo, verifyBundle, verifyBundleRestorable } =
-  await import(pathToFileURL(modulePath))
+const {
+  discoverRepos,
+  headOnRemote,
+  restoreRepo,
+  verifyBundle,
+  verifyBundleRestorable,
+  verifyWorkspaceReconstruction,
+} = await import(pathToFileURL(modulePath))
 const git = (args, { cwd = root } = {}) =>
   new Promise((resolve, reject) => {
     execFile(
@@ -18,7 +24,9 @@ const git = (args, { cwd = root } = {}) =>
           GIT_CONFIG_GLOBAL: '/dev/null',
           GIT_CONFIG_NOSYSTEM: '1',
           GIT_TERMINAL_PROMPT: '0',
-          GIT_ALLOW_PROTOCOL: ['bundles', 'restore', 'remote'].includes(mode) ? 'file' : '',
+          GIT_ALLOW_PROTOCOL: ['bundles', 'restore', 'remote', 'reconstruction'].includes(mode)
+            ? 'file'
+            : '',
         },
       },
       (error, stdout, stderr) => {
@@ -65,6 +73,22 @@ if (mode === 'bundles') {
     results[remote] = await headOnRemote(git, repo, remote, { workspaceRoot })
   }
   process.stdout.write(JSON.stringify(results))
+} else if (mode === 'reconstruction') {
+  const [scratch, serialized] = process.argv.slice(5)
+  const archives = JSON.parse(serialized)
+  const { ok, checkedRepos, mismatches } = await verifyWorkspaceReconstruction(
+    git,
+    root,
+    archives,
+    scratch,
+  )
+  process.stdout.write(
+    JSON.stringify({
+      ok,
+      checkedRepos,
+      mismatches: mismatches.map(({ kind, path }) => `${kind} ${path}`).sort(),
+    }),
+  )
 } else {
   const { repos, unreadable } = await discoverRepos(git, root)
   process.stdout.write(
