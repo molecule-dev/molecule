@@ -3186,6 +3186,14 @@
         "runtimeCommit": "0cdcf4319486c4816a53b5ada4211145aef1bab2",
         "url": "https://github.com/molecule-dev/mlcl/blob/b5b35cf85d327240927a09dfb9d65685cdb4e02d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-b5b3-ci-live.json"
+      },
+      {
+        "case": "Hosted Chromium ran injected comment CRUD against Docker Redis on the exact SQLite and PostgreSQL scaffolds",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48715023900/job/149747316265",
+        "runtimeCommit": "40aa3aa3f09005496312005523a07c7e4eb91183",
+        "url": "https://github.com/molecule-dev/mlcl/blob/981b88b5b052cb9411654a176a8fa0cb5fcca55c/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-981b-ci-live.json"
       }
     ],
     "implementation": [
@@ -10037,6 +10045,14 @@
         "runtimeCommit": "0cdcf4319486c4816a53b5ada4211145aef1bab2",
         "url": "https://github.com/molecule-dev/mlcl/blob/b5b35cf85d327240927a09dfb9d65685cdb4e02d/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-b5b3-ci-live.json"
+      },
+      {
+        "case": "The hosted scaffold reran GitHub PKCE exchange, private verified email, authenticated session access and logout through the local fixture",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48715023900/job/149747316265",
+        "runtimeCommit": "40aa3aa3f09005496312005523a07c7e4eb91183",
+        "url": "https://github.com/molecule-dev/mlcl/blob/981b88b5b052cb9411654a176a8fa0cb5fcca55c/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-981b-ci-live.json"
       }
     ],
     "implementation": [
@@ -14782,6 +14798,14 @@
         "runtimeCommit": "0cdcf4319486c4816a53b5ada4211145aef1bab2",
         "url": "https://github.com/molecule-dev/mlcl/blob/b5b35cf85d327240927a09dfb9d65685cdb4e02d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-b5b3-ci-live.json"
+      },
+      {
+        "case": "Hosted Chromium passed signup, hard reload, session renewal, settings, redirects, logout, and accepted and rejected login on both live databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48715023900/job/149747316265",
+        "runtimeCommit": "40aa3aa3f09005496312005523a07c7e4eb91183",
+        "url": "https://github.com/molecule-dev/mlcl/blob/981b88b5b052cb9411654a176a8fa0cb5fcca55c/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-981b-ci-live.json"
       }
     ],
     "implementation": [
