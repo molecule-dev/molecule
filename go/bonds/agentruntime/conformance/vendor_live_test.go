@@ -21,18 +21,28 @@ func TestHostedAgentProducesScopedPatch(t *testing.T) {
 		t.Skip("requires the configured E2B key and explicit live-agent opt-in")
 	}
 	for _, fixture := range []struct {
-		name, key, model string
-		newProvider      func(codesandbox.Provider) (agentrun.Provider, error)
+		name, credentialEnv, model string
+		newProvider                func(codesandbox.Provider) (agentrun.Provider, error)
 	}{
-		{"claude-code", "ANTHROPIC_API_KEY", "claude-haiku-4-5-20251001", func(sandbox codesandbox.Provider) (agentrun.Provider, error) {
-			return claudecode.New(claudecode.Config{SandboxConfig: claudecode.SandboxConfig{Sandbox: sandbox}})
-		}},
-		{"pi", "OPENAI_API_KEY", "openai/gpt-4.1-mini", func(sandbox codesandbox.Provider) (agentrun.Provider, error) {
-			return pi.New(pi.Config{SandboxConfig: pi.SandboxConfig{Sandbox: sandbox}})
-		}},
+		{
+			name:          "claude-code",
+			credentialEnv: "ANTHROPIC_API_KEY",
+			model:         "claude-haiku-4-5-20251001",
+			newProvider: func(sandbox codesandbox.Provider) (agentrun.Provider, error) {
+				return claudecode.New(claudecode.Config{SandboxConfig: claudecode.SandboxConfig{Sandbox: sandbox}})
+			},
+		},
+		{
+			name:          "pi",
+			credentialEnv: "OPENAI_API_KEY",
+			model:         "openai/gpt-4.1-mini",
+			newProvider: func(sandbox codesandbox.Provider) (agentrun.Provider, error) {
+				return pi.New(pi.Config{SandboxConfig: pi.SandboxConfig{Sandbox: sandbox}})
+			},
+		},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
-			secret := os.Getenv(fixture.key)
+			secret := os.Getenv(fixture.credentialEnv)
 			if secret == "" {
 				t.Skip("requires the configured inference key for this runtime")
 			}
