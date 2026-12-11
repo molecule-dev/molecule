@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"math"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 type ConditionEvaluator func(string, map[string]any) bool
@@ -217,7 +220,7 @@ func allowedKey(key string) bool {
 }
 
 func member(container any, key string) any {
-	if !allowedKey(key) {
+	if key != "" && !allowedKey(key) {
 		return undefined
 	}
 	switch data := container.(type) {
@@ -295,18 +298,21 @@ func asNumber(value any) float64 {
 	case []any:
 		return asNumber(asString(v))
 	case string:
-		text := strings.TrimSpace(v)
-		if text == "" {
-			return 0
-		}
-		if n, err := strconv.ParseFloat(text, 64); err == nil {
-			return n
-		}
+		return validation.QueryNumber(v)
 	}
 	return math.NaN()
 }
 
 func asString(value any) string { return textValue(value, 0) }
+
+func comparisonValue(value any) any {
+	switch value.(type) {
+	case map[string]any, []any:
+		return asString(value)
+	default:
+		return value
+	}
+}
 
 func textValue(value any, depth int) string {
 	if depth > 64 {
@@ -366,8 +372,17 @@ func scalarEqual(left, right any, strict bool) bool {
 	if a.Kind() == reflect.Slice && b.Kind() == reflect.Slice {
 		return !a.IsNil() && !b.IsNil() && a.Len() != 0 && a.Len() == b.Len() && a.Pointer() == b.Pointer()
 	}
+	if a.Kind() == reflect.Map && b.Kind() == reflect.Slice || a.Kind() == reflect.Slice && b.Kind() == reflect.Map {
+		return false
+	}
 	if right == nil || right == undefined || strict {
 		return false
+	}
+	left, right = comparisonValue(left), comparisonValue(right)
+	if a, ok := left.(string); ok {
+		if b, ok := right.(string); ok {
+			return a == b
+		}
 	}
 	return asNumber(left) == asNumber(right)
 }
@@ -389,15 +404,17 @@ func calculate(operator string, left, right any) any {
 	case "!=", "!==":
 		return !scalarEqual(left, right, operator == "!==")
 	}
+	left, right = comparisonValue(left), comparisonValue(right)
 	if a, ok := left.(string); ok {
 		if b, ok := right.(string); ok {
-			return compare(operator, a, b)
+			order := slices.Compare(utf16.Encode([]rune(a)), utf16.Encode([]rune(b)))
+			return compare(operator, order, 0)
 		}
 	}
 	return compare(operator, asNumber(left), asNumber(right))
 }
 
-func compare[T string | float64](operator string, left, right T) bool {
+func compare[T int | float64](operator string, left, right T) bool {
 	switch operator {
 	case "<":
 		return left < right

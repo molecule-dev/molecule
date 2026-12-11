@@ -277,13 +277,21 @@ func (stub *httpFixture) Do(context.Context, httpclient.Request) (httpclient.Res
 }
 
 func TestPortableSafeConditionSyntax(t *testing.T) {
-	values := map[string]any{"count": 7, "list": []any{"go-one", 4}, "missing": nil, "address": map[string]any{"code": "go-a"}}
+	values := map[string]any{"count": 7, "list": []any{"go-one", 4}, "missing": nil, "address": map[string]any{"code": "go-a", "": "go-blank"},
+		"empty": []any{}, "objectLabel": []any{"[object Object]"}}
 	table := map[string]bool{
 		`$.count === 7 && ($.list[1] <= 4 || false)`:        true,
 		`$.count == "7" && $.count !== '7'`:                 true,
 		`$.list.length === 2 && $.list[0] > 'go-a'`:         true,
 		`$.missing == undefined && $.missing !== undefined`: true,
 		`$.address === $.address`:                           true,
+		`$.address[''] == 'go-blank'`:                       true,
+		`$.empty == '' && $.empty == 0 && $.empty != '0'`:   true,
+		`$.objectLabel != $.address`:                        true,
+		`7 == '0b111'`:                                      true,
+		`'Inf' > 100`:                                       false,
+		`7 == '0x7' && $.list > 'go-a'`:                     true,
+		"'\U00010000' < '\uE000'":                           true,
 		`!$.unknown && -$.list[1] === -4`:                   true,
 		`$.constructor.value`:                               false,
 		`$.list.length()`:                                   false,

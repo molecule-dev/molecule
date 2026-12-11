@@ -95,3 +95,45 @@ process.stdout.write(JSON.stringify(result.context));
 		}
 	})
 }
+
+func TestWorkflowConditionComparisonsMatchPublishedEngine(t *testing.T) {
+	reference := os.Getenv("MOLECULE_TEST_WORKFLOW_ENGINE_NODE_DIR")
+	if reference == "" {
+		t.Skip("requires the pinned published TypeScript workflow engine")
+	}
+	values := map[string]any{
+		"empty": []any{}, "one": []any{"go-one"}, "objectLabel": []any{"[object Object]"},
+		"entry": map[string]any{"": "go-unlabelled"}, "radix": "\uFEFF0x1a", "count": 26,
+	}
+	expressions := []string{
+		`$.empty == ''`, `$.empty == 0`, `$.empty == '0'`, `$.empty == false`, `$.empty === ''`,
+		`$.objectLabel != $.entry`, `$.entry[''] == 'go-unlabelled'`, `$.one > 'go-a'`,
+		`$.count == $.radix`, `26 == '0o32'`, `26 == '0b11010'`, `0 == '+0x0'`, `'Inf' > 100`,
+		"'\U00010000' < '\uE000'",
+	}
+	input, err := json.Marshal(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	const script = `
+import {safeEvaluateCondition} from '@molecule/api-ai-workflow-engine';
+const [input,...expressions]=process.argv.slice(1);
+const context=JSON.parse(input);
+process.stdout.write(JSON.stringify(expressions.map(expression=>safeEvaluateCondition(expression,context))));`
+	args := append([]string{"--input-type=module", "--eval", script, string(input)}, expressions...)
+	command := exec.CommandContext(ctx, "node", args...)
+	command.Dir = reference
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	output, err := command.Output()
+	var published []bool
+	if err != nil || json.Unmarshal(output, &published) != nil || len(published) != len(expressions) {
+		t.Fatal("the published workflow evaluator did not return every comparison")
+	}
+	for index, expression := range expressions {
+		if SafeEvaluateCondition(expression, values) != published[index] {
+			t.Errorf("the workflow condition returned a different published result for %q", expression)
+		}
+	}
+}
