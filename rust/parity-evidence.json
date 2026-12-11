@@ -7556,6 +7556,12 @@
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs",
         "receipt": "rust/evidence/i18n-intl-plural-rounding-contract.json"
+      },
+      {
+        "case": "translation_registry_matches_published_provider_contract",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs",
+        "receipt": "rust/evidence/i18n-published-translation-registry-contract.json"
       }
     ],
     "implementation": [
@@ -7656,6 +7662,12 @@
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs",
         "receipt": "rust/evidence/i18n-intl-plural-rounding-contract.json"
+      },
+      {
+        "case": "translation_registry_matches_published_provider_contract",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs",
+        "receipt": "rust/evidence/i18n-published-translation-registry-contract.json"
       }
     ],
     "implementation": [
