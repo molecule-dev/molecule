@@ -6447,12 +6447,37 @@
           "path": "go/bonds/codesandbox/e2b/live_test.go",
           "case": "TestE2BIsolatedSandboxLive",
           "receipt": "go/evidence/vendor-live-e2b-hibernation-f86712dbe5.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+          "case": "TestE2BScopedControlPlaneAndProcessProtocol",
+          "receipt": "go/evidence/stub-server-e2b-volumes-621f45f3f5.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/volumes_test.go",
+          "case": "TestE2BScopedVolumes",
+          "receipt": "go/evidence/stub-server-e2b-volumes-621f45f3f5.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BIsolatedSandboxLive",
+          "receipt": "go/evidence/vendor-live-e2b-volumes-621f45f3f5.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BScopedVolumeAPILive",
+          "receipt": "go/evidence/vendor-live-e2b-volumes-621f45f3f5.json"
         }
       ],
       "implementation": [
         "go/bonds/codesandbox/e2b/e2b.go",
         "go/bonds/codesandbox/e2b/guest.go",
-        "go/bonds/codesandbox/e2b/exec.go"
+        "go/bonds/codesandbox/e2b/exec.go",
+        "go/bonds/codesandbox/e2b/volumes.go"
       ]
     },
     "@molecule/api-code-sandbox-flyio": {
