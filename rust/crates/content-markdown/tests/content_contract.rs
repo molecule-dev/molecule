@@ -231,6 +231,23 @@ fn front_matter_dates_follow_iso_precision_and_local_timestamp_rules() {
             .to_rfc3339_opts(SecondsFormat::Millis, true);
         assert_eq!(parse(value).unwrap().date, Some(expected));
     }
+    for (value, year, month, day, hour, minute) in [
+        ("'2026/02/29'", 2026, 3, 1, 0, 0),
+        ("'02/29/26'", 2026, 3, 1, 0, 0),
+        ("'2026-3-7'", 2026, 3, 7, 0, 0),
+        ("'2026.3.7'", 2026, 3, 7, 0, 0),
+        ("'4/5'", 2001, 4, 5, 0, 0),
+        ("'50-2-1'", 1950, 2, 1, 0, 0),
+        ("'2026-03-07 09:30'", 2026, 3, 7, 9, 30),
+    ] {
+        let expected = Local
+            .with_ymd_and_hms(year, month, day, hour, minute, 0)
+            .earliest()
+            .unwrap()
+            .to_utc()
+            .to_rfc3339_opts(SecondsFormat::Millis, true);
+        assert_eq!(parse(value).unwrap().date, Some(expected));
+    }
     let spring_forward = Local
         .with_ymd_and_hms(2026, 3, 29, 3, 30, 0)
         .earliest()
@@ -259,6 +276,8 @@ fn front_matter_dates_follow_iso_precision_and_local_timestamp_rules() {
         "'2026-06-31T09:30:60Z'",
         "'2026-06-31T09:30:00+02:60'",
         "'2026-06-32T00:00Z'",
+        "'26-2-1'",
+        "'2026/02/32'",
     ] {
         assert!(parse(invalid).is_err(), "accepted invalid date {invalid}");
     }
@@ -289,6 +308,15 @@ fn front_matter_calendar_and_whitespace_match_the_published_provider() {
         "---\ntitle: Calendar\ndate: '2026-06-31T09:30:60Z'\n---\nBody",
         "---\ntitle: Calendar\ndate: '2026-06-31T09:30:00+24:00'\n---\nBody",
         "---\ntitle: Calendar\ndate: '2026-06-32T00:00Z'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026/02/29'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '02/29/26'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-3-7'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026.3.7'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '4/5'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '50-2-1'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-03-07 09:30'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '26-2-1'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026/02/32'\n---\nBody",
     ];
     let markdown = Markdown::default();
     let options = ContentReadOptions {

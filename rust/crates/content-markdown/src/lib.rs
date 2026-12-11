@@ -374,6 +374,7 @@ fn parse_date(value: &str) -> Option<DateTime<Utc>> {
         "%Y-%m-%dT%H:%M:%S%.f",
         "%Y-%m-%d %H:%M:%S%.f",
         "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d %H:%M",
     ] {
         if let Ok(timestamp) = NaiveDateTime::parse_from_str(value, format) {
             return local_date(timestamp);
@@ -399,15 +400,56 @@ fn parse_date(value: &str) -> Option<DateTime<Utc>> {
         7 => Cow::Owned(format!("{trimmed}-01")),
         _ => Cow::Borrowed(trimmed),
     };
-    let midnight = parse_iso_date_with_rollover(&day)
-        .ok()
-        .or_else(|| NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok())?
-        .and_hms_opt(0, 0, 0)?;
-    if trimmed.len() == value.len() {
-        Some(midnight.and_utc())
-    } else {
-        local_date(midnight)
+    let iso = parse_iso_date_with_rollover(&day).ok().or_else(|| {
+        trimmed
+            .starts_with(['+', '-'])
+            .then(|| NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok())
+            .flatten()
+    });
+    if let Some(date) = iso {
+        let midnight = date.and_hms_opt(0, 0, 0)?;
+        return if trimmed.len() == value.len() {
+            Some(midnight.and_utc())
+        } else {
+            local_date(midnight)
+        };
     }
+    local_date(parse_legacy_numeric_date(trimmed)?.and_hms_opt(0, 0, 0)?)
+}
+
+fn parse_legacy_numeric_date(value: &str) -> Option<NaiveDate> {
+    let mut parts = value.split(['-', '/', '.']);
+    let number = |part: &str| {
+        if part.bytes().all(|byte| byte.is_ascii_digit()) {
+            part.parse::<u32>().ok()
+        } else {
+            None
+        }
+    };
+    let first = number(parts.next()?)?;
+    let second = number(parts.next()?)?;
+    let third = match parts.next() {
+        Some(part) => Some(number(part)?),
+        None => None,
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    let (year, month, day) = if (1..=31).contains(&first) {
+        (third.unwrap_or(2001), first, second)
+    } else {
+        (first, second, third.unwrap_or(1))
+    };
+    let year = match year {
+        0..=49 => year + 2000,
+        50..=99 => year + 1900,
+        _ => year,
+    };
+    if !(1..=31).contains(&day) {
+        return None;
+    }
+    NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, 1)?
+        .checked_add_days(Days::new(u64::from(day - 1)))
 }
 
 fn parse_iso_date_time(date: NaiveDate, time: &str) -> Option<DateTime<Utc>> {
