@@ -64,6 +64,53 @@ pub(super) fn decode_array_element(bytes: &[u8]) -> Option<Value> {
     Some(Value::from(number))
 }
 
+/// PostgreSQL's text representation of a numeric bound, including display scale.
+pub(super) fn binary_text(bytes: &[u8]) -> Option<String> {
+    let parts = binary_parts(bytes)?;
+    match parts.sign {
+        0xc000 if parts.digits.is_empty() => return Some("NaN".into()),
+        0xd000 if parts.digits.is_empty() => return Some("Infinity".into()),
+        0xf000 if parts.digits.is_empty() => return Some("-Infinity".into()),
+        0 | 0x4000 => (),
+        _ => return None,
+    }
+    let digits: Vec<u16> = parts
+        .digits
+        .chunks_exact(2)
+        .map(|group| {
+            let value = u16::from_be_bytes(group.try_into().ok()?);
+            (value < 10_000).then_some(value)
+        })
+        .collect::<Option<_>>()?;
+    let weight = i32::from(parts.weight);
+    let digit = |position| {
+        usize::try_from(weight - position)
+            .ok()
+            .and_then(|index| digits.get(index))
+            .copied()
+            .unwrap_or(0)
+    };
+    let mut text = String::new();
+    if parts.sign == 0x4000 && digits.iter().any(|digit| *digit != 0) {
+        text.push('-');
+    }
+    let highest = weight.max(0);
+    write!(text, "{}", digit(highest)).ok()?;
+    for position in (0..highest).rev() {
+        write!(text, "{:04}", digit(position)).ok()?;
+    }
+    let scale = usize::from(parts.scale);
+    if scale != 0 {
+        text.push('.');
+        let start = text.len();
+        for position in 1..=i32::try_from(scale.div_ceil(4)).ok()? {
+            write!(text, "{:04}", digit(-position)).ok()?;
+        }
+        text.truncate(start + scale);
+    }
+    Some(text)
+}
+
 struct BinaryParts<'a> {
     weight: i16,
     sign: u16,

@@ -442,6 +442,52 @@ fn wire_report(native: QueryResult) -> Value {
     json!({"rows": rows, "rowCount": native.row_count, "fields": fields})
 }
 
+#[tokio::test]
+#[ignore = "requires isolated live PostgreSQL and the pinned published database provider"]
+async fn postgres_ranges_match_published_text_and_nested_bounds() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("configure live PostgreSQL");
+    assert!(
+        url.rsplit_once('/')
+            .is_some_and(|(_, database)| database.starts_with("rust-"))
+    );
+    let postgres = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let query = r#"
+        SELECT int4range(1, 5, '[)') AS integer_values,
+               int8range(-9007199254740993, 9007199254740993, '(]') AS big_values,
+               numrange('-0.00000000123456789000'::numeric, '100000.0023000'::numeric, '[]') AS precise_values,
+               numrange('-Infinity'::numeric, 'NaN'::numeric, '[]') AS nonfinite_values,
+               daterange('2024-02-29', '2024-03-01', '[)') AS leap_days,
+               daterange('0002-01-01 BC', '400000-01-01', '[)') AS distant_days,
+               daterange('2024-02-29', 'infinity', '[)') AS open_date_limit,
+               tsrange('1999-12-31 23:59:59.123456', '2000-01-01 03:04:05.234500', '()') AS local_time_values,
+               tstzrange('2024-02-29 03:04:05.123-02', '2024-02-29 04:05:06.234-02', '[)') AS timestamp_values,
+               'empty'::int4range AS empty_values,
+               int4range(NULL, 10, '()') AS unbounded,
+               int4range(NULL, NULL, '()') AS every_integer,
+               NULL::int4range AS missing,
+               ARRAY[int4range(1, 4, '[)'), NULL] AS integer_array,
+               array_fill(int4range(1, 4, '[)'), ARRAY[2], ARRAY[0]) AS custom_bounds,
+               ARRAY[ARRAY[daterange('2024-01-01','2024-01-05','[)'), NULL],ARRAY[daterange(NULL,NULL,'()'), 'empty'::daterange]] AS nested_days,
+               '{[1,3),[5,7)}'::int4multirange AS separated_integers,
+               '{}'::int8multirange AS empty_multirange,
+               ARRAY['{[1,3),[5,7)}'::int4multirange, NULL] AS multi_array
+    "#;
+    let native = wire_report(postgres.query(query, &[]).await.unwrap());
+    let reference = decode_reference(published_result(url, query.to_owned()).await.unwrap());
+    assert_eq!(native, reference);
+    assert_eq!(native["rows"][0]["separated_integers"], "{[1,3),[5,7)}");
+    assert_eq!(
+        native["rows"][0]["precise_values"],
+        "[-0.00000000123456789000,100000.0023000]"
+    );
+    assert_eq!(
+        native["rows"][0]["custom_bounds"],
+        r#"[0:1]={"[1,4)","[1,4)"}"#
+    );
+}
+
 async fn published_result(url: String, query: String) -> io::Result<Output> {
     let module = std::env::var_os("MOLECULE_TEST_POSTGRES_ARRAY_JS_MODULE").unwrap();
     tokio::task::spawn_blocking(move || {

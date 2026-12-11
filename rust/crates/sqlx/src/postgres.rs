@@ -37,6 +37,7 @@ mod binary_array;
 mod inspection;
 mod network_array;
 mod numeric;
+mod ranges;
 mod setup;
 
 pub use inspection::{InspectionAccess, InspectionOptions, InspectionResult};
@@ -572,6 +573,8 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
             {
                 let oid = element.oid().ok_or_else(|| invalid_display_value(index))?.0;
                 parse_opaque_array(raw, index, oid, parse_text_value)?
+            } else if let Some(display) = ranges::Display::for_type(column.type_info()) {
+                display.decode(raw, index)?
             } else {
                 match column.type_info().name() {
                     "BOOL" => Cell::Boolean(row.try_get(index)?),

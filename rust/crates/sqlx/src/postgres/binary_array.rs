@@ -101,7 +101,7 @@ fn read_level(
     Some(Value::Array(level))
 }
 
-fn read_i32(input: &mut &[u8]) -> Option<i32> {
+pub(super) fn read_i32(input: &mut &[u8]) -> Option<i32> {
     let (value, remainder) = input.split_first_chunk::<4>()?;
     *input = remainder;
     Some(i32::from_be_bytes(*value))
