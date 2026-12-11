@@ -4383,6 +4383,14 @@
           "runtimeCommit": "9a0846679bc4344775b3393a648db272f81528d5",
           "url": "https://github.com/molecule-dev/mlcl/blob/c8bba87a4fa103c1f593f88810052ea322907b3d/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-c8bb-ci-live.json"
+        },
+        {
+          "case": "Exact hosted Chromium drove Redis-backed comment CRUD on both generated live SQLite and PostgreSQL apps",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48787030726/job/149989940332",
+          "runtimeCommit": "7f5876065a683be45f1e6b3a4f3f035962300f8f",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7f8c889437af26cf35ef70ae55bd03da5c7f80f0/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-7f8c-ci-live.json"
         }
       ],
       "implementation": [
@@ -19002,6 +19010,14 @@
           "runtimeCommit": "9a0846679bc4344775b3393a648db272f81528d5",
           "url": "https://github.com/molecule-dev/mlcl/blob/c8bba87a4fa103c1f593f88810052ea322907b3d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-c8bb-ci-live.json"
+        },
+        {
+          "case": "Exact hosted Chromium passed every authenticated and unauthenticated account journey on the generated SQLite and PostgreSQL apps",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48787030726/job/149989940332",
+          "runtimeCommit": "7f5876065a683be45f1e6b3a4f3f035962300f8f",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7f8c889437af26cf35ef70ae55bd03da5c7f80f0/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-7f8c-ci-live.json"
         }
       ],
       "implementation": [
