@@ -5928,6 +5928,12 @@
           "case": "d1_refuses_bad_arity_and_classifies_remote_errors_without_statement_or_values",
           "mode": "stub-server",
           "path": "rust/crates/database-d1/tests/d1_contract.rs"
+        },
+        {
+          "case": "d1_workerd_shares_sql_and_notifications_with_the_published_providers",
+          "mode": "local-live",
+          "path": "rust/crates/database-d1/tests/workerd_contract.rs",
+          "receipt": "rust/evidence/d1-workerd-native-published-local-live.json"
         }
       ],
       "implementation": [
@@ -12475,6 +12481,12 @@
           "mode": "stub-server",
           "path": "rust/crates/database-d1/tests/d1_contract.rs",
           "receipt": "rust/evidence/d1-notification-bulk-capability-stub.json"
+        },
+        {
+          "case": "d1_workerd_shares_sql_and_notifications_with_the_published_providers",
+          "mode": "local-live",
+          "path": "rust/crates/database-d1/tests/workerd_contract.rs",
+          "receipt": "rust/evidence/d1-workerd-native-published-local-live.json"
         },
         {
           "case": "Notification preferences persisted through the injected database bond in the four scaffold cases",
