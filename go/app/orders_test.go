@@ -184,11 +184,24 @@ func orderHTTP(t *testing.T, pool database.Pool, jsonb bool) {
 		t.Fatal("refund status, amount, and identifier did not match persisted data")
 	}
 	f.call(409, "POST", path+"/refund", merchantToken, "")
+	for _, legacy := range []struct {
+		status order.Status
+		value  string
+	}{{order.Processing, `["go-legacy-event"]`}, {order.Shipped, `null`}} {
+		_, err := pool.Exec(t.Context(), `UPDATE "order_events" SET "metadata" = $1 WHERE "orderId" = $2 AND "status" = $3`,
+			legacy.value, placed.ID, string(legacy.status))
+		if err != nil {
+			t.Fatal("could not seed legacy order event metadata")
+		}
+	}
 	var history []order.Event
 	if json.Unmarshal(f.call(200, "GET", path+"/history", buyer, "").Body.Bytes(), &history) != nil ||
 		len(history) != 6 || history[0].Status != order.Pending || !strings.Contains(string(history[1].Metadata), "go-confirmed") ||
 		history[5].Status != order.Refunded || !strings.Contains(string(history[5].Metadata), "go-refund") {
 		t.Fatal("order event history was missing, out of order, or duplicated")
+	}
+	if len(history[2].Metadata) != 0 || len(history[3].Metadata) != 0 {
+		t.Fatal("legacy non-object metadata was exposed in the order history")
 	}
 	cancelled := newOrder()
 	f.call(200, "POST", api+"/"+cancelled.ID+"/cancel", buyer, "")

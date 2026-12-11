@@ -138,7 +138,7 @@ func verifyPublishedOrders(t *testing.T, fixture string, publishedSchema bool) {
 		_ = json.Unmarshal(got.Metadata, &gotMetadata)
 		_ = json.Unmarshal(want.Metadata, &wantMetadata)
 		if got.ID != want.ID || got.OrderID != want.OrderID || got.Status != want.Status || got.CreatedAt != want.CreatedAt ||
-			!reflect.DeepEqual(gotMetadata, wantMetadata) {
+			(len(got.Metadata) == 0) != (len(want.Metadata) == 0) || !reflect.DeepEqual(gotMetadata, wantMetadata) {
 			t.Fatalf("Go and the published order provider read different lifecycle event %d", index+1)
 		}
 	}
@@ -242,8 +242,13 @@ try {
   const refund=await call('POST',path+'/refund',merchant,200,{amount:34.56,reason:'go-reference-refund'},scope);
   assert.equal(refund.amount,34.56);
   assert.equal(refund.status,'refunded');
+  for (const [status,metadata] of [['processing','["go-legacy-event"]'],['shipped','null']]) {
+    await pool.query('UPDATE "order_events" SET "metadata" = $1 WHERE "orderId" = $2 AND "status" = $3',[metadata,id,status]);
+  }
   const history=await call('GET',path+'/history',buyer,200);
   assert.deepEqual(history.map(event=>event.status),['pending','confirmed','processing','shipped','delivered','refunded']);
+  assert.equal(Object.hasOwn(history[2],'metadata'),false);
+  assert.equal(Object.hasOwn(history[3],'metadata'),false);
   assert.equal(history[5].metadata.reason,'go-reference-refund');
   const foreign=await call('POST','',buyer,201,JSON.parse(fixtureInput));
   assert.equal(foreign.total,native.total);

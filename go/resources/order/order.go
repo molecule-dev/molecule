@@ -1,6 +1,7 @@
 package order
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -214,6 +215,9 @@ func (s *Service) History(ctx context.Context, buyer, id string) ([]Event, error
 	result := make([]Event, 0, len(rows))
 	for _, row := range rows {
 		metadata, _ := resourcewire.DecodeJSON[json.RawMessage](row["metadata"])
+		if !bytes.HasPrefix(bytes.TrimSpace(metadata), []byte{'{'}) {
+			metadata = nil
+		}
 		result = append(result, Event{ID: resourcewire.ID(row["id"]), OrderID: id, Status: Status(text(row["status"])),
 			Metadata: metadata, CreatedAt: resourcewire.Time(row["createdAt"])})
 	}
