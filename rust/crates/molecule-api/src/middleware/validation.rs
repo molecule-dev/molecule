@@ -308,27 +308,31 @@ impl Schema for IdParamSchema {
     type Output = Uuid;
 
     fn parse(input: Value) -> Result<Self::Output, Vec<ValidationIssue>> {
-        let value = expect_object(&input)?.get("id");
-        let id = value
-            .and_then(Value::as_str)
-            .ok_or_else(|| vec![ValidationIssue::expected("id", "string", value)])?;
-        if id.len() == 36 {
-            if let Ok(uuid) = Uuid::parse_str(id) {
-                if uuid.is_nil()
-                    || uuid.is_max()
-                    || (uuid.get_variant() == uuid::Variant::RFC4122
-                        && (1..=8).contains(&uuid.get_version_num()))
-                {
-                    return Ok(uuid);
-                }
+        uuid_field("id", expect_object(&input)?.get("id")).map_err(|issue| vec![issue])
+    }
+}
+
+/// Read the canonical UUID format and report the original request field.
+pub fn uuid_field(field: &str, value: Option<&Value>) -> Result<Uuid, ValidationIssue> {
+    let id = value
+        .and_then(Value::as_str)
+        .ok_or_else(|| ValidationIssue::expected(field, "string", value))?;
+    if id.len() == 36 {
+        if let Ok(uuid) = Uuid::parse_str(id) {
+            if uuid.is_nil()
+                || uuid.is_max()
+                || (uuid.get_variant() == uuid::Variant::RFC4122
+                    && (1..=8).contains(&uuid.get_version_num()))
+            {
+                return Ok(uuid);
             }
         }
-        Err(vec![ValidationIssue::new(
-            "id",
-            "Invalid UUID",
-            "invalid_format",
-        )])
     }
+    Err(ValidationIssue::new(
+        field,
+        "Invalid UUID",
+        "invalid_format",
+    ))
 }
 
 fn parse_pagination(

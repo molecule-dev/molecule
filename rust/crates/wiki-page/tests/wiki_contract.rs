@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{process::Command, sync::Arc};
 
 use axum::{
     Router,
@@ -14,6 +14,7 @@ use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_search::database::DatabaseSearch;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_wiki_page::{WikiPages, WikiRoutes};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -41,6 +42,161 @@ async fn postgres_wiki_enforces_space_access_and_acyclic_hierarchy() {
         .await
         .unwrap();
     contract(Arc::new(database)).await;
+}
+
+#[derive(Deserialize)]
+struct ReferenceResponse {
+    #[serde(rename = "childId")]
+    child_id: String,
+    cases: Vec<ReferenceCase>,
+}
+
+#[derive(Deserialize)]
+struct ReferenceCase {
+    label: String,
+    method: String,
+    path: String,
+    actor: String,
+    input: Value,
+    status: u16,
+    body: Value,
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned Express wiki page package and a rust-prefixed PostgreSQL database"]
+async fn wiki_pages_share_http_and_hierarchy_with_the_published_provider() {
+    let modules = std::env::var_os("MOLECULE_TEST_WIKI_JS_MODULES").unwrap();
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    assert!(
+        url.rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    let database: Arc<dyn Database> = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let registry = Arc::new(Registry::default());
+    let (wiki, parallel) = tokio::join!(
+        WikiPages::open(database.clone(), registry.clone()),
+        WikiPages::open(database.clone(), registry.clone())
+    );
+    let wiki = wiki.unwrap();
+    parallel.unwrap();
+    let secret = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(WikiRoutes::new(wiki, auth, registry).router());
+    let (owner, token) = register(&app, "express-owner").await;
+    let (reader, reader_token) = register(&app, "express-reader").await;
+    let public = seed_space(database.as_ref(), owner, true).await;
+    let private = seed_space(database.as_ref(), owner, false).await;
+    let run = tokio::spawn(async move {
+        let mut ids = Vec::new();
+        for (space, title) in [(public, "Rust public root"), (private, "Rust private root")] {
+            let (status, body) = call(
+                &app,
+                "POST",
+                ROOT,
+                Some(&token),
+                json!({
+                    "space_id": space, "title": title, "body": "Rust Axum fixture"
+                }),
+            )
+            .await;
+            assert_eq!(status, StatusCode::CREATED);
+            ids.push(body["id"].as_str().unwrap().to_owned());
+        }
+        let output = Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("MOLECULE_TEST_POSTGRESQL_URL", &url)
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/wiki-reference.mjs"
+            ))
+            .arg(modules)
+            .args([
+                owner.to_string(),
+                reader.to_string(),
+                public.to_string(),
+                private.to_string(),
+            ])
+            .args(&ids)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success(),
+            "published wiki failed at {}",
+            stderr
+                .lines()
+                .find(|line| line.starts_with("rust-wiki-check-"))
+                .unwrap_or("initialization")
+        );
+        let reference: ReferenceResponse = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(reference.cases.len(), 21);
+        for case in reference.cases {
+            let actor = match case.actor.as_str() {
+                "owner" => Some(token.as_str()),
+                "reader" => Some(reader_token.as_str()),
+                "anonymous" => None,
+                _ => panic!("unknown reference actor"),
+            };
+            let (status, body) = call(&app, &case.method, &case.path, actor, case.input).await;
+            assert_eq!(status.as_u16(), case.status, "{}", case.label);
+            assert_eq!(body, case.body, "{}", case.label);
+        }
+        let child_path = format!("{ROOT}/{}", reference.child_id);
+        assert_eq!(
+            call(&app, "GET", &child_path, Some(&reader_token), Value::Null)
+                .await
+                .1["body"],
+            "Rust edited by Express"
+        );
+        assert_eq!(
+            call(
+                &app,
+                "DELETE",
+                &format!("{ROOT}/{}", ids[0]),
+                Some(&token),
+                Value::Null
+            )
+            .await
+            .0,
+            204
+        );
+        assert_eq!(
+            call(&app, "GET", &child_path, Some(&reader_token), Value::Null)
+                .await
+                .0,
+            404
+        );
+    })
+    .await;
+    for space in [public, private] {
+        database
+            .query(
+                "DELETE FROM wiki_spaces WHERE id = $1",
+                &[Parameter::Uuid(space)],
+            )
+            .await
+            .unwrap();
+    }
+    for actor in [owner, reader] {
+        let actor = actor.to_string();
+        database
+            .query(
+                "DELETE FROM users WHERE id::text = $1",
+                &[Parameter::Text(&actor)],
+            )
+            .await
+            .unwrap();
+    }
+    run.unwrap();
 }
 
 async fn contract(database: Arc<dyn Database>) {
@@ -227,7 +383,7 @@ async fn exercise(
     )
     .await;
     assert_eq!(cross.0, 400);
-    assert_eq!(cross.1["error"], "Bad request.");
+    assert_eq!(cross.1["errorKey"], "resource.error.invalidPageParent");
     let duplicate = call(
         &app,
         "POST",
@@ -237,6 +393,7 @@ async fn exercise(
     )
     .await;
     assert_eq!(duplicate.0, 409);
+    assert_eq!(duplicate.1["errorKey"], "resource.error.pageSlugConflict");
     let crumbs = call(
         &app,
         "GET",

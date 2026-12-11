@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -14,11 +14,10 @@ use molecule_api::{
     middleware::{body::JsonBody, validation::ValidationIssue},
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
-use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{Breadcrumb, Create, Filter, Page, Update, WikiError, WikiPages};
+use crate::{Breadcrumb, Create, Page, Update, WikiError, WikiPages, validation};
 
 #[derive(Clone)]
 pub struct WikiRoutes {
@@ -73,6 +72,19 @@ impl WikiRoutes {
         (status, Json(json!({"error": self.message(key, fallback)}))).into_response()
     }
 
+    fn mutation_error(
+        &self,
+        status: StatusCode,
+        key: &'static str,
+        fallback: &'static str,
+    ) -> Response {
+        (
+            status,
+            Json(json!({"error": self.message(key, fallback), "errorKey": key})),
+        )
+            .into_response()
+    }
+
     fn failure(&self, error: WikiError) -> Response {
         match error {
             WikiError::PageNotFound => {
@@ -83,15 +95,15 @@ impl WikiRoutes {
                 "wiki.spaceNotFound",
                 "Space not found",
             ),
-            WikiError::InvalidParent => self.error(
+            WikiError::InvalidParent => self.mutation_error(
                 StatusCode::BAD_REQUEST,
-                "resource.error.badRequest",
-                "Bad request.",
+                "resource.error.invalidPageParent",
+                "Invalid wiki page parent",
             ),
-            WikiError::SlugConflict => self.error(
+            WikiError::SlugConflict => self.mutation_error(
                 StatusCode::CONFLICT,
-                "wiki.slugConflict",
-                "Page slug already exists",
+                "resource.error.pageSlugConflict",
+                "A page already uses this slug",
             ),
             WikiError::Database => self.error(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -101,11 +113,11 @@ impl WikiRoutes {
         }
     }
 
-    fn validation(&self, issue: ValidationIssue) -> Response {
+    fn validation(&self, issues: Vec<ValidationIssue>) -> Response {
         let message = self.message("validation.failed", "Validation failed");
         (
             StatusCode::BAD_REQUEST,
-            Json(json!({"error":message, "errors":[issue]})),
+            Json(json!({"error":message, "errors":issues})),
         )
             .into_response()
     }
@@ -131,44 +143,21 @@ impl WikiRoutes {
     }
 }
 
-#[derive(Deserialize)]
-struct ListQuery {
-    space_id: Option<Uuid>,
-    parent_id: Option<String>,
-    is_published: Option<String>,
-    q: Option<String>,
-}
-
 async fn list(
     State(app): State<WikiRoutes>,
     Extension(ResourceUser(actor)): Extension<ResourceUser>,
-    query: Result<Query<ListQuery>, axum::extract::rejection::QueryRejection>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Vec<Page>>, Response> {
-    let Query(query) =
-        query.map_err(|_| app.validation(issue("query", "Invalid query", "invalid_type")))?;
-    let space = query.space_id.ok_or_else(|| {
+    let (space, filters) = validation::list(query.as_deref().unwrap_or_default())
+        .map_err(|issues| app.validation(issues))?;
+    let space = space.ok_or_else(|| {
         app.error(
             StatusCode::BAD_REQUEST,
             "wiki.spaceIdRequired",
             "space_id is required",
         )
     })?;
-    if let Some(q) = query.q.as_deref() {
-        length(q, 1, 200, "q").map_err(|issue| app.validation(issue))?;
-    }
-    let parent = query
-        .parent_id
-        .map(|id| {
-            id.parse()
-                .map(Some)
-                .map_err(|_| app.validation(issue("parent_id", "Invalid UUID", "invalid_format")))
-        })
-        .transpose()?;
     app.readable_space(space, actor).await?;
-    let filters = Filter {
-        parent_id: parent,
-        is_published: query.is_published.map(|value| !value.is_empty()),
-    };
     app.wiki
         .list(space, filters)
         .await
@@ -219,9 +208,7 @@ async fn create(
     Extension(ResourceUser(actor)): Extension<ResourceUser>,
     JsonBody { value, .. }: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<Page>), Response> {
-    let input: Create = parse(value).map_err(|issue| app.validation(issue))?;
-    validate_fields(Some(&input.title), Some(&input.body), input.slug.as_deref())
-        .map_err(|issue| app.validation(issue))?;
+    let input: Create = validation::body(value, true).map_err(|issues| app.validation(issues))?;
     app.wiki
         .create_owned(actor, input)
         .await
@@ -238,13 +225,7 @@ async fn update(
     let id = id
         .parse()
         .map_err(|_| app.failure(WikiError::PageNotFound))?;
-    let patch: Update = parse(value).map_err(|issue| app.validation(issue))?;
-    validate_fields(
-        patch.title.as_deref(),
-        patch.body.as_deref(),
-        patch.slug.as_deref(),
-    )
-    .map_err(|issue| app.validation(issue))?;
+    let patch: Update = validation::body(value, false).map_err(|issues| app.validation(issues))?;
     app.wiki
         .update_owned(actor, id, patch)
         .await
@@ -288,54 +269,4 @@ async fn authenticate(
         .extensions_mut()
         .insert(ResourceUser(session.user_id));
     Ok(next.run(request).await)
-}
-
-fn validate_fields(
-    title: Option<&str>,
-    body: Option<&str>,
-    slug: Option<&str>,
-) -> Result<(), ValidationIssue> {
-    if let Some(title) = title {
-        length(title, 1, 255, "title")?;
-    }
-    if let Some(body) = body {
-        length(body, 0, 500_000, "body")?;
-    }
-    if let Some(slug) = slug {
-        length(slug, 1, 120, "slug")?;
-        let bytes = slug.as_bytes();
-        let alphanumeric = |byte: &u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
-        if !bytes.first().is_some_and(alphanumeric)
-            || !bytes.last().is_some_and(alphanumeric)
-            || !bytes.iter().all(|byte| alphanumeric(byte) || *byte == b'-')
-        {
-            return Err(issue("slug", "Invalid slug", "invalid_format"));
-        }
-    }
-    Ok(())
-}
-
-fn length(value: &str, min: usize, max: usize, field: &str) -> Result<(), ValidationIssue> {
-    let length = value.encode_utf16().count();
-    if length < min {
-        return Err(issue(field, "String is too short", "too_small"));
-    }
-    if length > max {
-        return Err(issue(field, "String is too long", "too_big"));
-    }
-    Ok(())
-}
-
-fn parse<T: DeserializeOwned>(value: Value) -> Result<T, ValidationIssue> {
-    serde_path_to_error::deserialize(value).map_err(|error| {
-        issue(
-            &error.path().to_string(),
-            "Invalid or missing value",
-            "invalid_type",
-        )
-    })
-}
-
-fn issue(field: &str, message: &str, code: &str) -> ValidationIssue {
-    ValidationIssue::new(field, message, code)
 }

@@ -5,7 +5,8 @@ use molecule_api::{
     bond::Registry,
     data_store::{Comparison, DataStore, Filter as Where, Identifier, Order, Page as Pagination},
     database::{
-        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
+        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
+        with_transaction,
     },
     search::{Document, SEARCH},
 };
@@ -50,13 +51,36 @@ impl WikiPages {
         database: Arc<dyn Database>,
         registry: Arc<Registry>,
     ) -> Result<Self, DatabaseError> {
-        let mut transaction = database.begin().await?;
+        let mut transaction = database.begin_schema("wiki_pages").await?;
         for statement in include_str!("schema.sql")
             .split(';')
             .map(str::trim)
             .filter(|sql| !sql.is_empty())
         {
             transaction.query(statement, &[]).await?;
+        }
+        if database.sql_dialect() == SqlDialect::Postgres {
+            let missing = transaction
+                .query(
+                    "SELECT table_name FROM information_schema.columns WHERE table_schema = current_schema()
+                     AND table_name IN ('wiki_spaces', 'wiki_pages') AND column_name = 'id' AND column_default IS NULL",
+                    &[],
+                )
+                .await?;
+            for table in [SPACES, PAGES] {
+                if missing.rows.iter().any(
+                    |row| matches!(row.get("table_name"), Some(Cell::Text(name)) if name == table),
+                ) {
+                    transaction
+                        .query(
+                            &format!(
+                                "ALTER TABLE {table} ALTER COLUMN id SET DEFAULT gen_random_uuid()"
+                            ),
+                            &[],
+                        )
+                        .await?;
+                }
+            }
         }
         transaction.commit().await?;
         Ok(Self { database, registry })
