@@ -6797,10 +6797,16 @@ name = "molecule-api-ocr-tesseract"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "axum",
+ "flate2",
+ "http",
  "image",
  "molecule-api",
+ "molecule-api-http",
  "serde_json",
+ "tempfile",
  "tokio",
+ "url",
 ]
 
 [[package]]

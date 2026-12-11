@@ -380,7 +380,8 @@ pub async fn body(response: Incoming) -> Result<Vec<u8>> {
     body_with_limit(response, MAX_RESPONSE).await
 }
 
-async fn body_with_limit(mut response: Incoming, limit: usize) -> Result<Vec<u8>> {
+/// Read a binary provider response with an explicit byte limit.
+pub async fn body_with_limit(mut response: Incoming, limit: usize) -> Result<Vec<u8>> {
     if response
         .content_length()
         .is_some_and(|length| length > limit as u64)

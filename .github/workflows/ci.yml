@@ -1586,6 +1586,7 @@ jobs:
           export MOLECULE_TEST_TESSERACT_DATA="$(dirname "$traineddata")"
           export MOLECULE_TEST_TESSERACT_JS_MODULE="$ocr_fixture/node_modules/@molecule/api-ocr-tesseract/dist/index.js"
           cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_matches_published_wasm_for_the_shared_png_and_restarts -- --exact --ignored
+          cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_downloads_gzip_and_plain_models_and_reuses_the_cache -- --exact --ignored
       - name: Run PostgreSQL database bond contract
         working-directory: rust
         env:

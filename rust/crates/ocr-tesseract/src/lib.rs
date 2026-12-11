@@ -1,4 +1,6 @@
-//! Offline OCR using a bounded native Tesseract subprocess.
+//! OCR using a bounded native Tesseract subprocess and application-owned language data.
+
+mod traineddata;
 
 use std::{
     io::{Cursor, ErrorKind},
@@ -19,6 +21,9 @@ use tokio::{
     process::Command,
     sync::{Semaphore, watch},
 };
+
+use traineddata::ModelCache;
+pub use traineddata::TrainedDataOptions;
 
 const TSV_HEADER: &str =
     "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext";
@@ -48,6 +53,7 @@ impl Default for Config {
 
 pub struct Tesseract {
     config: Config,
+    model_cache: Option<ModelCache>,
     permits: Semaphore,
     disposal: watch::Sender<()>,
 }
@@ -65,9 +71,19 @@ impl Tesseract {
         let (disposal, _) = watch::channel(());
         Ok(Self {
             config,
+            model_cache: None,
             permits,
             disposal,
         })
+    }
+
+    /// Load language data from a local source or mirror into an application cache.
+    pub fn with_traineddata_source(
+        mut self,
+        options: TrainedDataOptions,
+    ) -> Result<Self, HttpError> {
+        self.model_cache = Some(ModelCache::new(options, self.config.timeout)?);
+        Ok(self)
     }
 
     async fn recognize_image(&self, data: &[u8], language: &str) -> Result<OcrResult, HttpError> {
@@ -85,11 +101,15 @@ impl Tesseract {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
-        if let Some(traineddata) = &self.config.traineddata {
+        let traineddata = match &self.model_cache {
+            Some(models) => Some(models.prepare(language).await?),
+            None => self.config.traineddata.as_deref(),
+        };
+        if let Some(traineddata) = traineddata {
             command.arg("--tessdata-dir").arg(traineddata);
         }
         let mut child = command
-            .arg("tsv")
+            .args(["-c", "tessedit_create_tsv=1"])
             .spawn()
             .map_err(|error| match error.kind() {
                 ErrorKind::NotFound | ErrorKind::PermissionDenied => {

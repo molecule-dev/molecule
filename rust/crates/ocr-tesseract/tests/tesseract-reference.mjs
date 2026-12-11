@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [entry, langPath, image] = process.argv.slice(2)
+const [entry, langPath, image, compressed] = process.argv.slice(2)
 const { createProvider } = await import(pathToFileURL(entry).href)
 const cachePath = await mkdtemp(join(tmpdir(), 'rust-ocr-reference-'))
-const provider = createProvider({ langPath, cachePath, gzip: false })
+const provider = createProvider({ langPath, cachePath, gzip: compressed === 'gzip' })
 try {
   const input = { data: await readFile(image), mimeType: 'image/png' }
   const result = await provider.recognize(input)

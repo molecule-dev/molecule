@@ -7,11 +7,17 @@ license.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+flate2.workspace = true
+http.workspace = true
 image = { version = "=0.25.9", default-features = false, features = ["gif", "jpeg", "png", "tiff", "webp"] }
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
-tokio = { workspace = true, features = ["process", "sync"] }
+molecule-api-http = { path = "../http", version = "=0.1.0" }
+tempfile = "=3.27.0"
+tokio = { workspace = true, features = ["fs", "process", "sync"] }
+url.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
 serde_json.workspace = true
 
 [lints]
