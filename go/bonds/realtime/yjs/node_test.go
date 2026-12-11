@@ -164,6 +164,14 @@ left.clientID = 1101;
 right.clientID = 2202;
 left.getText('page').insert(0, 'go-js-α ');
 right.getText('page').insert(0, 'go-js-β ');
+left.getMap('go-metadata').set('owner', 'go-node-owner');
+right.getArray('go-tags').push(['go-node-tag']);
+left.getText('go-format').insert(0, 'go-node-format ', {bold:true});
+const section = new Y.XmlElement('p');
+const sentence = new Y.XmlText();
+sentence.insert(0, 'go-node-xml');
+section.insert(0, [sentence]);
+left.getXmlFragment('go-xml').insert(0, [section]);
 const awareness = new A.Awareness(left);
 awareness.setLocalState({user:'go-node-alice', cursor:{x:42}});
 const encode = b => Buffer.from(b).toString('base64');
@@ -214,7 +222,26 @@ awareness.destroy(); left.destroy(); right.destroy();
 	if text := docText(p.GetDoc(room.ID)); text != upstream.Text {
 		t.Fatalf("Go and Node did not converge on the same binary updates, %q", text)
 	}
-	if err := p.EditDocument(ctx, room.ID, func(doc *ygo.Doc) error { return insert(doc, "go-server ") }); err != nil {
+	if err := p.EditDocument(ctx, room.ID, func(doc *ygo.Doc) error {
+		page := ygo.NewText(doc, "page")
+		metadata := ygo.NewMap(doc, "go-metadata")
+		tags := ygo.NewArray(doc, "go-tags")
+		format := ygo.NewText(doc, "go-format")
+		markup := ygo.NewXmlFragment(doc, "go-xml")
+		tx := doc.WriteTxn()
+		defer tx.Commit()
+		metadata.Set(tx, "source", "go-server-owner")
+		tags.Insert(tx, 1, "go-server-tag")
+		paragraph := markup.InsertXmlElement(tx, 1, "p")
+		paragraph.SetAttribute(tx, "kind", "go-generated")
+		if err := paragraph.InsertXmlText(tx, 0).Insert(tx, 0, "go-server-xml"); err != nil {
+			return err
+		}
+		if err := format.InsertWithAttributes(tx, uint64(len("go-node-format ")), "go-server-format", map[string]any{"italic": true}); err != nil {
+			return err
+		}
+		return page.Insert(tx, 0, "go-server ")
+	}); err != nil {
 		t.Fatal(err)
 	}
 	var added []byte
@@ -261,6 +288,13 @@ const awareness = new A.Awareness(right);
 const bytes = name => Buffer.from(wire[name],'base64');
 async function replay() {
   Y.applyUpdate(right, bytes('state'));
+  assert.deepEqual(right.getMap('go-metadata').toJSON(), {owner:'go-node-owner',source:'go-server-owner'});
+  assert.deepEqual(right.getArray('go-tags').toArray(), ['go-node-tag','go-server-tag']);
+  assert.deepEqual(right.getText('go-format').toDelta(), [
+    {insert:'go-node-format ',attributes:{bold:true}},
+    {insert:'go-server-format',attributes:{italic:true}},
+  ]);
+  assert.equal(right.getXmlFragment('go-xml').toString(), '<p>go-node-xml</p><p kind="go-generated">go-server-xml</p>');
   A.applyAwarenessUpdate(awareness, bytes('added'),'go-server');
   const present = awareness.getStates().get(1101)?.cursor?.x === 42;
   A.applyAwarenessUpdate(awareness, bytes('removed'),'go-server');
