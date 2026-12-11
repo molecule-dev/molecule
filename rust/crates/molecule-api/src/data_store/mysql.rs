@@ -3,7 +3,7 @@ use crate::database::{Cell, DatabaseError, ErrorKind, Row, SqlDialect};
 use super::{Access, Identifier, Query};
 
 mod writes;
-pub(super) use writes::Write;
+pub(super) use writes::{Write, coerce_update_fields};
 
 /// SQLx identifies case-sensitive character columns as binary values because its
 /// column metadata preserves the binary flag without the collation. Inspect the

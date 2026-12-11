@@ -576,6 +576,8 @@ pub enum SandboxCapability {
     ExportArchive,
     ImportFilesFrom,
     ImportFiles,
+    ApplyNetwork,
+    KeepAlive,
 }
 
 /// Optional provider-level capabilities for runtime feature detection.
@@ -690,6 +692,14 @@ pub trait Sandbox: Send + Sync {
         _archive: &[u8],
         _opts: &SandboxDirectTransferOptions,
     ) -> Result<(), SandboxError> {
+        Err(SandboxError::Unsupported)
+    }
+
+    async fn apply_network(&self, _allow_out: &[String]) -> Result<(), SandboxError> {
+        Err(SandboxError::Unsupported)
+    }
+
+    async fn keep_alive(&self, _timeout: std::time::Duration) -> Result<(), SandboxError> {
         Err(SandboxError::Unsupported)
     }
 }

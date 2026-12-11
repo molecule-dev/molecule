@@ -177,7 +177,7 @@ impl GooglePlay {
                 expires_at: expiry
                     .and_then(|at| DateTime::parse_from_rfc3339(at).ok())
                     .map(|at| at.to_utc().to_rfc3339_opts(SecondsFormat::Millis, true)),
-                auto_renews: line["autoRenewingPlan"]["autoRenewEnabled"].as_bool() == Some(true),
+                auto_renews: line["autoRenewingPlan"]["autoRenewEnabled"].as_bool(),
             }
         };
         Ok(Some(PaymentNotification {

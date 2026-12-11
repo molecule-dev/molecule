@@ -557,7 +557,9 @@ async fn parent_cleanup_contract(
     let dialect = match database.sql_dialect() {
         SqlDialect::Sqlite => ArticleDialect::Sqlite,
         SqlDialect::Postgres => ArticleDialect::Postgres,
-        SqlDialect::Mysql => panic!("the article store requires SQLite or PostgreSQL"),
+        SqlDialect::Mysql | SqlDialect::DuckDb => {
+            panic!("the article store requires SQLite or PostgreSQL")
+        }
     };
     ArticlesStore::open(database.clone(), dialect)
         .await

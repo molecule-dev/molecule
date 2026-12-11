@@ -187,7 +187,9 @@ async fn application_http_preserves_intercepted_rejection_body_until_a_hook_rema
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(response.headers()["x-rust-error"], "rust-fixture");
     assert_eq!(
-        response_json::<serde_json::Value>(response).unwrap()["error"],
+        response_json::<serde_json::Value>(response)
+            .unwrap()
+            .unwrap()["error"],
         "rust-detail"
     );
     assert_eq!(response_calls.load(Ordering::SeqCst), 0);
@@ -327,11 +329,11 @@ async fn intercepted_client_matches_published_axios_hooks_and_same_origin_redire
     assert!(head.body().is_empty());
     assert_eq!(
         json!({
-            "followed": response_json::<Value>(&followed),
+            "followed": response_json::<Value>(&followed).unwrap(),
             "manual": [json!(manual.status().as_u16()), json!(manual.headers()["location"].to_str().unwrap())],
-            "compressed": [response_json::<Value>(&compressed), json!(compressed.headers().contains_key("content-encoding"))],
+            "compressed": [response_json::<Value>(&compressed).unwrap(), json!(compressed.headers().contains_key("content-encoding"))],
             "headEncoded": head.headers().contains_key("content-encoding"),
-            "rerun": response_json::<Value>(&rerun),
+            "rerun": response_json::<Value>(&rerun).unwrap(),
         }),
         reference
     );
@@ -463,7 +465,7 @@ async fn intercepted_create_sanitize_redirects_and_axios_decompression_contract(
         .await
         .unwrap();
     assert_eq!(
-        response_json::<Value>(&followed).unwrap(),
+        response_json::<Value>(&followed).unwrap().unwrap(),
         json!({"parent": "from-parent", "child": "from-child"})
     );
 
@@ -513,7 +515,7 @@ async fn intercepted_create_sanitize_redirects_and_axios_decompression_contract(
         .unwrap();
     assert!(!compressed.headers().contains_key("content-encoding"));
     assert_eq!(
-        response_json::<Value>(&compressed).unwrap(),
+        response_json::<Value>(&compressed).unwrap().unwrap(),
         json!({"acceptEncoding": "gzip, compress, deflate, br", "value": "rust-compressed"})
     );
     let head = child

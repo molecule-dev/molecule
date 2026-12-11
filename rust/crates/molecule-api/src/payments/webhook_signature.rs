@@ -13,7 +13,7 @@ fn authenticator(
     timestamp: &str,
     payload: &[u8],
 ) -> Result<Hmac<Sha256>, PaymentError> {
-    if secret.is_empty() || payload.len() > MAX_PAYLOAD_BYTES {
+    if secret.is_empty() || payload.is_empty() || payload.len() > MAX_PAYLOAD_BYTES {
         return Err(PaymentError::InvalidSignature);
     }
     let mut mac =
@@ -51,7 +51,8 @@ pub fn verify_stripe_signature(
     }
     let fields = signature
         .split(',')
-        .filter_map(|field| field.trim().split_once('='));
+        .filter_map(|field| field.trim().split_once('='))
+        .map(|(name, value)| (name.trim(), value.trim()));
     let mut timestamps = fields
         .clone()
         .filter_map(|(name, value)| (name == "t").then_some(value));
@@ -64,7 +65,14 @@ pub fn verify_stripe_signature(
     }
     let mac = authenticator(secret, raw, payload)?;
     let verified = fields
-        .filter_map(|(name, value)| (name == "v1" && value.len() == 64).then_some(value))
+        .filter_map(|(name, value)| {
+            (name == "v1"
+                && value.len() == 64
+                && value
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')))
+            .then_some(value)
+        })
         .any(|value| {
             let mut decoded = [0; 32];
             hex::decode_to_slice(value, &mut decoded).is_ok()
@@ -73,7 +81,7 @@ pub fn verify_stripe_signature(
     if !verified {
         return Err(PaymentError::InvalidSignature);
     }
-    if now_unix.abs_diff(time) > tolerance.as_secs() {
+    if !tolerance.is_zero() && now_unix.abs_diff(time) > tolerance.as_secs() {
         return Err(PaymentError::ExpiredSignature);
     }
     Ok(())

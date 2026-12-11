@@ -1,11 +1,11 @@
 use std::{borrow::Cow, fmt, fmt::Write as _, sync::Arc, time::Duration};
 
-use http::{HeaderMap, HeaderValue, Method, Request, Response, header};
+use http::{HeaderMap, HeaderValue, Method, Request, Response, Uri, header};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
-use url::Url;
+use url::{Url, form_urlencoded};
 
 use super::{HTTP, HttpClient, HttpError};
 use crate::bond::{AlreadyBonded, Registry};
@@ -29,6 +29,28 @@ pub struct RequestOptions {
     pub timeout: Option<Duration>,
     pub cancel: CancellationToken,
     pub redirect: RedirectMode,
+    pub credentials: Option<CredentialsMode>,
+    pub response_type: Option<ResponseType>,
+}
+
+/// Whether to include credentials (cookies) in an outbound HTTP request.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CredentialsMode {
+    Omit,
+    SameOrigin,
+    Include,
+}
+
+/// Expected response payload representation for an outbound HTTP request.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ResponseType {
+    Json,
+    Text,
+    Blob,
+    #[serde(rename = "arraybuffer")]
+    ArrayBuffer,
 }
 
 /// How an outbound HTTP client handles redirect status codes.
@@ -61,6 +83,16 @@ impl RequestError {
             Self::Rejected(response) => Some(response),
             _ => None,
         }
+    }
+
+    /// Return whether the request failed due to a timeout.
+    pub fn is_timeout(&self) -> bool {
+        matches!(self, Self::Transport(error) if error.is_timeout())
+    }
+
+    /// Return whether the request was explicitly cancelled.
+    pub fn is_cancelled(&self) -> bool {
+        matches!(self, Self::Cancelled)
     }
 }
 
@@ -170,12 +202,32 @@ impl<'a> ApplicationClient<'a> {
         } else {
             method
         };
-        let url = build_url(
-            options.base_url.as_deref(),
-            url,
-            &options.query,
-            self.wire_format,
-        )?;
+        let has_base = options
+            .base_url
+            .as_deref()
+            .is_some_and(|base| !base.is_empty());
+        let (wire_uri, requested_url) = if has_base || Url::parse(url).is_ok() {
+            let parsed = build_url(
+                options.base_url.as_deref(),
+                url,
+                &options.query,
+                self.wire_format,
+            )?;
+            let mut wire_url = parsed.clone();
+            wire_url.set_fragment(None);
+            let uri: Uri = wire_url
+                .as_str()
+                .parse()
+                .map_err(|_| HttpError::InvalidRequest)?;
+            (uri, Some(parsed))
+        } else if bonded.is_some() {
+            (
+                build_relative_uri(url, &options.query, self.wire_format)?,
+                None,
+            )
+        } else {
+            return Err(HttpError::InvalidRequest.into());
+        };
         if matches!(method, Method::GET | Method::HEAD) && !matches!(body, RequestBody::Empty) {
             return Err(HttpError::InvalidRequest.into());
         }
@@ -188,24 +240,29 @@ impl<'a> ApplicationClient<'a> {
             ),
             RequestBody::Bytes(value) => (value, None),
         };
-        if let Some(content_type) = if self.wire_format == WireFormat::Fetch {
-            Some("application/json")
-        } else {
-            content_type
-        } {
+        if bonded.is_none()
+            && let Some(content_type) = if self.wire_format == WireFormat::Fetch {
+                Some("application/json")
+            } else {
+                content_type
+            }
+        {
             options
                 .headers
                 .entry(header::CONTENT_TYPE)
                 .or_insert(HeaderValue::from_static(content_type));
         }
-        let mut wire_url = url.clone();
-        wire_url.set_fragment(None);
-        let mut request = Request::builder()
+        let mut builder = Request::builder()
             .method(method)
-            .uri(wire_url.as_str())
-            .extension(options.redirect)
-            .body(data)
-            .map_err(|_| HttpError::InvalidRequest)?;
+            .uri(wire_uri)
+            .extension(options.redirect);
+        if let Some(credentials) = options.credentials {
+            builder = builder.extension(credentials);
+        }
+        if let Some(response_type) = options.response_type {
+            builder = builder.extension(response_type);
+        }
+        let mut request = builder.body(data).map_err(|_| HttpError::InvalidRequest)?;
         *request.headers_mut() = options.headers;
         let client = bonded.unwrap_or_else(|| self.fallback.clone());
         let timeout = options.timeout.filter(|timeout| !timeout.is_zero());
@@ -214,7 +271,9 @@ impl<'a> ApplicationClient<'a> {
             _ = options.cancel.cancelled() => return Err(RequestError::Cancelled),
             result = client.request_with_status(request, timeout) => result?,
         };
-        response.extensions_mut().insert(RequestedUrl(url));
+        if let Some(url) = requested_url {
+            response.extensions_mut().insert(RequestedUrl(url));
+        }
         if response.status().is_success() {
             Ok(response)
         } else {
@@ -340,6 +399,56 @@ fn build_url(
     Ok(url)
 }
 
+fn build_relative_uri(
+    url: &str,
+    query: &[(String, String)],
+    wire_format: WireFormat,
+) -> Result<Uri, HttpError> {
+    if url.is_empty()
+        || url.starts_with("//")
+        || url.contains('\\')
+        || url.chars().any(char::is_control)
+    {
+        return Err(HttpError::InvalidRequest);
+    }
+    let without_fragment = url.split_once('#').map_or(url, |(before, _)| before);
+    if without_fragment.is_empty() {
+        return Err(HttpError::InvalidRequest);
+    }
+    let mut wire = without_fragment.to_owned();
+    if !query.is_empty() {
+        let encoded = if wire_format == WireFormat::Fetch {
+            form_urlencoded::Serializer::new(String::new())
+                .extend_pairs(query)
+                .finish()
+        } else {
+            let mut params = String::new();
+            for (name, value) in query {
+                if !params.is_empty() {
+                    params.push('&');
+                }
+                write!(
+                    &mut params,
+                    "{}={}",
+                    utf8_percent_encode(name, QUERY_COMPONENT),
+                    utf8_percent_encode(value, QUERY_COMPONENT),
+                )
+                .expect("string formatting succeeds");
+            }
+            params
+        };
+        if !encoded.is_empty() {
+            wire.push(if wire.contains('?') { '&' } else { '?' });
+            wire.push_str(&encoded);
+        }
+    }
+    let uri: Uri = wire.parse().map_err(|_| HttpError::InvalidRequest)?;
+    if uri.scheme().is_some() || uri.authority().is_some() {
+        return Err(HttpError::InvalidRequest);
+    }
+    Ok(uri)
+}
+
 #[derive(Clone)]
 struct RequestedUrl(Url);
 
@@ -352,13 +461,20 @@ pub fn request_url(response: &Response<Vec<u8>>) -> Option<&Url> {
 }
 
 /// Decode the JSON response when the server returned one.
-pub fn response_json<T: DeserializeOwned>(response: &Response<Vec<u8>>) -> Option<T> {
+///
+/// Returns `Ok(None)` for `204 No Content`, an empty body, or a literal JSON `null`,
+/// and `Err(HttpError::InvalidResponse)` when a non-empty body contains malformed JSON.
+pub fn response_json<T: DeserializeOwned>(
+    response: &Response<Vec<u8>>,
+) -> Result<Option<T>, HttpError> {
     if response.status() == http::StatusCode::NO_CONTENT {
-        return None;
+        return Ok(None);
     }
-    serde_json::from_str(&response_text(response))
-        .ok()
-        .flatten()
+    let text = response_text(response);
+    if text.is_empty() {
+        return Ok(None);
+    }
+    serde_json::from_str::<Option<T>>(&text).map_err(|_| HttpError::InvalidResponse)
 }
 
 /// Wire status text supplied by a transport with HTTP/1 reason phrase support.

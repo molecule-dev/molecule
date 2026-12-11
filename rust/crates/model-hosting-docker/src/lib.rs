@@ -565,8 +565,8 @@ fn create_body(spec: &EndpointSpec, config: &Config) -> Result<Value, Error> {
     if !spec.command.is_empty() {
         request["Cmd"] = json!(spec.command);
     }
-    if let Some(cpus) = spec.cpu {
-        request["HostConfig"]["NanoCpus"] = json!(u64::from(cpus.get()) * 1_000_000_000);
+    if let Some(cpus) = spec.cpu_cores() {
+        request["HostConfig"]["NanoCpus"] = json!((cpus * 1_000_000_000.0).round() as u64);
     }
     if let Some(memory) = spec.memory_mb {
         request["HostConfig"]["Memory"] = json!(u64::from(memory.get()) * 1024 * 1024);

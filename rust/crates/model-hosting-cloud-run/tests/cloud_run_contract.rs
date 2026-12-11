@@ -61,6 +61,7 @@ async fn cloud_run_signs_service_account_assertions_and_scopes_lifecycle_writes(
             let progress = progress.clone();
             move |status| progress.lock().unwrap().push(status)
         })),
+        ..DeployOptions::default()
     };
     let endpoint = provider.deploy(&spec, options.clone()).await.unwrap();
     assert_eq!(endpoint.id, ID);
@@ -362,7 +363,7 @@ async fn cloud_run_maps_cpu_and_gpu_specs_handles_failed_rollouts_pagination_and
 
     // GPU service spec enforces >= 4 CPU / 16384Mi, instance-billed (cpuIdle: false), runtimeServiceAccount set when non-empty.
     let mut gpu_spec = spec();
-    gpu_spec.cpu = NonZeroU16::new(2);
+    gpu_spec.cpu = Some(2.0);
     gpu_spec.memory_mb = NonZeroU32::new(4096);
     let gpu_body = to_run_service(&gpu_spec, Some("runner@acme.iam.gserviceaccount.com"));
     assert_eq!(
@@ -478,6 +479,7 @@ async fn cloud_run_maps_cpu_and_gpu_specs_handles_failed_rollouts_pagination_and
             DeployOptions {
                 timeout: Some(Duration::from_secs(2)),
                 progress: None,
+                ..DeployOptions::default()
             },
         )
         .await

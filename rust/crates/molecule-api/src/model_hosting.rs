@@ -60,8 +60,12 @@ pub struct EndpointSpec {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub secret_env: BTreeMap<String, String>,
     pub accelerator: Accelerator,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cpu: Option<NonZeroU16>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_optional_positive_cpu"
+    )]
+    pub cpu: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub memory_mb: Option<NonZeroU32>,
     pub region: String,
@@ -70,6 +74,28 @@ pub struct EndpointSpec {
     pub access: Access,
     #[serde(default)]
     pub server_enforces_auth: bool,
+}
+
+impl EndpointSpec {
+    /// Return the configured positive, finite vCPU allocation, if any.
+    pub fn cpu_cores(&self) -> Option<f64> {
+        self.cpu.filter(|cpu| cpu.is_finite() && *cpu > 0.0)
+    }
+}
+
+fn deserialize_optional_positive_cpu<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<f64>::deserialize(deserializer)?;
+    if let Some(cpu) = value
+        && (!cpu.is_finite() || cpu <= 0.0)
+    {
+        return Err(serde::de::Error::custom(
+            "cpu must be a finite positive number",
+        ));
+    }
+    Ok(value)
 }
 
 impl fmt::Debug for EndpointSpec {
@@ -94,7 +120,7 @@ pub enum EndpointStatus {
     Removed,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Endpoint {
     pub id: String,
@@ -123,10 +149,22 @@ pub struct Capabilities {
     pub cold_start_hint: Option<String>,
 }
 
+pub type LogCallback = Arc<dyn Fn(&str) + Send + Sync>;
+
 #[derive(Clone, Default)]
 pub struct DeployOptions {
     pub progress: Option<Arc<dyn Fn(EndpointStatus) + Send + Sync>>,
+    pub log: Option<LogCallback>,
     pub timeout: Option<Duration>,
+}
+
+impl DeployOptions {
+    /// Emit one provider progress line to the caller's log callback, if configured.
+    pub fn emit_log(&self, line: &str) {
+        if let Some(log) = &self.log {
+            log(line);
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]

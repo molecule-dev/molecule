@@ -331,6 +331,7 @@ pub enum SqlDialect {
     Postgres,
     Sqlite,
     Mysql,
+    DuckDb,
 }
 
 /// A thread-safe pool that can lease connections and start transactions.
@@ -433,8 +434,14 @@ impl Error for RollbackFailure {
     }
 }
 
+pub(crate) type AmbientTransactionSlot = Arc<Mutex<Option<Box<dyn Transaction>>>>;
+
 tokio::task_local! {
-    static ACTIVE_TRANSACTION: Arc<Mutex<Option<Box<dyn Transaction>>>>;
+    static ACTIVE_TRANSACTION: AmbientTransactionSlot;
+}
+
+pub(crate) fn active_transaction_slot() -> Option<AmbientTransactionSlot> {
+    ACTIVE_TRANSACTION.try_with(Arc::clone).ok()
 }
 
 /// Return whether the current async task is executing inside an active ambient transaction.
@@ -450,7 +457,7 @@ pub async fn query_in_context(
     text: &str,
     parameters: &[Parameter<'_>],
 ) -> Result<QueryResult, DatabaseError> {
-    if let Ok(slot) = ACTIVE_TRANSACTION.try_with(Arc::clone) {
+    if let Some(slot) = active_transaction_slot() {
         let mut guard = slot.lock().await;
         if let Some(transaction) = guard.as_mut() {
             return transaction.query(text, parameters).await;

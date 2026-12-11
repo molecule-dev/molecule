@@ -371,6 +371,7 @@ async fn modal_deploys_polls_health_enriches_inventory_scales_and_stops_idempote
             DeployOptions {
                 progress: None,
                 timeout: Some(Duration::from_secs(2)),
+                ..DeployOptions::default()
             },
         )
         .await
@@ -408,6 +409,7 @@ async fn modal_deploys_polls_health_enriches_inventory_scales_and_stops_idempote
             DeployOptions {
                 progress: None,
                 timeout: Some(Duration::from_secs(2)),
+                ..DeployOptions::default()
             },
         )
         .await

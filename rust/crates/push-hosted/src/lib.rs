@@ -1,4 +1,12 @@
-//! Push notifications signed by the project's Molecule Services gateway.
+//! Push notifications signed by the project's Molecule Services gateway and Firebase Cloud Messaging (FCM HTTP v1).
+
+pub mod fcm;
+
+pub use fcm::{
+    DEFAULT_FCM_BASE_URL, DEFAULT_TOKEN_URI, FCM_SCOPE, FcmConfig, FcmProvider, FcmPushError,
+    FcmServiceAccount, build_fcm_message, build_service_account_jwt,
+    register_secrets as register_fcm_secrets, secret_definitions as fcm_secret_definitions,
+};
 
 use std::{fmt, time::Duration};
 

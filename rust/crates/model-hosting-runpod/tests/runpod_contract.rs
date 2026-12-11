@@ -40,6 +40,7 @@ async fn runpod_creates_updates_scales_and_removes_a_scoped_fixture() {
             move |status| progress.lock().unwrap().push(status)
         })),
         timeout: Some(Duration::from_secs(1)),
+        ..DeployOptions::default()
     };
     let spec = spec();
     assert_eq!(gpu_ids(&spec.accelerator).unwrap(), "AMPERE_24,ADA_24");

@@ -393,7 +393,7 @@ async fn revenuecat_provider_notifications_secrets_and_helpers_match_typescript(
     assert!(matches!(
         notice.entitlement,
         NotificationEntitlement::Renew {
-            auto_renews: true,
+            auto_renews: Some(true),
             ..
         }
     ));
@@ -421,7 +421,7 @@ async fn revenuecat_provider_notifications_secrets_and_helpers_match_typescript(
         lifetime_notice.entitlement,
         NotificationEntitlement::Renew {
             expires_at: None,
-            auto_renews: false,
+            auto_renews: Some(false),
             ..
         }
     ));
@@ -449,7 +449,7 @@ async fn revenuecat_provider_notifications_secrets_and_helpers_match_typescript(
     assert!(matches!(
         unsub_notice.entitlement,
         NotificationEntitlement::Renew {
-            auto_renews: false,
+            auto_renews: Some(false),
             ..
         }
     ));

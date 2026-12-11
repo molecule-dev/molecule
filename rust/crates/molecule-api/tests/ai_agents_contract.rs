@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use molecule_api::{
-    ai::Usage,
+    ai::{CacheTtl, Thinking, Usage},
     ai_agents::{
-        AI_AGENTS, Conversation, Provider, RunFailure, RunInput, RunResult, Step, ToolCall,
-        get_all_providers, get_provider, get_provider_by_name, has_provider, require_provider,
-        set_named_provider, set_provider,
+        AI_AGENTS, CancellationToken, Conversation, Provider, RunFailure, RunInput, RunResult,
+        Step, ToolCall, get_all_providers, get_provider, get_provider_by_name, has_provider,
+        require_provider, set_named_provider, set_provider,
     },
     bond::Registry,
 };
@@ -100,4 +100,33 @@ async fn swappable_agent_result_preserves_the_public_wire_shape() {
     let decoded: RunResult =
         serde_json::from_value(serde_json::to_value(&result).unwrap()).unwrap();
     assert_eq!(decoded, result);
+}
+
+#[test]
+fn ai_agents_run_input_augmented_fields_and_cancellation_token_reexport() {
+    let mut input = RunInput::new(Conversation::Task("audit".into()));
+    assert!(input.thinking.is_none());
+    assert!(input.stream.is_none());
+    assert!(input.cache_ttl.is_none());
+    assert!(input.max_tool_result_chars.is_none());
+    assert!(!input.final_synthesis_on_budget_exhaustion);
+
+    let cancel = CancellationToken::new();
+    input.thinking = Some(Thinking {
+        budget_tokens: 2048,
+        effort: None,
+    });
+    input.stream = Some(true);
+    input.cache_ttl = Some(CacheTtl::OneHour);
+    input.max_tool_result_chars = Some(8_192);
+    input.final_synthesis_on_budget_exhaustion = true;
+    input.cancellation = cancel.clone();
+
+    assert_eq!(input.stream, Some(true));
+    assert_eq!(input.cache_ttl, Some(CacheTtl::OneHour));
+    assert_eq!(input.max_tool_result_chars, Some(8_192));
+    assert!(input.final_synthesis_on_budget_exhaustion);
+    assert!(!cancel.is_cancelled());
+    cancel.cancel();
+    assert!(input.cancellation.is_cancelled());
 }

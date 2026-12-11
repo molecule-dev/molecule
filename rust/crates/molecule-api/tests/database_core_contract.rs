@@ -12,12 +12,13 @@ use std::{
 use molecule_api::{
     bond::Registry,
     data_store::{
-        DataStoreClient, FindManyOptions, OrderBy, OrderDirection, SqlDataStore, WhereCondition,
+        Comparison, DataStore, DataStoreClient, DataStoreProvider, Filter, FindManyOptions,
+        Identifier, MAX_DEFAULT_LIMIT, OrderBy, OrderDirection, SqlDataStore, WhereCondition,
         WhereOperator, get_store, has_store, set_store,
     },
     database::{
         Cell, Connection, Database, DatabaseClient, DatabaseConfig, DatabaseError, DatabaseFuture,
-        DatabaseSsl, ErrorKind, Parameter, PoolStats, QueryResult, SqlDialect, Transaction,
+        DatabaseSsl, ErrorKind, Field, Parameter, PoolStats, QueryResult, SqlDialect, Transaction,
         get_pool, has_active_transaction, has_pool,
         migration::{
             MigrationFuture, MigrationOptions, MigrationPlan, MigrationSummary, Migrator,
@@ -248,7 +249,7 @@ async fn database_core_pool_store_and_migrator_bonds_follow_contract() {
     let mut conn = pool_client.connect().await.unwrap();
     let _ = conn.query("SELECT 2", &[]).await.unwrap();
 
-    // Swappable DataStore bond backed by SqlDataStore supports select + orderBy without limit
+    // Swappable DataStore bond backed by SqlDataStore supports select + orderBy with default cap
     set_store(&registry, Arc::new(SqlDataStore::new(Arc::clone(&pool)))).unwrap();
     assert!(store_client.has_store());
     let store = store_client.get_store().unwrap();
@@ -277,7 +278,7 @@ async fn database_core_pool_store_and_migrator_bonds_follow_contract() {
     assert!(queries.iter().any(|sql| {
         sql.contains(r#"SELECT "id", "title" FROM "items""#)
             && sql.contains(r#"ORDER BY "createdAt" DESC"#)
-            && !sql.contains("LIMIT")
+            && sql.contains("LIMIT $2")
     }));
 
     // Migrator bond + run_migrations
@@ -471,4 +472,436 @@ fn database_core_query_guards_config_and_sql_compatibility_match_contract() {
         source: None,
     };
     assert_eq!(to_value(&opts).unwrap(), json!({"provider": "mysql"}));
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum RecordedParam {
+    Null,
+    Boolean(bool),
+    Integer(i64),
+    Text(String),
+    Uuid(uuid::Uuid),
+    Date(String),
+    Timestamp(String),
+    Other(&'static str),
+}
+
+fn record_params(params: &[Parameter<'_>]) -> Vec<RecordedParam> {
+    params
+        .iter()
+        .map(|param| match param {
+            Parameter::Null(_) => RecordedParam::Null,
+            Parameter::Boolean(v) => RecordedParam::Boolean(*v),
+            Parameter::Integer(v) => RecordedParam::Integer(*v),
+            Parameter::Text(v) => RecordedParam::Text((*v).to_owned()),
+            Parameter::Uuid(v) => RecordedParam::Uuid(*v),
+            Parameter::Date(v) => RecordedParam::Date(v.to_string()),
+            Parameter::Timestamp(v) => RecordedParam::Timestamp(v.to_rfc3339()),
+            _ => RecordedParam::Other("other"),
+        })
+        .collect()
+}
+
+struct DialectDb {
+    dialect: SqlDialect,
+    uuid_pk: bool,
+    log: Mutex<Vec<(String, String, Vec<RecordedParam>)>>,
+    nested_begins: AtomicUsize,
+}
+
+impl DialectDb {
+    fn new(dialect: SqlDialect, uuid_pk: bool) -> Arc<Self> {
+        Arc::new(Self {
+            dialect,
+            uuid_pk,
+            log: Mutex::new(Vec::new()),
+            nested_begins: AtomicUsize::new(0),
+        })
+    }
+
+    fn respond(&self, via: &str, text: &str, parameters: &[Parameter<'_>]) -> QueryResult {
+        self.log
+            .lock()
+            .unwrap()
+            .push((via.to_owned(), text.to_owned(), record_params(parameters)));
+        if text.starts_with("SHOW FULL COLUMNS FROM") {
+            return QueryResult {
+                rows: vec![
+                    BTreeMap::from([
+                        ("Field".to_owned(), Cell::Text("id".to_owned())),
+                        ("Type".to_owned(), Cell::Text("int".to_owned())),
+                        ("Key".to_owned(), Cell::Text("PRI".to_owned())),
+                        ("Extra".to_owned(), Cell::Text("auto_increment".to_owned())),
+                    ]),
+                    BTreeMap::from([
+                        ("Field".to_owned(), Cell::Text("created_at".to_owned())),
+                        ("Type".to_owned(), Cell::Text("datetime(3)".to_owned())),
+                        ("Key".to_owned(), Cell::Text(String::new())),
+                        ("Extra".to_owned(), Cell::Text(String::new())),
+                    ]),
+                    BTreeMap::from([
+                        ("Field".to_owned(), Cell::Text("due_date".to_owned())),
+                        ("Type".to_owned(), Cell::Text("date".to_owned())),
+                        ("Key".to_owned(), Cell::Text(String::new())),
+                        ("Extra".to_owned(), Cell::Text(String::new())),
+                    ]),
+                    BTreeMap::from([
+                        ("Field".to_owned(), Cell::Text("title".to_owned())),
+                        ("Type".to_owned(), Cell::Text("varchar(255)".to_owned())),
+                        ("Key".to_owned(), Cell::Text(String::new())),
+                        ("Extra".to_owned(), Cell::Text(String::new())),
+                    ]),
+                ],
+                row_count: Some(4),
+                fields: Vec::new(),
+            };
+        }
+        if text.contains("SELECT LAST_INSERT_ID()") {
+            return QueryResult {
+                rows: vec![BTreeMap::from([("id".to_owned(), Cell::Integer(7))])],
+                row_count: Some(1),
+                fields: Vec::new(),
+            };
+        }
+        if text.contains("LEFT JOIN") && text.contains("ON FALSE") {
+            return QueryResult {
+                rows: Vec::new(),
+                row_count: Some(0),
+                fields: vec![Field {
+                    name: "id".to_owned(),
+                    data_type_id: if self.uuid_pk { Some(2950) } else { Some(25) },
+                }],
+            };
+        }
+        if text.starts_with("SELECT ") && text.contains("FOR UPDATE") {
+            return QueryResult {
+                rows: vec![BTreeMap::from([
+                    ("id".to_owned(), Cell::Integer(7)),
+                    ("title".to_owned(), Cell::Text("old".to_owned())),
+                ])],
+                row_count: Some(1),
+                fields: Vec::new(),
+            };
+        }
+        QueryResult {
+            rows: vec![BTreeMap::from([
+                ("id".to_owned(), Cell::Integer(7)),
+                ("title".to_owned(), Cell::Text("ok".to_owned())),
+            ])],
+            row_count: Some(1),
+            fields: Vec::new(),
+        }
+    }
+}
+
+struct DialectTx(Arc<DialectDb>);
+
+impl Connection for DialectTx {
+    fn sql_dialect(&self) -> SqlDialect {
+        self.0.dialect
+    }
+
+    fn query<'a>(
+        &'a mut self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        let res = self.0.respond("tx", text, parameters);
+        Box::pin(async move { Ok(res) })
+    }
+}
+
+impl Transaction for DialectTx {
+    fn begin_nested(&mut self) -> DatabaseFuture<'_, Box<dyn Transaction + '_>> {
+        self.0.nested_begins.fetch_add(1, Ordering::SeqCst);
+        let db = Arc::clone(&self.0);
+        Box::pin(async move { Ok(Box::new(DialectTx(db)) as Box<dyn Transaction>) })
+    }
+
+    fn commit<'a>(self: Box<Self>) -> DatabaseFuture<'a, ()>
+    where
+        Self: 'a,
+    {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn rollback<'a>(self: Box<Self>) -> DatabaseFuture<'a, ()>
+    where
+        Self: 'a,
+    {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+struct DialectHandle(Arc<DialectDb>);
+
+impl Database for DialectHandle {
+    fn sql_dialect(&self) -> SqlDialect {
+        self.0.dialect
+    }
+
+    fn supports_interactive_transactions(&self) -> bool {
+        true
+    }
+
+    fn query<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        let res = self.0.respond("pool", text, parameters);
+        Box::pin(async move { Ok(res) })
+    }
+
+    fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+        let db = Arc::clone(&self.0);
+        Box::pin(async move { Ok(Box::new(DialectTx(db)) as Box<dyn Connection>) })
+    }
+
+    fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+        let db = Arc::clone(&self.0);
+        Box::pin(async move { Ok(Box::new(DialectTx(db)) as Box<dyn Transaction>) })
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async {})
+    }
+}
+
+#[tokio::test]
+async fn data_store_duckdb_dialect_ambient_tx_and_find_many_limit_semantics() {
+    // SqlDialect::DuckDb uses ANSI double-quote identifier quoting
+    let duck_raw = DialectDb::new(SqlDialect::DuckDb, false);
+    let duck_pool: Arc<dyn Database> = Arc::new(DialectHandle(Arc::clone(&duck_raw)));
+    let duck_store = SqlDataStore::new(Arc::clone(&duck_pool));
+
+    // Default limit cap = 10_000, clamping > 10_000, and limit = 0
+    let _ = duck_store
+        .find_many("events", FindManyOptions::default())
+        .await
+        .unwrap();
+    let _ = duck_store
+        .find_many(
+            "events",
+            FindManyOptions {
+                limit: Some(50_000),
+                ..FindManyOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let _ = duck_store
+        .find_many(
+            "events",
+            FindManyOptions {
+                limit: Some(0),
+                offset: Some(5),
+                ..FindManyOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+
+    let log = duck_raw.log.lock().unwrap().clone();
+    assert_eq!(log[0].1, r#"SELECT * FROM "events" LIMIT $1"#);
+    assert_eq!(
+        log[0].2,
+        vec![RecordedParam::Integer(i64::from(MAX_DEFAULT_LIMIT))]
+    );
+    assert_eq!(
+        log[1].2,
+        vec![RecordedParam::Integer(i64::from(MAX_DEFAULT_LIMIT))]
+    );
+    assert_eq!(log[2].1, r#"SELECT * FROM "events" LIMIT $1 OFFSET $2"#);
+    assert_eq!(
+        log[2].2,
+        vec![RecordedParam::Integer(0), RecordedParam::Integer(5)]
+    );
+
+    // DataStore reads and writes inside with_ambient_transaction route through the active tx
+    let pg_raw = DialectDb::new(SqlDialect::Postgres, false);
+    let pg_pool: Arc<dyn Database> = Arc::new(DialectHandle(Arc::clone(&pg_raw)));
+    let pg_store = SqlDataStore::new(Arc::clone(&pg_pool));
+    with_ambient_transaction(pg_pool.as_ref(), || async {
+        let _ = pg_store
+            .find_many("items", FindManyOptions::default())
+            .await?;
+        let mut data = serde_json::Map::new();
+        data.insert("title".to_owned(), json!("in-tx"));
+        let _ = pg_store.create("items", &data).await?;
+        Ok::<_, DatabaseError>(())
+    })
+    .await
+    .unwrap();
+    let pg_log = pg_raw.log.lock().unwrap().clone();
+    assert_eq!(pg_log.len(), 2);
+    assert!(pg_log.iter().all(|(via, _, _)| via == "tx"));
+}
+
+#[tokio::test]
+async fn data_store_mysql_offset_without_limit_iso_datetime_coercion_and_ambient_nested_tx() {
+    let mysql_raw = DialectDb::new(SqlDialect::Mysql, false);
+    let mysql_pool: Arc<dyn Database> = Arc::new(DialectHandle(Arc::clone(&mysql_raw)));
+    let ds = DataStore::new(Arc::clone(&mysql_pool));
+    let table = Identifier::new("tasks").unwrap();
+
+    // MySQL OFFSET without LIMIT emits LIMIT 18446744073709551615 OFFSET $1
+    let _ = ds
+        .find_with_options(&table, None, &[], &[], None, Some(15))
+        .await
+        .unwrap();
+    {
+        let log = mysql_raw.log.lock().unwrap();
+        assert_eq!(
+            log[0].1,
+            "SELECT * FROM `tasks` LIMIT 18446744073709551615 OFFSET $1"
+        );
+        assert_eq!(log[0].2, vec![RecordedParam::Integer(15)]);
+    }
+    mysql_raw.log.lock().unwrap().clear();
+
+    // MySQL ISO-8601 datetime coercion on create, update_where, and update_count + ambient tx savepoint
+    let iso = "2026-07-04T15:30:45.123Z";
+    let fields = [
+        (Identifier::new("created_at").unwrap(), Parameter::Text(iso)),
+        (Identifier::new("due_date").unwrap(), Parameter::Text(iso)),
+        (Identifier::new("title").unwrap(), Parameter::Text(iso)),
+    ];
+    with_ambient_transaction(mysql_pool.as_ref(), || async {
+        let _ = ds.create(&table, &fields, &[]).await?;
+        let filter = [Filter {
+            column: Identifier::new("id").unwrap(),
+            comparison: Comparison::Equal(Parameter::Integer(7)),
+        }];
+        let _ = ds.update_where(&table, &filter, &fields).await?;
+        let _ = ds.update_count(&table, &filter, &fields).await?;
+        Ok::<_, DatabaseError>(())
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(mysql_raw.nested_begins.load(Ordering::SeqCst), 2);
+    let log = mysql_raw.log.lock().unwrap().clone();
+    assert!(log.iter().all(|(via, _, _)| via == "tx"));
+
+    let insert_entry = log
+        .iter()
+        .find(|(_, sql, _)| sql.starts_with("INSERT INTO `tasks`"))
+        .unwrap();
+    assert_eq!(
+        insert_entry.2,
+        vec![
+            RecordedParam::Timestamp("2026-07-04T15:30:45.123+00:00".to_owned()),
+            RecordedParam::Date("2026-07-04".to_owned()),
+            RecordedParam::Text(iso.to_owned()),
+        ]
+    );
+
+    let update_entries: Vec<_> = log
+        .iter()
+        .filter(|(_, sql, _)| sql.starts_with("UPDATE `tasks` SET"))
+        .collect();
+    assert_eq!(update_entries.len(), 2);
+    for entry in update_entries {
+        assert_eq!(
+            entry.2[0..3],
+            [
+                RecordedParam::Timestamp("2026-07-04T15:30:45.123+00:00".to_owned()),
+                RecordedParam::Date("2026-07-04".to_owned()),
+                RecordedParam::Text(iso.to_owned()),
+            ]
+        );
+    }
+}
+
+#[tokio::test]
+async fn data_store_postgres_null_literal_and_uuid_id_binding_contract() {
+    // 1) Value::Null emits SQL NULL instead of binding a Text OID parameter
+    let pg_raw = DialectDb::new(SqlDialect::Postgres, true);
+    let pg_pool: Arc<dyn Database> = Arc::new(DialectHandle(Arc::clone(&pg_raw)));
+    let store = SqlDataStore::new(Arc::clone(&pg_pool));
+
+    let mut create_data = serde_json::Map::new();
+    create_data.insert("count".to_owned(), serde_json::Value::Null);
+    create_data.insert("title".to_owned(), json!("nullable-row"));
+    let _ = store.create("records", &create_data).await.unwrap();
+
+    let insert_entry = pg_raw
+        .log
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(_, sql, _)| sql.starts_with(r#"INSERT INTO "records""#))
+        .unwrap()
+        .clone();
+    assert!(insert_entry.1.contains("VALUES (NULL, $1)"));
+    assert_eq!(
+        insert_entry.2,
+        vec![RecordedParam::Text("nullable-row".to_owned())]
+    );
+    pg_raw.log.lock().unwrap().clear();
+
+    // 2) Valid UUID string binds Parameter::Uuid on Postgres UUID PK tables
+    let id_str = "550e8400-e29b-41d4-a716-446655440000";
+    let expected_uuid = uuid::Uuid::parse_str(id_str).unwrap();
+    let _ = store.find_by_id("records", &json!(id_str)).await.unwrap();
+    let select_entry = pg_raw
+        .log
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(_, sql, _)| sql.contains(r#"WHERE "id" = $1"#))
+        .unwrap()
+        .clone();
+    assert_eq!(select_entry.2[0], RecordedParam::Uuid(expected_uuid));
+    pg_raw.log.lock().unwrap().clear();
+
+    // 3) Malformed non-UUID string on UUID PK table returns None / affected 0 without querying rows
+    assert!(
+        store
+            .find_by_id("records", &json!("not-a-uuid"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let update_res = store
+        .update_by_id("records", &json!("not-a-uuid"), &create_data)
+        .await
+        .unwrap();
+    assert_eq!(update_res.affected, 0);
+    assert!(update_res.data.is_none());
+    let delete_res = store
+        .delete_by_id("records", &json!("not-a-uuid"))
+        .await
+        .unwrap();
+    assert_eq!(delete_res.affected, 0);
+    assert!(delete_res.data.is_none());
+    assert!(
+        !pg_raw
+            .log
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(_, sql, _)| sql.contains(r#"WHERE "id" = "#))
+    );
+
+    // 4) Non-UUID Postgres table binds Parameter::Text as usual
+    let text_pg = DialectDb::new(SqlDialect::Postgres, false);
+    let text_store = SqlDataStore::new(Arc::new(DialectHandle(Arc::clone(&text_pg))));
+    let _ = text_store
+        .find_by_id("slugs", &json!("custom-slug"))
+        .await
+        .unwrap();
+    let slug_entry = text_pg
+        .log
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(_, sql, _)| sql.contains(r#"WHERE "id" = $1"#))
+        .unwrap()
+        .clone();
+    assert_eq!(
+        slug_entry.2[0],
+        RecordedParam::Text("custom-slug".to_owned())
+    );
 }

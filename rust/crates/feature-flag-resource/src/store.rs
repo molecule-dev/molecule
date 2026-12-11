@@ -53,7 +53,7 @@ fn schema_defaults(dialect: SqlDialect) -> (&'static str, &'static str) {
                 substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))))",
             "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
         ),
-        SqlDialect::Postgres => ("gen_random_uuid()", "current_timestamp"),
+        SqlDialect::Postgres | SqlDialect::DuckDb => ("gen_random_uuid()", "current_timestamp"),
         SqlDialect::Mysql => ("(uuid())", "current_timestamp"),
     }
 }

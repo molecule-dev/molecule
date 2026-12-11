@@ -178,7 +178,7 @@ impl DeviceTokens {
             .require(DATABASE)
             .map_err(TokenError::MissingDatabase)?;
         let dialect = match database.sql_dialect() {
-            SqlDialect::Sqlite => Dialect::Sqlite,
+            SqlDialect::Sqlite | SqlDialect::DuckDb => Dialect::Sqlite,
             SqlDialect::Postgres => Dialect::Postgres,
             SqlDialect::Mysql => Dialect::Mysql,
         };

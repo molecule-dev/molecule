@@ -408,14 +408,19 @@ impl Provider for CloudRun {
 pub fn to_run_service(spec: &EndpointSpec, runtime_account: Option<&str>) -> Value {
     let gpu = matches!(spec.accelerator, Accelerator::Gpu { .. });
     let cpu = spec
-        .cpu
-        .map_or(if gpu { 4 } else { 2 }, NonZeroU16::get)
-        .max(if gpu { 4 } else { 1 });
+        .cpu_cores()
+        .unwrap_or(if gpu { 4.0 } else { 2.0 })
+        .max(if gpu { 4.0 } else { 1.0 });
+    let cpu_str = if cpu.fract() == 0.0 {
+        (cpu as u64).to_string()
+    } else {
+        cpu.to_string()
+    };
     let memory = spec
         .memory_mb
         .map_or(if gpu { 16_384 } else { 4096 }, NonZeroU32::get)
         .max(if gpu { 16_384 } else { 512 });
-    let mut limits = json!({"cpu":cpu.to_string(),"memory":format!("{memory}Mi")});
+    let mut limits = json!({"cpu":cpu_str,"memory":format!("{memory}Mi")});
     if gpu {
         limits["nvidia.com/gpu"] = json!("1");
     }

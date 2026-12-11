@@ -528,6 +528,11 @@
         "case": "swappable_agent_result_preserves_the_public_wire_shape",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/ai_agents_contract.rs"
+      },
+      {
+        "case": "ai_agents_run_input_augmented_fields_and_cancellation_token_reexport",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/ai_agents_contract.rs"
       }
     ],
     "implementation": [
@@ -5175,6 +5180,21 @@
         "case": "database_core_query_guards_config_and_sql_compatibility_match_contract",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/database_core_contract.rs"
+      },
+      {
+        "case": "data_store_duckdb_dialect_ambient_tx_and_find_many_limit_semantics",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/database_core_contract.rs"
+      },
+      {
+        "case": "data_store_mysql_offset_without_limit_iso_datetime_coercion_and_ambient_nested_tx",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/database_core_contract.rs"
+      },
+      {
+        "case": "data_store_postgres_null_literal_and_uuid_id_binding_contract",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/database_core_contract.rs"
       }
     ],
     "implementation": [
@@ -6606,6 +6626,11 @@
         "mode": "credential-live",
         "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs",
         "receipt": "rust/evidence/mailgun-inbound-registry-credential-live.json"
+      },
+      {
+        "case": "dispatch_bonded_reply_parses_rfc5322_display_names_and_rejects_empty_or_malformed_from",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/email_inbound_contract.rs"
       }
     ],
     "implementation": [
@@ -8082,6 +8107,16 @@
         "case": "fetch_client_decodes_encodings_bom_reason_phrases_and_normalizes_methods",
         "mode": "stub-server",
         "path": "rust/crates/http/tests/http_contract.rs"
+      },
+      {
+        "case": "http_core_bonded_client_allows_relative_urls_and_preserves_caller_content_type",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/http_core_contract.rs"
+      },
+      {
+        "case": "http_core_response_json_and_error_classification_helpers_match_contract",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/http_core_contract.rs"
       }
     ],
     "implementation": [
@@ -10717,6 +10752,11 @@
         "case": "model_hosting_registry_keeps_named_providers_and_validates_before_deployment",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/model_hosting_contract.rs"
+      },
+      {
+        "case": "model_hosting_supports_fractional_cpu_and_deploy_log_callbacks",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/model_hosting_contract.rs"
       }
     ],
     "implementation": [
@@ -12195,6 +12235,11 @@
         "case": "payments_core_redirects_config_errors_and_stripe_signatures_match_contract",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/payments_core_contract.rs"
+      },
+      {
+        "case": "payments_core_webhook_signature_hardening_and_error_variants_match_contract",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/payments_core_contract.rs"
       }
     ],
     "implementation": [
@@ -12585,6 +12630,11 @@
         "case": "hosted_pdf_refuses_invalid_document_requests_before_billing",
         "mode": "stub-server",
         "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "pdf_core_convenience_helpers_and_rasterize_serialization_match_contract",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/render_and_queue_core_contract.rs"
       }
     ],
     "implementation": [
@@ -13207,10 +13257,54 @@
         "case": "push_capture_preserves_failures_and_excludes_subscription_secrets",
         "mode": "contract",
         "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      },
+      {
+        "case": "push_core_native_providers_platform_resolution_and_mixed_device_routing",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/push_core_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/push.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-push-notifications-fcm": {
+    "checks": [
+      {
+        "case": "fcm_service_account_jwt_signs_and_verifies_rs256_claims_and_unescapes_pem",
+        "mode": "contract",
+        "path": "rust/crates/push-hosted/tests/fcm_contract.rs"
+      },
+      {
+        "case": "fcm_build_message_covers_normal_silent_badge_android_apns_and_data_stringification",
+        "mode": "contract",
+        "path": "rust/crates/push-hosted/tests/fcm_contract.rs"
+      },
+      {
+        "case": "fcm_secret_definitions_registers_all_four_optional_keys",
+        "mode": "contract",
+        "path": "rust/crates/push-hosted/tests/fcm_contract.rs"
+      },
+      {
+        "case": "fcm_stub_server_coalesces_concurrent_oauth_exchanges_caches_respects_skew_and_clears_cache",
+        "mode": "stub-server",
+        "path": "rust/crates/push-hosted/tests/fcm_contract.rs"
+      },
+      {
+        "case": "fcm_stub_server_normalizes_unregistered_errors_to_410_and_emits_bond_failure_telemetry",
+        "mode": "stub-server",
+        "path": "rust/crates/push-hosted/tests/fcm_contract.rs"
+      },
+      {
+        "case": "fcm_stub_server_integrates_with_mixed_web_and_fcm_send_to_devices_routing",
+        "mode": "stub-server",
+        "path": "rust/crates/push-hosted/tests/fcm_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/push-hosted/src/fcm.rs",
+      "rust/crates/push-hosted/src/lib.rs"
     ],
     "status": "verified"
   },
@@ -13379,6 +13473,11 @@
         "case": "memory_subscriber_refills_a_free_slot_without_waiting_for_earlier_handlers",
         "mode": "contract",
         "path": "rust/crates/queue/tests/queue_contract.rs"
+      },
+      {
+        "case": "queue_core_default_provider_methods_and_configurable_subscribe_defaults",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/render_and_queue_core_contract.rs"
       }
     ],
     "implementation": [
@@ -16855,7 +16954,7 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/8b7f714d39a30ef0a1c50b7b2988d75ee15447e5/scripts/verify-rust-backend.mjs"
       },
       {
-        "case": "Hosted and independent Chromium passed session renewal and account changes on SQLite and PostgreSQL with the scaffold\u2019s mounted ES512 configuration",
+        "case": "Hosted and independent Chromium passed session renewal and account changes on SQLite and PostgreSQL with the scaffold’s mounted ES512 configuration",
         "mode": "client-e2e",
         "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48353524842/job/148480313897",
@@ -17335,6 +17434,11 @@
         "case": "hosted_screenshot_rejects_unbounded_requests_and_preserves_service_errors",
         "mode": "stub-server",
         "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "screenshots_core_source_derives_and_convenience_helpers_match_contract",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/render_and_queue_core_contract.rs"
       }
     ],
     "implementation": [

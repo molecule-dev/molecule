@@ -366,7 +366,7 @@ impl PaymentProvider for AppleStore {
                 product_id: Some(v1.product_id),
                 price_id: None,
                 expires_at: v1.expires_at,
-                auto_renews: v1.auto_renews.unwrap_or(true),
+                auto_renews: v1.auto_renews,
             },
             "expired" | "refund" | "canceled" => NotificationEntitlement::Revoke,
             _ => return Ok(None),

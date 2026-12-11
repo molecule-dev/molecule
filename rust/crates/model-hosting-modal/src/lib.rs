@@ -866,8 +866,12 @@ pub fn app_source(
     if let Some(gpu) = gpu {
         fn_args.push(format!("gpu={}", to_python(&Value::String(gpu))));
     }
-    if let Some(cpu) = spec.cpu {
-        fn_args.push(format!("cpu={}", cpu.get()));
+    if let Some(cpu) = spec.cpu_cores() {
+        if cpu.fract() == 0.0 {
+            fn_args.push(format!("cpu={}", cpu as u64));
+        } else {
+            fn_args.push(format!("cpu={cpu}"));
+        }
     }
     if let Some(memory) = spec.memory_mb {
         fn_args.push(format!("memory={}", memory.get()));
@@ -1034,15 +1038,20 @@ pub fn estimate(spec: &EndpointSpec, load: ExpectedLoad) -> Result<CostEstimate,
     };
     let mut rate = match &spec.accelerator {
         Accelerator::Cpu => {
-            let cores = spec.cpu.map_or(2, u16::from);
+            let cores = spec.cpu_cores().unwrap_or(2.0);
+            let cores_label = if cores.fract() == 0.0 {
+                (cores as u64).to_string()
+            } else {
+                cores.to_string()
+            };
             let price = 0.000_013_1;
             add(
-                format!("{cores} CPU core(s)"),
+                format!("{cores_label} CPU core(s)"),
                 price,
                 "USD/core-second",
                 PRICE_SOURCE,
             );
-            f64::from(cores) * price
+            cores * price
         }
         Accelerator::Gpu { model, min_vram_gb } => {
             let gpu = model

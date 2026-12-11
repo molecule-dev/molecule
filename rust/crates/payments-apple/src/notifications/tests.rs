@@ -258,7 +258,7 @@ async fn apple_bond_projects_only_verified_current_subscription_updates() {
     assert_eq!(update.customer_id, None);
     assert!(matches!(
         update.entitlement,
-        NotificationEntitlement::Renew { product_id: Some(id), auto_renews: true, .. }
+        NotificationEntitlement::Renew { product_id: Some(id), auto_renews: None, .. }
             if id == "rust-catalog-subscription"
     ));
     for event in ["CONSUMPTION_REQUEST", "DID_FAIL_TO_RENEW", "rust-unknown"] {

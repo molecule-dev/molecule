@@ -260,7 +260,7 @@ impl Capture {
                 product_id: subscription.product_id,
                 price_id: subscription.price_id,
                 expires_at: subscription.expires_at,
-                auto_renews: subscription.auto_renews,
+                auto_renews: Some(subscription.auto_renews),
             },
             _ => NotificationEntitlement::Observe,
         };

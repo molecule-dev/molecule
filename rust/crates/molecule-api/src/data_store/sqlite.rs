@@ -8,6 +8,12 @@ pub(super) async fn query_result(
 ) -> Result<QueryResult, DatabaseError> {
     match access {
         Access::Pool(database) => {
+            if let Some(slot) = crate::database::active_transaction_slot() {
+                let mut guard = slot.lock().await;
+                if let Some(transaction) = guard.as_mut() {
+                    return declared_json_result(transaction.as_mut(), table, query).await;
+                }
+            }
             let mut connection = database.connect().await?;
             declared_json_result(connection.as_mut(), table, query).await
         }

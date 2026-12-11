@@ -193,6 +193,7 @@ impl Capture {
             last4: card.last4,
             exp_month: card.exp_month,
             exp_year: year,
+            customer_id: customer_id.clone(),
         };
         state.cards.methods.insert(
             id.clone(),

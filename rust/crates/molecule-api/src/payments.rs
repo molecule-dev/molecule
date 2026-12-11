@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use async_trait::async_trait;
+pub use http::HeaderMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
@@ -231,6 +232,8 @@ pub struct PaymentMethod {
     pub last4: String,
     pub exp_month: u8,
     pub exp_year: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub customer_id: Option<String>,
 }
 
 /// A subscription change either starts hosted checkout or applies immediately.
@@ -328,6 +331,8 @@ pub struct BillingOperations<'a> {
 pub enum PaymentError {
     Unsupported,
     InvalidInput,
+    NotFound,
+    InvalidState,
     OwnershipMismatch,
     RecordsUnavailable,
     InvalidSignature,
@@ -369,6 +374,10 @@ impl fmt::Display for PaymentError {
                 formatter.write_str("payment provider does not implement this operation")
             }
             Self::InvalidInput => formatter.write_str("invalid payment operation input"),
+            Self::NotFound => formatter.write_str("payment resource not found"),
+            Self::InvalidState => {
+                formatter.write_str("payment is in an invalid state for this operation")
+            }
             Self::OwnershipMismatch => {
                 formatter.write_str("the payment does not belong to this account")
             }
@@ -429,7 +438,7 @@ pub enum NotificationEntitlement {
         product_id: Option<String>,
         price_id: Option<String>,
         expires_at: Option<String>,
-        auto_renews: bool,
+        auto_renews: Option<bool>,
     },
     Revoke,
     Observe,

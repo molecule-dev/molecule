@@ -185,11 +185,13 @@ pub async fn dispatch_bonded_reply(
     reply: Reply,
 ) -> Result<ReplyResult> {
     let delivery = bonds.get(EMAILS).ok_or(InboundError::NotConfigured)?;
+    let to = parse_reply_address(&original.from)?;
     let from = reply
         .from
-        .or_else(|| original.to.first().cloned())
-        .filter(|from| !from.is_empty())
+        .as_deref()
+        .or_else(|| original.to.first().map(String::as_str))
         .ok_or(InboundError::InvalidReply)?;
+    let from = parse_reply_address(from)?;
     let mut headers = HeaderMap::new();
     if let Some(message_id) = &original.message_id {
         let reply_id = format!("<{message_id}>");
@@ -226,8 +228,8 @@ pub async fn dispatch_bonded_reply(
     let result = delivery
         .send_mail_with_headers(
             Message {
-                from: Address::Plain(from),
-                to: Recipients::One(Address::Plain(original.from.clone())),
+                from,
+                to: Recipients::One(to),
                 cc: None,
                 bcc: None,
                 reply_to: None,
@@ -248,6 +250,56 @@ pub async fn dispatch_bonded_reply(
     Ok(ReplyResult {
         id: result.message_id.unwrap_or_default(),
     })
+}
+
+fn parse_reply_address(raw: &str) -> Result<Address> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.contains(['\r', '\n']) {
+        return Err(InboundError::InvalidReply);
+    }
+    if let Some(open) = trimmed.rfind('<') {
+        if !trimmed.ends_with('>') {
+            return Err(InboundError::InvalidReply);
+        }
+        let address = trimmed[open + 1..trimmed.len() - 1].trim();
+        if address.is_empty()
+            || address.contains(['<', '>'])
+            || address.chars().any(char::is_whitespace)
+        {
+            return Err(InboundError::InvalidReply);
+        }
+        let display = unquote_display_name(trimmed[..open].trim());
+        if display.is_empty() {
+            return Ok(Address::Plain(address.to_owned()));
+        }
+        return Ok(Address::Named {
+            name: Some(display),
+            address: address.to_owned(),
+        });
+    }
+    if trimmed.contains('>') {
+        return Err(InboundError::InvalidReply);
+    }
+    Ok(Address::Plain(trimmed.to_owned()))
+}
+
+fn unquote_display_name(raw: &str) -> String {
+    if raw.len() >= 2 && raw.starts_with('"') && raw.ends_with('"') {
+        let inner = &raw[1..raw.len() - 1];
+        let mut out = String::with_capacity(inner.len());
+        let mut chars = inner.chars();
+        while let Some(ch) = chars.next() {
+            if ch == '\\'
+                && let Some(escaped) = chars.next()
+            {
+                out.push(escaped);
+                continue;
+            }
+            out.push(ch);
+        }
+        return out.trim().to_owned();
+    }
+    raw.to_owned()
 }
 
 fn as_header(value: &str) -> Result<HeaderValue> {

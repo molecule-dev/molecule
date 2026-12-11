@@ -58,7 +58,7 @@ enum Change {
         plan_key: String,
         product_id: String,
         expires_at: Option<(DateTime<Utc>, String)>,
-        auto_renews: bool,
+        auto_renews: Option<bool>,
     },
     Revoke {
         plan_key: String,
@@ -359,12 +359,14 @@ async fn apply(
         } => {
             let mut updates = vec![
                 (name("planKey"), Parameter::Text(plan_key)),
-                (name("planAutoRenews"), Parameter::Boolean(*auto_renews)),
                 (
                     name("updatedAt"),
                     state.user_columns.updated_at_param(now, &stamp),
                 ),
             ];
+            if let Some(auto_renews) = auto_renews {
+                updates.push((name("planAutoRenews"), Parameter::Boolean(*auto_renews)));
+            }
             if let Some((dt, iso)) = expires_at {
                 updates.push((
                     name("planExpiresAt"),

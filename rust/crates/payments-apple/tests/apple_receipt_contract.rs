@@ -257,7 +257,7 @@ async fn apple_v1_notifications_secrets_in_app_fallback_and_normalization_match_
         verified.entitlement,
         NotificationEntitlement::Renew {
             product_id: Some(ref product),
-            auto_renews: false,
+            auto_renews: Some(false),
             ..
         } if product == "rust-product"
     ));

@@ -45,6 +45,7 @@ async fn koyeb_serves_updates_scales_lists_and_deletes_only_its_app() {
             let progress = progress.clone();
             move |status| progress.lock().unwrap().push(status)
         })),
+        ..DeployOptions::default()
     };
     let endpoint = provider.deploy(&spec, options.clone()).await.unwrap();
     assert_eq!(endpoint.id, SERVICE_ID);
@@ -295,6 +296,7 @@ async fn koyeb_instance_selection_status_mapping_unhealthy_deploy_and_empty_page
             DeployOptions {
                 timeout: Some(Duration::from_secs(2)),
                 progress: None,
+                ..DeployOptions::default()
             },
         )
         .await

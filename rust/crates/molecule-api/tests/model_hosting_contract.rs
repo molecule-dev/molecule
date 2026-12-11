@@ -110,6 +110,8 @@ async fn model_hosting_registry_keeps_named_providers_and_validates_before_deplo
     assert_eq!(result.status, EndpointStatus::Ready);
     assert_eq!(result.provider, "rust-second");
     assert_eq!(second.deployed.load(Ordering::SeqCst), 1);
+    assert!(format!("{result:?}").contains("rust-model-id"));
+    assert_eq!(result, result.clone());
     assert!(
         second
             .auth_headers(&result.id)
@@ -117,6 +119,57 @@ async fn model_hosting_registry_keeps_named_providers_and_validates_before_deplo
             .unwrap()
             .into_headers()[header::AUTHORIZATION]
             .is_sensitive()
+    );
+}
+
+#[test]
+fn model_hosting_supports_fractional_cpu_and_deploy_log_callbacks() {
+    let mut spec: EndpointSpec = serde_json::from_value(json!({
+        "name": "fractional-cpu",
+        "image": "ghcr.io/example/model:1",
+        "port": 8080,
+        "healthPath": "/health",
+        "accelerator": {"kind": "cpu"},
+        "region": "eu",
+        "cpu": 0.5,
+        "scaling": {"minInstances": 1, "maxInstances": 2, "idleTimeoutSeconds": 30},
+        "serverEnforcesAuth": true
+    }))
+    .unwrap();
+    assert_eq!(spec.cpu, Some(0.5));
+    assert_eq!(spec.cpu_cores(), Some(0.5));
+
+    // Non-positive CPU fails serde deserialization and assert_deployable
+    assert!(
+        serde_json::from_value::<EndpointSpec>(json!({
+            "name": "bad-cpu",
+            "image": "ghcr.io/example/model:1",
+            "port": 8080,
+            "healthPath": "/health",
+            "accelerator": {"kind": "cpu"},
+            "region": "eu",
+            "cpu": 0.0,
+            "scaling": {"minInstances": 1, "maxInstances": 2, "idleTimeoutSeconds": 30},
+            "serverEnforcesAuth": true
+        }))
+        .is_err()
+    );
+    spec.cpu = Some(-1.0);
+    assert_eq!(spec.cpu_cores(), None);
+
+    let logged = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let sink = Arc::clone(&logged);
+    let options = DeployOptions {
+        log: Some(Arc::new(move |line: &str| {
+            sink.lock().unwrap().push(line.to_owned());
+        })),
+        ..DeployOptions::default()
+    };
+    options.emit_log("pulling image");
+    options.emit_log("endpoint ready");
+    assert_eq!(
+        *logged.lock().unwrap(),
+        vec!["pulling image", "endpoint ready"]
     );
 }
 

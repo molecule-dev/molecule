@@ -360,7 +360,7 @@ async fn google_play_rtdn_rechecks_subscription_and_product_against_the_publishe
     assert!(matches!(
         renewal.entitlement,
         NotificationEntitlement::Renew {
-            product_id: Some(product), expires_at: Some(expiry), auto_renews: true, ..
+            product_id: Some(product), expires_at: Some(expiry), auto_renews: Some(true), ..
         } if product == "rust-product" && expiry == "2099-12-01T00:00:00.000Z"
     ));
     let proof = provider

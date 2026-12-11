@@ -4,8 +4,9 @@ mod application;
 pub mod body_encoding;
 
 pub use application::{
-    ApplicationClient, RedirectMode, RequestBody, RequestError, RequestOptions, ResponseStatusText,
-    request_url, response_json, response_status_text, response_text,
+    ApplicationClient, CredentialsMode, RedirectMode, RequestBody, RequestError, RequestOptions,
+    ResponseStatusText, ResponseType, request_url, response_json, response_status_text,
+    response_text,
 };
 
 use std::fmt;
@@ -28,6 +29,18 @@ pub enum HttpError {
     TimedOut,
     Rejected(u16),
     InvalidResponse,
+}
+
+impl HttpError {
+    /// Return whether this error represents a request timeout.
+    pub const fn is_timeout(self) -> bool {
+        matches!(self, Self::TimedOut)
+    }
+
+    /// Return whether this error represents an explicit cancellation.
+    pub const fn is_cancelled(self) -> bool {
+        false
+    }
 }
 
 impl fmt::Display for HttpError {

@@ -263,7 +263,23 @@ async fn code_sandbox_distinguishes_missing_capabilities_from_operational_failur
         .await
         .unwrap();
     assert!(!sandbox.supports(SandboxCapability::Hibernate));
+    assert!(!sandbox.supports(SandboxCapability::ApplyNetwork));
+    assert!(!sandbox.supports(SandboxCapability::KeepAlive));
     assert!(sandbox.hibernate().await.unwrap_err().is_unsupported());
+    assert!(
+        sandbox
+            .apply_network(&["api.example.com".to_owned()])
+            .await
+            .unwrap_err()
+            .is_unsupported()
+    );
+    assert!(
+        sandbox
+            .keep_alive(std::time::Duration::from_secs(60))
+            .await
+            .unwrap_err()
+            .is_unsupported()
+    );
     assert!(
         sandbox
             .read_file_bytes("/etc/hosts")

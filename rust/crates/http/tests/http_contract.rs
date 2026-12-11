@@ -188,12 +188,12 @@ async fn application_fallback_matches_published_core_content_decoding() {
             "refusal": [
                 refused.status().as_u16(),
                 response_status_text(refused),
-                response_json::<Value>(refused),
+                response_json::<Value>(refused).unwrap(),
                 refused.headers()["content-encoding"].to_str().unwrap(),
             ],
-            "advertised": response_json::<Value>(&advertised),
-            "rangeAdvertised": response_json::<Value>(&ranged),
-            "normalized": response_json::<Value>(&normalized),
+            "advertised": response_json::<Value>(&advertised).unwrap(),
+            "rangeAdvertised": response_json::<Value>(&ranged).unwrap(),
+            "normalized": response_json::<Value>(&normalized).unwrap(),
             "refusals": refusals,
         }),
         reference,
@@ -388,21 +388,21 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
     assert!(method_refusals.iter().all(|refused| *refused));
     assert_eq!(
         json!({
-            "echoed": response_json::<Value>(&echoed),
-            "explicit": response_json::<Value>(&exact_header),
+            "echoed": response_json::<Value>(&echoed).unwrap(),
+            "explicit": response_json::<Value>(&exact_header).unwrap(),
             "text": response_text(&text),
-            "document": response_json::<Value>(&document),
-            "replacement": response_json::<Value>(&replacement),
-            "empty": response_json::<Value>(&empty),
+            "document": response_json::<Value>(&document).unwrap(),
+            "replacement": response_json::<Value>(&replacement).unwrap(),
+            "empty": response_json::<Value>(&empty).unwrap(),
             "binary": binary.body(),
-            "refusal": [json!(refusal.status().as_u16()), json!(refusal.headers()["x-rust-result"].to_str().unwrap()), json!(response_json::<Value>(refusal))],
+            "refusal": [json!(refusal.status().as_u16()), json!(refusal.headers()["x-rust-result"].to_str().unwrap()), json!(response_json::<Value>(refusal).unwrap())],
             "statusText": [response_status_text(refusal), response_status_text(reason)],
-            "redirect": response_json::<Value>(&redirect),
+            "redirect": response_json::<Value>(&redirect).unwrap(),
             "manual": [json!(manual.status().as_u16()), json!(manual.headers()["location"].to_str().unwrap())],
             "encodings": encodings,
-            "advertised": response_json::<Value>(&advertised),
-            "rangeAdvertised": response_json::<Value>(&ranged),
-            "normalized": response_json::<Value>(&normalized),
+            "advertised": response_json::<Value>(&advertised).unwrap(),
+            "rangeAdvertised": response_json::<Value>(&ranged).unwrap(),
+            "normalized": response_json::<Value>(&normalized).unwrap(),
             "methodRefusals": method_refusals,
         }),
         reference
@@ -513,7 +513,7 @@ async fn application_redirects_preserve_methods_and_do_not_forward_credentials_a
         .await
         .unwrap();
     assert_eq!(
-        response_json::<Value>(&kept).unwrap(),
+        response_json::<Value>(&kept).unwrap().unwrap(),
         json!({
             "method":"POST", "hasAuthorization":true, "hasCookie":true,
             "hasProviderKey":true, "hasContentType":true, "bodyLength":9,
@@ -529,7 +529,7 @@ async fn application_redirects_preserve_methods_and_do_not_forward_credentials_a
         .await
         .unwrap();
     assert_eq!(
-        response_json::<Value>(&rewritten).unwrap(),
+        response_json::<Value>(&rewritten).unwrap().unwrap(),
         json!({
             "method":"GET", "hasAuthorization":true, "hasCookie":true,
             "hasProviderKey":true, "hasContentType":false, "bodyLength":0,
@@ -537,7 +537,7 @@ async fn application_redirects_preserve_methods_and_do_not_forward_credentials_a
     );
     let crossed = client.get("/rust-cross", options()).await.unwrap();
     assert_eq!(
-        response_json::<Value>(&crossed).unwrap(),
+        response_json::<Value>(&crossed).unwrap().unwrap(),
         json!({
             "method":"GET", "hasAuthorization":false, "hasCookie":false,
             "hasProviderKey":false, "hasContentType":false, "bodyLength":0,
@@ -592,7 +592,7 @@ async fn application_redirect_modes_preserve_manual_responses_and_refuse_error_m
     assert_eq!(response.headers()["location"], "/rust-destination");
     assert_eq!(request_url(response).unwrap().path(), "/rust-redirect");
     assert_eq!(
-        response_json::<Value>(response).unwrap(),
+        response_json::<Value>(response).unwrap().unwrap(),
         json!({"reason": "rust-redirect"})
     );
 
@@ -680,7 +680,7 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
         request_url(&reply).unwrap().fragment(),
         Some("rust-client-only")
     );
-    let reply: Value = response_json(&reply).unwrap();
+    let reply: Value = response_json(&reply).unwrap().unwrap();
     assert_eq!(
         reply,
         json!({
@@ -694,25 +694,28 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
         .put("/echo", RequestBody::Json(json!({"value":true})), options())
         .await
         .unwrap();
-    let reply: Value = response_json(&reply).unwrap();
+    let reply: Value = response_json(&reply).unwrap().unwrap();
     assert_eq!(reply["method"], "PUT");
     assert_eq!(reply["contentTypes"], json!(["application/json"]));
     let reply = client
         .patch("/echo", RequestBody::Text("rust-text".into()), options())
         .await
         .unwrap();
-    let reply: Value = response_json(&reply).unwrap();
+    let reply: Value = response_json(&reply).unwrap().unwrap();
     assert_eq!(reply["method"], "PATCH");
     assert_eq!(reply["body"], "rust-text");
     let reply = client
         .delete("/echo", RequestBody::Bytes(b"rust-raw".to_vec()), options())
         .await
         .unwrap();
-    let reply: Value = response_json(&reply).unwrap();
+    let reply: Value = response_json(&reply).unwrap().unwrap();
     assert_eq!(reply["method"], "DELETE");
     assert_eq!(reply["body"], "rust-raw");
     let reply = client.get("/echo", options()).await.unwrap();
-    assert_eq!(response_json::<Value>(&reply).unwrap()["method"], "GET");
+    assert_eq!(
+        response_json::<Value>(&reply).unwrap().unwrap()["method"],
+        "GET"
+    );
     for method in [Method::GET, Method::HEAD] {
         assert!(matches!(
             client
@@ -730,13 +733,19 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
         .request(Method::OPTIONS, "/echo", RequestBody::Empty, options())
         .await
         .unwrap();
-    assert_eq!(response_json::<Value>(&reply).unwrap()["method"], "OPTIONS");
+    assert_eq!(
+        response_json::<Value>(&reply).unwrap().unwrap()["method"],
+        "OPTIONS"
+    );
     let reply = client.get("/empty", options()).await.unwrap();
-    assert!(response_json::<Value>(&reply).is_none());
+    assert_eq!(response_json::<Value>(&reply), Ok(None));
     let reply = client.get("/text", options()).await.unwrap();
     assert_eq!(response_text(&reply), "rust-text");
     assert_eq!(request_url(&reply).unwrap().path(), "/rust-api/text");
-    assert!(response_json::<Value>(&reply).is_none());
+    assert_eq!(
+        response_json::<Value>(&reply),
+        Err(HttpError::InvalidResponse)
+    );
     let empty_base = RequestOptions {
         base_url: Some(String::new()),
         ..RequestOptions::default()
@@ -753,7 +762,7 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
     assert_eq!(request_url(response).unwrap().path(), "/rust-api/refusal");
     assert_eq!(response.headers()["x-rust-fixture"], "refusal");
     assert_eq!(
-        response_json::<Value>(response).unwrap()["error"],
+        response_json::<Value>(response).unwrap().unwrap()["error"],
         "rust-private-fixture"
     );
 
@@ -944,7 +953,7 @@ async fn fetch_client_decodes_encodings_bom_reason_phrases_and_normalizes_method
     let mut query_opts = options();
     query_opts.query.push(("a b".into(), "1+2".into()));
     let echoed = client.get("/echo?x=0", query_opts).await.unwrap();
-    let payload: Value = response_json(&echoed).unwrap();
+    let payload: Value = response_json(&echoed).unwrap().unwrap();
     assert_eq!(payload["contentType"], "application/json");
     assert_eq!(payload["query"], "x=0&a+b=1%2B2");
     assert_eq!(payload["acceptEncoding"], "gzip, deflate");
@@ -956,7 +965,7 @@ async fn fetch_client_decodes_encodings_bom_reason_phrases_and_normalizes_method
         .insert("range", "bytes=0-3".parse().unwrap());
     let ranged = client.get("/echo", range_opts).await.unwrap();
     assert_eq!(
-        response_json::<Value>(&ranged).unwrap()["acceptEncoding"],
+        response_json::<Value>(&ranged).unwrap().unwrap()["acceptEncoding"],
         "identity"
     );
 
@@ -975,7 +984,7 @@ async fn fetch_client_decodes_encodings_bom_reason_phrases_and_normalizes_method
     // BOM stripping & lossy UTF-8.
     let bom_json = client.get("/bom-json", options()).await.unwrap();
     assert_eq!(
-        response_json::<Value>(&bom_json).unwrap(),
+        response_json::<Value>(&bom_json).unwrap().unwrap(),
         json!({"ok": true})
     );
     let bom_text = client.get("/bom-text", options()).await.unwrap();
@@ -986,7 +995,7 @@ async fn fetch_client_decodes_encodings_bom_reason_phrases_and_normalizes_method
     let err_resp = err.response().unwrap();
     assert_eq!(err_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(
-        response_json::<Value>(err_resp).unwrap(),
+        response_json::<Value>(err_resp).unwrap().unwrap(),
         json!({"error": "bad-input"})
     );
 
@@ -1012,7 +1021,7 @@ async fn fetch_client_decodes_encodings_bom_reason_phrases_and_normalizes_method
         .await
         .unwrap();
     assert_eq!(
-        response_json::<Value>(&normalized).unwrap()["method"],
+        response_json::<Value>(&normalized).unwrap().unwrap()["method"],
         "POST"
     );
     for method in ["CONNECT", "tRaCe", "TRACK"] {

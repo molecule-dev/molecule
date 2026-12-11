@@ -230,7 +230,7 @@ fn capture_webhook_helpers_stripe_status_override_secret_and_notification_verifi
     assert!(matches!(
         notification.entitlement,
         NotificationEntitlement::Renew {
-            auto_renews: true,
+            auto_renews: Some(true),
             ..
         }
     ));

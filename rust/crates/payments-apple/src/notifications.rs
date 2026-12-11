@@ -192,7 +192,7 @@ impl NotificationVerifier {
                     product_id: Some(notification.product_id),
                     price_id: None,
                     expires_at: notification.expires_at,
-                    auto_renews: notification.auto_renews.unwrap_or(true),
+                    auto_renews: notification.auto_renews,
                 }
             }
             "expired" if expires.is_none_or(|expires| expires <= now) => {

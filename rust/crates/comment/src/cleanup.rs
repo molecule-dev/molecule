@@ -20,7 +20,7 @@ pub fn parent_cleanup_migrations(
             include_str!("../../../../packages/api/resources/comment/sql/sqlite/user.sql"),
             include_str!("../../../../packages/api/resources/comment/sql/sqlite/article.sql"),
         ),
-        SqlDialect::Postgres => (
+        SqlDialect::Postgres | SqlDialect::DuckDb => (
             include_str!("cleanup_postgres_users.sql"),
             include_str!("../../../../packages/api/resources/comment/sql/postgresql/article.sql"),
         ),

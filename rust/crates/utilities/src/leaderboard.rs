@@ -308,7 +308,7 @@ impl Leaderboard {
                 MYSQL_SCHEMA,
                 "INSERT INTO leaderboard_rollup_lock (id) VALUES (1) ON DUPLICATE KEY UPDATE id = 1",
             ),
-            SqlDialect::Postgres | SqlDialect::Sqlite => (
+            SqlDialect::Postgres | SqlDialect::Sqlite | SqlDialect::DuckDb => (
                 SCHEMA,
                 "INSERT INTO leaderboard_rollup_lock (id) VALUES (1) ON CONFLICT (id) DO NOTHING",
             ),

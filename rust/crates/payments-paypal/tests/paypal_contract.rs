@@ -462,7 +462,7 @@ async fn paypal_secrets_env_quantity_checkout_and_signed_notifications() {
     assert!(matches!(
         payment_notif.entitlement,
         NotificationEntitlement::Renew {
-            auto_renews: true,
+            auto_renews: Some(true),
             ..
         }
     ));

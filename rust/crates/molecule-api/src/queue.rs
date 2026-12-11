@@ -66,6 +66,22 @@ impl<'a> QueueClient<'a> {
         Ok(self.provider()?.create_queue(name, options).await?)
     }
 
+    pub async fn delete_queue(&self, name: QueueName) -> Result<(), QueueClientError> {
+        Ok(self.provider()?.delete_queue(name).await?)
+    }
+
+    pub async fn list_queues(&self) -> Result<Vec<QueueName>, QueueClientError> {
+        Ok(self.provider()?.list_queues().await?)
+    }
+
+    pub async fn ping(&self) -> Result<(), QueueClientError> {
+        Ok(self.provider()?.ping().await?)
+    }
+
+    pub async fn close(&self) -> Result<(), QueueClientError> {
+        Ok(self.provider()?.close().await?)
+    }
+
     pub async fn send(
         &self,
         name: QueueName,
@@ -89,6 +105,21 @@ impl<'a> QueueClient<'a> {
         handler: impl for<'b> Fn(&'b Delivery) -> QueueFuture<'b, ()> + Send + Sync + 'static,
     ) -> Result<Subscription, QueueClientError> {
         Ok(subscribe(self.queue(name).await?, options, handler))
+    }
+
+    pub async fn subscribe_with_config(
+        &self,
+        name: QueueName,
+        options: ReceiveOptions,
+        config: SubscribeConfig,
+        handler: impl for<'b> Fn(&'b Delivery) -> QueueFuture<'b, ()> + Send + Sync + 'static,
+    ) -> Result<Subscription, QueueClientError> {
+        Ok(subscribe_with_config(
+            self.queue(name).await?,
+            options,
+            config,
+            handler,
+        ))
     }
 }
 
@@ -186,7 +217,7 @@ impl Message {
 }
 
 /// A receive operation's batch, lease and long-poll settings.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReceiveOptions {
     pub max_messages: usize,
     pub visibility_timeout: Option<Duration>,
@@ -199,6 +230,27 @@ impl Default for ReceiveOptions {
             max_messages: 10,
             visibility_timeout: None,
             wait: Duration::ZERO,
+        }
+    }
+}
+
+/// Polling and error-backoff defaults for queue subscriptions.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SubscribeConfig {
+    /// Long-poll wait applied when `ReceiveOptions::wait` is zero.
+    pub default_wait: Duration,
+    /// Delay before polling again when a receive returns no messages.
+    pub empty_poll_delay: Duration,
+    /// Delay before retrying after a transient receive error.
+    pub error_backoff: Duration,
+}
+
+impl Default for SubscribeConfig {
+    fn default() -> Self {
+        Self {
+            default_wait: Duration::from_secs(1),
+            empty_poll_delay: Duration::from_millis(25),
+            error_backoff: Duration::from_secs(1),
         }
     }
 }
@@ -359,10 +411,18 @@ pub trait QueueProvider: Send + Sync {
             Box::pin(async { Err(QueueError::UnsupportedOption) })
         }
     }
-    fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>>;
-    fn delete_queue(&self, name: QueueName) -> QueueFuture<'_, ()>;
-    fn ping(&self) -> QueueFuture<'_, ()>;
-    fn close(&self) -> QueueFuture<'_, ()>;
+    fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>> {
+        Box::pin(async { Err(QueueError::UnsupportedOption) })
+    }
+    fn delete_queue(&self, _name: QueueName) -> QueueFuture<'_, ()> {
+        Box::pin(async { Err(QueueError::UnsupportedOption) })
+    }
+    fn ping(&self) -> QueueFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
+    fn close(&self) -> QueueFuture<'_, ()> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 /// A task receiving and settling deliveries until stopped or the queue closes.
@@ -385,11 +445,22 @@ impl Drop for Subscription {
 /// successful handlers and leaving retry limits to the active queue.
 pub fn subscribe(
     queue: Arc<dyn Queue>,
+    options: ReceiveOptions,
+    handler: impl for<'a> Fn(&'a Delivery) -> QueueFuture<'a, ()> + Send + Sync + 'static,
+) -> Subscription {
+    subscribe_with_config(queue, options, SubscribeConfig::default(), handler)
+}
+
+/// Handle up to `options.max_messages` deliveries concurrently using explicit long-poll
+/// and backoff settings.
+pub fn subscribe_with_config(
+    queue: Arc<dyn Queue>,
     mut options: ReceiveOptions,
+    config: SubscribeConfig,
     handler: impl for<'a> Fn(&'a Delivery) -> QueueFuture<'a, ()> + Send + Sync + 'static,
 ) -> Subscription {
     if options.wait.is_zero() {
-        options.wait = Duration::from_secs(1);
+        options.wait = config.default_wait;
     }
     let task = tokio::spawn(async move {
         if options.max_messages == 0 {
@@ -425,7 +496,7 @@ pub fn subscribe(
                 received = async { receiving.as_mut().expect("receive is active").await }, if receiving.is_some() => {
                     receiving = None;
                     retry_delay = match received {
-                        Ok(deliveries) if deliveries.is_empty() => Duration::from_millis(25),
+                        Ok(deliveries) if deliveries.is_empty() => config.empty_poll_delay,
                         Ok(deliveries) => {
                             for delivery in deliveries {
                                 in_flight.push(async move {
@@ -439,7 +510,7 @@ pub fn subscribe(
                             Duration::ZERO
                         }
                         Err(QueueError::Closed) => return,
-                        Err(_) => Duration::from_secs(1),
+                        Err(_) => config.error_backoff,
                     };
                 }
             }

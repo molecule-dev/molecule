@@ -6,10 +6,10 @@ use async_trait::async_trait;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use tokio_util::sync::CancellationToken;
+pub use tokio_util::sync::CancellationToken;
 
 use crate::{
-    ai::{Event, Message, Tool, Usage},
+    ai::{CacheTtl, Event, Message, Thinking, Tool, Usage},
     bond::{Category, DefaultProvider, Registry},
     i18n::{TranslateOptions, translate},
 };
@@ -42,6 +42,11 @@ pub struct RunInput {
     pub max_tokens: Option<u32>,
     pub provider: Option<String>,
     pub temperature: Option<f64>,
+    pub thinking: Option<Thinking>,
+    pub stream: Option<bool>,
+    pub cache_ttl: Option<CacheTtl>,
+    pub max_tool_result_chars: Option<usize>,
+    pub final_synthesis_on_budget_exhaustion: bool,
     pub cancellation: CancellationToken,
     pub on_event: Option<EventObserver>,
 }
@@ -57,6 +62,11 @@ impl RunInput {
             max_tokens: None,
             provider: None,
             temperature: None,
+            thinking: None,
+            stream: None,
+            cache_ttl: None,
+            max_tool_result_chars: None,
+            final_synthesis_on_budget_exhaustion: false,
             cancellation: CancellationToken::new(),
             on_event: None,
         }

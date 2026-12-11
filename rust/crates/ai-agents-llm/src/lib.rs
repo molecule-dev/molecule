@@ -451,8 +451,23 @@ impl Provider for LlmAgent {
     }
 
     async fn run(&self, input: RunInput) -> Result<RunResult, RunFailure> {
-        self.run_with_options(input, self.default_options.clone())
-            .await
+        let mut options = self.default_options.clone();
+        if input.thinking.is_some() {
+            options.thinking = input.thinking.clone();
+        }
+        if let Some(stream) = input.stream {
+            options.stream = stream;
+        }
+        if input.cache_ttl.is_some() {
+            options.cache_ttl = input.cache_ttl;
+        }
+        if input.max_tool_result_chars.is_some() {
+            options.max_tool_result_chars = input.max_tool_result_chars;
+        }
+        if input.final_synthesis_on_budget_exhaustion {
+            options.final_synthesis_on_budget_exhaustion = true;
+        }
+        self.run_with_options(input, options).await
     }
 }
 

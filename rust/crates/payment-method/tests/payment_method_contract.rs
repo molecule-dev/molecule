@@ -159,6 +159,7 @@ fn attachment(user: Uuid, customer: &str, id: &str) -> VerifiedAttachment {
             last4: "4242".to_owned(),
             exp_month: 11,
             exp_year: 2030,
+            customer_id: Some(customer.to_owned()),
         },
     }
 }

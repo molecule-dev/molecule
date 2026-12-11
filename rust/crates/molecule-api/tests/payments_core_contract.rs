@@ -2,10 +2,10 @@ use std::{sync::Mutex, time::Duration};
 
 use molecule_api::{
     payments::{
-        AppOrigin, Capabilities, DEFAULT_PLAN_UPDATED_PATH, NormalizedPurchase,
-        NormalizedSubscription, ParsedNotification, PaymentError, PaymentMethod, Plan, PlanAlias,
-        PlanPeriod, PlanService, SubscriptionStatus, VerifiedSubscription, WebhookEvent,
-        sign_stripe_signature, verify_stripe_signature,
+        AppOrigin, Capabilities, DEFAULT_PLAN_UPDATED_PATH, HeaderMap, NormalizedPurchase,
+        NormalizedSubscription, NotificationEntitlement, ParsedNotification, PaymentError,
+        PaymentMethod, Plan, PlanAlias, PlanPeriod, PlanService, SubscriptionStatus,
+        VerifiedSubscription, WebhookEvent, sign_stripe_signature, verify_stripe_signature,
     },
     secrets::{ConfigNotConfigured, Definition, Definitions},
 };
@@ -117,10 +117,30 @@ fn payments_core_subscription_status_and_wire_shapes_match_typescript() {
         last4: "4242".to_owned(),
         exp_month: 12,
         exp_year: 2030,
+        customer_id: None,
     };
     assert_eq!(
         to_value(&method).unwrap(),
         json!({"id":"pm_1","brand":"visa","last4":"4242","expMonth":12,"expYear":2030})
+    );
+    let owned_method = PaymentMethod {
+        customer_id: Some("cus_42".to_owned()),
+        ..method.clone()
+    };
+    assert_eq!(
+        to_value(&owned_method).unwrap(),
+        json!({
+            "id": "pm_1",
+            "brand": "visa",
+            "last4": "4242",
+            "expMonth": 12,
+            "expYear": 2030,
+            "customerId": "cus_42"
+        })
+    );
+    assert_eq!(
+        from_value::<PaymentMethod>(to_value(&owned_method).unwrap()).unwrap(),
+        owned_method
     );
 
     let event = WebhookEvent {
@@ -289,5 +309,78 @@ fn payments_core_redirects_config_errors_and_stripe_signatures_match_contract() 
     assert_eq!(
         verify_stripe_signature(secret, payload, &header, now - 301, tolerance),
         Err(PaymentError::ExpiredSignature)
+    );
+}
+
+#[test]
+fn payments_core_webhook_signature_hardening_and_error_variants_match_contract() {
+    let secret = b"whsec_wave2a_contract";
+    let payload = br#"{"id":"evt_2","type":"customer.subscription.updated"}"#;
+    let now = 1_800_000_000_i64;
+    let tolerance = Duration::from_secs(300);
+    let signed = sign_stripe_signature(secret, payload, now).unwrap();
+
+    // Empty payload is always rejected for both signing and verification
+    assert_eq!(
+        sign_stripe_signature(secret, b"", now),
+        Err(PaymentError::InvalidSignature)
+    );
+    assert_eq!(
+        verify_stripe_signature(secret, b"", &signed, now, tolerance),
+        Err(PaymentError::InvalidSignature)
+    );
+
+    // Duration::ZERO disables timestamp tolerance checks (matches TS toleranceSeconds: 0)
+    assert_eq!(
+        verify_stripe_signature(secret, payload, &signed, now + 86_400, Duration::ZERO),
+        Ok(())
+    );
+    assert_eq!(
+        verify_stripe_signature(secret, payload, &signed, now - 86_400, Duration::ZERO),
+        Ok(())
+    );
+
+    // Whitespace around `=` and `,` is trimmed cleanly
+    let digest = signed.split_once(",v1=").unwrap().1;
+    let padded_header = format!(" t = {now} , v1 = {digest} ");
+    assert_eq!(
+        verify_stripe_signature(secret, payload, &padded_header, now, tolerance),
+        Ok(())
+    );
+
+    // Uppercase hex in v1 digest is rejected
+    let upper_digest = digest.to_ascii_uppercase();
+    assert_ne!(upper_digest, digest);
+    let upper_header = format!("t={now},v1={upper_digest}");
+    assert_eq!(
+        verify_stripe_signature(secret, payload, &upper_header, now, tolerance),
+        Err(PaymentError::InvalidSignature)
+    );
+
+    // HeaderMap re-export, optional Renew.auto_renews, and NotFound/InvalidState variants
+    let mut headers = HeaderMap::new();
+    headers.insert("stripe-signature", signed.parse().unwrap());
+    assert!(headers.contains_key("stripe-signature"));
+
+    let unknown_auto_renew = NotificationEntitlement::Renew {
+        product_id: Some("pro_monthly".to_owned()),
+        price_id: None,
+        expires_at: None,
+        auto_renews: None,
+    };
+    assert!(matches!(
+        unknown_auto_renew,
+        NotificationEntitlement::Renew {
+            auto_renews: None,
+            ..
+        }
+    ));
+    assert_eq!(
+        PaymentError::NotFound.to_string(),
+        "payment resource not found"
+    );
+    assert_eq!(
+        PaymentError::InvalidState.to_string(),
+        "payment is in an invalid state for this operation"
     );
 }

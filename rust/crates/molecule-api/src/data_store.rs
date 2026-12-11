@@ -63,7 +63,7 @@ impl fmt::Display for QuotedIdentifier<'_> {
 impl SqlDialect {
     fn identifier_quote(self) -> char {
         match self {
-            Self::Postgres | Self::Sqlite => '"',
+            Self::Postgres | Self::Sqlite | Self::DuckDb => '"',
             Self::Mysql => '`',
         }
     }
@@ -217,6 +217,25 @@ impl<'a> DataStore<'a> {
         .await
     }
 
+    async fn is_postgres_uuid_id(&self, table: &Identifier) -> Result<bool, DatabaseError> {
+        if self.dialect != SqlDialect::Postgres {
+            return Ok(false);
+        }
+        let qualified = table.sql(self.dialect);
+        let query = Query::new(
+            self.dialect,
+            format!(
+                "SELECT target.id FROM (SELECT 1) AS one LEFT JOIN {qualified} AS target ON FALSE"
+            ),
+        );
+        Ok(query
+            .execute(&self.access)
+            .await?
+            .fields
+            .first()
+            .is_some_and(Field::is_postgres_uuid))
+    }
+
     /// Read a UUID identifier stored either as PostgreSQL UUID or as portable text.
     /// Bind the column's actual type so the database can use its primary-key index.
     pub async fn find_by_uuid_id(
@@ -224,23 +243,8 @@ impl<'a> DataStore<'a> {
         table: &Identifier,
         id: Uuid,
     ) -> Result<Option<Row>, DatabaseError> {
-        if self.dialect == SqlDialect::Postgres {
-            let qualified = table.sql(self.dialect);
-            let query = Query::new(
-                self.dialect,
-                format!(
-                    "SELECT target.id FROM (SELECT 1) AS one LEFT JOIN {qualified} AS target ON FALSE"
-                ),
-            );
-            if query
-                .execute(&self.access)
-                .await?
-                .fields
-                .first()
-                .is_some_and(Field::is_postgres_uuid)
-            {
-                return self.find_by_id(table, Parameter::Uuid(id)).await;
-            }
+        if self.is_postgres_uuid_id(table).await? {
+            return self.find_by_id(table, Parameter::Uuid(id)).await;
         }
         let mut text = [0; uuid::fmt::Hyphenated::LENGTH];
         self.find_by_id(
@@ -367,6 +371,26 @@ impl<'a> DataStore<'a> {
         limit: Option<NonZeroU32>,
         offset: Option<u32>,
     ) -> Result<Vec<Row>, DatabaseError> {
+        self.find_with_u32_options(
+            table,
+            columns,
+            filters,
+            order,
+            limit.map(NonZeroU32::get),
+            offset,
+        )
+        .await
+    }
+
+    async fn find_with_u32_options(
+        &self,
+        table: &Identifier,
+        columns: Option<&[Identifier]>,
+        filters: &[Filter<'_>],
+        order: &[Order],
+        limit: Option<u32>,
+        offset: Option<u32>,
+    ) -> Result<Vec<Row>, DatabaseError> {
         let mut query = match columns {
             Some(cols) if !cols.is_empty() => {
                 let mut q = Query::new(self.dialect, "SELECT ".to_owned());
@@ -385,11 +409,14 @@ impl<'a> DataStore<'a> {
         query.order(order);
         if let Some(limit) = limit {
             query.sql.push_str(" LIMIT ");
-            query.bind(Parameter::Integer(i64::from(limit.get())));
+            query.bind(Parameter::Integer(i64::from(limit)));
         }
         if let Some(offset) = offset
             && (offset > 0 || limit.is_some())
         {
+            if limit.is_none() && self.dialect == SqlDialect::Mysql {
+                query.sql.push_str(" LIMIT 18446744073709551615");
+            }
             query.sql.push_str(" OFFSET ");
             query.bind(Parameter::Integer(i64::from(offset)));
         }
@@ -546,6 +573,14 @@ impl<'a> DataStore<'a> {
         filters: &[Filter<'_>],
         fields: &[(Identifier, Parameter<'_>)],
     ) -> Result<u64, DatabaseError> {
+        if self.dialect == SqlDialect::Mysql {
+            let coerced = mysql::coerce_update_fields(&self.access, table, fields).await?;
+            return update(self.dialect, table, filters, &coerced)?
+                .execute(&self.access)
+                .await?
+                .row_count
+                .ok_or_else(|| DatabaseError::new(ErrorKind::Decode, None, None));
+        }
         update(self.dialect, table, filters, fields)?
             .execute(&self.access)
             .await?
@@ -705,6 +740,10 @@ impl<'a> Query<'a> {
     }
 
     fn bind(&mut self, value: Parameter<'a>) {
+        if matches!(value, Parameter::Null(_)) {
+            self.sql.push_str("NULL");
+            return;
+        }
         self.values.push(value);
         write!(self.sql, "${}", self.values.len()).expect("writing SQL into a string cannot fail");
     }
@@ -801,7 +840,9 @@ impl<'a> Query<'a> {
 
     async fn execute(self, access: &Access<'_>) -> Result<QueryResult, DatabaseError> {
         match access {
-            Access::Pool(database) => database.query(&self.sql, &self.values).await,
+            Access::Pool(database) => {
+                crate::database::query_in_context(database.as_ref(), &self.sql, &self.values).await
+            }
             Access::Transaction(transaction) => {
                 transaction
                     .lock()
@@ -1048,6 +1089,9 @@ impl<'a> DataStoreClient<'a> {
     }
 }
 
+/// Safety cap applied when `FindManyOptions::limit` is omitted or exceeds the bound.
+pub const MAX_DEFAULT_LIMIT: u32 = 10_000;
+
 /// Default SQL `DataStoreProvider` backed by any bonded `Database`.
 pub struct SqlDataStore {
     database: Arc<dyn Database>,
@@ -1057,6 +1101,20 @@ impl SqlDataStore {
     pub fn new(database: Arc<dyn Database>) -> Self {
         Self { database }
     }
+}
+
+async fn resolve_id_parameter<'a>(
+    store: &DataStore<'_>,
+    table: &Identifier,
+    id: &'a Value,
+) -> Result<Option<Parameter<'a>>, DatabaseError> {
+    if store.dialect == SqlDialect::Postgres
+        && let Value::String(text) = id
+        && store.is_postgres_uuid_id(table).await?
+    {
+        return Ok(Uuid::parse_str(text).ok().map(Parameter::Uuid));
+    }
+    value_to_parameter(id).map(Some)
 }
 
 fn value_to_parameter(value: &Value) -> Result<Parameter<'_>, DatabaseError> {
@@ -1198,7 +1256,9 @@ impl DataStoreProvider for SqlDataStore {
     ) -> Result<Option<Map<String, Value>>, DatabaseError> {
         let store = DataStore::new(Arc::clone(&self.database));
         let table = Identifier::new(table)?;
-        let param = value_to_parameter(id)?;
+        let Some(param) = resolve_id_parameter(&store, &table, id).await? else {
+            return Ok(None);
+        };
         Ok(store.find_by_id(&table, param).await?.map(row_to_json))
     }
 
@@ -1243,18 +1303,19 @@ impl DataStoreProvider for SqlDataStore {
                     .collect::<Result<Vec<_>, _>>()
             })
             .transpose()?;
-        let limit = options
+        let effective_limit = options
             .limit
-            .map(|n| NonZeroU32::new(n).ok_or_else(invalid_parameters))
-            .transpose()?;
+            .unwrap_or(MAX_DEFAULT_LIMIT)
+            .min(MAX_DEFAULT_LIMIT);
+        let offset = options.offset.filter(|&offset| offset > 0);
         let rows = store
-            .find_with_options(
+            .find_with_u32_options(
                 &table,
                 select.as_deref(),
                 &filters,
                 &order,
-                limit,
-                options.offset,
+                Some(effective_limit),
+                offset,
             )
             .await?;
         Ok(rows.into_iter().map(row_to_json).collect())
@@ -1298,7 +1359,12 @@ impl DataStoreProvider for SqlDataStore {
     ) -> Result<MutationResult<Map<String, Value>>, DatabaseError> {
         let store = DataStore::new(Arc::clone(&self.database));
         let table = Identifier::new(table)?;
-        let id_param = value_to_parameter(id)?;
+        let Some(id_param) = resolve_id_parameter(&store, &table, id).await? else {
+            return Ok(MutationResult {
+                data: None,
+                affected: 0,
+            });
+        };
         let mut fields = Vec::with_capacity(data.len());
         for (key, value) in data {
             fields.push((Identifier::new(key.as_str())?, value_to_parameter(value)?));
@@ -1338,7 +1404,12 @@ impl DataStoreProvider for SqlDataStore {
     ) -> Result<MutationResult<Map<String, Value>>, DatabaseError> {
         let store = DataStore::new(Arc::clone(&self.database));
         let table = Identifier::new(table)?;
-        let id_param = value_to_parameter(id)?;
+        let Some(id_param) = resolve_id_parameter(&store, &table, id).await? else {
+            return Ok(MutationResult {
+                data: None,
+                affected: 0,
+            });
+        };
         let deleted = store.delete_by_id(&table, id_param).await?;
         Ok(MutationResult {
             data: deleted.clone().map(row_to_json),
