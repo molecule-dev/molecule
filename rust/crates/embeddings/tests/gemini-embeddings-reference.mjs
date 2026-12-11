@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 
 const [module, baseUrl, phase] = process.argv.slice(2)
-const { createProvider, aiEmbeddingsGeminiSecretDefinitions } = await import(
+const { createProvider, aiEmbeddingsGeminiSecretDefinitions, applyTaskPrefix } = await import(
   pathToFileURL(module).href
 )
 const provider = createProvider({
@@ -11,7 +11,33 @@ const provider = createProvider({
   dimensions: 128,
   maxBatchSize: 1,
 })
-if (phase === 'errors') {
+if (phase === 'controls') {
+  const gateway = createProvider({
+    apiKey: '',
+    baseUrl,
+    defaultModel: 'rust-embedding-gateway',
+    dimensions: 128,
+    applyPrefixes: false,
+  })
+  const tasks = [
+    'search',
+    'question-answering',
+    'fact-checking',
+    'code-retrieval',
+    'classification',
+    'clustering',
+    'similarity',
+  ]
+  const prefixes = tasks.flatMap((task) => [
+    applyTaskPrefix('rust-fixture', task, 'query'),
+    applyTaskPrefix('rust-fixture', task, 'document'),
+  ])
+  assert.deepEqual(await gateway.embedDocuments([]), [])
+  const query = await gateway.embedQuery('rust-gateway-query')
+  const documents = await gateway.embedDocuments(['rust-gateway-document', 'rust-gateway-retry'])
+  const override = await gateway.embed({ input: 'rust-model-override', model: 'rust-alt-model' })
+  process.stdout.write(JSON.stringify({ query, documents, override, prefixes }))
+} else if (phase === 'errors') {
   const failures = []
   for (const input of ['rust-gemini-forbidden', 'rust-gemini-unknown', 'rust-gemini-large-error']) {
     await assert.rejects(provider.embed({ input }), (error) => {

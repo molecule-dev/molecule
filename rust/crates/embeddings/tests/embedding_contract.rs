@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use axum::extract::State;
+use axum::extract::{Path as AxumPath, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router, routing::post};
@@ -807,6 +807,122 @@ async fn gemini_bounded_vendor_errors_match_the_published_provider() {
 }
 
 #[tokio::test]
+#[ignore = "requires the published Gemini embeddings package"]
+async fn gemini_gateway_controls_and_task_prefixes_match_the_published_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_GEMINI_EMBEDDINGS_JS_MODULE").unwrap();
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let app = Router::new()
+        .route(
+            "/v1beta/models/{operation}",
+            post(
+                |AxumPath(operation): AxumPath<String>,
+                 State((observed, attempts)): State<(
+                    mpsc::UnboundedSender<Value>,
+                    Arc<AtomicUsize>,
+                )>,
+                 headers: HeaderMap,
+                 Json(body): Json<Value>| async move {
+                    assert!(!headers.contains_key("x-goog-api-key"));
+                    assert_eq!(headers[header::CONTENT_TYPE], "application/json");
+                    let inputs = body["requests"].as_array().unwrap();
+                    let retrying = inputs.iter().any(|request| {
+                        request["content"]["parts"][0]["text"] == "rust-gateway-retry"
+                    });
+                    let count = inputs.len();
+                    observed
+                        .send(json!({"operation":operation,"body":body}))
+                        .unwrap();
+                    if retrying {
+                        let retryable = [
+                            StatusCode::TOO_MANY_REQUESTS,
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            StatusCode::SERVICE_UNAVAILABLE,
+                        ];
+                        if let Some(status) =
+                            retryable.get(attempts.fetch_add(1, Ordering::Relaxed))
+                        {
+                            return (*status, [(header::RETRY_AFTER, "0")]).into_response();
+                        }
+                    }
+                    Json(json!({
+                        "embeddings":vec![json!({"values":vec![0.1_f32;128]});count],
+                        "usageMetadata":{"promptTokenCount":count * 3}
+                    }))
+                    .into_response()
+                },
+            ),
+        )
+        .with_state((observed, attempts.clone()));
+    let (base_url, worker) = serve(app).await;
+    let endpoint = format!("{base_url}/v1beta/");
+    let reference: Value = published_embeddings(
+        "gemini-embeddings-reference.mjs",
+        Path::new(&module),
+        &endpoint,
+        &["controls"],
+    )
+    .await;
+    assert_eq!(attempts.swap(0, Ordering::Relaxed), 4);
+    let provider = Gemini::new(
+        None,
+        GeminiOptions {
+            base_url: endpoint,
+            model: "rust-embedding-gateway".to_owned(),
+            dimensions: NonZeroUsize::new(128),
+            apply_prefixes: false,
+            ..GeminiOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(provider.embed_documents(&[]).await.unwrap().is_empty());
+    let query = provider
+        .embed_query("rust-gateway-query".to_owned())
+        .await
+        .unwrap();
+    let documents = provider
+        .embed_documents(&[
+            "rust-gateway-document".to_owned(),
+            "rust-gateway-retry".to_owned(),
+        ])
+        .await
+        .unwrap();
+    let overridden = provider
+        .embed(
+            &["rust-model-override".to_owned()],
+            Options {
+                model: Some("rust-alt-model".to_owned()),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    let prefixes = [
+        Task::Search,
+        Task::QuestionAnswering,
+        Task::FactChecking,
+        Task::CodeRetrieval,
+        Task::Classification,
+        Task::Clustering,
+        Task::Similarity,
+    ]
+    .into_iter()
+    .flat_map(|task| {
+        [InputType::Query, InputType::Document].map(|side| prefix("rust-fixture", task, side))
+    })
+    .collect::<Vec<_>>();
+    assert_eq!(
+        reference,
+        json!({"query":query,"documents":documents,"override":overridden,"prefixes":prefixes})
+    );
+    assert_eq!(attempts.load(Ordering::Relaxed), 4);
+    let calls = std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>();
+    assert_eq!(calls.len(), 12);
+    assert_eq!(calls[..6], calls[6..]);
+    worker.abort();
+}
+
+#[tokio::test]
 #[ignore = "requires configured OpenAI sandbox credentials"]
 async fn openai_embeddings_live_rust_inputs() {
     assert!(
@@ -911,6 +1027,37 @@ async fn gemini_embeddings_live_accepts_synthetic_image_and_audio() {
         assert!(values.iter().any(|value| *value != 0.0));
     }
     assert_ne!(batch.embeddings[0], batch.embeddings[1]);
+}
+
+#[tokio::test]
+#[ignore = "requires configured Google AI sandbox credentials with video embedding access"]
+async fn gemini_embeddings_live_accepts_synthetic_video() {
+    let provider = Gemini::from_env().expect("Gemini sandbox configuration unavailable");
+    let result = provider
+        .embed_content_detailed(
+            &[Content {
+                text: Some("rust fixture with two seconds of solid orange video".to_owned()),
+                video: Some(Media {
+                    mime_type: "video/mp4".to_owned(),
+                    source: MediaSource::Bytes(
+                        include_bytes!("rust-embedding-reference.mp4").to_vec(),
+                    ),
+                }),
+                ..Content::default()
+            }],
+            Options {
+                dimensions: NonZeroUsize::new(128),
+                ..Options::default()
+            },
+        )
+        .await
+        .expect("Gemini video embedding failed");
+    assert_eq!(result.model, "gemini-embedding-2");
+    assert_eq!(result.embeddings.len(), 1);
+    let values = result.embeddings[0].as_slice();
+    assert_eq!(values.len(), 128);
+    assert!(values.iter().all(|value| value.is_finite()));
+    assert!(values.iter().any(|value| *value != 0.0));
 }
 
 fn synthetic_wave() -> Vec<u8> {

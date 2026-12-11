@@ -1288,6 +1288,7 @@ jobs:
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract openai_keyless_batches_and_refusals_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_multimodal_payload_and_usage_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_bounded_vendor_errors_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_gateway_controls_and_task_prefixes_match_the_published_provider -- --exact --ignored
       - name: Compare Polygon equity prices with the published provider
         working-directory: rust
         run: |
