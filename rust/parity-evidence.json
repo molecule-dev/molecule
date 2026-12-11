@@ -12695,6 +12695,12 @@
         "mode": "local-live",
         "path": "rust/crates/article/tests/article_contract.rs",
         "receipt": "rust/evidence/article-bonded-search-meilisearch-local-live.json"
+      },
+      {
+        "case": "scaffold_limits_article_writes_by_verified_actor_and_connection",
+        "mode": "contract",
+        "path": "rust/crates/article/tests/article_contract.rs",
+        "receipt": "rust/evidence/article-scaffold-rate-limit-published-contract.json"
       }
     ],
     "implementation": [
