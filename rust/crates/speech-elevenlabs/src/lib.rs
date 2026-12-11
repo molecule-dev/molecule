@@ -8,6 +8,7 @@ use futures_util::stream;
 use http::{HeaderName, Method, header};
 use molecule_api::ai_speech::{AudioStream, SpeechParams, SpeechProvider, SpeechResult, Voice};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
 use molecule_api_http::ai_transport::{retry_after, secure_endpoint};
 use molecule_api_http::{Incoming, ServiceClient, body, json, send};
 use serde::Deserialize;
@@ -15,6 +16,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 pub const DEFAULT_VOICE_ID: &str = "JBFqnCBsd6RMkjVDRZzb";
+const API_KEY: &str = "ELEVENLABS_API_KEY";
 const MAX_STREAM_BYTES: usize = 64 * 1024 * 1024;
 
 pub struct Options {
@@ -66,13 +68,22 @@ impl ElevenLabs {
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
-        let key =
-            std::env::var("ELEVENLABS_API_KEY").map_err(|_| HttpError::InvalidConfiguration)?;
+        let key = std::env::var(API_KEY).map_err(|_| HttpError::InvalidConfiguration)?;
         let mut options = Options::default();
         if let Ok(url) = std::env::var("ELEVENLABS_BASE_URL") {
             options.base_url = url;
         }
         Self::new(&key, options)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut key = Definition::required(
+            API_KEY,
+            "ElevenLabs API key — Create an API key in ElevenLabs under Settings → API keys.",
+        );
+        key.help_url = Some("https://elevenlabs.io/app/settings/api-keys".into());
+        key.example = Some("sk_...".into());
+        definitions.register(key);
     }
 
     async fn audio(&self, params: &SpeechParams, streaming: bool) -> Result<Incoming, HttpError> {
@@ -244,10 +255,8 @@ fn in_unit_range(value: f64) -> bool {
 }
 
 fn content_type(format: &str) -> &'static str {
-    if format.starts_with("pcm_") {
-        return "audio/pcm";
-    }
     match format {
+        "pcm_16000" | "pcm_22050" | "pcm_24000" | "pcm_44100" => "audio/pcm",
         "ulaw_8000" => "audio/basic",
         "opus" => "audio/opus",
         "aac" => "audio/aac",

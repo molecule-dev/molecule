@@ -1235,6 +1235,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-summarization-molecule@1.1.2 @molecule/api-ai-summarization@1.1.2 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_HOSTED_SUMMARIZATION_JS_MODULE="$fixture/node_modules/@molecule/api-ai-summarization-molecule/dist/index.js"
           cargo +stable test -p molecule-api-ai-text --locked --test hosted_contract hosted_summarization_matches_the_published_gateway -- --exact --ignored
+      - name: Compare ElevenLabs speech and streaming with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-speech-elevenlabs@1.0.4 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_ELEVENLABS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-speech-elevenlabs/dist/index.js"
+          cargo +stable test -p molecule-api-ai-speech-elevenlabs --locked --test elevenlabs_contract elevenlabs_matches_published_speech_streaming_and_voice_contracts -- --exact --ignored
       - name: Compare OpenAI and Gemini embeddings with the published providers
         working-directory: rust
         run: |
