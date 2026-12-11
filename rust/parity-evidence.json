@@ -14144,6 +14144,12 @@
   "@molecule/api-resource-share": {
     "checks": [
       {
+        "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+        "mode": "local-live",
+        "path": "rust/crates/resource-share/tests/share_contract.rs",
+        "receipt": "rust/evidence/share-published-policy-and-link-lifecycle-live.json"
+      },
+      {
         "case": "sqlite_share_policy_scopes_grants_links_and_effective_roles",
         "mode": "contract",
         "path": "rust/crates/resource-share/tests/share_contract.rs"

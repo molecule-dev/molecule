@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "cfe943eb767be6a63ec1dd56b63077b2039b8440",
+  "sourceTree": "cf3bf832986e1e5f5fc65ff19a40b7dab1db43c3",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+          "path": "rust/crates/resource-share/tests/share_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "package": "@molecule/api-resource-share@1.0.12",
+    "rateLimiter": "@molecule/api-rate-limit-memory@1.1.1",
+    "fixture": "rust/crates/resource-share/tests/share-reference.mjs"
+  },
+  "scope": "The published Express and native Axum applications passed default write denial, explicit owner authorization, concurrent grant upsert, direct, team and public role precedence, expiry and revocation, ACL pagination, protected link list shape, no-store response headers and public resolution throttling with four allowed requests. The native contract also passed on SQLite and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
