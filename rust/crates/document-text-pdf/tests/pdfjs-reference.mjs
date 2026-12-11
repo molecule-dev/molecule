@@ -24,8 +24,7 @@ for (const call of [
   () => provider.extract(input(encrypted, 'rust-fixture-wrong')),
   () => provider.extract({ data: new TextEncoder().encode('Rust plain text') }),
   () => provider.extract(input(plain, '')),
-  () =>
-    provider.extract(input(plain, '🚀'.repeat(DOCUMENT_TEXT_LIMITS.maxPasswordChars / 2 + 1))),
+  () => provider.extract(input(plain, '🚀'.repeat(DOCUMENT_TEXT_LIMITS.maxPasswordChars / 2 + 1))),
 ]) {
   await assert.rejects(call, (error) => {
     if (error.name === 'PasswordException') failures.push('encrypted')
