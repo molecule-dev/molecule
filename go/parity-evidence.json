@@ -5383,6 +5383,18 @@
       },
       {
         "mode": "local-live",
+        "path": "go/bonds/database/pglite/embedded_test.go",
+        "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+        "receipt": "go/evidence/local-live-pglite-directory-f0a8d4f66e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/published_typescript_test.go",
+        "case": "TestPGlitePublishedTypeScriptRoundTrip",
+        "receipt": "go/evidence/local-live-pglite-directory-f0a8d4f66e.json"
+      },
+      {
+        "mode": "local-live",
         "path": "go/staging/dockercompose/managed_database_test.go",
         "case": "TestLiveDockerComposeManagedPGliteConfig",
         "receipt": "go/evidence/local-live-pglite-compose-d4b2632897.json"
