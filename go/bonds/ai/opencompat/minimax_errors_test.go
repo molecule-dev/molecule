@@ -1,9 +1,15 @@
 package opencompat_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -335,5 +341,81 @@ func TestMiniMaxChatStreamingLive(t *testing.T) {
 	if !strings.EqualFold(strings.TrimSpace(text.String()), "OK") || completion.Usage == nil ||
 		completion.Usage.InputTokens <= 0 || completion.Usage.OutputTokens <= 0 || completion.Provider == nil || completion.Provider.ResponseID == "" {
 		t.Fatal("MiniMax did not stream the bounded answer with metering and a response identity")
+	}
+}
+
+func TestMiniMaxImageAndFunctionCallLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_LIVE_AI") != "1" {
+		t.Skip("live MiniMax image and function verification is opt-in")
+	}
+	config, err := opencompat.Configuration("minimax")
+	if err != nil {
+		t.Fatal("could not resolve the MiniMax configuration")
+	}
+	if config.APIKey == "" {
+		t.Skip("the MiniMax credential is absent")
+	}
+	endpoint, err := url.Parse(config.Endpoint)
+	if err != nil || endpoint.Scheme != "https" || endpoint.Port() != "" && endpoint.Port() != "443" ||
+		endpoint.Hostname() != "api.minimax.io" && endpoint.Hostname() != "api.minimaxi.com" {
+		t.Skip("the image and function check requires the vendor's HTTPS endpoint")
+	}
+	config.Timeout = 50 * time.Second
+	config.Retry.MaxRetries = 0
+	provider, err := opencompat.New(config)
+	if err != nil {
+		t.Fatal("could not initialize the MiniMax provider")
+	}
+	canvas := image.NewRGBA(image.Rect(0, 0, 96, 96))
+	draw.Draw(canvas, canvas.Bounds(), image.NewUniform(color.RGBA{R: 29, G: 178, B: 65, A: 255}), image.Point{}, draw.Src)
+	var raw bytes.Buffer
+	if err := png.Encode(&raw, canvas); err != nil {
+		t.Fatal("could not encode the synthetic image")
+	}
+	const function = "go_record_color"
+	input := ai.Chat{RequestID: "go-live-minimax-image-tool", Model: "minimax-m4", MaxTokens: 1600, Temperature: new(0.1), NonStreaming: true,
+		Messages: []ai.Message{{Role: ai.User, Blocks: []ai.Block{
+			{Type: "text", Text: "Identify the dominant color of this image. Call the required function with red, green, or blue."},
+			{Type: "image", MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(raw.Bytes())},
+		}}},
+		Tools: []ai.Tool{{Name: function, Description: "Record the visible dominant color of a synthetic sample.",
+			Schema: json.RawMessage(`{"type":"object","properties":{"color":{"type":"string","enum":["red","green","blue"]}},"required":["color"],"additionalProperties":false}`)}},
+		ToolChoice: &ai.ToolChoice{Mode: ai.ToolNamed, Name: function},
+	}
+	var calls []ai.Event
+	var done *ai.Usage
+	var text, thinking int
+	err = provider.Chat(t.Context(), input, func(event ai.Event) error {
+		switch event.Type {
+		case "text":
+			text++
+		case "thinking":
+			thinking++
+		case "tool_use":
+			calls = append(calls, event)
+		case "done":
+			done = event.Usage
+		}
+		return nil
+	})
+	if err != nil {
+		var failure *httpclient.Error
+		if errors.As(err, &failure) {
+			t.Fatalf("MiniMax image and function request returned status %d", failure.Status)
+		}
+		t.Fatalf("MiniMax image and function request failed (%T)", err)
+	}
+	var answer struct{ Color string }
+	if len(calls) != 1 {
+		t.Fatalf("MiniMax returned %d function calls, %d text events and %d reasoning events", len(calls), text, thinking)
+	}
+	if calls[0].Name != function || calls[0].ID == "" || json.Unmarshal(calls[0].Input, &answer) != nil {
+		t.Fatal("MiniMax did not return an identified call with valid arguments")
+	}
+	if answer.Color != "green" {
+		t.Fatal("MiniMax did not identify the synthetic image's dominant color")
+	}
+	if done == nil || done.InputTokens <= 0 || done.OutputTokens <= 0 {
+		t.Fatal("MiniMax did not report function inference usage")
 	}
 }
