@@ -18965,7 +18965,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_workspaces_enforce_membership_and_consume_invites_once",
@@ -18977,6 +18977,12 @@
           "mode": "local-live",
           "path": "rust/crates/workspace/tests/workspace_contract.rs",
           "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
+        },
+        {
+          "case": "workspaces_share_http_contract_and_invites_with_the_published_provider",
+          "mode": "local-live",
+          "path": "rust/crates/workspace/tests/workspace_contract.rs",
+          "receipt": "rust/evidence/workspace-published-express-postgres-live.json"
         },
         {
           "case": "Generated standalone and React APIs on SQLite and PostgreSQL verify workspace ownership, teammate invitation, admission, membership and secret redaction with the published client",
