@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"sync"
@@ -189,7 +191,7 @@ func TestFlyMachinesScopedLifecycleAndFileProtocol(t *testing.T) {
 				t.Error("delete query is missing force")
 			}
 			deletes++
-			created = machine{}
+			created.State = "destroyed"
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			t.Errorf("unexpected fixture API call %s %s", r.Method, r.URL.Path)
@@ -220,6 +222,20 @@ func TestFlyMachinesScopedLifecycleAndFileProtocol(t *testing.T) {
 	}
 	if unrelated, err := provider.Get(ctx, appName+":abcdef99"); unrelated != nil || !errors.Is(err, codesandbox.ErrNotFound) {
 		t.Fatalf("unmanaged machine appeared: %v", err)
+	}
+	for _, sample := range []struct {
+		state string
+		want  codesandbox.Status
+	}{
+		{"starting", codesandbox.Creating}, {"replacing", codesandbox.Creating}, {"suspending", codesandbox.Sleeping},
+		{"stopped", codesandbox.Stopped}, {"launch_failed", codesandbox.Stopped}, {"started", codesandbox.Running},
+	} {
+		mutex.Lock()
+		created.State = sample.state
+		mutex.Unlock()
+		if row, err := provider.Describe(ctx, sandbox.ID()); err != nil || row.Status != sample.want {
+			t.Fatalf("Fly state %q did not map to %q: %v", sample.state, sample.want, err)
+		}
 	}
 	if err := sandbox.Sleep(ctx); err != nil {
 		t.Fatal(err)
@@ -256,6 +272,31 @@ func TestFlyMachinesScopedLifecycleAndFileProtocol(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if handle, err := provider.Get(ctx, sandbox.ID()); handle != nil || !errors.Is(err, codesandbox.ErrNotFound) {
+		t.Fatal("a 200 response for a destroyed Machine kept its sandbox handle alive")
+	}
+	if rows, err := provider.List(ctx, codesandbox.Query{ProjectID: project}); err != nil || len(rows) != 0 {
+		t.Fatal("a destroyed Machine appeared in the project inventory")
+	}
+	t.Run("published_tombstone", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_FLYIO_NODE_DIR")
+		if fixture == "" {
+			t.Skip("requires the pinned published Fly Machines provider")
+		}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", `
+import assert from 'node:assert/strict';
+import {createProvider,mapMachineState} from '@molecule/api-code-sandbox-flyio';
+const [apiUrl,id]=process.argv.slice(1);
+const states=['starting','replacing','suspending','stopped','launch_failed','started'];
+assert.deepEqual(states.map(mapMachineState),['creating','creating','sleeping','stopped','stopped','running']);
+assert.equal(await createProvider({apiUrl,apiToken:'go-fixture-token'}).get(id),null);
+`, server.URL+"/v1", sandbox.ID())
+		command.Dir = fixture
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		if err := command.Run(); err != nil {
+			t.Fatal("the Go and published Fly Machines tombstone behavior differed")
+		}
+	})
 	mutex.Lock()
 	defer mutex.Unlock()
 	if creates != 1 || deletes != 1 || waits != 3 || executions != 10 {

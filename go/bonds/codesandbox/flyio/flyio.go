@@ -319,7 +319,8 @@ func validEnvironment(values map[string]string) bool {
 
 func (p *Provider) descriptor(app string, input machine) (codesandbox.Descriptor, bool) {
 	var metadata map[string]string
-	if !machineID.MatchString(input.ID) || json.Unmarshal(input.Config["metadata"], &metadata) != nil || metadata[metadataPrefix+"managed"] != "true" {
+	if input.State == "destroyed" || !machineID.MatchString(input.ID) || json.Unmarshal(input.Config["metadata"], &metadata) != nil ||
+		metadata[metadataPrefix+"managed"] != "true" {
 		return codesandbox.Descriptor{}, false
 	}
 	project := metadata[metadataPrefix+"projectId"]
@@ -327,9 +328,14 @@ func (p *Provider) descriptor(app string, input machine) (codesandbox.Descriptor
 	if err != nil || app != expected && app != p.config.AppPrefix+"-"+dnsProject(project) {
 		return codesandbox.Descriptor{}, false
 	}
-	status := codesandbox.Sleeping
-	if input.State == "started" {
+	status := codesandbox.Stopped
+	switch input.State {
+	case "started":
 		status = codesandbox.Running
+	case "suspended", "suspending":
+		status = codesandbox.Sleeping
+	case "creating", "starting", "restarting", "updating", "replacing", "migrated":
+		status = codesandbox.Creating
 	}
 	labels := make(map[string]string)
 	for key, value := range metadata {

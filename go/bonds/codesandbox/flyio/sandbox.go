@@ -66,7 +66,7 @@ func (s *sandbox) wait(ctx context.Context, state string) error {
 
 func (s *sandbox) Sleep(ctx context.Context) error {
 	_, state, err := s.provider.entry(ctx, s.ID())
-	if err != nil || state.Status == codesandbox.Sleeping {
+	if err != nil || state.Status != codesandbox.Running {
 		return err
 	}
 	if err := s.provider.request(ctx, http.MethodPost, s.path()+"/suspend", nil, nil, nil); err != nil {
