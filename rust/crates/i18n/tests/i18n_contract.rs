@@ -327,6 +327,203 @@ fn locale_merge_and_interpolation_follow_shared_typescript_boundaries() {
 }
 
 #[test]
+#[ignore = "requires the pinned published core and simple i18n providers"]
+fn translation_registry_matches_published_provider_contract() {
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env(
+            "MOLECULE_TEST_I18N_CORE_JS_MODULE",
+            std::env::var_os("MOLECULE_TEST_I18N_CORE_JS_MODULE").unwrap(),
+        )
+        .env(
+            "MOLECULE_TEST_I18N_SIMPLE_JS_MODULE",
+            std::env::var_os("MOLECULE_TEST_I18N_SIMPLE_JS_MODULE").unwrap(),
+        )
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/translation-reference.mjs"
+        ))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let registry = Registry::default();
+    let values = Values::from([("name".into(), text("Rust"))]);
+    let read = |key| translate(&registry, key, None, TranslateOptions::default());
+    let unbonded = serde_json::json!([
+        translate(
+            &registry,
+            "absent",
+            Some(&values),
+            TranslateOptions {
+                default_value: Some("Hello {{ name }}"),
+                ..Default::default()
+            }
+        ),
+        translate(
+            &registry,
+            "absent",
+            None,
+            TranslateOptions {
+                default_value: Some(""),
+                ..Default::default()
+            }
+        ),
+        has_provider(&registry)
+    ]);
+    assert_eq!(unbonded, reference["unbonded"]);
+
+    let translator = application_provider(&registry);
+    assert!(Arc::ptr_eq(&translator, &application_provider(&registry)));
+    let provider = translator.locale_provider().unwrap();
+    register_locale_module(
+        provider,
+        [
+            ("en", messages(&[("onlyEnglish", "English")])),
+            ("zhTW", messages(&[("welcome", "你好，{{ name }}")])),
+            ("ar-SY", messages(&[("item", "عنصر"), ("item_one", "واحد")])),
+            ("empty", Translations::new()),
+        ],
+    );
+    provider.add_locale(LocaleConfig {
+        code: "fr".into(),
+        name: "French".into(),
+        translations: messages(&[("seeded", "Bonjour")]),
+        ..Default::default()
+    });
+    provider.add_translations(
+        "fr",
+        serde_json::from_value(serde_json::json!({"nested.key":"flat","nested":{"key":"nested"}}))
+            .unwrap(),
+        None,
+    );
+    provider.add_translations("fr", messages(&[("introduced", "merged")]), Some("nested"));
+    provider.set_locale("fr").unwrap();
+    let mut fallback = serde_json::json!([
+        has_provider(&registry),
+        provider.locale(),
+        provider
+            .locales()
+            .into_iter()
+            .map(|locale| (locale.code, locale.name))
+            .collect::<Vec<_>>(),
+        read("onlyEnglish"),
+        provider.exists("onlyEnglish", None),
+        read("seeded"),
+        provider
+            .locales()
+            .into_iter()
+            .find(|locale| locale.code == "fr")
+            .unwrap()
+            .translations["seeded"],
+        read("nested.key"),
+        read("nested.introduced"),
+        translate(
+            &registry,
+            "welcome",
+            Some(&values),
+            TranslateOptions {
+                locale: Some("zh-TW"),
+                ..Default::default()
+            }
+        ),
+        provider.locale(),
+    ]);
+    provider.set_locale("ar-SY").unwrap();
+    fallback.as_array_mut().unwrap().extend([
+        serde_json::json!(translate(
+            &registry,
+            "item",
+            None,
+            TranslateOptions {
+                locale: Some(""),
+                count: Some(1.0),
+                ..Default::default()
+            }
+        )),
+        serde_json::json!(provider.direction()),
+    ]);
+    assert_eq!(fallback, reference["fallback"]);
+    assert_eq!(
+        provider.set_locale("zhTW").unwrap_err().to_string(),
+        "Locale \"zhTW\" not found"
+    );
+
+    let custom = Arc::new(Simple::default());
+    custom.add_translations(
+        "en",
+        messages(&[
+            ("note_one", "{{count}} note"),
+            ("note_other", "{{count}} notes"),
+        ]),
+        None,
+    );
+    set_provider(&registry, custom).unwrap();
+    let note = |count| {
+        translate(
+            &registry,
+            "note",
+            Some(&Values::new()),
+            TranslateOptions {
+                count: Some(count),
+                ..Default::default()
+            },
+        )
+    };
+    assert_eq!(
+        serde_json::json!([
+            with_locale_provider(&registry, |provider| provider.locale()).unwrap(),
+            note(1.0),
+            note(3.0)
+        ]),
+        reference["bonded"]
+    );
+
+    let counts = [
+        -3.0,
+        -1.0,
+        0.0,
+        0.0004,
+        0.0005,
+        1.0,
+        1.0004,
+        1.0005,
+        2.0,
+        3.0,
+        11.0,
+        101.0,
+        1_000_000.0,
+    ];
+    let plural: Vec<_> = ["ar", "en-US", "fr", "lt", "pl", "ru", "zh-TW"]
+        .into_iter()
+        .flat_map(|locale| {
+            counts
+                .into_iter()
+                .map(move |count| plural_category(locale, count))
+        })
+        .collect();
+    assert_eq!(serde_json::json!(plural), reference["plural"]);
+
+    let template = "{{{name}}} {{\u{feff}name}} {{\u{0085}name}} {{ missing }} {{ invalid-name }} {{zero}} {{large}} {{small}} {{number}}";
+    let mut values = values;
+    values.extend([
+        ("zero".into(), Interpolation::Number(-0.0)),
+        ("large".into(), Interpolation::Number(1e21)),
+        ("small".into(), Interpolation::Number(-1e-7)),
+        (
+            "number".into(),
+            Interpolation::Number(1_000_000_000_000_000_100.0),
+        ),
+    ]);
+    assert_eq!(interpolate(template, &values), reference["interpolation"]);
+}
+
+#[test]
 fn currency_formatting_uses_locale_symbols_signs_and_currency_precision() {
     let provider = Simple::new("en-US", Vec::new());
     let currency = |code: &str| NumberOptions {

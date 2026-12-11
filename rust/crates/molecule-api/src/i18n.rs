@@ -211,8 +211,8 @@ pub fn interpolate_with_count(template: &str, values: &Values, count: Option<f64
             }
             remaining = next;
         } else {
-            output.push_str("{{");
-            remaining = after;
+            output.push('{');
+            remaining = &remaining[before.len() + 1..];
         }
     }
     output.push_str(remaining);
