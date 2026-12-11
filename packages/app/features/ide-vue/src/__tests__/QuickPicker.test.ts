@@ -182,4 +182,19 @@ describe('QuickPicker keyboard', () => {
     expect(onSelect).toHaveBeenCalledTimes(2)
     expect(onSelect.mock.calls[1]?.[0]).toMatchObject({ id: 'c' })
   })
+
+  it('ignores IME composition keydown events and ArrowDown on empty results', async () => {
+    const { container, replaceItems, onSelect } = mountPicker(itemsOf('a', 'b'))
+    const input = container.ownerDocument.querySelector('input') as HTMLInputElement
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
+    )
+    expect(onSelect).not.toHaveBeenCalled()
+
+    await replaceItems([])
+    press(input, 'ArrowDown')
+    await replaceItems(itemsOf('c'))
+    press(input, 'Enter')
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }))
+  })
 })

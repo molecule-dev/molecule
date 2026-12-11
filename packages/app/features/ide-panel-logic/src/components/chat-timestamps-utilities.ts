@@ -79,6 +79,16 @@ export interface ChatTimestampSlot {
   alwaysShown: boolean
 }
 
+const MAX_DATE_MS = 8.64e15
+
+/**
+ * Checks whether an epoch-millisecond timestamp is finite and within JavaScript `Date` bounds.
+ *
+ * @param ms - Epoch milliseconds to validate.
+ * @returns `true` when `new Date(ms)` is valid.
+ */
+const isValidDateMs = (ms: number): boolean => Number.isFinite(ms) && Math.abs(ms) <= MAX_DATE_MS
+
 /**
  * Decides which timeline items actually render their timestamp. An item is a
  * candidate when timestamps are on, or when its slot is {@link ChatTimestampSlot.alwaysShown}.
@@ -101,13 +111,10 @@ export function planChatTimestamps(
   const shown = new Set<string>()
   let lastLabel: string | undefined
   for (const slot of slots) {
-    if (!slot || !(options.visible || slot.alwaysShown)) continue
-    const label = formatChatRelativeTime(
-      slot.timestamp,
-      Math.max(options.now, slot.timestamp),
-      options.locale,
-    )
-    if (label === lastLabel) continue
+    if (!slot || !(options.visible || slot.alwaysShown) || !isValidDateMs(slot.timestamp)) continue
+    const now = isValidDateMs(options.now) ? Math.max(options.now, slot.timestamp) : slot.timestamp
+    const label = formatChatRelativeTime(slot.timestamp, now, options.locale)
+    if (!label || label === lastLabel) continue
     shown.add(slot.id)
     lastLabel = label
   }
@@ -168,7 +175,9 @@ const HOUR = 60 * MINUTE
  * @returns The formatted label.
  */
 export function formatChatRelativeTime(ms: number, now: number, locale: string): string {
-  const elapsed = Math.max(0, now - ms)
+  if (!isValidDateMs(ms)) return ''
+  const effectiveNow = isValidDateMs(now) ? now : ms
+  const elapsed = Math.max(0, effectiveNow - ms)
   if (elapsed < HOUR) {
     const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
     return elapsed < MINUTE
@@ -176,7 +185,7 @@ export function formatChatRelativeTime(ms: number, now: number, locale: string):
       : rtf.format(-Math.floor(elapsed / MINUTE), 'minute')
   }
   const then = new Date(ms)
-  const current = new Date(now)
+  const current = new Date(effectiveNow)
   const clock = { hour: 'numeric', minute: '2-digit' } as const
   if (then.toDateString() === current.toDateString()) {
     return new Intl.DateTimeFormat(locale, clock).format(ms)
@@ -198,5 +207,6 @@ export function formatChatRelativeTime(ms: number, now: number, locale: string):
  * @returns The formatted date and time.
  */
 export function formatChatFullTime(ms: number, locale: string): string {
+  if (!isValidDateMs(ms)) return ''
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(ms)
 }

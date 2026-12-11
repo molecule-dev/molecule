@@ -73,6 +73,7 @@ const MIN_TOKENS_SHOWN = 20
  * @returns The formatted elapsed string.
  */
 function formatElapsed(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '0.0s'
   const totalSec = ms / 1000
   if (totalSec < 10) return `${totalSec.toFixed(1)}s`
   const sec = Math.floor(totalSec)
@@ -85,6 +86,7 @@ function formatElapsed(ms: number): string {
  * @returns The compact string.
  */
 function formatTokens(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '0'
   if (n < 1000) return String(n)
   return `${(n / 1000).toFixed(1)}k`
 }
@@ -207,7 +209,8 @@ export const StreamingIndicator = defineComponent({
           : t(generic.key, undefined, { defaultValue: generic.defaultValue })
       const elapsed = props.startedAt !== undefined ? formatElapsed(elapsedMs.value) : null
       const tokens = props.tokens
-      const showTokens = !isNarrow.value && tokens != null && tokens >= MIN_TOKENS_SHOWN
+      const showTokens =
+        !isNarrow.value && tokens != null && Number.isFinite(tokens) && tokens >= MIN_TOKENS_SHOWN
       return h(
         'div',
         {

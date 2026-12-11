@@ -44,7 +44,7 @@ function KeyBadge({ children, isLight }: { children: string; isLight: boolean })
         display: 'inline-block',
         padding: '2px 6px',
         fontSize: 11,
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: 'var(--mol-font-sans, system-ui, sans-serif)',
         lineHeight: '16px',
         borderRadius: 4,
         border: `1px solid ${isLight ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)'}`,
@@ -96,16 +96,22 @@ export function KeyboardShortcutsPanel({
   }, [selectedIndex])
 
   const onKeyDown = (e: KitKeyboardEvent): void => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
     switch (e.key) {
       case 'ArrowDown':
+        if (flatEntries.length === 0) break
         e.preventDefault()
         setSelectedIndex((i) => Math.min(i + 1, flatEntries.length - 1))
         break
       case 'ArrowUp':
+        if (flatEntries.length === 0) break
         e.preventDefault()
         setSelectedIndex((i) => Math.max(i - 1, 0))
         break
       case 'Enter': {
+        if (e.target instanceof Element && e.target.closest('button:not([data-shortcut-row])')) {
+          break
+        }
         e.preventDefault()
         const entry = flatEntries[selectedIndex]
         if (entry?.execute) {

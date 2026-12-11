@@ -213,6 +213,11 @@ describe('ChatTimestamp', () => {
       setI18nProvider(createSimpleI18nProvider('en'))
     }
   })
+
+  it('renders nothing for out-of-range timestamps', () => {
+    const { container } = render(<ChatTimestamp timestamp={1e16} />)
+    expect(container.querySelector('[data-mol-id="chat-timestamp"]')).toBeNull()
+  })
 })
 
 describe('registry', () => {

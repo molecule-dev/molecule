@@ -131,16 +131,22 @@ export function KeyboardShortcutsPanel(props: KeyboardShortcutsPanelProps): JSX.
    * @param e - The key press.
    */
   function handleKeyDown(e: KitKeyboardEvent): void {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
     switch (e.key) {
       case 'ArrowDown':
+        if (flatEntries().length === 0) break
         e.preventDefault()
         setSelectedIndex(Math.min(selectedIndex() + 1, flatEntries().length - 1))
         break
       case 'ArrowUp':
+        if (flatEntries().length === 0) break
         e.preventDefault()
         setSelectedIndex(Math.max(selectedIndex() - 1, 0))
         break
       case 'Enter': {
+        if (e.target instanceof Element && e.target.closest('button:not([data-shortcut-row])')) {
+          break
+        }
         e.preventDefault()
         const entry = flatEntries()[selectedIndex()]
         if (entry?.execute) {
@@ -243,7 +249,7 @@ export function KeyboardShortcutsPanel(props: KeyboardShortcutsPanelProps): JSX.
     display: 'inline-block',
     padding: '2px 6px',
     'font-size': '11px',
-    'font-family': 'system-ui, sans-serif',
+    'font-family': 'var(--mol-font-sans, system-ui, sans-serif)',
     'line-height': '16px',
     'border-radius': '4px',
     border: `1px solid ${light ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)'}`,

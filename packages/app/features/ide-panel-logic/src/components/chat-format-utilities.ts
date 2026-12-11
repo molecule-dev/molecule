@@ -19,7 +19,9 @@ import { readFilePaths, str } from './tool-call-utilities.js'
  * @returns A human-readable relative time string.
  */
 export function relativeTime(iso: string): string {
-  const ms = Date.now() - new Date(iso).getTime()
+  const ts = new Date(iso).getTime()
+  if (!Number.isFinite(ts)) return ''
+  const ms = Date.now() - ts
   const min = Math.floor(ms / 60_000)
   if (min < 1) return 'just now'
   if (min < 60) return `${min}m ago`
@@ -94,6 +96,7 @@ export function fileToBase64(file: File): Promise<string> {
  * @returns Formatted string (e.g., "1.2MB").
  */
 export function formatSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '0B'
   if (bytes < 1024) return `${bytes}B`
   if (bytes < 1048576) return `${Math.round(bytes / 1024)}KB`
   return `${(bytes / 1048576).toFixed(1)}MB`
@@ -106,7 +109,9 @@ export function formatSize(bytes: number): string {
  * @returns Formatted string like "Thought for 5 seconds" or "Thought for 2 minutes".
  */
 export function formatThinkingDuration(t: TranslateFunction, ms: number): string {
-  if (ms < 1000) return t('ide.chat.thoughtBriefly', undefined, { defaultValue: 'Thought briefly' })
+  if (!Number.isFinite(ms) || ms < 1000) {
+    return t('ide.chat.thoughtBriefly', undefined, { defaultValue: 'Thought briefly' })
+  }
   const seconds = Math.round(ms / 1000)
   if (seconds < 60) {
     // Singular/plural split (the codebase's pluralization convention, e.g.

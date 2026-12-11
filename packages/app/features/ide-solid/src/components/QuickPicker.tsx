@@ -168,12 +168,15 @@ export function QuickPicker(props: QuickPickerProps): JSX.Element {
    * @param e - The key press.
    */
   function handleKeyDown(e: KeyboardEvent): void {
+    if (e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return
     switch (e.key) {
       case 'ArrowDown':
+        if (filtered().length === 0) break
         e.preventDefault()
         setSelectedIndex(Math.min(selectedIndex() + 1, filtered().length - 1))
         break
       case 'ArrowUp':
+        if (filtered().length === 0) break
         e.preventDefault()
         setSelectedIndex(Math.max(selectedIndex() - 1, 0))
         break

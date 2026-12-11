@@ -158,12 +158,15 @@ export const QuickPicker = defineComponent({
      * @param e - The key press.
      */
     function handleKeyDown(e: KeyboardEvent): void {
+      if (e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return
       switch (e.key) {
         case 'ArrowDown':
+          if (filtered.value.length === 0) break
           e.preventDefault()
           selectedIndex.value = Math.min(selectedIndex.value + 1, filtered.value.length - 1)
           break
         case 'ArrowUp':
+          if (filtered.value.length === 0) break
           e.preventDefault()
           selectedIndex.value = Math.max(selectedIndex.value - 1, 0)
           break

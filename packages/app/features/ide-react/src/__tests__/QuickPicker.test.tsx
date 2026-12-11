@@ -106,4 +106,29 @@ describe('QuickPicker keyboard', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(onDismiss).toHaveBeenCalledOnce()
   })
+
+  it('ignores IME composition keydown events and ArrowDown on empty results', () => {
+    const { baseElement: container, rerender } = render(
+      <Wrap>
+        <QuickPicker items={itemsOf('a', 'b')} onSelect={onSelect} onDismiss={onDismiss} />
+      </Wrap>,
+    )
+    const input = container.querySelector('input') as HTMLInputElement
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true, keyCode: 229 })
+    expect(onSelect).not.toHaveBeenCalled()
+
+    rerender(
+      <Wrap>
+        <QuickPicker items={[]} onSelect={onSelect} onDismiss={onDismiss} />
+      </Wrap>,
+    )
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    rerender(
+      <Wrap>
+        <QuickPicker items={itemsOf('c')} onSelect={onSelect} onDismiss={onDismiss} />
+      </Wrap>,
+    )
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }))
+  })
 })

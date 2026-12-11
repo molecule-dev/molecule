@@ -2633,6 +2633,7 @@ export class ToolCallCard {
    * @param event - The native key event.
    */
   protected onFreeTextKey(event: KeyboardEvent): void {
+    if (event.isComposing || event.keyCode === 229) return
     if (event.key !== 'Enter') return
     this.submitFreeText()
   }

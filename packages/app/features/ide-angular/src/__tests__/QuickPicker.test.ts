@@ -194,6 +194,23 @@ describe('QuickPicker keyboard', () => {
     expect(onSelect).toHaveBeenCalledTimes(2)
     expect(onSelect.mock.calls[1][0]).toMatchObject({ id: 'c' })
   })
+
+  it('ignores IME composition keydown events and ArrowDown on empty results', async () => {
+    const onSelect = vi.fn()
+    const onDismiss = vi.fn()
+    const mounted = await renderPicker({ items: itemsOf('a', 'b'), onSelect, onDismiss })
+    const { input } = mounted
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
+    )
+    expect(onSelect).not.toHaveBeenCalled()
+
+    await setPickerProps(mounted, { items: [], onSelect, onDismiss })
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await setPickerProps(mounted, { items: itemsOf('c'), onSelect, onDismiss })
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }))
+  })
 })
 
 describe('components migrated off the static t re-render on a locale switch', () => {

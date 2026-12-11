@@ -118,16 +118,25 @@ export class KeyboardShortcutsPanel {
 
   /** Handles shortcut navigation from the open dialog. */
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     switch (event.key) {
       case 'ArrowDown':
+        if (this.flatEntries().length === 0) break
         event.preventDefault()
         this.selectedIndex.update((i) => Math.min(i + 1, this.flatEntries().length - 1))
         break
       case 'ArrowUp':
+        if (this.flatEntries().length === 0) break
         event.preventDefault()
         this.selectedIndex.update((i) => Math.max(i - 1, 0))
         break
       case 'Enter': {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('button:not([data-shortcut-row])')
+        ) {
+          break
+        }
         event.preventDefault()
         const entry = this.flatEntries()[this.selectedIndex()]
         if (entry?.execute) {
@@ -241,8 +250,8 @@ export class KeyboardShortcutsPanel {
    */
   protected badgeStyle(): string | null {
     return this.mode() === 'light'
-      ? 'display: inline-block; padding: 2px 6px; font-size: 11px; font-family: system-ui, sans-serif; line-height: 16px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.15); background: rgba(0, 0, 0, 0.05); color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center'
-      : 'display: inline-block; padding: 2px 6px; font-size: 11px; font-family: system-ui, sans-serif; line-height: 16px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.08); color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center'
+      ? 'display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.15); background: rgba(0, 0, 0, 0.05); color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center'
+      : 'display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.08); color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center'
   }
 
   /**

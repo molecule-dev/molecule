@@ -1545,6 +1545,7 @@
             use:mirrorValue={freeText}
             oninput={(event) => (freeText = event.currentTarget.value)}
             onkeydown={(event) => {
+              if (event.isComposing || event.keyCode === 229) return
               if (event.key === 'Enter' && freeText.trim()) submitFreeText(freeText.trim())
             }}
             placeholder={freeTextPlaceholder}

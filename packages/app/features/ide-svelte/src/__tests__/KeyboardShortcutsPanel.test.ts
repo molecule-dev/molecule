@@ -128,4 +128,24 @@ describe('KeyboardShortcutsPanel keyboard navigation', () => {
     keyDown('Escape')
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
+
+  it('does not run a shortcut when Enter is pressed on the close button', () => {
+    const first = vi.fn()
+    renderPanel([shortcut('First', first)])
+    const closeBtn = document.querySelector('[data-mol-id="shortcuts-close"]') as HTMLButtonElement
+    expect(closeBtn).toBeTruthy()
+    closeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    flushSync()
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('keeps selection non-negative when ArrowDown is pressed on an empty shortcut list', () => {
+    const first = vi.fn()
+    const mounted = renderPanel([])
+    keyDown('ArrowDown')
+    ;(mounted.instance.setShortcuts as (next: ShortcutEntry[]) => void)([shortcut('First', first)])
+    flushSync()
+    keyDown('Enter')
+    expect(first).toHaveBeenCalledTimes(1)
+  })
 })

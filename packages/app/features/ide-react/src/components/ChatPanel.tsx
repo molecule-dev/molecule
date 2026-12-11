@@ -8945,16 +8945,26 @@ export function ChatPanel({
   const isConversationControlled = controlledConversationId !== undefined
 
   const storageKey = chatConversationStorageKey(projectId)
-  const [internalActiveConversationId, setActiveConversationId] = useState<string | null>(() =>
-    localStorage.getItem(storageKey),
-  )
+  const [internalActiveConversationId, setActiveConversationId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(storageKey)
+    } catch (_error) {
+      // localStorage unavailable (private mode, SSR) — start without a saved conversation id.
+      return null
+    }
+  })
   // Separate key that only changes on *user-initiated* conversation switches
   // (new chat, select conversation). The backend assigns a conversation ID
   // mid-stream which updates activeConversationId, but must NOT remount
   // ChatInner (that would lose the in-flight messages).
-  const [internalChatKey, setChatKey] = useState(
-    () => localStorage.getItem(storageKey) ?? 'default',
-  )
+  const [internalChatKey, setChatKey] = useState(() => {
+    try {
+      return localStorage.getItem(storageKey) ?? 'default'
+    } catch (_error) {
+      // localStorage unavailable (private mode, SSR) — fall back to the default key.
+      return 'default'
+    }
+  })
   const [showDropdown, setShowDropdown] = useState(false)
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [convSearch, setConvSearch] = useState('')
@@ -9017,8 +9027,12 @@ export function ChatPanel({
   const persistConversationId = useCallback(
     (id: string | null) => {
       setActiveConversationId(id)
-      if (id) localStorage.setItem(storageKey, id)
-      else localStorage.removeItem(storageKey)
+      try {
+        if (id) localStorage.setItem(storageKey, id)
+        else localStorage.removeItem(storageKey)
+      } catch (_error) {
+        // localStorage unavailable — keep the active conversation in memory only.
+      }
     },
     [storageKey],
   )

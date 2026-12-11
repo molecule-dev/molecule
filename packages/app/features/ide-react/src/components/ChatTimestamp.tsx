@@ -47,7 +47,7 @@ export function ChatTimestamp({
   const now = useMinuteNow()
   // Re-renders on a locale switch, so the label and its tooltip change language at once.
   const locale = useLocale()
-  if (!Number.isFinite(timestamp)) return null
+  if (!Number.isFinite(timestamp) || Math.abs(timestamp) > 8.64e15) return null
 
   const cm = getClassMap()
   const label = (

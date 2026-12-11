@@ -71,7 +71,7 @@ export function ChatTimestamp(props: ChatTimestampProps): JSX.Element {
   )
 
   return (
-    <Show when={Number.isFinite(props.timestamp)}>
+    <Show when={Number.isFinite(props.timestamp) && Math.abs(props.timestamp) <= 8.64e15}>
       {props.variant !== 'line' ? (
         withTooltip()
       ) : (

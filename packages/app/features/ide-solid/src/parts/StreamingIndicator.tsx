@@ -66,6 +66,7 @@ const MIN_TOKENS_SHOWN = 20
  * @returns The formatted elapsed string.
  */
 function formatElapsed(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '0.0s'
   const totalSec = ms / 1000
   if (totalSec < 10) return `${totalSec.toFixed(1)}s`
   const sec = Math.floor(totalSec)
@@ -78,6 +79,7 @@ function formatElapsed(ms: number): string {
  * @returns The compact string.
  */
 function formatTokens(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '0'
   if (n < 1000) return String(n)
   return `${(n / 1000).toFixed(1)}k`
 }
@@ -146,7 +148,10 @@ export function StreamingIndicator(props: StreamingIndicatorProps): JSX.Element 
   const elapsed = (): string | null =>
     props.startedAt !== undefined ? formatElapsed(elapsedMs()) : null
   const showTokens = (): boolean =>
-    !isNarrow() && props.tokens != null && props.tokens >= MIN_TOKENS_SHOWN
+    !isNarrow() &&
+    props.tokens != null &&
+    Number.isFinite(props.tokens) &&
+    props.tokens >= MIN_TOKENS_SHOWN
   const text = (): string => {
     if (hasLabel() && props.label) return props.label
     const generic = MESSAGES[msgIdx()]!

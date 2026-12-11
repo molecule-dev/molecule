@@ -137,4 +137,16 @@ describe('StreamingIndicator — token counter labelling', () => {
     const container = await renderIndicator()
     expect(container.textContent ?? '').not.toContain('tokens')
   })
+
+  it('omits non-finite token estimates and clamps invalid start times', async () => {
+    const container = await renderIndicator({
+      startedAt: Number.NaN,
+      tokens: Number.POSITIVE_INFINITY,
+    })
+    const text = container.textContent ?? ''
+    expect(text).not.toContain('tokens')
+    expect(text).not.toContain('NaN')
+    expect(text).not.toContain('Infinity')
+    expect(text).toContain('0.0s')
+  })
 })
