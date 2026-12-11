@@ -19697,6 +19697,30 @@
         "path": "go/app/user_billing_test.go",
         "case": "TestSQLiteUserBillingHTTP",
         "receipt": "go/evidence/local-live-payment-record-events-2099ea73c1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_records_test.go",
+        "case": "TestPostgreSQLPaymentRecords",
+        "receipt": "go/evidence/local-live-payment-plan-localization-4b8bd42ab9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_records_typescript_test.go",
+        "case": "TestPublishedPaymentRecordsSharePostgreSQL",
+        "receipt": "go/evidence/local-live-payment-plan-localization-4b8bd42ab9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_records_test.go",
+        "case": "TestSQLitePaymentRecords",
+        "receipt": "go/evidence/local-live-payment-plan-localization-4b8bd42ab9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/resources/payment/plans_test.go",
+        "case": "TestPublishedDefaultPlan",
+        "receipt": "go/evidence/local-live-payment-plan-localization-4b8bd42ab9.json"
       }
     ]
   },
