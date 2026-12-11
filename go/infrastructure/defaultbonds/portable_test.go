@@ -118,6 +118,22 @@ func verifyPortableDefaultAccountRoutes(t *testing.T, pool database.Pool, previe
 		return reply, body
 	}
 	call(http.MethodGet, "/users/me", "", nil, http.StatusUnauthorized)
+	oauth := []struct {
+		method, path, input string
+		status              int
+		key                 string
+	}{
+		{http.MethodGet, "/users/oauth/go-disabled", "", http.StatusNotFound, "user.error.oauthServerNotConfigured"},
+		{http.MethodPost, "/users/log-in/oauth", `{}`, http.StatusBadRequest, "user.error.badRequest"},
+		{http.MethodPost, "/users/log-in/oauth", `{"server":"go-disabled","code":"go-opaque-code"}`, http.StatusForbidden, "user.error.oauthStateMismatch"},
+	}
+	for _, fixture := range oauth {
+		_, body := call(fixture.method, fixture.path, fixture.input, nil, fixture.status)
+		var reply struct{ ErrorKey string }
+		if json.Unmarshal(body, &reply) != nil || reply.ErrorKey != fixture.key {
+			t.Fatal("the portable OAuth route did not return its account error key")
+		}
+	}
 	signed, raw := call(http.MethodPost, "/users", `{"username":"go-portable-user","email":"go-portable@example.test","password":"go-login-fixture"}`, nil, http.StatusCreated)
 	var account struct{ Props struct{ ID string } }
 	if json.Unmarshal(raw, &account) != nil || !uuid.Valid(account.Props.ID) || len(signed.Cookies()) == 0 {

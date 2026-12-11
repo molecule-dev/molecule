@@ -1244,7 +1244,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceUser] && resources[ResourceDevice] {
 		application.accountRoutes = func(router chi.Router) {
 			router.With(httpmiddleware.TranslateErrors(translator)).Group(func(accounts chi.Router) {
-				h.mountAccountResources(accounts, resources)
+				h.mountAccountResources(accounts, resources, true)
 			})
 		}
 	}
@@ -1407,11 +1407,11 @@ type handlers struct {
 	oauth                   oauthConfig
 }
 
-func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]bool) {
+func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]bool, portable bool) {
 	if resources[ResourceUser] {
 		r.Post("/users", h.limiter.wrap("signup", 10, h.signUp))
 		r.Post("/users/log-in", h.limiter.wrap("login", 30, h.logIn))
-		if h.oauth.registry != nil {
+		if portable || h.oauth.registry != nil {
 			r.Get("/users/oauth/{provider}", h.limiter.wrap("oauth-authorize", 60, h.oauthAuthorize))
 			r.Post("/users/log-in/oauth", h.limiter.wrap("oauth-login", 60, h.logInOAuth))
 		}
@@ -1440,7 +1440,7 @@ func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]boo
 }
 
 func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
-	h.mountAccountResources(r, resources)
+	h.mountAccountResources(r, resources, false)
 	if resources[ResourceBookmark] {
 		r.Post("/bookmarks", h.auth.require(h.createBookmark))
 		r.Get("/bookmarks", h.auth.require(h.listBookmarks))
