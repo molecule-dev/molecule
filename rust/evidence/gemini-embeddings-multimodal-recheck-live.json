@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "2f44eba3f9537c32340efbeeb58edc0751d7736c",
+  "sourceTree": "05ed7ff0c4eae308f54a5f04274c5e72db00be0f",
+  "case": "gemini_embeddings_live_rust_inputs",
+  "environment": "saved molecule Codex Cloud",
+  "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+  "scope": {
+    "configuredCredentialBindings": 1,
+    "endpoint": "Google Gemini embeddings",
+    "syntheticTextInputCount": 2,
+    "returnedEmbeddingCount": 2,
+    "dimensions": 128,
+    "mutatingRequests": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

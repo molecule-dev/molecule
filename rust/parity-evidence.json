@@ -1013,6 +1013,18 @@
         "mode": "vendor-live",
         "path": "rust/crates/embeddings/tests/embedding_contract.rs",
         "receipt": "rust/evidence/gemini-embeddings-live.json"
+      },
+      {
+        "case": "gemini_multimodal_payload_and_usage_match_the_published_provider",
+        "mode": "stub-server",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/gemini-embeddings-published-multimodal-contract.json"
+      },
+      {
+        "case": "gemini_embeddings_live_rust_inputs",
+        "mode": "vendor-live",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/gemini-embeddings-multimodal-recheck-live.json"
       }
     ],
     "implementation": [
