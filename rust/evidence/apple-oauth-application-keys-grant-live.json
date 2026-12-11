@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "70d505e87c97e5d33c8df5866a84feec03868e82",
+  "sourceTree": "8d71220bf113ff05f5cd08ae946385b5af25b50f",
+  "verifiedAt": "2026-12-11T09:29:50Z",
+  "environment": "saved molecule Codex Cloud",
+  "case": "apple_oauth_live_accepts_the_application_and_rejects_the_synthetic_code",
+  "mode": "vendor-live",
+  "scope": {
+    "operation": "validated Apple's live signing keys and submitted one synthetic invalid authorization code using a freshly signed application assertion",
+    "configuredKeyCount": 4,
+    "isolationPrefix": "rust-",
+    "outcome": "authorization code rejected",
+    "accessTokensIssued": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

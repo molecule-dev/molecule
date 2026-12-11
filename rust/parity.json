@@ -12490,6 +12490,12 @@
           "path": "rust/crates/oauth-apple/tests/apple_oauth_contract.rs"
         },
         {
+          "case": "apple_matches_published_form_post_exchange_refresh_and_key_rotation",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-apple/tests/apple_oauth_contract.rs",
+          "receipt": "rust/evidence/apple-oauth-published-refresh-rotation-contract.json"
+        },
+        {
           "case": "configured_apple_oauth_signs_a_short_lived_client_assertion",
           "mode": "credential-live",
           "path": "rust/crates/oauth-apple/tests/apple_oauth_contract.rs",
@@ -12499,7 +12505,7 @@
           "case": "apple_oauth_live_accepts_the_application_and_rejects_the_synthetic_code",
           "mode": "vendor-live",
           "path": "rust/crates/oauth-apple/tests/apple_oauth_contract.rs",
-          "receipt": "rust/evidence/apple-oauth-invalid-grant-live.json"
+          "receipt": "rust/evidence/apple-oauth-application-keys-grant-live.json"
         }
       ],
       "implementation": [
