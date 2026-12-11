@@ -1,3 +1,5 @@
+use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -45,8 +47,109 @@ async fn generate(
         "rust-no-retry" => {
             (StatusCode::TOO_MANY_REQUESTS, [(header::RETRY_AFTER, "0")]).into_response()
         }
+        "rust-invalid-reply" => "rust synthetic non-JSON body".into_response(),
         _ => StatusCode::NOT_IMPLEMENTED.into_response(),
     }
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published MiniMax image provider"]
+async fn minimax_images_match_published_requests_and_failure_statuses() {
+    let module = std::env::var_os("MOLECULE_TEST_MINIMAX_IMAGE_JS_MODULE")
+        .expect("set the published MiniMax image provider entry point");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/minimax-reference.mjs");
+    let calls = Arc::new(AtomicUsize::new(0));
+    let routes = Router::new()
+        .route("/v1/images/generations", post(generate))
+        .route("/v1/images/edits", post(edit))
+        .with_state(calls.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/v1/", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
+    let output = tokio::task::spawn_blocking({
+        let base_url = base_url.clone();
+        move || {
+            Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .arg(fixture)
+                .arg(module)
+                .arg(base_url)
+                .output()
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published MiniMax image fixture failed"
+    );
+    let expected: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
+    let provider = MiniMax::new(
+        &SecretValue::new("rust-minimax-image-fixture"),
+        MiniMaxConfig {
+            base_url,
+            disable_prompt_enhancement: true,
+            ..MiniMaxConfig::default()
+        },
+    )
+    .unwrap();
+    let generated = provider
+        .generate(Generate {
+            prompt: "rust-partial-images",
+            model: Some(MINIMAX_MODELS[1]),
+            count: Some(2),
+            size: Some("auto"),
+            quality: Some("low"),
+            style: Some("creative"),
+            response_format: Some(ResponseFormat::Base64),
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(generated).unwrap(),
+        expected["generated"]
+    );
+    let edited = provider
+        .edit(Edit {
+            image: ImageInput::Bytes(&[0xff, 0xd8, 0xff, 0]),
+            images: &[
+                ImageInput::Uri("https://images.example.test/rust-reference.jpg"),
+                ImageInput::Uri("mm_file://rust-reference"),
+            ],
+            prompt: "rust-edit",
+            mask: None,
+            model: None,
+            count: None,
+            size: Some(" 1200x700 "),
+            response_format: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(serde_json::to_value(edited).unwrap(), expected["edited"]);
+    for (index, prompt) in ["rust-all-failed", "rust-no-retry", "rust-invalid-reply"]
+        .into_iter()
+        .enumerate()
+    {
+        let result = provider
+            .generate(Generate {
+                prompt,
+                ..Generate::default()
+            })
+            .await;
+        let Err(ImageError {
+            http: HttpError::Rejected(status),
+            ..
+        }) = result
+        else {
+            panic!("MiniMax did not return the normalized failure status");
+        };
+        assert_eq!(expected["statuses"][index], status);
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 10);
+    server.abort();
 }
 
 async fn edit(
@@ -206,6 +309,32 @@ async fn minimax_live_renders_one_synthetic_image() {
     let provider = MiniMax::new(&SecretValue::new(value), MiniMaxConfig::default())
         .expect("MiniMax image endpoint configuration is invalid");
     let result=provider.generate(Generate {prompt:"rust-live fixture. A simple orange square centered on a plain white background. No text.",model:Some(MINIMAX_MODELS[1]),count:Some(1),response_format:Some(ResponseFormat::Base64),..Generate::default()}).await.expect("MiniMax image generation failed");
+    verify_one_image(&result);
+}
+
+#[tokio::test]
+#[ignore = "requires configured MiniMax API credentials and H3-Image edit access"]
+async fn minimax_live_edits_a_synthetic_image() {
+    let value = std::env::var("MINIMAX_API_KEY").expect("MiniMax image credential not configured");
+    let provider = MiniMax::new(&SecretValue::new(value), MiniMaxConfig::default())
+        .expect("MiniMax image endpoint configuration is invalid");
+    let result = provider
+        .edit(Edit {
+            image: ImageInput::Bytes(include_bytes!("rust-minimax-reference.png")),
+            images: &[],
+            prompt: "rust-live fixture. Recolor the square blue and keep the plain white background. No text.",
+            mask: None,
+            model: Some(MINIMAX_MODELS[1]),
+            count: Some(1),
+            size: None,
+            response_format: Some(ResponseFormat::Base64),
+        })
+        .await
+        .expect("MiniMax image editing failed");
+    verify_one_image(&result);
+}
+
+fn verify_one_image(result: &molecule_api::ai_image_generation::GenerationResult) {
     assert_eq!(result.images.len(), 1);
     let encoded = result.images[0]
         .base64

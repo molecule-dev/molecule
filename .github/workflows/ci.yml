@@ -1251,6 +1251,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-image-generation-openai@1.0.4 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_OPENAI_IMAGE_JS_MODULE="$fixture/node_modules/@molecule/api-ai-image-generation-openai/dist/index.js"
           cargo +stable test -p molecule-api-image-generation --locked --test openai_contract openai_images_match_published_generation_edit_and_retry_contracts -- --exact --ignored
+      - name: Compare MiniMax image generation and editing with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-image-generation-minimax@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_MINIMAX_IMAGE_JS_MODULE="$fixture/node_modules/@molecule/api-ai-image-generation-minimax/dist/index.js"
+          cargo +stable test -p molecule-api-image-generation --locked --test minimax_contract minimax_images_match_published_requests_and_failure_statuses -- --exact --ignored
       - name: Compare Alibaba chat controls and usage with the published provider
         working-directory: rust
         run: |
