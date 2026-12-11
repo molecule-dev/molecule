@@ -22639,6 +22639,36 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/dda2e4a73ec630a83384724abde37b9e5d2a7b44/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-dda2e4a73e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_profiles_test.go",
+        "case": "TestPostgreSQLUserProfilesHTTP",
+        "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_profiles_test.go",
+        "case": "TestSQLiteUserProfilesHTTP",
+        "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/postgresql",
+        "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/sqlite",
+        "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_published_test.go",
+        "case": "TestPublishedHonoDefaultAccountRoutes",
+        "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
       }
     ]
   },
@@ -29232,6 +29262,24 @@
         "path": "go/infrastructure/defaultbonds/portable_test.go",
         "case": "TestPortableDefaultAccountRoutes/sqlite",
         "receipt": "go/evidence/local-live-portable-oauth-6134038a84.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/postgresql",
+        "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/sqlite",
+        "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_published_test.go",
+        "case": "TestPublishedHonoDefaultAccountRoutes",
+        "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
       }
     ]
   },
