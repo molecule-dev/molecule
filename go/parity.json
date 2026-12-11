@@ -25556,6 +25556,18 @@
       "status": "partial",
       "evidence": [
         {
+          "mode": "local-live",
+          "path": "go/app/analytics_test.go",
+          "case": "TestUserEventsDrainToConfiguredAnalytics/SQLite",
+          "receipt": "go/evidence/local-live-user-analytics-d17977d2c1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/analytics_test.go",
+          "case": "TestUserEventsDrainToConfiguredAnalytics/PostgreSQL",
+          "receipt": "go/evidence/local-live-user-analytics-d17977d2c1.json"
+        },
+        {
           "mode": "contract",
           "path": "go/app/app_test.go",
           "case": "TestSQLiteHTTPContract"
@@ -26688,6 +26700,7 @@
         "go/app/user_billing.go",
         "go/app/payment_notifications.go",
         "go/app/accounts.go",
+        "go/app/user_analytics.go",
         "go/resources/user/accounts.go",
         "go/resources/user/authorization.go",
         "go/resources/user/profiles.go",
