@@ -8278,6 +8278,23 @@
           "path": "go/bonds/cron/bullmq/bullmq_test.go",
           "case": "TestBullMQRedisLive",
           "receipt": "go/evidence/local-live-bullmq-unknown-cancel-43d3ab5f24.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/bullmq/bullmq_test.go",
+          "case": "TestBullMQRedisConnectionOptions"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cron/bullmq/published_typescript_test.go",
+          "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
+          "receipt": "go/evidence/local-live-bullmq-connection-66e5dc0f0f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cron/bullmq/tls_test.go",
+          "case": "TestBullMQCustomCARedisLive",
+          "receipt": "go/evidence/local-live-bullmq-connection-66e5dc0f0f.json"
         }
       ],
       "implementation": [
@@ -8286,7 +8303,8 @@
         "go/bonds/cron/bullmq/bridge.mjs",
         "go/internal/bullmqbridge/process.go",
         "go/bonds/cron/bullmq/tls.go",
-        "go/bonds/cron/bullmq/browser_js.go"
+        "go/bonds/cron/bullmq/browser_js.go",
+        "go/bonds/cron/bullmq/connection.go"
       ]
     },
     "@molecule/api-cron-node-cron": {

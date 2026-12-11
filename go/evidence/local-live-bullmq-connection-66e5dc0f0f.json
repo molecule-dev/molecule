@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "66e5dc0f0f72e22cfa10780803b8f12a598a63e0",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T16:41:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/cron/bullmq/bullmq_test.go",
+      "case": "TestBullMQRedisConnectionOptions",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cron/bullmq/published_typescript_test.go",
+      "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cron/bullmq/tls_test.go",
+      "case": "TestBullMQCustomCARedisLive",
+      "status": "passed"
+    }
+  ]
+}
