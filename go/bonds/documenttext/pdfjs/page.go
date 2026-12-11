@@ -38,20 +38,20 @@ func pageText(ctx context.Context, page pdf.Page) string {
 	}
 	var text strings.Builder
 	remainingForms := maxFormsPerPage
-	interpretText(ctx, &text, content, page.Resources(), &remainingForms, 0)
+	interpretText(ctx, &text, content, page.Resources(), &remainingForms, 0, textState{scale: 1})
 	return orderBidirectionalText(text.String())
 }
 
-func interpretText(ctx context.Context, text *strings.Builder, content, resources pdf.Value, remainingForms *int, depth int) {
+type textState struct {
+	font                          *pdf.Font
+	leading, size, characterSpace float64
+	wordSpace, scale              float64
+}
+
+func interpretText(ctx context.Context, text *strings.Builder, content, resources pdf.Value, remainingForms *int, depth int, state textState) {
 	// PDF.js starts a fresh text run when entering a form. Its first run is
 	// appended directly, and explicit line moves within the form still emit EOLs.
 	start := text.Len()
-	type textState struct {
-		font                          *pdf.Font
-		leading, size, characterSpace float64
-		wordSpace, scale              float64
-	}
-	state := textState{scale: 1}
 	var saved []textState
 	fonts := make(map[string]*pdf.Font)
 	var baseline, spacing, cursor, lineX float64
@@ -178,7 +178,7 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 				local = resources
 			}
 			before := text.Len()
-			interpretText(ctx, text, form, local, remainingForms, depth+1)
+			interpretText(ctx, text, form, local, remainingForms, depth+1, state)
 			if text.Len() != before {
 				newLine = true
 			}

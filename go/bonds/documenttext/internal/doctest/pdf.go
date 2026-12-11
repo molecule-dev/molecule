@@ -98,6 +98,18 @@ func FormText() documenttext.Input {
 	})
 }
 
+func InheritedFormFont() documenttext.Input {
+	return fixture([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /Font << /F1 6 0 R >> /XObject << /Inherited 5 0 R >> >> /Contents 4 0 R >>",
+		streamObject("", "BT /F1 12 Tf 10 90 Td (Go first) Tj ET /Inherited Do"),
+		streamObject("/Type /XObject /Subtype /Form /BBox [0 0 200 100]", `BT 10 70 Td (Go caf\351) Tj ET`),
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+		"<< /Title (go-document) >>",
+	})
+}
+
 func paged(count int, content func(int) string) documenttext.Input {
 	font := 3 + 2*count
 	objects := []string{"<< /Type /Catalog /Pages 2 0 R >>", ""}
