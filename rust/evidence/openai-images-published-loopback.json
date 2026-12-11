@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "7cab28afcedd22211786d9ff3bcb8949b287adfe",
+  "sourceTree": "c436512446b60c4cd9adfa518dc5b5ae0b25c0f7",
+  "cases": ["openai_images_match_published_generation_edit_and_retry_contracts"],
+  "reference": {
+    "package": "@molecule/api-ai-image-generation-openai@1.0.4",
+    "fixture": "rust/crates/image-generation/tests/openai-reference.mjs",
+    "requestsPerProvider": 20
+  },
+  "scope": "Both providers agreed on model defaults and size normalization, quality and response format, authorization for keyless gateways, ordered multipart image and mask uploads, metadata, empty response fields, retryable statuses, and terminal response classification. Rust errors keep upstream message content redacted. The image generation crate tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

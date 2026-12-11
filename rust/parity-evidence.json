@@ -1235,6 +1235,12 @@
   "@molecule/api-ai-image-generation-openai": {
     "checks": [
       {
+        "case": "openai_images_match_published_generation_edit_and_retry_contracts",
+        "mode": "stub-server",
+        "path": "rust/crates/image-generation/tests/openai_contract.rs",
+        "receipt": "rust/evidence/openai-images-published-loopback.json"
+      },
+      {
         "case": "openai_images_normalizes_model_options_retries_and_posts_multipart_edits",
         "mode": "stub-server",
         "path": "rust/crates/image-generation/tests/openai_contract.rs"
@@ -1243,14 +1249,14 @@
         "case": "openai_live_renders_one_synthetic_image",
         "mode": "vendor-live",
         "path": "rust/crates/image-generation/tests/openai_contract.rs",
-        "receipt": "rust/evidence/openai-image-generation-live.json"
+        "receipt": "rust/evidence/openai-image-generation-and-edit-vendor-live.json"
       }
     ],
     "implementation": [
       "rust/crates/image-generation/src/openai.rs",
       "rust/crates/image-generation/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-image-generation-pipeline": {
     "checks": [
