@@ -1,6 +1,7 @@
 //! Contracts for clients consuming external OAuth-protected APIs.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -55,7 +56,7 @@ pub struct Tokens {
     pub access_token: SecretValue,
     pub refresh_token: Option<SecretValue>,
     pub token_type: String,
-    pub expires_in: Option<u64>,
+    pub expires_in: Option<Duration>,
     pub expires_at: Option<DateTime<Utc>>,
     pub scope: Option<String>,
 }

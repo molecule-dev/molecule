@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -29,6 +32,11 @@ async fn token(headers: HeaderMap, body: String) -> Response {
     check_client(&headers, &body);
     match body["grant_type"].as_str() {
         "authorization_code" if body["code"] == "rust-rejected" => Json(json!({"error":"bad_verification_code","error_description":"a deliberately private value"})).into_response(),
+        "authorization_code" if body["code"] == "rust-missing" => Json(json!({"error":false})).into_response(),
+        "authorization_code" if body["code"] == "rust-invalid-expiry" => Json(json!({"access_token":"rust-invalid","expires_in":"12seconds"})).into_response(),
+        "authorization_code" if body["code"] == "rust-redirect" => {
+            (StatusCode::TEMPORARY_REDIRECT, [(header::LOCATION, "/revoke")]).into_response()
+        }
         "authorization_code" => {
             assert_eq!(body["code"], "rust-code&+");
             assert_eq!(body["code_verifier"], "rust-verifier");
@@ -38,7 +46,7 @@ async fn token(headers: HeaderMap, body: String) -> Response {
         }
         "refresh_token" => {
             assert_eq!(body["refresh_token"], "rust-refresh");
-            Json(json!({"access_token":"rust-new","expires_in":120,"token_type":"Bearer"})).into_response()
+            Json(json!({"access_token":"rust-new","expires_in":"\u{feff}120.25","token_type":"Bearer","error":false})).into_response()
         }
         _ => StatusCode::NOT_IMPLEMENTED.into_response(),
     }
@@ -64,7 +72,7 @@ async fn resource(headers: HeaderMap, Json(data): Json<Value>) -> Json<Value> {
 
 async fn plain(headers: HeaderMap) -> &'static str {
     assert_eq!(headers[header::AUTHORIZATION], "Bearer rust-new");
-    "rust-text"
+    "\u{feff}rust-text"
 }
 
 fn form(body: &str) -> BTreeMap<String, String> {
@@ -92,8 +100,7 @@ fn check_client(headers: &HeaderMap, body: &BTreeMap<String, String>) {
     }
 }
 
-#[tokio::test]
-async fn generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods() {
+async fn exercise() -> (Url, Value, Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
     let revocations = Arc::new(AtomicUsize::new(0));
     let router = Router::new()
         .route("/token", post(token))
@@ -108,13 +115,16 @@ async fn generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_aut
         id: "rust-example".to_owned(),
         client_id: "rust-client".to_owned(),
         client_secret: SecretValue::new("rust-secret:"),
-        authorization_url: base.join("authorize?preserve=1&client_id=bad").unwrap(),
+        authorization_url: base
+            .join("authorize?preserve=1&preserve=2&client_id=bad")
+            .unwrap(),
         token_url: base.join("token").unwrap(),
         revocation_url: Some(base.join("revoke").unwrap()),
         redirect_uri: Url::parse("https://rust-app.example/oauth").unwrap(),
         scopes: vec!["read".to_owned(), "write".to_owned()],
         scope_delimiter: Some(",".to_owned()),
     };
+    let mut outputs = Vec::new();
     for auth in [ClientAuthentication::Body, ClientAuthentication::Basic] {
         let registry = Registry::default();
         assert!(registry.get(OAUTH_CLIENT).is_none());
@@ -143,11 +153,16 @@ async fn generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_aut
             )
             .unwrap();
         let query = url.query_pairs().into_owned().collect::<BTreeMap<_, _>>();
+        let preserved = url
+            .query_pairs()
+            .filter(|(key, _)| key == "preserve")
+            .map(|(_, value)| value.into_owned())
+            .collect::<Vec<_>>();
         assert_eq!(query["client_id"], "rust-client");
         assert_eq!(query["scope"], "read,write");
         assert_eq!(query["code_challenge_method"], "S256");
         assert_eq!(query["prompt"], "consent");
-        assert_eq!(query["preserve"], "1");
+        assert_eq!(preserved, ["1", "2"]);
         assert!(!query.contains_key("client_secret"));
         assert!(matches!(
             client.authorize_url(
@@ -176,15 +191,15 @@ async fn generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_aut
             )
             .await
             .unwrap();
-        assert_eq!(tokens.expires_in, Some(300));
+        assert_eq!(tokens.expires_in, Some(Duration::from_secs(300)));
         assert!(tokens.expires_at.is_some());
         assert_eq!(tokens.scope.as_deref(), Some("read write"));
         assert!(!format!("{tokens:?}").contains("rust-access"));
         let latest = client
-            .refresh_token(&config, &tokens.refresh_token.unwrap())
+            .refresh_token(&config, tokens.refresh_token.as_ref().unwrap())
             .await
             .unwrap();
-        assert_eq!(latest.expires_in, Some(120));
+        assert_eq!(latest.expires_in, Some(Duration::from_millis(120_250)));
         let mut options = RequestOptions {
             method: HttpMethod::Post,
             body: Some(RequestBody::Json(json!({"hello":"rust-resource"}))),
@@ -193,12 +208,26 @@ async fn generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_aut
         options
             .headers
             .insert("x-rust-fixture", "present".parse().unwrap());
-        assert!(
-            matches!(client.request(&latest,&base.join("json").unwrap(),options).await,Ok(ResponseBody::Json(body)) if body==json!({"hello":"rust-resource"}))
-        );
-        assert!(
-            matches!(client.request(&latest,&base.join("text").unwrap(),RequestOptions::default()).await,Ok(ResponseBody::Text(body)) if body=="rust-text")
-        );
+        let ResponseBody::Json(json_response) = client
+            .request(&latest, &base.join("json").unwrap(), options)
+            .await
+            .unwrap()
+        else {
+            panic!("expected a JSON resource response");
+        };
+        assert_eq!(json_response, json!({"hello":"rust-resource"}));
+        let ResponseBody::Text(text_response) = client
+            .request(
+                &latest,
+                &base.join("text").unwrap(),
+                RequestOptions::default(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("expected a text resource response");
+        };
+        assert_eq!(text_response, "rust-text");
         let mut conflicting = RequestOptions::default();
         conflicting
             .headers
@@ -219,11 +248,76 @@ async fn generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_aut
                 .await,
             Err(HttpError::Rejected(200))
         ));
+        for (code, expected) in [
+            ("rust-missing", HttpError::InvalidResponse),
+            ("rust-invalid-expiry", HttpError::InvalidResponse),
+            ("rust-redirect", HttpError::Rejected(307)),
+        ] {
+            assert!(matches!(
+                client
+                    .get_token(&config, &SecretValue::new(code), ExchangeOptions::default())
+                    .await,
+                Err(error) if error == expected
+            ));
+        }
         client
             .revoke_token(&config, &latest.access_token)
             .await
             .unwrap();
+        outputs.push(json!({
+            "authorization": query,
+            "preserved": preserved,
+            "exchange": {
+                "accessToken": tokens.access_token.expose(),
+                "refreshToken": tokens.refresh_token.as_ref().unwrap().expose(),
+                "tokenType": tokens.token_type,
+                "expiresIn": tokens.expires_in.unwrap().as_secs(),
+                "scope": tokens.scope,
+            },
+            "refresh": {
+                "accessToken": latest.access_token.expose(),
+                "tokenType": latest.token_type,
+                "expiresIn": latest.expires_in.unwrap().as_secs_f64(),
+            },
+            "json": json_response,
+            "text": text_response,
+        }));
     }
+    (base, json!(outputs), revocations, task)
+}
+
+#[tokio::test]
+async fn generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods() {
+    let (_, _, revocations, task) = exercise().await;
     assert_eq!(revocations.load(Ordering::SeqCst), 2);
     task.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published generic OAuth client"]
+async fn generic_oauth_matches_published_authorization_exchange_and_resource_contracts() {
+    let module = std::env::var_os("MOLECULE_TEST_GENERIC_OAUTH_JS_MODULE")
+        .expect("set the fixture's generic OAuth package entry point");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/generic-reference.mjs");
+    let (base, actual, revocations, server) = exercise().await;
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(script)
+            .arg(module)
+            .arg(base.as_str())
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published generic OAuth fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(actual, reference);
+    assert_eq!(revocations.load(Ordering::SeqCst), 4);
+    server.abort();
 }

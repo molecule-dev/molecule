@@ -6,10 +6,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use chrono::{TimeDelta, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
 use http::{HeaderValue, Method, Request, Response};
 use molecule_api::http::{HttpClient, HttpError};
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use molecule_api::oauth_client::{
     AuthorizeOptions, Config, ExchangeOptions, GrantType, OAuthClient, RequestBody, RequestOptions,
     ResponseBody, Tokens,
@@ -139,39 +140,41 @@ impl OAuthClient for GenericOAuth {
         ];
         reject_keys(&options.additional_params, &protected)?;
         let mut endpoint = config.authorization_url.clone();
-        let mut fields = endpoint
+        let existing = endpoint
             .query_pairs()
             .into_owned()
-            .filter(|(key, _)| !protected.contains(&key.as_str()))
-            .collect::<BTreeMap<_, _>>();
-        fields.extend(options.additional_params);
-        fields.extend([
-            ("client_id".to_owned(), config.client_id.clone()),
-            ("redirect_uri".to_owned(), config.redirect_uri.to_string()),
-            ("response_type".to_owned(), "code".to_owned()),
+            .filter(|(key, _)| {
+                !protected.contains(&key.as_str()) && !options.additional_params.contains_key(key)
+            })
+            .collect::<Vec<_>>();
+        let mut query = endpoint.query_pairs_mut();
+        query.clear().extend_pairs(existing).extend_pairs([
+            ("client_id", config.client_id.as_str()),
+            ("redirect_uri", config.redirect_uri.as_str()),
+            ("response_type", "code"),
         ]);
         if !config.scopes.is_empty() {
-            fields.insert(
-                "scope".to_owned(),
-                config
+            query.append_pair(
+                "scope",
+                &config
                     .scopes
                     .join(config.scope_delimiter.as_deref().unwrap_or(" ")),
             );
         }
         if let Some(state) = options.state.filter(|state| !state.is_empty()) {
-            fields.insert("state".to_owned(), state);
+            query.append_pair("state", &state);
         }
         if let Some(challenge) = options
             .code_challenge
             .filter(|challenge| !challenge.is_empty())
         {
-            fields.insert("code_challenge".to_owned(), challenge);
-            fields.insert(
-                "code_challenge_method".to_owned(),
-                options.code_challenge_method.as_str().to_owned(),
+            query.append_pair("code_challenge", &challenge).append_pair(
+                "code_challenge_method",
+                options.code_challenge_method.as_str(),
             );
         }
-        endpoint.query_pairs_mut().clear().extend_pairs(fields);
+        query.extend_pairs(options.additional_params);
+        drop(query);
         Ok(endpoint)
     }
 
@@ -201,7 +204,10 @@ impl OAuthClient for GenericOAuth {
             ("code".to_owned(), code.expose().to_owned()),
             ("redirect_uri".to_owned(), config.redirect_uri.to_string()),
         ]);
-        if let Some(verifier) = options.code_verifier {
+        if let Some(verifier) = options
+            .code_verifier
+            .filter(|value| !value.expose().is_empty())
+        {
             fields.insert("code_verifier".to_owned(), verifier.expose().to_owned());
         }
         parse_token(self.token_post(config, &config.token_url, fields).await?)
@@ -279,13 +285,14 @@ impl OAuthClient for GenericOAuth {
             .map_err(|_| HttpError::InvalidRequest)?;
         *request.headers_mut() = headers;
         let response = self.send(request).await?;
+        let body = decode_body(&response);
         if is_json(&response) {
-            serde_json::from_slice(response.body())
+            serde_json::from_slice(body)
                 .map(ResponseBody::Json)
                 .map_err(|_| HttpError::InvalidResponse)
         } else {
             Ok(ResponseBody::Text(
-                String::from_utf8_lossy(response.body()).into_owned(),
+                String::from_utf8_lossy(body).into_owned(),
             ))
         }
     }
@@ -323,20 +330,30 @@ fn is_json(response: &Response<Vec<u8>>) -> bool {
         .headers()
         .get(CONTENT_TYPE)
         .and_then(|header| header.to_str().ok())
-        .and_then(|media| media.split(';').next())
-        .is_some_and(|media| media.trim().eq_ignore_ascii_case("application/json"))
+        .is_some_and(|media| media.to_ascii_lowercase().contains("application/json"))
+}
+
+fn decode_body(response: &Response<Vec<u8>>) -> &[u8] {
+    let body = response.body();
+    body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(body)
 }
 
 fn parse_token(response: Response<Vec<u8>>) -> Result<Tokens, HttpError> {
+    let body = decode_body(&response);
     let fields = if is_json(&response) {
-        serde_json::from_slice::<Map<String, Value>>(response.body())
+        serde_json::from_slice::<Map<String, Value>>(body)
             .map_err(|_| HttpError::InvalidResponse)?
     } else {
-        form_urlencoded::parse(response.body())
+        form_urlencoded::parse(body)
             .map(|(key, value)| (key.into_owned(), Value::String(value.into_owned())))
             .collect()
     };
-    if fields.get("error").is_some_and(|value| !value.is_null()) {
+    if fields.get("error").is_some_and(|value| match value {
+        Value::Null | Value::Bool(false) => false,
+        Value::String(value) => !value.is_empty(),
+        Value::Number(value) => value.as_f64() != Some(0.0),
+        _ => true,
+    }) {
         return Err(HttpError::Rejected(response.status().as_u16()));
     }
     let text = |key| {
@@ -358,19 +375,21 @@ fn parse_token(response: Response<Vec<u8>>) -> Result<Tokens, HttpError> {
         .map_err(|_| HttpError::InvalidResponse)?;
     let expires_in = fields
         .get("expires_in")
-        .map(|value| {
-            value
-                .as_u64()
-                .or_else(|| value.as_str().and_then(|value| value.parse::<u64>().ok()))
-                .ok_or(HttpError::InvalidResponse)
+        .and_then(|value| match value {
+            Value::Number(value) => value.as_f64(),
+            Value::String(value) if !value.is_empty() => {
+                Some(trim_coercion_whitespace(value).parse().unwrap_or(f64::NAN))
+            }
+            _ => None,
         })
+        .map(|seconds| Duration::try_from_secs_f64(seconds).map_err(|_| HttpError::InvalidResponse))
         .transpose()?;
     let expires_at = expires_in
-        .map(|seconds| {
-            i64::try_from(seconds)
+        .map(|duration| {
+            TimeDelta::from_std(duration)
                 .ok()
-                .and_then(TimeDelta::try_seconds)
                 .and_then(|delta| Utc::now().checked_add_signed(delta))
+                .and_then(|time| DateTime::from_timestamp_millis(time.timestamp_millis()))
                 .ok_or(HttpError::InvalidResponse)
         })
         .transpose()?;
