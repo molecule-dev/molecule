@@ -25196,6 +25196,30 @@
           "path": "go/app/meeting_typescript_test.go",
           "case": "TestPublishedMeetingHTTPSharedPostgreSQL/go-schema",
           "receipt": "go/evidence/local-live-meeting-temporal-fields-f84e7b9070.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meetings_test.go",
+          "case": "TestPostgreSQLMeetingHTTP",
+          "receipt": "go/evidence/local-live-meeting-count-d8f0c76237.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meeting_typescript_test.go",
+          "case": "TestPublishedMeetingHTTPSharedPostgreSQL/go-schema",
+          "receipt": "go/evidence/local-live-meeting-count-d8f0c76237.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meeting_typescript_test.go",
+          "case": "TestPublishedMeetingHTTPSharedPostgreSQL/typescript-schema",
+          "receipt": "go/evidence/local-live-meeting-count-d8f0c76237.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meetings_test.go",
+          "case": "TestSQLiteMeetingHTTP",
+          "receipt": "go/evidence/local-live-meeting-count-d8f0c76237.json"
         }
       ],
       "implementation": [
