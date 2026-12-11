@@ -51,4 +51,19 @@ describe('package smoke', () => {
     expect(mod).toBeDefined()
     expect(typeof mod).toBe('object')
   })
+
+  it('rejects unparseable recorded_at, from, and to timestamps', async () => {
+    const { readingCreateSchema, readingQuerySchema } = await import('../validation.js')
+    expect(
+      readingCreateSchema.safeParse({
+        sensor_id: 's1',
+        metric: 'temp',
+        value: 20,
+        recorded_at: 'bad-date',
+      }).success,
+    ).toBe(false)
+    expect(readingQuerySchema.safeParse({ from: '2026-02-31' }).success).toBe(false)
+    expect(readingQuerySchema.safeParse({ to: 'bad' }).success).toBe(false)
+    expect(readingQuerySchema.safeParse({ from: '2026-05-01T00:00:00Z' }).success).toBe(true)
+  })
 })

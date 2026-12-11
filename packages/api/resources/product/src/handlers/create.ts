@@ -39,9 +39,9 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     return
   }
 
-  const input = req.body as CreateProductInput
+  const input = (req.body ?? {}) as CreateProductInput
 
-  if (!input.name?.trim()) {
+  if (typeof input.name !== 'string' || !input.name.trim()) {
     res.status(400).json({
       error: t('product.error.nameRequired', undefined, {
         defaultValue: 'Product name is required',
@@ -51,12 +51,29 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     return
   }
 
-  if (input.price === undefined || input.price === null || input.price < 0) {
+  if (typeof input.price !== 'number' || !Number.isSafeInteger(input.price) || input.price < 0) {
     res.status(400).json({
       error: t('product.error.invalidPrice', undefined, {
         defaultValue: 'A valid price is required',
       }),
       errorKey: 'product.error.invalidPrice',
+    })
+    return
+  }
+
+  if (
+    input.inventory !== undefined &&
+    input.inventory !== null &&
+    (typeof input.inventory !== 'number' ||
+      !Number.isInteger(input.inventory) ||
+      input.inventory < 0 ||
+      input.inventory > 2_147_483_647)
+  ) {
+    res.status(400).json({
+      error: t('resource.error.badRequest', undefined, {
+        defaultValue: 'Bad request.',
+      }),
+      errorKey: 'resource.error.badRequest',
     })
     return
   }

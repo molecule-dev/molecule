@@ -64,8 +64,11 @@ function activeOnlyWhere(): WhereCondition[] {
  * @returns The newly-created trash row.
  */
 export async function trashItem(input: TrashItemInput): Promise<TrashedItem> {
+  const MAX_TTL_MS = 3_153_600_000_000
   const expiresAt =
-    input.ttlMs && input.ttlMs > 0 ? new Date(Date.now() + input.ttlMs).toISOString() : null
+    typeof input.ttlMs === 'number' && Number.isFinite(input.ttlMs) && input.ttlMs > 0
+      ? new Date(Math.min(Date.now() + Math.min(input.ttlMs, MAX_TTL_MS), 8.64e15)).toISOString()
+      : null
 
   const result = await dbCreate<TrashedItem>(TABLE, {
     resourceType: input.resourceType,

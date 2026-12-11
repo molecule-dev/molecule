@@ -3,6 +3,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { isValidDateString, MAX_BOOKING_DURATION_MINUTES } from '../dateValidation.js'
 import type { BookingRow, RescheduleBookingInput } from '../types.js'
 import { computeEndTime, toBooking } from '../utilities.js'
 
@@ -24,12 +25,28 @@ export async function reschedule(req: MoleculeRequest, res: MoleculeResponse): P
 
   const input = req.body as RescheduleBookingInput
 
-  if (!input.startTime) {
+  if (!isValidDateString(input.startTime)) {
     res.status(400).json({
       error: t('booking.error.startTimeRequired', undefined, {
         defaultValue: 'startTime is required for rescheduling',
       }),
       errorKey: 'booking.error.startTimeRequired',
+    })
+    return
+  }
+
+  if (
+    input.duration !== undefined &&
+    (typeof input.duration !== 'number' ||
+      !Number.isInteger(input.duration) ||
+      input.duration < 1 ||
+      input.duration > MAX_BOOKING_DURATION_MINUTES)
+  ) {
+    res.status(400).json({
+      error: t('booking.error.invalidDuration', undefined, {
+        defaultValue: 'Duration must be at least 1 minute',
+      }),
+      errorKey: 'booking.error.invalidDuration',
     })
     return
   }

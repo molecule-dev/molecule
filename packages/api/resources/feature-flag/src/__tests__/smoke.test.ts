@@ -51,4 +51,15 @@ describe('package smoke', () => {
     expect(mod).toBeDefined()
     expect(typeof mod).toBe('object')
   })
+
+  it('caps stale_days at PostgreSQL SMALLINT maximum (32767)', async () => {
+    const { flagCreateSchema, flagUpdateSchema } = await import('../validation.js')
+    expect(flagCreateSchema.safeParse({ key: 'f1', name: 'F1', stale_days: 32767 }).success).toBe(
+      true,
+    )
+    expect(flagCreateSchema.safeParse({ key: 'f1', name: 'F1', stale_days: 32768 }).success).toBe(
+      false,
+    )
+    expect(flagUpdateSchema.safeParse({ stale_days: 40000 }).success).toBe(false)
+  })
 })

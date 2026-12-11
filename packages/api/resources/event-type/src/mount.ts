@@ -37,6 +37,17 @@ import {
   eventTypeUpdateSchema,
 } from './validation.js'
 
+/** Returns true when a database error indicates a unique constraint violation (duplicate slug). */
+function isUniqueViolation(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const code = (error as { code?: unknown }).code
+  const message = (error as { message?: unknown }).message
+  return (
+    code === '23505' ||
+    (typeof message === 'string' && /duplicate key|unique constraint/i.test(message))
+  )
+}
+
 /**
  * Mounts the resource's canonical event type HTTP routes.
  * @param router - The resource router.
@@ -110,14 +121,22 @@ export function mountEventTypeRoutes(router: MoleculeRouter): void {
     async (req: MoleculeRequest, res: MoleculeResponse) => {
       const userId = requireUser(res)
       if (!userId) return
-      res
-        .status(201)
-        .json(
-          await createEventTypeForOwner(
-            userId,
-            req.body as Parameters<typeof createEventTypeForOwner>[1],
-          ),
-        )
+      try {
+        res
+          .status(201)
+          .json(
+            await createEventTypeForOwner(
+              userId,
+              req.body as Parameters<typeof createEventTypeForOwner>[1],
+            ),
+          )
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          res.status(409).json({ error: 'An event type with this slug already exists' })
+          return
+        }
+        throw error
+      }
     },
   )
 
@@ -140,18 +159,26 @@ export function mountEventTypeRoutes(router: MoleculeRouter): void {
     async (req: MoleculeRequest, res: MoleculeResponse) => {
       const userId = requireUser(res)
       if (!userId) return
-      const et = await updateEventTypeForOwner(
-        getParamId(req),
-        userId,
-        req.body as Partial<EventTypeRow>,
-      )
-      if (!et) {
-        res.status(404).json({
-          error: t('eventType.notFound', undefined, { defaultValue: 'Event type not found' }),
-        })
-        return
+      try {
+        const et = await updateEventTypeForOwner(
+          getParamId(req),
+          userId,
+          req.body as Partial<EventTypeRow>,
+        )
+        if (!et) {
+          res.status(404).json({
+            error: t('eventType.notFound', undefined, { defaultValue: 'Event type not found' }),
+          })
+          return
+        }
+        res.json(et)
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          res.status(409).json({ error: 'An event type with this slug already exists' })
+          return
+        }
+        throw error
       }
-      res.json(et)
     },
   )
 

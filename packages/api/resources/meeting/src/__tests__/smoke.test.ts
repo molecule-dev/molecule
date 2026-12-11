@@ -51,4 +51,19 @@ describe('package smoke', () => {
     expect(mod).toBeDefined()
     expect(typeof mod).toBe('object')
   })
+
+  it('rejects invalid date fields in meeting and action-item schemas', async () => {
+    const { actionItemCreateSchema, meetingCreateSchema, meetingUpdateSchema } =
+      await import('../validation.js')
+    expect(meetingCreateSchema.safeParse({ title: 'Sync', scheduled_at: 'nope' }).success).toBe(
+      false,
+    )
+    expect(meetingUpdateSchema.safeParse({ ended_at: '2026-02-31' }).success).toBe(false)
+    expect(
+      actionItemCreateSchema.safeParse({ description: 'Do thing', due_date: '2026-02-31' }).success,
+    ).toBe(false)
+    expect(
+      actionItemCreateSchema.safeParse({ description: 'Do thing', due_date: '2026-05-15' }).success,
+    ).toBe(true)
+  })
 })

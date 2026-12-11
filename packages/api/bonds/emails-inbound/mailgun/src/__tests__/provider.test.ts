@@ -158,6 +158,13 @@ describe('verifySignature', () => {
     expect(await verifySignature({}, signedWithWebhookKey)).toBe(true)
     expect(await verifySignature({}, signedWithApiKey)).toBe(false)
   })
+
+  it('registers optional MAILGUN_WEBHOOK_SIGNING_KEY in mailgunInboundSecretDefinitions', async () => {
+    const { mailgunInboundSecretDefinitions } = await import('../secrets.js')
+    const def = mailgunInboundSecretDefinitions.find((d) => d.key === 'MAILGUN_WEBHOOK_SIGNING_KEY')
+    expect(def).toBeDefined()
+    expect(def!.required).toBe(false)
+  })
 })
 
 describe('parseWebhookPayload', () => {

@@ -27,15 +27,34 @@ export const eventTypeCreateSchema = z.object({
 /** Zod schema for validating the request body when updating an existing event type (all fields optional). */
 export const eventTypeUpdateSchema = eventTypeCreateSchema.partial()
 
+/** Returns true when `value` is a real calendar date in `YYYY-MM-DD` form. */
+function isRealCalendarDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!m) return false
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  const d = new Date(Date.UTC(year, month - 1, day))
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day
+}
+
 /** Zod schema for the query parameters when fetching availability slots (requires a YYYY-MM-DD date). */
 export const availabilityQuerySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD'),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
+    .refine(isRealCalendarDate, 'date must be a valid calendar date'),
 })
 
 /** Zod schema for a single availability rule defining a recurring weekly time block. */
-export const availabilityRuleSchema = z.object({
-  day_of_week: z.number().int().min(0).max(6),
-  start_minute: z.number().int().min(0).max(1439),
-  end_minute: z.number().int().min(0).max(1440),
-  timezone: z.string().min(1).max(80),
-})
+export const availabilityRuleSchema = z
+  .object({
+    day_of_week: z.number().int().min(0).max(6),
+    start_minute: z.number().int().min(0).max(1439),
+    end_minute: z.number().int().min(0).max(1440),
+    timezone: z.string().min(1).max(80),
+  })
+  .refine((r) => r.end_minute > r.start_minute, {
+    message: 'end_minute must be greater than start_minute',
+    path: ['end_minute'],
+  })

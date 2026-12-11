@@ -3,6 +3,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { isValidDateString, MAX_BOOKING_DURATION_MINUTES } from '../dateValidation.js'
 import type { BookingRow, CreateBookingInput } from '../types.js'
 import { computeEndTime, toBooking } from '../utilities.js'
 
@@ -24,7 +25,14 @@ export async function book(req: MoleculeRequest, res: MoleculeResponse): Promise
 
   const input = req.body as CreateBookingInput
 
-  if (!input.resourceType || !input.resourceId || !input.startTime || input.duration == null) {
+  if (
+    typeof input.resourceType !== 'string' ||
+    !input.resourceType ||
+    typeof input.resourceId !== 'string' ||
+    !input.resourceId ||
+    !isValidDateString(input.startTime) ||
+    input.duration == null
+  ) {
     res.status(400).json({
       error: t('booking.error.fieldsRequired', undefined, {
         defaultValue: 'resourceType, resourceId, startTime, and duration are required',
@@ -34,7 +42,12 @@ export async function book(req: MoleculeRequest, res: MoleculeResponse): Promise
     return
   }
 
-  if (input.duration < 1) {
+  if (
+    typeof input.duration !== 'number' ||
+    !Number.isInteger(input.duration) ||
+    input.duration < 1 ||
+    input.duration > MAX_BOOKING_DURATION_MINUTES
+  ) {
     res.status(400).json({
       error: t('booking.error.invalidDuration', undefined, {
         defaultValue: 'Duration must be at least 1 minute',

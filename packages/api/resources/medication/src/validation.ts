@@ -1,5 +1,9 @@
 import { z } from 'zod'
 
+import { isValidDateInput } from './dateValidation.js'
+
+const dateStringSchema = z.string().refine(isValidDateInput, 'Invalid date')
+
 /** Valid dosing frequency options for a medication schedule. */
 export const MEDICATION_FREQUENCIES = [
   'once',
@@ -23,8 +27,8 @@ export const medicationCreateSchema = z.object({
   unit: z.string().max(40).nullable().optional(),
   frequency: z.enum(MEDICATION_FREQUENCIES).optional(),
   times_of_day: z.array(z.string().regex(/^\d{2}:\d{2}$/)).optional(),
-  start_date: z.string().nullable().optional(),
-  end_date: z.string().nullable().optional(),
+  start_date: dateStringSchema.nullable().optional(),
+  end_date: dateStringSchema.nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
 })
 
@@ -35,7 +39,7 @@ export const medicationUpdateSchema = medicationCreateSchema.partial().extend({
 
 /** Zod schema for validating medication dose log creation request payloads. */
 export const logCreateSchema = z.object({
-  taken_at: z.string().optional(),
+  taken_at: dateStringSchema.optional(),
   status: z.enum(LOG_STATUSES).optional(),
   notes: z.string().max(2000).nullable().optional(),
 })

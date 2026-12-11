@@ -32,6 +32,14 @@ export const stripeSecretDefinitions: SecretDefinition[] = [
     required: true,
     example: 'whsec_...',
   },
+  {
+    key: 'STRIPE_CONNECT_WEBHOOK_SECRET',
+    description:
+      'Stripe Connect webhook signing secret — Stripe Dashboard → Developers → Webhooks → Add endpoint for connected-account events (optional; falls back to STRIPE_WEBHOOK_SECRET when unset).',
+    helpUrl: 'https://dashboard.stripe.com/webhooks',
+    required: false,
+    example: 'whsec_...',
+  },
 ]
 
 registerSecrets(stripeSecretDefinitions)

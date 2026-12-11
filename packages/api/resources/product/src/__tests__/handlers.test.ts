@@ -166,6 +166,21 @@ describe('@molecule/api-resource-product handlers', () => {
       )
     })
 
+    it('should return 400 for non-string name, fractional/NaN price, or invalid inventory', async () => {
+      for (const body of [
+        { name: 123, price: 1000 },
+        { name: 'Widget', price: 19.99 },
+        { name: 'Widget', price: Number.NaN },
+        { name: 'Widget', price: 1000, inventory: -1 },
+        { name: 'Widget', price: 1000, inventory: 2.5 },
+      ]) {
+        const res = mockRes()
+        await create(mockReq({ body }), res)
+        expect(res.status).toHaveBeenCalledWith(400)
+        expect(mockCreate).not.toHaveBeenCalled()
+      }
+    })
+
     it('should return 400 when price is missing', async () => {
       const req = mockReq({ body: { name: 'Widget' } })
       const res = mockRes()
