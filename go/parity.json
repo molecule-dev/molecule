@@ -1619,6 +1619,12 @@
           "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
           "case": "TestGemmaONNXPythonReferenceLive",
           "receipt": "go/evidence/local-live-onnx-embeddings-cdce568310.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/internal/localembedding/gemma_audio_test.go",
+          "case": "TestGemmaWorkerAudioMatchesPublishedProvider",
+          "receipt": "go/evidence/local-live-gemma-wav-400766bd31.json"
         }
       ],
       "implementation": [
