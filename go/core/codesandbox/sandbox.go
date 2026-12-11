@@ -14,13 +14,14 @@ import (
 const Category = "codeSandbox"
 
 var (
-	ErrNoProvider   = errors.New("code sandbox: no provider registered")
-	ErrInput        = errors.New("code sandbox: invalid input")
-	ErrNotFound     = errors.New("code sandbox: sandbox not found")
-	ErrFileNotFound = errors.New("code sandbox: path not found")
-	ErrUnsupported  = errors.New("code sandbox: operation is unavailable")
-	ErrUpstream     = errors.New("code sandbox: upstream request failed")
-	ErrOutput       = errors.New("code sandbox: incomplete or oversized output")
+	ErrNoProvider    = errors.New("code sandbox: no provider registered")
+	ErrInput         = errors.New("code sandbox: invalid input")
+	ErrNotFound      = errors.New("code sandbox: sandbox not found")
+	ErrFileNotFound  = errors.New("code sandbox: path not found")
+	ErrTemplateInUse = errors.New("code sandbox: template is in use")
+	ErrUnsupported   = errors.New("code sandbox: operation is unavailable")
+	ErrUpstream      = errors.New("code sandbox: upstream request failed")
+	ErrOutput        = errors.New("code sandbox: incomplete or oversized output")
 )
 
 type Status string
@@ -142,6 +143,30 @@ type VolumeProvider interface {
 	VolumeExists(context.Context, string) (bool, error)
 	ListVolumes(context.Context, ListVolumesOptions) ([]VolumeInfo, error)
 	RemoveVolume(context.Context, string) error
+}
+
+// Template is a reusable snapshot. A zero CreatedAt means the vendor did not report a creation time.
+type Template struct {
+	ID, Ref   string
+	CreatedAt time.Time
+	SizeBytes *int64
+	Label     string
+	InUse     bool
+}
+
+type CommitTemplateOptions struct {
+	SandboxID, TemplateID string
+	CapturePaths          []string
+	Label                 string
+}
+
+// TemplateProvider persists sandbox state for reuse after the original sandbox terminates.
+type TemplateProvider interface {
+	Provider
+	CommitTemplate(context.Context, CommitTemplateOptions) (Template, error)
+	GetTemplate(context.Context, string) (*Template, error)
+	ListTemplates(context.Context, string) ([]Template, error)
+	RemoveTemplate(context.Context, string) error
 }
 
 type Query struct {

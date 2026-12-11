@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
@@ -25,6 +26,7 @@ import (
 
 const scopeLabel = "moleculeScope"
 const projectLabel = "projectId"
+const snapshotLabel = "moleculeSnapshot"
 const envdPort = "49983"
 
 type Config struct {
@@ -46,8 +48,10 @@ type Config struct {
 }
 
 type Provider struct {
-	config Config
-	api    vendorwire.Transport
+	config        Config
+	api           vendorwire.Transport
+	snapshots     sync.RWMutex
+	snapshotUsers map[string]snapshotUser
 }
 
 var _ codesandbox.Provider = (*Provider)(nil)
@@ -56,6 +60,11 @@ var segmentPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`)
 var referencePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,199}$`)
 var domainPattern = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 var envPattern = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,199}$`)
+
+func (p *Provider) scopedName(name string) bool {
+	prefix := p.config.Scope + "-"
+	return strings.HasPrefix(name, prefix) && len(name) > len(prefix) && segmentPattern.MatchString(name)
+}
 
 func New(config Config) (*Provider, error) {
 	if config.APIKey == "" {
@@ -110,7 +119,7 @@ func New(config Config) (*Provider, error) {
 			return nil, codesandbox.ErrInput
 		}
 	}
-	return &Provider{config: config, api: api}, nil
+	return &Provider{config: config, api: api, snapshotUsers: make(map[string]snapshotUser)}, nil
 }
 
 func (*Provider) Name() string { return "e2b" }
@@ -146,6 +155,7 @@ type createWire struct {
 type sandboxWire struct {
 	ID         string            `json:"sandboxID"`
 	Template   string            `json:"templateID"`
+	Alias      string            `json:"alias"`
 	Domain     string            `json:"domain"`
 	GuestToken string            `json:"envdAccessToken"`
 	State      string            `json:"state"`
@@ -236,7 +246,7 @@ func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesa
 	}
 	labels := map[string]string{scopeLabel: p.config.Scope, projectLabel: input.ProjectID}
 	for key, value := range input.Labels {
-		if key == scopeLabel || key == projectLabel || !referencePattern.MatchString(key) || len(value) > 256 || strings.ContainsRune(value, 0) {
+		if key == scopeLabel || key == projectLabel || key == snapshotLabel || !referencePattern.MatchString(key) || len(value) > 256 || strings.ContainsRune(value, 0) {
 			return nil, codesandbox.ErrInput
 		}
 		labels[key] = value
@@ -260,6 +270,14 @@ func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesa
 		}
 		body.Mounts = []mount{{Name: input.VolumeName, Path: input.VolumeMountPath}}
 	}
+	name := templateName(template)
+	trackSnapshot := p.scopedName(name)
+	if trackSnapshot {
+		// A successfully created VM can take time to appear in E2B's inventory.
+		p.snapshots.Lock()
+		defer p.snapshots.Unlock()
+		labels[snapshotLabel] = name
+	}
 	reply, err := p.send(ctx, http.MethodPost, "/v2/sandboxes", nil, body, http.Header{"Idempotency-Key": {uuid.New()}})
 	if err != nil {
 		return nil, err
@@ -273,6 +291,11 @@ func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesa
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), p.config.RequestTimeout)
 		defer cancel()
 		return nil, errors.Join(err, p.destroyCreated(cleanup, result.ID))
+	}
+	if trackSnapshot {
+		now := time.Now()
+		maps.DeleteFunc(p.snapshotUsers, func(_ string, user snapshotUser) bool { return !user.expires.After(now) })
+		p.snapshotUsers[result.ID] = snapshotUser{name: name, expires: now.Add(lifetime)}
 	}
 	return handle, nil
 }
@@ -302,6 +325,8 @@ func (p *Provider) connect(ctx context.Context, id string) (sandboxWire, error) 
 }
 
 func (p *Provider) Describe(ctx context.Context, id string) (codesandbox.Descriptor, error) {
+	p.snapshots.RLock()
+	defer p.snapshots.RUnlock()
 	wire, err := p.lookup(ctx, id)
 	if err != nil {
 		return codesandbox.Descriptor{}, err
@@ -347,6 +372,8 @@ func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesan
 		parameters.Set("state", "paused")
 	}
 	result := make([]codesandbox.Descriptor, 0)
+	p.snapshots.RLock()
+	defer p.snapshots.RUnlock()
 	err := p.visitSandboxRows(ctx, parameters, func(row sandboxWire) error {
 		if query.ProjectID != "" && row.Metadata[projectLabel] != query.ProjectID {
 			return nil
@@ -367,20 +394,26 @@ func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesan
 }
 
 func (p *Provider) visitSandboxRows(ctx context.Context, parameters url.Values, visit func(sandboxWire) error) error {
+	return visitPages(ctx, p, "/v2/sandboxes", parameters, func(row sandboxWire) error {
+		if row.Metadata[scopeLabel] != p.config.Scope {
+			return nil
+		}
+		return visit(row)
+	})
+}
+
+func visitPages[T any](ctx context.Context, p *Provider, endpoint string, parameters url.Values, visit func(T) error) error {
 	seen := make(map[string]bool)
 	for range 100 {
-		reply, err := p.send(ctx, http.MethodGet, "/v2/sandboxes", parameters, nil, nil)
+		reply, err := p.send(ctx, http.MethodGet, endpoint, parameters, nil, nil)
 		if err != nil {
 			return err
 		}
-		var rows []sandboxWire
+		var rows []T
 		if json.Unmarshal(reply.Body, &rows) != nil || rows == nil {
 			return codesandbox.ErrUpstream
 		}
 		for _, row := range rows {
-			if row.Metadata[scopeLabel] != p.config.Scope {
-				continue
-			}
 			if err := visit(row); err != nil {
 				return err
 			}
@@ -407,11 +440,15 @@ func (p *Provider) destroyCreated(ctx context.Context, id string) error {
 }
 
 func (p *Provider) Destroy(ctx context.Context, id string) error {
-	if _, err := p.lookup(ctx, id); err != nil {
-		if errors.Is(err, codesandbox.ErrNotFound) {
-			return nil
-		}
+	_, err := p.lookup(ctx, id)
+	if err == nil {
+		err = p.destroyCreated(ctx, id)
+	}
+	if err != nil && !errors.Is(err, codesandbox.ErrNotFound) {
 		return err
 	}
-	return p.destroyCreated(ctx, id)
+	p.snapshots.Lock()
+	delete(p.snapshotUsers, id)
+	p.snapshots.Unlock()
+	return nil
 }

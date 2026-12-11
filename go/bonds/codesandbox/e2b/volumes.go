@@ -18,11 +18,6 @@ type volumeWire struct {
 
 var _ codesandbox.VolumeProvider = (*Provider)(nil)
 
-func (p *Provider) scopedVolume(name string) bool {
-	prefix := p.config.Scope + "-"
-	return strings.HasPrefix(name, prefix) && len(name) > len(prefix) && segmentPattern.MatchString(name)
-}
-
 func (p *Provider) volumes(ctx context.Context) ([]volumeWire, error) {
 	reply, err := p.send(ctx, http.MethodGet, "/volumes", nil, nil, nil)
 	if err != nil {
@@ -35,7 +30,7 @@ func (p *Provider) volumes(ctx context.Context) ([]volumeWire, error) {
 	own := make([]volumeWire, 0, len(volumes))
 	seen := make(map[string]bool)
 	for _, volume := range volumes {
-		if !p.scopedVolume(volume.Name) {
+		if !p.scopedName(volume.Name) {
 			continue
 		}
 		if !segmentPattern.MatchString(volume.ID) || seen[volume.Name] {
@@ -48,7 +43,7 @@ func (p *Provider) volumes(ctx context.Context) ([]volumeWire, error) {
 }
 
 func (p *Provider) volumeID(ctx context.Context, name string) (string, error) {
-	if !p.scopedVolume(name) {
+	if !p.scopedName(name) {
 		return "", codesandbox.ErrInput
 	}
 	volumes, err := p.volumes(ctx)

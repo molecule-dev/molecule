@@ -208,3 +208,93 @@ func TestE2BScopedVolumeAPILive(t *testing.T) {
 		t.Fatal("the disposable volume was not removed")
 	}
 }
+
+func TestE2BScopedSnapshotLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_SNAPSHOT") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B snapshot verification requires configured credentials and explicit opt-in")
+	}
+	scope := "go-" + strings.ToLower(rand.Text())
+	name := scope + "-snapshot"
+	provider, err := New(Config{Scope: scope, Template: "base", Lifetime: 3 * time.Minute})
+	if err != nil {
+		t.Fatal("could not configure E2B snapshot verification")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	check := func(step string, err error) {
+		t.Helper()
+		if err != nil {
+			var vendor *vendorwire.Failure
+			if errors.As(err, &vendor) {
+				t.Fatalf("%s failed with HTTP %d", step, vendor.Status)
+			}
+			t.Fatalf("%s failed (%T)", step, err)
+		}
+	}
+	prior, err := provider.GetTemplate(ctx, name)
+	check("find unused snapshot name", err)
+	if prior != nil {
+		t.Fatal("the freshly generated E2B snapshot name already exists")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		defer cancel()
+		if err := provider.RemoveTemplate(cleanup, name); err != nil {
+			t.Error("could not clean up the isolated E2B snapshot")
+		}
+	})
+	boot := func(template string) codesandbox.Sandbox {
+		t.Helper()
+		handle, err := provider.Create(ctx, codesandbox.Create{ProjectID: scope, Ephemeral: true, Template: template})
+		check("boot isolated sandbox", err)
+		t.Cleanup(func() {
+			cleanup, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			if err := provider.Destroy(cleanup, handle.ID()); err != nil {
+				t.Error("could not clean up an isolated E2B sandbox")
+			}
+		})
+		return handle
+	}
+	initial := boot("")
+	file := "/tmp/go-e2b-snapshot-proof.bin"
+	expected := []byte{'g', 'o', '-', '\n', 0, 247}
+	check("create benign snapshot fixture", initial.WriteFile(ctx, file, expected))
+	template, err := provider.CommitTemplate(ctx, codesandbox.CommitTemplateOptions{SandboxID: initial.ID(), TemplateID: name, CapturePaths: []string{file}})
+	check("commit scoped E2B snapshot", err)
+	check("destroy the original sandbox", provider.Destroy(ctx, initial.ID()))
+	rows, err := provider.ListTemplates(ctx, name)
+	check("list scoped E2B snapshots", err)
+	if len(rows) != 1 || rows[0].ID != name || rows[0].Ref != template.Ref || rows[0].InUse {
+		t.Fatal("the snapshot was unavailable after its original sandbox was destroyed")
+	}
+	restored := boot(template.Ref)
+	data, err := restored.ReadFile(ctx, file)
+	check("read snapshot fixture in the replacement sandbox", err)
+	if restored.ID() == initial.ID() || !bytes.Equal(data, expected) {
+		t.Fatal("the restored sandbox did not retain the original snapshot data")
+	}
+	if err := provider.RemoveTemplate(ctx, name); !errors.Is(err, codesandbox.ErrTemplateInUse) {
+		t.Fatal("the provider did not refuse to delete the template of a running sandbox")
+	}
+	check("destroy the replacement sandbox", provider.Destroy(ctx, restored.ID()))
+	// The provider's inventory can retain a recently deleted VM briefly.
+	until := time.Now().Add(15 * time.Second)
+	for {
+		err = provider.RemoveTemplate(ctx, name)
+		if !errors.Is(err, codesandbox.ErrTemplateInUse) || time.Now().After(until) {
+			check("remove the now-unused snapshot", err)
+			break
+		}
+		select {
+		case <-ctx.Done():
+			check("wait for the inventory to reflect sandbox deletion", ctx.Err())
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	removed, err := provider.GetTemplate(ctx, name)
+	check("confirm the disposable template is absent", err)
+	if removed != nil {
+		t.Fatal("the scoped snapshot was left behind")
+	}
+}
