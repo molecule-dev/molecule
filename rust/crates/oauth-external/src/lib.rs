@@ -88,70 +88,64 @@ impl Kind {
 
     pub fn register_secrets(self, definitions: &Definitions) {
         let metadata = match self {
-            Self::Discord => Some((
+            Self::Discord => (
                 "Discord OAuth client ID — Discord Developer Portal → Applications → OAuth2 → General; add your app origin as a Redirect URI.",
                 "Discord OAuth client secret — Shown under OAuth2 → General in the Discord Developer Portal.",
                 "https://discord.com/developers/applications",
                 Some("1234567890123456789"),
-            )),
-            Self::Facebook => Some((
+            ),
+            Self::Facebook => (
                 "Facebook App ID — Meta for Developers → Your App → App Settings → Basic; add your app origin under Facebook Login → Settings → Valid OAuth Redirect URIs.",
                 "Facebook App Secret — Shown under App Settings → Basic in Meta for Developers.",
                 "https://developers.facebook.com/apps/",
                 Some("123456789012345"),
-            )),
-            Self::Github => Some((
+            ),
+            Self::Github => (
                 "GitHub OAuth client ID — GitHub → Settings → Developer settings → OAuth Apps → New OAuth App; set the Authorization callback URL to your APP ORIGIN plus each page path that starts OAuth (e.g. {appUrl} and {appUrl}/login) — the API sends redirect_uri = APP_ORIGIN + the initiating page path.",
                 "GitHub OAuth client secret — Generate a client secret on your GitHub OAuth App page.",
                 "https://github.com/settings/developers",
                 Some("Iv1.abc123..."),
-            )),
-            Self::Google => Some((
+            ),
+            Self::Google => (
                 "Google OAuth client ID — Google Cloud Console → APIs & Services → Credentials → Create OAuth 2.0 Client ID (Web application); add your app origin as an authorized JavaScript origin, and the app origin plus each page path that starts OAuth (e.g. {appUrl}/login) as authorized redirect URIs.",
                 "Google OAuth client secret — Shown when creating the OAuth 2.0 Client ID in Google Cloud Console.",
                 "https://console.cloud.google.com/apis/credentials",
                 Some("1234567890-abc.apps.googleusercontent.com"),
-            )),
-            Self::LinkedIn => Some((
+            ),
+            Self::LinkedIn => (
                 "LinkedIn OAuth Client ID — LinkedIn Developer Portal → Your App → Products → add \"Sign In with LinkedIn using OpenID Connect\"; copy Client ID from Auth tab and add your app origin to Authorized redirect URLs.",
                 "LinkedIn OAuth Client Secret — Shown under the Auth tab in the LinkedIn Developer Portal.",
                 "https://www.linkedin.com/developers/apps",
                 None,
-            )),
-            Self::Microsoft => Some((
+            ),
+            Self::Microsoft => (
                 "Microsoft application (client) ID — Microsoft Entra ID → App registrations → New registration; copy the Application (client) ID.",
                 "Microsoft client secret — App registration → Certificates & secrets → New client secret; copy the Value.",
                 "https://entra.microsoft.com/",
                 None,
-            )),
-            Self::Slack => Some((
+            ),
+            Self::Slack => (
                 "Slack OAuth client ID — Slack API Apps → Basic Information → App Credentials; add your app origin under OAuth & Permissions → Redirect URLs and enable Public Distribution.",
                 "Slack OAuth client secret — Shown under Basic Information → App Credentials in Slack API Apps.",
                 "https://api.slack.com/apps",
                 Some("123456789012.3456789012345"),
-            )),
-            _ => None,
+            ),
+            Self::Twitter => (
+                "X (Twitter) OAuth client ID — Create a project + app in the X developer portal, enable OAuth 2.0, and copy the client ID.",
+                "X (Twitter) OAuth client secret — Shown when enabling OAuth 2.0 for your app in the X developer portal.",
+                "https://developer.x.com/en/portal/dashboard",
+                None,
+            ),
         };
         let prefix = self.prefix();
-        let name = self.name();
-        let (id, secret, help_url, example) = metadata.map_or_else(
-            || {
-                (
-                    format!("{name} OAuth application client identifier."),
-                    format!("{name} OAuth application client secret."),
-                    None,
-                    None,
-                )
-            },
-            |(id, secret, url, example)| (id.to_owned(), secret.to_owned(), Some(url), example),
-        );
+        let (id, secret, help_url, example) = metadata;
         let secret_example = (self == Self::Google).then_some("GOCSPX-...");
         for (suffix, description, example) in [
             ("CLIENT_ID", id, example),
             ("CLIENT_SECRET", secret, secret_example),
         ] {
             let mut definition = Definition::required(format!("{prefix}_{suffix}"), description);
-            definition.help_url = help_url.map(str::to_owned);
+            definition.help_url = Some(help_url.to_owned());
             definition.example = example.map(str::to_owned);
             definitions.register(definition);
         }
@@ -392,7 +386,7 @@ impl ExternalOAuth {
             Kind::LinkedIn => "oauth-linkedin",
             Kind::Microsoft => "oauth-microsoft",
             Kind::Slack => "oauth-slack",
-            _ => return,
+            Kind::Twitter => "oauth-twitter",
         };
         let request_failed = "OAuth provider request failed";
         let missing_token = "Token response contained no access token";
@@ -449,17 +443,7 @@ impl ExternalOAuth {
         &self,
         params: VerifyParams<'_>,
     ) -> Result<Option<TokenSet>, HttpError> {
-        if params.code.is_empty()
-            && !matches!(
-                self.kind,
-                Kind::Discord
-                    | Kind::Facebook
-                    | Kind::Google
-                    | Kind::LinkedIn
-                    | Kind::Microsoft
-                    | Kind::Slack
-            )
-        {
+        if params.code.is_empty() && self.kind == Kind::Github {
             return Ok(None);
         }
         self.token(
@@ -566,6 +550,7 @@ impl ExternalOAuth {
         }
         if self.kind == Kind::Twitter {
             let Some(Value::Object(data)) = profile.remove("data") else {
+                self.report_failure(PROFILE_OPERATION, OAuthFailure::Response);
                 return Err(HttpError::InvalidResponse);
             };
             profile = data;
@@ -638,9 +623,15 @@ impl ExternalOAuth {
             self.report_failure(operation, OAuthFailure::Transport);
             return Err(HttpError::Rejected(status.as_u16()));
         }
-        let body: TokenResponse = json(response)
-            .await
-            .inspect_err(|_| self.report_failure(operation, OAuthFailure::Response))?;
+        let body: TokenResponse = json(response).await.map_err(|error| {
+            if self.kind == Kind::Twitter && status == StatusCode::BAD_REQUEST {
+                self.report_failure(operation, OAuthFailure::Transport);
+                HttpError::Rejected(status.as_u16())
+            } else {
+                self.report_failure(operation, OAuthFailure::Response);
+                error
+            }
+        })?;
         let error_code = body.error.as_ref().and_then(Value::as_str);
         let slack_grant_rejected = self.kind == Kind::Slack
             && matches!(
@@ -679,7 +670,7 @@ impl ExternalOAuth {
         else {
             let rejected = match self.kind {
                 Kind::Github => error_code == Some("bad_verification_code"),
-                Kind::Discord | Kind::Google | Kind::LinkedIn => {
+                Kind::Discord | Kind::Google | Kind::LinkedIn | Kind::Twitter => {
                     error_code == Some("invalid_grant")
                 }
                 Kind::Slack => slack_grant_rejected,
@@ -1002,13 +993,11 @@ fn profile_user(
             )
         }
         Kind::Twitter => (
-            field("username")
-                .ok_or(HttpError::InvalidResponse)?
-                .to_owned(),
-            field("name").map(str::to_owned),
-            field("description").map(str::to_owned),
-            field("profile_image_url").map(|url| url.replacen("_normal", "_400x400", 1)),
-            field("email").map(str::to_owned),
+            display_field("username").unwrap_or(&id).to_owned(),
+            display_field("name").map(str::to_owned),
+            display_field("description").map(str::to_owned),
+            display_field("profile_image_url").map(|url| url.replacen("_normal", "_400x400", 1)),
+            display_field("email").map(str::to_owned),
             false,
         ),
         Kind::Microsoft => {

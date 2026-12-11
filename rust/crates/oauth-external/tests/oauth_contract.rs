@@ -12,7 +12,10 @@ use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use molecule_api::analytics::{
     ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User,
@@ -77,7 +80,7 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
     let fields = url::form_urlencoded::parse(body.as_bytes())
         .into_owned()
         .collect::<BTreeMap<_, _>>();
-    if provider == "google"
+    if matches!(provider.as_str(), "google" | "twitter")
         && !fields.contains_key("client_id")
         && !fields.contains_key("client_secret")
     {
@@ -88,7 +91,17 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
             .into_response();
     }
     assert_eq!(fields["client_id"], "rust-client");
-    assert_eq!(fields["client_secret"], "rust-example-only=&");
+    if provider == "twitter" {
+        let encoded = headers[header::AUTHORIZATION]
+            .to_str()
+            .unwrap()
+            .strip_prefix("Basic ")
+            .unwrap();
+        assert!(STANDARD.decode(encoded).unwrap() == b"rust-client:rust-example-only=&");
+        assert!(!fields.contains_key("client_secret"));
+    } else {
+        assert_eq!(fields["client_secret"], "rust-example-only=&");
+    }
     let grant_type = fields.get("grant_type").map(String::as_str);
     if grant_type == Some("refresh_token") {
         assert_eq!(provider, "microsoft");
@@ -118,6 +131,9 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
         "rust-bad-client" => (StatusCode::UNAUTHORIZED, Json(json!({"error":"invalid_client"}))).into_response(),
         "rust-facebook-code" => (StatusCode::BAD_REQUEST, Json(json!({"error":{"type":"OAuthException","code":100,"error_subcode":36008}}))).into_response(),
         "rust-facebook-config" => (StatusCode::BAD_REQUEST, Json(json!({"error":{"type":"OAuthException","code":100,"error_subcode":9}}))).into_response(),
+        "rust-twitter-code" => (StatusCode::BAD_REQUEST, Json(json!({"error":"invalid_request","error_description":"Value passed for the AUTHORIZATION CODE was invalid, or expired."}))).into_response(),
+        "rust-twitter-config" => (StatusCode::BAD_REQUEST, Json(json!({"error":"invalid_request","error_description":"Missing redirect parameter"}))).into_response(),
+        "rust-twitter-invalid-json" => (StatusCode::BAD_REQUEST, "rust-invalid-json").into_response(),
         "rust-onward" => (StatusCode::TEMPORARY_REDIRECT, [(header::LOCATION, "/discord/profile")]).into_response(),
         "rust-whitespace-token" => Json(json!({"access_token":"rust invalid-token"})).into_response(),
         "rust-no-token" => Json(json!({})).into_response(),
@@ -189,6 +205,17 @@ async fn profile(
         }
         "microsoft" => {
             json!({"id":"rust-directory-id","mail":null,"userPrincipalName":"rust-microsoft@example.test","givenName":"Rust","surname":"Microsoft","department":"fixture"})
+        }
+        "twitter" => {
+            let query = url::form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
+                .into_owned()
+                .collect::<BTreeMap<_, _>>();
+            assert_eq!(query["user.fields"], "description,profile_image_url");
+            if fallback {
+                json!({"data":{"id":"rust-twitter-fallback","username":"","description":" ","profile_image_url":""}})
+            } else {
+                json!({"data":{"id":"rust-twitter-id","username":"rust-twitter","name":"Rust Twitter","description":"rust profile","profile_image_url":"https://avatar.example/rust_normal.png","email":"rust-twitter@example.test","verified":true}})
+            }
         }
         _ => panic!("unexpected profile"),
     }).into_response()
@@ -412,7 +439,13 @@ async fn social_oauth_matches_published_providers_against_loopback() {
     let script = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("tests/social-reference.mjs");
     let state = Arc::new(Fixture::default());
     let (base, server) = boot(state.clone()).await;
-    for kind in [Kind::Discord, Kind::Facebook, Kind::Google, Kind::LinkedIn] {
+    for kind in [
+        Kind::Discord,
+        Kind::Facebook,
+        Kind::Google,
+        Kind::LinkedIn,
+        Kind::Twitter,
+    ] {
         let mut cases = vec![
             "rust-valid",
             "rust-fallback",
@@ -430,6 +463,14 @@ async fn social_oauth_matches_published_providers_against_loopback() {
         }
         if kind == Kind::Google {
             cases.push("rust-grant-envelope");
+        }
+        if kind == Kind::Twitter {
+            cases.extend([
+                "rust-grant-envelope",
+                "rust-twitter-code",
+                "rust-twitter-config",
+                "rust-twitter-invalid-json",
+            ]);
         }
         let output = tokio::task::spawn_blocking({
             let base = base.to_string();
@@ -507,7 +548,7 @@ async fn social_oauth_matches_published_providers_against_loopback() {
         }
         assert!(events.try_recv().is_err());
         let missing_configuration = unconfigured.verify(grant(setup_case)).await.is_err();
-        assert_eq!(
+        assert_compared_fields(
             json!({
                 "serverName": provider.server_name(),
                 "definitions": setup_definitions(kind, &["CLIENT_ID", "CLIENT_SECRET"]),
@@ -519,12 +560,11 @@ async fn social_oauth_matches_published_providers_against_loopback() {
                 "invalidState": invalid_state,
                 "missingConfiguration": missing_configuration,
             }),
-            reference,
-            "{} public contract",
+            &reference,
             kind.name(),
         );
     }
-    assert_eq!(state.profile_calls.load(Ordering::SeqCst), 32);
+    assert_eq!(state.profile_calls.load(Ordering::SeqCst), 40);
     server.abort();
 }
 
@@ -548,6 +588,18 @@ fn setup_definitions(kind: Kind, suffixes: &[&str]) -> Vec<Value> {
             value
         })
         .collect()
+}
+
+fn assert_compared_fields(native: Value, published: &Value, provider: &str) {
+    let native_fields = native.as_object().unwrap();
+    let published_fields = published.as_object().unwrap();
+    assert_eq!(native_fields.len(), published_fields.len());
+    for (field, value) in native_fields {
+        assert!(
+            published_fields.get(field) == Some(value),
+            "published {provider} OAuth differs for {field}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -736,15 +788,7 @@ async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
         "claims": {"sub":verified.sub, "iss":verified.iss, "aud":verified.aud, "tid":verified.tid, "name":verified.name},
     });
     let published = serde_json::from_slice::<Value>(&output.stdout).unwrap();
-    let native_fields = native.as_object().unwrap();
-    let published_fields = published.as_object().unwrap();
-    assert_eq!(native_fields.len(), published_fields.len());
-    for (field, value) in native_fields {
-        assert!(
-            published_fields.get(field) == Some(value),
-            "published Microsoft OAuth differs for {field}"
-        );
-    }
+    assert_compared_fields(native, &published, "microsoft");
     assert_eq!(state.profile_calls.load(Ordering::SeqCst), 6);
     assert_eq!(state.jwks_calls.load(Ordering::SeqCst), 4);
     server.abort();

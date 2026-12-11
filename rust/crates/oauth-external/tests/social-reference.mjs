@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 
 const [modules, base, provider, ...cases] = process.argv.slice(2)
 assert.equal(new URL(base).hostname, '127.0.0.1')
-assert.ok(['discord', 'facebook', 'google', 'linkedin'].includes(provider))
+assert.ok(['discord', 'facebook', 'google', 'linkedin', 'twitter'].includes(provider))
 const load = (name) => import(pathToFileURL(join(modules, '@molecule', name, 'dist', 'index.js')))
 const { setClient } = await load('api-http')
 const { fetchClient } = await load('api-http-fetch')
