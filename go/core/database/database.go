@@ -28,6 +28,9 @@ type Field struct {
 	DataTypeID uint32
 }
 
+// ColumnDecoder converts a non-NULL wire value after the database driver decodes it.
+type ColumnDecoder func(value any) (any, error)
+
 // Rows contains materialized query rows and ordered column metadata.
 type Rows struct {
 	Fields []Field

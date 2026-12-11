@@ -45,7 +45,10 @@ type EmbeddedConfig struct {
 	// AcquireTimeout defaults to ten seconds for the engine's single connection.
 	AcquireTimeout time.Duration
 	// Int8AsString returns bigint values as decimal text for JavaScript consumers.
-	Int8AsString   bool
+	Int8AsString bool
+	// ColumnDecoders overrides the native Go representation for selected SQL
+	// type OIDs on this handle. Callbacks can run concurrently.
+	ColumnDecoders map[uint32]database.ColumnDecoder
 	ObserveFailure database.Observer
 	Options        EngineOptions
 }
@@ -131,6 +134,7 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	}
 	pool, err := engine.pool.Pool.Lease(postgresql.LeaseOptions{
 		AcquireTimeout: timeout, ObserveFailure: failureObserver(cfg.ObserveFailure), Int8AsString: cfg.Int8AsString,
+		ColumnDecoders: cfg.ColumnDecoders,
 	}, release)
 	if err != nil {
 		return nil, errors.Join(err, release())

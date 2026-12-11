@@ -44,6 +44,7 @@ type Pool struct {
 	acquireTimeout        time.Duration
 	lastSimpleQueryResult bool
 	int8AsString          bool
+	columnDecoders        map[uint32]database.ColumnDecoder
 	observe               database.Observer
 	lease                 *poolLease
 }
@@ -357,9 +358,18 @@ func (p *Pool) collectRows(rows pgx.Rows) (result database.Rows, err error) {
 		if err != nil {
 			return database.Rows{}, err
 		}
-		if p.int8AsString {
+		if p.int8AsString || len(p.columnDecoders) != 0 {
 			for i, field := range fields {
-				if field.DataTypeOID == pgtype.Int8OID {
+				if values[i] == nil {
+					continue
+				}
+				if decoder := p.columnDecoders[field.DataTypeOID]; decoder != nil {
+					decoded, err := decoder(values[i])
+					if err != nil {
+						return database.Rows{}, fmt.Errorf("postgresql: could not decode column type %d", field.DataTypeOID)
+					}
+					values[i] = decoded
+				} else if p.int8AsString && field.DataTypeOID == pgtype.Int8OID {
 					if number, ok := values[i].(int64); ok {
 						values[i] = strconv.FormatInt(number, 10)
 					}

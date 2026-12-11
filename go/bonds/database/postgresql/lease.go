@@ -2,6 +2,7 @@ package postgresql
 
 import (
 	"errors"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -32,6 +33,7 @@ type LeaseOptions struct {
 	AcquireTimeout time.Duration
 	Int8AsString   bool
 	ObserveFailure database.Observer
+	ColumnDecoders map[uint32]database.ColumnDecoder
 }
 
 // Lease returns a separately closable handle with its own settings over the
@@ -41,9 +43,14 @@ func (p *Pool) Lease(options LeaseOptions, release func() error) (*Pool, error) 
 	if options.AcquireTimeout < 0 || release == nil || p.lease != nil {
 		return nil, errors.New("postgresql: invalid connection pool lease")
 	}
+	for oid, decoder := range options.ColumnDecoders {
+		if oid == 0 || decoder == nil {
+			return nil, errors.New("postgresql: column decoders require a SQL type OID and a function")
+		}
+	}
 	return &Pool{
 		pool: p.pool, acquireTimeout: options.AcquireTimeout, lastSimpleQueryResult: p.lastSimpleQueryResult,
-		int8AsString: options.Int8AsString, observe: options.ObserveFailure,
+		int8AsString: options.Int8AsString, observe: options.ObserveFailure, columnDecoders: maps.Clone(options.ColumnDecoders),
 		lease: &poolLease{owner: p, release: release},
 	}, nil
 }
