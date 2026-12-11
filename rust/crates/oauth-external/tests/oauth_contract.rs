@@ -612,14 +612,41 @@ async fn github_live_rejects_a_synthetic_grant_with_configured_application() {
     let secret = SecretValue::new(
         std::env::var("OAUTH_GITHUB_CLIENT_SECRET").expect("GitHub OAuth client secret missing"),
     );
-    let client = ExternalOAuth::new(
-        Kind::Github,
-        Some(id),
-        Some(secret),
-        Options::for_provider(Kind::Github, None).unwrap(),
+    let options = Options::for_provider(Kind::Github, None).unwrap();
+    let verifier = synthetic_verifier();
+    let canonical = molecule_api_http::ServiceClient::new(
+        options.token_endpoint.as_str(),
+        None,
+        std::time::Duration::from_secs(15),
     )
     .unwrap();
-    let verifier = synthetic_verifier();
+    let form = url::form_urlencoded::Serializer::new(String::new())
+        .extend_pairs([
+            ("client_id", id.as_str()),
+            ("client_secret", secret.expose()),
+            ("code", verifier.as_str()),
+            ("code_verifier", verifier.as_str()),
+            ("grant_type", "authorization_code"),
+        ])
+        .finish();
+    let response = molecule_api_http::send(
+        canonical
+            .request_endpoint(axum::http::Method::POST)
+            .header(header::ACCEPT, "application/json")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(form),
+    )
+    .await
+    .expect("GitHub token endpoint is reachable");
+    assert_eq!(response.status(), StatusCode::OK);
+    let result: Value = molecule_api_http::json(response)
+        .await
+        .expect("GitHub token refusal is a JSON response");
+    assert!(
+        result.get("error").and_then(Value::as_str) == Some("bad_verification_code"),
+        "GitHub did not accept the configured application credentials for the grant check",
+    );
+    let client = ExternalOAuth::new(Kind::Github, Some(id), Some(secret), options).unwrap();
     assert!(
         matches!(
             client

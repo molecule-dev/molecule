@@ -25,7 +25,7 @@ use jwks::MicrosoftKeys;
 pub use jwks::{MicrosoftClaims, microsoft_issuers};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
-const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Kind {
@@ -83,6 +83,22 @@ impl Kind {
     }
 
     pub fn register_secrets(self, definitions: &Definitions) {
+        if self == Self::Github {
+            let mut id = Definition::required(
+                "OAUTH_GITHUB_CLIENT_ID",
+                "GitHub OAuth client ID — GitHub → Settings → Developer settings → OAuth Apps → New OAuth App; set the Authorization callback URL to your APP ORIGIN plus each page path that starts OAuth (e.g. {appUrl} and {appUrl}/login) — the API sends redirect_uri = APP_ORIGIN + the initiating page path.",
+            );
+            id.help_url = Some("https://github.com/settings/developers".into());
+            id.example = Some("Iv1.abc123...".into());
+            definitions.register(id);
+            let mut secret = Definition::required(
+                "OAUTH_GITHUB_CLIENT_SECRET",
+                "GitHub OAuth client secret — Generate a client secret on your GitHub OAuth App page.",
+            );
+            secret.help_url = Some("https://github.com/settings/developers".into());
+            definitions.register(secret);
+            return;
+        }
         if self == Self::Slack {
             let mut id = Definition::required(
                 "OAUTH_SLACK_CLIENT_ID",
@@ -235,13 +251,28 @@ pub struct ExternalOAuth {
     client_id: Option<String>,
     client_secret: Option<SecretValue>,
     authorize_endpoint: Url,
-    token_endpoint: ServiceClient,
-    profile_endpoint: ServiceClient,
-    profile_query: Vec<(String, String)>,
-    emails_endpoint: Option<ServiceClient>,
+    token_endpoint: OAuthEndpoint,
+    profile_endpoint: OAuthEndpoint,
+    emails_endpoint: Option<OAuthEndpoint>,
     microsoft_keys: Option<MicrosoftKeys>,
     redirect_uri: Option<String>,
     scope: String,
+}
+
+struct OAuthEndpoint {
+    client: ServiceClient,
+    query: Vec<(String, String)>,
+}
+
+impl OAuthEndpoint {
+    fn new(mut url: Url) -> Result<Self, HttpError> {
+        let query = url.query_pairs().into_owned().collect();
+        url.set_query(None);
+        Ok(Self {
+            client: service(&url)?,
+            query,
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -267,15 +298,6 @@ struct TokenResponse {
     error_description: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct GithubEmail {
-    email: String,
-    #[serde(default)]
-    primary: bool,
-    #[serde(default)]
-    verified: bool,
-}
-
 impl ExternalOAuth {
     pub fn new(
         kind: Kind,
@@ -284,26 +306,28 @@ impl ExternalOAuth {
         mut options: Options,
     ) -> Result<Self, HttpError> {
         validate_endpoint(&options.authorize_endpoint)?;
-        let mut profile_query = Vec::new();
-        if matches!(kind, Kind::Twitter | Kind::Facebook) {
-            profile_query.extend(options.profile_endpoint.query_pairs().into_owned());
-            if kind == Kind::Twitter && !profile_query.iter().any(|(key, _)| key == "user.fields") {
-                profile_query.push((
-                    "user.fields".to_owned(),
-                    "description,profile_image_url".to_owned(),
-                ));
-            }
-            options.profile_endpoint.set_query(None);
+        if kind == Kind::Twitter
+            && !options
+                .profile_endpoint
+                .query_pairs()
+                .any(|(key, _)| key == "user.fields")
+        {
+            options
+                .profile_endpoint
+                .query_pairs_mut()
+                .append_pair("user.fields", "description,profile_image_url");
         }
         Ok(Self {
             kind,
             client_id: nonempty(client_id),
             client_secret: client_secret.filter(|value| !value.expose().is_empty()),
             authorize_endpoint: options.authorize_endpoint,
-            token_endpoint: service(&options.token_endpoint)?,
-            profile_endpoint: service(&options.profile_endpoint)?,
-            profile_query,
-            emails_endpoint: options.emails_endpoint.as_ref().map(service).transpose()?,
+            token_endpoint: OAuthEndpoint::new(options.token_endpoint)?,
+            profile_endpoint: OAuthEndpoint::new(options.profile_endpoint)?,
+            emails_endpoint: options
+                .emails_endpoint
+                .map(OAuthEndpoint::new)
+                .transpose()?,
             microsoft_keys: options
                 .jwks_endpoint
                 .as_ref()
@@ -410,7 +434,7 @@ impl ExternalOAuth {
         access_token: &SecretValue,
     ) -> Result<OAuthUserProps, HttpError> {
         let mut profile: Map<String, Value> =
-            fetch_bearer(&self.profile_endpoint, access_token, &self.profile_query).await?;
+            fetch_bearer(&self.profile_endpoint, access_token).await?;
         if self.kind == Kind::Slack && profile.get("ok") == Some(&Value::Bool(false)) {
             return Err(HttpError::InvalidResponse);
         }
@@ -420,15 +444,16 @@ impl ExternalOAuth {
             };
             profile = data;
         }
+        let id = profile_identifier(self.kind, &mut profile)?;
         let emails = match &self.emails_endpoint {
             Some(client) if self.kind == Kind::Github => {
-                fetch_bearer::<Vec<GithubEmail>>(client, access_token, &[])
+                fetch_bearer::<Vec<Value>>(client, access_token)
                     .await
                     .unwrap_or_default()
             }
             _ => Vec::new(),
         };
-        profile_user(self.kind, profile, &emails)
+        profile_user(self.kind, profile, id, &emails)
     }
 
     async fn token(
@@ -463,7 +488,9 @@ impl ExternalOAuth {
             .finish();
         let mut request = self
             .token_endpoint
-            .request(Method::POST, &[])?
+            .client
+            .request_endpoint(Method::POST)
+            .query(&self.token_endpoint.query)
             .header(ACCEPT, "application/json")
             .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
             .header(USER_AGENT, "molecule-rust")
@@ -477,7 +504,8 @@ impl ExternalOAuth {
         }
         let response = send(request).await?;
         let status = response.status();
-        if status != StatusCode::BAD_REQUEST && !status.is_success() {
+        if !status.is_success() && (status != StatusCode::BAD_REQUEST || self.kind == Kind::Github)
+        {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let body: TokenResponse = json(response).await?;
@@ -499,9 +527,6 @@ impl ExternalOAuth {
                 Err(HttpError::Rejected(status.as_u16()))
             };
         }
-        if self.kind == Kind::Github && error_code == Some("bad_verification_code") {
-            return Ok(None);
-        }
         if self.kind == Kind::Slack && body.ok == Some(Value::Bool(false)) {
             return if matches!(
                 error_code,
@@ -512,9 +537,7 @@ impl ExternalOAuth {
                 Ok(None)
             };
         }
-        if body.error.is_some()
-            && matches!(self.kind, Kind::Google | Kind::Github | Kind::Microsoft)
-        {
+        if body.error.is_some() && matches!(self.kind, Kind::Google | Kind::Microsoft) {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let Some(access_token) = nonempty(body.access_token) else {
@@ -642,14 +665,14 @@ fn facebook_code_rejected(error: &Value) -> bool {
 }
 
 async fn fetch_bearer<T: DeserializeOwned>(
-    service: &ServiceClient,
+    endpoint: &OAuthEndpoint,
     access_token: &SecretValue,
-    query: &[(String, String)],
 ) -> Result<T, HttpError> {
     let response = send(
-        service
-            .request(Method::GET, &[])?
-            .query(query)
+        endpoint
+            .client
+            .request_endpoint(Method::GET)
+            .query(&endpoint.query)
             .header(ACCEPT, "application/json")
             .header(USER_AGENT, "molecule-rust")
             .header(AUTHORIZATION, bearer_value(access_token.expose())?),
@@ -658,10 +681,52 @@ async fn fetch_bearer<T: DeserializeOwned>(
     json(accepted(response)?).await
 }
 
+fn profile_identifier(kind: Kind, data: &mut Map<String, Value>) -> Result<String, HttpError> {
+    let key = if matches!(kind, Kind::Google | Kind::LinkedIn | Kind::Slack) {
+        "sub"
+    } else {
+        "id"
+    };
+    let value = data.get(key).ok_or(HttpError::InvalidResponse)?;
+    if let Some(id) = value
+        .as_str()
+        .filter(|id| !trim_coercion_whitespace(id).is_empty())
+    {
+        return Ok(id.to_owned());
+    }
+    let id = value
+        .as_f64()
+        .filter(|id| {
+            kind == Kind::Github && (1.0..=MAX_SAFE_INTEGER).contains(id) && id.fract() == 0.0
+        })
+        .ok_or(HttpError::InvalidResponse)? as u64;
+    data.insert(key.to_owned(), id.into());
+    Ok(id.to_string())
+}
+
+fn github_verified_email(entries: &[Value]) -> Option<&str> {
+    let mut verified = entries.iter().filter_map(|entry| {
+        let email = entry
+            .get("email")?
+            .as_str()
+            .filter(|email| !email.is_empty())?;
+        (entry.get("verified").and_then(Value::as_bool) == Some(true)).then_some((
+            email,
+            entry.get("primary").and_then(Value::as_bool) == Some(true),
+        ))
+    });
+    verified
+        .clone()
+        .find(|(_, primary)| *primary)
+        .or_else(|| verified.next())
+        .map(|(email, _)| email)
+}
+
 fn profile_user(
     kind: Kind,
     mut data: Map<String, Value>,
-    emails: &[GithubEmail],
+    id: String,
+    emails: &[Value],
 ) -> Result<OAuthUserProps, HttpError> {
     let field = |key| {
         data.get(key)
@@ -682,24 +747,6 @@ fn profile_user(
                 .join(" "),
         ))
     };
-    let identifier = if matches!(kind, Kind::Google | Kind::LinkedIn | Kind::Slack) {
-        "sub"
-    } else {
-        "id"
-    };
-    let id = field(identifier)
-        .map(str::to_owned)
-        .or_else(|| {
-            (kind == Kind::Github)
-                .then(|| {
-                    data.get(identifier)?
-                        .as_u64()
-                        .filter(|id| (1..=MAX_SAFE_INTEGER).contains(id))
-                        .map(|id| id.to_string())
-                })
-                .flatten()
-        })
-        .ok_or(HttpError::InvalidResponse)?;
     let (username, name, bio, avatar, email, verified) = match kind {
         Kind::Discord => {
             const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
@@ -805,18 +852,12 @@ fn profile_user(
             )
         }
         Kind::Github => {
-            let chosen = emails
-                .iter()
-                .filter(|item| item.verified && !item.email.is_empty())
-                .max_by_key(|item| item.primary);
-            let email = chosen
-                .map(|item| item.email.as_str())
-                .or_else(|| field("email"));
+            let email = github_verified_email(emails).or_else(|| display_field("email"));
             (
-                field("login").ok_or(HttpError::InvalidResponse)?.to_owned(),
-                field("name").map(str::to_owned),
-                field("bio").map(str::to_owned),
-                field("avatar_url").map(str::to_owned),
+                display_field("login").unwrap_or(&id).to_owned(),
+                display_field("name").map(str::to_owned),
+                display_field("bio").map(str::to_owned),
+                display_field("avatar_url").map(str::to_owned),
                 email.map(str::to_owned),
                 email.is_some(),
             )

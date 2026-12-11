@@ -923,13 +923,15 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-weather-openweather@1.0.3 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_OPENWEATHER_JS_MODULE="$fixture/node_modules/@molecule/api-weather-openweather/dist/index.js"
           cargo +stable test -p molecule-api-weather --locked --test openweather_contract openweather_matches_the_published_one_call_contract_and_setup_metadata -- --exact --ignored
-      - name: Compare the published GitLab OAuth provider against loopback
+      - name: Compare the published GitHub and GitLab OAuth providers against loopback
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-gitlab@1.2.4 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-oauth@1.1.2 @molecule/api-secrets@1.0.2
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-github@1.2.5 @molecule/api-oauth-gitlab@1.2.4 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-oauth@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_GITHUB_OAUTH_JS_MODULE="$fixture/node_modules/@molecule/api-oauth-github/dist/index.js"
           export MOLECULE_TEST_GITLAB_OAUTH_JS_MODULE="$fixture/node_modules/@molecule/api-oauth-gitlab/dist/index.js"
+          cargo +stable test -p molecule-api-oauth-external --locked --test github_contract github_matches_published_profiles_grant_errors_and_setup_metadata -- --exact --ignored
           cargo +stable test -p molecule-api-oauth-gitlab --locked --test oauth_contract gitlab_matches_the_published_oauth_provider_against_loopback -- --exact --ignored
       - name: Compare Slack OpenID Connect with the published provider
         working-directory: rust
