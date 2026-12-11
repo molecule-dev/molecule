@@ -28735,6 +28735,12 @@
         "path": "go/bonds/cron/bullmq/bullmq_test.go",
         "case": "TestBullMQRedisLive",
         "receipt": "go/evidence/local-live-bullmq-tls-db4b0eacb2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/tls_test.go",
+        "case": "TestBullMQCustomCARedisLive",
+        "receipt": "go/evidence/local-live-bullmq-mtls-8936c00a08.json"
       }
     ]
   },

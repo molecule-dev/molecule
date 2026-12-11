@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8936c00a0861dadea1030c50e8b578ea7c24cc78",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T07:04:34Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/cron/bullmq/tls_test.go",
+      "case": "TestBullMQCustomCARedisLive",
+      "status": "passed"
+    }
+  ]
+}
