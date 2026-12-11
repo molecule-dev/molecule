@@ -54,6 +54,55 @@ type Coupon struct {
 	Code  string  `json:"code"`
 	Type  string  `json:"type"`
 	Value float64 `json:"value"`
+
+	quoted *quotedCouponValue
+}
+
+type quotedCouponValue struct {
+	text   string
+	amount float64
+}
+
+func (c *Coupon) UnmarshalJSON(data []byte) error {
+	type plain Coupon
+	var fields struct {
+		plain
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	result := Coupon(fields.plain)
+	if len(fields.Value) > 0 && fields.Value[0] == '"' {
+		var text string
+		if err := json.Unmarshal(fields.Value, &text); err != nil {
+			return err
+		}
+		amount, err := cents(strings.TrimSpace(text))
+		if err != nil {
+			return err
+		}
+		result.Value = money(amount)
+		result.quoted = &quotedCouponValue{text: text, amount: result.Value}
+	} else if len(fields.Value) > 0 {
+		if err := json.Unmarshal(fields.Value, &result.Value); err != nil {
+			return err
+		}
+	}
+	*c = result
+	return nil
+}
+
+func (c Coupon) MarshalJSON() ([]byte, error) {
+	type plain Coupon
+	if c.quoted == nil || c.quoted.amount != c.Value {
+		return json.Marshal(plain(c))
+	}
+	// Persisted coupons may carry a decimal string. Keep its wire type on reads.
+	return json.Marshal(struct {
+		plain
+		Value string `json:"value"`
+	}{plain: plain(c), Value: c.quoted.text})
 }
 
 type Cart struct {

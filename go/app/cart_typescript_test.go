@@ -108,6 +108,14 @@ func verifyPublishedCart(t *testing.T, fixture string, publishedSchema bool) {
 	match(app.call(200, "GET", route, goToken, "").Body.Bytes(), reference.Discount, "TypeScript coupon and quantity")
 	match(app.call(200, "GET", route+"/summary", goToken, "").Body.Bytes(), reference.Summary, "cart summary")
 	match(app.call(200, "GET", route, tsToken, "").Body.Bytes(), reference.Created, "TypeScript cart creation")
+	if _, err := store.UpdateByID(t.Context(), "carts", initial.ID, database.Record{
+		"coupon": `{"code":"go-shared-legacy","type":"percentage","value":"20.00"}`,
+	}); err != nil {
+		t.Fatal("could not initialize the shared legacy coupon")
+	}
+	var legacy map[string]any
+	run("legacy", &legacy)
+	match(app.call(200, "GET", route, goToken, "").Body.Bytes(), legacy, "legacy quoted coupon")
 	app.call(200, "DELETE", route+"/coupon", goToken, "")
 	app.call(200, "DELETE", route+"/items/"+initial.Items[0].ID, goToken, "")
 	app.call(204, "DELETE", route, tsToken, "")
@@ -268,6 +276,11 @@ try {
     const created = await call(201, buyer, 'POST', '/items', { productId, name, price: 19.99, quantity: 2,
       metadata: { source: 'go-typescript' } })
     process.stdout.write(JSON.stringify({ initial, discount, summary, created }))
+  } else if (action === 'legacy') {
+    const legacy = await call(200, owner, 'GET', '')
+    assert.deepEqual(legacy.coupon, { code: 'go-shared-legacy', type: 'percentage', value: '20.00' })
+    assert.equal(legacy.discount, 19.99)
+    process.stdout.write(JSON.stringify(legacy))
   } else if (action === 'race') {
     const value = await call(201, owner, 'POST', '/items', { productId, name, price: 19.99, quantity: 1 })
     process.stdout.write(JSON.stringify(value))

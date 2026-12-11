@@ -145,6 +145,17 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 	if discount.Coupon == nil || discount.Coupon.Value != 20 || discount.Discount != 13 || discount.Total != 51.98 {
 		t.Fatal("cart did not round and apply only the trusted coupon value")
 	}
+	if _, err := store.UpdateByID(t.Context(), "carts", discount.ID, database.Record{
+		"coupon": `{"code":"go-legacy-twenty","type":"percentage","value":"20.00"}`,
+	}); err != nil {
+		t.Fatal("could not restore the legacy coupon row")
+	}
+	legacyBody := f.call(200, "GET", entries, owner, "").Body.Bytes()
+	legacy := read(legacyBody)
+	if legacy.Coupon == nil || legacy.Coupon.Value != 20 || legacy.Discount != 13 || legacy.Total != 51.98 ||
+		!strings.Contains(string(legacyBody), `"value":"20.00"`) {
+		t.Fatal("cart lost the value or wire representation of a legacy coupon")
+	}
 	throttled := f.call(http.StatusTooManyRequests, "POST", entries+"/coupon", owner, `{"code":"go-twenty"}`)
 	if throttled.Header().Get("Retry-After") == "" || !strings.Contains(throttled.Body.String(), `"errorKey":"rateLimit.error.tooManyRequests"`) {
 		t.Fatal("Cart did not report the standard rate-limit rejection")
