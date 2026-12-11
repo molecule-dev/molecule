@@ -1,3 +1,5 @@
+use std::fmt;
+
 use chrono::{
     DateTime, Datelike, FixedOffset, Local, NaiveDate, NaiveDateTime, TimeZone, Timelike, Utc,
 };
@@ -12,10 +14,11 @@ use icu_datetime::{
         Date, DateTime as IcuDateTime, Time, TimeZone as IcuTimeZone, UtcOffset, ZonedDateTime,
     },
     options::{TimePrecision, YearStyle},
+    parts,
 };
 use icu_locale_core::Locale;
 use icu_time::zone::IanaParser;
-use writeable::Writeable;
+use writeable::{Part, PartsWrite, Writeable};
 
 use crate::{DateOptions, DateStyle, DateTimeOptions, DateValue, FormatError, Simple, TimeStyle};
 
@@ -24,7 +27,9 @@ fn timestamp(value: DateValue<'_>) -> Result<DateTime<Utc>, FormatError> {
         DateValue::EpochMillis(value) => DateTime::from_timestamp_millis(value),
         DateValue::Iso(value) => parse_date(value),
     };
-    date.ok_or(FormatError::InvalidDate)
+    // Chrono can represent a leap second, which the ECMAScript Date parser rejects.
+    date.filter(|timestamp| timestamp.nanosecond() < 1_000_000_000)
+        .ok_or(FormatError::InvalidDate)
 }
 
 impl Simple {
@@ -122,9 +127,21 @@ fn format_clock(
         .with_offset(UtcOffset::try_from_seconds(local.offset().local_minus_utc()).ok())
         .at_date_time_iso(datetime);
     let value = ZonedDateTime { date, time, zone };
+    let language = locale.id.language.as_str();
+    let presentation = match (
+        language,
+        locale.id.region.as_ref().map(|region| region.as_str()),
+    ) {
+        ("es", None | Some("ES")) => DatePresentation::Spanish {
+            full_date: date_style == Some(DateStyle::Full),
+            full_time: time_style == TimeStyle::Full,
+        },
+        ("ja", _) if time_style == TimeStyle::Full => DatePresentation::JapaneseClock,
+        _ => DatePresentation::Standard,
+    };
     let formatter =
         DateTimeFormatter::try_new(locale.into(), fields).map_err(|_| FormatError::LocaleData)?;
-    Ok(formatter.format(&value).write_to_string().into_owned())
+    Ok(format_intl(formatter.format(&value), presentation))
 }
 
 fn local_zone() -> IcuTimeZone {
@@ -145,6 +162,10 @@ pub fn format_calendar_date(
     let locale: Locale = locale.parse().map_err(|_| FormatError::LocaleData)?;
     let date = Date::try_new_iso(date.year(), date.month() as u8, date.day() as u8)
         .map_err(|_| FormatError::InvalidDate)?;
+    let presentation = match (style, locale.id.language.as_str()) {
+        (DateStyle::Numeric, "de" | "ja") => DatePresentation::UnpaddedDate,
+        _ => DatePresentation::Standard,
+    };
     let preferences = locale.into();
     let pattern = match style {
         DateStyle::Numeric => YMD::short().with_year_style(YearStyle::Full),
@@ -154,15 +175,111 @@ pub fn format_calendar_date(
         DateStyle::Full => {
             let formatter = DateTimeFormatter::try_new(preferences, YMDE::long())
                 .map_err(|_| FormatError::LocaleData)?;
-            return Ok(formatter.format(&date).write_to_string().into_owned());
+            return Ok(format_intl(formatter.format(&date), presentation));
         }
     };
     let formatter =
         DateTimeFormatter::try_new(preferences, pattern).map_err(|_| FormatError::LocaleData)?;
-    Ok(formatter.format(&date).write_to_string().into_owned())
+    Ok(format_intl(formatter.format(&date), presentation))
+}
+
+#[derive(Clone, Copy)]
+enum DatePresentation {
+    Standard,
+    UnpaddedDate,
+    Spanish { full_date: bool, full_time: bool },
+    JapaneseClock,
+}
+
+struct IntlDateWriter {
+    text: String,
+    presentation: DatePresentation,
+}
+
+impl fmt::Write for IntlDateWriter {
+    fn write_str(&mut self, value: &str) -> fmt::Result {
+        self.text.push_str(value);
+        Ok(())
+    }
+}
+
+impl PartsWrite for IntlDateWriter {
+    type SubPartsWrite = Self;
+
+    fn with_part(
+        &mut self,
+        part: Part,
+        mut write: impl FnMut(&mut Self) -> fmt::Result,
+    ) -> fmt::Result {
+        match (self.presentation, part) {
+            (DatePresentation::UnpaddedDate, parts::DAY | parts::MONTH) => {
+                self.write_unpadded(write)?;
+            }
+            (DatePresentation::Spanish { full_date, .. }, parts::HOUR) => {
+                if let Some(date) = self.text.strip_suffix(" a las ").filter(|_| full_date) {
+                    self.text.truncate(date.len());
+                    self.text.push_str(", ");
+                }
+                self.write_unpadded(write)?;
+            }
+            (
+                DatePresentation::Spanish {
+                    full_time: true, ..
+                },
+                parts::TIME_ZONE_NAME,
+            ) => {
+                self.text.push('(');
+                write(self)?;
+                self.text.push(')');
+            }
+            (DatePresentation::JapaneseClock, parts::MINUTE | parts::SECOND) => {
+                if self.text.ends_with(':') {
+                    self.text.pop();
+                    self.text
+                        .push(if part == parts::MINUTE { '時' } else { '分' });
+                }
+                write(self)?;
+            }
+            (DatePresentation::JapaneseClock, parts::TIME_ZONE_NAME) => {
+                if self.text.ends_with(' ') {
+                    self.text.pop();
+                    self.text.push_str("秒 ");
+                }
+                write(self)?;
+            }
+            _ => write(self)?,
+        }
+        Ok(())
+    }
+}
+
+impl IntlDateWriter {
+    fn write_unpadded(&mut self, mut write: impl FnMut(&mut Self) -> fmt::Result) -> fmt::Result {
+        let start = self.text.len();
+        write(self)?;
+        if self.text.len() > start + 1 && self.text[start..].starts_with('0') {
+            self.text.remove(start);
+        }
+        Ok(())
+    }
+}
+
+fn format_intl(value: impl Writeable, presentation: DatePresentation) -> String {
+    let mut output = IntlDateWriter {
+        text: String::new(),
+        presentation,
+    };
+    // Intl uses different literal patterns for some style combinations. Keep ICU's
+    // localized date, time, and zone fields and adapt only the affected field widths and literals.
+    value
+        .write_to_parts(&mut output)
+        .expect("String writes are infallible");
+    output.text.replace('\u{202f}', " ")
 }
 
 fn parse_date(input: &str) -> Option<DateTime<Utc>> {
+    let with_seconds = complete_iso_minutes(input);
+    let input = with_seconds.as_deref().unwrap_or(input);
     if let Ok(timestamp) = DateTime::parse_from_rfc3339(input) {
         return Some(timestamp.to_utc());
     }
@@ -180,6 +297,15 @@ fn parse_date(input: &str) -> Option<DateTime<Utc>> {
         .from_local_datetime(&local)
         .earliest()
         .map(|value| value.to_utc())
+}
+
+fn complete_iso_minutes(input: &str) -> Option<String> {
+    let (date, time) = input.split_once(['T', 't'])?;
+    let (minutes, suffix) = time.split_at_checked(5)?;
+    // An ISO time may end after the minutes. Chrono's datetime parsers require seconds.
+    (minutes.as_bytes()[2] == b':'
+        && (suffix.is_empty() || suffix.starts_with(['Z', 'z', '+', '-'])))
+    .then(|| format!("{date}T{minutes}:00{suffix}"))
 }
 
 #[cfg(test)]
@@ -244,7 +370,7 @@ mod tests {
             ),
         ] {
             let formatted = format_clock(locale, local, date_style, time_style, zone).unwrap();
-            assert_eq!(formatted.replace(['\u{a0}', '\u{202f}'], " "), expected);
+            assert_eq!(formatted, expected);
         }
     }
 }

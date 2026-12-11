@@ -83,6 +83,30 @@ fn iso_year_and_month_default_to_the_first_calendar_day() {
 }
 
 #[test]
+fn iso_times_allow_omitted_seconds_and_reject_leap_seconds() {
+    let provider = Simple::fallback("en");
+    let options = DateTimeOptions {
+        date_style: Some(DateStyle::Numeric),
+        time_style: Some(TimeStyle::Medium),
+        ..Default::default()
+    };
+    for (short, complete) in [
+        ("2026-04-25T10:37Z", "2026-04-25T10:37:00Z"),
+        ("2026-04-25T10:37+03:00", "2026-04-25T07:37:00Z"),
+        ("2026-04-25T10:37", "2026-04-25T10:37:00"),
+    ] {
+        let complete = provider.format_date_time(complete, options).unwrap();
+        assert_eq!(provider.format_date_time(short, options).unwrap(), complete);
+    }
+    for invalid in ["2026-04-25T10:37:60Z", "2026-04-25T10:37:60"] {
+        assert_eq!(
+            provider.format_date_time(invalid, options),
+            Err(FormatError::InvalidDate)
+        );
+    }
+}
+
+#[test]
 fn locale_controls_and_formatting_follow_the_application_provider() {
     let registry = Registry::default();
     let another = Registry::default();
@@ -686,6 +710,161 @@ fn special_numbers_match_published_intl_formatting() {
         "{} special number mismatches: {:?}",
         mismatches.len(),
         &mismatches[..mismatches.len().min(18)]
+    );
+}
+
+#[test]
+#[ignore = "requires the pinned published core and simple i18n providers and TZ=Etc/UTC"]
+fn calendar_and_list_formats_match_published_intl() {
+    #[derive(serde::Deserialize)]
+    #[serde(
+        tag = "kind",
+        rename_all = "lowercase",
+        rename_all_fields = "camelCase"
+    )]
+    enum Case {
+        Date {
+            locale: String,
+            epoch: i64,
+            date_style: Option<String>,
+            time_style: Option<String>,
+            expected: String,
+        },
+        List {
+            locale: String,
+            #[serde(rename = "type")]
+            list_kind: String,
+            values: Vec<String>,
+            expected: String,
+        },
+        Relative {
+            locale: String,
+            epoch: i64,
+            timestamp: i64,
+            unit: Option<String>,
+            is_fallback: bool,
+            expected: String,
+        },
+    }
+
+    let mut command = Command::new("node");
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").expect("node is in PATH"))
+        .env("TZ", "Etc/UTC");
+    for variable in [
+        "MOLECULE_TEST_I18N_CORE_JS_MODULE",
+        "MOLECULE_TEST_I18N_SIMPLE_JS_MODULE",
+    ] {
+        command.env(
+            variable,
+            std::env::var_os(variable).expect("set the published i18n module path"),
+        );
+    }
+    let output = command
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/calendar-reference.mjs"
+        ))
+        .output()
+        .expect("the published i18n fixture starts");
+    assert!(
+        output.status.success(),
+        "published i18n calendar fixture failed"
+    );
+    let cases: Vec<Case> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cases.len(), 777);
+    let mut mismatches = Vec::new();
+    for case in cases {
+        let (label, native, expected) = match case {
+            Case::Date {
+                locale,
+                epoch,
+                date_style,
+                time_style,
+                expected,
+            } => {
+                let label = format!("{locale} date {epoch} {date_style:?} {time_style:?}");
+                let options = DateTimeOptions {
+                    date_style: date_style.as_deref().map(|style| match style {
+                        "short" => DateStyle::Short,
+                        "medium" => DateStyle::Medium,
+                        "long" => DateStyle::Long,
+                        "full" => DateStyle::Full,
+                        _ => panic!("unknown fixture date style"),
+                    }),
+                    time_style: time_style.as_deref().map(|style| match style {
+                        "short" => TimeStyle::Short,
+                        "medium" => TimeStyle::Medium,
+                        "long" => TimeStyle::Long,
+                        "full" => TimeStyle::Full,
+                        _ => panic!("unknown fixture time style"),
+                    }),
+                    ..Default::default()
+                };
+                (
+                    label,
+                    Simple::fallback(&locale).format_date_time(epoch, options),
+                    expected,
+                )
+            }
+            Case::List {
+                locale,
+                list_kind,
+                values,
+                expected,
+            } => {
+                let kind = match list_kind.as_str() {
+                    "conjunction" => ListKind::Conjunction,
+                    "disjunction" => ListKind::Disjunction,
+                    "unit" => ListKind::Unit,
+                    _ => panic!("unknown fixture list kind"),
+                };
+                (
+                    format!("{locale} list {list_kind} {values:?}"),
+                    Ok(Simple::fallback(&locale).format_list(&values, kind)),
+                    expected,
+                )
+            }
+            Case::Relative {
+                locale,
+                epoch,
+                timestamp,
+                unit,
+                is_fallback,
+                expected,
+            } => {
+                let label = format!(
+                    "{locale} relative {} {unit:?} fallback={is_fallback}",
+                    timestamp - epoch
+                );
+                let unit = unit.as_deref().map(|unit| match unit {
+                    "minute" => RelativeUnit::Minute,
+                    "day" => RelativeUnit::Day,
+                    "week" => RelativeUnit::Week,
+                    "quarter" => RelativeUnit::Quarter,
+                    _ => panic!("unknown fixture relative unit"),
+                });
+                let provider = if is_fallback {
+                    Simple::fallback(&locale)
+                } else {
+                    Simple::new(&locale, Vec::new())
+                };
+                (
+                    label,
+                    provider.format_relative_time_at(timestamp, epoch, unit),
+                    expected,
+                )
+            }
+        };
+        if native.as_ref() != Ok(&expected) {
+            mismatches.push((label, native, expected));
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} calendar and list mismatches: {mismatches:#?}",
+        mismatches.len()
     );
 }
 

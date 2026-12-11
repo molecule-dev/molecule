@@ -846,7 +846,7 @@ jobs:
           cargo +stable fmt --all --check
           cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings
           cargo +stable test --workspace --all-features --locked
-      - name: Compare localized number formats with the published i18n providers
+      - name: Compare localized formats with the published i18n providers
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
@@ -855,6 +855,7 @@ jobs:
           export MOLECULE_TEST_I18N_CORE_JS_MODULE="$fixture/node_modules/@molecule/api-i18n/dist/index.js"
           export MOLECULE_TEST_I18N_SIMPLE_JS_MODULE="$fixture/node_modules/@molecule/api-i18n-simple/dist/index.js"
           cargo +stable test -p molecule-api-i18n-simple --locked --test i18n_contract special_numbers_match_published_intl_formatting -- --exact --ignored
+          TZ=Etc/UTC cargo +stable test -p molecule-api-i18n-simple --locked --test i18n_contract calendar_and_list_formats_match_published_intl -- --exact --ignored
       - name: Compare the MADLAD sidecar protocol with the published provider
         working-directory: rust
         run: |
