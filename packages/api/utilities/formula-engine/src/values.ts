@@ -60,7 +60,9 @@ export function toNumber(value: CellValue): number | FormulaError {
   if (value === null) return 0
   if (typeof value === 'number') return value
   if (typeof value === 'boolean') return value ? 1 : 0
-  if (value instanceof Date) return dateToSerial(value)
+  if (value instanceof Date) {
+    return Number.isFinite(value.getTime()) ? dateToSerial(value) : makeError('#VALUE!')
+  }
   if (typeof value === 'string') {
     if (value.trim() === '') return 0
     const n = Number(value)
@@ -85,7 +87,9 @@ export function toStringValue(value: CellValue): string | FormulaError {
     return String(value)
   }
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE'
-  if (value instanceof Date) return value.toISOString()
+  if (value instanceof Date) {
+    return Number.isFinite(value.getTime()) ? value.toISOString() : makeError('#VALUE!')
+  }
   return makeError('#VALUE!')
 }
 

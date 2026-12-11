@@ -28,6 +28,7 @@ export function eventsOverlap(event1: CalendarEvent, event2: CalendarEvent): boo
 export function getEventDuration(event: CalendarEvent): number {
   const start = new Date(event.startDate).getTime()
   const end = new Date(event.endDate).getTime()
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return 0
   return Math.round((end - start) / (1000 * 60))
 }
 
@@ -41,6 +42,7 @@ export function getEventDuration(event: CalendarEvent): number {
 export function formatEventTimeRange(event: CalendarEvent, locale = 'en-US'): string {
   const start = new Date(event.startDate)
   const end = new Date(event.endDate)
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return ''
 
   if (event.allDay) {
     const sameDay = start.toDateString() === end.toDateString()

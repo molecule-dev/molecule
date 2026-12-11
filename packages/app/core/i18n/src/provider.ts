@@ -283,11 +283,15 @@ export const createSimpleI18nProvider = (
     },
 
     formatNumber(value: number, options?: NumberFormatOptions): string {
+      if (!Number.isFinite(value)) return ''
       return new Intl.NumberFormat(currentLocale, options as Intl.NumberFormatOptions).format(value)
     },
 
     formatDate(value: Date | number | string, options?: DateFormatOptions): string {
       const date = value instanceof Date ? value : new Date(value)
+      if (!Number.isFinite(date.getTime())) {
+        return provider.t('i18n.date.invalidDate', undefined, { defaultValue: 'Invalid Date' })
+      }
 
       if (options?.relative) {
         return provider.formatRelativeTime(date)
@@ -304,8 +308,12 @@ export const createSimpleI18nProvider = (
       options?: { unit?: Intl.RelativeTimeFormatUnit },
     ): string {
       const date = value instanceof Date ? value : new Date(value)
+      const timestamp = date.getTime()
+      if (!Number.isFinite(timestamp)) {
+        return provider.t('i18n.date.invalidDate', undefined, { defaultValue: 'Invalid Date' })
+      }
       const now = Date.now()
-      const diff = date.getTime() - now
+      const diff = timestamp - now
 
       // An explicit unit means "express the difference IN that unit" — convert
       // the millisecond diff before formatting. Previously the raw seconds

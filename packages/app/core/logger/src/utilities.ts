@@ -16,10 +16,8 @@ import { LOG_LEVEL_PRIORITY } from './types.js'
  */
 export const defaultFormat = (entry: LogEntry): string => {
   const prefix = entry.logger ? `[${entry.logger}]` : ''
-  const timestamp =
-    entry.timestamp instanceof Date
-      ? entry.timestamp.toISOString()
-      : new Date(String(entry.timestamp)).toISOString()
+  const date = entry.timestamp instanceof Date ? entry.timestamp : new Date(String(entry.timestamp))
+  const timestamp = Number.isFinite(date.getTime()) ? date.toISOString() : String(entry.timestamp)
   return `${timestamp} ${entry.level.toUpperCase()}${prefix}: ${entry.message}`
 }
 

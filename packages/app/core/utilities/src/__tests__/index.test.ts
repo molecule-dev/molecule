@@ -430,6 +430,15 @@ describe('@molecule/app-utilities', () => {
       it('should handle negative numbers', () => {
         expect(getHumanFileSize(-1024)).toBe('-1 KB')
       })
+
+      it('should guard fractional bytes, non-finite values, and extreme decimals', () => {
+        expect(getHumanFileSize(0.5)).toBe('0.5 B')
+        expect(getHumanFileSize(Number.NaN)).toBe('0 B')
+        expect(getHumanFileSize(Number.POSITIVE_INFINITY)).toBe('0 B')
+        expect(getHumanFileSize(Number.NEGATIVE_INFINITY)).toBe('0 B')
+        expect(getHumanFileSize(1024, 150)).toBe('1 KB')
+        expect(getHumanFileSize(1024, Number.NaN)).toBe('1 KB')
+      })
     })
 
     describe('formatNumber', () => {
@@ -499,6 +508,14 @@ describe('@molecule/app-utilities', () => {
       it('should handle negative percentages', () => {
         expect(formatPercent(-0.1)).toBe('-10%')
       })
+
+      it('should guard non-finite numbers and extreme decimal counts', () => {
+        expect(formatNumber(Number.NaN)).toBe('')
+        expect(formatNumber(Number.POSITIVE_INFINITY)).toBe('')
+        expect(formatCurrency(Number.NaN)).toBe('')
+        expect(formatPercent(Number.NaN)).toBe('')
+        expect(formatPercent(0.5, 999)).toContain('50')
+      })
     })
   })
 
@@ -554,6 +571,12 @@ describe('@molecule/app-utilities', () => {
         expect(parseQueryString('?query=hello+world')).toEqual({ query: 'hello world' })
         expect(parseQueryString('?query=hello%20world')).toEqual({ query: 'hello world' })
       })
+
+      it('should handle prototype property names safely', () => {
+        const result = parseQueryString('?toString=hello&__proto__=bad')
+        expect(result.toString).toBe('hello')
+        expect(Object.hasOwn(result, '__proto__')).toBe(false)
+      })
     })
 
     describe('isInternalUrl', () => {
@@ -574,6 +597,18 @@ describe('@molecule/app-utilities', () => {
       it('should identify external URLs', () => {
         expect(isInternalUrl('https://other.com/page')).toBe(false)
         expect(isInternalUrl('http://example.com/page')).toBe(false) // Different protocol
+      })
+
+      it('should reject javascript and protocol-relative URLs even without window.location', () => {
+        Object.defineProperty(window, 'location', {
+          value: undefined,
+          writable: true,
+        })
+        expect(isInternalUrl('javascript:alert(1)')).toBe(false)
+        expect(isInternalUrl('data:text/html,hi')).toBe(false)
+        expect(isInternalUrl('//evil.com/path')).toBe(false)
+        expect(isInternalUrl('/\\evil.com/path')).toBe(false)
+        expect(isInternalUrl('/dashboard')).toBe(true)
       })
     })
 

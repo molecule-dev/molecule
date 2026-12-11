@@ -43,6 +43,12 @@ describe('filesystem/utilities', () => {
     it('should handle large terabyte values', () => {
       expect(formatFileSize(1024 * 1024 * 1024 * 1024 * 1024)).toBe('1024.0 TB')
     })
+
+    it('should return 0 B for negative or non-finite values', () => {
+      expect(formatFileSize(-100)).toBe('0 B')
+      expect(formatFileSize(Number.NaN)).toBe('0 B')
+      expect(formatFileSize(Number.POSITIVE_INFINITY)).toBe('0 B')
+    })
   })
 
   describe('getExtension', () => {

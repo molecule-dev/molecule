@@ -544,6 +544,15 @@ describe('@molecule/app-i18n', () => {
         const formatted = provider.formatRelativeTime(date, { unit: 'day' })
         expect(formatted).toBeTruthy()
       })
+
+      it('should handle invalid dates and non-finite numbers without throwing', () => {
+        expect(provider.formatNumber(Number.NaN)).toBe('')
+        expect(provider.formatNumber(Number.POSITIVE_INFINITY)).toBe('')
+        expect(provider.formatDate('not-a-date')).toBe('Invalid Date')
+        expect(provider.formatDate(new Date('invalid'), { relative: true })).toBe('Invalid Date')
+        expect(provider.formatRelativeTime(new Date('invalid'))).toBe('Invalid Date')
+        expect(provider.formatRelativeTime(Number.NaN)).toBe('Invalid Date')
+      })
     })
 
     describe('formatList', () => {

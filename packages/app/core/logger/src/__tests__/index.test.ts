@@ -208,6 +208,17 @@ describe('@molecule/app-logger', () => {
         expect(formatted).toContain(level.toUpperCase())
       }
     })
+
+    it('should not throw on invalid timestamps', () => {
+      const formatted = defaultFormat({
+        level: 'error',
+        message: 'Bad ts',
+        args: [],
+        timestamp: new Date('invalid'),
+      })
+      expect(formatted).toContain('ERROR')
+      expect(formatted).toContain('Bad ts')
+    })
   })
 
   describe('createRemoteTransport', () => {

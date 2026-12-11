@@ -251,6 +251,15 @@ describe('@molecule/api-i18n-simple', () => {
       expect(result).toContain('red')
       expect(result).toContain('blue')
     })
+
+    it('should handle invalid dates and non-finite numbers without throwing', () => {
+      expect(i18n.formatNumber(Number.NaN)).toBe('')
+      expect(i18n.formatNumber(Number.POSITIVE_INFINITY)).toBe('')
+      expect(i18n.formatDate('not-a-date')).toBe('Invalid Date')
+      expect(i18n.formatDate(new Date('invalid'), { relative: true })).toBe('Invalid Date')
+      expect(i18n.formatRelativeTime(new Date('invalid'))).toBe('Invalid Date')
+      expect(i18n.formatRelativeTime(Number.NaN)).toBe('Invalid Date')
+    })
   })
 
   describe('direction', () => {
