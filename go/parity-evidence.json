@@ -26428,6 +26428,12 @@
         "mode": "contract",
         "path": "go/ai/workflowengine/engine_test.go",
         "case": "TestWorkflowContextBudgetPreservesCommittedStepOutputs"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/ai/workflowengine/published_typescript_test.go",
+        "case": "TestWorkflowHTTPPreservesResponseMetadata/published-fetch",
+        "receipt": "go/evidence/local-live-workflow-http-metadata-5a8abf7737.json"
       }
     ]
   },
