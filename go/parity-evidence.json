@@ -5914,7 +5914,8 @@
       "go/bonds/database/pglite/settings.go",
       "go/bonds/database/pglite/browser_js.go",
       "go/bonds/database/pglite/instances.go",
-      "go/bonds/database/postgresql/lease.go"
+      "go/bonds/database/postgresql/lease.go",
+      "go/bonds/database/pglite/extensions.go"
     ],
     "checks": [
       {
@@ -6176,6 +6177,17 @@
         "path": "go/bonds/database/pglite/decoder_test.go",
         "case": "TestEmbeddedPGliteColumnDecodersMatchPublishedOverrides",
         "receipt": "go/evidence/local-live-pglite-decoders-9985248a6a.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/pglite/extensions_test.go",
+        "case": "TestPGliteRejectsUnknownOrDuplicatePackagedExtensions"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/extensions_test.go",
+        "case": "TestPGlitePackagedExtensionsShareDiskWithPublishedProvider",
+        "receipt": "go/evidence/local-live-pglite-extensions-15122a881b.json"
       }
     ]
   },
