@@ -59,13 +59,14 @@ type PlaywrightReportStats struct {
 }
 
 type PlaywrightRunReport struct {
-	Status              PlaywrightReportStatus `json:"status"`
-	Path                string                 `json:"path"`
-	Reason              string                 `json:"reason,omitempty"`
-	Stats               *PlaywrightReportStats `json:"stats"`
-	Failures            []PlaywrightReportTest `json:"failures"`
-	OmittedFailures     int                    `json:"omittedFailures"`
-	OmittedFailureNames []string               `json:"omittedFailureNames,omitempty"`
+	Status              PlaywrightReportStatus       `json:"status"`
+	Path                string                       `json:"path"`
+	Reason              string                       `json:"reason,omitempty"`
+	Stats               *PlaywrightReportStats       `json:"stats"`
+	Failures            []PlaywrightReportTest       `json:"failures"`
+	OmittedFailures     int                          `json:"omittedFailures"`
+	OmittedFailureNames []string                     `json:"omittedFailureNames,omitempty"`
+	ArtifactRetention   *PlaywrightArtifactRetention `json:"artifactRetention,omitempty"`
 }
 
 type reportObject map[string]any
