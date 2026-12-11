@@ -13923,6 +13923,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "casbin_matches_published_role_lifecycle_and_file_model_precedence",
+          "mode": "contract",
+          "path": "rust/crates/permissions-casbin/tests/permissions_contract.rs",
+          "receipt": "rust/evidence/casbin-published-role-and-file-model-contract.json"
+        },
+        {
           "case": "casbin_roles_grant_revoke_and_remove_duplicate_permissions_by_id",
           "mode": "contract",
           "path": "rust/crates/permissions-casbin/tests/permissions_contract.rs"
