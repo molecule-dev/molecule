@@ -2021,6 +2021,18 @@
   "@molecule/api-ai-translation-deepl": {
     "checks": [
       {
+        "case": "deepl_matches_published_batches_options_retries_and_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/translation-deepl/tests/deepl_contract.rs",
+        "receipt": "rust/evidence/deepl-published-translation-batches-and-metadata.json"
+      },
+      {
+        "case": "deepl_live_reads_supported_languages_and_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/translation-deepl/tests/deepl_contract.rs",
+        "receipt": "rust/evidence/deepl-languages-and-usage-live-recheck.json"
+      },
+      {
         "case": "deepl_batches_text_and_preserves_overlapping_placeholders_and_markup",
         "mode": "stub-server",
         "path": "rust/crates/translation-deepl/tests/deepl_contract.rs"
