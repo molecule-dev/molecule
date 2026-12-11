@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "5d548a1de358a5bd749f042274a7425c5b5ea47e",
+  "sourceTree": "bc83dd7ef573e05dcdf90c3a57efea56add72837",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_templates_isolate_visibility_and_version_changes",
+          "path": "rust/crates/resource-template/tests/template_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "package": "@molecule/api-resource-template@1.1.1",
+    "fixture": "rust/crates/resource-template/tests/template-reference.mjs"
+  },
+  "scope": "The published Express and native Axum resource templates passed selected owner and public visibility, duplicate checks, patch versioning, deletion, instantiation, and list results on isolated Docker PostgreSQL. The query cases covered literal repeated tags, comma-separated tags, JavaScript whitespace, repeated visibility values, and repeated pagination. Both runtimes matched placeholder whitespace and decimal rendering. The Rust SQLite cases and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -17587,6 +17587,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "postgres_templates_isolate_visibility_and_version_changes",
+          "mode": "local-live",
+          "path": "rust/crates/resource-template/tests/template_contract.rs",
+          "receipt": "rust/evidence/resource-template-published-query-and-instantiation-live.json"
+        },
+        {
           "case": "substitution_preserves_unknown_tokens_and_bounds_expansion",
           "mode": "contract",
           "path": "rust/crates/resource-template/tests/template_contract.rs"
