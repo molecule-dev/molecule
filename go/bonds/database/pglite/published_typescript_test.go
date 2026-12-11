@@ -30,7 +30,7 @@ func TestPGlitePublishedTypeScriptRoundTrip(t *testing.T) {
 	t.Run("GoWrites", func(t *testing.T) {
 		pool, closePool := openFixture(t, modules, folder)
 		defer closePool()
-		if err := pool.RunMigrations(ctx, migrations, ".", database.MigrationOptions{}); err != nil {
+		if _, err := pool.CreateMigrator(migrations, ".")(ctx); err != nil {
 			t.Fatalf("could not apply Go's PGlite migration: %v", err)
 		}
 		_, err := pool.DataStore().Create(ctx, table, database.Record{

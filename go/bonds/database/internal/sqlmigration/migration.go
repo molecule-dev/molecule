@@ -16,7 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 )
 
-const ledger = "_molecule_migrations"
+const LedgerTable = "_molecule_migrations"
 const maxFileBytes = 8 << 20
 
 var namespacePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
@@ -88,23 +88,29 @@ func Apply(ctx context.Context, pool database.InteractivePool, dialect Dialect, 
 func setupLedger(ctx context.Context, tx database.Transaction, dialect Dialect) error {
 	timestamp := "TEXT NOT NULL"
 	if dialect.PostgreSQL {
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(1970032012, 1489881475)`); err != nil {
+		if err := LockPostgreSQLLedger(ctx, tx); err != nil {
 			return err
 		}
 		timestamp = "TIMESTAMPTZ NOT NULL DEFAULT now()"
 	}
-	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS "`+ledger+`" ("file" TEXT PRIMARY KEY, "applied_at" `+timestamp+`, "namespace" TEXT)`); err != nil {
+	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS "`+LedgerTable+`" ("file" TEXT PRIMARY KEY, "applied_at" `+timestamp+`, "namespace" TEXT)`); err != nil {
 		return err
 	}
 	schema, ok := tx.(database.SchemaInspector)
 	if !ok {
 		return errors.New("migration transaction cannot inspect the ledger")
 	}
-	cols, err := schema.TableColumns(ctx, ledger)
+	cols, err := schema.TableColumns(ctx, LedgerTable)
 	if err != nil || slices.Contains(cols, "namespace") {
 		return err
 	}
-	_, err = tx.Exec(ctx, `ALTER TABLE "`+ledger+`" ADD COLUMN "namespace" TEXT`)
+	_, err = tx.Exec(ctx, `ALTER TABLE "`+LedgerTable+`" ADD COLUMN "namespace" TEXT`)
+	return err
+}
+
+// LockPostgreSQLLedger serializes compatible migration runners on the same engine.
+func LockPostgreSQLLedger(ctx context.Context, tx database.Transaction) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(1970032012, 1489881475)`)
 	return err
 }
 
@@ -113,7 +119,7 @@ func applyFile(ctx context.Context, tx database.Transaction, dialect Dialect, fi
 	if options.Namespace != "" {
 		key = options.Namespace + "/" + name
 	}
-	rows, err := tx.Query(ctx, `SELECT "file", "namespace" FROM "`+ledger+`" WHERE "file" IN ($1, $2)`, key, name)
+	rows, err := tx.Query(ctx, `SELECT "file", "namespace" FROM "`+LedgerTable+`" WHERE "file" IN ($1, $2)`, key, name)
 	if err != nil {
 		return err
 	}
@@ -126,7 +132,7 @@ func applyFile(ctx context.Context, tx database.Transaction, dialect Dialect, fi
 		if options.LegacyDirectories == nil || hasCompanion(files, name, options.LegacyDirectories) {
 			return database.ErrAmbiguousMigration
 		}
-		_, err := tx.Exec(ctx, `UPDATE "`+ledger+`" SET "file" = $1, "namespace" = $2 WHERE "file" = $3`, key, options.Namespace, name)
+		_, err := tx.Exec(ctx, `UPDATE "`+LedgerTable+`" SET "file" = $1, "namespace" = $2 WHERE "file" = $3`, key, options.Namespace, name)
 		return err
 	}
 	if applied {
@@ -143,7 +149,7 @@ func applyFile(ctx context.Context, tx database.Transaction, dialect Dialect, fi
 	if len(script) > maxFileBytes {
 		return errors.New("SQL migration exceeds the maximum file size")
 	}
-	statement, err := withoutTransactionWrapper(string(script))
+	statement, err := WithoutTransactionWrapper(string(script))
 	if err != nil {
 		return err
 	}
@@ -157,11 +163,12 @@ func applyFile(ctx context.Context, tx database.Transaction, dialect Dialect, fi
 			return err
 		}
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO "`+ledger+`" ("file", "applied_at", "namespace") VALUES ($1, CURRENT_TIMESTAMP, $2)`, key, options.Namespace)
+	_, err = tx.Exec(ctx, `INSERT INTO "`+LedgerTable+`" ("file", "applied_at", "namespace") VALUES ($1, CURRENT_TIMESTAMP, $2)`, key, options.Namespace)
 	return err
 }
 
-func withoutTransactionWrapper(script string) (string, error) {
+// WithoutTransactionWrapper removes a dump's outer BEGIN and COMMIT statements.
+func WithoutTransactionWrapper(script string) (string, error) {
 	var first, last sqlcode.Statement
 	for statement := range sqlcode.Statements(script) {
 		if first.Command == "" {
