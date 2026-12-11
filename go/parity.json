@@ -19826,13 +19826,20 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/pdf-pdfkit"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pdf/pdfkit/published_typescript_test.go",
+          "case": "TestPublishedPDFKitDocumentsInteroperate",
+          "receipt": "go/evidence/local-live-pdf-template-values-b905b30236.json"
         }
       ],
       "implementation": [
         "go/bonds/pdf/pdfkit/render.go",
         "go/bonds/pdf/pdfkit/edit.go",
         "go/internal/pdfinfo/info.go",
-        "go/bonds/pdf/pdfkit/browser_js.go"
+        "go/bonds/pdf/pdfkit/browser_js.go",
+        "go/internal/pdftemplate/template.go"
       ]
     },
     "@molecule/api-pdf-puppeteer": {
@@ -19885,6 +19892,12 @@
           "path": "go/bonds/pdf/puppeteer/published_typescript_test.go",
           "case": "TestChromiumPDFMatchesPublishedProvider",
           "receipt": "go/evidence/local-live-puppeteer-pdf-351b953767.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pdf/puppeteer/published_typescript_test.go",
+          "case": "TestChromiumPDFMatchesPublishedProvider",
+          "receipt": "go/evidence/local-live-pdf-template-values-b905b30236.json"
         }
       ],
       "implementation": [
