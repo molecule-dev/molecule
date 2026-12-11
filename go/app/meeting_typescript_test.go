@@ -106,8 +106,11 @@ try {
   assert.equal(equal.duration_seconds,71);
   assert.equal(cleared.duration_seconds,71);
   assert.equal(cleared.ended_at,null);
-  const changed = await call('PUT',path,owner,200,{ended_at:end});
+  const changed = await call('PUT',path,owner,200,{ended_at:'2026-12-08T08:01:11Z'});
   assert.equal(changed.duration_seconds,71);
+  await pool.query('UPDATE meetings SET duration_seconds=0 WHERE id=$1',[id]);
+  const repaired = await call('PUT',path,owner,200,{status:'completed'});
+  assert.equal(repaired.duration_seconds,71);
   const goAction = await call('PUT',path+'/action-items/'+action,owner,200,{is_completed:true});
   assert.equal(goAction.due_date,'2026-12-12');
   assert.equal(goAction.is_completed,true);
@@ -121,7 +124,7 @@ try {
   assert.deepEqual(countOnly,{data:[],total:2});
   const local = await call('POST','',owner,201,{title:'go-local-time',scheduled_at:'2026-12-08T08:00'});
   assert.equal(local.scheduled_at,goMeeting.scheduled_at);
-  process.stdout.write(JSON.stringify({goMeeting,goAction,changed,reference,referenceAction,local,earlier,equal,cleared,countOnly,errors:[unauthorized,hidden,malformed]}));
+  process.stdout.write(JSON.stringify({goMeeting,goAction,reference,referenceAction,local,earlier,equal,cleared,countOnly,repaired,errors:[unauthorized,hidden,malformed]}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();
@@ -134,9 +137,9 @@ try {
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REFERENCE_DATABASE_URL=" + dsn}
 	output, err := command.Output()
 	var result struct {
-		GoMeeting, GoAction, Changed, Reference, ReferenceAction, Local, Earlier, Equal, Cleared map[string]any
-		CountOnly                                                                                map[string]any
-		Errors                                                                                   []map[string]any
+		GoMeeting, GoAction, Reference, ReferenceAction, Local, Earlier, Equal, Cleared map[string]any
+		CountOnly, Repaired                                                             map[string]any
+		Errors                                                                          []map[string]any
 	}
 	if err != nil || json.Unmarshal(output, &result) != nil || len(result.Errors) != 3 {
 		t.Fatal("the published meeting router did not finish the shared PostgreSQL fixture")
@@ -154,12 +157,16 @@ try {
 		t.Fatal("TypeScript did not create the local-time meeting")
 	}
 	match(f.call(200, "GET", route+"/"+localID, owner, "").Body.Bytes(), result.Local, "Meeting created with a local timestamp")
-	match(f.call(200, "GET", path, owner, "").Body.Bytes(), result.Changed, "TypeScript meeting update")
+	match(f.call(200, "GET", path, owner, "").Body.Bytes(), result.Repaired, "TypeScript meeting update")
 	match(f.call(200, "GET", route+"?status=completed&page=2&limit=0", owner, "").Body.Bytes(), result.CountOnly, "Count-only meeting page")
+	if _, err := pool.Exec(t.Context(), `UPDATE meetings SET duration_seconds=0 WHERE id=$1`, created.ID); err != nil {
+		t.Fatal("could not set the stale duration on the shared meeting")
+	}
 	for _, transition := range []struct {
 		body string
 		want map[string]any
 	}{
+		{`{"status":"completed"}`, result.Repaired},
 		{`{"ended_at":"2026-12-08T07:00:00Z"}`, result.Earlier},
 		{`{"ended_at":"2026-12-08T08:00:00Z"}`, result.Equal},
 		{`{"ended_at":null}`, result.Cleared},

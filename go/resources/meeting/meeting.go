@@ -118,10 +118,8 @@ func (s *Service) Update(ctx context.Context, owner, id string, input Update) (M
 	}
 	var result Meeting
 	err = s.withLockedMeeting(ctx, owner, id, func(ctx context.Context, tx database.DataStore, row database.Record) error {
-		if input.StartedAt.Set || input.EndedAt.Set {
-			if err := setDuration(row, values); err != nil {
-				return err
-			}
+		if err := setDuration(row, values); err != nil {
+			return err
 		}
 		values["updated_at"] = s.clock().UTC()
 		updated, err := tx.UpdateByID(ctx, meetings, id, values)
