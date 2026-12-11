@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "dde6222d98fc4bd0dde2c4ec87439b097aaae3cd",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T02:35:32Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/oauth_form_post_test.go",
+      "case": "TestOAuthFormPostChromium",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_form_post_test.go",
+      "case": "TestOAuthFormPostContinuation/PostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_form_post_test.go",
+      "case": "TestOAuthFormPostContinuation/SQLite",
+      "status": "passed"
+    }
+  ]
+}

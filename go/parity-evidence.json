@@ -11549,7 +11549,8 @@
       "go/bonds/oauth/apple/apple.go",
       "go/bonds/oauth/apple/jwks.go",
       "go/bonds/oauth/apple/browser_js.go",
-      "go/bonds/oauth/apple/tokens.go"
+      "go/bonds/oauth/apple/tokens.go",
+      "go/app/oauth_form_post.go"
     ],
     "checks": [
       {
@@ -11601,6 +11602,24 @@
         "path": "go/bonds/oauth/apple/jwks_test.go",
         "case": "TestAppleSigningKeysLive",
         "receipt": "go/evidence/vendor-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_form_post_test.go",
+        "case": "TestOAuthFormPostChromium",
+        "receipt": "go/evidence/local-live-oauth-form-browser-dde6222d98.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_form_post_test.go",
+        "case": "TestOAuthFormPostContinuation/PostgreSQL",
+        "receipt": "go/evidence/local-live-oauth-form-browser-dde6222d98.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_form_post_test.go",
+        "case": "TestOAuthFormPostContinuation/SQLite",
+        "receipt": "go/evidence/local-live-oauth-form-browser-dde6222d98.json"
       }
     ]
   },
@@ -19014,7 +19033,8 @@
       "go/resources/user/authorization.go",
       "go/resources/user/profiles.go",
       "go/resources/user/avatar.go",
-      "go/resources/user/provision.go"
+      "go/resources/user/provision.go",
+      "go/app/oauth_form_post.go"
     ],
     "checks": [
       {
@@ -20197,6 +20217,24 @@
         "path": "go/app/user_billing_test.go",
         "case": "TestSQLiteUserBillingHTTP",
         "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_form_post_test.go",
+        "case": "TestOAuthFormPostChromium",
+        "receipt": "go/evidence/local-live-oauth-form-browser-dde6222d98.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_form_post_test.go",
+        "case": "TestOAuthFormPostContinuation/PostgreSQL",
+        "receipt": "go/evidence/local-live-oauth-form-browser-dde6222d98.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_form_post_test.go",
+        "case": "TestOAuthFormPostContinuation/SQLite",
+        "receipt": "go/evidence/local-live-oauth-form-browser-dde6222d98.json"
       }
     ]
   },
