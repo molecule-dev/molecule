@@ -16,6 +16,41 @@ func TextOperators(stream string) documenttext.Input {
 	return paged(1, func(_ int) string { return stream })
 }
 
+// CompatibilityText supplies explicit Unicode glyphs independently of the host fonts.
+func CompatibilityText() documenttext.Input {
+	return fixture([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+		streamObject("", "BT /F1 12 Tf 10 40 Td (ABCDEFGH) Tj ET"),
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>",
+		streamObject("", `/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /GoFixture def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+8 beginbfchar
+<41> <004F>
+<42> <FB03>
+<43> <00A0>
+<44> <00B5>
+<45> <2126>
+<46> <FB05>
+<47> <2460>
+<48> <00E9>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end`),
+		"<< /Title (go-document) /Author (Go fixture) /Subject (Contract) >>",
+	})
+}
+
 // FormText draws text in the page and in independently positioned nested forms.
 func FormText() documenttext.Input {
 	return fixture([]string{

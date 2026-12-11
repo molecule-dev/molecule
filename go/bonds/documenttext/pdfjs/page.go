@@ -2,12 +2,14 @@ package pdfjs
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/ledongthuc/pdf"
 	"github.com/molecule-dev/molecule/go/core/documenttext"
+	"golang.org/x/text/unicode/norm"
 )
 
 // PDF.js treats gaps up to 0.102 em as character tracking. TJ operands are
@@ -15,6 +17,15 @@ import (
 const trackingSpace = 102
 
 const maxFormDepth, maxFormsPerPage = 16, 4096
+
+// PDF.js normalizes selected compatibility glyphs after decoding the font map.
+// Applying NFKC to the full text would change other glyphs, such as circled digits.
+var compatibilityGlyphs = regexp.MustCompile(`[` +
+	`\x{00a0}\x{00b5}\x{037e}\x{0eb3}\x{2000}-\x{200a}\x{202f}\x{2126}` +
+	`\x{fb00}-\x{fb04}\x{fb06}\x{fb20}-\x{fb36}\x{fb38}-\x{fb3c}\x{fb3e}\x{fb40}\x{fb41}\x{fb43}\x{fb44}` +
+	`\x{fb46}-\x{fba1}\x{fba4}-\x{fba9}\x{fbae}-\x{fbb1}\x{fbd3}-\x{fbdc}\x{fbde}-\x{fbe7}\x{fbea}-\x{fbf8}\x{fbfc}\x{fbfd}` +
+	`\x{fc00}-\x{fc5d}\x{fc64}-\x{fcf1}\x{fcf5}-\x{fd3d}\x{fd88}\x{fdf4}\x{fdfa}\x{fdfb}\x{fe71}\x{fe77}\x{fe79}\x{fe7b}\x{fe7d}` +
+	`]+`)
 
 // pageText keeps explicit line moves inside a text block, using the native
 // parser for stream decoding and font character maps.
@@ -58,7 +69,7 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 				text.WriteByte(' ')
 			}
 		}
-		text.WriteString(raw)
+		text.WriteString(normalizeText(raw))
 		newLine = false
 		spacing = 0
 	}
@@ -157,4 +168,10 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 			args.Pop()
 		}
 	})
+}
+
+func normalizeText(text string) string {
+	// Preserve the long s in this ligature, as PDF.js does.
+	text = strings.ReplaceAll(text, "ﬅ", "ſt")
+	return compatibilityGlyphs.ReplaceAllStringFunc(text, norm.NFKC.String)
 }

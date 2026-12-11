@@ -66,6 +66,8 @@ func TestPublishedPDFTextWire(t *testing.T) {
 		{Name: "kerning-and-word-spacing", Data: doctest.TextOperators(`BT /F1 12 Tf 10 90 Td
 [(Go) -280 (spaced) -25 (word) 100 (!)] TJ ET`).Data},
 		{Name: "nested-form-text", Data: doctest.FormText().Data},
+		{Name: "compatibility-glyphs", Data: doctest.CompatibilityText().Data},
+		{Name: "compatibility-glyphs-truncated", Data: doctest.CompatibilityText().Data, MaxTextChars: 3},
 		{Name: "password", Data: locked, Password: &password},
 		{Name: "wrong-password", Data: locked, Password: &wrong},
 		{Name: "missing-password", Data: locked},
