@@ -1473,7 +1473,7 @@ jobs:
             @molecule/api-resource-article@1.10.1 @molecule/api-resource-reaction@1.1.2 \
             @molecule/api-resource-cart@1.0.7 @molecule/api-resource-order@1.1.10 @molecule/api-resource@1.6.0 \
             @molecule/api-resource-thread@1.0.10 @molecule/api-resource-message@1.0.13 \
-            @molecule/api-resource-ai-conversation@1.0.10 \
+            @molecule/api-resource-ai-conversation@1.0.10 @molecule/api-ai@1.6.3 \
             @molecule/api-resource-payment-method@1.0.8 @molecule/api-resource-payment@1.0.10 @molecule/api-bond@1.0.5 \
             @molecule/api-payments-paypal@1.0.10 @molecule/api-kyc-stripe-identity@1.0.6 \
             @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 express@5.3.0 zod@4.6.7
