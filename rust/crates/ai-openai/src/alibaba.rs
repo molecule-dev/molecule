@@ -143,6 +143,8 @@ pub(crate) fn configure_chat(body: &mut Value, params: &Chat) {
 
 #[cfg(test)]
 mod tests {
+    use std::{path::Path, process::Command};
+
     use axum::{Json, Router, extract::State, routing::post};
     use futures_util::StreamExt;
     use molecule_api::ai::{Block, Content, Event, Message, Role, ServerTool};
@@ -169,6 +171,16 @@ mod tests {
 
     #[tokio::test]
     async fn alibaba_responses_preserves_search_and_meters_authoritative_usage() {
+        verify_responses(false).await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires the exact published Alibaba provider for two fixture Responses calls"]
+    async fn alibaba_responses_matches_published_usage_and_replay() {
+        verify_responses(true).await;
+    }
+
+    async fn verify_responses(compare_published: bool) {
         let (sender, mut observed) = mpsc::unbounded_channel();
         let router = Router::new()
             .route("/compatible-mode/v1/responses", post(respond))
@@ -179,7 +191,7 @@ mod tests {
         let mut provider = Alibaba::new(
             Some("rust-alibaba-fixture"),
             AlibabaOptions {
-                base_url,
+                base_url: base_url.clone(),
                 ..AlibabaOptions::default()
             },
         )
@@ -212,9 +224,9 @@ mod tests {
             matches!(output.last(), Some(Event::Done {usage,..}) if usage.web_search_requests == Some(3) && usage.input_tokens == 12 && usage.output_tokens == 6 && usage.cache_read_input_tokens == Some(5) && usage.cache_creation_input_tokens == Some(3))
         );
         let signature = output
-            .into_iter()
+            .iter()
             .find_map(|event| match event {
-                Event::ToolUse { signature, .. } => signature,
+                Event::ToolUse { signature, .. } => signature.clone(),
                 _ => None,
             })
             .unwrap();
@@ -240,6 +252,43 @@ mod tests {
         let second = observed.try_recv().unwrap();
         assert_eq!(second["input"][0]["id"], "rust-search");
         assert_eq!(second["input"][1]["type"], "function_call");
+        if compare_published {
+            let module = std::env::var_os("MOLECULE_TEST_ALIBABA_JS_MODULE").unwrap();
+            let fixture =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/alibaba-responses-reference.mjs");
+            let published = tokio::task::spawn_blocking(move || {
+                Command::new("node")
+                    .env_clear()
+                    .env("PATH", std::env::var_os("PATH").unwrap())
+                    .arg(fixture)
+                    .arg(module)
+                    .arg(base_url)
+                    .output()
+            })
+            .await
+            .unwrap()
+            .unwrap();
+            assert!(
+                published.status.success(),
+                "published Alibaba Responses fixture failed"
+            );
+            let published: Value = serde_json::from_slice(&published.stdout).unwrap();
+            let snapshot = |events: Vec<Event>| {
+                events
+                    .into_iter()
+                    .filter_map(|event| match event {
+                        Event::ToolUse { .. } => Some(json!(event)),
+                        Event::Done { usage, .. } => Some(json!({"type": "done", "usage": usage})),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(published["first"], json!(snapshot(output)));
+            assert_eq!(published["replay"], json!(snapshot(replay_events)));
+            assert_eq!(observed.try_recv().unwrap(), first);
+            assert_eq!(observed.try_recv().unwrap(), second);
+            assert!(observed.try_recv().is_err());
+        }
         server.abort();
     }
 }
