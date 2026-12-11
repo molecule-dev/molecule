@@ -8705,6 +8705,18 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "calendar_and_list_formats_match_published_intl",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs",
+          "receipt": "rust/evidence/i18n-published-calendar-list-contract.json"
+        },
+        {
+          "case": "iso_times_allow_omitted_seconds_and_reject_leap_seconds",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs",
+          "receipt": "rust/evidence/i18n-published-calendar-list-contract.json"
+        },
+        {
           "case": "special_numbers_match_published_intl_formatting",
           "mode": "contract",
           "path": "rust/crates/i18n/tests/i18n_contract.rs",
@@ -8794,6 +8806,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "calendar_and_list_formats_match_published_intl",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs",
+          "receipt": "rust/evidence/i18n-published-calendar-list-contract.json"
+        },
         {
           "case": "special_numbers_match_published_intl_formatting",
           "mode": "contract",
@@ -11997,7 +12015,8 @@
         {
           "case": "postgres_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
           "mode": "local-live",
-          "path": "rust/crates/auth/tests/oauth_contract.rs"
+          "path": "rust/crates/auth/tests/oauth_contract.rs",
+          "receipt": "rust/evidence/oauth-account-claim-sqlite-postgres-local-live.json"
         },
         {
           "case": "OAuth providers verified through the HTTP fixture alongside each real Chromium app journey",
@@ -17521,7 +17540,8 @@
         {
           "case": "postgres_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
           "mode": "local-live",
-          "path": "rust/crates/auth/tests/oauth_contract.rs"
+          "path": "rust/crates/auth/tests/oauth_contract.rs",
+          "receipt": "rust/evidence/oauth-account-claim-sqlite-postgres-local-live.json"
         },
         {
           "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both OAuth-enabled scaffold databases",

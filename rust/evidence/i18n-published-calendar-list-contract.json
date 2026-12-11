@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "71e82e80b121764bc827d0beb2fea9f2f600eea8",
+  "sourceTree": "691415f4366481204d06b7708217fcf3beb3e98d",
+  "verifiedAt": "2026-12-11T02:29:00Z",
+  "scope": "Both pinned published providers matched the Rust date, clock, list and relative-time output across 777 cases for en-US, en-GB, fr-FR, de-DE, es-ES, ja-JP and ar-EG. The fixture used UTC and a frozen relative-time reference. Native tests also covered named time zones, ISO times with omitted seconds, leap-second rejection, and every synced locale catalog. Strict Clippy passed.",
+  "reference": {
+    "packages": ["@molecule/api-i18n@1.0.6", "@molecule/api-i18n-simple@1.0.3"],
+    "node": "24.22.3"
+  },
+  "cases": [
+    "calendar_and_list_formats_match_published_intl",
+    "iso_times_allow_omitted_seconds_and_reject_leap_seconds"
+  ],
+  "tests": {
+    "passed": 19,
+    "failed": 0,
+    "ignored": 1,
+    "differentialCases": 777
+  }
+}

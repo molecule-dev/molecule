@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c58a602d577202986bcccdefe9a69114eaf8bbec",
+  "sourceTree": "31c0df0f285d9a0d47d5fec8569eb15669bdf98a",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
+          "path": "rust/crates/auth/tests/oauth_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
+          "path": "rust/crates/auth/tests/oauth_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The OAuth fixture uses a named in-process provider and real SQLite and Docker PostgreSQL storage. The verified callback claimed an unverified account, revoked its prior session and API key, and rejected its former password. The test also verified PKCE callback replay rejection, verified-email collision handling, and the two-factor response. PostgreSQL used a disposable rust-prefixed database. Strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
