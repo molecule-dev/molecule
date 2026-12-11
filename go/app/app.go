@@ -1213,6 +1213,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	router.Group(func(r chi.Router) { h.mount(r, resources) })
 	router.Route("/api", func(r chi.Router) {
 		h.mount(r, resources)
+		if resources[ResourceUser] && h.oauth.registry != nil {
+			r.Post("/users/oauth/{provider}/callback", h.limiter.wrap("oauth-login", 60, h.oauthFormPost))
+		}
 		if billingHTTP != nil {
 			r.Mount("/billing", http.StripPrefix("/api/billing", billingHTTP))
 		}

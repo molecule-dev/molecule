@@ -56,6 +56,12 @@ type Authorizer interface {
 	Authorize(Authorization) (*url.URL, error)
 }
 
+// FormPostAuthorizer returns its authorization code in a browser form POST.
+type FormPostAuthorizer interface {
+	Authorizer
+	UsesFormPost() bool
+}
+
 type Verifier interface {
 	Verify(context.Context, Exchange) (User, error)
 }

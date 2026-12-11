@@ -47,6 +47,7 @@ type Provider struct {
 }
 
 var _ oauth.Provider = (*Provider)(nil)
+var _ oauth.FormPostAuthorizer = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
 	authorizeURL := oauthwire.EnvOr("", "OAUTH_APPLE_AUTHORIZE_URL", issuer+"/auth/authorize")
@@ -106,6 +107,7 @@ func (Config) String() string        { return "Sign in with Apple configuration"
 func (c Config) GoString() string    { return c.String() }
 func (*Provider) String() string     { return "Sign in with Apple provider" }
 func (p *Provider) GoString() string { return p.String() }
+func (*Provider) UsesFormPost() bool { return true }
 
 // Authorize requires an application callback that can accept Apple's form POST.
 // Apple omits PKCE support. The application still verifies its own one-use state.

@@ -1220,7 +1220,7 @@ jobs:
             curl --fail --silent --show-error --output /dev/null \
               --connect-timeout 2 --max-time 5 --retry 10 --retry-connrefused --retry-delay 1 "$health"
           done
-      - name: Verify native screenshots and PDFs with Chromium and Poppler
+      - name: Verify OAuth, screenshots and PDFs with Chromium
         run: |
           fixture="$RUNNER_TEMP/go-chromium"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.64.1
@@ -1238,6 +1238,8 @@ jobs:
           fi
           chromium=$(find "$fixture/browsers" -type f -name chrome-headless-shell -print -quit)
           test -x "$chromium"
+          MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_OAUTH_FORM_NODE_DIR="$fixture" \
+            go test -race -count=1 -v -run '^TestOAuthFormPostChromium$' ./app
           MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_CHROMIUM_NO_SANDBOX=1 \
             MOLECULE_TEST_CANVAS_NODE_DIR="$fixture/canvas" \
             MOLECULE_TEST_PUPPETEER_PDF_NODE_DIR="$fixture/puppeteer" \

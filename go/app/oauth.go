@@ -28,6 +28,13 @@ type oauthConfig struct {
 	revokeAPI bool
 }
 
+type oauthLoginInput struct {
+	Server string `json:"server"`
+	Code   string `json:"code"`
+	State  string `json:"state"`
+	Device string `json:"deviceName"`
+}
+
 func configuredOrigin(raw string) (string, error) {
 	if raw == "" {
 		return "", nil
@@ -75,7 +82,13 @@ func (h handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	state, verifier, challenge := flowTokens()
 	path := safeReturnPath(r.URL.Query().Get("redirect_to"))
 	redirectURI := h.oauth.appOrigin
-	if redirectURI != "" {
+	if form, ok := provider.(oauth.FormPostAuthorizer); ok && form.UsesFormPost() {
+		if redirectURI == "" || !h.auth.cookiesEnabled() {
+			userError(w, http.StatusServiceUnavailable, "oauthServerNotConfigured", "OAuth provider is unavailable.")
+			return
+		}
+		redirectURI += oauthFormPostPath(server)
+	} else if redirectURI != "" {
 		redirectURI += path
 	}
 	authorizeURL, err := provider.Authorize(oauth.Authorization{State: state, Challenge: challenge, ChallengeMethod: oauth.S256, RedirectURI: redirectURI})
@@ -101,15 +114,14 @@ func (h handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) logInOAuth(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		Server string `json:"server"`
-		Code   string `json:"code"`
-		State  string `json:"state"`
-		Device string `json:"deviceName"`
-	}
+	var input oauthLoginInput
 	if !httpmiddleware.ParseJSON(r, w, &input) {
 		return
 	}
+	h.completeOAuthLogin(w, r, input, "")
+}
+
+func (h handlers) completeOAuthLogin(w http.ResponseWriter, r *http.Request, input oauthLoginInput, browserLocation string) {
 	if input.Server == "" || input.Code == "" || len(input.Code) > 4096 || len(input.Device) > 255 {
 		userError(w, http.StatusBadRequest, "badRequest", "Invalid OAuth login request.")
 		return
@@ -173,5 +185,14 @@ func (h handlers) logInOAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := account["id"].(string)
+	if browserLocation != "" {
+		if _, err := h.auth.issue(w, id, deviceID); err != nil {
+			userError(w, http.StatusInternalServerError, "failedToCreateSession", "Could not create the session.")
+			return
+		}
+		w.Header().Del("Authorization")
+		http.Redirect(w, r, browserLocation, http.StatusSeeOther)
+		return
+	}
 	h.writeSignedIn(w, http.StatusOK, account, id, deviceID)
 }
