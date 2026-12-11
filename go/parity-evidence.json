@@ -28083,6 +28083,12 @@
         "path": "go/utilities/audiorender/render_test.go",
         "case": "TestAudioRenderFFmpegFormatsAndTimeline",
         "receipt": "go/evidence/local-live-audio-filter-graph-d03795d4e8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/published_typescript_test.go",
+        "case": "TestAudioFFmpegMixMatchesPublishedWorker/fractional-millisecond-delay",
+        "receipt": "go/evidence/local-live-audio-clip-timing-2eaa6bc226.json"
       }
     ]
   },
