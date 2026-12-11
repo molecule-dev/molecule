@@ -12,8 +12,10 @@ const entry = pathToFileURL(process.argv[2])
 const { createPostgresLockFactory, createProvider } = await import(entry.href)
 const { Client } = createRequire(entry)('pg')
 const lockId = Number(process.argv[3])
+const applicationName = process.argv[4]
 const connectionString = process.env.DATABASE_URL
 assert.ok(Number.isSafeInteger(lockId))
+assert.ok(applicationName.startsWith('rust-'))
 assert.ok(new URL(connectionString).pathname.startsWith('/rust-'))
 let connects = 0
 const open = createPostgresLockFactory({
@@ -27,7 +29,7 @@ const open = createPostgresLockFactory({
     const client = new Client({
       connectionString: resolved,
       ssl,
-      application_name: 'rust-published-leadership',
+      application_name: applicationName,
     })
     await client.connect()
     return client
@@ -63,6 +65,10 @@ try {
       assert.equal(provider.state(), 'leader')
       process.stdout.write('leader\n')
     },
+    onLost() {
+      assert.equal(provider.state(), 'follower')
+      process.stdout.write('lost\n')
+    },
   })
   const [command] = await once(input, 'line')
   assert.equal(command, 'release')
@@ -72,5 +78,5 @@ try {
   process.stdin.pause()
 }
 assert.equal(provider.state(), 'stopped')
-assert.equal(connects, 1)
+assert.equal(connects, 2)
 process.stdout.write('stopped\n')

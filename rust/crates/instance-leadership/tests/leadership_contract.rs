@@ -163,21 +163,7 @@ async fn postgres_leadership_fails_over_after_only_the_isolated_owner_session_en
     assert_eq!(second.state(), LeadershipState::Follower);
     assert_eq!(second_starts.load(Ordering::SeqCst), 0);
 
-    let killed: bool = sqlx::query_scalar(
-        "SELECT pg_terminate_backend(activity.pid)
-           FROM pg_stat_activity AS activity
-           JOIN pg_locks AS held ON held.pid = activity.pid
-          WHERE activity.datname = current_database() AND activity.application_name = $1
-            AND held.locktype = 'advisory' AND held.granted AND held.objsubid = 1
-            AND held.classid::bigint = ($2::bigint >> 32)
-            AND held.objid::bigint = ($2::bigint & 4294967295)",
-    )
-    .bind(&first_name)
-    .bind(lock_id)
-    .fetch_one(&mut observer)
-    .await
-    .expect("terminate isolated lock holder");
-    assert!(killed);
+    assert!(terminate_fixture_owner(&mut observer, &first_name, lock_id).await);
     wait_until(|| second_starts.load(Ordering::SeqCst) == 1).await;
     wait_until(|| first_stops.load(Ordering::SeqCst) == 1).await;
     assert!(!first.is_leader());
@@ -259,6 +245,7 @@ async fn postgres_leadership_hands_off_to_and_from_the_published_node_provider()
     let url = std::env::var_os("MOLECULE_TEST_POSTGRESQL_URL")
         .expect("configure the isolated PostgreSQL database");
     let lock_id = i64::from(std::process::id()) * 1_000_000 + 81_991;
+    let node_name = format!("rust-published-leadership-{}", std::process::id());
     let connects = Arc::new(AtomicUsize::new(0));
     let factory = Arc::new(
         PostgresLockFactory::new(live_options(), lock_id).with_connector({
@@ -294,6 +281,7 @@ async fn postgres_leadership_hands_off_to_and_from_the_published_node_provider()
         .arg(fixture)
         .arg(module)
         .arg(lock_id.to_string())
+        .arg(&node_name)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -320,6 +308,14 @@ async fn postgres_leadership_hands_off_to_and_from_the_published_node_provider()
         let mut contender = factory.open().await.unwrap();
         assert_eq!(connects.load(Ordering::SeqCst), 2);
         assert!(!contender.try_lock().await.unwrap());
+        let mut observer = PgConnection::connect_with(&live_options()).await.unwrap();
+        assert!(terminate_fixture_owner(&mut observer, &node_name, lock_id).await);
+        assert_eq!(replies.next_line().await.unwrap().as_deref(), Some("lost"));
+        assert_eq!(
+            replies.next_line().await.unwrap().as_deref(),
+            Some("leader")
+        );
+        assert!(!contender.try_lock().await.unwrap());
         commands.write_all(b"release\n").await.unwrap();
         assert_eq!(
             replies.next_line().await.unwrap().as_deref(),
@@ -331,6 +327,24 @@ async fn postgres_leadership_hands_off_to_and_from_the_published_node_provider()
     })
     .await
     .expect("complete the cross-runtime leadership handoff");
+}
+
+async fn terminate_fixture_owner(observer: &mut PgConnection, name: &str, lock_id: i64) -> bool {
+    assert!(name.starts_with("rust-"));
+    sqlx::query_scalar(
+        "SELECT pg_terminate_backend(activity.pid)
+           FROM pg_stat_activity AS activity
+           JOIN pg_locks AS held ON held.pid = activity.pid
+          WHERE activity.datname = current_database() AND activity.application_name = $1
+            AND held.locktype = 'advisory' AND held.granted AND held.objsubid = 1
+            AND held.classid::bigint = ($2::bigint >> 32)
+            AND held.objid::bigint = ($2::bigint & 4294967295)",
+    )
+    .bind(name)
+    .bind(lock_id)
+    .fetch_one(observer)
+    .await
+    .expect("terminate isolated lock holder")
 }
 
 fn counting_hooks(starts: &Arc<AtomicUsize>, stops: &Arc<AtomicUsize>) -> LeadershipHooks {
