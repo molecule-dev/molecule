@@ -424,7 +424,7 @@ async fn lock_stock(
         let lock_key = format!("inventory:stock:{encoded}");
         transaction
             .query(
-                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended($1, 0))",
                 &[Parameter::Text(&lock_key)],
             )
             .await?;

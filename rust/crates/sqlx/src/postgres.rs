@@ -1250,6 +1250,10 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "JSON[]" | "JSONB[]" => {
                         parse_array::<sqlx::types::Json<Value>>(row, index, |item| item.0)?
                     }
+                    "VOID" => Cell::Text(String::new()),
+                    _ if column.type_info().oid().is_some_and(|oid| oid.0 == 2278) => {
+                        Cell::Text(String::new())
+                    }
                     _ => Cell::Text(row.try_get(index)?),
                 }
             };
