@@ -279,7 +279,10 @@ func oauthHTTP(t *testing.T, pool database.Pool, legacyJSONB bool) {
 	if accepted != 1 || denied != 1 || provider.calls.Load() != before+1 {
 		t.Fatal("concurrent OAuth callbacks did not consume state exactly once")
 	}
-	totpPath := "/api/users/" + fresh.Props.ID + "/verify-two-factor"
+	accountPath := "/api/users/" + fresh.Props.ID
+	totpPath := accountPath + "/verify-two-factor"
+	must(call("POST", totpPath, `{"action":"setup"}`, fresh.AccessToken), 400, "user.error.twoFactorPasswordRequired")
+	must(call("PATCH", accountPath+"/password", `{"newPassword":"go-oauth-recovery-password"}`, fresh.AccessToken), 200, "")
 	setup := call("POST", totpPath, `{"action":"setup"}`, fresh.AccessToken)
 	must(setup, 200, "")
 	var credentials struct{ Secret string }
@@ -317,6 +320,9 @@ func oauthHTTP(t *testing.T, pool database.Pool, legacyJSONB bool) {
 		}
 	}
 	must(call("GET", "/api/users/me", "", fresh.AccessToken), 200, "")
+	clock = clock.Add(30 * time.Second)
+	code = totpCode(secret, clock.Unix()/30)
+	must(call("POST", "/api/users/log-in", `{"username":"go-new","password":"go-oauth-recovery-password","twoFactorToken":"`+code+`"}`, ""), 200, "")
 	state, cookies = start("/login?next=1")
 	clock = clock.Add(6 * time.Minute)
 	must(callback("go-new-user", state, cookies...), 403, "user.error.oauthStateMismatch")

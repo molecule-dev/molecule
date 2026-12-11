@@ -652,6 +652,7 @@ func (s store) changeTOTP(ctx context.Context, userID, secret string, step int64
 		if enabled {
 			query = `UPDATE "usersSecrets" SET "twoFactorSecret" = $3, "pendingTwoFactorSecret" = NULL,
 				"lastTwoFactorTimeStep" = $1 WHERE "id" = $2 AND "pendingTwoFactorSecret" = $3
+				AND COALESCE("passwordHash", '') <> ''
 				AND ("lastTwoFactorTimeStep" IS NULL OR "lastTwoFactorTimeStep" < $1)`
 		}
 		count, err := tx.Exec(ctx, query, step, userID, secret)

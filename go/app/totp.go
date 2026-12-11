@@ -24,6 +24,11 @@ func (h handlers) twoFactor(w http.ResponseWriter, r *http.Request, session iden
 		userError(w, http.StatusNotFound, "notFound", "User not found.")
 		return
 	}
+	passwordHash, _ := secrets["passwordHash"].(string)
+	if passwordHash == "" && (input.Action == "setup" || input.Action == "enable") {
+		userError(w, http.StatusBadRequest, "twoFactorPasswordRequired", "Set a password before enabling two-factor authentication.")
+		return
+	}
 	switch input.Action {
 	case "setup":
 		h.setupTOTP(w, r, session)
