@@ -66,6 +66,10 @@ const source=await readFile(join(dir,'go-input.png'));
 const oriented=await readFile(join(dir,'go-oriented.jpg'));
 const provider=createProvider({progressive:true,defaultPngCompression:3});
 const retaining=createProvider({stripMetadata:false});
+const transparent=await sharp({create:{width:43,height:41,channels:4,background:'rgba(248,16,40,0.5)'}}).png().toBuffer();
+const tiffProvider=createProvider({defaultJpegQuality:35});
+const defaultTiff=await tiffProvider.convert(transparent,'tiff');
+assert.deepEqual(defaultTiff,await tiffProvider.convert(transparent,'tiff',35));
 const marked=await sharp(oriented).withExifMerge({IFD0:{ImageDescription:'go-sharp-fixture-metadata'}}).jpeg().toBuffer();
 const profiled=await sharp(oriented).withMetadata({orientation:6,density:144})
   .withExifMerge({IFD0:{ImageDescription:'go-sharp-avif-exif'}})
@@ -94,6 +98,10 @@ for (const [name,result] of Object.entries({
   'profiled.jpg':profiled,
   'reference-retained.avif':await provider.optimize(profiled,{format:'avif',stripMetadata:false}),
   'reference-redacted.avif':await retaining.optimize(profiled,{format:'avif',stripMetadata:true}),
+  'go-alpha.png':transparent,
+  'reference-alpha.jpg':await provider.convert(transparent,'jpeg'),
+  'reference-alpha.tiff':defaultTiff,
+  'reference-progressive-hint.webp':await provider.optimize(transparent,{format:'webp',progressive:true}),
 })) await writeFile(join(dir,name),result,{mode:0o600});
 const limited=createProvider({limitInputPixels:12});
 assert.equal((await limited.getMetadata(source)).width,6);
@@ -126,6 +134,62 @@ await writeFile(join(dir,'metadata.json'),JSON.stringify(metadata),{mode:0o600})
 		}
 		return data
 	}
+	t.Run("alpha-and-tiff-encoding", func(t *testing.T) {
+		input := read(t, "go-alpha.png")
+		photo, err := sharp.New(sharp.Config{DefaultJPEGQuality: 35})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tiff, err := photo.Convert(ctx, input, bondimage.TIFF, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		explicit, err := photo.Convert(ctx, input, bondimage.TIFF, 35)
+		if err != nil || !bytes.Equal(tiff, explicit) {
+			t.Fatal("TIFF did not use the configured JPEG quality by default")
+		}
+		jpg, err := provider.Convert(ctx, input, bondimage.JPEG, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		webp, err := provider.Optimize(ctx, input, bondimage.OptimizeOptions{Format: bondimage.WebP, Progressive: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sample := range []struct {
+			format  bondimage.Format
+			native  []byte
+			fixture string
+			alpha   bool
+		}{
+			{bondimage.TIFF, tiff, "reference-alpha.tiff", false},
+			{bondimage.JPEG, jpg, "reference-alpha.jpg", false},
+			{bondimage.WebP, webp, "reference-progressive-hint.webp", true},
+		} {
+			published := read(t, sample.fixture)
+			for _, data := range [][]byte{sample.native, published} {
+				metadata, err := provider.GetMetadata(ctx, data)
+				if err != nil || metadata.Format != string(sample.format) || metadata.Width != 43 || metadata.Height != 41 || metadata.HasAlpha != sample.alpha {
+					t.Fatalf("%s did not match published geometry and alpha behavior: %v", sample.format, err)
+				}
+				if sample.format == bondimage.TIFF {
+					command := exec.CommandContext(ctx, "magick", "identify", "-ping", "-format", "%C", "tiff:-[0]")
+					command.Stdin = bytes.NewReader(data)
+					compression, err := command.Output()
+					if err != nil || string(compression) != "JPEG" {
+						t.Fatal("TIFF did not match the published compression")
+					}
+				}
+				if sample.alpha {
+					continue
+				}
+				raster, err := provider.Decode(ctx, data)
+				if err != nil || len(raster.Data) < 4 || raster.Data[0] < 110 || raster.Data[0] > 140 || raster.Data[1] > 22 || raster.Data[2] > 34 || raster.Data[3] != 255 {
+					t.Fatalf("%s did not flatten transparency against the published black background: %v", sample.format, err)
+				}
+			}
+		}
+	})
 	t.Run("metadata", func(t *testing.T) {
 		var expectations map[string]bondimage.Metadata
 		if err := json.Unmarshal(read(t, "metadata.json"), &expectations); err != nil || len(expectations) != 5 {

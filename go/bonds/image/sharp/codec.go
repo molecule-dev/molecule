@@ -95,6 +95,7 @@ func New(config Config) (*Provider, error) {
 		}
 		qualities[format] = configured
 	}
+	qualities[bondimage.TIFF] = qualities[bondimage.JPEG]
 	compression := 6
 	if config.DefaultPNGCompression != nil {
 		compression = *config.DefaultPNGCompression
@@ -254,8 +255,13 @@ func (p *Provider) defaultQuality(format bondimage.Format) int {
 
 func (p *Provider) encodingOptions(format bondimage.Format, quality int) []string {
 	options := []string{"-quality", strconv.Itoa(quality)}
-	if format == bondimage.PNG {
+	switch format {
+	case bondimage.PNG:
 		options = append(options, "-define", "png:compression-level="+strconv.Itoa(p.pngCompression))
+	case bondimage.JPEG:
+		options = append(options, "-background", "black", "-alpha", "remove", "-alpha", "off")
+	case bondimage.TIFF:
+		options = append(options, "-background", "black", "-alpha", "remove", "-alpha", "off", "-compress", "JPEG")
 	}
 	return options
 }

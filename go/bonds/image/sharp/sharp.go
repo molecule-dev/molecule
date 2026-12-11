@@ -158,9 +158,6 @@ func (p *Provider) Optimize(ctx context.Context, input []byte, options bondimage
 		operations = withoutMetadata(operations)
 	}
 	mode := interlaceMode(format)
-	if options.Progressive && mode == "" {
-		return nil, bondimage.ErrUnsupported
-	}
 	if mode != "" && (options.Progressive || p.progressive) {
 		operations = append(operations, "-interlace", mode)
 	}
