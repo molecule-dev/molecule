@@ -804,8 +804,20 @@
         "@molecule/api-ai-classification",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "classifier_matches_published_prompt_routing_and_score_contracts",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/text_contract.rs",
+          "receipt": "rust/evidence/llm-classification-published-contract.json"
+        },
+        {
+          "case": "classifier_live_openai_returns_only_scoped_candidate_labels",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-text/tests/text_contract.rs",
+          "receipt": "rust/evidence/llm-classification-openai-live.json"
+        },
         {
           "case": "classifier_resolves_chat_lazily_and_normalizes_only_requested_labels",
           "mode": "contract",
