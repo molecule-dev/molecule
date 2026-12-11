@@ -20685,6 +20685,18 @@
           "mode": "contract",
           "path": "rust/crates/templating/tests/templating_contract.rs",
           "receipt": "rust/evidence/handlebars-config-published-typescript-contract.json"
+        },
+        {
+          "case": "handlebars_matches_published_provider_for_config_and_rendering",
+          "mode": "contract",
+          "path": "rust/crates/templating/tests/templating_contract.rs",
+          "receipt": "rust/evidence/handlebars-inline-partials-published-contract.json"
+        },
+        {
+          "case": "inline_partial_recursion_stops_before_rendering",
+          "mode": "contract",
+          "path": "rust/crates/templating/tests/templating_contract.rs",
+          "receipt": "rust/evidence/handlebars-inline-partials-published-contract.json"
         }
       ],
       "implementation": [
