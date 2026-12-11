@@ -1250,7 +1250,7 @@ jobs:
         timeout-minutes: 5
         run: |
           if ! command -v sqlite3 >/dev/null; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y sqlite3
           fi
           fixture="$(mktemp -d)"
@@ -2336,7 +2336,7 @@ jobs:
       - name: Install the published OCR providers and shared English model
         run: |
           if ! command -v tesseract >/dev/null || ! dpkg-query -L tesseract-ocr-eng 2>/dev/null | rg -q '/eng\.traineddata$'; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
           fi
           data=$(dpkg-query -L tesseract-ocr-eng | sed -n 's,/eng\.traineddata$,,p')
@@ -2351,7 +2351,7 @@ jobs:
       - name: Prepare FFmpeg and the published audio and video references
         run: |
           if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
           fixture="$RUNNER_TEMP/go-video-reference"
@@ -2682,7 +2682,7 @@ jobs:
           printf 'MOLECULE_TEST_PDFKIT_NODE_DIR=%s\n' "$fixture/pdfkit" >> "$GITHUB_ENV"
           PLAYWRIGHT_BROWSERS_PATH="$fixture/browsers" "$fixture/node_modules/.bin/playwright" install chromium --only-shell
           if ! command -v pdftoppm >/dev/null || ! command -v pdftotext >/dev/null; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y --no-install-recommends poppler-utils
           fi
           chromium=$(find "$fixture/browsers" -type f -name chrome-headless-shell -print -quit)
@@ -2943,7 +2943,7 @@ jobs:
       - name: Install ImageMagick, libavif and the TypeScript Sharp reference
         run: |
           if ! command -v avifenc >/dev/null; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y --no-install-recommends libavif-bin
           fi
           fixture="$RUNNER_TEMP/go-typescript-sharp-reference"

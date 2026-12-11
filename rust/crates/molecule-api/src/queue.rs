@@ -471,9 +471,13 @@ pub fn subscribe_with_config(
         let mut in_flight = FuturesUnordered::new();
         let mut receiving: Option<QueueFuture<'_, Vec<Delivery>>> = None;
         let mut retry_delay = Duration::ZERO;
+        let mut closed = false;
         loop {
+            if closed && in_flight.is_empty() {
+                return;
+            }
             let available = options.max_messages.saturating_sub(in_flight.len());
-            if available > 0 && receiving.is_none() {
+            if !closed && available > 0 && receiving.is_none() {
                 let receive_options = ReceiveOptions {
                     max_messages: available,
                     ..options
@@ -490,7 +494,8 @@ pub fn subscribe_with_config(
             tokio::select! {
                 Some(result) = in_flight.next(), if !in_flight.is_empty() => {
                     if matches!(result, Err(QueueError::Closed)) {
-                        return;
+                        closed = true;
+                        receiving = None;
                     }
                 }
                 received = async { receiving.as_mut().expect("receive is active").await }, if receiving.is_some() => {
@@ -509,7 +514,10 @@ pub fn subscribe_with_config(
                             }
                             Duration::ZERO
                         }
-                        Err(QueueError::Closed) => return,
+                        Err(QueueError::Closed) => {
+                            closed = true;
+                            Duration::ZERO
+                        }
                         Err(_) => config.error_backoff,
                     };
                 }
