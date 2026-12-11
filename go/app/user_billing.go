@@ -88,6 +88,19 @@ func (h handlers) mountUserBilling(r chi.Router) {
 	r.Post("/users/payment-notification/{provider}", h.userPaymentNotification)
 }
 
+func (h handlers) mountPortableBillingFallbacks(r chi.Router) {
+	r.Patch("/users/{id}/plan", h.auth.self(h.updatePortablePlan))
+	verify := h.auth.self(func(w http.ResponseWriter, _ *http.Request, _ identity) {
+		httpmiddleware.WriteError(w, http.StatusInternalServerError, "user.payment.verificationFailed", "Could not verify the payment.")
+	})
+	r.Get("/users/{id}/verify-payment/{provider}", verify)
+	r.Post("/users/{id}/verify-payment/{provider}", verify)
+	r.Post("/users/payment-notification/{provider}", func(w http.ResponseWriter, _ *http.Request) {
+		// With no notification verifier, the portable Hono guard rejects delivery.
+		httpmiddleware.WriteJSON(w, http.StatusInternalServerError, object{"error": "Internal Server Error"})
+	})
+}
+
 func (h handlers) updatePortablePlan(w http.ResponseWriter, r *http.Request, viewer identity) {
 	var input struct {
 		PlanKey *string `json:"planKey"`

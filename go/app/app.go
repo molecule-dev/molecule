@@ -1431,7 +1431,7 @@ func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]boo
 		if h.billing != nil {
 			h.mountUserBilling(r)
 		} else if portable {
-			r.Patch("/users/{id}/plan", h.auth.self(h.updatePortablePlan))
+			h.mountPortableBillingFallbacks(r)
 		}
 		r.Post("/users/forgot-password", h.limiter.wrap("forgot-password", 10, h.forgotPassword))
 		r.Post("/users/reset-password", h.limiter.wrap("reset-password", 10, h.resetPassword))

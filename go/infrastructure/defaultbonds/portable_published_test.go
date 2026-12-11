@@ -181,6 +181,12 @@ try {
   const plan = await compare('free-plan-persistence','GET','/api/users/me',200,undefined,true);
   compareProfile('free-plan-persistence',plan);
   assert.ok(plan.every(reply=>reply.json.props.planKey===''&&reply.json.props.planAutoRenews===false));
+  const verificationPaths = accountPaths.map(path=>path+'/verify-payment/go-unconfigured');
+  await compare('payment-authentication','GET',verificationPaths,401);
+  const payment = await compare('unconfigured-payment','POST',verificationPaths,500,{receipt:'go-synthetic-receipt',planKey:'go-unverified-plan'},true);
+  assert.ok(payment.every(reply=>reply.json.errorKey==='user.payment.verificationFailed'));
+  const notice = await compare('unconfigured-payment-notification','POST','/api/users/payment-notification/go-unconfigured',500,{id:'go-synthetic-notification'});
+  assert.ok(notice.every(reply=>reply.json.error==='Internal Server Error'));
   await compare('logout','POST','/api/users/logout',200,undefined,true);
   await compare('revoked-session','GET','/api/users/me',401,undefined,true);
   const rejected = await compare('invalid-login','POST','/api/users/log-in',403,{username:user.username,password:'go-wrong-password'});
