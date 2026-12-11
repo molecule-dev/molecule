@@ -1,10 +1,12 @@
 package e2b
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -439,5 +441,88 @@ func TestE2BProcessStreamsLive(t *testing.T) {
 	}
 	if exit, err := child.Wait(ctx); err != nil || exit == 0 {
 		t.Fatal("the live process did not report the observed signal exit")
+	}
+}
+
+func TestE2BArchiveStreamLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_ARCHIVE") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B archive verification requires configured credentials and explicit opt-in")
+	}
+	scope := "go-" + strings.ToLower(rand.Text())
+	p, err := New(Config{Scope: scope, Template: "base", Lifetime: 3 * time.Minute})
+	if err != nil {
+		t.Fatal("could not configure the E2B archive fixture")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	instance, err := p.Create(ctx, codesandbox.Create{ProjectID: scope, Ephemeral: true})
+	if err != nil {
+		t.Fatal("could not create the isolated E2B archive sandbox")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := p.Destroy(cleanup, instance.ID()); err != nil {
+			t.Error("could not clean up the archive fixture sandbox")
+		}
+	})
+	const root = "/tmp/go archive's"
+	const large = 17 << 20
+	result, err := instance.Exec(ctx, "mkdir -- "+shellQuote(root)+" && truncate -s 17M -- "+shellQuote(root+"/go-large.bin"), codesandbox.ExecOptions{})
+	if err != nil || result.ExitCode != 0 {
+		t.Fatal("could not create the isolated archive test directory")
+	}
+	want := []byte{'g', 'o', '-', 249, 0, '\n'}
+	if err := instance.WriteFile(ctx, root+"/go-small.bin", want); err != nil {
+		t.Fatal("could not write the archive's binary fixture")
+	}
+	exporter := instance.(codesandbox.ArchiveExporter)
+	stream, err := exporter.ExportFiles(ctx, root, codesandbox.ArchiveOptions{MaxBytes: 20 << 20, Timeout: 60 * time.Second})
+	if err != nil {
+		t.Fatal("could not open the live archived directory")
+	}
+	defer stream.Close()
+	receive := tar.NewReader(stream)
+	var smallFound, largeFound bool
+	for {
+		item, err := receive.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal("the cloud archive did not produce a complete tar stream")
+		}
+		switch item.Name {
+		case "go archive's/":
+			if item.Typeflag != tar.TypeDir {
+				t.Fatal("the cloud archive did not retain its directory root")
+			}
+		case "go archive's/go-small.bin":
+			digest, err := io.ReadAll(receive)
+			if err != nil || !bytes.Equal(digest, want) {
+				t.Fatal("the cloud archive changed binary file contents")
+			}
+			smallFound = true
+		case "go archive's/go-large.bin":
+			length, err := io.Copy(io.Discard, receive)
+			if err != nil || length != large || item.Size != large {
+				t.Fatal("the cloud archive did not stream the full large member")
+			}
+			largeFound = true
+		default:
+			t.Fatal("the cloud archive included an unexpected path")
+		}
+	}
+	if _, err := io.Copy(io.Discard, stream); err != nil || stream.Close() != nil || !smallFound || !largeFound {
+		t.Fatal("the archive did not stream both rooted members and clean up its scratch file")
+	}
+	directory, err := instance.ReadDir(ctx, "/tmp")
+	if err != nil {
+		t.Fatal("could not confirm cleanup of the cloud tar fixture")
+	}
+	for _, entry := range directory {
+		if strings.HasPrefix(entry.Name, "go-molecule-archive-") {
+			t.Fatal("the cloud archive left remote scratch behind")
+		}
 	}
 }

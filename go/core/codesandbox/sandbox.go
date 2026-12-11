@@ -4,6 +4,7 @@ package codesandbox
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"time"
@@ -317,6 +318,18 @@ type FileReader interface {
 type ReadOnlyProvider interface {
 	Provider
 	ReadOnly(context.Context, string) (FileReader, error)
+}
+
+type ArchiveOptions struct {
+	MaxBytes int64
+	Timeout  time.Duration
+}
+
+// ArchiveExporter streams a POSIX tar rooted at the basename of the given
+// path. The caller closes the returned stream to release provider scratch.
+type ArchiveExporter interface {
+	Sandbox
+	ExportFiles(context.Context, string, ArchiveOptions) (io.ReadCloser, error)
 }
 
 // LifecycleController can stop a sandbox's processes and start it again.
