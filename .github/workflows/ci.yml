@@ -1064,11 +1064,13 @@ jobs:
           fixture="$RUNNER_TEMP/go-revenuecat-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-payments-revenuecat@1.0.6
           printf 'MOLECULE_TEST_REVENUECAT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install the published deployment rollout reference
+      - name: Install the published deployment rollout references
         run: |
           fixture="$RUNNER_TEMP/go-deploy-rollout-reference"
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-deploy-rollout-default@1.1.4
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-deploy-rollout-default@1.1.4 @molecule/api-deploy-rollout-fly@2.0.3
           printf 'MOLECULE_TEST_ROLLOUT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_ROLLOUT_FLY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published Stability image reference
         run: |
           fixture="$RUNNER_TEMP/go-stability-image-reference"

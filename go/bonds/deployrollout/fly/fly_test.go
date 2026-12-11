@@ -20,7 +20,7 @@ func TestFlyMachineReadinessTargets(t *testing.T) {
 	const payload = `[
 	{"id":"ab1234567890cd","instance_id":"v1","state":"started","config":{
 	  "image":{"registry":"registry.example.test","repository":"go-app","digest":"sha256:go-image"},
-	  "services":[{"checks":[{"grace_period":"500ms"},{"grace_period":"1m3s"}]}]}},
+	  "services":[{"checks":[{"grace_period":"500ms"},{"grace_period":"1m3s"},{"grace_period":120000}]}]}},
 	{"id":"cd1234567890ab","version":"v2","state":"started",
 	  "image_ref":"registry.example.test/go-app@sha256:go-image","config":{"image":{"tag":"unreadable"}}}
 	]`
@@ -172,6 +172,9 @@ func TestFlyReplacementLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := provider.Drain(ctx, ref, 0); err != nil || len(f.commands) != 1 || f.state != "started" {
+		t.Fatal("a zero drain budget sent a Fly stop command")
+	}
 	if err := provider.Drain(ctx, ref, time.Second); err != nil {
 		t.Fatal(err)
 	}
@@ -186,5 +189,28 @@ func TestFlyReplacementLifecycle(t *testing.T) {
 	}
 	if !reflect.DeepEqual(f.commands, wantCommands) || !reflect.DeepEqual(membership, []string{"join/" + firstID, "leave/" + firstID}) {
 		t.Fatalf("Fly lifecycle did not preserve routing and CLI operations: member=%v commands=%v", membership, f.commands)
+	}
+}
+
+func TestFlyWaitReadyKeepsCallerAndProbeTimeoutsDistinct(t *testing.T) {
+	provider, err := NewReplacement(ReplacementOptions{
+		Options: Options{App: "go-fixture-app"},
+		Launch:  func(context.Context, int) (Machine, error) { return Machine{}, nil },
+		IsServing: func(ctx context.Context, _ Machine) (bool, error) {
+			<-ctx.Done()
+			return false, ctx.Err()
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := deployrollout.Instance{ID: firstID}
+	if ready, err := provider.WaitReady(t.Context(), instance, time.Millisecond); ready || err != nil {
+		t.Fatal("a timed-out probe did not return an unready instance")
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if ready, err := provider.WaitReady(canceled, instance, time.Second); ready || !errors.Is(err, context.Canceled) {
+		t.Fatal("a canceled rollout did not return the caller's cancellation")
 	}
 }

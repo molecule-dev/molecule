@@ -119,7 +119,7 @@ func ParseMachineList(data []byte) ([]Machine, error) {
 			Image    json.RawMessage
 			Services []struct {
 				Checks []struct {
-					Grace string `json:"grace_period"`
+					Grace json.RawMessage `json:"grace_period"`
 				}
 			}
 		}
@@ -140,7 +140,10 @@ func ParseMachineList(data []byte) ([]Machine, error) {
 		machine := Machine{Instance: deployrollout.Instance{ID: item.ID}, State: item.State, ImageRef: ref, Version: version}
 		for _, service := range item.Config.Services {
 			for _, check := range service.Checks {
-				machine.GracePeriod = max(machine.GracePeriod, ParseFlyDuration(check.Grace))
+				var grace string
+				if json.Unmarshal(check.Grace, &grace) == nil {
+					machine.GracePeriod = max(machine.GracePeriod, ParseFlyDuration(grace))
+				}
 			}
 		}
 		result = append(result, machine)

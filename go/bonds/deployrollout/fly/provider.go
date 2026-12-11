@@ -201,7 +201,14 @@ func (p *Replacement) WaitReady(ctx context.Context, instance deployrollout.Inst
 	}
 	request, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
-	return p.IsServing(request, instance)
+	ready, err := p.IsServing(request, instance)
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	if request.Err() != nil {
+		return false, nil
+	}
+	return ready, err
 }
 
 func (p *Replacement) IsServing(ctx context.Context, instance deployrollout.Instance) (bool, error) {
@@ -231,7 +238,7 @@ func (p *Replacement) Drain(ctx context.Context, instance deployrollout.Instance
 	}
 	budget := min(desired, timing(p.opts.StopBudget, time.Minute))
 	if budget == 0 {
-		return p.opts.command(ctx, "stop", instance.ID)
+		return nil
 	}
 	request, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
