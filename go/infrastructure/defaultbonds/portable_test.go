@@ -153,6 +153,25 @@ func verifyPortableDefaultAccountRoutes(t *testing.T, pool database.Pool, previe
 	if !strings.Contains(string(raw), "Go Portable Account") {
 		t.Fatal("portable account updates did not persist")
 	}
+	planPath := "/users/" + account.Props.ID + "/plan"
+	call(http.MethodPatch, planPath, `{"planKey":"go-unverified-plan"}`, signed.Cookies(), http.StatusBadRequest)
+	_, raw = call(http.MethodPatch, planPath, `{"planKey":""}`, signed.Cookies(), http.StatusOK)
+	var plan struct {
+		Props struct {
+			Key        *string `json:"planKey"`
+			AutoRenews *bool   `json:"planAutoRenews"`
+		}
+	}
+	if json.Unmarshal(raw, &plan) != nil || plan.Props.Key == nil || *plan.Props.Key != "" ||
+		plan.Props.AutoRenews == nil || *plan.Props.AutoRenews {
+		t.Fatal("the portable account did not report its free plan")
+	}
+	_, raw = call(http.MethodGet, "/users/me", "", signed.Cookies(), http.StatusOK)
+	plan.Props.Key, plan.Props.AutoRenews = nil, nil
+	if json.Unmarshal(raw, &plan) != nil || plan.Props.Key == nil || *plan.Props.Key != "" ||
+		plan.Props.AutoRenews == nil || *plan.Props.AutoRenews {
+		t.Fatal("the portable account did not persist its free plan")
+	}
 	call(http.MethodPost, "/users/"+account.Props.ID+"/password", `{"currentPassword":"go-login-fixture","newPassword":"go-new-login-fixture"}`, signed.Cookies(), http.StatusOK)
 	call(http.MethodPost, "/users/logout", "", signed.Cookies(), http.StatusOK)
 	call(http.MethodGet, "/devices", "", signed.Cookies(), http.StatusUnauthorized)
