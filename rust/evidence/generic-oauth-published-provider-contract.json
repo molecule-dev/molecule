@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "7886775c2e02eb5e68772c950ad6cbdbbabc03d3",
+  "sourceTree": "778451cb3b293eb0fe1d3d41c7aa449a4a542c4e",
+  "verifiedAt": "2026-12-11T08:12:56Z",
+  "environment": "molecule saved Cloud, Rust and the published Node provider against the same loopback HTTP server",
+  "isolationPrefix": "rust-",
+  "referencePackages": {
+    "@molecule/api-oauth-client-generic": "1.0.4",
+    "@molecule/api-oauth-client": "1.0.2"
+  },
+  "scope": "Both providers preserved repeated authorization query parameters and verified PKCE, state, custom scope delimiters, body and Basic client authentication, form and JSON tokens, fractional expiry, JSON and text bearer resources, redirect refusal, token error handling, and revocation. Rust uses Duration for fractional expiration and rejects application attempts to override reserved authorization and credential parameters.",
+  "cases": [
+    "generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods",
+    "generic_oauth_matches_published_authorization_exchange_and_resource_contracts"
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

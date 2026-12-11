@@ -10116,6 +10116,12 @@
         "case": "generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods",
         "mode": "stub-server",
         "path": "rust/crates/oauth-external/tests/generic_contract.rs"
+      },
+      {
+        "case": "generic_oauth_matches_published_authorization_exchange_and_resource_contracts",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/generic_contract.rs",
+        "receipt": "rust/evidence/generic-oauth-published-provider-contract.json"
       }
     ],
     "implementation": [
@@ -10129,12 +10135,18 @@
         "case": "generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods",
         "mode": "stub-server",
         "path": "rust/crates/oauth-external/tests/generic_contract.rs"
+      },
+      {
+        "case": "generic_oauth_matches_published_authorization_exchange_and_resource_contracts",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/generic_contract.rs",
+        "receipt": "rust/evidence/generic-oauth-published-provider-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/oauth-external/src/client.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-oauth-discord": {
     "checks": [
