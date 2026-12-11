@@ -5,10 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -114,7 +117,26 @@ process.exit(0);
 	}
 	const name = "go-mixed-runtime"
 	initial := published("observe", name)
-	p, err := New(t.Context(), Config{RedisURL: endpoint, QueueName: queue, NodeDir: directory})
+	host, portText, err := net.SplitHostPort(options.Addr)
+	if err != nil {
+		t.Fatal("configured Redis endpoint has no host and port")
+	}
+	port, err := strconv.ParseUint(portText, 10, 16)
+	if err != nil {
+		t.Fatal("configured Redis endpoint has an invalid port")
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	scheme := "redis"
+	if options.TLSConfig != nil {
+		scheme = "rediss"
+	}
+	address := (&url.URL{Scheme: scheme, Host: host}).String()
+	p, err := New(t.Context(), Config{RedisURL: address, QueueName: queue, NodeDir: directory,
+		Connection: &RedisConnectionOptions{Port: uint16(port), Database: &options.DB,
+			Username: options.Username, Password: options.Password},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

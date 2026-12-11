@@ -4,7 +4,6 @@ package bullmq
 import (
 	"context"
 	"errors"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,8 +20,10 @@ var ErrConfig = errors.New("bullmq cron: invalid configuration or schedule")
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
 
 type Config struct {
-	RedisURL       string      `json:"-"`
-	TLS            *TLSOptions `json:"-"`
+	RedisURL string `json:"-"`
+	// Connection supplies fields that are absent from RedisURL.
+	Connection     *RedisConnectionOptions `json:"-"`
+	TLS            *TLSOptions             `json:"-"`
 	QueueName      string
 	Prefix         string
 	Timezone       string
@@ -64,16 +65,12 @@ type Provider struct {
 var _ cron.Provider = (*Provider)(nil)
 
 func New(ctx context.Context, cfg Config) (*Provider, error) {
-	if cfg.RedisURL == "" {
+	if cfg.RedisURL == "" && cfg.Connection == nil {
 		cfg.RedisURL = os.Getenv("REDIS_URL")
 	}
-	if cfg.RedisURL == "" {
-		cfg.RedisURL = "redis://localhost:6379/0"
-	}
-	destination, err := url.Parse(cfg.RedisURL)
-	if err != nil || len(cfg.RedisURL) > 4096 || destination.Hostname() == "" || destination.Fragment != "" ||
-		destination.Scheme != "redis" && destination.Scheme != "rediss" {
-		return nil, ErrConfig
+	address, err := resolveRedisURL(cfg.RedisURL, cfg.Connection)
+	if err != nil {
+		return nil, err
 	}
 	security, err := redisTLS(cfg.TLS)
 	if err != nil {
@@ -123,7 +120,7 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 	provider.mu.Lock()
 	provider.remote = remote
 	provider.mu.Unlock()
-	config := map[string]any{"redis": cfg.RedisURL, "queue": cfg.QueueName, "prefix": cfg.Prefix, "concurrency": cfg.Concurrency,
+	config := map[string]any{"redis": address, "queue": cfg.QueueName, "prefix": cfg.Prefix, "concurrency": cfg.Concurrency,
 		"handlerTimeout": max(1, cfg.HandlerTimeout.Milliseconds()), "reportConnectionErrors": cfg.OnError != nil}
 	if security != nil {
 		config["tls"] = security

@@ -2,8 +2,11 @@ package bullmq
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -25,6 +28,41 @@ func TestBullMQOptionsRejectMalformedInputs(t *testing.T) {
 	}
 	if err := invoke(t.Context(), func(context.Context) error { panic("go-fixture-panic") }); err == nil || strings.Contains(err.Error(), "go-fixture") {
 		t.Fatal("job panic was not handled without exposing its contents")
+	}
+}
+
+func TestBullMQRedisConnectionOptions(t *testing.T) {
+	fallback := &RedisConnectionOptions{
+		Host: "::1", Port: 6381, Database: new(6), Username: "go-fallback-user", Password: "go:fixture@scope#only",
+	}
+	for _, example := range []struct {
+		raw, scheme, host, port, database, username, password string
+	}{
+		{"", "redis", "::1", "6381", "/6", fallback.Username, fallback.Password},
+		{"rediss://go-url-user@redis.example.test", "rediss", "redis.example.test", "6381", "/6", "go-url-user", fallback.Password},
+		{"redis://go-url-user:go-url-value@redis.example.test:6380/0", "redis", "redis.example.test", "6380", "/0", "go-url-user", "go-url-value"},
+	} {
+		address, err := resolveRedisURL(example.raw, fallback)
+		if err != nil {
+			t.Fatal("a valid Redis connection was rejected")
+		}
+		parsed, err := url.Parse(address)
+		if err != nil || parsed.Scheme != example.scheme || parsed.Hostname() != example.host ||
+			parsed.Port() != example.port || parsed.Path != example.database || parsed.User == nil || parsed.User.Username() != example.username {
+			t.Fatal("Redis connection settings did not preserve URL precedence")
+		}
+		if value, present := parsed.User.Password(); !present || value != example.password {
+			t.Fatal("Redis credentials were dropped or double encoded")
+		}
+	}
+	for _, invalid := range []*RedisConnectionOptions{{Host: "user@redis.example.test"}, {Database: new(-1)}} {
+		if _, err := resolveRedisURL("", invalid); !errors.Is(err, ErrConfig) {
+			t.Fatal("invalid discrete connection settings were accepted")
+		}
+	}
+	serialized, err := json.Marshal(fallback)
+	if err != nil || strings.Contains(string(serialized), fallback.Password) || strings.Contains(fmt.Sprintf("%#v", fallback), fallback.Password) {
+		t.Fatal("connection settings exposed credential material")
 	}
 }
 
