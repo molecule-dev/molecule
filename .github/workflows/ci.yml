@@ -1313,6 +1313,7 @@ jobs:
             @molecule/api-workflow-database@1.0.5 @molecule/api-workflow@1.0.4 @molecule/api-i18n@1.0.6 \
             @molecule/api-permissions-custom@1.0.5 @molecule/api-permissions-casbin@1.0.5 @molecule/api-permissions@1.0.4 casbin@5.51.1 \
             @molecule/api-payments-capture@1.0.5 @molecule/api-payments-revenuecat@1.0.6 @molecule/api-payments@1.2.4 \
+            @molecule/api-payments-google@2.0.2 \
             @molecule/api-compliance-gdpr@1.0.4 \
             @molecule/api-image-jimp@1.0.4 \
             @molecule/api-resource-medication@1.1.0 @molecule/api-resource-invoice@1.1.1 express@5.3.0 \
@@ -1324,6 +1325,7 @@ jobs:
           printf 'MOLECULE_TEST_PERMISSIONS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_PAYMENT_CAPTURE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_REVENUECAT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_GOOGLE_PAYMENTS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_GDPR_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_JIMP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_MEDICATION_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"

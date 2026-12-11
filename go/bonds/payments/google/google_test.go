@@ -45,7 +45,8 @@ func TestGooglePlayPurchaseVerificationAndAcknowledgement(t *testing.T) {
 	var grants, acks, reads atomic.Int32
 	var purchaseState atomic.Value
 	purchaseState.Store("SUBSCRIPTION_STATE_ACTIVE")
-	var testPurchase atomic.Bool
+	var testPurchase, legacyOrder atomic.Bool
+	var productState atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/oauth/token" {
@@ -75,10 +76,15 @@ func TestGooglePlayPurchaseVerificationAndAcknowledgement(t *testing.T) {
 			fmt.Fprint(w, `{"subscriptions":[]}`)
 		case "GET /applications/" + app + "/purchases/subscriptionsv2/tokens/go-token%2Btest":
 			reads.Add(1)
+			lineItem := map[string]any{"productId": product, "latestSuccessfulOrderId": family + "..1",
+				"expiryTime": now.Add(time.Hour).Format(time.RFC3339), "autoRenewingPlan": map[string]bool{"autoRenewEnabled": false}}
 			purchase := map[string]any{"subscriptionState": purchaseState.Load().(string), "startTime": now.Format(time.RFC3339),
 				"externalAccountIdentifiers": map[string]string{"obfuscatedExternalAccountId": "go-buyer"},
-				"lineItems": []map[string]any{{"productId": product, "latestSuccessfulOrderId": family + "..1",
-					"expiryTime": now.Add(time.Hour).Format(time.RFC3339), "autoRenewingPlan": map[string]bool{"autoRenewEnabled": false}}}}
+				"lineItems":                  []map[string]any{lineItem}}
+			if legacyOrder.Load() {
+				delete(lineItem, "latestSuccessfulOrderId")
+				purchase["latestOrderId"] = family + "..2"
+			}
 			if testPurchase.Load() {
 				purchase["testPurchase"] = struct{}{}
 			}
@@ -87,7 +93,7 @@ func TestGooglePlayPurchaseVerificationAndAcknowledgement(t *testing.T) {
 			acks.Add(1)
 			fmt.Fprint(w, `{}`)
 		case "GET /applications/" + app + "/purchases/products/go-sku/tokens/go-product-token":
-			fmt.Fprint(w, `{"orderId":"go-product-order","purchaseState":0,"acknowledgementState":0}`)
+			fmt.Fprintf(w, `{"orderId":"go-product-order","purchaseState":%d,"acknowledgementState":0}`, productState.Load())
 		case "POST /applications/" + app + "/purchases/products/go-sku/tokens/go-product-token:acknowledge":
 			fmt.Fprint(w, `{}`)
 		default:
@@ -117,8 +123,10 @@ func TestGooglePlayPurchaseVerificationAndAcknowledgement(t *testing.T) {
 		t.Fatal("pending purchase granted access")
 	}
 	purchaseState.Store("SUBSCRIPTION_STATE_CANCELED")
-	if _, err = provider.VerifyPayment(t.Context(), proof); err != nil {
-		t.Fatal("paid-through cancellation was rejected")
+	legacyOrder.Store(true)
+	verified, err = provider.VerifyPayment(t.Context(), proof)
+	if err != nil || verified.TransactionID != family || verified.ProductID != product {
+		t.Fatal("the legacy order was lost for the paid-through product")
 	}
 	testPurchase.Store(true)
 	if _, err = provider.VerifyPayment(t.Context(), proof); !errors.Is(err, payments.ErrInvalidProof) {
@@ -138,9 +146,14 @@ func TestGooglePlayPurchaseVerificationAndAcknowledgement(t *testing.T) {
 	if _, err := provider.VerifySubscription(t.Context(), "go-other-token"); !errors.Is(err, payments.ErrInvalidProof) || strings.Contains(err.Error(), "private") {
 		t.Fatal("invalid proof leaked the publisher response body")
 	}
-	data := fmt.Sprintf(`{"packageName":%q,"eventTimeMillis":%q,"subscriptionNotification":{"notificationType":3,"purchaseToken":"go-token+test","subscriptionId":%q}}`,
-		app, fmt.Sprint(now.UnixMilli()), product)
-	wrapped := []byte(fmt.Sprintf(`{"message":{"messageId":"go-event","data":%q}}`, base64.StdEncoding.EncodeToString([]byte(data))))
+	wrap := func(data string) []byte {
+		data = fmt.Sprintf(`{"packageName":%q,"eventTimeMillis":%q,%s}`, app, fmt.Sprint(now.UnixMilli()), data)
+		return []byte(fmt.Sprintf(`{"message":{"messageId":"go-event","data":%q}}`, base64.StdEncoding.EncodeToString([]byte(data))))
+	}
+	subscriptionNotice := func(kind int) []byte {
+		return wrap(fmt.Sprintf(`"subscriptionNotification":{"notificationType":%d,"purchaseToken":"go-token+test","subscriptionId":%q}`, kind, product))
+	}
+	wrapped := subscriptionNotice(3)
 	before := reads.Load()
 	if _, err = provider.VerifyNotification(t.Context(), nil, wrapped, now); !errors.Is(err, payments.ErrInvalidSignature) || reads.Load() != before {
 		t.Fatal("untrusted notification reached the payments API")
@@ -150,6 +163,32 @@ func TestGooglePlayPurchaseVerificationAndAcknowledgement(t *testing.T) {
 	if err != nil || notice.ID != "go-event" || notice.TransactionID != family || notice.ProductID != product ||
 		notice.Status != payments.Active || notice.Revoked || reads.Load() != before+1 {
 		t.Fatalf("verified member did not retain the paid-through subscription: %v", err)
+	}
+	if got, err := provider.VerifyNotification(t.Context(), helper, subscriptionNotice(12), now); err != nil || got.ID != "" {
+		t.Fatal("a terminal notice contradicted the confirmed paid-through subscription")
+	}
+	if got, err := provider.VerifyNotification(t.Context(), helper, subscriptionNotice(8), now); err != nil || got.TransactionID != family || got.Revoked {
+		t.Fatal("a valid price change lost the confirmed subscription")
+	}
+	purchaseState.Store("SUBSCRIPTION_STATE_EXPIRED")
+	if got, err := provider.VerifyNotification(t.Context(), helper, subscriptionNotice(13), now); err != nil || got.TransactionID != family || !got.Revoked {
+		t.Fatal("an expired subscription did not confirm the terminal notice")
+	}
+	if got, err := provider.VerifyNotification(t.Context(), helper, subscriptionNotice(2), now); err != nil || got.ID != "" {
+		t.Fatal("a renewal notice contradicted the verified expiry")
+	}
+	productNotice := func(kind int) []byte {
+		return wrap(fmt.Sprintf(`"oneTimeProductNotification":{"notificationType":%d,"purchaseToken":"go-product-token","sku":"go-sku"}`, kind))
+	}
+	if got, err := provider.VerifyNotification(t.Context(), helper, productNotice(2), now); err != nil || got.ID != "" {
+		t.Fatal("a cancellation conflicted with the verified one-time purchase")
+	}
+	productState.Store(1)
+	if got, err := provider.VerifyNotification(t.Context(), helper, productNotice(2), now); err != nil || got.TransactionID != "go-product-order" || !got.Revoked {
+		t.Fatal("the verified one-time cancellation was lost")
+	}
+	if got, err := provider.VerifyNotification(t.Context(), helper, productNotice(1), now); err != nil || got.ID != "" {
+		t.Fatal("a purchase notice conflicted with the verified one-time cancellation")
 	}
 }
 

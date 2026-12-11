@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,6 +31,7 @@ type SubscriptionPurchase struct {
 	State                string     `json:"subscriptionState"`
 	StartTime            string     `json:"startTime"`
 	AcknowledgementState string     `json:"acknowledgementState"`
+	LatestOrderID        string     `json:"latestOrderId"`
 	LineItems            []LineItem `json:"lineItems"`
 	TestPurchase         *struct{}  `json:"testPurchase"`
 	ExternalAccounts     struct {
@@ -175,7 +177,10 @@ func (purchase SubscriptionPurchase) line(productID string) (LineItem, *time.Tim
 	var selected LineItem
 	var cutoff *time.Time
 	for _, item := range purchase.LineItems {
-		if (productID == "" || item.ProductID == productID) && item.ProductID != "" && item.LatestSuccessfulOrderID != "" {
+		if item.LatestSuccessfulOrderID == "" && len(purchase.LineItems) == 1 {
+			item.LatestSuccessfulOrderID = purchase.LatestOrderID
+		}
+		if item.ProductID == productID && item.LatestSuccessfulOrderID != "" {
 			if expires := timestamp(item.ExpiryTime); expires != nil && (cutoff == nil || expires.After(*cutoff)) {
 				selected, cutoff = item, expires
 			}
@@ -222,12 +227,19 @@ func (p *Provider) AcknowledgeReceipt(ctx context.Context, proof payments.Proof)
 
 func NormalizeSubscription(purchase SubscriptionPurchase, productID string) payments.Subscription {
 	var item LineItem
-	if len(purchase.LineItems) != 0 {
-		item = purchase.LineItems[0]
+	if index := slices.IndexFunc(purchase.LineItems, func(item LineItem) bool { return item.ProductID == productID }); index >= 0 {
+		item = purchase.LineItems[index]
 	}
 	status := state(purchase.State)
+	if purchase.State == "SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED" || purchase.State == "SUBSCRIPTION_STATE_REVOKED" {
+		status = payments.Unknown
+	}
 	renews := item.renews()
 	return payments.Subscription{Provider: "google", ID: item.LatestSuccessfulOrderID, ProductID: productID, Status: status,
-		Active: status == payments.Active, CurrentPeriodStart: epoch(timestamp(purchase.StartTime)), CurrentPeriodEnd: epoch(timestamp(item.ExpiryTime)),
+		Active: IsSubscriptionActive(&purchase), CurrentPeriodStart: epoch(timestamp(purchase.StartTime)), CurrentPeriodEnd: epoch(timestamp(item.ExpiryTime)),
 		CanceledAt: epoch(timestamp(purchase.Cancellation.UserInitiated.Time)), WillRenew: renews != nil && *renews}
+}
+
+func IsSubscriptionActive(purchase *SubscriptionPurchase) bool {
+	return purchase != nil && state(purchase.State) == payments.Active
 }

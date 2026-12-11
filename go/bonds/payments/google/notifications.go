@@ -108,6 +108,9 @@ func (p *Provider) subscriptionNotification(ctx context.Context, result payments
 	if notice.PurchaseToken == "" || notice.SubscriptionID == "" {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
+	if notice.NotificationType < 1 || notice.NotificationType > 13 {
+		return payments.Notification{}, nil
+	}
 	purchase, err := p.VerifySubscription(ctx, notice.PurchaseToken)
 	if err != nil {
 		return payments.Notification{}, err
@@ -119,20 +122,19 @@ func (p *Provider) subscriptionNotification(ctx context.Context, result payments
 	if expires == nil {
 		return payments.Notification{}, payments.ErrInvalidProof
 	}
+	status := state(purchase.State)
+	entitled := (status == payments.Active || status == payments.Canceled) && expires.After(now)
+	terminal := notice.NotificationType == 12 || notice.NotificationType == 13
+	if terminal == entitled {
+		return payments.Notification{}, nil
+	}
+	if status == payments.Canceled && entitled {
+		status = payments.Active
+	}
 	result.TransactionID, result.ProductID, result.ExpiresAt = orderFamily(item.LatestSuccessfulOrderID), item.ProductID, expires
-	result.Status = state(purchase.State)
+	result.Status, result.Revoked = status, terminal
 	if renews := item.renews(); renews != nil {
 		result.AutoRenews = *renews
-	}
-	switch notice.NotificationType {
-	case 12, 13:
-		result.Revoked = result.Status != payments.Active || !expires.After(now)
-	case 1, 2, 3, 4, 5, 6, 7, 9, 10, 11:
-		if result.Status == payments.Canceled && expires.After(now) {
-			result.Status = payments.Active
-		}
-	default:
-		return payments.Notification{}, nil
 	}
 	return result, nil
 }
@@ -148,14 +150,14 @@ func (p *Provider) productNotification(ctx context.Context, result payments.Noti
 	if purchase.OrderID == "" || purchase.PurchaseType != nil && *purchase.PurchaseType == 0 && !p.config.AllowTestPurchases {
 		return payments.Notification{}, payments.ErrInvalidProof
 	}
-	result.TransactionID, result.ProductID = purchase.OrderID, notice.SKU
-	switch *purchase.PurchaseState {
-	case 0:
+	switch {
+	case notice.NotificationType == 1 && *purchase.PurchaseState == 0:
 		result.Status = payments.Active
-	case 1:
+	case notice.NotificationType == 2 && *purchase.PurchaseState == 1:
 		result.Status, result.Revoked = payments.Canceled, true
 	default:
 		return payments.Notification{}, nil
 	}
+	result.TransactionID, result.ProductID = purchase.OrderID, notice.SKU
 	return result, nil
 }
