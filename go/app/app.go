@@ -1198,7 +1198,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		router.Use(httpmiddleware.RequestLog(cfg.Logger))
 	}
 	var metrics *requestanalytics.Middleware
-	if cfg.AnalyticsMiddleware != nil || (accounts != nil || h.projects != nil || h.statusPage != nil) && cfg.Analytics != nil {
+	if cfg.AnalyticsMiddleware != nil || (accounts != nil || billing != nil || h.projects != nil || h.statusPage != nil) && cfg.Analytics != nil {
 		var opts requestanalytics.Config
 		if cfg.AnalyticsMiddleware != nil {
 			opts = *cfg.AnalyticsMiddleware
@@ -1216,6 +1216,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		h.resourceEvents = metrics
 		if accounts != nil {
 			accounts.events = metrics
+		}
+		if billing != nil {
+			billing.ledger.events = metrics
 		}
 		if cfg.AnalyticsMiddleware != nil {
 			router.Use(metrics.Wrap)

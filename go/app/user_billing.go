@@ -12,7 +12,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/payments"
@@ -30,7 +29,7 @@ const planRequiredKey = "user.error.planKeyRequired"
 // userBilling adds the optional plan routes to the existing owner-authenticated users resource.
 type userBilling struct {
 	catalog   *payment.Catalog
-	ledger    *payment.Ledger
+	ledger    *billingLedger
 	store     database.TransactionalDataStore
 	registry  *bond.Registry
 	redirects payments.Redirects
@@ -48,10 +47,11 @@ func newUserBilling(cfg Config, registry *bond.Registry, store database.Transact
 	if err != nil {
 		return nil, err
 	}
+	ledger := &billingLedger{Ledger: records}
 	if err := bond.Register[payments.PlanService](registry, payments.PlanCategory, plans); err != nil {
 		return nil, err
 	}
-	if err := bond.Register[payments.RecordService](registry, payments.RecordCategory, records); err != nil {
+	if err := bond.Register[payments.RecordService](registry, payments.RecordCategory, ledger); err != nil {
 		return nil, err
 	}
 	for name, provider := range cfg.BillingProviders {
@@ -69,7 +69,7 @@ func newUserBilling(cfg Config, registry *bond.Registry, store database.Transact
 			return nil, err
 		}
 	}
-	return &userBilling{catalog: plans, ledger: records, store: store, registry: registry, redirects: redirects}, nil
+	return &userBilling{catalog: plans, ledger: ledger, store: store, registry: registry, redirects: redirects}, nil
 }
 
 func (h handlers) mountUserBilling(r chi.Router) {
@@ -416,17 +416,8 @@ func (h handlers) applyVerifiedPlan(ctx context.Context, user, platform string, 
 		return err
 	})
 	// A successful record event represents a committed claim and entitlement.
-	var event string
-	switch {
-	case errors.Is(err, payments.ErrRecordConflict):
-		event = "payment.record_store_conflict"
-	case attemptedRecord && err != nil:
-		event = "payment.record_store_failed"
-	case attemptedRecord:
-		event = "payment.record_stored"
-	}
-	if event != "" {
-		recordUserEvent(h.resourceEvents, event, user, analytics.Properties{"platformKey": platform, "productId": productID})
+	if attemptedRecord || errors.Is(err, payments.ErrRecordConflict) {
+		h.billing.ledger.recordResult(user, platform, productID, err)
 	}
 	return err
 }

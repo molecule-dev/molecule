@@ -3,13 +3,16 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -38,7 +41,8 @@ func paymentRecords(t *testing.T, pool database.Pool) {
 	if _, err := pool.Exec(t.Context(), strings.Replace(paymentRecordSchema[0], ` REFERENCES "users" ("id") ON DELETE CASCADE`, "", 1)); err != nil {
 		t.Fatal("could not initialize the legacy billing table")
 	}
-	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourcePayment}, BillingPlans: []payments.Plan{
+	captured := &capturedAnalytics{events: make(chan analytics.Event, 16)}
+	f := newResourceFixture(t, Config{Database: pool, Analytics: captured, Resources: []Resource{ResourceUser, ResourcePayment}, BillingPlans: []payments.Plan{
 		{Key: "go-premium", Platform: "stripe", ProductID: "go-product", PriceIDs: []string{"go-price"}, Capabilities: map[string]bool{"premium": true}},
 	}})
 	plans, err := bond.Require[payments.PlanService](f.runtime.Registry(), payments.PlanCategory)
@@ -105,6 +109,10 @@ func paymentRecords(t *testing.T, pool database.Pool) {
 	if latest, err := records.FindByUser(t.Context(), loser, "stripe"); err != nil || latest == nil || latest.TransactionID != "go-different-transaction" {
 		t.Fatal("user scope and provider filter did not select the correct payment record")
 	}
+	if err := records.Store(t.Context(), payments.Record{UserID: loser, Platform: "stripe", TransactionID: "go-invalid-record",
+		ProductID: "go-product", Data: map[string]any{"privateValue": math.NaN()}, Receipt: &receipt}); err == nil {
+		t.Fatal("a record with non-JSON payment data was stored")
+	}
 	f.call(200, "DELETE", "/api/users/"+winner, ownerToken, "")
 	if row, err := records.FindByTransaction(t.Context(), "stripe", "go-transaction"); err != nil || row != nil {
 		t.Fatal("account deletion did not remove the legacy payment row")
@@ -114,5 +122,31 @@ func paymentRecords(t *testing.T, pool database.Pool) {
 	}
 	if row, err := records.FindByUser(t.Context(), loser, "go-alt-provider"); err != nil || row != nil {
 		t.Fatal("user payment records survived deletion")
+	}
+	if err := f.runtime.Close(); err != nil {
+		t.Fatal("the app did not drain payment record analytics")
+	}
+	close(captured.events)
+	type occurrence struct{ event, owner, platform string }
+	actual := make(map[occurrence]int)
+	for event := range captured.events {
+		if !strings.HasPrefix(event.Name, "payment.record_") {
+			continue
+		}
+		platform, ok := event.Properties["platformKey"].(string)
+		if !ok || len(event.Properties) != 2 || event.Properties["productId"] != "go-product" {
+			t.Fatal("payment analytics exposed fields outside the public record event")
+		}
+		actual[occurrence{event.Name, event.UserID, platform}]++
+	}
+	want := map[occurrence]int{
+		{"payment.record_stored", winner, "stripe"}:         1,
+		{"payment.record_stored", loser, "stripe"}:          1,
+		{"payment.record_stored", loser, "go-alt-provider"}: 1,
+		{"payment.record_store_conflict", loser, "stripe"}:  1,
+		{"payment.record_store_failed", loser, "stripe"}:    1,
+	}
+	if !reflect.DeepEqual(actual, want) {
+		t.Fatal("payment ledger analytics missed a stored, conflicting, or failed record")
 	}
 }
