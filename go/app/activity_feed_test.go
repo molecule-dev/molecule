@@ -24,7 +24,7 @@ func TestSQLiteActivityFeedHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not open SQLite activity fixture")
 	}
-	activityFeedHTTP(t, pool)
+	activityFeedHTTP(t, pool, 204)
 }
 
 func TestPostgreSQLActivityFeedHTTP(t *testing.T) {
@@ -32,10 +32,10 @@ func TestPostgreSQLActivityFeedHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not open PostgreSQL activity fixture")
 	}
-	activityFeedHTTP(t, pool)
+	activityFeedHTTP(t, pool, 500)
 }
 
-func activityFeedHTTP(t *testing.T, pool database.Pool) {
+func activityFeedHTTP(t *testing.T, pool database.Pool, opaqueCursorStatus int) {
 	const path = "/api/activities"
 	cfg := Config{Database: pool, Resources: []Resource{ResourceUser, ResourceActivityFeed}, Clock: func() time.Time { return time.Date(2026, 12, 7, 5, 6, 50, 0, time.UTC) }}
 	f := newResourceFixture(t, cfg)
@@ -155,7 +155,13 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	if result := page(path+"/feed?action=go-legacy", viewer); result.Total != 1 || len(result.Data) != 1 || result.Data[0].ID != legacyID {
 		t.Fatal("feed did not expose the legacy activity identifier")
 	}
-	mark(viewer, strings.Repeat("g", 32), 400)
+	opaque := f.call(opaqueCursorStatus, "POST", path+"/seen", viewer, `{"upToId":"go-opaque-cursor"}`)
+	if opaqueCursorStatus == 500 && !strings.Contains(opaque.Body.String(), `"errorKey":"activityFeed.error.markSeenFailed"`) {
+		t.Fatal("the PostgreSQL cursor error used the wrong public error key")
+	}
+	if opaqueCursorStatus == 204 {
+		count(viewer, 5)
+	}
 	mark(viewer, legacyID, 204)
 	count(viewer, 0)
 	escaped := log(author, `{"action":"go-encoded","resourceType":"go-article","resourceId":"go-parent/go-child%2Fleaf"}`)
@@ -166,5 +172,11 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	wideID := log(author, fmt.Sprintf(`{"action":"go-wide","resourceType":"go-article","resourceId":%q}`, strings.Repeat("🧪", 255)))
 	if result := page(path+"/go-article/"+url.PathEscape(wideID.ResourceID), viewer); result.Total != 1 || len(result.Data) != 1 || result.Data[0].ID != wideID.ID {
 		t.Fatal("the timeline could not retrieve a resource reference accepted at creation")
+	}
+	for i := range 61 {
+		log(author, fmt.Sprintf(`{"action":"go-burst","resourceType":"go-feed-burst","resourceId":"go-event-%d"}`, i))
+	}
+	if result := page(path+"/feed?resourceType=go-feed-burst", viewer); result.Total != 61 {
+		t.Fatal("the activity handler did not persist every request in the fixture burst")
 	}
 }

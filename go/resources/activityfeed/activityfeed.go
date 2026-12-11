@@ -21,7 +21,7 @@ const (
 
 var (
 	ErrInput  = errors.New("activity feed: invalid event input")
-	ErrCursor = errors.New("activity feed: unknown read position")
+	ErrCursor = errors.New("activity feed: invalid read position")
 	ErrActor  = errors.New("activity feed: authenticated user required")
 	latest    = []database.Order{{Field: "createdAt", Descending: true, Chronological: true}, {Field: "id", Descending: true}}
 )
@@ -190,7 +190,7 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 	if !uuid.Valid(viewer) {
 		return ErrActor
 	}
-	if !uuid.ValidStored(id) {
+	if length := utf8.RuneCountInString(id); !utf8.ValidString(id) || length == 0 || length > maxFieldLength {
 		return ErrCursor
 	}
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
@@ -201,23 +201,17 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 		if !locked {
 			return ErrActor
 		}
-		target, err := tx.FindByID(ctx, activities, id)
-		if err != nil {
-			return err
-		}
-		position := id
-		if target != nil {
-			position = resourcewire.ID(target["id"])
-		}
 		cursor, err := tx.FindOne(ctx, cursors, []database.Condition{equal("userId", viewer)})
 		if err != nil {
 			return err
 		}
+		position := database.Record{"lastSeenActivityId": id, "updatedAt": s.clock().UTC()}
 		if cursor == nil {
-			_, err := tx.Create(ctx, cursors, database.Record{"userId": viewer, "lastSeenActivityId": position, "updatedAt": s.clock().UTC()})
+			position["userId"] = viewer
+			_, err := tx.Create(ctx, cursors, position)
 			return err
 		}
-		_, err = tx.UpdateMany(ctx, cursors, []database.Condition{equal("userId", viewer)}, database.Record{"lastSeenActivityId": position, "updatedAt": s.clock().UTC()})
+		_, err = tx.UpdateMany(ctx, cursors, []database.Condition{equal("userId", viewer)}, position)
 		return err
 	})
 }

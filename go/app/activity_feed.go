@@ -46,9 +46,6 @@ func (h handlers) mountActivityFeed(r chi.Router) {
 }
 
 func (h handlers) logActivity(w http.ResponseWriter, r *http.Request, viewer identity) {
-	if !h.limiter.allow(w, r, "activity-log", viewer.UserID, 60) {
-		return
-	}
 	input, ok := parseResourceBody(w, r, "activityFeed.error.validationFailed", activityfeed.DecodeEvent)
 	if !ok {
 		return

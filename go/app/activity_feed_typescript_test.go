@@ -104,6 +104,9 @@ func exercisePublishedActivityFeed(t *testing.T, pool database.Pool, dsn, refere
 	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":2}` {
 		t.Fatal("Go did not honor the earlier read position accepted by the published handler")
 	}
+	if got := fixture.call(500, "POST", root+"/seen", viewerToken, `{"upToId":"go-opaque-cursor"}`).Body.String(); !strings.Contains(got, `"errorKey":"activityFeed.error.markSeenFailed"`) {
+		t.Fatal("Go did not report the same PostgreSQL cursor write error as the published handler")
+	}
 	if got := fixture.call(200, "GET", root+"/unseen", authorToken, "").Body.String(); got != `{"count":3}` {
 		t.Fatal("advancing one viewer modified another viewer's read position")
 	}
@@ -165,9 +168,15 @@ try {
   assert.deepEqual(await call(200,'GET','/unseen'),{count:0})
   await call(204,'POST','/seen',JSON.stringify({upToId:first}))
   assert.deepEqual(await call(200,'GET','/unseen'),{count:1})
+  const opaqueCursor = await call(500,'POST','/seen',JSON.stringify({upToId:'go-opaque-cursor'}))
+  assert.equal(opaqueCursor.errorKey,'activityFeed.error.markSeenFailed')
+  assert.deepEqual(await call(200,'GET','/unseen'),{count:1})
   assert.deepEqual(await call(200,'GET','/feed?action=go-edited'),{data:[created],total:1,limit:20,offset:0})
   const large = await call(201,'POST','',JSON.stringify({action:'go-large-published',resourceType:'go-long-note',
     resourceId:'go-large',metadata:{note:'a'.repeat(70*1024)}}))
+  for(let i=0;i<61;i++) await call(201,'POST','',JSON.stringify({action:'go-burst',resourceType:'go-feed-burst',resourceId:'go-event-'+i}))
+  assert.equal((await call(200,'GET','/feed?resourceType=go-feed-burst')).total,61)
+  await pool.query('DELETE FROM "activities" WHERE "resourceType" = $1 AND "actorId" = $2',['go-feed-burst',viewer])
   process.stdout.write(JSON.stringify({created,invalid,largeID:large.id}))
 } finally {
   server.closeAllConnections()
