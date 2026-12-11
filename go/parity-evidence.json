@@ -6054,6 +6054,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/84fb3692f66da3303f8b81dd32b3d4868f5493f1/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-84fb3692f6.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
       }
     ]
   },
@@ -6793,6 +6799,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/84fb3692f66da3303f8b81dd32b3d4868f5493f1/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-84fb3692f6.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
       }
     ]
   },
@@ -10869,9 +10881,21 @@
       },
       {
         "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
+      },
+      {
+        "mode": "browser-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/84fb3692f66da3303f8b81dd32b3d4868f5493f1/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-84fb3692f6.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
       }
     ]
   },
@@ -14750,9 +14774,21 @@
       },
       {
         "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
+      },
+      {
+        "mode": "browser-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/84fb3692f66da3303f8b81dd32b3d4868f5493f1/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-84fb3692f6.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
       }
     ]
   },
@@ -20019,9 +20055,21 @@
       },
       {
         "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
+      },
+      {
+        "mode": "browser-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/84fb3692f66da3303f8b81dd32b3d4868f5493f1/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-84fb3692f6.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/2f75152a3fdbb630d0088a1727332bddc3b59979/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-2f75152a3f.json"
       }
     ]
   },
