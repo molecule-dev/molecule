@@ -2770,6 +2770,12 @@
   "@molecule/api-audit-file": {
     "checks": [
       {
+        "case": "file_audit_and_published_provider_share_ndjson_and_exports",
+        "mode": "contract",
+        "path": "rust/crates/audit/tests/audit_contract.rs",
+        "receipt": "rust/evidence/file-audit-published-millisecond-contract.json"
+      },
+      {
         "case": "file_audit_recovers_appends_after_an_unterminated_legacy_record",
         "mode": "contract",
         "path": "rust/crates/audit/tests/audit_contract.rs",
@@ -2801,7 +2807,7 @@
       "rust/crates/audit/src/file.rs",
       "rust/crates/audit/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-billing-routes": {
     "checks": [
