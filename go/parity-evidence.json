@@ -5468,6 +5468,18 @@
         "path": "go/bonds/database/pglite/embedded_test.go",
         "case": "TestEmbeddedPGliteStartsWithLongTempDirectory",
         "receipt": "go/evidence/local-live-pglite-socket-path-3e9f71364c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/embedded_test.go",
+        "case": "TestEmbeddedPGliteReturnsLastSimpleQueryResult",
+        "receipt": "go/evidence/local-live-pglite-last-result-eab6df2e24.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/published_typescript_test.go",
+        "case": "TestPGlitePublishedTypeScriptRoundTrip",
+        "receipt": "go/evidence/local-live-pglite-last-result-eab6df2e24.json"
       }
     ]
   },
@@ -12462,6 +12474,12 @@
         "path": "go/bonds/payments/capture/published_typescript_test.go",
         "case": "TestPublishedTypeScriptCaptureWebhookContract",
         "receipt": "go/evidence/local-live-capture-published-entitlements-ba5666d25b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/payments/capture/published_typescript_test.go",
+        "case": "TestPublishedTypeScriptCaptureCardAndRefund",
+        "receipt": "go/evidence/local-live-capture-card-refund-f104fc8528.json"
       }
     ]
   },
