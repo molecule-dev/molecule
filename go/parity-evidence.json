@@ -29499,7 +29499,7 @@
         "mode": "local-live",
         "path": "go/bonds/cron/bullmq/published_typescript_test.go",
         "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
-        "receipt": "go/evidence/local-live-bullmq-tls-db4b0eacb2.json"
+        "receipt": "go/evidence/local-live-bullmq-drain-2876e42149.json"
       },
       {
         "mode": "local-live",
@@ -29517,6 +29517,12 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/cron-bullmq"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/bullmq_test.go",
+        "case": "TestBullMQCloseDrainsRedisHandler",
+        "receipt": "go/evidence/local-live-bullmq-drain-2876e42149.json"
       }
     ]
   },
