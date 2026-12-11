@@ -95,6 +95,7 @@ func verifyPublishedCart(t *testing.T, fixture string, publishedSchema bool) {
 	}
 	var reference struct {
 		Initial, Discount, Summary, Created map[string]any
+		Rejected                            []map[string]any
 	}
 	run("exchange", &reference)
 	match := func(actual []byte, expected map[string]any, operation string) {
@@ -105,6 +106,14 @@ func verifyPublishedCart(t *testing.T, fixture string, publishedSchema bool) {
 		}
 	}
 	match(original, reference.Initial, "Go cart creation")
+	invalidHints := []string{`"price":-1`, `"price":"19.99"`, `"name":""`, `"image":123`}
+	if len(reference.Rejected) != len(invalidHints) {
+		t.Fatal("the published Cart provider omitted its invalid item responses")
+	}
+	for index, hint := range invalidHints {
+		body := fmt.Sprintf(`{"productId":%q,"quantity":1,%s}`, item.ID, hint)
+		match(app.call(400, "POST", route+"/items", goToken, body).Body.Bytes(), reference.Rejected[index], "invalid cart item hint")
+	}
 	match(app.call(200, "GET", route, goToken, "").Body.Bytes(), reference.Discount, "TypeScript coupon and quantity")
 	match(app.call(200, "GET", route+"/summary", goToken, "").Body.Bytes(), reference.Summary, "cart summary")
 	match(app.call(200, "GET", route, tsToken, "").Body.Bytes(), reference.Created, "TypeScript cart creation")
@@ -276,6 +285,10 @@ try {
     await call(200, buyer, 'GET', '')
     assert.equal((await call(404, buyer, 'DELETE', '/items/' + itemId)).errorKey, 'cart.error.itemNotFound')
     assert.equal((await call(400, owner, 'PUT', '/items/' + itemId, { quantity: 0 })).errorKey, 'cart.error.invalidQuantity')
+    const rejected=[];
+    for (const hint of [{price:-1},{price:'19.99'},{name:''},{image:123}]) {
+      rejected.push(await call(400,owner,'POST','/items',{productId,name,price:19.99,quantity:1,...hint}));
+    }
     const same = await call(201, owner, 'POST', '/items', { productId, name, price: 19.99, quantity: 1 })
     assert.equal(same.items[0].id, itemId)
     assert.equal(same.items[0].quantity, 3)
@@ -288,7 +301,7 @@ try {
     const summary = await call(200, owner, 'GET', '/summary')
     const created = await call(201, buyer, 'POST', '/items', { productId, name, price: 19.99, quantity: 2,
       metadata: { source: 'go-typescript' } })
-    process.stdout.write(JSON.stringify({ initial, discount, summary, created }))
+    process.stdout.write(JSON.stringify({ initial, discount, summary, created, rejected }))
   } else if (action === 'legacy') {
     const legacy = await call(200, owner, 'GET', '')
     assert.deepEqual(legacy.coupon, { code: 'go-shared-legacy', type: 'percentage', value: '20.00' })

@@ -122,12 +122,28 @@ func (h handlers) addCartItem(w http.ResponseWriter, r *http.Request, viewer ide
 	quantity := body["quantity"]
 	metadataType := validation.JSONType(input.Metadata)
 	quantityType := validation.JSONType(quantity)
+	priceType := validation.JSONType(body["price"])
+	nameType := validation.JSONType(body["name"])
+	imageType := validation.JSONType(body["image"])
+	var nameHint string
+	if priceType == "null" || nameType != "undefined" && (json.Unmarshal(body["name"], &nameHint) != nil || nameHint == "") ||
+		imageType != "undefined" && imageType != "null" && imageType != "string" {
+		httpmiddleware.WriteError(w, 400, "cart.error.itemRequired", "productId, name, price, and quantity are required")
+		return
+	}
 	if json.Unmarshal(body["productId"], &input.ProductID) != nil || input.ProductID == "" ||
 		len(variant) > 0 && json.Unmarshal(variant, &input.VariantID) != nil ||
 		metadataType != "undefined" && metadataType != "null" && metadataType != "object" ||
 		quantityType == "undefined" || quantityType == "null" {
 		cartResponse(w, 400, nil, cart.ErrItemRequired, "", "")
 		return
+	}
+	if priceType != "undefined" {
+		var hint float64
+		if priceType != "number" || json.Unmarshal(body["price"], &hint) != nil || hint < 0 || hint > 99_999_999.99 {
+			httpmiddleware.WriteError(w, 400, "cart.error.invalidPrice", "Price must be a non-negative number")
+			return
+		}
 	}
 	number, err := cartQuantity(quantity)
 	if err != nil {
