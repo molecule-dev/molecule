@@ -133,7 +133,7 @@ function showUpdateBanner(onUpdate: () => void): void {
       background: var(--color-surface, #1c1c1c);
       border-top: 1px solid var(--color-border, #292929);
       color: var(--color-foreground, #e0e0e0);
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: var(--font-sans, inherit);
       font-size: 18px;
       box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.3);
       animation: pwa-slide-up 0.3s ease-out;

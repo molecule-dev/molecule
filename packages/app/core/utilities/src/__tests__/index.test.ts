@@ -324,12 +324,20 @@ describe('@molecule/app-utilities', () => {
         expect(timeAgo(now - 31557600000, true)).toBe('1y ago')
       })
 
-      it('should handle invalid dates', () => {
-        // Invalid date string results in NaN timestamp, which produces NaN in calculations
-        // The actual implementation might return 'NaN years ago' or similar
-        const result = timeAgo('invalid-date')
-        // Just verify it returns a string (implementation-specific behavior)
-        expect(typeof result).toBe('string')
+      it('should handle invalid dates without returning NaN', () => {
+        expect(timeAgo('invalid-date')).toBe('')
+        expect(timeAgo(new Date('not-a-date'))).toBe('')
+        expect(timeAgo(Number.NaN)).toBe('')
+        expect(timeAgo(Number.POSITIVE_INFINITY)).toBe('')
+        expect(timeAgo('invalid-date', { invalidFallback: 'unknown' })).toBe('unknown')
+      })
+
+      it('should accept options object with custom now and abbreviate', () => {
+        const base = new Date('2025-06-01T12:00:00Z')
+        const fiveMinEarlier = new Date('2025-06-01T11:55:00Z')
+        expect(timeAgo(fiveMinEarlier, { now: base })).toBe('5 minutes ago')
+        expect(timeAgo(fiveMinEarlier, { now: base.getTime(), abbreviate: true })).toBe('5m ago')
+        expect(timeAgo(fiveMinEarlier, { now: Number.NaN, invalidFallback: '-' })).toBe('-')
       })
 
       it('should handle future dates (returns just now)', () => {

@@ -39,31 +39,38 @@ export const RelativeTime: Component<RelativeTimeProps> = (props) => {
   })
 
   /**
-   * The `<time>` element's `datetime` value.
-   * @returns The ISO string React writes.
+   * Parses `props.date` into a `Date` for attribute/tooltip formatting.
+   * @returns The parsed `Date` instance.
    */
-  const iso = (): string =>
-    props.date instanceof Date
-      ? props.date.toISOString()
-      : typeof props.date === 'string'
-        ? props.date
-        : new Date(props.date).toISOString()
+  const parsedDate = (): Date => (props.date instanceof Date ? props.date : new Date(props.date))
+
+  /**
+   * The `<time>` element's `datetime` value.
+   * @returns The ISO string React writes, or undefined for invalid dates.
+   */
+  const iso = (): string | undefined => {
+    if (typeof props.date === 'string') return props.date
+    const d = parsedDate()
+    return Number.isFinite(d.getTime()) ? d.toISOString() : undefined
+  }
 
   /**
    * The absolute-date tooltip, when a `titleLocale` is given.
    * @returns The formatted date, or undefined for no `title` attribute.
    */
-  const title = (): string | undefined =>
-    props.titleLocale !== undefined
-      ? new Intl.DateTimeFormat(props.titleLocale, {
-          dateStyle: 'full',
-          timeStyle: 'short',
-        }).format(new Date(iso()))
-      : undefined
+  const title = (): string | undefined => {
+    if (props.titleLocale === undefined) return undefined
+    const d = parsedDate()
+    if (!Number.isFinite(d.getTime())) return undefined
+    return new Intl.DateTimeFormat(props.titleLocale, {
+      dateStyle: 'full',
+      timeStyle: 'short',
+    }).format(d)
+  }
 
   return (
     <time dateTime={iso()} title={title()} class={props.className}>
-      {formatRelativeTime(props.date, clock(), props.locale ?? activeLocale())}
+      {formatRelativeTime(props.date, clock(), props.locale ?? activeLocale(), props.formatStyle)}
     </time>
   )
 }

@@ -328,6 +328,25 @@ describe('propsSchema', () => {
     const result = propsSchema.safeParse(validProps)
     expect(result.success).toBe(true)
   })
+
+  it('should accept web as pushPlatform', () => {
+    const validProps = {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      createdAt: '2024-01-01T00:00:00.000Z',
+      updatedAt: '2024-01-01T00:00:00.000Z',
+      userId: 'user-123',
+      pushPlatform: 'web' as const,
+    }
+
+    const result = propsSchema.safeParse(validProps)
+    expect(result.success).toBe(true)
+    expect(
+      pushPropsSchema.safeParse({
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        pushPlatform: 'web' as const,
+      }).success,
+    ).toBe(true)
+  })
 })
 
 describe('createPropsSchema', () => {

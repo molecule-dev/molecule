@@ -68,7 +68,7 @@ export const propsSchema = basePropsSchema.extend({
   /**
    * The platform when pushing notifications.
    */
-  pushPlatform: z.enum(['fcm', 'apn']).optional(),
+  pushPlatform: z.enum(['web', 'fcm', 'apn']).optional(),
   /**
    * The subscription data when pushing notifications.
    */
@@ -137,7 +137,7 @@ export type UpdateProps = z.infer<typeof updatePropsSchema>
  */
 export const pushPropsSchema = z.object({
   id: z.string().uuid(),
-  pushPlatform: z.enum(['fcm', 'apn']).optional(),
+  pushPlatform: z.enum(['web', 'fcm', 'apn']).optional(),
   pushSubscription: pushSubscriptionSchema,
 })
 

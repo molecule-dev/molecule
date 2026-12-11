@@ -237,6 +237,83 @@ describe('@molecule/app-keyboard-shortcuts-hotkeys', () => {
       expect(second).toHaveBeenCalledTimes(1)
       expect(p.getAll()).toHaveLength(1)
     })
+
+    it('restores the previous handler when a stacked registration unregisters', () => {
+      const p = createProvider()
+      const parent = vi.fn()
+      const modal = vi.fn()
+      const disposeParent = p.register({ keys: 'Escape', handler: parent })
+      const disposeModal = p.register({ keys: 'Escape', handler: modal })
+
+      pressKey({ key: 'Escape' })
+      expect(modal).toHaveBeenCalledTimes(1)
+      expect(parent).not.toHaveBeenCalled()
+
+      // Closing the modal restores the underlying parent Escape handler.
+      disposeModal()
+      pressKey({ key: 'Escape' })
+      expect(modal).toHaveBeenCalledTimes(1)
+      expect(parent).toHaveBeenCalledTimes(1)
+
+      disposeParent()
+      pressKey({ key: 'Escape' })
+      expect(parent).toHaveBeenCalledTimes(1)
+      expect(p.getAll()).toHaveLength(0)
+    })
+
+    it('disposing an older registration does not unbind a newer top registration', () => {
+      const p = createProvider()
+      const first = vi.fn()
+      const second = vi.fn()
+      const disposeFirst = p.register({ keys: 'ctrl+k', handler: first })
+      const disposeSecond = p.register({ keys: 'ctrl+k', handler: second })
+
+      disposeFirst()
+      pressKey({ key: 'k', ctrlKey: true })
+      expect(first).not.toHaveBeenCalled()
+      expect(second).toHaveBeenCalledTimes(1)
+
+      disposeSecond()
+      pressKey({ key: 'k', ctrlKey: true })
+      expect(second).toHaveBeenCalledTimes(1)
+      expect(p.getAll()).toHaveLength(0)
+    })
+
+    it('matches layout-independent punctuation keys like ? and # by event.key', () => {
+      const p = createProvider()
+      const help = vi.fn()
+      const del = vi.fn()
+      const disposeHelp = p.register({ keys: '?', handler: help, description: 'Show help' })
+      const disposeDel = p.register({ keys: '#', handler: del, description: 'Delete' })
+
+      const helpEvent = pressKey({ key: '?', shiftKey: true })
+      expect(help).toHaveBeenCalledTimes(1)
+      expect(helpEvent.defaultPrevented).toBe(true)
+
+      pressKey({ key: '#', shiftKey: true })
+      expect(del).toHaveBeenCalledTimes(1)
+
+      // Suppressed inside editable inputs/textareas, matching hotkeys-js filter.
+      const input = document.createElement('input')
+      document.body.appendChild(input)
+      pressKey({ key: '?', shiftKey: true }, input)
+      expect(help).toHaveBeenCalledTimes(1)
+
+      // Respects disable() / enable().
+      p.disable()
+      pressKey({ key: '?', shiftKey: true })
+      expect(help).toHaveBeenCalledTimes(1)
+      p.enable()
+      pressKey({ key: '?', shiftKey: true })
+      expect(help).toHaveBeenCalledTimes(2)
+
+      disposeHelp()
+      disposeDel()
+      pressKey({ key: '?', shiftKey: true })
+      pressKey({ key: '#', shiftKey: true })
+      expect(help).toHaveBeenCalledTimes(2)
+      expect(del).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('enable/disable', () => {

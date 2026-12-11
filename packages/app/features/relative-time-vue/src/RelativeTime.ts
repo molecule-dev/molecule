@@ -6,11 +6,11 @@
  * @module
  */
 
-import { defineComponent, h, onBeforeUnmount, ref, type VNode, watch } from 'vue'
+import { defineComponent, h, onBeforeUnmount, type PropType, ref, type VNode, watch } from 'vue'
 
 import { useLocale } from '@molecule/app-vue'
 
-import { formatRelativeTime } from './formatRelativeTime.js'
+import { formatRelativeTime, type RelativeTimeStyle } from './formatRelativeTime.js'
 
 /**
  * Live-updating relative time display ("5 minutes ago"). Re-computes on a
@@ -32,6 +32,8 @@ export const RelativeTime = defineComponent({
     date: { type: [Date, String, Number], required: true },
     /** Locale override; defaults to the app's active locale (`useLocale()`). */
     locale: String,
+    /** Output width (`'long'`, `'short'`, `'narrow'`, or `'compact'`). */
+    formatStyle: String as PropType<RelativeTimeStyle>,
     refreshMs: { type: Number, default: 60_000 },
     titleLocale: String,
     className: String,
@@ -67,23 +69,20 @@ export const RelativeTime = defineComponent({
     onBeforeUnmount(stop)
 
     return (): VNode => {
-      const { date, locale, titleLocale, className } = props
-      const iso =
-        date instanceof Date
-          ? date.toISOString()
-          : typeof date === 'string'
-            ? date
-            : new Date(date).toISOString()
+      const { date, locale, formatStyle, titleLocale, className } = props
+      const parsedDate = date instanceof Date ? date : new Date(date)
+      const valid = Number.isFinite(parsedDate.getTime())
+      const iso = typeof date === 'string' ? date : valid ? parsedDate.toISOString() : undefined
       const title =
-        titleLocale !== undefined
+        titleLocale !== undefined && valid
           ? new Intl.DateTimeFormat(titleLocale, { dateStyle: 'full', timeStyle: 'short' }).format(
-              new Date(iso),
+              parsedDate,
             )
           : undefined
       return h(
         'time',
         { datetime: iso, title, class: className },
-        formatRelativeTime(date, clock.value, locale ?? activeLocale.value),
+        formatRelativeTime(date, clock.value, locale ?? activeLocale.value, formatStyle),
       )
     }
   },

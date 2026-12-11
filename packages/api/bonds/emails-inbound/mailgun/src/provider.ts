@@ -42,19 +42,21 @@ import {
 } from './utilities.js'
 
 /**
- * Reads the Mailgun API key from the environment, throwing a generic
- * configuration error (without revealing any value) when it is unset.
+ * Reads the Mailgun webhook signing key from the environment, preferring
+ * `MAILGUN_WEBHOOK_SIGNING_KEY` (dedicated HTTP webhook signing key) and
+ * falling back to `MAILGUN_API_KEY` (legacy accounts). Throws a tagged
+ * configuration error (without revealing any value) when neither is set.
  *
- * @returns The Mailgun API key string.
+ * @returns The Mailgun webhook signing key string.
  */
-const getApiKey = (): string => {
-  const apiKey = process.env.MAILGUN_API_KEY
-  if (!apiKey) {
+const getSigningKey = (): string => {
+  const signingKey = process.env.MAILGUN_WEBHOOK_SIGNING_KEY || process.env.MAILGUN_API_KEY
+  if (!signingKey) {
     // Tagged config-missing error → clean 503 + 'config.notConfigured', with the
     // registered definition's description + setup URL (see classifyTaggedError).
     throw configNotConfiguredError('MAILGUN_API_KEY', 'inbound email')
   }
-  return apiKey
+  return signingKey
 }
 
 /**
@@ -100,23 +102,24 @@ const safeEqualHex = (a: string, b: string): boolean => {
  * Routes.
  *
  * Distinguishes SERVER MISCONFIGURATION from a genuinely invalid webhook:
- * an unset `MAILGUN_API_KEY` THROWS the tagged `config.notConfigured` error
- * (mapped by the API error middleware to a clean 503) instead of returning
- * `false`. Stale timestamps, missing signing fields, and a tampered
- * signature all still resolve to `false` (401) — those ARE the "this
- * request is not from Mailgun" class. Collapsing every failure mode into
- * the same `false` made a misconfigured server indistinguishable from
- * active forgery, with no trace either way (see
+ * when neither `MAILGUN_WEBHOOK_SIGNING_KEY` nor `MAILGUN_API_KEY` is set,
+ * this THROWS the tagged `config.notConfigured` error (mapped by the API
+ * error middleware to a clean 503) instead of returning `false`. Stale
+ * timestamps, missing signing fields, and a tampered signature all still
+ * resolve to `false` (401) — those ARE the "this request is not from
+ * Mailgun" class. Collapsing every failure mode into the same `false` made
+ * a misconfigured server indistinguishable from active forgery, with no
+ * trace either way (see
  * integration-audit-findings.md → [email] ambiguous-failure).
  *
  * @param _headers - HTTP headers (unused — Mailgun signs via form fields).
  * @param body - Raw HTTP request body (form-encoded).
  * @returns `true` when the signature verifies and the timestamp is fresh;
  *   `false` for a malformed/stale/forged webhook.
- * @throws {Error} The tagged `config.notConfigured` error when
- *   `MAILGUN_API_KEY` is unset — a caller MUST NOT treat this as `false`
- *   (that would 401-with-no-trace every inbound webhook instead of
- *   surfacing the actionable 503).
+ * @throws {Error} The tagged `config.notConfigured` error when neither
+ *   `MAILGUN_WEBHOOK_SIGNING_KEY` nor `MAILGUN_API_KEY` is set — a caller
+ *   MUST NOT treat this as `false` (that would 401-with-no-trace every
+ *   inbound webhook instead of surfacing the actionable 503).
  */
 export const verifySignature = async (
   _headers: Record<string, string | string[] | undefined>,
@@ -126,7 +129,7 @@ export const verifySignature = async (
   // misconfiguration, not "signature invalid," and must propagate as the
   // tagged config error so the caller (the API error middleware) can 503
   // instead of silently 401ing every webhook. See @throws above.
-  const apiKey = getApiKey()
+  const signingKey = getSigningKey()
 
   const fields = parseFormBody(body)
   const timestamp = fields.timestamp
@@ -142,7 +145,7 @@ export const verifySignature = async (
   const nowSeconds = Math.floor(Date.now() / 1000)
   if (Math.abs(nowSeconds - ts) > getReplayWindowSeconds()) return false
 
-  const expected = createHmac('sha256', apiKey)
+  const expected = createHmac('sha256', signingKey)
     .update(timestamp + token)
     .digest('hex')
 
@@ -236,7 +239,7 @@ const deriveStableFallbackId = (
   subject: string,
 ): string => {
   const digest = createHash('sha256')
-    .update(`${from} ${dateHeader ?? ''} ${subject}`)
+    .update(`${from}\0${dateHeader ?? ''}\0${subject}`)
     .digest('hex')
   return `mailgun-${digest.slice(0, 32)}`
 }

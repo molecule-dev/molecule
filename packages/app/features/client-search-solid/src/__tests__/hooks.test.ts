@@ -153,4 +153,41 @@ describe('useListNavigation', () => {
     setCount(0)
     expect(nav.activeIndex()).toBe(-1)
   })
+
+  it('supports homeEnd opt-out, skips Home/End in textareas, and handles selectOnTab and selectFirstOnEnter', () => {
+    const onSelect = vi.fn()
+    const nav = run(() =>
+      useListNavigation(() => ({
+        count: 3,
+        onSelect,
+        selectOnTab: true,
+        selectFirstOnEnter: true,
+      })),
+    )
+    const ta = document.createElement('textarea')
+    ta.addEventListener('keydown', nav.onKeyDown)
+    const homeInTa = key('Home')
+    const endInTa = key('End')
+    ta.dispatchEvent(homeInTa)
+    ta.dispatchEvent(endInTa)
+    expect(nav.activeIndex()).toBe(-1)
+    expect(homeInTa.defaultPrevented).toBe(false)
+    expect(endInTa.defaultPrevented).toBe(false)
+
+    nav.onKeyDown(key('Enter'))
+    expect(onSelect).toHaveBeenLastCalledWith(0)
+    nav.onKeyDown(key('Tab'))
+    expect(onSelect).toHaveBeenLastCalledWith(0)
+
+    const shiftTab = key('Tab', { shiftKey: true })
+    nav.onKeyDown(shiftTab)
+    expect(onSelect).toHaveBeenCalledTimes(2)
+    expect(shiftTab.defaultPrevented).toBe(false)
+
+    const noHomeEnd = run(() => useListNavigation(() => ({ count: 3, homeEnd: false })))
+    const homeEv = key('Home')
+    noHomeEnd.onKeyDown(homeEv)
+    expect(noHomeEnd.activeIndex()).toBe(-1)
+    expect(homeEv.defaultPrevented).toBe(false)
+  })
 })
