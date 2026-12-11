@@ -10504,12 +10504,18 @@
         "mode": "contract",
         "path": "rust/crates/oauth-external/tests/slack_contract.rs",
         "receipt": "rust/evidence/slack-oauth-published-oidc-stub.json"
+      },
+      {
+        "case": "slack_matches_the_typescript_provider_against_loopback",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/slack_contract.rs",
+        "receipt": "rust/evidence/slack-oauth-published-failure-telemetry-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/oauth-external/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-oauth-twitter": {
     "status": "partial",

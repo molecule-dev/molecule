@@ -12914,7 +12914,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "slack_oauth_uses_scoped_oidc_claims_and_rejects_invalid_callbacks",
@@ -12932,6 +12932,12 @@
           "mode": "contract",
           "path": "rust/crates/oauth-external/tests/slack_contract.rs",
           "receipt": "rust/evidence/slack-oauth-published-oidc-stub.json"
+        },
+        {
+          "case": "slack_matches_the_typescript_provider_against_loopback",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/slack_contract.rs",
+          "receipt": "rust/evidence/slack-oauth-published-failure-telemetry-contract.json"
         }
       ],
       "implementation": [
