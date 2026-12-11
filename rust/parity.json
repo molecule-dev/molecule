@@ -1401,6 +1401,24 @@
           "mode": "vendor-live",
           "path": "rust/crates/embeddings/tests/embedding_contract.rs",
           "receipt": "rust/evidence/openai-embeddings-live.json"
+        },
+        {
+          "case": "openai_preserves_gateway_metadata_and_accepts_large_responses",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+          "receipt": "rust/evidence/openai-embeddings-published-gateway-contract.json"
+        },
+        {
+          "case": "openai_gateway_matches_the_published_embedding_provider",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+          "receipt": "rust/evidence/openai-embeddings-published-gateway-contract.json"
+        },
+        {
+          "case": "openai_embeddings_live_rust_inputs",
+          "mode": "vendor-live",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+          "receipt": "rust/evidence/openai-embeddings-gateway-recheck-live.json"
         }
       ],
       "implementation": [

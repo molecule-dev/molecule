@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "382f5a8769887f8daf09ec4380a0808a71ac65e7",
+  "sourceTree": "9b1178b0b4d14a7218007bd0e9922e569c0f82fc",
+  "cases": [
+    "openai_preserves_gateway_metadata_and_accepts_large_responses",
+    "openai_gateway_matches_the_published_embedding_provider"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-embeddings-openai@1.0.7",
+    "fixture": "rust/crates/embeddings/tests/openai-embeddings-reference.mjs"
+  },
+  "scope": "The same loopback gateway received identical requests from the native and installed published providers. The existing version segment was preserved once, omitted usage and model metadata fell back to typed defaults, integral decimal usage was retained, and a 17 MiB JSON fixture returned its complete embedding. The broader embedding suite and strict Clippy passed on the same source.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
