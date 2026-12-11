@@ -11943,6 +11943,12 @@
         "mode": "contract",
         "path": "rust/crates/qr-code/tests/published_encoding.rs",
         "receipt": "rust/evidence/qr-code-published-legacy-byte-contract.json"
+      },
+      {
+        "case": "legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route",
+        "mode": "contract",
+        "path": "rust/crates/qr-code/tests/published_encoding.rs",
+        "receipt": "rust/evidence/qr-code-configured-published-route-contract.json"
       }
     ],
     "implementation": [
