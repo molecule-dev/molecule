@@ -60,9 +60,10 @@ var extensionName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 // EmbeddedPool owns its engine and its private Unix socket.
 type EmbeddedPool struct {
 	*Pool
-	closeEngine func() error
-	once        sync.Once
-	closeErr    error
+	dataDirectory string
+	closeEngine   func() error
+	once          sync.Once
+	closeErr      error
 }
 
 var (
@@ -138,8 +139,11 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 		_ = cleanup()
 		return nil, err
 	}
-	return &EmbeddedPool{Pool: pool, closeEngine: cleanup}, nil
+	return &EmbeddedPool{Pool: pool, dataDirectory: dir, closeEngine: cleanup}, nil
 }
+
+// DataDirectory returns the canonical database directory or MemoryDirectory.
+func (p *EmbeddedPool) DataDirectory() string { return p.dataDirectory }
 
 func socketDirectory() (string, error) {
 	root, err := filepath.Abs(os.TempDir())

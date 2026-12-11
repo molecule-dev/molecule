@@ -83,6 +83,7 @@ func TestPGlitePublishedTypeScriptRoundTrip(t *testing.T) {
 
 const publishedPGliteFixture = `
 import assert from 'node:assert/strict'
+import { realpath } from 'node:fs/promises'
 import { applyMigrations, createPool, createStore, databasePgliteSecretDefinitions, sqlCapabilities } from '@molecule/api-database-pglite'
 import { create, setPool, setStore, withTransaction } from '@molecule/api-database'
 
@@ -101,6 +102,7 @@ try {
   }
   const batch = await pool.query("SELECT 'go;first' AS ignored; SELECT 9007199254740993::bigint AS tally, true AS verified, NULL::text AS missing")
   assert.deepEqual(batch.rows, [{ tally: '9007199254740993', verified: true, missing: null }])
+  assert.equal(await realpath(pool.dataDir), await realpath(process.argv[1]))
   await applyMigrations(pool, [
     { name: '0001_create.sql', sql: 'SELECT go_should_not_replay' },
     { name: '0002_seed.sql', sql: "INSERT INTO go_pglite_records (id, label) VALUES ('go-type-seed', 'go-typescript')" },

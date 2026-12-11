@@ -121,6 +121,10 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 			t.Fatalf("could not start the private PGlite engine: %v", err)
 		}
 		t.Cleanup(func() { _ = pool.Close() })
+		resolvedDirectory, err := filepath.EvalSymlinks(directory)
+		if err != nil || pool.DataDirectory() != resolvedDirectory {
+			t.Fatal("the pool did not report its resolved database directory")
+		}
 		alias := filepath.Join(t.TempDir(), "go-pglite-alias")
 		if err := os.Symlink(directory, alias); err != nil {
 			t.Fatal(err)
@@ -143,11 +147,15 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 		if err := pool.Close(); err != nil || pool.Close() != nil {
 			t.Fatalf("could not stop the managed engine cleanly: %v", err)
 		}
+		cfg.DataDir = alias
 		reopened, err := OpenEmbedded(ctx, cfg)
 		if err != nil {
 			t.Fatalf("could not restart the engine after releasing its directory lease: %v", err)
 		}
 		defer reopened.Close()
+		if reopened.DataDirectory() != resolvedDirectory {
+			t.Fatal("the pool reported the symbolic link instead of the database directory")
+		}
 		row, err := reopened.DataStore().FindByID(ctx, table, "go-embedded")
 		if err != nil || row["label"] != "go-persistent" {
 			t.Fatal("restarting the managed engine lost the persisted record")
@@ -171,6 +179,9 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 			t.Fatalf("could not start an independent in-memory engine: %v", err)
 		}
 		defer second.Close()
+		if first.DataDirectory() != MemoryDirectory || second.DataDirectory() != MemoryDirectory {
+			t.Fatal("the in-memory pools did not report the memory directory")
+		}
 		if _, err := first.Exec(ctx, "CREATE TABLE "+table+" (id TEXT PRIMARY KEY)"); err != nil {
 			t.Fatal(err)
 		}
