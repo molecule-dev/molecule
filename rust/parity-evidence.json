@@ -3989,6 +3989,12 @@
   "@molecule/api-database": {
     "checks": [
       {
+        "case": "postgres_nested_value_arrays_match_the_published_driver",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/postgres-published-nested-value-arrays-local-live.json"
+      },
+      {
         "case": "sqlite_configured_default_is_lazy_shared_and_reopened_after_close",
         "mode": "contract",
         "path": "rust/crates/sqlx/tests/database_contract.rs"
@@ -4458,6 +4464,12 @@
   },
   "@molecule/api-database-postgresql": {
     "checks": [
+      {
+        "case": "postgres_nested_value_arrays_match_the_published_driver",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/postgres-published-nested-value-arrays-local-live.json"
+      },
       {
         "case": "postgres_intervals_match_the_published_driver_including_fractional_units",
         "mode": "local-live",
