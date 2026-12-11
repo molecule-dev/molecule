@@ -9,10 +9,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/password"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	requestanalytics "github.com/molecule-dev/molecule/go/middleware/analytics"
 	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
 	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
@@ -24,6 +26,7 @@ type accountManager struct {
 	passwords password.Provider
 	clock     func() time.Time
 	provision *userresource.Provisioner
+	events    *requestanalytics.Middleware
 }
 
 var _ userresource.AccountService = (*accountManager)(nil)
@@ -124,6 +127,7 @@ func (a *accountManager) CreateAccount(ctx context.Context, writer http.Response
 		}
 		return userresource.AccountSession{}, accountFailure(http.StatusInternalServerError, "failedToCreateUser", "Could not create the user.", "", "")
 	}
+	recordUserEvent(a.events, "user.signup", userID, analytics.Properties{"method": "password"})
 	return a.session(writer, row, token, deviceID), nil
 }
 
@@ -133,7 +137,7 @@ func (a *accountManager) SignIn(ctx context.Context, writer http.ResponseWriter,
 		email = ""
 	}
 	if username == "" && email == "" || input.Password == "" && input.ResetToken == "" || len(input.Password) > userresource.MaxPasswordBytes || utf8.RuneCountInString(input.Device) > 255 {
-		return userresource.AccountSession{}, unusableCredentials()
+		return a.rejectSignIn()
 	}
 	row, err := a.store.credentials(ctx, username, email)
 	if err != nil {
@@ -150,14 +154,20 @@ func (a *accountManager) SignIn(ctx context.Context, writer http.ResponseWriter,
 		var valid bool
 		resetHash, valid = checkResetCredential(input.ResetToken, row, a.clock())
 		if !valid {
-			return userresource.AccountSession{}, unusableCredentials()
+			return a.rejectSignIn()
 		}
 	}
+	userID, _ := row["id"].(string)
 	secret, step, failure := a.verifyTwoFactor(row, input.TOTP)
 	if failure != nil {
+		switch failure.Reason {
+		case "two-factor-required":
+			recordUserEvent(a.events, "user.two_factor_required", userID, nil)
+		case "two-factor-invalid":
+			recordUserEvent(a.events, "user.two_factor_failed", userID, nil)
+		}
 		return userresource.AccountSession{}, failure
 	}
-	userID, _ := row["id"].(string)
 	user, err := a.store.user(ctx, userID)
 	if err != nil || user == nil {
 		return userresource.AccountSession{}, accountFailure(http.StatusInternalServerError, "loginFailed", "Login failed.", "", "")
@@ -173,11 +183,22 @@ func (a *accountManager) SignIn(ctx context.Context, writer http.ResponseWriter,
 	}
 	if !created {
 		if secret != "" && resetHash == "" {
+			recordUserEvent(a.events, "user.two_factor_failed", userID, nil)
 			return userresource.AccountSession{}, accountFailure(http.StatusForbidden, "invalidTwoFactorToken", "Invalid two-factor code.", "two-factor-invalid", "twoFactorToken")
 		}
-		return userresource.AccountSession{}, unusableCredentials()
+		return a.rejectSignIn()
 	}
+	method := "password"
+	if resetHash != "" {
+		method = "reset_token"
+	}
+	recordUserEvent(a.events, "user.login", userID, analytics.Properties{"method": method})
 	return a.session(writer, user, token, deviceID), nil
+}
+
+func (a *accountManager) rejectSignIn() (userresource.AccountSession, error) {
+	recordUserEvent(a.events, "user.login_failed", "", analytics.Properties{"reason": "invalid_credentials"})
+	return userresource.AccountSession{}, unusableCredentials()
 }
 
 func (a *accountManager) verifyTwoFactor(row object, token string) (string, int64, *userresource.AccountError) {

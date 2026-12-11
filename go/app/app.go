@@ -882,8 +882,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy, scheme: authScheme, useCookies: cookieSessions,
 			secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies},
 	}
+	var accounts *accountManager
 	if resources[ResourceUser] {
-		accounts := &accountManager{store: s, auth: h.auth, registry: registry, passwords: passwords, clock: clock}
+		accounts = &accountManager{store: s, auth: h.auth, registry: registry, passwords: passwords, clock: clock}
 		if dataStore != nil {
 			accounts.provision, err = userresource.NewProvisioner(dataStore, passwords, userresource.ProvisionConfig{Clock: clock})
 			if err != nil {
@@ -1180,7 +1181,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		router.Use(httpmiddleware.RequestLog(cfg.Logger))
 	}
 	var metrics *requestanalytics.Middleware
-	if cfg.AnalyticsMiddleware != nil || (h.projects != nil || h.statusPage != nil) && cfg.Analytics != nil {
+	if cfg.AnalyticsMiddleware != nil || (accounts != nil || h.projects != nil || h.statusPage != nil) && cfg.Analytics != nil {
 		var opts requestanalytics.Config
 		if cfg.AnalyticsMiddleware != nil {
 			opts = *cfg.AnalyticsMiddleware
@@ -1196,6 +1197,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 		h.resourceEvents = metrics
+		if accounts != nil {
+			accounts.events = metrics
+		}
 		if cfg.AnalyticsMiddleware != nil {
 			router.Use(metrics.Wrap)
 		}
@@ -1257,7 +1261,7 @@ func (a *Application) RequireAccount(next func(http.ResponseWriter, *http.Reques
 	})
 }
 
-// Close drains request analytics and releases the pool. Callers manage the
+// Close drains queued analytics and releases the pool. Callers manage the
 // lifecycle of any analytics provider shared with the app.
 func (a *Application) Close() error {
 	if a.metrics == nil {

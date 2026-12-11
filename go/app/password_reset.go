@@ -59,6 +59,7 @@ func (h handlers) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		if sendErr := h.reset.send(r, email, token); sendErr != nil && h.reset.log != nil {
 			h.reset.log.Log(r.Context(), logger.Warn, "Password reset email delivery failed")
 		}
+		recordUserEvent(h.resourceEvents, "user.password_reset_requested", id, nil)
 	}
 	// The same response covers unknown users, queued mail, and transport failures.
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"success": true})
@@ -136,6 +137,7 @@ func (h handlers) resetPassword(w http.ResponseWriter, r *http.Request) {
 		userError(w, http.StatusUnauthorized, "invalidToken", "Invalid token.")
 		return
 	}
+	recordUserEvent(h.resourceEvents, "user.password_reset_completed", user, nil)
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"success": true})
 }
 

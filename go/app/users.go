@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/internal/wiretext"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	userresource "github.com/molecule-dev/molecule/go/resources/user"
@@ -308,6 +309,15 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 		userError(w, http.StatusNotFound, "notFound", "User not found.")
 		return
 	}
+	if h.resourceEvents != nil {
+		var changed []string
+		for _, field := range []string{"username", "name", "emailVerified", "email", "avatar", "bio", "oauthData"} {
+			if _, wrote := fields[field]; wrote || field == "email" && input.Email.set {
+				changed = append(changed, field)
+			}
+		}
+		recordUserEvent(h.resourceEvents, "user.profile_updated", session.UserID, analytics.Properties{"fields": changed})
+	}
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": props})
 }
 
@@ -357,7 +367,7 @@ func (h handlers) updatePassword(w http.ResponseWriter, r *http.Request, session
 	}
 	row, readErr := h.store.userSecrets(r.Context(), session.UserID)
 	if readErr != nil {
-		userError(w, http.StatusInternalServerError, "failedToReadUser", "Could not read the user.")
+		userError(w, http.StatusInternalServerError, "failedToUpdatePassword", "Could not update the password.")
 		return
 	}
 	oldHash, _ := row["passwordHash"].(string)
@@ -384,6 +394,7 @@ func (h handlers) updatePassword(w http.ResponseWriter, r *http.Request, session
 		userError(w, http.StatusInternalServerError, "failedToUpdatePassword", "Could not update the password.")
 		return
 	}
+	recordUserEvent(h.resourceEvents, "user.password_changed", session.UserID, nil)
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"success": true})
 }
 
@@ -394,6 +405,7 @@ func (h handlers) deleteUser(w http.ResponseWriter, r *http.Request, session ide
 	}
 	h.invalidatePlan(session.UserID)
 	h.auth.clear(w)
+	recordUserEvent(h.resourceEvents, "user.deleted", session.UserID, nil)
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": object{"id": session.UserID}})
 }
 

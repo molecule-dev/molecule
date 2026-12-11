@@ -55,6 +55,7 @@ func (h handlers) twoFactor(w http.ResponseWriter, r *http.Request, session iden
 			return
 		}
 		if !verified.Valid {
+			recordUserEvent(h.resourceEvents, "user.two_factor_failed", session.UserID, nil)
 			userError(w, http.StatusForbidden, "invalidToken", "Invalid two-factor code.")
 			return
 		}
@@ -64,9 +65,15 @@ func (h handlers) twoFactor(w http.ResponseWriter, r *http.Request, session iden
 			return
 		}
 		if !updated {
+			recordUserEvent(h.resourceEvents, "user.two_factor_failed", session.UserID, nil)
 			userError(w, http.StatusForbidden, "invalidToken", "Invalid two-factor code.")
 			return
 		}
+		event := "user.two_factor_disabled"
+		if enabled {
+			event = "user.two_factor_enabled"
+		}
+		recordUserEvent(h.resourceEvents, event, session.UserID, nil)
 		httpmiddleware.WriteJSON(w, http.StatusOK, object{"twoFactorEnabled": enabled})
 	default:
 		userError(w, http.StatusBadRequest, "invalidAction", "Invalid two-factor action.")
