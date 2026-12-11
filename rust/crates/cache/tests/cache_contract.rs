@@ -1004,10 +1004,39 @@ async fn memcached_live_typescript_published_package_interoperates() {
     };
     run_memcached_published_fixture(&endpoint, &prefix, "seed").await;
     let cache = native();
+    let long_node_key = format!("rust-node-{}", "segment".repeat(48));
+    let long_native_key = format!("rust-native-{}", "segment".repeat(48));
+    let long_tag = format!("rust-tag-{}", "segment".repeat(48));
+    let long_removed_key = format!("rust-removed-{}", "segment".repeat(48));
+    let long_removed_tag = format!("rust-invalidated-{}", "segment".repeat(48));
     assert_eq!(
         cache.get("rust-node").await.unwrap(),
         Some(json!({"writer":"node"}))
     );
+    assert_eq!(
+        cache
+            .get_many(std::slice::from_ref(&long_node_key))
+            .await
+            .unwrap(),
+        BTreeMap::from([(long_node_key.clone(), json!({"writer":"node","long":true}))])
+    );
+    assert_eq!(
+        cache.get(&long_removed_key).await.unwrap(),
+        Some(Value::Bool(true))
+    );
+    cache.invalidate_tag(&long_removed_tag).await.unwrap();
+    assert!(!cache.has(&long_removed_key).await.unwrap());
+    cache
+        .set(
+            &long_native_key,
+            json!({"writer":"rust","long":true}),
+            Options {
+                ttl: Some(Duration::from_secs(30)),
+                tags: vec![long_tag],
+            },
+        )
+        .await
+        .unwrap();
     cache
         .set(
             "rust-native",
@@ -1034,6 +1063,8 @@ async fn memcached_live_typescript_published_package_interoperates() {
     run_memcached_published_fixture(&endpoint, &prefix, "verify").await;
     assert!(!cache.has("rust-native").await.unwrap());
     assert!(!cache.has("rust-node").await.unwrap());
+    assert!(!cache.has(&long_node_key).await.unwrap());
+    assert!(!cache.has(&long_native_key).await.unwrap());
     let fresh = native();
     assert!(!fresh.has("rust-replace").await.unwrap());
     assert_eq!(
@@ -1078,6 +1109,9 @@ async fn memcached_live_typescript_ketama_interoperates_across_two_servers() {
     let keys = (0..48)
         .map(|index| format!("rust-batch-{index}"))
         .collect::<Vec<_>>();
+    let long_keys = (0..16)
+        .map(|index| format!("rust-batch-{index}-{}", "segment".repeat(48)))
+        .collect::<Vec<_>>();
     for (index, key) in keys.iter().enumerate() {
         cache
             .set(
@@ -1086,6 +1120,19 @@ async fn memcached_live_typescript_ketama_interoperates_across_two_servers() {
                 Options {
                     tags: vec!["rust-batch-tag".into()],
                     ttl: Some(Duration::from_secs(60)),
+                },
+            )
+            .await
+            .unwrap();
+    }
+    for (index, key) in long_keys.iter().enumerate() {
+        cache
+            .set(
+                key,
+                json!({"index":index,"long":true}),
+                Options {
+                    ttl: Some(Duration::from_secs(60)),
+                    ..tagged("rust-batch-tag")
                 },
             )
             .await
@@ -1109,14 +1156,25 @@ async fn memcached_live_typescript_ketama_interoperates_across_two_servers() {
     assert_eq!(first.len() + second.len(), keys.len());
     assert!(first.keys().all(|key| !second.contains_key(key)));
     assert_eq!(cache.get_many(&keys).await.unwrap().len(), keys.len());
+    assert_eq!(
+        cache.get_many(&long_keys).await.unwrap().len(),
+        long_keys.len()
+    );
 
     run_memcached_published_fixture(&endpoints, &prefix, "cluster-exchange").await;
     assert!(cache.get_many(&keys).await.unwrap().is_empty());
+    assert!(cache.get_many(&long_keys).await.unwrap().is_empty());
     let node_keys = ["rust-node-object".to_owned(), "rust-node-null".to_owned()];
     let entries = cache.get_many(&node_keys).await.unwrap();
     assert_eq!(entries.len(), 2);
     assert_eq!(entries["rust-node-object"], json!({"writer":"node"}));
     assert_eq!(entries["rust-node-null"], Value::Null);
+    let long_node_key = format!("rust-node-{}", "segment".repeat(48));
+    assert_eq!(
+        cache.get(&long_node_key).await.unwrap(),
+        Some(json!({"writer":"node","long":true}))
+    );
+    assert!(cache.delete(&long_node_key).await.unwrap());
     cache.invalidate_tag("rust-node-tag").await.unwrap();
     assert!(cache.get_many(&node_keys).await.unwrap().is_empty());
     assert_eq!(cache.get("rust-keep").await.unwrap(), Some(json!(true)));

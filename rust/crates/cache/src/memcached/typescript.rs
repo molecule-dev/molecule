@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, HashMap},
     sync::Mutex,
     time::{Duration, Instant},
@@ -57,10 +58,14 @@ impl Clients {
     fn gets(&self, keys: &[&str]) -> Result<HashMap<String, Vec<u8>>, CacheError> {
         let mut by_node: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for &key in keys {
-            by_node.entry(self.node(key)).or_default().push(key);
+            by_node
+                .entry(self.node(key))
+                .or_default()
+                .push(wire_key(key));
         }
         let mut values = HashMap::new();
         for (node, keys) in by_node {
+            let keys = keys.iter().map(AsRef::as_ref).collect::<Vec<_>>();
             values.extend(self.connections[node].gets(&keys).map_err(unavailable)?);
         }
         Ok(values)
@@ -156,7 +161,7 @@ impl Namespace {
             .into_iter()
             .zip(physical_keys)
             .filter_map(|(key, physical)| {
-                let raw = raw.remove(physical)?;
+                let raw = raw.remove(wire_key(physical).as_ref())?;
                 let text = String::from_utf8_lossy(&raw);
                 let text = text.replace("\\\r", "\r").replace("\\\n", "\n");
                 let value = serde_json::from_str(&text).unwrap_or(Value::String(text));
@@ -184,17 +189,21 @@ impl Namespace {
         detach(clients, &prefix, &full_key, &index)?;
         clients
             .for_key(&full_key)
-            .set(&full_key, body, ttl)
+            .set(wire_key(&full_key).as_ref(), body, ttl)
             .map_err(unavailable)?;
         if !tags.is_empty() {
             let member = format!("{full_key}{WIRE_LINE_END}");
             for tag_key in tag_keys {
-                append_member(clients.for_key(&tag_key), &tag_key, &member)?;
+                append_member(
+                    clients.for_key(&tag_key),
+                    wire_key(&tag_key).as_ref(),
+                    &member,
+                )?;
             }
             clients
                 .for_key(&index)
                 .set(
-                    &index,
+                    wire_key(&index).as_ref(),
                     format!("{}{WIRE_LINE_END}", tags.join(WIRE_LINE_END)),
                     ttl,
                 )
@@ -209,7 +218,7 @@ impl Namespace {
         detach(clients, &prefix, &full_key, &tag_index(&prefix, key)?)?;
         clients
             .for_key(&full_key)
-            .delete(&full_key)
+            .delete(wire_key(&full_key).as_ref())
             .map_err(unavailable)
     }
 
@@ -217,7 +226,11 @@ impl Namespace {
         let prefix = self.prefix(clients)?;
         let tag_key = tag_log(&prefix, tag)?;
         let client = clients.for_key(&tag_key);
-        if let Some(log) = client.get::<String>(&tag_key).map_err(unavailable)? {
+        let tag_key = wire_key(&tag_key);
+        if let Some(log) = client
+            .get::<String>(tag_key.as_ref())
+            .map_err(unavailable)?
+        {
             for member in wire_lines(&log) {
                 if member
                     .strip_prefix(&prefix)
@@ -225,12 +238,12 @@ impl Namespace {
                 {
                     clients
                         .for_key(member)
-                        .delete(member)
+                        .delete(wire_key(member).as_ref())
                         .map_err(unavailable)?;
                 }
             }
         }
-        client.delete(&tag_key).map_err(unavailable)?;
+        client.delete(tag_key.as_ref()).map_err(unavailable)?;
         Ok(())
     }
 
@@ -278,24 +291,43 @@ fn check_token(value: &str) -> Result<(), CacheError> {
     Ok(())
 }
 
+fn check_logical_key(value: &str) -> Result<(), CacheError> {
+    if value.is_empty()
+        || (value.len() > 250 && value.encode_utf16().count() <= 250)
+        || value.bytes().any(|byte| byte <= b' ' || byte == 127)
+    {
+        return Err(CacheError::InvalidNamespace);
+    }
+    Ok(())
+}
+
+fn wire_key(logical: &str) -> Cow<'_, str> {
+    // node-memcached routes using the original key and hashes oversized keys only on the wire.
+    if logical.len() > 250 && logical.encode_utf16().count() > 250 {
+        Cow::Owned(format!("{:x}", Md5::digest(logical)))
+    } else {
+        Cow::Borrowed(logical)
+    }
+}
+
 fn data_key(prefix: &str, key: &str) -> Result<String, CacheError> {
     if key.starts_with("_tag:") || key.starts_with("_tags:") {
         return Err(CacheError::InvalidNamespace);
     }
     let full_key = format!("{prefix}{key}");
-    check_token(&full_key)?;
+    check_logical_key(&full_key)?;
     Ok(full_key)
 }
 
 fn tag_index(prefix: &str, key: &str) -> Result<String, CacheError> {
     let index = format!("{prefix}_tags:{key}");
-    check_token(&index)?;
+    check_logical_key(&index)?;
     Ok(index)
 }
 
 fn tag_log(prefix: &str, tag: &str) -> Result<String, CacheError> {
     let log = format!("{prefix}_tag:{tag}");
-    check_token(&log)?;
+    check_logical_key(&log)?;
     Ok(log)
 }
 
@@ -327,12 +359,13 @@ fn append_member(client: &Client, tag_key: &str, member: &str) -> Result<(), Cac
 
 fn detach(clients: &Clients, prefix: &str, full_key: &str, index: &str) -> Result<(), CacheError> {
     let client = clients.for_key(index);
-    if let Some(tags) = client.get::<String>(index).map_err(unavailable)? {
+    let index = wire_key(index);
+    if let Some(tags) = client.get::<String>(index.as_ref()).map_err(unavailable)? {
         for tag in wire_lines(&tags).filter(|tag| !tag.is_empty()) {
             let key = tag_log(prefix, tag)?;
-            prune(clients.for_key(&key), &key, full_key)?;
+            prune(clients.for_key(&key), wire_key(&key).as_ref(), full_key)?;
         }
-        client.delete(index).map_err(unavailable)?;
+        client.delete(index.as_ref()).map_err(unavailable)?;
     }
     Ok(())
 }
