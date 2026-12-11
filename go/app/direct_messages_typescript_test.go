@@ -68,9 +68,11 @@ func verifyPublishedDirectMessages(t *testing.T, fixture string, publishedSchema
 		t.Fatal("Go could not create the shared pagination thread")
 	}
 	seedDirectMessagePages(t, pool, first, paginationThread.ID)
+	cursors := []string{"2026-12-07T00:01Z", "2026-12-07T01:01+0100", "2026-12-07t01:01:00+0100", "2026-12-07T00:00:59.999999999Z"}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", publishedDirectMessagesProgram, first, second, outsider, native.ID, sent.ID)
+	args := append([]string{"--input-type=module", "--eval", publishedDirectMessagesProgram, first, second, outsider, native.ID, sent.ID}, cursors...)
+	command := exec.CommandContext(ctx, "node", args...)
 	command.Dir = fixture
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_REFERENCE_DATABASE_URL=" + dsn}
 	output, err := command.Output()
@@ -84,8 +86,10 @@ func verifyPublishedDirectMessages(t *testing.T, fixture string, publishedSchema
 		Errors         []map[string]any
 		CappedThreads  message.ThreadPage
 		CappedMessages message.MessagePage
+		CursorPages    []message.MessagePage
 	}
-	if json.Unmarshal(output, &reference) != nil || reference.Foreign.ID != paginationThread.ID || !isID(reference.Reply.ID) || len(reference.Errors) != 4 {
+	if json.Unmarshal(output, &reference) != nil || reference.Foreign.ID != paginationThread.ID || !isID(reference.Reply.ID) ||
+		len(reference.Errors) != 4 || len(reference.CursorPages) != len(cursors) {
 		t.Fatal("the published direct message provider returned an invalid result")
 	}
 	for index, body := range [][]byte{
@@ -120,6 +124,12 @@ func verifyPublishedDirectMessages(t *testing.T, fixture string, publishedSchema
 	if !reflect.DeepEqual(threads, reference.CappedThreads) || !reflect.DeepEqual(messages, reference.CappedMessages) {
 		t.Fatal("Go and the published resource disagreed on paginated rows or legacy attachments")
 	}
+	for index, cursor := range cursors {
+		body := app.call(200, "GET", route+"/"+paginationThread.ID+"/messages?limit=2&before="+url.QueryEscape(cursor), firstToken, "").Body.Bytes()
+		if json.Unmarshal(body, &page) != nil || !reflect.DeepEqual(page, reference.CursorPages[index]) {
+			t.Fatalf("direct messages returned a different published page with cursor %q", cursor)
+		}
+	}
 }
 
 const publishedDirectMessagesProgram = `
@@ -130,7 +140,7 @@ import {setPool,setStore} from '@molecule/api-database';
 import {createPool,createStore} from '@molecule/api-database-postgresql';
 import {requestHandlerMap,routes} from '@molecule/api-resource-message';
 
-const [first,second,outsider,id,sentId] = process.argv.slice(1);
+const [first,second,outsider,id,sentId,...cursors] = process.argv.slice(1);
 const pool = createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL});
 setPool(pool);
 setStore(createStore(pool));
@@ -179,7 +189,11 @@ try {
   assert.equal(cappedThreads.data.length,200);
   assert.equal(cappedMessages.data.length,200);
   assert.deepEqual(cappedMessages.data[0].attachments,[]);
-  process.stdout.write(JSON.stringify({foreign,reply,page,errors,cappedThreads,cappedMessages}));
+  const cursorPages=[];
+  for (const cursor of cursors) {
+    cursorPages.push(await call('GET','/'+foreign.id+'/messages?limit=2&before='+encodeURIComponent(cursor),first,200));
+  }
+  process.stdout.write(JSON.stringify({foreign,reply,page,errors,cappedThreads,cappedMessages,cursorPages}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();

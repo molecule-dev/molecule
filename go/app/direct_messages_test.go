@@ -187,6 +187,11 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 	if json.Unmarshal(f.call(200, "GET", path+"/messages?limit=-5&before=2026-12-08", secondToken, "").Body.Bytes(), &page) != nil || page.Limit != 1 || len(page.Data) != 1 {
 		t.Fatal("a date-only cursor or negative limit did not follow TypeScript pagination")
 	}
+	if json.Unmarshal(f.call(200, "GET", path+"/messages?limit=1&before=2026-12-08T00:00Z", secondToken, "").Body.Bytes(), &page) != nil ||
+		page.Limit != 1 || len(page.Data) != 1 {
+		t.Fatal("an ISO cursor with minute precision did not select the same page")
+	}
+	errorIs(400, "GET", path+"/messages?before=2026-12-08T00:00:00,1Z", secondToken, "", validationKey, "Invalid message timestamp")
 	f.call(204, "POST", alias+"/read", secondToken, "")
 	unread(secondToken, 0)
 	f.call(204, "DELETE", direct+firstMessage.ID, firstToken, "")

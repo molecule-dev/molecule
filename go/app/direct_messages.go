@@ -93,11 +93,8 @@ func (h handlers) listDirectMessages(w http.ResponseWriter, r *http.Request, vie
 	threadID := chi.URLParam(r, "threadId")
 	var before *time.Time
 	if values := r.URL.Query()["before"]; len(values) == 1 && values[0] != "" {
-		date, err := time.Parse(time.RFC3339Nano, values[0])
-		if err != nil {
-			date, err = time.Parse(time.DateOnly, values[0])
-		}
-		if err != nil {
+		date, valid := directMessageCursor(values[0])
+		if !valid {
 			// Resolve the participant before disclosing a cursor error.
 			if _, accessErr := h.directMessages.Read(r.Context(), viewer.UserID, threadID); accessErr != nil {
 				directMessageResponse(w, 200, nil, accessErr, "listMessagesFailed", "Failed to list messages")
@@ -106,11 +103,23 @@ func (h handlers) listDirectMessages(w http.ResponseWriter, r *http.Request, vie
 			directMessageValidation(w, "Invalid message timestamp")
 			return
 		}
-		date = date.Truncate(time.Millisecond)
 		before = &date
 	}
 	out, err := h.directMessages.ListMessages(r.Context(), viewer.UserID, threadID, limit, before)
 	directMessageResponse(w, 200, out, err, "listMessagesFailed", "Failed to list messages")
+}
+
+func directMessageCursor(value string) (time.Time, bool) {
+	if strings.ContainsRune(value, ',') {
+		return time.Time{}, false
+	}
+	value = strings.ToUpper(value)
+	for _, format := range []string{time.RFC3339Nano, "2006-01-02T15:04Z07:00", "2006-01-02T15:04:05-0700", "2006-01-02T15:04-0700", time.DateOnly} {
+		if date, err := time.Parse(format, value); err == nil {
+			return date.UTC().Truncate(time.Millisecond), true
+		}
+	}
+	return time.Time{}, false
 }
 
 func (h handlers) sendDirectMessage(w http.ResponseWriter, r *http.Request, viewer identity) {
