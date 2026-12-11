@@ -9805,6 +9805,12 @@
   "@molecule/api-oauth-github": {
     "checks": [
       {
+        "case": "github_reports_oauth_failures_without_request_values",
+        "mode": "contract",
+        "path": "rust/crates/oauth-external/tests/github_contract.rs",
+        "receipt": "rust/evidence/github-oauth-failure-telemetry-contract.json"
+      },
+      {
         "case": "github_matches_published_profiles_grant_errors_and_setup_metadata",
         "mode": "contract",
         "path": "rust/crates/oauth-external/tests/github_contract.rs",

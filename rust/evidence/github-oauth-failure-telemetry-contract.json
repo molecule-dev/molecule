@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "572dfcc2f559d434ef95cf7023fbf50e6e0f51ec",
+  "sourceTree": "dde68fa9e9d500b9c70a8296890f9610b31d1e9d",
+  "verifiedAt": "2026-12-11T02:45:45Z",
+  "scope": "The application analytics reporter received seven distinct failure classes for unconfigured OAuth, grant rejection, a missing token, HTTP transport refusals, an invalid profile, and an optional email lookup failure. The test checked typed 400, 401, and 429 results and confirmed that request values and provider response content were absent. The pinned provider and Rust agreed across thirteen loopback flows. The full Rust OAuth suite and strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-oauth-github@1.2.5",
+    "node": "24.22.3"
+  },
+  "cases": [
+    "github_reports_oauth_failures_without_request_values",
+    "github_matches_published_profiles_grant_errors_and_setup_metadata"
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0,
+    "differentialCases": 13
+  }
+}
