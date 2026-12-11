@@ -28,14 +28,21 @@ type process struct {
 }
 
 type startProcess struct {
-	Process process `json:"process"`
-	Stdin   bool    `json:"stdin"`
+	Process process   `json:"process"`
+	Stdin   bool      `json:"stdin"`
+	PTY     *terminal `json:"pty,omitempty"`
 }
+
+type terminal struct {
+	Size codesandbox.TerminalSize `json:"size"`
+}
+
+type processData struct{ Stdout, Stderr, PTY []byte }
 
 type processEvent struct {
 	Event struct {
 		Start *struct{ PID uint32 }
-		Data  *struct{ Stdout, Stderr []byte }
+		Data  *processData
 		End   *struct {
 			ExitCode int
 			Error    string
@@ -71,28 +78,60 @@ func readFrame(input io.Reader) (byte, []byte, error) {
 }
 
 func (h *handle) Exec(ctx context.Context, command string, options codesandbox.ExecOptions) (result codesandbox.ExecResult, err error) {
-	if strings.TrimSpace(command) == "" || len(command) > 65_536 || strings.ContainsRune(command, 0) ||
-		(options.Directory != "" && !validPath(options.Directory)) || !validEnvironment(options.Environment) {
-		return result, codesandbox.ErrInput
-	}
 	timeout := options.Timeout
 	if timeout == 0 {
 		timeout = 30 * time.Second
 	}
-	if timeout < time.Millisecond || timeout > time.Hour {
-		return result, codesandbox.ErrInput
-	}
-	payload, err := frameJSON(startProcess{Process: process{
-		Command: "/bin/bash", Arguments: []string{"-l", "-c", command}, Directory: options.Directory, Environment: options.Environment,
-	}})
+	input, err := processRequest(command, options, timeout)
 	if err != nil {
 		return result, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	transport, header, err := h.connectGuest(timeout, connectJSON)
+	stream, pid, err := h.start(ctx, input, timeout)
 	if err != nil {
 		return result, err
+	}
+	defer stream.Close()
+	var stdout, stderr bytes.Buffer
+	var ended bool
+	result.ExitCode, ended, err = processEvents(ctx, stream, func(data *processData) error {
+		if len(data.PTY) != 0 || stdout.Len()+stderr.Len()+len(data.Stdout)+len(data.Stderr) > maxExecOutput {
+			return codesandbox.ErrOutput
+		}
+		stdout.Write(data.Stdout)
+		stderr.Write(data.Stderr)
+		return nil
+	})
+	if !ended {
+		err = errors.Join(err, h.discardProcess(ctx, pid))
+	}
+	if err != nil {
+		return result, err
+	}
+	result.Stdout = strings.ToValidUTF8(stdout.String(), "\uFFFD")
+	result.Stderr = strings.ToValidUTF8(stderr.String(), "\uFFFD")
+	return result, nil
+}
+
+func processRequest(command string, options codesandbox.ExecOptions, timeout time.Duration) (startProcess, error) {
+	if strings.TrimSpace(command) == "" || len(command) > 65_536 || strings.ContainsRune(command, 0) ||
+		(options.Directory != "" && !validPath(options.Directory)) || !validEnvironment(options.Environment) || timeout < time.Millisecond || timeout > time.Hour {
+		return startProcess{}, codesandbox.ErrInput
+	}
+	return startProcess{Process: process{
+		Command: "/bin/bash", Arguments: []string{"-l", "-c", command}, Directory: options.Directory, Environment: options.Environment,
+	}}, nil
+}
+
+func (h *handle) start(ctx context.Context, input startProcess, timeout time.Duration) (io.ReadCloser, uint32, error) {
+	payload, err := frameJSON(input)
+	if err != nil {
+		return nil, 0, err
+	}
+	transport, header, err := h.connectGuest(timeout, connectJSON)
+	if err != nil {
+		return nil, 0, err
 	}
 	header.Set("Connect-Protocol-Version", "1")
 	header.Set("Connect-Timeout-Ms", strconv.FormatInt(timeout.Milliseconds(), 10))
@@ -101,73 +140,79 @@ func (h *handle) Exec(ctx context.Context, command string, options codesandbox.E
 		Method: http.MethodPost, URL: "/process.Process/Start", Body: payload, Header: header,
 	})
 	if err != nil {
-		return result, failure(err)
+		return nil, 0, failure(err)
 	}
-	defer stream.Body.Close()
-	var pid uint32
-	var ended bool
-	defer func() {
-		if pid != 0 && !ended {
-			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			defer cancel()
-			err = errors.Join(err, h.killProcess(cleanup, pid))
+	flag, data, err := readFrame(stream.Body)
+	var event processEvent
+	if err != nil || flag != 0 || json.Unmarshal(data, &event) != nil || event.Event.Start == nil || event.Event.Start.PID == 0 {
+		_ = stream.Body.Close()
+		if ctx.Err() != nil {
+			return nil, 0, ctx.Err()
 		}
-	}()
-	var stdout, stderr bytes.Buffer
+		return nil, 0, codesandbox.ErrOutput
+	}
+	return stream.Body, event.Event.Start.PID, nil
+}
+
+func processEvents(ctx context.Context, stream io.Reader, receive func(*processData) error) (exitCode int, ended bool, err error) {
 	for {
-		flag, data, err := readFrame(stream.Body)
+		flag, data, err := readFrame(stream)
 		if err != nil {
 			if ctx.Err() != nil {
-				return result, ctx.Err()
+				return exitCode, ended, ctx.Err()
 			}
-			return result, err
+			return exitCode, ended, err
 		}
 		if flag == 2 {
 			var end struct{ Error json.RawMessage }
 			if json.Unmarshal(data, &end) != nil || end.Error != nil && string(end.Error) != "null" || !ended {
-				return result, codesandbox.ErrOutput
+				return exitCode, ended, codesandbox.ErrOutput
 			}
-			result.Stdout = strings.ToValidUTF8(stdout.String(), "\uFFFD")
-			result.Stderr = strings.ToValidUTF8(stderr.String(), "\uFFFD")
-			return result, nil
+			return exitCode, true, nil
 		}
 		var event processEvent
 		if json.Unmarshal(data, &event) != nil || ended {
-			return result, codesandbox.ErrOutput
+			return exitCode, ended, codesandbox.ErrOutput
 		}
 		switch {
-		case event.Event.Start != nil && pid == 0 && event.Event.Start.PID != 0:
-			pid = event.Event.Start.PID
-		case event.Event.Data != nil && pid != 0:
-			chunk := event.Event.Data
-			if stdout.Len()+stderr.Len()+len(chunk.Stdout)+len(chunk.Stderr) > maxExecOutput {
-				return result, codesandbox.ErrOutput
+		case event.Event.Data != nil:
+			if err := receive(event.Event.Data); err != nil {
+				return exitCode, ended, err
 			}
-			stdout.Write(chunk.Stdout)
-			stderr.Write(chunk.Stderr)
-		case event.Event.End != nil && pid != 0:
+		case event.Event.End != nil:
 			ended = true
-			if event.Event.End.ExitCode < 0 || event.Event.End.ExitCode == 0 && event.Event.End.Error != "" {
-				return result, codesandbox.ErrOutput
+			// E2B uses -1 when the guest exits on a signal instead of returning a status code.
+			if event.Event.End.ExitCode < -1 || event.Event.End.ExitCode == 0 && event.Event.End.Error != "" {
+				return exitCode, ended, codesandbox.ErrOutput
 			}
-			result.ExitCode = event.Event.End.ExitCode
-		case event.Event.Keepalive != nil && pid != 0:
+			exitCode = event.Event.End.ExitCode
+		case event.Event.Keepalive != nil:
 		default:
-			return result, codesandbox.ErrOutput
+			return exitCode, ended, codesandbox.ErrOutput
 		}
 	}
 }
 
+func (h *handle) discardProcess(ctx context.Context, pid uint32) error {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	return h.killProcess(cleanup, pid)
+}
+
 func (h *handle) killProcess(ctx context.Context, pid uint32) error {
+	err := h.processRPC(ctx, "SendSignal", map[string]any{"process": map[string]uint32{"pid": pid}, "signal": 9})
+	if errors.Is(err, codesandbox.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+func (h *handle) processRPC(ctx context.Context, method string, request any) error {
 	transport, header, err := h.connectGuest(5*time.Second, "application/json")
 	if err != nil {
 		return err
 	}
 	header.Set("Connect-Protocol-Version", "1")
-	_, err = transport.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: "/process.Process/SendSignal", Header: header,
-		Body: map[string]any{"process": map[string]uint32{"pid": pid}, "signal": 9}})
-	if err = failure(err); errors.Is(err, codesandbox.ErrNotFound) {
-		return nil
-	}
-	return err
+	_, err = transport.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: "/process.Process/" + method, Header: header, Body: request})
+	return failure(err)
 }

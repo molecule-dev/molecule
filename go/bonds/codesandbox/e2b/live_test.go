@@ -356,3 +356,88 @@ func TestE2BReadOnlyLive(t *testing.T) {
 		t.Fatal("passive reads woke the suspended sandbox")
 	}
 }
+
+func TestE2BProcessStreamsLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_STREAMS") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B process verification requires configured credentials and explicit opt-in")
+	}
+	scope := "go-" + strings.ToLower(rand.Text())
+	p, err := New(Config{Scope: scope, Template: "base", Lifetime: 3 * time.Minute})
+	if err != nil {
+		t.Fatal("could not configure E2B process verification")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	instance, err := p.Create(ctx, codesandbox.Create{ProjectID: scope, Ephemeral: true})
+	if err != nil {
+		t.Fatal("could not create the isolated E2B command sandbox")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := p.Destroy(cleanup, instance.ID()); err != nil {
+			t.Error("could not clean up the process fixture sandbox")
+		}
+	})
+	spawner := instance.(codesandbox.ProcessSpawner)
+	for _, mode := range []string{"pipes", "terminal"} {
+		t.Run(mode, func(t *testing.T) {
+			options := codesandbox.SpawnOptions{ExecOptions: codesandbox.ExecOptions{Timeout: 20 * time.Second}}
+			command := `printf 'go-ready\n'; IFS= read -r line; printf 'go-pipe:%s\n' "$line"; printf 'go-stderr\n' >&2; exit 7`
+			stream := codesandbox.ProcessStdout
+			if mode == "terminal" {
+				options.Terminal = &codesandbox.TerminalSize{Columns: 80, Rows: 24}
+				command = `stty -echo; printf 'go-ready\n'; IFS= read -r line; printf 'go-pty:%s:' "$line"; stty size`
+				stream = codesandbox.ProcessPTY
+			}
+			child, err := spawner.Spawn(ctx, command, options)
+			if err != nil || child.PID() == 0 {
+				t.Fatal("the live stream did not acknowledge an actual process")
+			}
+			defer child.Kill(ctx)
+			var primary, secondary strings.Builder
+			for chunk := range child.Output() {
+				if chunk.Stream != stream {
+					secondary.Write(chunk.Data)
+					continue
+				}
+				primary.Write(chunk.Data)
+				if strings.Contains(primary.String(), "go-ready") {
+					break
+				}
+			}
+			if !strings.Contains(primary.String(), "go-ready") {
+				t.Fatal("the live process did not stream output before receiving input")
+			}
+			if mode == "terminal" {
+				if err := child.Resize(ctx, codesandbox.TerminalSize{Columns: 114, Rows: 49}); err != nil {
+					t.Fatal("the live terminal did not resize its PTY")
+				}
+			}
+			if err := child.WriteInput(ctx, []byte("go-live-input\n")); err != nil {
+				t.Fatal("the live E2B command rejected its input")
+			}
+			for chunk := range child.Output() {
+				if chunk.Stream == stream {
+					primary.Write(chunk.Data)
+				} else {
+					secondary.Write(chunk.Data)
+				}
+			}
+			exit, err := child.Wait(ctx)
+			if mode == "pipes" && (err != nil || exit != 7 || !strings.Contains(primary.String(), "go-pipe:go-live-input") || secondary.String() != "go-stderr\n") {
+				t.Fatal("the live pipe process did not preserve input, error output, and nonzero exit")
+			}
+			if mode == "terminal" && (err != nil || exit != 0 || !strings.Contains(primary.String(), "go-pty:go-live-input:49 114") || secondary.Len() != 0) {
+				t.Fatal("the live terminal did not preserve input, output, and resized geometry")
+			}
+		})
+	}
+	child, err := spawner.Spawn(ctx, "sleep 30", codesandbox.SpawnOptions{})
+	if err != nil || child.Kill(ctx) != nil {
+		t.Fatal("could not stop the long-running fixture by its process handle")
+	}
+	if exit, err := child.Wait(ctx); err != nil || exit == 0 {
+		t.Fatal("the live process did not report the observed signal exit")
+	}
+}

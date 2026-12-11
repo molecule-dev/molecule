@@ -237,6 +237,46 @@ type ExecResult struct {
 	ExitCode       int
 }
 
+type TerminalSize struct {
+	Columns int `json:"cols"`
+	Rows    int `json:"rows"`
+}
+
+type SpawnOptions struct {
+	ExecOptions
+	Terminal *TerminalSize
+}
+
+type ProcessStream string
+
+const (
+	ProcessStdout ProcessStream = "stdout"
+	ProcessStderr ProcessStream = "stderr"
+	ProcessPTY    ProcessStream = "pty"
+)
+
+type ProcessOutput struct {
+	Stream ProcessStream
+	Data   []byte
+}
+
+// Process is a running command. Read Output while the process runs. A caller
+// that cannot keep up receives ErrOutput from Wait when the bounded queue fills.
+// Wait may report an exit code of -1 when the guest exits on a signal.
+type Process interface {
+	PID() uint32
+	Output() <-chan ProcessOutput
+	Wait(context.Context) (int, error)
+	WriteInput(context.Context, []byte) error
+	Resize(context.Context, TerminalSize) error
+	Kill(context.Context) error
+}
+
+type ProcessSpawner interface {
+	Sandbox
+	Spawn(context.Context, string, SpawnOptions) (Process, error)
+}
+
 type DirEntry struct {
 	Name          string
 	Directory     bool
