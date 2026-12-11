@@ -260,6 +260,8 @@ import {createPaymentsCaptureProvider, PaymentsCaptureLedger} from '@molecule/ap
 const p = createPaymentsCaptureProvider({ledger:new PaymentsCaptureLedger(), now:()=>Date.UTC(2026,9,7,12), strictCatalog:true,
   catalog:{'price_go-monthly':{productId:'prod_go-base',interval:'month',currency:'eur',unitAmount:1600}}});
 const userId = 'go-card-refund-fixture';
+await assert.rejects(p.createSetupIntent({customerId:'cus_go-missing'}));
+assert.equal(await p.getPaymentMethod('pm_go-missing'),null);
 const setup = await p.createSetupIntent({metadata:{userId,'go-suite':'go-card-refund'}});
 assert.ok(setup.clientSecret.endsWith('_secret_capture'));
 const card = p.confirmSetupIntent(setup.id);
@@ -276,10 +278,12 @@ const partiallyRefunded = p.refund({subscriptionId:checkout.subscriptionId,amoun
 assert.ok(await p.verifySubscription(checkout.id));
 const fullyRefunded = p.refund({subscriptionId:checkout.subscriptionId,reason:'go-full'});
 assert.equal(await p.verifySubscription(checkout.id),null);
+await assert.rejects(p.verifyReceipt('go-fake-store-receipt','prod_go-base'));
 const state = p.getCaptured();
 process.stdout.write(JSON.stringify({brand:detached.brand,last4:detached.last4,month:detached.expMonth,year:detached.expYear,
   setup:state.setupIntents[0].status,checkout:checkout.status,subscription:state.subscriptions[0].status,
   partial:partiallyRefunded.amount,full:fullyRefunded.amount,currency:fullyRefunded.currency,
+  operations:state.operations.map(({method,outcome})=>[method,outcome]),
   canceled:[partiallyRefunded.canceledSubscription,fullyRefunded.canceledSubscription]}));
 `
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -292,13 +296,20 @@ process.stdout.write(JSON.stringify({brand:detached.brand,last4:detached.last4,m
 		Brand, Last4, Setup, Checkout, Subscription, Currency string
 		Month, Year, Partial, Full                            int64
 		Canceled                                              []bool
+		Operations                                            [][2]string
 	}
 	var published result
-	if err != nil || json.Unmarshal(output, &published) != nil || len(published.Canceled) != 2 {
+	if err != nil || json.Unmarshal(output, &published) != nil || len(published.Canceled) != 2 || len(published.Operations) != 10 {
 		t.Fatal("the published capture provider did not finish the synthetic card and refund fixture")
 	}
-	p, _ := captureFixture(t, false)
+	p, clock := captureFixture(t, false)
 	const userID = "go-card-refund-fixture"
+	if _, err := p.CreateSetup(ctx, payments.SetupInput{CustomerID: "cus_go-missing"}); !errors.Is(err, ErrNotFound) {
+		t.Fatal("Go accepted a setup without a known customer")
+	}
+	if _, err := p.Card(ctx, "pm_go-missing"); !errors.Is(err, payments.ErrMethodMissing) {
+		t.Fatal("Go returned a saved card that does not exist")
+	}
 	setup, err := p.CreateSetup(ctx, payments.SetupInput{Metadata: map[string]string{"userId": userID, "go-suite": "go-card-refund"}})
 	if err != nil || setup.CustomerID == "" || setup.LiveMode {
 		t.Fatal("Go could not create the synthetic setup")
@@ -344,6 +355,9 @@ process.stdout.write(JSON.stringify({brand:detached.brand,last4:detached.last4,m
 	if _, err := p.VerifyPayment(ctx, proof); !errors.Is(err, payments.ErrInvalidProof) {
 		t.Fatal("the canceled plan kept granting an entitlement")
 	}
+	if _, err := p.VerifyPayment(ctx, payments.Proof{Receipt: "go-fake-store-receipt", ProductID: "prod_go-base"}); !errors.Is(err, ErrUnsupported) {
+		t.Fatal("the capture provider accepted a native store receipt")
+	}
 	subscription, err := p.Subscription(ctx, checkout.SubscriptionID)
 	if err != nil {
 		t.Fatal("the synthetic subscription disappeared after a refund")
@@ -351,6 +365,16 @@ process.stdout.write(JSON.stringify({brand:detached.brand,last4:detached.last4,m
 	actual := result{Brand: detached.Brand, Last4: detached.Last4, Month: detached.ExpMonth, Year: detached.ExpYear,
 		Setup: state.Setups[0].Status, Checkout: checkout.Status, Subscription: string(subscription.Status),
 		Partial: *partial.Amount, Full: *full.Amount, Currency: full.Currency, Canceled: []bool{partial.CanceledSubscription, full.CanceledSubscription}}
+	for _, op := range p.Snapshot().Operations {
+		switch op.Method {
+		case "createCheckout", "confirmSetup", "refund":
+			continue // The Go API also records its generic payment calls and development helpers.
+		}
+		if !op.At.Equal(*clock) || op.Reference == "go-fake-store-receipt" {
+			t.Fatal("an operation used the wrong clock or recorded a native store receipt")
+		}
+		actual.Operations = append(actual.Operations, [2]string{op.Method, op.Outcome})
+	}
 	if !reflect.DeepEqual(actual, published) {
 		t.Fatal("Go and the published provider recorded different card or refund transitions")
 	}

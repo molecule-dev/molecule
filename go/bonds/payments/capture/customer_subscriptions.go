@@ -32,13 +32,15 @@ func (p *Provider) UpdateUserSubscription(ctx context.Context, input UserSubscri
 	if err := ctx.Err(); err != nil {
 		return UserSubscriptionResult{}, err
 	}
+	p.ledger.mu.Lock()
+	defer p.ledger.mu.Unlock()
+	reference, outcome := "", "error"
+	defer func() { p.log("updateSubscription", reference, outcome) }()
 	price, found := p.price(input.NewProductID)
 	if !found || input.UserID == "" || input.Quantity > 10_000 {
 		return UserSubscriptionResult{}, nil
 	}
 	quantity := max(1, input.Quantity)
-	p.ledger.mu.Lock()
-	defer p.ledger.mu.Unlock()
 	if previous := p.latestSubscriptionForUser(input.UserID); previous != nil {
 		switch previous.Status {
 		case payments.Active, payments.Trialing:
@@ -46,7 +48,7 @@ func (p *Provider) UpdateUserSubscription(ctx context.Context, input UserSubscri
 				return UserSubscriptionResult{}, nil
 			}
 			previous.PriceID, previous.ProductID, previous.Quantity = input.NewProductID, price.ProductID, quantity
-			p.log("updateSubscription", previous.ID, "ok")
+			reference, outcome = previous.ID, "ok"
 			return UserSubscriptionResult{Updated: true, Subscription: &UserSubscriptionState{
 				ExpiresAt: previous.PeriodEnd.UTC().Format("2006-01-02T15:04:05.000Z"), AutoRenews: !previous.CancelAtPeriodEnd,
 			}}, nil
@@ -59,7 +61,7 @@ func (p *Provider) UpdateUserSubscription(ctx context.Context, input UserSubscri
 	for _, session := range p.ledger.records.Checkouts {
 		if session.Status == "open" && session.UserID == input.UserID && session.PriceID == input.NewProductID &&
 			session.Quantity == quantity && p.now().Sub(session.CreatedAt) < checkoutReuseWindow {
-			p.log("updateSubscription", session.ID, "ok")
+			reference, outcome = session.ID, "ok"
 			return UserSubscriptionResult{CheckoutURL: session.URL}, nil
 		}
 	}
@@ -72,7 +74,7 @@ func (p *Provider) UpdateUserSubscription(ctx context.Context, input UserSubscri
 	if err != nil {
 		return UserSubscriptionResult{}, err
 	}
-	p.log("updateSubscription", session.ID, "ok")
+	reference, outcome = session.ID, "ok"
 	return UserSubscriptionResult{CheckoutURL: session.URL}, nil
 }
 
@@ -85,6 +87,7 @@ func (p *Provider) CancelUserSubscription(ctx context.Context, userID string) (b
 	defer p.ledger.mu.Unlock()
 	sub := p.latestSubscriptionForUser(userID)
 	if sub == nil || sub.Status == payments.Canceled || sub.Status == payments.Expired {
+		p.log("cancelSubscription", "", "error")
 		return false, nil
 	}
 	sub.CancelAtPeriodEnd = true
@@ -101,12 +104,15 @@ func (p *Provider) CreateUserPortal(ctx context.Context, userID, destination str
 	defer p.ledger.mu.Unlock()
 	customer := p.customerForUser(userID)
 	if customer == nil {
+		p.log("createPortalSession", "", "null")
 		return nil, nil
 	}
 	result, err := p.portal(customer, destination)
 	if err != nil {
+		p.log("createPortalSession", "", "error")
 		return nil, err
 	}
+	p.log("createPortalSession", result.ID, "ok")
 	return &result, nil
 }
 

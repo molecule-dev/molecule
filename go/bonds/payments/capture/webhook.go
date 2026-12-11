@@ -270,10 +270,12 @@ func (p *Provider) verifyWebhook(headers http.Header, payload []byte, now time.T
 		input.Created > 0 && !input.LiveMode
 	p.ledger.mu.Lock()
 	p.ledger.records.Deliveries = append(p.ledger.records.Deliveries, Delivery{ID: input.ID, Type: input.Type, Verified: valid, ReceivedAt: now})
-	p.ledger.mu.Unlock()
+	defer p.ledger.mu.Unlock()
 	if !valid {
+		p.log("handleWebhookEvent", "", "null")
 		return payments.Webhook{}, payments.ErrInvalidSignature
 	}
+	p.log("handleWebhookEvent", input.ID, "ok")
 	return payments.Webhook{ID: input.ID, Type: input.Type, Created: time.Unix(input.Created, 0).UTC(), Data: input.Data.Object}, nil
 }
 

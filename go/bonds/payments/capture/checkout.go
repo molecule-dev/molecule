@@ -314,12 +314,14 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 	}
 	if proof.Receipt != "" {
 		p.ledger.mu.Lock()
-		p.log("verifyPayment", "", "refused")
+		p.log("verifyReceipt", "", "refused")
 		p.ledger.mu.Unlock()
 		return payments.Verified{}, ErrUnsupported
 	}
 	p.ledger.mu.Lock()
 	defer p.ledger.mu.Unlock()
+	outcome := "null"
+	defer func() { p.log("verifySubscription", proof.Reference, outcome) }()
 	actual, owner := proof.Reference, ""
 	if strings.HasPrefix(proof.Reference, "cs_") {
 		session := p.session(proof.Reference)
@@ -342,7 +344,7 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 		}
 	}
 	end, auto := sub.PeriodEnd, !sub.CancelAtPeriodEnd
-	p.log("verifyPayment", sub.ID, "ok")
+	outcome = "ok"
 	return payments.Verified{
 		ProductID: sub.ProductID, PriceID: sub.PriceID, TransactionID: sub.ID, CustomerID: sub.CustomerID,
 		BuyerRef: owner, ViaCheckout: owner != "", ExpiresAt: &end, AutoRenews: &auto,
@@ -359,7 +361,11 @@ func (p *Provider) Portal(ctx context.Context, customerID, destination string) (
 	if customer == nil {
 		return payments.HostedSession{}, ErrNotFound
 	}
-	return p.portal(customer, destination)
+	result, err := p.portal(customer, destination)
+	if err == nil {
+		p.log("createPortal", result.ID, "ok")
+	}
+	return result, err
 }
 
 // portal creates a billing portal receipt while the caller holds the ledger lock.
@@ -378,6 +384,5 @@ func (p *Provider) portal(customer *Customer, destination string) (payments.Host
 	p.ledger.records.PortalSessions = append(p.ledger.records.PortalSessions, PortalSession{
 		HostedSession: ref, CustomerID: customer.ID, UserID: customer.UserID, CreatedAt: p.now(),
 	})
-	p.log("createPortal", ref.ID, "ok")
 	return ref, nil
 }

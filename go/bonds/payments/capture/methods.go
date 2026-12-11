@@ -54,11 +54,14 @@ func (p *Provider) CreateSetup(ctx context.Context, input payments.SetupInput) (
 	}
 	p.ledger.mu.Lock()
 	defer p.ledger.mu.Unlock()
+	reference, outcome := input.CustomerID, "error"
+	defer func() { p.log("createSetupIntent", reference, outcome) }()
 	prior, hash, err := p.operation("setup", input.IdempotencyKey, input)
 	if err != nil {
 		return payments.SetupIntent{}, err
 	}
 	if prior != "" {
+		reference, outcome = prior, "ok"
 		return setupResult(p.setup(prior)), nil
 	}
 	customerID := input.CustomerID
@@ -75,7 +78,7 @@ func (p *Provider) CreateSetup(ctx context.Context, input payments.SetupInput) (
 		Status: "requires_payment_method", Metadata: maps.Clone(input.Metadata), CreatedAt: p.now()}
 	p.ledger.records.Setups = append(p.ledger.records.Setups, setup)
 	p.remember("setup", input.IdempotencyKey, setup.ID, hash)
-	p.log("createSetup", setup.ID, "ok")
+	reference, outcome = setup.ID, "ok"
 	return setupResult(&setup), nil
 }
 
@@ -120,8 +123,10 @@ func (p *Provider) Card(ctx context.Context, id string) (payments.Card, error) {
 	p.ledger.mu.Lock()
 	defer p.ledger.mu.Unlock()
 	if card := p.card(id); card != nil {
+		p.log("getPaymentMethod", id, "ok")
 		return card.Card, nil
 	}
+	p.log("getPaymentMethod", id, "null")
 	return payments.Card{}, payments.ErrMethodMissing
 }
 
@@ -133,9 +138,10 @@ func (p *Provider) DetachCard(ctx context.Context, id string) error {
 	defer p.ledger.mu.Unlock()
 	card := p.card(id)
 	if card == nil || card.CustomerID == "" {
+		p.log("detachPaymentMethod", id, "error")
 		return payments.ErrMethodMissing
 	}
 	card.CustomerID = ""
-	p.log("detachCard", id, "ok")
+	p.log("detachPaymentMethod", id, "ok")
 	return nil
 }
