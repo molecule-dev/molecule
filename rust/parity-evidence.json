@@ -2218,6 +2218,12 @@
         "receipt": "rust/evidence/native-backing-contracts-live.json"
       },
       {
+        "case": "chroma_shares_collections_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/vector/tests/vector_contract.rs",
+        "receipt": "rust/evidence/chroma-published-shared-collections-live.json"
+      },
+      {
         "case": "pgvector_live_collection_and_similarity_contract",
         "mode": "local-live",
         "path": "rust/crates/vector/tests/pgvector_contract.rs",
@@ -2257,7 +2263,7 @@
     "implementation": [
       "rust/crates/vector/src/chroma.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-vector-store-memory": {
     "checks": [
@@ -15890,10 +15896,22 @@
         "receipt": "rust/evidence/search-configured-docker-live.json"
       },
       {
+        "case": "meilisearch_live_search_contract",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/search_contract.rs",
+        "receipt": "rust/evidence/cloud-docker-search-service-recheck-live.json"
+      },
+      {
         "case": "typesense_live_search_contract",
         "mode": "local-live",
         "path": "rust/crates/search/tests/search_contract.rs",
         "receipt": "rust/evidence/search-configured-docker-live.json"
+      },
+      {
+        "case": "typesense_live_search_contract",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/search_contract.rs",
+        "receipt": "rust/evidence/cloud-docker-search-service-recheck-live.json"
       },
       {
         "case": "typesense_fails_over_for_reads_and_upserts_with_scoped_credentials",

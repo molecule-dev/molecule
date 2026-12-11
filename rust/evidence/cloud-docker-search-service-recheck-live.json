@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "513cef1923714a40da6a6380c6c17efb4f0b5e13",
+  "sourceTree": "e507d90c3bc49e068e83dc0a1af69471df8cd115",
+  "environment": "Saved molecule Codex Cloud with local Docker ChromaDB, Meilisearch, and Typesense",
+  "isolationPrefix": "rust-",
+  "scope": "The native contracts used the restarted Cloud's isolated Chroma instance and the configured local Meilisearch and Typesense credentials. Each created and retired its own fixture namespace and passed record writes, reads, queries, and cleanup without disclosing credentials.",
+  "services": {
+    "Chroma": {
+      "cases": [
+        {
+          "case": "chroma_live_vector_contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Meilisearch": {
+      "cases": [
+        {
+          "case": "meilisearch_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Typesense": {
+      "cases": [
+        {
+          "case": "typesense_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 3, "failed": 0, "ignored": 0 }
+}
