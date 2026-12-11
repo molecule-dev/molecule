@@ -105,6 +105,14 @@ func TestAudioFFmpegMixMatchesPublishedWorker(t *testing.T) {
 			ID: "go-decibels", Clips: []Clip{{AudioURL: source, Duration: .12, StartTime: .04}},
 			Effects: []Effect{{Kind: "gain"}, {Kind: "gain", Params: map[string]any{"value": "-6dB"}}},
 		}}},
+		{Duration: .3, Channels: []Channel{{
+			ID: "go-filters", Pan: .35, Clips: []Clip{{AudioURL: source, Duration: .12, StartTime: .04}},
+			Effects: []Effect{
+				{Kind: "highpass", Params: map[string]any{"f": 200}},
+				{Kind: "lowpass", Params: map[string]any{"frequency": "2100"}},
+				{Kind: "reverb", Params: map[string]any{"delays": 40, "decays": .3}},
+			},
+		}}},
 	}
 	payload, err := json.Marshal(sessions)
 	if err != nil {
@@ -130,7 +138,7 @@ for (const [index,session] of sessions.entries()) {
 	if report, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("published audio worker did not finish: %v\n%s", err, report)
 	}
-	for index, name := range []string{"silence", "overlapping-clips", "decibel-gain"} {
+	for index, name := range []string{"silence", "overlapping-clips", "decibel-gain", "pan-filters-and-reverb"} {
 		t.Run(name, func(t *testing.T) {
 			native, err := renderer.Render(ctx, sessions[index], Options{Format: WAV, SampleRate: 8000, Channels: 2})
 			if err != nil {

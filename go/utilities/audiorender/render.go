@@ -364,7 +364,7 @@ func (r *Renderer) build(session Session, options Options, destination string, r
 			}
 			args = append(args, "-protocol_whitelist", "file", "-f", demuxer, "-i", file)
 			label := fmt.Sprintf("[clip%d]", input)
-			trim := fmt.Sprintf("atrim=start=%s:end=%s,asetpts=PTS-STARTPTS,aformat=sample_rates=%d:channel_layouts=stereo", numeric(clip.SourceOffset), numeric(clip.SourceOffset+clip.Duration), rate)
+			trim := fmt.Sprintf("atrim=start=%s:end=%s,asetpts=PTS-STARTPTS,aformat=sample_rates=%d", numeric(clip.SourceOffset), numeric(clip.SourceOffset+clip.Duration), rate)
 			if delay := int64(math.Round(clip.StartTime * float64(rate))); delay > 0 {
 				trim += fmt.Sprintf(",adelay=%dS:all=1", delay)
 			}
@@ -384,7 +384,12 @@ func (r *Renderer) build(session Session, options Options, destination string, r
 		args = append(args, "-f", "lavfi", "-i", fmt.Sprintf("anullsrc=r=%d:cl=stereo", rate))
 		mixes = []string{"[0:a]"}
 	}
-	filters = append(filters, mixFilter(mixes, []string{"volume=" + numeric(gain(session.MasterVolume)), "apad", "atrim=duration=" + numeric(session.Duration)}, label))
+	var master []string
+	if volume := gain(session.MasterVolume); volume != 1 {
+		master = append(master, "volume="+numeric(volume))
+	}
+	master = append(master, "apad", "atrim=duration="+numeric(session.Duration))
+	filters = append(filters, mixFilter(mixes, master, label))
 	graph := strings.Join(filters, ";")
 	args = append(args, "-filter_complex", graph, "-map", label, "-ar", strconv.Itoa(rate), "-ac", strconv.Itoa(options.Channels),
 		"-map_metadata", "-1", "-threads", "1")
