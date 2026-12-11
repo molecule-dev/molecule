@@ -3,7 +3,7 @@ use std::{net::SocketAddr, num::NonZeroU32, sync::Arc};
 use async_trait::async_trait;
 use axum::{
     Extension, Json, Router,
-    extract::{ConnectInfo, Path, Query, Request, State},
+    extract::{ConnectInfo, Path, RawQuery, Request, State},
     http::{HeaderValue, StatusCode, header},
     middleware,
     response::Response,
@@ -13,7 +13,7 @@ use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{body::JsonBody, validation::query_values},
     rate_limit::{Throttle, throttle},
     resource::Error,
 };
@@ -22,7 +22,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::{Grant, Link, LinkInput, Paginated, Role, Share, ShareQuery, ShareStore, Update};
+use crate::{Grant, Link, LinkInput, Paginated, Role, Share, ShareStore, Update};
 
 /// Resolve resource ownership and team memberships using trusted application state.
 #[async_trait]
@@ -81,6 +81,7 @@ impl ShareRoutes {
                 "/resource-share-links/{resource_type}/{resource_id}",
                 get(links),
             )
+            .route_layer(middleware::map_response(no_store))
             .route_layer(middleware::from_fn_with_state(
                 self.auth.clone(),
                 authenticate_resource,
@@ -171,20 +172,29 @@ async fn list(
     State(app): State<ShareRoutes>,
     Extension(ResourceUser(actor)): Extension<ResourceUser>,
     Path((kind, id)): Path<(String, String)>,
-    Query(query): Query<ShareQuery>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Paginated<Share>>, Error> {
     app.resource(&kind, &id)?;
     app.require_admin(actor, (&kind, &id)).await?;
-    let principal = query
-        .principal_type
-        .as_deref()
+    let filters = query_values(query.as_deref().unwrap_or_default());
+    let principal = filters
+        .get("principalType")
+        .and_then(Value::as_str)
         .filter(|value| matches!(*value, "user" | "team" | "public"));
-    let page = Page::from_query(
-        query.limit.as_deref(),
-        query.offset.as_deref(),
+    let first = |name| {
+        filters.get(name).and_then(|value| {
+            value
+                .as_str()
+                .or_else(|| value.as_array()?.first()?.as_str())
+        })
+    };
+    let mut page = Page::from_query(
+        first("limit"),
+        first("offset"),
         NonZeroU32::new(50).expect("positive default"),
         NonZeroU32::new(500).expect("positive maximum"),
     );
+    page.offset = page.offset.min(i32::MAX as u32);
     app.store
         .list((&kind, &id), principal, page)
         .await
@@ -279,17 +289,22 @@ async fn revoke(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Serialize)]
+struct LinkList {
+    data: Vec<Link>,
+}
+
 async fn links(
     State(app): State<ShareRoutes>,
     Extension(ResourceUser(actor)): Extension<ResourceUser>,
     Path((kind, id)): Path<(String, String)>,
-) -> Result<Json<Vec<Link>>, Error> {
+) -> Result<Json<LinkList>, Error> {
     app.resource(&kind, &id)?;
     app.require_admin(actor, (&kind, &id)).await?;
     app.store
         .links((&kind, &id))
         .await
-        .map(Json)
+        .map(|data| Json(LinkList { data }))
         .map_err(|_| app.failed("share.error.linkListFailed", "Failed to list share links"))
 }
 

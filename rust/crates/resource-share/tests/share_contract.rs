@@ -307,6 +307,33 @@ async fn exercise(fixture: Fixture) {
     .await;
     assert_eq!(filtered.1["total"], 1);
     assert_eq!(filtered.1["data"][0]["id"], team.1["id"]);
+    let repeated = call(
+        &app,
+        "GET",
+        &format!("{listing}?principalType=team&principalType=public&limit=1row&limit=5"),
+        Some(owner_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(repeated.0, 200);
+    assert_eq!(repeated.1[header::CACHE_CONTROL], "no-store");
+    assert_eq!(repeated.2["total"], 2);
+    assert_eq!(repeated.2["limit"], 1);
+    assert_eq!(repeated.2["data"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        request(
+            &app,
+            "GET",
+            &format!("{listing}?offset=9999999999999999"),
+            Some(owner_token),
+            Value::Null,
+        )
+        .await
+        .1,
+        json!({"data":[],"total":2,"limit":50,"offset":2147483647})
+    );
+    let own_role = call(&app, "GET", &role, Some(member_token), Value::Null).await;
+    assert_eq!(own_role.1[header::CACHE_CONTROL], "no-store");
     assert_eq!(
         request(&app, "GET", &listing, Some(member_token), Value::Null)
             .await
@@ -342,15 +369,10 @@ async fn exercise(fixture: Fixture) {
             .0,
         403
     );
-    assert_eq!(
-        request(&app, "GET", &links, Some(owner_token), Value::Null)
-            .await
-            .1
-            .as_array()
-            .unwrap()
-            .len(),
-        1
-    );
+    let listed = call(&app, "GET", &links, Some(owner_token), Value::Null).await;
+    assert_eq!(listed.0, 200);
+    assert_eq!(listed.1[header::CACHE_CONTROL], "no-store");
+    assert_eq!(listed.2, json!({"data":[active]}));
 
     let old = request(&app, "POST", LINKS, Some(owner_token), mint(expired)).await;
     assert_eq!(old.0, 201);
