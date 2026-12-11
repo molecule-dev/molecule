@@ -67,6 +67,15 @@ async fn answer(
         )
             .into_response();
     }
+    if path == "/nominatim/search" && values["q"] == "rust-invalid-json" {
+        calls.send((path.to_owned(), values)).unwrap();
+        return ([(header::CONTENT_TYPE, "application/json")], "{").into_response();
+    }
+    if path == "/nominatim/search" && values["q"] == "rust-slow" {
+        calls.send((path.to_owned(), values)).unwrap();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        return Json(json!([])).into_response();
+    }
     let answer = match path {
         "/nominatim/search" if values["q"] == "rust-empty" => Json(json!([])),
         "/nominatim/search" => Json(json!([nominatim_place()])),
@@ -133,18 +142,19 @@ async fn nominatim_matches_the_published_provider_against_loopback() {
     while let Ok(call) = calls.try_recv() {
         expected_calls.push(call);
     }
-    assert_eq!(expected_calls.len(), 8);
+    assert_eq!(expected_calls.len(), 11);
 
-    let provider = Nominatim::new(NominatimOptions {
-        base_url,
+    let config = |timeout| NominatimOptions {
+        base_url: base_url.clone(),
         user_agent: "rust-nominatim-fixture".into(),
         email: Some("rust-contact@example.test".into()),
         language: Some("et".into()),
         country_codes: vec!["EE".into(), "FI".into()],
-        limit: 12,
-        timeout: Duration::from_secs(3),
-    })
-    .unwrap();
+        limit: 60,
+        timeout,
+    };
+    let timeout_provider = Nominatim::new(config(Duration::from_millis(100))).unwrap();
+    let provider = Nominatim::new(config(Duration::from_secs(3))).unwrap();
     let geocode = provider.geocode("Rust Tallinn & Harbor").await.unwrap();
     let empty = provider.geocode("rust-empty").await.unwrap();
     let reverse = provider.reverse_geocode(TALLINN).await.unwrap();
@@ -181,11 +191,34 @@ async fn nominatim_matches_the_published_provider_against_loopback() {
         )
         .await
         .unwrap();
+    let dateline = provider
+        .autocomplete(
+            "Rust dateline",
+            Some(&AutocompleteOptions {
+                location: Some(LatLng {
+                    lat: 52.0,
+                    lng: 179.99,
+                }),
+                limit: Some(0),
+                ..AutocompleteOptions::default()
+            }),
+        )
+        .await
+        .unwrap();
     let unavailable = matches!(
         provider.geocode("rust-denied").await,
         Err(HttpError::Rejected(429))
     );
     assert!(unavailable);
+    let invalid_response = matches!(
+        provider.geocode("rust-invalid-json").await,
+        Err(HttpError::InvalidResponse)
+    );
+    let timeout = matches!(
+        timeout_provider.geocode("rust-slow").await,
+        Err(HttpError::TimedOut)
+    );
+    assert!(invalid_response && timeout);
     let helsinki = LatLng {
         lat: 60.169,
         lng: 24.935,
@@ -200,7 +233,9 @@ async fn nominatim_matches_the_published_provider_against_loopback() {
         json!({
             "geocode": geocode, "empty": empty, "reverse": reverse, "missing": missing,
             "nullError": null_error, "autocomplete": autocomplete, "fallback": fallback,
+            "dateline": dateline,
             "unavailable": unavailable, "timezone": provider.capabilities().timezone,
+            "invalidResponse": invalid_response, "timeout": timeout,
         }),
         expected
     );

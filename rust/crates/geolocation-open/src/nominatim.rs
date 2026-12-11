@@ -134,7 +134,7 @@ impl GeolocationProvider for Nominatim {
         let mut spec = self.common(None);
         spec.extend([
             ("q", address.to_owned()),
-            ("limit", self.config.limit.clamp(1, 50).to_string()),
+            ("limit", self.config.limit.to_string()),
         ]);
         countries(&mut spec, &self.config.country_codes);
         let rows: Vec<Place> = self.send("search", &spec).await?;
@@ -172,10 +172,7 @@ impl GeolocationProvider for Nominatim {
         let default = AutocompleteOptions::default();
         let options = options.unwrap_or(&default);
         let mut spec = self.common(options.language.as_deref());
-        let limit = options
-            .limit
-            .unwrap_or(self.config.limit.min(10))
-            .clamp(1, 50);
+        let limit = options.limit.unwrap_or(self.config.limit.min(10));
         spec.extend([("q", search.to_owned()), ("limit", limit.to_string())]);
         countries(
             &mut spec,
@@ -191,11 +188,11 @@ impl GeolocationProvider for Nominatim {
             }
             let radius = f64::from(options.radius.unwrap_or(50_000));
             let lat_delta = radius / 111_320.0;
-            let lng_delta = radius / (111_320.0 * point.lat.to_radians().cos()).max(1.0);
-            let west = (point.lng - lng_delta).max(-180.0);
-            let east = (point.lng + lng_delta).min(180.0);
-            let south = (point.lat - lat_delta).max(-90.0);
-            let north = (point.lat + lat_delta).min(90.0);
+            let lng_delta = radius / (111_320.0 * point.lat.to_radians().cos());
+            let west = point.lng - lng_delta;
+            let east = point.lng + lng_delta;
+            let south = point.lat - lat_delta;
+            let north = point.lat + lat_delta;
             spec.extend([
                 ("viewbox", format!("{west},{south},{east},{north}")),
                 ("bounded", "0".to_owned()),
