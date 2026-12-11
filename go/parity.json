@@ -24039,6 +24039,30 @@
           "path": "go/app/cart_test.go",
           "case": "TestSQLiteCartHTTP",
           "receipt": "go/evidence/local-live-cart-quantity-error-dbe8a6b560.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_test.go",
+          "case": "TestPostgreSQLCartHTTP",
+          "receipt": "go/evidence/local-live-cart-hint-validation-bd7e9ce41d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_typescript_test.go",
+          "case": "TestPublishedCartSharesPostgreSQL/go-schema",
+          "receipt": "go/evidence/local-live-cart-hint-validation-bd7e9ce41d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_typescript_test.go",
+          "case": "TestPublishedCartSharesPostgreSQL/typescript-schema",
+          "receipt": "go/evidence/local-live-cart-hint-validation-bd7e9ce41d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_test.go",
+          "case": "TestSQLiteCartHTTP",
+          "receipt": "go/evidence/local-live-cart-hint-validation-bd7e9ce41d.json"
         }
       ],
       "implementation": [
@@ -32434,6 +32458,12 @@
           "path": "go/utilities/videorender/video_test.go",
           "case": "TestVideoFFmpegCompositionLive",
           "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/videorender/jobs_test.go",
+          "case": "TestVideoRemoteMediaRequiresTrustedQueueOptions",
+          "receipt": "go/evidence/local-live-video-remote-media-6039b33897.json"
         }
       ],
       "implementation": [
