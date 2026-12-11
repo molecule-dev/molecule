@@ -1429,6 +1429,8 @@ jobs:
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-database-remote@1.1.0 pg@8.16.3
           export MOLECULE_TEST_POSTGRES_REMOTE_JS_MODULE="$fixture/node_modules/@molecule/api-database-remote/dist/index.js"
+          cp crates/database-remote/tests/sqlite-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_SQLITE_REMOTE_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-database-remote --locked --test sqlite_contract
           cargo +stable test -p molecule-api-database-remote --locked --test postgres_contract -- --ignored
       - name: Read encrypted uploads across Rust and published Node providers
         working-directory: rust
@@ -1675,6 +1677,16 @@ jobs:
           cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
           cargo +stable test -p molecule-api-utilities --features mysql --locked --test leaderboard_contract mysql -- --ignored
           cargo +stable test -p molecule-api-device-auth-token --features mysql --locked --test device_token_contract mysql -- --ignored
+      - name: Compare the live MySQL inspection catalog with the published utility
+        working-directory: rust
+        env:
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-database-remote@1.1.0 mysql2@3.24.6
+          cp crates/database-remote/tests/mysql-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_MYSQL_REMOTE_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-database-remote --features mysql --locked --test mysql_contract -- --ignored --exact mysql_catalog_matches_the_published_inspector
       - name: Run live MySQL external archive contract
         working-directory: rust
         env:

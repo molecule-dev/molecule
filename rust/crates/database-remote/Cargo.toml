@@ -5,6 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[features]
+mysql = ["molecule-api-sqlx/mysql"]
+
 [dependencies]
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
@@ -16,6 +19,7 @@ tokio = { workspace = true, features = ["sync"] }
 
 [dev-dependencies]
 tempfile = "=3.27.0"
+url.workspace = true
 
 [lints]
 workspace = true

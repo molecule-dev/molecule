@@ -1,9 +1,13 @@
-use std::time::{Duration, Instant};
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+    time::{Duration, Instant},
+};
 
 use molecule_api_database_remote::{
     RemoteDbError, RunQueryOptions, SqliteRemote, SqliteRoots, SqliteValue, TableType,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[tokio::test]
 async fn scoped_sqlite_file_inspects_tables_and_reopens_in_readonly_mode() {
@@ -49,6 +53,16 @@ async fn scoped_sqlite_file_inspects_tables_and_reopens_in_readonly_mode() {
     assert!(schema.indexes[0].unique);
     assert_eq!(schema.foreign_keys[0].referenced_table, "accounts");
     assert_eq!(schema.foreign_keys[0].referenced_columns, ["id"]);
+    if let Some(reference) = std::env::var_os("MOLECULE_TEST_SQLITE_REMOTE_JS_FIXTURE") {
+        db.run_query(
+            "INSERT INTO archive(id, body) VALUES (2, 'rust-replay')",
+            vec![],
+            options,
+        )
+        .await
+        .unwrap();
+        assert_published_sqlite(PathBuf::from(reference), &path, &roots).await;
+    }
     assert_eq!(
         db.describe_table("main", "missing")
             .await
@@ -91,6 +105,69 @@ async fn scoped_sqlite_file_inspects_tables_and_reopens_in_readonly_mode() {
             .unwrap()
             .get("truncated")
             .is_none()
+    );
+}
+
+async fn assert_published_sqlite(fixture: PathBuf, path: &Path, roots: &SqliteRoots) {
+    let filename = path.to_owned();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture.join("reference.mjs"))
+            .arg(filename)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published SQLite inspection fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let db = SqliteRemote::connect(path, true, roots).await.unwrap();
+    assert_eq!(
+        reference["tables"],
+        json!(db.list_tables(None).await.unwrap())
+    );
+    assert_eq!(
+        reference["schemas"],
+        json!(db.list_schemas().await.unwrap())
+    );
+    assert_eq!(
+        reference["archive"],
+        json!(db.describe_table("main", "archive").await.unwrap())
+    );
+    let mut query = json!(
+        db.run_query(
+            "SELECT id, body, account, ? AS fixture_blob FROM archive ORDER BY id",
+            vec![SqliteValue::Blob(vec![1, 2])],
+            RunQueryOptions {
+                max_rows: 1,
+                ..RunQueryOptions::default()
+            },
+        )
+        .await
+        .unwrap()
+    );
+    query.as_object_mut().unwrap().remove("executionTimeMs");
+    assert_eq!(reference["query"], query);
+    let missing = db.describe_table("main", "missing").await.unwrap_err();
+    let readonly = db
+        .run_query(
+            "INSERT INTO archive(id, body) VALUES (3, ?)",
+            vec![SqliteValue::Text("rust-ignored".into())],
+            RunQueryOptions::default(),
+        )
+        .await
+        .unwrap_err();
+    db.disconnect().await;
+    db.disconnect().await;
+    let disconnected = db.list_tables(None).await.unwrap_err();
+    assert_eq!(
+        reference["errors"],
+        json!([missing.code(), readonly.code(), disconnected.code()])
     );
 }
 

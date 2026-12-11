@@ -33,6 +33,10 @@ pub struct Mysql {
 }
 
 impl Mysql {
+    pub fn is_closed(&self) -> bool {
+        self.pool.is_closed()
+    }
+
     /// SQL features supported when applying PostgreSQL-dialect migration files.
     pub fn sql_capabilities() -> SqlCapabilities {
         SqlCapabilities::from([

@@ -1,11 +1,15 @@
 //! Typed inspection of explicitly registered databases.
 
+#[cfg(feature = "mysql")]
+mod mysql;
 mod postgres;
 mod sqlite;
 
 pub use molecule_api::database::{
     Parameter as PostgresParameter, ParameterType as PostgresParameterType,
 };
+#[cfg(feature = "mysql")]
+pub use mysql::MysqlRemote;
 pub use postgres::PostgresRemote;
 pub use rusqlite::types::Value as SqliteValue;
 pub use sqlite::{SqliteRemote, SqliteRoots};
