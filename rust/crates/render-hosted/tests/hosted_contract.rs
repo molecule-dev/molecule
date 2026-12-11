@@ -20,20 +20,184 @@ use molecule_api::{
     http::{HttpError, ServiceError},
     image::{self, IMAGE},
     pdf::{Options as PdfOptions, PDF, PageFormat, PdfProvider, Watermark},
-    screenshots::{Format, Options as ScreenshotOptions, SCREENSHOTS, Source},
+    screenshots::{Format, Options as ScreenshotOptions, SCREENSHOTS, ScreenshotProvider, Source},
     secrets::Definitions,
 };
 use molecule_api_http::hosted_services::GatewayConfig;
 use molecule_api_render_hosted::{
     image::{MoleculeImage, Operation},
     pdf::{self, MoleculePdf},
-    screenshot::MoleculeScreenshot,
+    screenshot::{self, MoleculeScreenshot},
 };
 use serde_json::{Map, Value, json};
 
 const FIXTURE_KEY: &str = "rust-fixture-credential";
 const PNG: &str =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+Xm7sAAAAASUVORK5CYII=";
+const JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAB//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8Af3//2Q==";
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule screenshot provider"]
+async fn hosted_screenshot_matches_published_sources_formats_limits_and_refusals() {
+    let (endpoint, fixture) = server().await;
+    let endpoint = format!("{endpoint}///");
+    let module = std::env::var_os("MOLECULE_TEST_MOLECULE_SCREENSHOTS_JS_MODULE").unwrap();
+    let reference_endpoint = endpoint.clone();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/molecule-screenshots-reference.mjs"
+            ))
+            .arg(module)
+            .arg(reference_endpoint)
+            .env_remove("MOLECULE_API_KEY")
+            .env_remove("MOLECULE_SERVICES_URL")
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let definitions = Definitions::default();
+    MoleculeScreenshot::register_secrets(&definitions);
+    let key = definitions.get("MOLECULE_API_KEY").unwrap();
+    assert_eq!(
+        reference["setup"],
+        json!({
+            "name": "molecule", "base": screenshot::DEFAULT_SERVICES_URL,
+            "limits": {"minViewport": screenshot::MIN_VIEWPORT, "maxViewport": screenshot::MAX_VIEWPORT,
+                       "maxScale": screenshot::MAX_SCALE, "maxQuality": screenshot::MAX_QUALITY,
+                       "maxDelayMs": screenshot::MAX_DELAY_MS, "maxUrlChars": screenshot::MAX_URL_CHARS,
+                       "maxHtmlChars": screenshot::MAX_HTML_CHARS, "maxFullPageHeight": screenshot::MAX_FULL_PAGE_HEIGHT,
+                       "maxPixels": screenshot::MAX_PIXELS, "maxResultBytes": screenshot::MAX_RESULT_BYTES},
+            "secret": {"key": key.key, "required": key.required, "description": key.description,
+                       "helpUrl": key.help_url, "example": key.example}
+        })
+    );
+    for entry in reference["endpoints"].as_array().unwrap() {
+        let endpoint = entry[0].as_str().unwrap();
+        assert_eq!(
+            MoleculeScreenshot::new(Some(FIXTURE_KEY), config(endpoint)).is_ok(),
+            entry[1].as_bool().unwrap(),
+            "{endpoint}"
+        );
+    }
+    let provider = MoleculeScreenshot::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap();
+    let no_key = MoleculeScreenshot::new(None, config(&endpoint)).unwrap();
+    let source = || Source::Html("<p>Rust screenshot</p>".to_owned());
+    let capture = provider
+        .capture_with_metadata(
+            source(),
+            Some(ScreenshotOptions {
+                width: Some(320),
+                height: Some(240),
+                format: Some(Format::Jpeg),
+                quality: Some(87),
+                scale: Some(1.25),
+                delay_ms: Some(100),
+                full_page: Some(false),
+            }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(capture.format, Format::Jpeg);
+    assert_eq!(
+        json!({"data":STANDARD.encode(&capture.image),"mimeType":"image/jpeg",
+        "width":capture.width,"height":capture.height,"bytes":capture.image.len()}),
+        reference["result"]
+    );
+    let url = Source::Url("https://example.invalid/rust-screenshot".parse().unwrap());
+    assert_eq!(
+        json!(STANDARD.encode(provider.capture(url, None).await.unwrap())),
+        reference["urlBytes"]
+    );
+
+    let inherited = ScreenshotOptions::default();
+    let mut errors = vec![
+        no_key.capture(source(), None).await.unwrap_err(),
+        provider
+            .capture(Source::Html(String::new()), None)
+            .await
+            .unwrap_err(),
+        provider
+            .capture(
+                Source::Html("🚀".repeat(screenshot::MAX_HTML_CHARS / 2 + 1)),
+                None,
+            )
+            .await
+            .unwrap_err(),
+        provider
+            .capture(
+                Source::Url(
+                    format!(
+                        "https://example.invalid/{}",
+                        "a".repeat(screenshot::MAX_URL_CHARS)
+                    )
+                    .parse()
+                    .unwrap(),
+                ),
+                None,
+            )
+            .await
+            .unwrap_err(),
+    ];
+    for options in [
+        ScreenshotOptions {
+            width: Some(15),
+            ..inherited
+        },
+        ScreenshotOptions {
+            height: Some(3841),
+            ..inherited
+        },
+        ScreenshotOptions {
+            scale: Some(0.99),
+            ..inherited
+        },
+        ScreenshotOptions {
+            quality: Some(0),
+            ..inherited
+        },
+        ScreenshotOptions {
+            delay_ms: Some(5001),
+            ..inherited
+        },
+        ScreenshotOptions {
+            full_page: Some(true),
+            ..inherited
+        },
+    ] {
+        errors.push(provider.capture(source(), Some(options)).await.unwrap_err());
+    }
+    for value in ["rust-rate-limited", "rust-screenshot-unsafe-key"] {
+        errors.push(
+            provider
+                .capture(Source::Html(value.to_owned()), None)
+                .await
+                .unwrap_err(),
+        );
+    }
+    let failures: Vec<_> = errors
+        .into_iter()
+        .map(|error| {
+            let HttpError::Rejected(status) = error.kind else {
+                panic!("expected a service refusal")
+            };
+            assert!(!format!("{error:?}").contains("rust-private"));
+            json!([status, error.error_key])
+        })
+        .collect();
+    assert_eq!(json!(failures), reference["failures"]);
+    let requests = fixture.requests.lock().unwrap();
+    assert_eq!(requests.len(), 8);
+    assert_eq!(requests[..4], requests[4..]);
+}
 
 #[tokio::test]
 async fn hosted_screenshot_sends_typed_sources_and_returns_verified_image_metadata() {
@@ -620,6 +784,21 @@ async fn reply(
                 StatusCode::TOO_MANY_REQUESTS,
                 Json(
                     json!({"error":"fixture response","errorKey":"hostedServices.error.rateLimited"}),
+                ),
+            );
+        }
+        if body["html"] == "rust-screenshot-unsafe-key" {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"errorKey":"rust-private"})),
+            );
+        }
+        if body["options"]["format"] == "jpeg" {
+            let bytes = STANDARD.decode(JPEG).unwrap().len();
+            return (
+                StatusCode::OK,
+                Json(
+                    json!({"data":JPEG,"mimeType":"image/jpeg","width":1,"height":1,"bytes":bytes}),
                 ),
             );
         }

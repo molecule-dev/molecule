@@ -4,16 +4,25 @@ use async_trait::async_trait;
 use molecule_api::{
     http::{HttpError, ServiceError},
     screenshots::{Format, Options, ScreenshotProvider, Source},
+    secrets::{Definitions, environment},
 };
-use molecule_api_http::hosted_services::{GatewayConfig, HostedClient};
+use molecule_api_http::hosted_services::{GatewayConfig, HostedClient, project_key_definition};
 use serde::{Deserialize, Serialize};
 
 use crate::{MISSING_KEY, base64_bound, decode, input_too_large, invalid_input};
 
-const MAX_VIEWPORT: u32 = 3840;
-pub(crate) const MAX_FULL_PAGE_HEIGHT: u32 = 20_000;
-const MAX_PIXELS: u64 = 25_000_000;
-pub(crate) const MAX_RESULT_BYTES: usize = 12 * 1024 * 1024;
+pub use molecule_api_http::hosted_services::DEFAULT_SERVICES_URL;
+
+pub const MIN_VIEWPORT: u32 = 16;
+pub const MAX_VIEWPORT: u32 = 3840;
+pub const MAX_SCALE: u8 = 3;
+pub const MAX_QUALITY: u8 = 100;
+pub const MAX_DELAY_MS: u32 = 5000;
+pub const MAX_URL_CHARS: usize = 2048;
+pub const MAX_HTML_CHARS: usize = 2_000_000;
+pub const MAX_FULL_PAGE_HEIGHT: u32 = 20_000;
+pub const MAX_PIXELS: u64 = 25_000_000;
+pub const MAX_RESULT_BYTES: usize = 12 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = base64_bound(MAX_RESULT_BYTES) + 1024;
 
 pub struct MoleculeScreenshot {
@@ -46,19 +55,26 @@ struct Response {
 }
 
 impl MoleculeScreenshot {
-    pub fn new(key: Option<&str>, config: GatewayConfig) -> Result<Self, HttpError> {
+    pub fn new(key: Option<&str>, mut config: GatewayConfig) -> Result<Self, HttpError> {
+        config
+            .services_url
+            .truncate(config.services_url.trim_end_matches('/').len());
         Ok(Self {
             client: HostedClient::new(key, config)?,
         })
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
-        let key = std::env::var("MOLECULE_API_KEY").ok();
+        let key = environment("MOLECULE_API_KEY");
         let config = GatewayConfig {
             timeout: Duration::from_secs(60),
             ..GatewayConfig::from_env()
         };
-        Self::new(key.as_deref(), config)
+        Self::new(key.as_ref().map(|value| value.expose()), config)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
     }
 
     pub async fn capture_with_metadata(
@@ -122,12 +138,14 @@ fn validate_source(source: &Source) -> Result<(), ServiceError> {
                 || url.host_str().is_none()
                 || !url.username().is_empty()
                 || url.password().is_some()
-                || url.as_str().encode_utf16().count() > 2048 =>
+                || url.as_str().encode_utf16().count() > MAX_URL_CHARS =>
         {
             Err(invalid_input())
         }
         Source::Html(html) if html.is_empty() => Err(invalid_input()),
-        Source::Html(html) if html.encode_utf16().count() > 2_000_000 => Err(input_too_large()),
+        Source::Html(html) if html.encode_utf16().count() > MAX_HTML_CHARS => {
+            Err(input_too_large())
+        }
         _ => Ok(()),
     }
 }
@@ -147,13 +165,13 @@ pub(crate) fn validate_viewport(options: Options) -> Result<(), ServiceError> {
     let width = options.width.unwrap_or(1280);
     let height = options.height.unwrap_or(800);
     let scale = options.scale.unwrap_or(1.0);
-    if !(16..=MAX_VIEWPORT).contains(&width)
-        || !(16..=MAX_VIEWPORT).contains(&height)
-        || !(1.0..=3.0).contains(&scale)
+    if !(MIN_VIEWPORT..=MAX_VIEWPORT).contains(&width)
+        || !(MIN_VIEWPORT..=MAX_VIEWPORT).contains(&height)
+        || !(1.0..=f64::from(MAX_SCALE)).contains(&scale)
         || options
             .quality
-            .is_some_and(|quality| !(1..=100).contains(&quality))
-        || options.delay_ms.is_some_and(|delay| delay > 5000)
+            .is_some_and(|quality| !(1..=MAX_QUALITY).contains(&quality))
+        || options.delay_ms.is_some_and(|delay| delay > MAX_DELAY_MS)
     {
         return Err(invalid_input());
     }
