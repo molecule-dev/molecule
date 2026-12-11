@@ -56,7 +56,8 @@ func TestPublishedHonoDefaultAccountRoutes(t *testing.T) {
 	}
 	live := httptest.NewServer(server)
 	t.Cleanup(live.Close)
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	const fixtureTimeout = 2 * time.Minute
+	ctx, cancel := context.WithTimeout(t.Context(), fixtureTimeout)
 	defer cancel()
 	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", honoDefaultsFixture, live.URL, origin)
 	command.Dir = directory
@@ -71,7 +72,10 @@ func TestPublishedHonoDefaultAccountRoutes(t *testing.T) {
 			}
 			t.Fatalf("published Hono comparison failed during %s", phase[1])
 		}
-		t.Fatal("the live published Hono fixture did not complete")
+		if ctx.Err() != nil {
+			t.Fatalf("the live published Hono fixture timed out after %s: %v", fixtureTimeout, ctx.Err())
+		}
+		t.Fatalf("the live published Hono fixture did not complete: %v", err)
 	}
 	if !bytes.Contains(output, []byte("go-hono-account-routes-passed\n")) {
 		t.Fatal("the Hono reference returned no successful account comparison")

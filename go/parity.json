@@ -5033,7 +5033,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/analytics/axiom",
       "sourceSha256": "7a16f86c85e3c9b4a9bdb923d7fddc11128df18b6cfaf9919f04923993080735",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-analytics"
       ],
@@ -16531,7 +16531,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/logger/axiom",
       "sourceSha256": "0fb99a465e9868e229e248a642608ed24292223f7f81ae63c2902090a73374eb",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-analytics-axiom",
         "@molecule/api-logger"
