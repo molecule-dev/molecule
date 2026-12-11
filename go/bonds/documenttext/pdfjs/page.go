@@ -18,6 +18,7 @@ import (
 const trackingSpace = 102
 
 const maxFormDepth, maxFormsPerPage = 16, 4096
+const maxSavedGraphicsStates = 4096
 
 // PDF.js normalizes selected compatibility glyphs after decoding the font map.
 // Applying NFKC to the full text would change other glyphs, such as circled digits.
@@ -45,14 +46,19 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 	// PDF.js starts a fresh text run when entering a form. Its first run is
 	// appended directly, and explicit line moves within the form still emit EOLs.
 	start := text.Len()
-	var font *pdf.Font
+	type textState struct {
+		font                          *pdf.Font
+		leading, size, characterSpace float64
+		wordSpace, scale              float64
+	}
+	state := textState{scale: 1}
+	var saved []textState
 	fonts := make(map[string]*pdf.Font)
-	var baseline, leading, spacing float64
-	var size, characterSpace, wordSpace, cursor, lineX float64
-	scale, horizontal, knownPosition := 1.0, true, true
+	var baseline, spacing, cursor, lineX float64
+	horizontal, knownPosition := true, true
 	newLine := false
 	moveLine := func() {
-		baseline -= leading
+		baseline -= state.leading
 		cursor, knownPosition = lineX, horizontal
 		newLine = true
 		spacing = 0
@@ -61,17 +67,17 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 		spacing = 0
 		if y != baseline {
 			newLine = true
-		} else if !newLine && knownPosition && horizontalMatrix && size > 0 && scale > 0 {
-			spacing = (x - cursor) * 1000 / (size * scale)
+		} else if !newLine && knownPosition && horizontalMatrix && state.size > 0 && state.scale > 0 {
+			spacing = (x - cursor) * 1000 / (state.size * state.scale)
 		}
 		cursor, lineX, baseline = x, x, y
 		horizontal, knownPosition = horizontalMatrix, horizontalMatrix
 	}
 	show := func(raw string) {
-		if font != nil {
+		if font := state.font; font != nil {
 			if knownPosition {
-				advance, measured := textAdvance(ctx, font, raw, size, characterSpace, wordSpace)
-				cursor += advance * scale
+				advance, measured := textAdvance(ctx, font, raw, state.size, state.characterSpace, state.wordSpace)
+				cursor += advance * state.scale
 				knownPosition = measured
 			}
 			if encoder := font.Encoder(); encoder != nil {
@@ -106,6 +112,16 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 			}
 		}
 		switch operator {
+		case "q":
+			if len(saved) >= maxSavedGraphicsStates {
+				panic(documenttext.ErrPDF)
+			}
+			saved = append(saved, state)
+		case "Q":
+			if len(saved) > 0 {
+				state = saved[len(saved)-1]
+				saved = saved[:len(saved)-1]
+			}
 		case "BT":
 			baseline = 0
 			cursor, lineX = 0, 0
@@ -116,21 +132,21 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 			moveLine()
 		case "TL":
 			require(1)
-			leading = args.Pop().Float64()
+			state.leading = args.Pop().Float64()
 		case "Tc":
 			require(1)
-			characterSpace = args.Pop().Float64()
+			state.characterSpace = args.Pop().Float64()
 		case "Tw":
 			require(1)
-			wordSpace = args.Pop().Float64()
+			state.wordSpace = args.Pop().Float64()
 		case "Tz":
 			require(1)
-			scale = args.Pop().Float64() / 100
+			state.scale = args.Pop().Float64() / 100
 		case "Td", "TD":
 			require(2)
 			dy, dx := args.Pop().Float64(), args.Pop().Float64()
 			if operator == "TD" {
-				leading = -dy
+				state.leading = -dy
 			}
 			movePosition(lineX+dx, baseline+dy, horizontal)
 		case "Tm":
@@ -140,12 +156,12 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 			movePosition(x, y, a == 1 && b == 0 && c == 0 && d == 1)
 		case "Tf":
 			require(2)
-			size = args.Pop().Float64()
+			state.size = args.Pop().Float64()
 			name := args.Pop().Name()
-			font = fonts[name]
-			if font == nil {
-				font = &pdf.Font{V: resources.Key("Font").Key(name)}
-				fonts[name] = font
+			state.font = fonts[name]
+			if state.font == nil {
+				state.font = &pdf.Font{V: resources.Key("Font").Key(name)}
+				fonts[name] = state.font
 			}
 		case "Do":
 			require(1)
@@ -173,7 +189,7 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 		case `"`:
 			require(3)
 			raw := args.Pop().RawString()
-			characterSpace, wordSpace = args.Pop().Float64(), args.Pop().Float64()
+			state.characterSpace, state.wordSpace = args.Pop().Float64(), args.Pop().Float64()
 			moveLine()
 			show(raw)
 		case "Tj":
@@ -190,7 +206,7 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 				case pdf.Integer, pdf.Real:
 					adjustment := item.Float64()
 					spacing -= adjustment
-					cursor -= adjustment * size * scale / 1000
+					cursor -= adjustment * state.size * state.scale / 1000
 				}
 			}
 		}
