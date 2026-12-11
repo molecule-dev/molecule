@@ -161,6 +161,9 @@ func (p *Provider) GetStatus(ctx context.Context, id string) (sms.Delivery, erro
 	if result.Status == sms.Delivered && remote.Updated != "" {
 		stamp, err := time.Parse(time.RFC1123Z, remote.Updated)
 		if err != nil {
+			stamp, err = time.Parse(time.RFC3339Nano, remote.Updated)
+		}
+		if err != nil {
 			stamp, _ = http.ParseTime(remote.Updated)
 		}
 		result.DeliveredAt = stamp.UTC()

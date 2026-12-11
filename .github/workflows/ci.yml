@@ -1343,6 +1343,12 @@ jobs:
             @molecule/api-middleware-body-parser-express@2.1.2 \
             @molecule/api-middleware-cookie-parser-express@1.0.5 @molecule/api-middleware-cors-express@1.0.6
           printf 'MOLECULE_TEST_EXPRESS_SERVER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Twilio SMS bond
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-twilio-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-sms-twilio@1.0.3 axios@1.22.0
+          printf 'MOLECULE_TEST_TWILIO_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published PowerPoint exporter
         run: |
           fixture="$RUNNER_TEMP/go-pptx-reference"
