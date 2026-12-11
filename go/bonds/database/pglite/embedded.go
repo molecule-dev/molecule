@@ -57,6 +57,8 @@ type EmbeddedConfig struct {
 type EngineOptions struct {
 	// ContribExtensions makes the named built-in PGlite extensions available to SQL migrations.
 	ContribExtensions []string `json:"contribExtensions,omitempty"`
+	// Extensions enables named, separately packaged PGlite modules.
+	Extensions []Extension `json:"extensions,omitempty"`
 	// RelaxedDurability lets statements finish before pending filesystem writes are flushed.
 	RelaxedDurability bool `json:"relaxedDurability,omitempty"`
 	// Vector makes the pinned @electric-sql/pglite-pgvector module available to SQL migrations.
@@ -84,7 +86,7 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	if cfg.StartupTimeout < 0 || cfg.AcquireTimeout < 0 || runtime.GOOS == "windows" || runtime.GOOS == "js" {
 		return nil, ErrConfig
 	}
-	if len(cfg.Options.ContribExtensions) > 64 {
+	if len(cfg.Options.ContribExtensions) > 64 || len(cfg.Options.Extensions) > 6 {
 		return nil, ErrConfig
 	}
 	seen := make(map[string]struct{}, len(cfg.Options.ContribExtensions))
@@ -96,6 +98,13 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	}
 	cfg.Options.ContribExtensions = slices.Clone(cfg.Options.ContribExtensions)
 	slices.Sort(cfg.Options.ContribExtensions)
+	cfg.Options.Extensions = slices.Clone(cfg.Options.Extensions)
+	slices.Sort(cfg.Options.Extensions)
+	for index, extension := range cfg.Options.Extensions {
+		if !extension.valid() || index > 0 && cfg.Options.Extensions[index-1] == extension {
+			return nil, ErrConfig
+		}
+	}
 	engineOptions, err := json.Marshal(cfg.Options)
 	if err != nil {
 		return nil, ErrConfig
