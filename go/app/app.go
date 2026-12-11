@@ -1430,6 +1430,8 @@ func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]boo
 		r.Post("/users/{id}/verify-two-factor", h.limiter.wrap("totp", 10, h.auth.self(h.twoFactor)))
 		if h.billing != nil {
 			h.mountUserBilling(r)
+		} else if portable {
+			r.Patch("/users/{id}/plan", h.auth.self(h.updatePortablePlan))
 		}
 		r.Post("/users/forgot-password", h.limiter.wrap("forgot-password", 10, h.forgotPassword))
 		r.Post("/users/reset-password", h.limiter.wrap("reset-password", 10, h.resetPassword))

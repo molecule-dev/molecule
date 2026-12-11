@@ -88,6 +88,33 @@ func (h handlers) mountUserBilling(r chi.Router) {
 	r.Post("/users/payment-notification/{provider}", h.userPaymentNotification)
 }
 
+func (h handlers) updatePortablePlan(w http.ResponseWriter, r *http.Request, viewer identity) {
+	var input struct {
+		PlanKey *string `json:"planKey"`
+	}
+	if !httpmiddleware.ParseJSON(r, w, &input) {
+		return
+	}
+	if input.PlanKey == nil {
+		httpmiddleware.WriteError(w, http.StatusBadRequest, planRequiredKey, "Plan key is required.")
+		return
+	}
+	if *input.PlanKey != "" {
+		userError(w, http.StatusBadRequest, "failedToUpdatePlan", "Could not update the plan.")
+		return
+	}
+	updatedAt := resourcewire.Time(h.clock().UTC())
+	fields := object{"planKey": "", "planAutoRenews": false, "updatedAt": updatedAt}
+	user, err := h.store.updateUser(r.Context(), viewer.UserID, "", fields)
+	if err != nil || user == nil {
+		httpmiddleware.WriteError(w, http.StatusBadRequest, "resource.error.unableToUpdate", "Unable to update User.")
+		return
+	}
+	h.invalidatePlan(viewer.UserID)
+	recordUserEvent(h.resourceEvents, "user.plan_updated", viewer.UserID, map[string]any{"newPlanKey": ""})
+	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": fields})
+}
+
 func (h handlers) updateUserPlan(w http.ResponseWriter, r *http.Request, viewer identity) {
 	var input struct {
 		PlanKey  *string `json:"planKey"`

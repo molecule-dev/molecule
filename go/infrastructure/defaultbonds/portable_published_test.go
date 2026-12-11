@@ -172,6 +172,15 @@ try {
   const self = await compare('profile-read','GET','/api/users/me',200,undefined,true);
   compareProfile('profile-read',self);
   assert.ok(self.every(reply=>reply.json.props.name==='Go Hono comparison'&&reply.json.accessToken===undefined));
+  const planPaths = accountPaths.map(path=>path+'/plan');
+  await compare('plan-authentication','PATCH',planPaths,401,{planKey:''});
+  await compare('missing-plan','PATCH',planPaths,400,{},true);
+  await compare('unverified-upgrade','PATCH',planPaths,400,{planKey:'go-unverified-plan'},true);
+  const downgrade = await compare('free-plan','PATCH',planPaths,200,{planKey:''},true);
+  compareProfile('free-plan-response',downgrade);
+  const plan = await compare('free-plan-persistence','GET','/api/users/me',200,undefined,true);
+  compareProfile('free-plan-persistence',plan);
+  assert.ok(plan.every(reply=>reply.json.props.planKey===''&&reply.json.props.planAutoRenews===false));
   await compare('logout','POST','/api/users/logout',200,undefined,true);
   await compare('revoked-session','GET','/api/users/me',401,undefined,true);
   const rejected = await compare('invalid-login','POST','/api/users/log-in',403,{username:user.username,password:'go-wrong-password'});
