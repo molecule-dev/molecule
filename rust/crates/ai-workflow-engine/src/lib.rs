@@ -203,29 +203,15 @@ impl Engine {
                 trace: vec![trace(-1, Kind::Condition, Err(Error::SizeLimit))],
             };
         }
-        match trigger(context.clone()).await {
-            Ok(Value::Object(values)) => {
-                for (key, value) in values {
-                    if permitted_key(&key) {
-                        context.insert(key, value);
-                    }
-                }
-                if !value_in_bounds(&context) {
-                    return Run {
-                        ok: false,
-                        context,
-                        trace: vec![trace(-1, Kind::Condition, Err(Error::SizeLimit))],
-                    };
-                }
-            }
-            Ok(_) => {}
-            Err(error) => {
-                return Run {
-                    ok: false,
-                    context,
-                    trace: vec![trace(-1, Kind::Condition, Err(error))],
-                };
-            }
+        let trigger_result = trigger(context.clone())
+            .await
+            .and_then(|output| merge_trigger_result(&mut context, output));
+        if let Err(error) = trigger_result {
+            return Run {
+                ok: false,
+                context,
+                trace: vec![trace(-1, Kind::Condition, Err(error))],
+            };
         }
         for (index, step) in definition.steps.iter().enumerate() {
             let result = self.step(step, &mut context).await;
@@ -274,13 +260,14 @@ impl Engine {
                     .actions
                     .get(action)
                     .ok_or(Error::UnknownAction)?;
-                check_path(output.as_deref())?;
+                let output = output.as_deref().filter(|output| !output.is_empty());
+                check_path(output)?;
                 let input = params
                     .iter()
                     .map(|(key, value)| (key.clone(), resolve_value(value, context)))
                     .collect();
                 let result = callback(input).await?;
-                write_context(context, output.as_deref(), result);
+                write_context(context, output, result);
             }
             Step::Delay { ms } => {
                 if *ms > MAX_DELAY_MS {
@@ -296,7 +283,8 @@ impl Engine {
                 body,
                 output,
             } => {
-                check_path(output.as_deref())?;
+                let output = output.as_deref().filter(|output| !output.is_empty());
+                check_path(output)?;
                 let endpoint = resolve(url, context);
                 let headers = headers
                     .iter()
@@ -317,7 +305,7 @@ impl Engine {
                     body,
                 )
                 .await?;
-                write_context(context, output.as_deref(), answer);
+                write_context(context, output, answer);
             }
             Step::AiPrompt { prompt, output } => {
                 check_path(Some(output))?;
@@ -369,6 +357,36 @@ fn trace(index: i32, kind: Kind, result: Result<Outcome, Error>) -> Trace {
 
 fn value_in_bounds(value: &impl Serialize) -> bool {
     serde_json::to_vec(value).is_ok_and(|body| body.len() <= MAX_VALUE_BYTES)
+}
+
+fn merge_trigger_result(context: &mut Context, output: Value) -> Result<(), Error> {
+    if !value_in_bounds(&output) {
+        return Err(Error::SizeLimit);
+    }
+    match output {
+        Value::Object(values) => {
+            context.extend(values.into_iter().filter(|(key, _)| permitted_key(key)))
+        }
+        Value::Array(values) => context.extend(
+            values
+                .into_iter()
+                .enumerate()
+                .map(|(index, value)| (index.to_string(), value)),
+        ),
+        Value::String(value) => {
+            context.extend(value.encode_utf16().enumerate().map(|(index, unit)| {
+                let character =
+                    char::from_u32(u32::from(unit)).unwrap_or(char::REPLACEMENT_CHARACTER);
+                (index.to_string(), Value::String(character.to_string()))
+            }))
+        }
+        _ => {}
+    }
+    if value_in_bounds(context) {
+        Ok(())
+    } else {
+        Err(Error::SizeLimit)
+    }
 }
 
 fn resolve(template: &str, context: &Context) -> String {

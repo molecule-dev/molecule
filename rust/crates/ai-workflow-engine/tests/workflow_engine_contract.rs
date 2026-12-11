@@ -87,6 +87,24 @@ async fn workflow_safe_numeric_and_template_coercion_matches_the_published_engin
         {"type":"action","action":"rust-fixture-capture","output":"report.values","params":{
             "large":"${$.large}","tiny":"${$.tiny}","items":["${$.single}","${$.missing}","${$.compound}"]}}
     ]});
+    let trigger_definition = json!({
+        "trigger": "rust-fixture-trigger", "triggerInput": {"0":"rust-overwritten","start":true},
+        "steps": [
+            {"type":"action","action":"rust-fixture-capture","output":""},
+            {"type":"action","action":"rust-fixture-capture","output":"projected",
+                "params":{"first":"${$.0}","second":"${$.1}"}}
+        ]
+    });
+    let trigger_outputs = [
+        json!(["rust-array", 17]),
+        json!("A雪"),
+        json!(42),
+        Value::Null,
+    ];
+    let trigger_cases = trigger_outputs
+        .iter()
+        .map(|output| json!([output, trigger_definition]))
+        .collect::<Vec<_>>();
     let context_text = context.to_string();
     let definition_text = definition.to_string();
     let output = tokio::task::spawn_blocking(move || {
@@ -97,6 +115,7 @@ async fn workflow_safe_numeric_and_template_coercion_matches_the_published_engin
             .arg(context_text)
             .arg(json!(expressions).to_string())
             .arg(definition_text)
+            .arg(json!(trigger_cases).to_string())
             .output()
     })
     .await
@@ -113,31 +132,39 @@ async fn workflow_safe_numeric_and_template_coercion_matches_the_published_engin
         "array-to-string comparison preserves textual equality"
     );
 
-    let engine = Engine::new(
-        Arc::new(Registry::default()),
-        Options {
-            triggers: [(
-                "rust-fixture-trigger".into(),
-                handler(move |_| {
-                    let output = context.clone();
-                    async move { Ok(output) }
-                }),
-            )]
-            .into(),
-            actions: [(
-                "rust-fixture-capture".into(),
-                handler(|params| async move { Ok(Value::Object(params)) }),
-            )]
-            .into(),
-            ..Options::default()
-        },
-    );
-    let run = engine
+    let make_engine = |trigger_output: Value| {
+        Engine::new(
+            Arc::new(Registry::default()),
+            Options {
+                triggers: [(
+                    "rust-fixture-trigger".into(),
+                    handler(move |_| {
+                        let output = trigger_output.clone();
+                        async move { Ok(output) }
+                    }),
+                )]
+                .into(),
+                actions: [(
+                    "rust-fixture-capture".into(),
+                    handler(|params| async move { Ok(Value::Object(params)) }),
+                )]
+                .into(),
+                ..Options::default()
+            },
+        )
+    };
+    let run = make_engine(context)
         .execute(serde_json::from_value(definition).unwrap())
         .await;
     assert_eq!(reference["run"], json!(run));
     assert_eq!(run.context["report"]["values"]["large"], "1e+21");
     assert_eq!(run.context["report"]["values"]["tiny"], "1e-7");
+    let mut trigger_runs = Vec::new();
+    for output in trigger_outputs {
+        let definition = serde_json::from_value(trigger_definition.clone()).unwrap();
+        trigger_runs.push(make_engine(output).execute(definition).await);
+    }
+    assert_eq!(reference["triggerRuns"], json!(trigger_runs));
 }
 
 #[tokio::test]
