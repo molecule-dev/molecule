@@ -27,11 +27,14 @@ var errUninitialized = errors.New("aes: provider requires a configured key")
 
 // Config defines the current and historical encryption keys.
 type Config struct {
-	Key        string
+	Key        string `json:"-"`
 	Version    *uint16
-	PriorKeys  map[uint16]string
+	PriorKeys  map[uint16]string `json:"-"`
 	ChunkBytes int
 }
+
+func (Config) String() string          { return "AES encryption configuration" }
+func (config Config) GoString() string { return config.String() }
 
 // Provider owns a concurrency-safe, versioned encryption keyring.
 type Provider struct {
@@ -40,6 +43,9 @@ type Provider struct {
 	current    uint16
 	chunkBytes int
 }
+
+func (*Provider) String() string            { return "AES encryption provider" }
+func (provider *Provider) GoString() string { return provider.String() }
 
 var _ encryption.StreamingProvider = (*Provider)(nil)
 

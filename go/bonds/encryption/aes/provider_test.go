@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -147,6 +148,52 @@ func TestAESEnvironmentConfiguration(t *testing.T) {
 	}
 	if _, err := other.Decrypt(sealed, "go-scope"); err == nil || err.Error() != aes.MissingKeyMessage(8) {
 		t.Fatal("missing historical version did not provide its wire configuration error")
+	}
+}
+
+func TestAESConfiguredKeyLocal(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_AES_KEY") != "1" || os.Getenv("ENCRYPTION_KEY") == "" {
+		t.Skip("requires a configured AES key and explicit opt-in")
+	}
+	provider, err := aes.NewFromEnv(aes.Config{ChunkBytes: 4096})
+	if err != nil {
+		t.Fatal("the configured AES key could not initialize the provider")
+	}
+	reopened, err := aes.NewFromEnv(aes.Config{ChunkBytes: 4096})
+	if err != nil {
+		t.Fatal("the configured AES key could not be reopened")
+	}
+	const scope = "go-configured-aes"
+	const value = "go-encryption-fixture"
+	sealed, err := provider.Encrypt(value, scope)
+	if err != nil {
+		t.Fatal("the configured AES key could not encrypt a fixture field")
+	}
+	if opened, err := reopened.Decrypt(sealed, scope); err != nil || value != opened {
+		t.Fatal("the reopened AES key did not decrypt the fixture field")
+	}
+	var sealedStream, openedStream bytes.Buffer
+	plain := strings.Repeat(value, 512)
+	stream := encryption.StreamOptions{AssociatedData: scope, ChunkBytes: 4096}
+	if err := provider.EncryptStream(t.Context(), &sealedStream, strings.NewReader(plain), stream); err != nil {
+		t.Fatal("the configured AES key could not encrypt a fixture stream")
+	}
+	if err := reopened.DecryptStream(t.Context(), &openedStream, &sealedStream, stream); err != nil || plain != openedStream.String() {
+		t.Fatal("the reopened AES key did not decrypt the fixture stream")
+	}
+}
+
+func TestAESConfigRedactsKeys(t *testing.T) {
+	key, prior := strings.Repeat("a5", 32), strings.Repeat("7b", 32)
+	config := aes.Config{Key: key, PriorKeys: map[uint16]string{2: prior}}
+	provider, err := aes.New(config)
+	if err != nil {
+		t.Fatal("the synthetic keyring did not initialize")
+	}
+	value, err := json.Marshal(config)
+	if err != nil || bytes.Contains(value, []byte(key)) || bytes.Contains(value, []byte(prior)) ||
+		fmt.Sprintf("%#v", config) != "AES encryption configuration" || fmt.Sprintf("%#v", provider) != "AES encryption provider" {
+		t.Fatal("default formatting exposed encryption configuration")
 	}
 }
 
