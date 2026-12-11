@@ -1315,20 +1315,25 @@ jobs:
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_bounded_vendor_errors_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_gateway_controls_and_task_prefixes_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract molecule_hosted_embedding_contract_matches_the_published_provider -- --exact --ignored
-      - name: Compare hosted search, moderation, geocoding and document text with the published providers
+      - name: Compare hosted search, moderation, geocoding and PDF services with the published providers
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-web-search-molecule@1.1.3 @molecule/api-content-moderation-molecule@1.1.4 @molecule/api-geolocation-molecule@1.1.2 @molecule/api-document-text-molecule@1.1.1
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock \
+            @molecule/api-web-search-molecule@1.1.3 @molecule/api-content-moderation-molecule@1.1.4 \
+            @molecule/api-geolocation-molecule@1.1.2 @molecule/api-document-text-molecule@1.1.1 \
+            @molecule/api-pdf-molecule@1.1.2
           export MOLECULE_TEST_MOLECULE_WEB_SEARCH_JS_MODULE="$fixture/node_modules/@molecule/api-web-search-molecule/dist/index.js"
           export MOLECULE_TEST_MOLECULE_MODERATION_JS_MODULE="$fixture/node_modules/@molecule/api-content-moderation-molecule/dist/index.js"
           export MOLECULE_TEST_MOLECULE_GEOLOCATION_JS_MODULE="$fixture/node_modules/@molecule/api-geolocation-molecule/dist/index.js"
           export MOLECULE_TEST_MOLECULE_DOCUMENT_TEXT_JS_MODULE="$fixture/node_modules/@molecule/api-document-text-molecule/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_PDF_JS_MODULE="$fixture/node_modules/@molecule/api-pdf-molecule/dist/index.js"
           cargo +stable test -p molecule-api-web-search --locked --test web_search_contract hosted_search_matches_the_published_wire_and_setup_contract -- --exact --ignored
           cargo +stable test -p molecule-api-moderation --locked --test classifier_contract hosted_classifier_matches_published_wire_failures_and_setup -- --exact --ignored
           cargo +stable test -p molecule-api-geolocation-open --locked --test molecule_contract hosted_geocoding_matches_published_wire_coordinates_distance_and_setup -- --exact --ignored
           cargo +stable test -p molecule-api-document-text-providers --locked --test document_contract hosted_document_text_matches_published_requests_refusals_and_metadata -- --exact --ignored
+          cargo +stable test -p molecule-api-render-hosted --locked --test hosted_contract hosted_pdf_matches_published_operations_limits_and_local_metadata -- --exact --ignored
       - name: Compare Polygon equity prices with the published provider
         working-directory: rust
         run: |

@@ -7,17 +7,21 @@ use lopdf::{Document, Object, decode_text_string};
 use molecule_api::{
     http::{HttpError, ServiceError},
     pdf::{Metadata, Options, PdfProvider, Watermark},
+    secrets::{Definitions, environment},
 };
-use molecule_api_http::hosted_services::{GatewayConfig, HostedClient};
+use molecule_api_http::hosted_services::{GatewayConfig, HostedClient, project_key_definition};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::{MISSING_KEY, base64_bound, decode, input_too_large, invalid_input};
 
-const MAX_HTML_CHARS: usize = 2_000_000;
-const MAX_DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
-const MAX_MERGE_INPUTS: usize = 20;
-const MAX_MERGE_BYTES: usize = 24 * 1024 * 1024;
+pub use molecule_api_http::hosted_services::DEFAULT_SERVICES_URL;
+
+pub const MAX_HTML_CHARS: usize = 2_000_000;
+pub const MAX_DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_MERGE_INPUTS: usize = 20;
+pub const MAX_MERGE_BYTES: usize = 24 * 1024 * 1024;
+pub const MAX_WATERMARK_TEXT_CHARS: usize = 200;
 const MAX_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = base64_bound(MAX_OUTPUT_BYTES) + 1024;
 
@@ -60,19 +64,26 @@ struct Response {
 }
 
 impl MoleculePdf {
-    pub fn new(key: Option<&str>, config: GatewayConfig) -> Result<Self, HttpError> {
+    pub fn new(key: Option<&str>, mut config: GatewayConfig) -> Result<Self, HttpError> {
+        config
+            .services_url
+            .truncate(config.services_url.trim_end_matches('/').len());
         Ok(Self {
             client: HostedClient::new(key, config)?,
         })
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
-        let key = std::env::var("MOLECULE_API_KEY").ok();
+        let key = environment("MOLECULE_API_KEY");
         let config = GatewayConfig {
             timeout: Duration::from_secs(60),
             ..GatewayConfig::from_env()
         };
-        Self::new(key.as_deref(), config)
+        Self::new(key.as_ref().map(|value| value.expose()), config)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
     }
 
     pub async fn render(
@@ -165,8 +176,12 @@ impl PdfProvider for MoleculePdf {
         options: Option<&Watermark>,
     ) -> Result<Vec<u8>, ServiceError> {
         validate_document(pdf)?;
-        if text.trim().is_empty()
-            || text.encode_utf16().count() > 200
+        if text
+            .trim_matches(|character: char| {
+                character == '\u{feff}' || (character.is_whitespace() && character != '\u{0085}')
+            })
+            .is_empty()
+            || text.encode_utf16().count() > MAX_WATERMARK_TEXT_CHARS
             || options.is_some_and(|value| {
                 value
                     .opacity

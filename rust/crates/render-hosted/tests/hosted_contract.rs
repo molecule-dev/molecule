@@ -1,5 +1,6 @@
 use std::{
     num::NonZeroU32,
+    process::Command,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -12,6 +13,7 @@ use axum::{
     routing::post,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
+use chrono::SecondsFormat;
 use lopdf::{Document, Object, dictionary, text_string};
 use molecule_api::{
     bond::Registry,
@@ -19,11 +21,12 @@ use molecule_api::{
     image::{self, IMAGE},
     pdf::{Options as PdfOptions, PDF, PageFormat, PdfProvider, Watermark},
     screenshots::{Format, Options as ScreenshotOptions, SCREENSHOTS, Source},
+    secrets::Definitions,
 };
 use molecule_api_http::hosted_services::GatewayConfig;
 use molecule_api_render_hosted::{
     image::{MoleculeImage, Operation},
-    pdf::MoleculePdf,
+    pdf::{self, MoleculePdf},
     screenshot::MoleculeScreenshot,
 };
 use serde_json::{Map, Value, json};
@@ -192,6 +195,176 @@ async fn hosted_pdf_uses_exact_render_merge_and_watermark_protocol_and_local_met
     assert_eq!(requests[2].1["pdf"], STANDARD.encode(&fixture.pdf));
     assert_eq!(requests[2].1["text"], "Rust fixture");
     assert_eq!(requests[2].1["options"]["opacity"], 0.15);
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule PDF provider"]
+async fn hosted_pdf_matches_published_operations_limits_and_local_metadata() {
+    let (endpoint, fixture) = server().await;
+    let endpoint = format!("{endpoint}///");
+    let pdf = STANDARD.encode(&fixture.pdf);
+    let module = std::env::var_os("MOLECULE_TEST_MOLECULE_PDF_JS_MODULE").unwrap();
+    let reference_endpoint = endpoint.clone();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/molecule-pdf-reference.mjs"
+            ))
+            .arg(module)
+            .arg(reference_endpoint)
+            .arg(pdf)
+            .env_remove("MOLECULE_API_KEY")
+            .env_remove("MOLECULE_SERVICES_URL")
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let definitions = Definitions::default();
+    MoleculePdf::register_secrets(&definitions);
+    let key = definitions.get("MOLECULE_API_KEY").unwrap();
+    assert_eq!(
+        reference["setup"],
+        json!({
+            "name": "molecule", "base": pdf::DEFAULT_SERVICES_URL,
+            "limits": {"maxHtmlChars": pdf::MAX_HTML_CHARS, "maxDocumentBytes": pdf::MAX_DOCUMENT_BYTES,
+                       "maxMergeInputs": pdf::MAX_MERGE_INPUTS, "maxMergeTotalBytes": pdf::MAX_MERGE_BYTES,
+                       "maxWatermarkTextChars": pdf::MAX_WATERMARK_TEXT_CHARS},
+            "secret": {"key": key.key, "required": key.required, "description": key.description,
+                       "helpUrl": key.help_url, "example": key.example}
+        })
+    );
+    for entry in reference["endpoints"].as_array().unwrap() {
+        let endpoint = entry[0].as_str().unwrap();
+        assert_eq!(
+            MoleculePdf::new(Some(FIXTURE_KEY), config(endpoint)).is_ok(),
+            entry[1].as_bool().unwrap(),
+            "{endpoint}"
+        );
+    }
+
+    let provider = MoleculePdf::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap();
+    let no_key = MoleculePdf::new(None, config(&endpoint)).unwrap();
+    let pdf = fixture.pdf.as_slice();
+    let options = PdfOptions {
+        format: Some(PageFormat::A4),
+        landscape: Some(true),
+        page_ranges: Some("1".into()),
+        print_background: Some(false),
+        scale: Some(1.25),
+        ..PdfOptions::default()
+    };
+    let rendered = provider
+        .render("<p>Rust PDF</p>", Some(&options))
+        .await
+        .unwrap();
+    let results = [
+        STANDARD.encode(rendered.document),
+        STANDARD.encode(
+            provider
+                .render_html("<p>Rust plain PDF</p>", None)
+                .await
+                .unwrap(),
+        ),
+        STANDARD.encode(provider.merge(&[pdf, pdf]).await.unwrap()),
+        STANDARD.encode(
+            provider
+                .watermark(
+                    pdf,
+                    "Rust fixture",
+                    Some(&Watermark {
+                        opacity: Some(0.15),
+                        font_size: Some(12.5),
+                        ..Watermark::default()
+                    }),
+                )
+                .await
+                .unwrap(),
+        ),
+    ];
+    assert_eq!(json!(results), reference["results"]);
+    assert_eq!(
+        rendered.page_count,
+        reference["renderedPageCount"].as_u64().unwrap() as usize
+    );
+    let local_count = provider.page_count(pdf).await.unwrap();
+    assert_eq!(json!(local_count), reference["localPageCount"]);
+    let metadata = provider.metadata(pdf).await.unwrap();
+    let mut normalized = serde_json::to_value(&metadata).unwrap();
+    for (field, date) in [
+        ("creationDate", metadata.creation_date),
+        ("modificationDate", metadata.modification_date),
+    ] {
+        if let Some(value) = date {
+            normalized[field] = json!(value.to_rfc3339_opts(SecondsFormat::Millis, true));
+        }
+    }
+    assert_eq!(normalized, reference["metadata"]);
+    assert!(provider.metadata(b"rust-non-pdf").await.is_err());
+
+    let errors = [
+        no_key
+            .render_html("<p>Rust no key</p>", None)
+            .await
+            .unwrap_err(),
+        provider.render_html("", None).await.unwrap_err(),
+        provider
+            .render_html(&"🚀".repeat(pdf::MAX_HTML_CHARS / 2 + 1), None)
+            .await
+            .unwrap_err(),
+        provider
+            .render_template("Rust template", &Map::new(), None)
+            .await
+            .unwrap_err(),
+        provider.merge(&[]).await.unwrap_err(),
+        provider
+            .merge(&[pdf; pdf::MAX_MERGE_INPUTS + 1])
+            .await
+            .unwrap_err(),
+        provider.merge(&[&[]]).await.unwrap_err(),
+        provider
+            .watermark(pdf, "\u{feff} \t", None)
+            .await
+            .unwrap_err(),
+        provider
+            .watermark(
+                pdf,
+                &"🚀".repeat(pdf::MAX_WATERMARK_TEXT_CHARS / 2 + 1),
+                None,
+            )
+            .await
+            .unwrap_err(),
+        provider
+            .render_html("rust-pdf-budget", None)
+            .await
+            .unwrap_err(),
+        provider
+            .render_html("rust-pdf-unsafe-key", None)
+            .await
+            .unwrap_err(),
+    ];
+    let failures: Vec<_> = errors
+        .into_iter()
+        .map(|error| {
+            let HttpError::Rejected(status) = error.kind else {
+                panic!("expected a service refusal")
+            };
+            assert!(!format!("{error:?}").contains("rust-private"));
+            json!([status, error.error_key])
+        })
+        .collect();
+    assert_eq!(json!(failures), reference["failures"]);
+    let requests = fixture.requests.lock().unwrap();
+    assert_eq!(requests.len(), 12);
+    assert_eq!(requests[..6], requests[6..]);
 }
 
 #[tokio::test]
@@ -429,6 +602,18 @@ async fn reply(
         .lock()
         .unwrap()
         .push((format!("{service}/{action}"), body.clone()));
+    if service == "pdf" && body["html"] == "rust-pdf-budget" {
+        return (
+            StatusCode::PAYMENT_REQUIRED,
+            Json(json!({"errorKey":"broker.error.budgetExceeded","error":"rust-private"})),
+        );
+    }
+    if service == "pdf" && body["html"] == "rust-pdf-unsafe-key" {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({"errorKey":"rust-private"})),
+        );
+    }
     if service == "screenshots" {
         if body["html"] == "rust-rate-limited" {
             return (
