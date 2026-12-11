@@ -1099,12 +1099,36 @@
         "mode": "vendor-live",
         "path": "rust/crates/embeddings/tests/embedding_contract.rs",
         "receipt": "rust/evidence/openai-embeddings-gateway-recheck-live.json"
+      },
+      {
+        "case": "openai_keyless_batches_and_refusals_match_the_published_provider",
+        "mode": "stub-server",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/openai-embeddings-published-keyless-contract.json"
+      },
+      {
+        "case": "openai_gateway_matches_the_published_embedding_provider",
+        "mode": "stub-server",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/openai-embeddings-published-keyless-contract.json"
+      },
+      {
+        "case": "openai_orders_batches_retries_and_checks_vector_shape",
+        "mode": "stub-server",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/openai-embeddings-published-keyless-contract.json"
+      },
+      {
+        "case": "openai_embeddings_live_rust_inputs",
+        "mode": "vendor-live",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/openai-embeddings-configured-runtime-live.json"
       }
     ],
     "implementation": [
       "rust/crates/embeddings/src/openai.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-google": {
     "checks": [
