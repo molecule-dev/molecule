@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gofrs/flock"
@@ -57,13 +57,10 @@ type EngineOptions struct {
 
 var extensionName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
-// EmbeddedPool owns its engine and its private Unix socket.
+// EmbeddedPool owns one reference to an engine and its private Unix socket.
 type EmbeddedPool struct {
 	*Pool
 	dataDirectory string
-	closeEngine   func() error
-	once          sync.Once
-	closeErr      error
 }
 
 var (
@@ -71,7 +68,8 @@ var (
 	_ database.MigrationProvider = (*EmbeddedPool)(nil)
 )
 
-// OpenEmbedded starts one local PGlite engine and verifies its Unix socket.
+// OpenEmbedded starts or shares one local PGlite engine per persistent
+// directory. Close each handle to release its reference. Memory engines are independent.
 // Install Node and the @electric-sql/pglite and @electric-sql/pglite-socket
 // packages in a deployment-owned directory before starting the application.
 func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error) {
@@ -88,6 +86,8 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 		}
 		seen[name] = struct{}{}
 	}
+	cfg.Options.ContribExtensions = slices.Clone(cfg.Options.ContribExtensions)
+	slices.Sort(cfg.Options.ContribExtensions)
 	engineOptions, err := json.Marshal(cfg.Options)
 	if err != nil {
 		return nil, ErrConfig
@@ -112,7 +112,24 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	if err := startup.Err(); err != nil {
 		return nil, err
 	}
-	dir, release, err := reserveDirectory(cfg.DataDir)
+	dir, err := resolveDirectory(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	engine, release, err := acquireEngine(startup, dir, cfg.ModulesDir, string(engineOptions))
+	if err != nil {
+		return nil, err
+	}
+	timeout := cfg.AcquireTimeout
+	if timeout == 0 {
+		timeout = defaultAcquireTimeout
+	}
+	pool := engine.pool.Pool.Lease(timeout, failureObserver(cfg.ObserveFailure), release)
+	return &EmbeddedPool{Pool: &Pool{Pool: pool}, dataDirectory: dir}, nil
+}
+
+func openEngine(ctx context.Context, dir, modules, options string) (*sharedEngine, error) {
+	release, err := lockDirectory(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +138,7 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 		_ = release()
 		return nil, ErrEngine
 	}
-	endEngine, err := startEngine(startup, cfg.ModulesDir, dir, filepath.Join(private, socketFile), string(engineOptions))
+	endEngine, err := startEngine(ctx, modules, dir, filepath.Join(private, socketFile), options)
 	if err != nil {
 		_ = os.RemoveAll(private)
 		_ = release()
@@ -131,15 +148,15 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 		return errors.Join(endEngine(), os.RemoveAll(private), release())
 	}
 	address := url.URL{Scheme: "postgresql", Host: "localhost", User: url.User("postgres"), Path: "/postgres"}
-	options := url.Values{"host": {private}, "port": {"5432"}, "pool_max_conns": {"1"},
+	wire := url.Values{"host": {private}, "port": {"5432"}, "pool_max_conns": {"1"},
 		"pool_min_conns": {"0"}, "default_query_exec_mode": {"describe_exec"}, "sslmode": {"disable"}}
-	address.RawQuery = options.Encode()
-	pool, err := openPool(startup, address.String(), cfg.AcquireTimeout, cfg.ObserveFailure)
+	address.RawQuery = wire.Encode()
+	pool, err := openPool(ctx, address.String(), 0, nil)
 	if err != nil {
 		_ = cleanup()
 		return nil, err
 	}
-	return &EmbeddedPool{Pool: pool, dataDirectory: dir, closeEngine: cleanup}, nil
+	return &sharedEngine{pool: pool, stop: cleanup}, nil
 }
 
 // DataDirectory returns the canonical database directory or MemoryDirectory.
@@ -164,40 +181,41 @@ func socketDirectory() (string, error) {
 	return os.MkdirTemp("/tmp", "go-pglite-")
 }
 
-// Close releases wire sessions before stopping the engine and unlocking its database.
-func (p *EmbeddedPool) Close() error {
-	p.once.Do(func() { p.closeErr = errors.Join(p.Pool.Close(), p.closeEngine()) })
-	return p.closeErr
-}
-
 func (p *EmbeddedPool) RegisterLifecycle(bindings *processlifecycle.Bindings) (func(), error) {
 	return lifecycle.Register(bindings, p, "the local PGlite engine accepts a query")
 }
 
-func reserveDirectory(raw string) (string, func() error, error) {
+func resolveDirectory(raw string) (string, error) {
 	if raw == MemoryDirectory {
-		return raw, func() error { return nil }, nil
+		return raw, nil
 	}
 	if strings.Contains(raw, "://") {
-		return "", nil, ErrConfig
+		return "", ErrConfig
 	}
 	path, err := filepath.Abs(raw)
 	if err != nil || os.MkdirAll(path, 0700) != nil {
-		return "", nil, ErrConfig
+		return "", ErrConfig
 	}
 	dir, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return "", nil, ErrConfig
+		return "", ErrConfig
+	}
+	return dir, nil
+}
+
+func lockDirectory(dir string) (func() error, error) {
+	if dir == MemoryDirectory {
+		return func() error { return nil }, nil
 	}
 	lease := flock.New(dir + ".go-pglite.lock")
 	locked, err := lease.TryLock()
 	if err != nil {
-		return "", nil, ErrConfig
+		return nil, ErrConfig
 	}
 	if !locked {
-		return "", nil, ErrDirectoryInUse
+		return nil, ErrDirectoryInUse
 	}
-	return dir, lease.Close, nil
+	return lease.Close, nil
 }
 
 func startEngine(startup context.Context, modules, data, socket, options string) (func() error, error) {

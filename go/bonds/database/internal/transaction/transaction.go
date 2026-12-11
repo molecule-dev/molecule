@@ -20,11 +20,18 @@ type currentTransaction struct {
 func active(ctx context.Context, pool database.Pool) *currentTransaction {
 	current, _ := ctx.Value(currentPoolKey{}).(*currentTransaction)
 	for ; current != nil; current = current.parent {
-		if current.pool == pool {
+		if poolOwner(current.pool) == poolOwner(pool) {
 			return current
 		}
 	}
 	return nil
+}
+
+func poolOwner(pool database.Pool) database.Pool {
+	if shared, ok := pool.(interface{ TransactionOwner() database.Pool }); ok {
+		return shared.TransactionOwner()
+	}
+	return pool
 }
 
 // PoolInContext reports whether ctx belongs to pool's transaction.

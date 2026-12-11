@@ -40,6 +40,7 @@ type Pool struct {
 	acquireTimeout        time.Duration
 	lastSimpleQueryResult bool
 	observe               database.Observer
+	lease                 *poolLease
 }
 
 var (
@@ -131,6 +132,9 @@ func needsGeneratedID(ctx context.Context, executor database.Executor, table str
 
 // Ping verifies database availability.
 func (p *Pool) Ping(ctx context.Context) error {
+	if p.leaseClosed() {
+		return ErrPoolClosed
+	}
 	if transaction.PoolInContext(ctx, p) {
 		return database.ErrTransactionContext
 	}
@@ -143,12 +147,18 @@ func (p *Pool) Ping(ctx context.Context) error {
 
 // Close waits for in-flight connections to return and releases the pool.
 func (p *Pool) Close() error {
+	if p.lease != nil {
+		return p.lease.close()
+	}
 	p.pool.Close()
 	return nil
 }
 
 // Exec executes a parameterized statement and returns the affected row count.
 func (p *Pool) Exec(ctx context.Context, statement string, args ...any) (int64, error) {
+	if p.leaseClosed() {
+		return 0, ErrPoolClosed
+	}
 	if transaction.PoolInContext(ctx, p) {
 		return 0, database.ErrTransactionContext
 	}
@@ -162,6 +172,9 @@ func (p *Pool) Exec(ctx context.Context, statement string, args ...any) (int64, 
 
 // Query executes a parameterized query and materializes its results.
 func (p *Pool) Query(ctx context.Context, statement string, args ...any) (database.Rows, error) {
+	if p.leaseClosed() {
+		return database.Rows{}, ErrPoolClosed
+	}
 	if transaction.PoolInContext(ctx, p) {
 		return database.Rows{}, database.ErrTransactionContext
 	}
@@ -196,6 +209,9 @@ func (p *Pool) statementConnection(ctx context.Context, operation string) (execu
 
 // Connect acquires a dedicated connection until the caller closes it.
 func (p *Pool) Connect(ctx context.Context) (database.Connection, error) {
+	if p.leaseClosed() {
+		return nil, ErrPoolClosed
+	}
 	if transaction.PoolInContext(ctx, p) {
 		return nil, database.ErrTransactionContext
 	}
@@ -211,6 +227,9 @@ func (p *Pool) Connect(ctx context.Context) (database.Connection, error) {
 
 // Begin starts a transaction. The caller must commit, roll back or close it.
 func (p *Pool) Begin(ctx context.Context) (database.Transaction, error) {
+	if p.leaseClosed() {
+		return nil, ErrPoolClosed
+	}
 	if transaction.PoolInContext(ctx, p) {
 		return nil, database.ErrNestedTransaction
 	}

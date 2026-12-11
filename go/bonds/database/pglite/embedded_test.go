@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/core/database"
 )
 
@@ -129,11 +130,25 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 		if err := os.Symlink(directory, alias); err != nil {
 			t.Fatal(err)
 		}
-		if other, err := OpenEmbedded(ctx, EmbeddedConfig{DataDir: alias, ModulesDir: modules}); !errors.Is(err, ErrDirectoryInUse) {
-			if other != nil {
-				_ = other.Close()
+		other, err := OpenEmbedded(ctx, EmbeddedConfig{
+			DataDir: alias, ModulesDir: modules, AcquireTimeout: 200 * time.Millisecond,
+		})
+		if err != nil {
+			t.Fatalf("could not share the engine through its physical directory: %v", err)
+		}
+		t.Cleanup(func() { _ = other.Close() })
+		if release, err := lockDirectory(resolvedDirectory); !errors.Is(err, ErrDirectoryInUse) {
+			if release != nil {
+				_ = release()
 			}
-			t.Fatal("a second engine could open the same physical database")
+			t.Fatal("the engine did not retain its exclusive filesystem lock")
+		}
+		conflicting := EmbeddedConfig{DataDir: alias, Options: EngineOptions{RelaxedDurability: true}}
+		if conflictingPool, err := OpenEmbedded(ctx, conflicting); !errors.Is(err, ErrDirectoryInUse) {
+			if conflictingPool != nil {
+				_ = conflictingPool.Close()
+			}
+			t.Fatal("the second pool accepted conflicting settings for its shared engine")
 		}
 		if _, err := pool.Exec(ctx, "CREATE TABLE "+table+" (id TEXT PRIMARY KEY, label TEXT NOT NULL)"); err != nil {
 			t.Fatal(err)
@@ -144,8 +159,33 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 		if _, err := pool.DataStore().Create(ctx, table, database.Record{"id": "go-embedded", "label": "go-persistent"}); err != nil {
 			t.Fatal(err)
 		}
+		if err := pool.WithinTransaction(ctx, func(txContext context.Context, _ database.Transaction) error {
+			if _, err := other.Query(txContext, "SELECT 1"); !errors.Is(err, database.ErrTransactionContext) {
+				t.Fatal("another handle bypassed the shared transaction guard")
+			}
+			row, err := other.DataStore().FindByID(txContext, table, "go-embedded")
+			if err != nil || row["label"] != "go-persistent" {
+				t.Fatal("the shared datastore did not use the active transaction")
+			}
+			if _, err := other.Query(ctx, "SELECT 1"); !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatal("the other handle did not use its own timeout while acquiring the shared checkout")
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
 		if err := pool.Close(); err != nil || pool.Close() != nil {
-			t.Fatalf("could not stop the managed engine cleanly: %v", err)
+			t.Fatalf("could not release the first managed engine handle: %v", err)
+		}
+		if _, err := pool.Query(ctx, "SELECT 1"); !errors.Is(err, postgresql.ErrPoolClosed) {
+			t.Fatal("a closed pool continued to use its shared engine")
+		}
+		row, err := other.DataStore().FindByID(ctx, table, "go-embedded")
+		if err != nil || row["label"] != "go-persistent" {
+			t.Fatal("closing a pool disconnected another pool")
+		}
+		if err := other.Close(); err != nil {
+			t.Fatalf("could not stop the managed engine after its last close: %v", err)
 		}
 		cfg.DataDir = alias
 		reopened, err := OpenEmbedded(ctx, cfg)
@@ -156,7 +196,7 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 		if reopened.DataDirectory() != resolvedDirectory {
 			t.Fatal("the pool reported the symbolic link instead of the database directory")
 		}
-		row, err := reopened.DataStore().FindByID(ctx, table, "go-embedded")
+		row, err = reopened.DataStore().FindByID(ctx, table, "go-embedded")
 		if err != nil || row["label"] != "go-persistent" {
 			t.Fatal("restarting the managed engine lost the persisted record")
 		}

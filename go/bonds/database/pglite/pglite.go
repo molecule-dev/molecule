@@ -18,6 +18,8 @@ import (
 
 var ErrConfig = errors.New("pglite: configure a local PGlite PostgreSQL socket URL")
 
+const defaultAcquireTimeout = 10 * time.Second
+
 type Config struct {
 	URL            string            `json:"-"`
 	ObserveFailure database.Observer `json:"-"`
@@ -55,21 +57,24 @@ func openPool(ctx context.Context, address string, acquireTimeout time.Duration,
 		return nil, ErrConfig
 	}
 	if acquireTimeout == 0 {
-		acquireTimeout = 10 * time.Second
-	}
-	if observe != nil {
-		callback := observe
-		observe = func(failure database.Failure) {
-			failure.Bond = "database-pglite"
-			callback(failure)
-		}
+		acquireTimeout = defaultAcquireTimeout
 	}
 	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, AcquireTimeout: acquireTimeout,
-		LastSimpleQueryResult: true, ObserveFailure: observe})
+		LastSimpleQueryResult: true, ObserveFailure: failureObserver(observe)})
 	if err != nil {
 		return nil, err
 	}
 	return &Pool{Pool: pool}, nil
+}
+
+func failureObserver(observe database.Observer) database.Observer {
+	if observe == nil {
+		return nil
+	}
+	return func(failure database.Failure) {
+		failure.Bond = "database-pglite"
+		observe(failure)
+	}
 }
 
 func connectionURL(raw string) (string, error) {
