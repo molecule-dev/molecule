@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "64ce2615fc99e9e637a5783ae4dbe78a1802a9e9",
+  "sourceTree": "dd3d660fbc8dfadeb6ed185bd395a5ef57bd3e0e",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_thread_contract",
+          "path": "rust/crates/thread/tests/thread_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "package": "@molecule/api-resource-thread@1.0.10",
+    "fixture": "rust/crates/thread/tests/thread-reference.mjs"
+  },
+  "scope": "The published Express resource and native Axum resource passed private thread and message creation, reads and mutations, input validation, tied timestamp ordering, repeated pagination, unread counts, idempotent cursor updates, closed-thread refusal, and deletion on isolated Docker PostgreSQL. The native tests also passed on SQLite and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -17633,8 +17633,14 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "postgres_thread_contract",
+          "mode": "local-live",
+          "path": "rust/crates/thread/tests/thread_contract.rs",
+          "receipt": "rust/evidence/thread-published-lifecycle-sqlite-postgres-live.json"
+        },
         {
           "case": "sqlite_thread_contract",
           "mode": "contract",
