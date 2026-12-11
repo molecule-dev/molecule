@@ -19168,7 +19168,27 @@
     ],
     "implementation": [
       "go/core/pushnotifications/push.go",
-      "go/core/pushnotifications/provider.go"
+      "go/core/pushnotifications/provider.go",
+      "go/core/pushnotifications/native.go"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-push-notifications-fcm": {
+    "checks": [
+      {
+        "case": "TestFCMBuildJWTAndMessage",
+        "mode": "contract",
+        "path": "go/bonds/pushnotifications/fcm/fcm_test.go"
+      },
+      {
+        "case": "TestFCMStubServerDeliveryCachingAndUnregistered",
+        "mode": "stub-server",
+        "path": "go/bonds/pushnotifications/fcm/fcm_test.go"
+      }
+    ],
+    "implementation": [
+      "go/bonds/pushnotifications/fcm/fcm.go",
+      "go/bonds/pushnotifications/fcm/browser_js.go"
     ],
     "status": "verified"
   },

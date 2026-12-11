@@ -82,7 +82,10 @@ func (e *DeliveryError) Error() string {
 
 func Gone(err error) bool {
 	var delivery *DeliveryError
-	return errors.As(err, &delivery) && (delivery.StatusCode == 404 || delivery.StatusCode == 410)
+	if errors.As(err, &delivery) && (delivery.StatusCode == 404 || delivery.StatusCode == 410) {
+		return true
+	}
+	return isGoneStatus(err)
 }
 
 type BatchResult struct {
