@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,7 +13,8 @@ use molecule_api::http::HttpError;
 use molecule_api::secrets::Definitions;
 use molecule_api::web_search::{Options, WEB_SEARCH, WebSearchProvider};
 use molecule_api_web_search::{
-    Brave, BraveConfig, Molecule, MoleculeConfig, register_brave_definitions,
+    Brave, BraveConfig, DEFAULT_SERVICES_URL, MOLECULE_MAX_COUNT, MOLECULE_MAX_QUERY_CHARS,
+    Molecule, MoleculeConfig, register_brave_definitions,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -61,6 +63,15 @@ async fn molecule(
         Some("rust-budget") => (StatusCode::PAYMENT_REQUIRED,Json(json!({"errorKey":"broker.error.budgetExceeded","error":"rust-synthetic-credential"}))).into_response(),
         Some("rust-bad-key") => (StatusCode::UNAUTHORIZED,Json(json!({"errorKey":"rust-synthetic-credential"}))).into_response(),
         Some("rust-not-json") => (StatusCode::BAD_GATEWAY,"<fixture gateway>").into_response(),
+        Some("rust-service-key") => {
+            let status = body["count"].as_u64().unwrap().try_into().unwrap();
+            (StatusCode::from_u16(status).unwrap(), Json(json!({"errorKey":"hostedServices.error.fixtureRefusal","error":"rust-synthetic-credential"}))).into_response()
+        }
+        Some("rust-search-delayed") => {
+            observed.send(Call::Molecule(headers, body)).unwrap();
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            return Json(json!({"query":"rust-search-delayed","results":[]})).into_response();
+        }
         _ => (StatusCode::OK,Json(json!({"query":"rust-molecule-public-query","results":[{"title":"Rust Book","url":"https://doc.rust-lang.org/book/"}]}))).into_response(),
     };
     observed.send(Call::Molecule(headers, body)).unwrap();
@@ -349,6 +360,145 @@ async fn molecule_search_forwards_project_scope_and_preserves_safe_error_keys() 
         )
         .is_ok()
     );
+    task.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule web search provider"]
+async fn hosted_search_matches_the_published_wire_and_setup_contract() {
+    let (base, mut observed, task) = listener().await;
+    let config = || MoleculeConfig {
+        services_url: format!("{base}/api/v1/services///"),
+        ..MoleculeConfig::default()
+    };
+    let module = std::env::var_os("MOLECULE_TEST_MOLECULE_WEB_SEARCH_JS_MODULE").unwrap();
+    let endpoint = config().services_url;
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/molecule-reference.mjs"
+            ))
+            .arg(module)
+            .arg(endpoint)
+            .env_remove("MOLECULE_API_KEY")
+            .env_remove("MOLECULE_SERVICES_URL")
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let definitions = Definitions::default();
+    Molecule::register_secrets(&definitions);
+    let key = definitions.get("MOLECULE_API_KEY").unwrap();
+    assert_eq!(
+        reference["setup"],
+        json!({
+            "name": "molecule", "base": DEFAULT_SERVICES_URL,
+            "limits": {"maxQueryChars": MOLECULE_MAX_QUERY_CHARS, "maxCount": MOLECULE_MAX_COUNT},
+            "secret": {"key": key.key, "required": key.required, "description": key.description,
+                       "helpUrl": key.help_url, "example": key.example}
+        })
+    );
+    for entry in reference["endpoints"].as_array().unwrap() {
+        let endpoint = entry[0].as_str().unwrap();
+        assert_eq!(
+            Molecule::new(
+                Some("rust-search-fixture"),
+                MoleculeConfig {
+                    services_url: endpoint.to_owned(),
+                    ..MoleculeConfig::default()
+                }
+            )
+            .is_ok(),
+            entry[1].as_bool().unwrap(),
+            "{endpoint}"
+        );
+    }
+
+    let provider = Molecule::new(Some("rust-search-fixture"), config()).unwrap();
+    assert_eq!(provider.name(), "molecule");
+    let unconfigured = Molecule::new(Some(""), config()).unwrap();
+    let short_timeout = Molecule::new(
+        Some("rust-search-fixture"),
+        MoleculeConfig {
+            timeout: Duration::from_millis(150),
+            ..config()
+        },
+    )
+    .unwrap();
+    let calls = [
+        (
+            "rust-molecule-public-query".to_owned(),
+            Options {
+                count: Some(0),
+                country: Some("ee".to_owned()),
+                search_lang: Some("et".to_owned()),
+            },
+        ),
+        (
+            "🦀".repeat(200),
+            Options {
+                count: Some(21),
+                country: Some(String::new()),
+                search_lang: Some(String::new()),
+            },
+        ),
+    ];
+    for (index, (query, options)) in calls.iter().enumerate() {
+        let result = provider.search(query, options).await.unwrap();
+        assert_eq!(
+            serde_json::to_value(result).unwrap(),
+            reference["results"][index]
+        );
+    }
+    let mut failures = Vec::new();
+    for (query, options, chosen) in [
+        ("🦀".repeat(201), Options::default(), &provider),
+        ("rust-no-key".to_owned(), Options::default(), &unconfigured),
+        ("rust-budget".to_owned(), Options::default(), &provider),
+        ("rust-not-json".to_owned(), Options::default(), &provider),
+        ("rust-bad-key".to_owned(), Options::default(), &provider),
+    ]
+    .into_iter()
+    .chain([401, 413, 429, 503].into_iter().map(|status| {
+        (
+            "rust-service-key".to_owned(),
+            Options {
+                count: Some(status),
+                ..Options::default()
+            },
+            &provider,
+        )
+    })) {
+        let failure = chosen.search(&query, &options).await.unwrap_err();
+        assert!(!format!("{failure:?}").contains("rust-synthetic-credential"));
+        failures.push(json!([failure.status, failure.error_key]));
+    }
+    assert_eq!(json!(failures), reference["failures"]);
+    let failure = short_timeout
+        .search("rust-search-delayed", &Options::default())
+        .await
+        .unwrap_err();
+    assert_eq!((failure.kind, failure.status), (HttpError::TimedOut, 0));
+    assert_eq!(reference["timedOut"], true);
+
+    let mut wire = Vec::new();
+    while let Ok(Call::Molecule(headers, body)) = observed.try_recv() {
+        wire.push(json!([
+            headers[header::AUTHORIZATION].to_str().unwrap(),
+            body
+        ]));
+    }
+    assert_eq!(wire.len(), 20);
+    assert_eq!(wire[..10], wire[10..]);
     task.abort();
 }
 

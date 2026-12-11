@@ -3,15 +3,21 @@ use std::time::Duration;
 use async_trait::async_trait;
 use http::{Method, header::AUTHORIZATION};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definitions, environment};
 use molecule_api::web_search::{Options, SearchResult, WebSearchError, WebSearchProvider};
 use molecule_api_http::hosted_services::{
-    DEFAULT_SERVICES_URL, is_service_key, secure_services_endpoint,
+    is_service_key, project_key_definition, secure_services_endpoint,
 };
 use molecule_api_http::{ServiceClient, json, send};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::MAX_QUERY_CHARS;
+pub use molecule_api_http::hosted_services::DEFAULT_SERVICES_URL;
+
+/// Query length limit in UTF-16 code units, as used by the hosted gateway.
+pub const MOLECULE_MAX_QUERY_CHARS: usize = crate::MAX_QUERY_CHARS;
+/// Maximum result count accepted by the hosted gateway.
+pub const MOLECULE_MAX_COUNT: i32 = 20;
 
 pub struct MoleculeConfig {
     pub services_url: String,
@@ -34,8 +40,8 @@ pub struct Molecule {
 
 impl Molecule {
     pub fn new(key: Option<&str>, config: MoleculeConfig) -> Result<Self, HttpError> {
-        let endpoint =
-            Url::parse(&config.services_url).map_err(|_| HttpError::InvalidConfiguration)?;
+        let endpoint = Url::parse(config.services_url.trim_end_matches('/'))
+            .map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_services_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration);
         }
@@ -51,12 +57,16 @@ impl Molecule {
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
-        let key = std::env::var("MOLECULE_API_KEY").ok();
+        let key = environment("MOLECULE_API_KEY");
         let mut config = MoleculeConfig::default();
         if let Ok(url) = std::env::var("MOLECULE_SERVICES_URL") {
             config.services_url = url;
         }
-        Self::new(key.as_deref(), config)
+        Self::new(key.as_ref().map(|value| value.expose()), config)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
     }
 }
 
@@ -93,7 +103,7 @@ impl WebSearchProvider for Molecule {
     }
 
     async fn search(&self, query: &str, options: &Options) -> Result<SearchResult, WebSearchError> {
-        if query.encode_utf16().count() > MAX_QUERY_CHARS {
+        if query.encode_utf16().count() > MOLECULE_MAX_QUERY_CHARS {
             return Err(rejected(413, "hostedServices.error.inputTooLarge"));
         }
         if !self.authenticated {
