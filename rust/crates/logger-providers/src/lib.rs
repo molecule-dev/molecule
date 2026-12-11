@@ -600,6 +600,7 @@ fn pino_pretty(
         let _ = write!(output, " ({})", one_line(name));
     }
     let _ = write!(output, ": \x1b[36m{}\x1b[39m", one_line(entry.message));
+    let errors = ["err", "error"].map(|key| (key, fields.remove(key)));
     for (key, value) in fields {
         if matches!(key.as_str(), "time" | "level" | "pid" | "hostname" | "msg") {
             continue;
@@ -609,7 +610,54 @@ fn pino_pretty(
             output.push_str(&json.replace('\n', "\n    "));
         }
     }
+    for (key, value) in errors {
+        if let Some(value) = value {
+            pino_pretty_error(&mut output, key, value);
+        }
+    }
     output
+}
+
+fn pino_pretty_error(output: &mut String, key: &str, error: Value) {
+    use std::fmt::Write as _;
+
+    let Value::Object(mut fields) = error else {
+        let _ = write!(output, "\n    {key}: {error}");
+        return;
+    };
+    if fields.is_empty() {
+        let _ = write!(output, "\n    {key}: {{}}");
+        return;
+    }
+    let _ = write!(output, "\n    {key}: {{");
+    let ordered = ["type", "message", "stack"]
+        .into_iter()
+        .filter_map(|key| fields.remove(key).map(|value| (key.to_owned(), value)))
+        .collect::<Vec<_>>();
+    let mut entries = ordered.into_iter().chain(fields).peekable();
+    while let Some((property, value)) = entries.next() {
+        if property == "stack"
+            && let Some(stack) = value.as_str()
+        {
+            output.push_str("\n      \"stack\":");
+            for line in stack.split('\n') {
+                let _ = write!(
+                    output,
+                    "\n          {}",
+                    one_line(line.trim_end_matches('\r'))
+                );
+            }
+        } else if let Ok(json) = serde_json::to_string_pretty(&value) {
+            let name = Value::String(property);
+            let comma = if entries.peek().is_some() { "," } else { "" };
+            let _ = write!(
+                output,
+                "\n      {name}: {}{comma}",
+                json.replace('\n', "\n      ")
+            );
+        }
+    }
+    output.push_str("\n    }");
 }
 
 fn console_line(entry: Entry<'_>, fields: Map<String, Value>, trace_stack: bool) -> String {

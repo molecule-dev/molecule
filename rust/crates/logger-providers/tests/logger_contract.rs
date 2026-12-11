@@ -623,6 +623,50 @@ fn published_pino(format: &str, arguments: &[&Path]) -> String {
 
 #[test]
 #[ignore = "requires installing the exact published Pino provider"]
+fn pino_matches_published_pretty_error_and_stack_layout() {
+    let captured = Arc::new(Capture::default());
+    let logger = StructuredLogger::pino(Some("rust-pino".to_owned()), true, captured.clone());
+    let error = json!({
+        "type": "Error",
+        "message": "rust-failure",
+        "stack": "Error: rust-failure\n    at rust-fixture"
+    });
+    for (message, fields) in [
+        ("rust-error", json!({"phase": "rust-fixture", "err": error})),
+        ("rust-readable-error", json!({"error": error})),
+    ] {
+        logger.emit(Entry {
+            level: Level::Error,
+            message,
+            fields: &object(fields),
+        });
+    }
+    let without_timestamps = |output: &str| {
+        output
+            .lines()
+            .map(|line| {
+                if let Some((time, text)) = line
+                    .strip_prefix('[')
+                    .and_then(|line| line.split_once("] "))
+                {
+                    assert!(chrono::NaiveTime::parse_from_str(time, "%H:%M:%S").is_ok());
+                    text
+                } else {
+                    line
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let records = captured.records.lock().unwrap();
+    assert_eq!(records.len(), 2);
+    let native = format!("{}\n{}", records[0].1, records[1].1);
+    let published = published_pino("pretty-errors", &[]);
+    assert_eq!(without_timestamps(&native), without_timestamps(&published));
+}
+
+#[test]
+#[ignore = "requires installing the exact published Pino provider"]
 fn pino_matches_published_file_targets_and_initialized_children() {
     let directory = tempfile::tempdir().unwrap();
     let [native_all, native_errors, native_default, native_single] = [

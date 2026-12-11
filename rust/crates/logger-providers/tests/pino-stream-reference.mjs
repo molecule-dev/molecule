@@ -10,6 +10,12 @@ if (process.argv[3] === 'pretty') {
     hostname: 'rust-host',
     pid: 42,
   })
+} else if (process.argv[3] === 'pretty-errors') {
+  const logger = createLogger({ name: 'rust-pino', pretty: true })
+  const error = new Error('rust-failure')
+  error.stack = 'Error: rust-failure\n    at rust-fixture'
+  logger.error('rust-error', { phase: 'rust-fixture', err: error })
+  logger.error('rust-readable-error', { error })
 } else if (process.argv[3] === 'transports') {
   const [all, errors, defaults, single] = process.argv.slice(4)
   const logger = createLogger({
