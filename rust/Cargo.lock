@@ -5659,13 +5659,11 @@ dependencies = [
  "async-trait",
  "axum",
  "base64 0.22.1",
- "http",
  "molecule-api",
  "molecule-api-http",
  "serde",
  "serde_json",
  "tokio",
- "url",
 ]
 
 [[package]]

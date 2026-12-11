@@ -102,7 +102,12 @@ pub enum DocumentTextError {
     Encrypted,
     Parse,
     Transport(HttpError),
-    Service { status: u16, key: Option<String> },
+    Service {
+        status: u16,
+        key: Option<String>,
+        /// Provider-supplied retry delay, rounded up to whole seconds.
+        retry_after_seconds: Option<u64>,
+    },
 }
 
 impl fmt::Display for DocumentTextError {

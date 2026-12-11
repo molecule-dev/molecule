@@ -4,21 +4,37 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use http::{Method, header};
 use molecule_api::{
     document_text::{
         Document, DocumentTextError, DocumentTextProvider, Extraction, MAX_PAGES, MAX_TEXT_CHARS,
         Options,
     },
     http::HttpError,
+    secrets::{Definitions, environment},
 };
-use molecule_api_http::{
-    ServiceClient,
-    hosted_services::{DEFAULT_SERVICES_URL, is_service_key, secure_services_endpoint},
-    json, send,
-};
-use serde::{Deserialize, Serialize};
-use url::Url;
+use molecule_api_http::hosted_services::{GatewayConfig, HostedClient, project_key_definition};
+use serde::Serialize;
+use serde_json::Value;
+
+pub use molecule_api_http::hosted_services::DEFAULT_SERVICES_URL;
+
+const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+const MISSING_KEY: &str = "hostedServices.error.tokenInvalid";
+
+fn is_public_key(key: &str) -> bool {
+    matches!(
+        key,
+        "hostedServices.error.invalidInput"
+            | "hostedServices.error.inputTooLarge"
+            | "hostedServices.error.tokenInvalid"
+            | "hostedServices.error.invalidResponse"
+            | "broker.error.capacityPaused"
+            | "broker.error.budgetExceeded"
+            | "broker.error.rateLimited"
+            | "broker.error.disabled"
+            | "broker.error.scopeInsufficient"
+    )
+}
 
 pub struct HostedOptions {
     pub endpoint: String,
@@ -35,26 +51,19 @@ impl Default for HostedOptions {
 }
 
 pub struct Hosted {
-    client: ServiceClient,
-    authenticated: bool,
+    client: HostedClient,
 }
 
 impl Hosted {
     pub fn new(key: Option<&str>, options: HostedOptions) -> Result<Self, DocumentTextError> {
-        let endpoint =
-            Url::parse(&options.endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
-        if !secure_services_endpoint(&endpoint) {
-            return Err(HttpError::InvalidConfiguration.into());
-        }
-        let credential = key
-            .filter(|value| !value.is_empty())
-            .map(|value| (header::AUTHORIZATION, format!("Bearer {value}")));
-        let authenticated = credential.is_some();
-        let client = ServiceClient::new(endpoint.as_str(), credential, options.timeout)?;
-        Ok(Self {
-            client,
-            authenticated,
-        })
+        let client = HostedClient::new(
+            key,
+            GatewayConfig {
+                services_url: options.endpoint.trim_end_matches('/').to_owned(),
+                timeout: options.timeout,
+            },
+        )?;
+        Ok(Self { client })
     }
 
     pub fn from_env() -> Result<Self, DocumentTextError> {
@@ -63,7 +72,12 @@ impl Hosted {
                 .unwrap_or_else(|_| DEFAULT_SERVICES_URL.to_owned()),
             ..HostedOptions::default()
         };
-        Self::new(std::env::var("MOLECULE_API_KEY").ok().as_deref(), options)
+        let key = environment("MOLECULE_API_KEY");
+        Self::new(key.as_ref().map(|value| value.expose()), options)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
     }
 }
 
@@ -78,8 +92,8 @@ impl DocumentTextProvider for Hosted {
             DocumentTextError::TooLarge => service(413, "hostedServices.error.inputTooLarge"),
             _ => service(400, "hostedServices.error.invalidInput"),
         })?;
-        if !self.authenticated {
-            return Err(service(401, "hostedServices.error.tokenInvalid"));
+        if !self.client.has_project_key() {
+            return Err(service(401, MISSING_KEY));
         }
         let extraction_options = RequestOptions {
             password: input.password,
@@ -90,24 +104,26 @@ impl DocumentTextProvider for Hosted {
             pdf: STANDARD.encode(input.data),
             options: (!extraction_options.is_empty()).then_some(extraction_options),
         };
-        let response = send(
-            self.client
-                .request(Method::POST, &["pdf", "to-text"])?
-                .json(&request),
-        )
-        .await?;
-        let status = response.status();
-        if !status.is_success() {
-            let refusal = json::<Refusal>(response).await.ok();
-            return Err(DocumentTextError::Service {
-                status: status.as_u16(),
-                key: refusal
-                    .and_then(|error| error.error_key)
-                    .filter(|key| is_service_key(key)),
-            });
-        }
-        let result: Extraction = json(response)
+        let response: Value = self
+            .client
+            .post_with_error_key_filter(
+                "pdf",
+                "to-text",
+                &request,
+                MISSING_KEY,
+                MAX_RESPONSE_BYTES,
+                is_public_key,
+            )
             .await
+            .map_err(|failure| DocumentTextError::Service {
+                status: match failure.kind {
+                    HttpError::Rejected(status) => status,
+                    _ => 502,
+                },
+                key: failure.error_key,
+                retry_after_seconds: failure.retry_after_seconds,
+            })?;
+        let result: Extraction = serde_json::from_value(response)
             .map_err(|_| service(502, "hostedServices.error.upstreamFailed"))?;
         let included = options.include_pages.unwrap_or(true);
         let max_pages = options.max_pages.map_or(MAX_PAGES, |limit| limit.get());
@@ -152,15 +168,10 @@ impl RequestOptions<'_> {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Refusal {
-    error_key: Option<String>,
-}
-
 fn service(status: u16, key: &str) -> DocumentTextError {
     DocumentTextError::Service {
         status,
         key: Some(key.to_owned()),
+        retry_after_seconds: None,
     }
 }
