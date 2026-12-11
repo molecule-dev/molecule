@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "d30503af588ac86feec7c28d0778b348d6c01cfe",
+  "sourceTree": "57f673bc67bc20fc75df6f953df58d82f2682f1f",
+  "verifiedAt": "2026-12-11T10:06:21Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "cases": ["teleocr_matches_published_streaming_transcription_and_structured_outputs"],
+  "referencePackages": {
+    "@molecule/api-ocr-teleocr": "1.0.2",
+    "@molecule/api-ai-local": "1.0.11"
+  },
+  "scope": "Both runtimes exercised the same loopback vLLM-compatible SSE fixture with explicit, default and environment-selected models. They matched image encoding, greedy temperature, text and prompt constants, truncation details, the safe model error key, OTSL spans, plain table passthrough, and LaTeX formatting. Rust sanitizes arbitrary model-generated table markup and redacts raw provider errors. The native suite and strict Clippy also passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -10646,13 +10646,19 @@
         "case": "teleocr_table_spans_escape_cells_and_allow_only_table_markup",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/teleocr_contract.rs"
+      },
+      {
+        "case": "teleocr_matches_published_streaming_transcription_and_structured_outputs",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-text/tests/teleocr_contract.rs",
+        "receipt": "rust/evidence/ocr-teleocr-published-vllm-stream-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/ai-text/src/teleocr.rs",
       "rust/crates/ai-text/src/teleocr/output.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ocr-tesseract": {
     "checks": [
