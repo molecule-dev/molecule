@@ -16166,7 +16166,7 @@
     ]
   },
   "@molecule/api-resource-activity-feed": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/app/activity_feed.go",
       "go/resources/activityfeed/activityfeed.go",
@@ -16284,6 +16284,30 @@
         "path": "go/app/activity_feed_typescript_test.go",
         "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/PublishedSchema",
         "receipt": "go/evidence/local-live-activity-metadata-fa7af3b0a8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestPostgreSQLActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-cursors-7906961cd3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_typescript_test.go",
+        "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/LegacyGoSchema",
+        "receipt": "go/evidence/local-live-activity-cursors-7906961cd3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_typescript_test.go",
+        "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/PublishedSchema",
+        "receipt": "go/evidence/local-live-activity-cursors-7906961cd3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestSQLiteActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-cursors-7906961cd3.json"
       }
     ]
   },
