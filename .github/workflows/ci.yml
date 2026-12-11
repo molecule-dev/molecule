@@ -1137,6 +1137,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-permissions-custom@1.0.5
           export MOLECULE_TEST_PERMISSIONS_JS_MODULE="$fixture/node_modules/@molecule/api-permissions-custom/dist/index.js"
           cargo +stable test -p molecule-api-permissions-custom --locked --test permissions_contract scoped_permissions_match_the_published_role_and_condition_contract -- --exact --ignored
+      - name: Compare Casbin roles and file policies with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-permissions-casbin@1.0.5
+          export MOLECULE_TEST_CASBIN_JS_MODULE="$fixture/node_modules/@molecule/api-permissions-casbin/dist/index.js"
+          cargo +stable test -p molecule-api-permissions-casbin --locked --test permissions_contract casbin_matches_published_role_lifecycle_and_file_model_precedence -- --exact --ignored
       - name: Compare Axiom ingest acknowledgments with the published provider
         working-directory: rust
         run: |

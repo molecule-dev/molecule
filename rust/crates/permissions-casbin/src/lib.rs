@@ -53,7 +53,11 @@ impl Casbin {
     pub async fn new(options: Options) -> Result<Self, PermissionError> {
         let model = model(&options).await?;
         match options.policy_path {
-            Some(path) => Self::from_model(model, FileAdapter::new(path)).await,
+            Some(path) => {
+                let mut provider = Self::from_model(model, FileAdapter::new(path)).await?;
+                provider.state.get_mut().enforcer.enable_auto_save(false);
+                Ok(provider)
+            }
             None => Self::from_model(model, ()).await,
         }
     }
@@ -299,11 +303,10 @@ impl PermissionsProvider for Casbin {
 }
 
 async fn model(options: &Options) -> Result<DefaultModel, PermissionError> {
-    match &options.model_path {
-        Some(path) => DefaultModel::from_file(path).await,
-        None => {
-            DefaultModel::from_str(options.model_text.as_deref().unwrap_or(DEFAULT_MODEL)).await
-        }
+    match (&options.model_text, &options.model_path) {
+        (Some(text), _) => DefaultModel::from_str(text).await,
+        (None, Some(path)) => DefaultModel::from_file(path).await,
+        (None, None) => DefaultModel::from_str(DEFAULT_MODEL).await,
     }
     .map_err(unavailable)
 }
