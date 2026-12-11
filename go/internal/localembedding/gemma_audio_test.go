@@ -1,6 +1,7 @@
 package localembedding
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -35,7 +36,9 @@ export const AutoProcessor = {async from_pretrained() {
   };
 }};
 export const AutoModel = {async from_pretrained() {
-  return async audio => ({sentence_embedding:{tolist: () => [Array.from(audio)]}});
+  return async audio => ({sentence_embedding:{tolist: () => [
+    audio.length > 1000 ? [audio.length, audio[0], audio.at(-1)] : Array.from(audio),
+  ]}});
 }};`,
 	} {
 		if err := os.WriteFile(filepath.Join(module, name), []byte(contents), 0600); err != nil {
@@ -74,6 +77,51 @@ process.stdout.write(JSON.stringify(Array.from(audio)));
 			}
 		})
 	}
+	t.Run("five-minute-audio", func(t *testing.T) {
+		const sampleRate = 8000
+		wave := gemmaMonoWave(sampleRate, 300)
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", `
+import {readFileSync} from 'node:fs';
+const entry = import.meta.resolve('@molecule/api-ai-embeddings-embeddinggemma');
+const {loadAudio} = await import(new URL('./media.js', entry));
+const samples = await loadAudio(readFileSync(0));
+process.stdout.write(JSON.stringify([samples.length, samples[0], samples.at(-1)]));
+`)
+		command.Dir = reference
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		command.Stdin = bytes.NewReader(wave)
+		output, err := command.Output()
+		var expected []float64
+		if err != nil || json.Unmarshal(output, &expected) != nil || !slices.Equal(expected, []float64{16_000 * 300, 0.5, -0.5}) {
+			t.Fatal("the published EmbeddingGemma provider did not resample five minutes of WAV audio")
+		}
+		vectors, err := worker.Infer(t.Context(), []Input{{Audio: wave}})
+		if err != nil || len(vectors) != 1 || !slices.Equal(vectors[0], expected) {
+			t.Fatal("Go worker did not preserve the published five-minute WAV result")
+		}
+		if _, err := worker.Infer(t.Context(), []Input{{Audio: gemmaMonoWave(sampleRate, 301)}}); err == nil {
+			t.Fatal("Go worker accepted an audio duration beyond the model's input budget")
+		}
+	})
+}
+
+func gemmaMonoWave(sampleRate, seconds int) []byte {
+	frames := sampleRate * seconds
+	wave := make([]byte, 44+frames)
+	copy(wave, "RIFF")
+	binary.LittleEndian.PutUint32(wave[4:], uint32(len(wave)-8))
+	copy(wave[8:], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(wave[16:], 16)
+	binary.LittleEndian.PutUint16(wave[20:], 1)
+	binary.LittleEndian.PutUint16(wave[22:], 1)
+	binary.LittleEndian.PutUint32(wave[24:], uint32(sampleRate))
+	binary.LittleEndian.PutUint32(wave[28:], uint32(sampleRate))
+	binary.LittleEndian.PutUint16(wave[32:], 1)
+	binary.LittleEndian.PutUint16(wave[34:], 8)
+	copy(wave[36:], "data")
+	binary.LittleEndian.PutUint32(wave[40:], uint32(frames))
+	wave[44], wave[len(wave)-1] = 192, 64
+	return wave
 }
 
 func gemmaStereoWave(sampleRate uint32) []byte {

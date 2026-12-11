@@ -101,7 +101,7 @@ function decodeWave(bytes) {
   const size = depth / 8
   const frame = size * channels
   const frames = Math.floor(data.length / frame)
-  if (!frames || frames > rate * 120) throw new Error('WAV duration outside the allowed range')
+  if (!frames || frames > rate * 300) throw new Error('WAV duration outside the allowed range')
   function sample(index) {
     let sum = 0
     for (let i = 0; i < channels; i++) {

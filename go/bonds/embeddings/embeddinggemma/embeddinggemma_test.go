@@ -53,6 +53,17 @@ func TestGemmaPrefixesAndMatryoshka(t *testing.T) {
 	if _, err := provider.Embed(t.Context(), []string{"invalid"}, embeddings.Options{Dimensions: 300}); err == nil {
 		t.Fatal("accepted a dimension the model was never trained for")
 	}
+	if vector, err := provider.EmbedQuery(t.Context(), "go-index lookup"); err != nil || len(vector) != 128 ||
+		*engine.calls[4][0].Text != "task: search result | query: go-index lookup" {
+		t.Fatal("query helper did not use the configured task and dimensions")
+	}
+	if vectors, err := provider.EmbedDocuments(t.Context(), []string{"go-first", "go-second"}); err != nil || len(vectors) != 2 ||
+		*engine.calls[5][0].Text != "title: none | text: go-first" || *engine.calls[5][1].Text != "title: none | text: go-second" {
+		t.Fatal("document helper did not prefix and preserve document order")
+	}
+	if vectors, err := provider.EmbedDocuments(t.Context(), nil); err != nil || vectors == nil || len(vectors) != 0 || len(engine.calls) != 6 {
+		t.Fatal("the empty document helper invoked inference or returned a nil list")
+	}
 }
 
 func TestGemmaTypedMediaAndScope(t *testing.T) {

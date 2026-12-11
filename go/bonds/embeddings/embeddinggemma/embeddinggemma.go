@@ -141,6 +141,16 @@ func (p *Provider) Modalities() []embeddings.Modality { return slices.Clone(p.mo
 
 func (p *Provider) Close() error { return p.engine.Close() }
 
+// EmbedQuery embeds a search query with the task configured for this provider.
+func (p *Provider) EmbedQuery(ctx context.Context, text string) ([]float64, error) {
+	return embeddings.EmbedQuery(ctx, p, text, embeddings.Options{})
+}
+
+// EmbedDocuments embeds documents for indexing, preserving their input order.
+func (p *Provider) EmbedDocuments(ctx context.Context, texts []string) ([][]float64, error) {
+	return embeddings.EmbedDocuments(ctx, p, texts, embeddings.Options{})
+}
+
 func (p *Provider) Embed(ctx context.Context, texts []string, options embeddings.Options) (embeddings.Result, error) {
 	options, err := p.options(options)
 	if err != nil {
