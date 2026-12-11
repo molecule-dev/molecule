@@ -13,11 +13,12 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use molecule_api::{
     ai::{AiProvider, Block, Chat, Content, Message, Role},
     bond::Registry,
-    http::HttpError,
+    http::{HttpError, ServiceError},
+    middleware::validation::trim_coercion_whitespace,
     ocr::{Input, OcrProvider, OcrResult, Options, Page},
 };
 
-use crate::{chat_provider, complete};
+use crate::{InBandErrors, TextError, chat_provider, collect_chat};
 
 pub use output::{OTSL_TOKENS, convert_otsl_to_html, format_formula};
 
@@ -65,6 +66,9 @@ pub struct Config {
 
 pub enum Error {
     Transport(HttpError),
+    Model {
+        error_key: Option<String>,
+    },
     Truncated {
         partial_text: String,
         max_output_tokens: u32,
@@ -81,12 +85,13 @@ impl fmt::Display for Error {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Transport(error) => error.fmt(output),
+            Self::Model { .. } => output.write_str("The TeleOCR model returned an error"),
             Self::Truncated {
                 max_output_tokens, ..
             } => {
                 write!(
                     output,
-                    "TeleOCR transcription reached its {max_output_tokens}-token limit"
+                    "TeleOCR output reached the {max_output_tokens}-token limit; the transcription is truncated."
                 )
             }
         }
@@ -161,10 +166,13 @@ impl TeleOcr {
             }],
             ..Chat::default()
         };
-        let (text, usage) = complete(provider.as_ref(), request)
+        let (text, usage) = collect_chat(provider.as_ref(), request, InBandErrors::PreserveKey)
             .await
-            .map_err(|_| HttpError::Unavailable)?;
-        let text = text.trim().to_owned();
+            .map_err(|error| match error {
+                TextError::ModelError { error_key } => Error::Model { error_key },
+                _ => Error::Transport(HttpError::Unavailable),
+            })?;
+        let text = trim_coercion_whitespace(&text).to_owned();
         if usage.is_some_and(|usage| usage.output_tokens >= u64::from(max_tokens)) {
             return Err(Error::Truncated {
                 partial_text: text,
@@ -188,16 +196,27 @@ impl OcrProvider for TeleOcr {
         "teleocr"
     }
 
-    async fn recognize(
+    async fn recognize(&self, input: Input<'_>, options: &Options) -> Result<OcrResult, HttpError> {
+        self.recognize_with_details(input, options)
+            .await
+            .map_err(|error| error.kind)
+    }
+
+    async fn recognize_with_details(
         &self,
         input: Input<'_>,
         _options: &Options,
-    ) -> Result<OcrResult, HttpError> {
+    ) -> Result<OcrResult, ServiceError> {
         self.recognize_text(input)
             .await
             .map_err(|error| match error {
-                Error::Transport(error) => error,
-                Error::Truncated { .. } => HttpError::InvalidResponse,
+                Error::Transport(error) => error.into(),
+                Error::Model { error_key } => ServiceError {
+                    kind: HttpError::Unavailable,
+                    error_key,
+                    retry_after_seconds: None,
+                },
+                Error::Truncated { .. } => HttpError::InvalidResponse.into(),
             })
     }
 }

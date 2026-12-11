@@ -4,6 +4,7 @@ use std::{
     sync::LazyLock,
 };
 
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use regex_lite::Regex;
 
 pub const OTSL_TOKENS: [&str; 6] = ["<nl>", "<fcel>", "<ecel>", "<lcel>", "<ucel>", "<xcel>"];
@@ -90,7 +91,7 @@ fn rows(otsl: &str) -> Option<Vec<Vec<Cell<'_>>>> {
             }
             "<fcel>" => {
                 let end = tokens.peek().map_or(otsl.len(), |next| next.start());
-                Cell::Data(otsl[token.end()..end].trim())
+                Cell::Data(trim_coercion_whitespace(&otsl[token.end()..end]))
             }
             "<ecel>" => Cell::Data(""),
             "<lcel>" => Cell::Left,
@@ -134,9 +135,9 @@ fn sanitize_table(otsl: &str) -> String {
 
 /// Normalize one formula to display math unless already delimited.
 pub fn format_formula(latex: &str) -> String {
-    let content = latex.trim();
+    let content = trim_coercion_whitespace(latex);
     let content = content.strip_prefix("\\[").unwrap_or(content);
-    let content = content.strip_suffix("\\]").unwrap_or(content).trim();
+    let content = trim_coercion_whitespace(content.strip_suffix("\\]").unwrap_or(content));
     if content.starts_with('$') && content.ends_with('$') {
         content.to_owned()
     } else {
