@@ -131,6 +131,16 @@ func TestLiveDockerVolumes(t *testing.T) {
 	if err := first.WriteFile(ctx, "go-fixture.txt", []byte("go-persistent-volume")); err != nil {
 		t.Fatalf("write volume as the sandbox user: %v", err)
 	}
+	passive, err := provider.ReadOnly(ctx, first.ID())
+	if err != nil || passive == nil {
+		t.Fatal("the running named workspace did not provide passive access")
+	}
+	if data, err := passive.ReadFile(ctx, "go-fixture.txt"); err != nil || string(data) != "go-persistent-volume" {
+		t.Fatalf("passive Docker archive returned %d bytes: %v", len(data), err)
+	}
+	if reader, err := other.ReadOnly(ctx, first.ID()); err != nil || reader != nil {
+		t.Fatal("another scope observed the named workspace")
+	}
 	t.Run("HibernatePersistentWorkspace", func(t *testing.T) {
 		suspended, err := first.(codesandbox.Hibernator).Hibernate(ctx)
 		if err != nil || suspended.Mechanism != "pause" && suspended.Mechanism != "stop" ||
@@ -138,6 +148,9 @@ func TestLiveDockerVolumes(t *testing.T) {
 			t.Fatalf("hibernate owned sandbox: %+v, %v", suspended, err)
 		}
 		assertAttachment(t, true)
+		if _, err := passive.ReadFile(ctx, "go-fixture.txt"); !errors.Is(err, codesandbox.ErrUnsupported) {
+			t.Fatal("a passive reader accessed an inactive named workspace")
+		}
 		resumed, err := first.(codesandbox.Resumer).Resume(ctx)
 		if err != nil || resumed.ProcessesPreserved != suspended.ProcessesPreserved {
 			t.Fatalf("resume did not report the hibernation outcome: %+v, %v", resumed, err)

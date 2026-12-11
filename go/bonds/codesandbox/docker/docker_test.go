@@ -366,6 +366,12 @@ func TestLiveDockerSandbox(t *testing.T) {
 	if err != nil || len(entries) != 2 || entries[1].Name != "go-link" || entries[1].SymlinkTarget == nil || *entries[1].SymlinkTarget != "go-fixture.bin" {
 		t.Fatal("workspace listing did not preserve its symbolic link target")
 	}
+	if reader, err := provider.ReadOnly(ctx, handle.ID()); err != nil || reader != nil {
+		t.Fatal("the Docker archive advertised a passive reader for a tmpfs workspace")
+	}
+	if reader, err := other.ReadOnly(ctx, handle.ID()); err != nil || reader != nil {
+		t.Fatal("another scope received a passive reader")
+	}
 	t.Run("PauseAndResume", func(t *testing.T) {
 		err := handle.Sleep(ctx)
 		if errors.Is(err, codesandbox.ErrUnsupported) {
@@ -380,6 +386,9 @@ func TestLiveDockerSandbox(t *testing.T) {
 		paused, err := provider.Describe(ctx, handle.ID())
 		if err != nil || paused.Status != codesandbox.Sleeping {
 			t.Fatal("passive inspection resumed the sandbox")
+		}
+		if reader, err := provider.ReadOnly(ctx, handle.ID()); err != nil || reader != nil {
+			t.Fatal("a paused Docker sandbox returned a new passive reader")
 		}
 		if _, err := handle.Exec(ctx, "true", codesandbox.ExecOptions{}); !errors.Is(err, codesandbox.ErrUnsupported) {
 			t.Fatal("execution resumed a sleeping sandbox")
