@@ -1831,6 +1831,12 @@
         "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
         "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/rehost/published",
         "receipt": "go/evidence/stub-server-minimax-native-path-a6ab0aaffc.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxImageAndFunctionCallLive",
+        "receipt": "go/evidence/vendor-live-minimax-image-tool-15a8f6759f.json"
       }
     ]
   },
