@@ -1,12 +1,12 @@
 #![cfg(unix)]
 
-use std::{num::NonZeroU32, sync::Arc, time::Duration};
+use std::{num::NonZeroU32, path::Path, sync::Arc, time::Duration};
 
 use molecule_api::model_hosting::{
     DeployOptions, EndpointSpec, EndpointStatus, Error, Provider, Scaling,
 };
 use molecule_api_model_hosting_docker::{Config, Docker, PullPolicy, split_image};
-use serde_json::json;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 const IMAGE: &str = "axllent/mailpit:v1.24.0";
@@ -35,6 +35,7 @@ async fn docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_
     let outcome = tokio::spawn({
         let provider = provider.clone();
         let id = id.clone();
+        let run = run.clone();
         let scope = scope.clone();
         async move { exercise(provider, &id, &run, &scope).await }
     })
@@ -42,10 +43,38 @@ async fn docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_
     provider.remove(&id).await.unwrap();
     assert!(provider.get(&id).await.unwrap().is_none());
     assert!(provider.list().await.unwrap().is_empty());
-    assert!(
-        outcome.is_ok(),
-        "isolated Docker model hosting contract failed"
-    );
+    let native = outcome.expect("isolated Docker model hosting contract passed");
+    if let Some(module) = std::env::var_os("MOLECULE_TEST_DOCKER_HOSTING_JS_MODULE") {
+        let result = tokio::time::timeout(
+            Duration::from_secs(60),
+            tokio::process::Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .kill_on_drop(true)
+                .arg(
+                    Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("tests/docker-hosting-reference.mjs"),
+                )
+                .arg(module)
+                .arg(docker_socket())
+                .arg(format!("{run}-node"))
+                .arg(IMAGE)
+                .output(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(result.status.success(), "published Docker fixture failed");
+        assert_eq!(
+            native,
+            serde_json::from_slice::<Value>(&result.stdout).unwrap()
+        );
+    }
+}
+
+fn docker_socket() -> std::path::PathBuf {
+    std::env::var_os("MOLECULE_TEST_DOCKER_SOCKET")
+        .map_or_else(|| "/var/run/docker.sock".into(), Into::into)
 }
 
 fn make(scope: &str) -> Docker {
@@ -54,14 +83,13 @@ fn make(scope: &str) -> Docker {
         pull: PullPolicy::IfMissing,
         health_interval: Duration::from_millis(50),
         timeout: Duration::from_secs(10),
-        socket: std::env::var_os("MOLECULE_TEST_DOCKER_SOCKET")
-            .map_or_else(|| "/var/run/docker.sock".into(), Into::into),
+        socket: docker_socket(),
         ..Config::default()
     })
     .unwrap()
 }
 
-async fn exercise(provider: Arc<Docker>, id: &str, name: &str, scope: &str) {
+async fn exercise(provider: Arc<Docker>, id: &str, name: &str, scope: &str) -> Value {
     let mut spec: EndpointSpec = serde_json::from_value(json!({
         "name":name,"image":IMAGE,"port":8025,"healthPath":"/livez","accelerator":{"kind":"cpu"},
         "access":"public","region":"local","scaling":{"minInstances":1,"maxInstances":1,"idleTimeoutSeconds":0},
@@ -109,6 +137,12 @@ async fn exercise(provider: Arc<Docker>, id: &str, name: &str, scope: &str) {
             .into_headers()
             .is_empty()
     );
+    json!({
+        "provider":provider.name(), "platformAuth":provider.capabilities().platform_auth,
+        "scaleToZero":provider.capabilities().scale_to_zero, "accelerator":first.accelerator,
+        "region":first.region, "states":[first.status, stopped.status, started.status],
+        "listed":true, "authHeadersEmpty":true,
+    })
 }
 
 fn scaling(min_instances: u32) -> Scaling {

@@ -17,5 +17,8 @@ tokio = { workspace = true, features = ["sync"] }
 url.workspace = true
 uuid.workspace = true
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["process"] }
+
 [lints]
 workspace = true

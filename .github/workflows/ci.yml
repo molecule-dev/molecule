@@ -2082,11 +2082,12 @@ jobs:
           cargo +stable test -p molecule-api-email --locked --test sendmail_contract sendmail_submits_real_mime_to_isolated_mailpit -- --ignored --exact
       - name: Run live Docker model hosting contract
         working-directory: rust
-        run: >-
-          cargo +stable test -p molecule-api-model-hosting-docker --locked
-          --test docker_hosting_contract
-          docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container
-          -- --exact --ignored
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-model-hosting-docker@1.0.4
+          export MOLECULE_TEST_DOCKER_HOSTING_JS_MODULE="$fixture/node_modules/@molecule/api-model-hosting-docker/dist/index.js"
+          cargo +stable test -p molecule-api-model-hosting-docker --locked --test docker_hosting_contract docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container -- --exact --ignored
       - name: Inspect a managed sandbox on the live Docker daemon
         working-directory: rust
         run: |
