@@ -18,8 +18,10 @@ const MINUTES_PER_HOUR = 60
  * @returns Zero-padded `HH:MM` string.
  */
 export function formatHourLabel(minutes: number): string {
-  const h = Math.floor(minutes / MINUTES_PER_HOUR)
-  const m = minutes % MINUTES_PER_HOUR
+  if (!Number.isFinite(minutes) || minutes < 0) return '00:00'
+  const total = Math.floor(minutes)
+  const h = Math.floor(total / MINUTES_PER_HOUR)
+  const m = total % MINUTES_PER_HOUR
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 

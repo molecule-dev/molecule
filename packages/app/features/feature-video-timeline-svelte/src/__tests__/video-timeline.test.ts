@@ -300,6 +300,12 @@ describe('formatTickTime', () => {
     expect(formatTickTime(60)).toBe('1:00')
     expect(formatTickTime(125)).toBe('2:05')
   })
+
+  it('returns 0s for negative or non-finite values', () => {
+    expect(formatTickTime(-5)).toBe('0s')
+    expect(formatTickTime(Number.NaN)).toBe('0s')
+    expect(formatTickTime(Number.POSITIVE_INFINITY)).toBe('0s')
+  })
 })
 
 describe('<VideoTimeline>', () => {

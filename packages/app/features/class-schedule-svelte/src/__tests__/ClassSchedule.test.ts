@@ -82,6 +82,13 @@ describe('formatHourLabel', () => {
     expect(formatHourLabel(545)).toBe('09:05')
     expect(formatHourLabel(13 * 60 + 30)).toBe('13:30')
   })
+
+  it('handles negative, fractional, and non-finite minutes safely', () => {
+    expect(formatHourLabel(Number.NaN)).toBe('00:00')
+    expect(formatHourLabel(Number.POSITIVE_INFINITY)).toBe('00:00')
+    expect(formatHourLabel(-15)).toBe('00:00')
+    expect(formatHourLabel(545.7)).toBe('09:05')
+  })
 })
 
 describe('assignLanes', () => {

@@ -156,6 +156,7 @@ export function computeRippleUpdates(
  * @returns Formatted string for the tick label.
  */
 export function formatTickTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0s'
   if (seconds < 60) {
     return seconds === Math.floor(seconds) ? `${seconds}s` : `${seconds.toFixed(1)}s`
   }

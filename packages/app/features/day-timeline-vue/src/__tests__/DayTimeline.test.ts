@@ -80,6 +80,14 @@ describe('formatHour', () => {
     expect(formatHour(9.5)).toBe('9:30 AM')
     expect(formatHour(13.25)).toBe('1:15 PM')
   })
+
+  it('handles non-finite, negative, and boundary fractional hours cleanly', () => {
+    expect(formatHour(Number.NaN)).toBe('')
+    expect(formatHour(Number.POSITIVE_INFINITY)).toBe('')
+    expect(formatHour(-1)).toBe('12 AM')
+    expect(formatHour(9.999)).toBe('10 AM')
+    expect(formatHour(24)).toBe('12 PM')
+  })
 })
 
 describe('<DayTimeline>', () => {

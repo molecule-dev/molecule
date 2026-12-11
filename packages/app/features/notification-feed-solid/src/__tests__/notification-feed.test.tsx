@@ -99,6 +99,11 @@ describe('fmtRelativeShort', () => {
   it('returns days otherwise', () => {
     expect(fmtRelativeShort(new Date(10 * 86_400_000 - 5 * 86_400_000).toISOString())).toBe('5d')
   })
+
+  it('returns empty string for invalid timestamps', () => {
+    expect(fmtRelativeShort('not-a-date')).toBe('')
+    expect(fmtRelativeShort('')).toBe('')
+  })
 })
 
 describe('NotificationFeed', () => {
