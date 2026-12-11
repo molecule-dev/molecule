@@ -15,6 +15,7 @@ const {
   absoluteFilter,
   balancedGroups,
   BUDGET_REPORTER,
+  isVitestlessPackage,
   projectConfigs,
   reporterArgs,
   rootProjectPatterns,
@@ -219,6 +220,51 @@ describe('grouped Vitest runs', () => {
     expect(result.stderr).not.toContain('[vitest-grouped] group')
     expect(result.stderr).toContain('--project needs one Vitest process; running Vitest unchanged')
     expect(result.stderr).toContain('run as one plain project each: packages/api/core/split')
+  }, 60000)
+
+  it('skips package dirs that have no Vitest config without falling back to one ungrouped process', () => {
+    // 2026-12-11: packages without a vitest.config.ts (e.g. Hono/WebCrypto runtime bonds) came in
+    // through affected-projects / release pre-push filters, forced the single-process fallback,
+    // broke every nested `test.projects` package, crashed sharded CI, and OOMed the 4 GB heap.
+    const f = fixture({ split: true })
+    const hono = path.join(f.dir, 'packages/api/core/hono')
+    fs.mkdirSync(path.join(hono, 'src'), { recursive: true })
+    fs.writeFileSync(
+      path.join(hono, 'package.json'),
+      JSON.stringify({ name: '@molecule/api-hono', version: '1.0.0' }),
+    )
+    fs.writeFileSync(path.join(hono, 'src/index.ts'), 'export const hono = true\n')
+
+    const result = f.run(
+      ['packages/api/core/hono', 'packages/api/core/split', 'scripts/__tests__'],
+      2,
+      1,
+      { MOL_VITEST_SHARD: '1/1' },
+    )
+    const out = result.stdout + result.stderr
+    expect(result.status, out).toBe(0)
+    expect(result.stderr).not.toContain('running Vitest unchanged')
+    expect(result.stderr).toContain(
+      'skipped 1 package dir(s) with no Vitest config: packages/api/core/hono',
+    )
+    expect(out).toMatch(/Test Files {2}2 passed \(2\)/)
+
+    // Counterexample: naming ONLY a vitest-less package still fails closed rather than greening an empty run.
+    const alone = f.run(['packages/api/core/hono'], 2, 1)
+    expect(alone.status).not.toBe(0)
+    expect(alone.stderr).toContain('no Vitest projects selected')
+
+    // Counterexample: a package that DOES have a vitest.config.ts outside the root globs is never skipped.
+    const unwired = path.join(f.dir, 'packages/api/unwired/foo')
+    fs.mkdirSync(unwired, { recursive: true })
+    fs.writeFileSync(
+      path.join(unwired, 'package.json'),
+      JSON.stringify({ name: '@molecule/api-unwired-foo', version: '1.0.0' }),
+    )
+    fs.writeFileSync(path.join(unwired, 'vitest.config.ts'), 'export default {}\n')
+    expect(isVitestlessPackage(f.dir, 'packages/api/core/hono')).toBe(true)
+    expect(isVitestlessPackage(f.dir, 'packages/api/unwired/foo')).toBe(false)
+    expect(isVitestlessPackage(f.dir, 'packages/api/core/missing')).toBe(false)
   }, 60000)
 
   it("gives way to the caller's own test timeout", () => {
