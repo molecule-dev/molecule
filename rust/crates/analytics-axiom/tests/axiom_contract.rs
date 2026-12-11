@@ -40,6 +40,167 @@ fn counters(stats: IngestStats) -> Value {
 }
 
 #[tokio::test]
+#[ignore = "requires the pinned published Axiom analytics and logger providers"]
+async fn axiom_analytics_and_logger_match_published_event_shapes() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new().route(
+        "/v1/ingest/rust-provider-events",
+        post(move |headers: HeaderMap, body: String| {
+            let observed = observed.clone();
+            async move {
+                assert_eq!(headers[header::AUTHORIZATION], "Bearer rust-fixture-token");
+                assert_eq!(headers["x-axiom-org-id"], "rust-fixture-org");
+                assert_eq!(headers[header::CONTENT_TYPE], "application/x-ndjson");
+                let rows: Vec<Value> = body
+                    .lines()
+                    .map(|row| serde_json::from_str(row).unwrap())
+                    .collect();
+                let count = rows.len();
+                observed.send(rows).unwrap();
+                Json(json!({"ingested": count, "failed": 0}))
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let (provider, worker) = Axiom::start(Options {
+        token: "rust-fixture-token".into(),
+        dataset: "rust-provider-events".into(),
+        organization: Some("rust-fixture-org".into()),
+        edge_endpoint: Some(endpoint.clone()),
+        stamp: raw_record(json!({"service":"rust-api","env":"rust-stamp"})),
+        flush_interval: Duration::from_secs(60),
+        ..Options::default()
+    })
+    .unwrap();
+    let provider = Arc::new(provider);
+    provider
+        .identify(User {
+            user_id: "rust-user".into(),
+            email: None,
+            name: Some("Rust Fixture".into()),
+            traits: Some(raw_record(
+                json!({"email":"discard","empty":"","project":"rust-shapes","active":false}),
+            )),
+        })
+        .await
+        .unwrap();
+    provider
+        .track(Event {
+            name: "rust-property-update".into(),
+            anonymous_id: Some("rust-visitor".into()),
+            timestamp: Some("2026-01-02T03:04:05.000Z".into()),
+            properties: Some(raw_record(json!({"empty":"","count":0}))),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    provider
+        .page(PageView {
+            name: Some("rust-settings".into()),
+            properties: Some(raw_record(
+                json!({"name":"discard","url":"discard","empty":"","count":0}),
+            )),
+            ..PageView::default()
+        })
+        .await
+        .unwrap();
+    provider
+        .group("rust-team", Some(raw_record(json!({"empty":"","count":0}))))
+        .await
+        .unwrap();
+    provider.flush().await.unwrap();
+
+    let inner = Arc::new(LocalLogs::default());
+    let logger = AxiomLogger::new(
+        provider.clone(),
+        LoggerOptions {
+            inner: Some(inner.clone()),
+            level: Level::Warn,
+            ..LoggerOptions::default()
+        },
+    );
+    logger.emit_args(
+        Level::Debug,
+        [LogArgument::Value(&json!("rust-local-only"))],
+    );
+    logger.emit_args(
+        Level::Warn,
+        [
+            LogArgument::Value(&json!("rust-log")),
+            LogArgument::Value(&json!(0.0000001)),
+            LogArgument::Value(&json!({"kind":"rust-fixture","count":0})),
+            LogArgument::Value(&json!([null, true])),
+        ],
+    );
+    let object_logger = AxiomLogger::new(
+        provider.clone(),
+        LoggerOptions {
+            inner: None,
+            fields_mode: LogFieldsMode::Object,
+            ..LoggerOptions::default()
+        },
+    );
+    object_logger.emit_args(
+        Level::Info,
+        [LogArgument::Value(&json!({"kind":"rust-object-only"}))],
+    );
+    logger.flush().await.unwrap();
+    assert_eq!(provider.stats().sent, 6);
+    logger.shutdown(Duration::from_secs(2)).await.unwrap();
+    worker.unwrap().await.unwrap().unwrap();
+
+    let published = tokio::task::spawn_blocking(move || {
+        let modules = std::env::var_os("MOLECULE_TEST_AXIOM_PROVIDERS_JS_MODULES").unwrap();
+        let fixture =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/provider-api-reference.mjs");
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture)
+            .arg(modules)
+            .arg(endpoint)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        published.status.success(),
+        "published Axiom logger and analytics fixture failed"
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&published.stdout).unwrap(),
+        json!(*inner.0.lock().unwrap()),
+    );
+    let normalize = |mut record: Value| {
+        let time = record.as_object_mut().unwrap().remove("_time").unwrap();
+        assert!(chrono::DateTime::parse_from_rfc3339(time.as_str().unwrap()).is_ok());
+        if record["event"] == "rust-property-update" {
+            assert_eq!(time, "2026-01-02T03:04:05.000Z");
+        }
+        if let Some(fields) = record["fields"].as_str() {
+            record["fields"] = serde_json::from_str(fields).unwrap();
+        }
+        record
+    };
+    let received: Vec<Value> = std::iter::from_fn(|| requests.try_recv().ok())
+        .flatten()
+        .map(normalize)
+        .collect();
+    assert_eq!(received.len(), 12);
+    assert_eq!(received[..6], received[6..]);
+    assert_eq!(
+        received[0]["properties"],
+        json!({"name":"Rust Fixture","project":"rust-shapes","active":false})
+    );
+    assert_eq!(received[4]["message"], "rust-log 1e-7");
+    assert_eq!(received[5]["message"], "");
+    server.abort();
+}
+
+#[tokio::test]
 #[ignore = "requires the exact published Axiom ingester"]
 async fn axiom_raw_ingest_matches_published_stamping_filter_and_counters() {
     let (observed, mut requests) = mpsc::unbounded_channel();

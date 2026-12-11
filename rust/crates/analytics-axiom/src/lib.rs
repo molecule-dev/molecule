@@ -533,12 +533,27 @@ fn add_properties(record: &mut Properties, attributes: Option<Properties>) {
     }
 }
 
+fn normalize_properties<const N: usize>(
+    attributes: Option<Properties>,
+    matching: [(&str, Option<String>); N],
+) -> Properties {
+    let mut attributes = attributes.unwrap_or_default();
+    for (name, value) in matching {
+        attributes.remove(name);
+        if let Some(value) = value {
+            attributes.insert(name.to_owned(), value.into());
+        }
+    }
+    attributes.retain(|_, value| value.as_str() != Some(""));
+    attributes
+}
+
 #[async_trait]
 impl Analytics for Axiom {
     async fn identify(&self, user: User) -> Result<(), AnalyticsError> {
         let mut record = fields([("userId", Some(user.user_id))]);
-        let mut properties = user.traits.unwrap_or_default();
-        properties.extend(fields([("email", user.email), ("name", user.name)]));
+        let properties =
+            normalize_properties(user.traits, [("email", user.email), ("name", user.name)]);
         add_properties(&mut record, Some(properties));
         self.event("identify", "user.identified".to_owned(), None, record)
     }
@@ -554,14 +569,16 @@ impl Analytics for Axiom {
 
     async fn page(&self, page: PageView) -> Result<(), AnalyticsError> {
         let mut record = fields([("userId", page.user_id), ("anonymousId", page.anonymous_id)]);
-        let mut properties = page.properties.unwrap_or_default();
-        properties.extend(fields([
-            ("name", page.name),
-            ("category", page.category),
-            ("url", page.url),
-            ("path", page.path),
-            ("referrer", page.referrer),
-        ]));
+        let properties = normalize_properties(
+            page.properties,
+            [
+                ("name", page.name),
+                ("category", page.category),
+                ("url", page.url),
+                ("path", page.path),
+                ("referrer", page.referrer),
+            ],
+        );
         add_properties(&mut record, Some(properties));
         self.event("page", "page.view".to_owned(), None, record)
     }
@@ -616,7 +633,12 @@ pub fn split_log_args<'a>(
     for argument in arguments {
         match argument {
             LogArgument::Value(Value::String(value)) => words.push(value.clone()),
-            LogArgument::Value(Value::Number(value)) => words.push(value.to_string()),
+            LogArgument::Value(Value::Number(value)) => {
+                words.push(value.as_f64().map_or_else(
+                    || value.to_string(),
+                    |number| ryu_js::Buffer::new().format(number).to_owned(),
+                ));
+            }
             LogArgument::Value(Value::Bool(value)) => words.push(value.to_string()),
             LogArgument::Value(Value::Object(values)) => fields.extend(values.clone()),
             LogArgument::Value(value) => extra.push(value.clone()),
@@ -731,6 +753,6 @@ impl Logger for AxiomLogger {
             };
             record.insert("fields".to_owned(), fields);
         }
-        let _ = self.provider.emit(record);
+        self.provider.ingest(record);
     }
 }

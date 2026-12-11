@@ -5010,6 +5010,7 @@ dependencies = [
  "http",
  "molecule-api",
  "molecule-api-http",
+ "ryu-js",
  "serde",
  "serde_json",
  "tokio",
