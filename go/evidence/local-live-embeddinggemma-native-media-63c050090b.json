@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "63c050090b939c82ad913f86bb4e06af3a56916a",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T16:29:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/media_test.go",
+      "case": "TestGemmaNativeAudioHelpers",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/media_test.go",
+      "case": "TestGemmaNativeAudioHelpers/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/media_test.go",
+      "case": "TestGemmaNativeMediaLimits",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaTypedMediaAndScope",
+      "status": "passed"
+    }
+  ]
+}

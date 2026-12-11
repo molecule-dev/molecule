@@ -30074,7 +30074,8 @@
       "go/bonds/embeddings/embeddinggemma/browser_js.go",
       "go/internal/localembedding/worker.go",
       "go/internal/localembedding/batch.go",
-      "go/internal/localembedding/worker.mjs"
+      "go/internal/localembedding/worker.mjs",
+      "go/bonds/embeddings/embeddinggemma/media.go"
     ],
     "checks": [
       {
@@ -30156,6 +30157,30 @@
         "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
         "case": "TestGemmaTypedMediaAndScope",
         "receipt": "go/evidence/local-live-embeddinggemma-empty-text-2a4cad9cf6.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/embeddings/embeddinggemma/media_test.go",
+        "case": "TestGemmaNativeAudioHelpers",
+        "receipt": "go/evidence/local-live-embeddinggemma-native-media-63c050090b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/embeddings/embeddinggemma/media_test.go",
+        "case": "TestGemmaNativeAudioHelpers/published_provider",
+        "receipt": "go/evidence/local-live-embeddinggemma-native-media-63c050090b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/embeddings/embeddinggemma/media_test.go",
+        "case": "TestGemmaNativeMediaLimits",
+        "receipt": "go/evidence/local-live-embeddinggemma-native-media-63c050090b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+        "case": "TestGemmaTypedMediaAndScope",
+        "receipt": "go/evidence/local-live-embeddinggemma-native-media-63c050090b.json"
       }
     ]
   },
