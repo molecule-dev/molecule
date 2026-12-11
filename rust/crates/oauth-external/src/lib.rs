@@ -372,6 +372,7 @@ impl ExternalOAuth {
             Kind::Facebook => "oauth-facebook",
             Kind::Github => "oauth-github",
             Kind::LinkedIn => "oauth-linkedin",
+            Kind::Slack => "oauth-slack",
             _ => return,
         };
         let request_failed = "OAuth provider request failed";
@@ -425,7 +426,10 @@ impl ExternalOAuth {
         params: VerifyParams<'_>,
     ) -> Result<Option<TokenSet>, HttpError> {
         if params.code.is_empty()
-            && !matches!(self.kind, Kind::Discord | Kind::Facebook | Kind::LinkedIn)
+            && !matches!(
+                self.kind,
+                Kind::Discord | Kind::Facebook | Kind::LinkedIn | Kind::Slack
+            )
         {
             return Ok(None);
         }
@@ -494,6 +498,7 @@ impl ExternalOAuth {
             .await
             .inspect_err(|_| self.report_failure(PROFILE_OPERATION, OAuthFailure::Transport))?;
         if self.kind == Kind::Slack && profile.get("ok") == Some(&Value::Bool(false)) {
+            self.report_failure(PROFILE_OPERATION, OAuthFailure::Response);
             return Err(HttpError::InvalidResponse);
         }
         if self.kind == Kind::Twitter {
@@ -573,10 +578,14 @@ impl ExternalOAuth {
             .await
             .inspect_err(|_| self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Response))?;
         let error_code = body.error.as_ref().and_then(Value::as_str);
+        let slack_grant_rejected = self.kind == Kind::Slack
+            && matches!(
+                error_code,
+                Some("invalid_grant" | "invalid_code" | "code_already_used")
+            );
         if status == StatusCode::BAD_REQUEST {
             let rejected = error_code == Some("invalid_grant")
-                || (self.kind == Kind::Slack
-                    && matches!(error_code, Some("invalid_code" | "code_already_used")))
+                || slack_grant_rejected
                 || (self.kind == Kind::Facebook
                     && body.error.as_ref().is_some_and(facebook_code_rejected))
                 || (self.kind == Kind::Twitter
@@ -592,23 +601,25 @@ impl ExternalOAuth {
                 Err(HttpError::Rejected(status.as_u16()))
             };
         }
-        if self.kind == Kind::Slack && body.ok == Some(Value::Bool(false)) {
-            return if matches!(
+        let slack_token_rejected = self.kind == Kind::Slack && body.ok == Some(Value::Bool(false));
+        if slack_token_rejected
+            && matches!(
                 error_code,
                 Some("invalid_client" | "invalid_client_id" | "bad_client_secret")
-            ) {
-                Err(HttpError::InvalidConfiguration)
-            } else {
-                Ok(None)
-            };
+            )
+        {
+            self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Configuration);
+            return Err(HttpError::InvalidConfiguration);
         }
         if body.error.is_some() && matches!(self.kind, Kind::Google | Kind::Microsoft) {
             return Err(HttpError::Rejected(status.as_u16()));
         }
-        let Some(access_token) = nonempty(body.access_token) else {
+        let Some(access_token) = nonempty(body.access_token).filter(|_| !slack_token_rejected)
+        else {
             let rejected = match self.kind {
                 Kind::Github => error_code == Some("bad_verification_code"),
                 Kind::Discord | Kind::LinkedIn => error_code == Some("invalid_grant"),
+                Kind::Slack => slack_grant_rejected,
                 _ => false,
             };
             let failure = if rejected {

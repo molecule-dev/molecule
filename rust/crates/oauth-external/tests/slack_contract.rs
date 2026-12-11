@@ -6,8 +6,10 @@ use std::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
+use async_trait::async_trait;
 use axum::{
     Form, Json, Router,
     http::{HeaderMap, StatusCode, header},
@@ -15,13 +17,15 @@ use axum::{
     routing::{get, post},
 };
 use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
+    bond::Registry,
     http::HttpError,
     oauth::{AuthorizeParams, OAuthProvider, PkceMethod, VerifyParams},
     secrets::{Definitions, SecretValue},
 };
 use molecule_api_oauth_external::{ExternalOAuth, Kind, Options};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, task::JoinHandle};
+use tokio::{net::TcpListener, sync::mpsc, task::JoinHandle, time::timeout};
 use url::Url;
 
 const CLIENT: &str = "rust-slack-fixture-client";
@@ -39,6 +43,7 @@ const CASES: &[&str] = &[
     "rust-missing-token",
     "rust-missing-sub",
     "rust-rejected-profile",
+    "rust-limited-profile",
     "rust-redirect",
 ];
 
@@ -75,6 +80,7 @@ async fn token(
         "rust-missing-token" => json!({"ok": true}),
         "rust-missing-sub" => json!({"access_token": "rust-missing-sub-bearer"}),
         "rust-rejected-profile" => json!({"access_token": "rust-rejected-profile-bearer"}),
+        "rust-limited-profile" => json!({"access_token": "rust-limited-profile-bearer"}),
         "rust-redirect" => {
             return (StatusCode::TEMPORARY_REDIRECT, [("location", "/never")]).into_response();
         }
@@ -83,7 +89,7 @@ async fn token(
     Json(reply).into_response()
 }
 
-async fn profile(headers: HeaderMap) -> Json<Value> {
+async fn profile(headers: HeaderMap) -> impl IntoResponse {
     assert_eq!(headers[header::ACCEPT], "application/json");
     let profile = match headers[header::AUTHORIZATION].to_str().unwrap() {
         "Bearer rust-primary-bearer" => json!({
@@ -97,9 +103,16 @@ async fn profile(headers: HeaderMap) -> Json<Value> {
         }),
         "Bearer rust-missing-sub-bearer" => json!({"sub": "\u{feff}"}),
         "Bearer rust-rejected-profile-bearer" => json!({"ok": false, "sub": "rust-do-not-use"}),
+        "Bearer rust-limited-profile-bearer" => {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({"error":"rust-limited"})),
+            )
+                .into_response();
+        }
         _ => panic!("unexpected synthetic OAuth profile request"),
     };
-    Json(profile)
+    Json(profile).into_response()
 }
 
 async fn fixture() -> (String, Arc<AtomicUsize>, JoinHandle<()>) {
@@ -123,6 +136,24 @@ async fn fixture() -> (String, Arc<AtomicUsize>, JoinHandle<()>) {
     (base, redirects, server)
 }
 
+struct FailureEvents(mpsc::UnboundedSender<Event>);
+
+#[async_trait]
+impl Analytics for FailureEvents {
+    async fn identify(&self, _: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        let _ = self.0.send(event);
+        Ok(())
+    }
+
+    async fn page(&self, _: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+}
+
 async fn rust_result(base: &str) -> Value {
     let mut options = Options::for_provider(Kind::Slack, None).unwrap();
     assert_eq!(
@@ -142,13 +173,17 @@ async fn rust_result(base: &str) -> Value {
     options.token_endpoint = Url::parse(&format!("{base}/token")).unwrap();
     options.profile_endpoint = Url::parse(&format!("{base}/profile")).unwrap();
     options.redirect_uri = Some(ORIGIN.to_owned());
+    let registry = Arc::new(Registry::default());
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(FailureEvents(sender)));
     let provider = ExternalOAuth::new(
         Kind::Slack,
         Some(CLIENT.into()),
         Some(SecretValue::new(SECRET)),
         options,
     )
-    .unwrap();
+    .unwrap()
+    .with_failure_tracking(Arc::new(BondFailures::attached(&registry)));
     assert_eq!(provider.server_name(), "slack");
     let params = AuthorizeParams {
         redirect_uri: Some(REDIRECT),
@@ -172,7 +207,28 @@ async fn rust_result(base: &str) -> Value {
             Err(_) => json!("error"),
         });
     }
-    json!({"path": url.path(), "query": url.query_pairs().into_owned().collect::<BTreeMap<_, _>>(), "outcomes": outcomes})
+    let mut telemetry = BTreeMap::new();
+    for _ in 0..6 {
+        let event = timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        let properties = event.properties.unwrap();
+        let key = format!(
+            "{}:{}",
+            properties["operation"].as_str().unwrap(),
+            properties["errorName"].as_str().unwrap(),
+        );
+        assert!(telemetry.insert(key, properties).is_none());
+    }
+    assert!(events.try_recv().is_err());
+    json!({
+        "path": url.path(),
+        "query": url.query_pairs().into_owned().collect::<BTreeMap<_, _>>(),
+        "outcomes": outcomes,
+        "telemetry": telemetry,
+    })
 }
 
 #[tokio::test]
@@ -209,6 +265,7 @@ async fn slack_oauth_uses_scoped_oidc_claims_and_rejects_invalid_callbacks() {
             json!("configuration"),
             json!("error"),
             Value::Null,
+            json!("error"),
             json!("error"),
             json!("error"),
             json!("error")

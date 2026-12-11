@@ -12,7 +12,16 @@ Object.assign(process.env, {
   APP_ORIGIN: 'https://rust-slack.example.test',
   LOG_LEVEL: 'silent',
 })
-const { getAuthorizeUrl, verify } = await import(pathToFileURL(module))
+const entry = pathToFileURL(module)
+const { setProvider } = await import(new URL('../../api-analytics/dist/index.js', entry))
+const telemetry = {}
+setProvider({
+  async track({ name, properties }) {
+    assert.equal(name, 'bond.failure')
+    telemetry[`${properties.operation}:${properties.errorName}`] = properties
+  },
+})
+const { getAuthorizeUrl, verify } = await import(entry)
 const redirectUri = 'https://rust-slack.example.test/callback?first=1&second=2'
 const url = new URL(
   getAuthorizeUrl({
@@ -32,6 +41,7 @@ for (const code of [
   'rust-missing-token',
   'rust-missing-sub',
   'rust-rejected-profile',
+  'rust-limited-profile',
   'rust-redirect',
 ]) {
   try {
@@ -49,5 +59,10 @@ for (const code of [
   }
 }
 process.stdout.write(
-  JSON.stringify({ path: url.pathname, query: Object.fromEntries(url.searchParams), outcomes }),
+  JSON.stringify({
+    path: url.pathname,
+    query: Object.fromEntries(url.searchParams),
+    outcomes,
+    telemetry,
+  }),
 )
