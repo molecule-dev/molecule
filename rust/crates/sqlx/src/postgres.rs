@@ -401,7 +401,8 @@ implement_pool!(
     sqlx::Postgres,
     Postgres,
     check_commit,
-    lock_schema
+    lock_schema,
+    opens_manual_transaction
 );
 crate::migrations::implement_migrator!(
     Postgres,
@@ -411,6 +412,31 @@ crate::migrations::implement_migrator!(
     "CURRENT_TIMESTAMP",
     crate::migrations::apply_postgres
 );
+
+fn opens_manual_transaction(text: &str) -> bool {
+    use crate::migrations::{Dialect, mask};
+
+    if !text.as_bytes().windows(5).any(|window| {
+        window.eq_ignore_ascii_case(b"BEGIN") || window.eq_ignore_ascii_case(b"START")
+    }) {
+        return false;
+    }
+    let statement = mask(text, Dialect::Postgres);
+    let Some(first) = statement
+        .split(';')
+        .find(|statement| !statement.trim().is_empty())
+    else {
+        return false;
+    };
+    let mut words = first.split_whitespace();
+    words.next().is_some_and(|command| {
+        command.eq_ignore_ascii_case("BEGIN")
+            || (command.eq_ignore_ascii_case("START")
+                && words
+                    .next()
+                    .is_some_and(|word| word.eq_ignore_ascii_case("TRANSACTION")))
+    })
+}
 
 async fn check_commit(
     mut transaction: sqlx::Transaction<'_, sqlx::Postgres>,

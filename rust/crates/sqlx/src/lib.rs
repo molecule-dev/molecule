@@ -83,15 +83,12 @@ impl FailureReporter {
         DatabaseError::new(ErrorKind::InvalidParameters, None, None)
     }
 
-    #[cfg(feature = "mysql")]
-    fn transaction_required(&self) -> DatabaseError {
+    fn transaction_required(&self, message: &'static str) -> DatabaseError {
         self.record(Operation::Query, ErrorKind::Query, None);
         DatabaseError::new(
             ErrorKind::Query,
             None,
-            Some(Box::new(std::io::Error::other(
-                "use a Molecule transaction handle for MySQL transaction control",
-            ))),
+            Some(Box::new(std::io::Error::other(message))),
         )
     }
 

@@ -31,7 +31,7 @@ pub(crate) fn register_database_lifecycle(
 }
 
 macro_rules! implement_pool {
-    ($provider:ident, $db:ty, $dialect:ident $(, $check_commit:ident, $lock_schema:ident)?) => {
+    ($provider:ident, $db:ty, $dialect:ident $(, $check_commit:ident, $lock_schema:ident, $manual_transaction:ident)?) => {
         use std::{future::Future, pin::Pin};
 
         use molecule_api::database::{
@@ -63,6 +63,11 @@ macro_rules! implement_pool {
                 parameters: &'a [Parameter<'a>],
             ) -> DatabaseFuture<'a, QueryResult> {
                 Box::pin(async {
+                    $(if $manual_transaction(text) {
+                        return Err(self.reporter.transaction_required(
+                            "use a Molecule transaction or connection handle to open a PostgreSQL transaction",
+                        ));
+                    })?
                     let mut connection = self
                         .pool
                         .acquire()
@@ -135,6 +140,10 @@ macro_rules! implement_pool {
                 text: &'a str,
                 parameters: &'a [Parameter<'a>],
             ) -> DatabaseFuture<'a, QueryResult> {
+                $(if $manual_transaction(text) {
+                    // SQLx does not track a transaction opened through a raw SQL statement.
+                    self.connection.close_on_drop();
+                })?
                 Box::pin(query_on(
                     &mut *self.connection,
                     &self.reporter,

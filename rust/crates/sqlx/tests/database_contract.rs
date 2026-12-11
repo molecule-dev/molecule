@@ -948,6 +948,91 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
 
 #[tokio::test]
 #[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_abandoned_manual_transactions_are_not_reused() {
+    let database = Postgres::open_with_settings(
+        &disposable_postgres_url(),
+        PostgresSettings {
+            max_connections: 1.try_into().unwrap(),
+            ..PostgresSettings::default()
+        },
+        FailureReporter::default(),
+    )
+    .await
+    .unwrap();
+    let table = format!("\"rust-{}\"", Uuid::new_v4());
+    database
+        .query(
+            &format!("CREATE TABLE {table} (id INTEGER PRIMARY KEY)"),
+            &[],
+        )
+        .await
+        .unwrap();
+    let insert = format!("INSERT INTO {table} VALUES ($1)");
+    for sql in [
+        "BEGIN",
+        "/* rust /* nested */ comment */ ; sTArT TRANSACTION",
+    ] {
+        let error = database.query(sql, &[]).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Query);
+        assert_eq!(error.code(), None);
+    }
+    let literal = database
+        .query("SELECT $$BEGIN; START TRANSACTION$$ AS literal", &[])
+        .await
+        .unwrap();
+    assert_eq!(
+        literal.rows[0]["literal"],
+        Cell::Text("BEGIN; START TRANSACTION".into())
+    );
+    let mut connection = database.connect().await.unwrap();
+    connection
+        .query("-- rust manual transaction\nBEGIN WORK", &[])
+        .await
+        .unwrap();
+    connection
+        .query(&insert, &[Parameter::Integer(1)])
+        .await
+        .unwrap();
+    drop(connection);
+    let read = format!("SELECT id FROM {table} ORDER BY id");
+    assert!(database.query(&read, &[]).await.unwrap().rows.is_empty());
+
+    let mut connection = database.connect().await.unwrap();
+    connection.query("START TRANSACTION", &[]).await.unwrap();
+    connection
+        .query(&insert, &[Parameter::Integer(2)])
+        .await
+        .unwrap();
+    assert!(
+        connection
+            .query(&insert, &[Parameter::Integer(2)])
+            .await
+            .is_err()
+    );
+    drop(connection);
+    assert!(database.query(&read, &[]).await.unwrap().rows.is_empty());
+
+    let mut connection = database.connect().await.unwrap();
+    connection.query("BEGIN", &[]).await.unwrap();
+    connection
+        .query(&insert, &[Parameter::Integer(3)])
+        .await
+        .unwrap();
+    connection.query("COMMIT", &[]).await.unwrap();
+    drop(connection);
+    assert_eq!(
+        database.query(&read, &[]).await.unwrap().rows[0]["id"],
+        Cell::Integer(3)
+    );
+    database
+        .query(&format!("DROP TABLE {table}"), &[])
+        .await
+        .unwrap();
+    database.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
 async fn postgres_rejects_commit_after_an_aborted_transaction() {
     let (events, reporter) = failures();
     let database = Postgres::open(&disposable_postgres_url(), reporter)

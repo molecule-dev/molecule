@@ -258,7 +258,9 @@ async fn query_with_limit<'a>(
     };
     let (text, values) = parameters::bind(text, values, &syntax).map_err(|error| match error {
         Invalid::Parameters => reporter.parameters(),
-        Invalid::Transaction => reporter.transaction_required(),
+        Invalid::Transaction => reporter.transaction_required(
+            "use a Molecule transaction handle for MySQL transaction control",
+        ),
     })?;
     let fields = if max_rows.is_some() {
         use sqlx::Statement as _;
