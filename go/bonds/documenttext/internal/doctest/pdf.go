@@ -16,6 +16,22 @@ func TextOperators(stream string) documenttext.Input {
 	return paged(1, func(_ int) string { return stream })
 }
 
+// FormText draws text in the page and in independently positioned nested forms.
+func FormText() documenttext.Input {
+	return fixture([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /Font << /F1 7 0 R >> /XObject << /Outer 5 0 R >> >> /Contents 4 0 R >>",
+		streamObject("", "BT /F1 12 Tf 10 90 Td (Go page text) Tj ET /Outer Do BT /F1 12 Tf 10 20 Td (Go final text) Tj ET"),
+		streamObject("/Type /XObject /Subtype /Form /BBox [0 0 200 100] /Resources << /Font << /F2 7 0 R >> /XObject << /Inner 6 0 R >> >>",
+			"BT /F2 12 Tf 10 65 Td (Go outer form) Tj ET /Inner Do"),
+		streamObject("/Type /XObject /Subtype /Form /BBox [0 0 200 100] /Resources << /Font << /F3 7 0 R >> >>",
+			"BT /F3 12 Tf 10 40 Td (Go nested form) Tj 0 -13 Td (Go nested continuation) Tj ET"),
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+		"<< /Title (go-document) /Author (Go fixture) /Subject (Contract) >>",
+	})
+}
+
 func paged(count int, content func(int) string) documenttext.Input {
 	font := 3 + 2*count
 	objects := []string{"<< /Type /Catalog /Pages 2 0 R >>", ""}
@@ -24,11 +40,19 @@ func paged(count int, content func(int) string) documenttext.Input {
 		children = append(children, fmt.Sprintf("%d 0 R", 1+2*number))
 		stream := content(number)
 		objects = append(objects, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>",
-			font, 2+2*number), fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(stream), stream))
+			font, 2+2*number), streamObject("", stream))
 	}
 	objects[1] = fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(children, " "), count)
 	objects = append(objects, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
 		"<< /Title (go-document) /Author (Go fixture) /Subject (Contract) >>")
+	return fixture(objects)
+}
+
+func streamObject(attributes, content string) string {
+	return fmt.Sprintf("<< /Length %d %s >>\nstream\n%s\nendstream", len(content), attributes, content)
+}
+
+func fixture(objects []string) documenttext.Input {
 	var data strings.Builder
 	data.WriteString("%PDF-1.4\n")
 	offsets := make([]int, len(objects))

@@ -14,6 +14,8 @@ import (
 // expressed in thousandths of the current font size with the opposite sign.
 const trackingSpace = 102
 
+const maxFormDepth, maxFormsPerPage = 16, 4096
+
 // pageText keeps explicit line moves inside a text block, using the native
 // parser for stream decoding and font character maps.
 func pageText(ctx context.Context, page pdf.Page) string {
@@ -22,6 +24,15 @@ func pageText(ctx context.Context, page pdf.Page) string {
 		return ""
 	}
 	var text strings.Builder
+	remainingForms := maxFormsPerPage
+	interpretText(ctx, &text, content, page.Resources(), &remainingForms, 0)
+	return text.String()
+}
+
+func interpretText(ctx context.Context, text *strings.Builder, content, resources pdf.Value, remainingForms *int, depth int) {
+	// PDF.js starts a fresh text run when entering a form. Its first run is
+	// appended directly, and explicit line moves within the form still emit EOLs.
+	start := text.Len()
 	var encoder pdf.TextEncoding
 	fonts := make(map[string]pdf.TextEncoding)
 	var baseline, leading, spacing float64
@@ -38,9 +49,9 @@ func pageText(ctx context.Context, page pdf.Page) string {
 		if raw == "" {
 			return
 		}
-		if newLine && text.Len() != 0 {
+		if newLine && text.Len() > start {
 			text.WriteByte('\n')
-		} else if spacing > trackingSpace && text.Len() != 0 {
+		} else if spacing > trackingSpace && text.Len() > start {
 			last, _ := utf8.DecodeLastRuneInString(text.String())
 			first, _ := utf8.DecodeRuneInString(raw)
 			if !unicode.IsSpace(last) && !unicode.IsSpace(first) {
@@ -95,9 +106,28 @@ func pageText(ctx context.Context, page pdf.Page) string {
 			var present bool
 			encoder, present = fonts[name]
 			if !present {
-				font := page.Font(name)
+				font := pdf.Font{V: resources.Key("Font").Key(name)}
 				encoder = font.Encoder()
 				fonts[name] = encoder
+			}
+		case "Do":
+			require(1)
+			form := resources.Key("XObject").Key(args.Pop().Name())
+			if form.Kind() != pdf.Stream || form.Key("Subtype").Name() != "Form" {
+				break
+			}
+			if depth >= maxFormDepth || *remainingForms == 0 {
+				panic(documenttext.ErrPDF)
+			}
+			*remainingForms -= 1
+			local := form.Key("Resources")
+			if local.Kind() == pdf.Null {
+				local = resources
+			}
+			before := text.Len()
+			interpretText(ctx, text, form, local, remainingForms, depth+1)
+			if text.Len() != before {
+				newLine = true
 			}
 		case "'":
 			require(1)
@@ -127,5 +157,4 @@ func pageText(ctx context.Context, page pdf.Page) string {
 			args.Pop()
 		}
 	})
-	return text.String()
 }
