@@ -1040,6 +1040,18 @@
   "@molecule/api-ai-embeddings-gemini": {
     "checks": [
       {
+        "case": "gemini_multimodal_payload_and_usage_match_the_published_provider",
+        "mode": "stub-server",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/gemini-embeddings-published-setup-and-whitespace.json"
+      },
+      {
+        "case": "gemini_embeddings_live_accepts_synthetic_image_and_audio",
+        "mode": "vendor-live",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/gemini-live-multimodal-image-and-audio.json"
+      },
+      {
         "case": "gemini_prefixes_tasks_and_embeds_multimodal_parts_together",
         "mode": "stub-server",
         "path": "rust/crates/embeddings/tests/embedding_contract.rs"
