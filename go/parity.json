@@ -2623,6 +2623,36 @@
           "path": "go/bonds/ai/opencompat/moonshot_live_chat_test.go",
           "case": "TestMoonshotLiveChatEvents/mixed_image_and_document",
           "receipt": "go/evidence/vendor-live-moonshot-chat-c7d8d2a747.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ai/opencompat/moonshot_test.go",
+          "case": "TestMoonshotRetryAfterHeader/date_uses_backoff",
+          "receipt": "go/evidence/stub-server-moonshot-retry-0f4694b1dc.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ai/opencompat/moonshot_test.go",
+          "case": "TestMoonshotRetryAfterHeader/zero_seconds_uses_jitter",
+          "receipt": "go/evidence/stub-server-moonshot-retry-0f4694b1dc.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ai/opencompat/moonshot_test.go",
+          "case": "TestMoonshotRetryAfterHeader/large_delay_is_bounded",
+          "receipt": "go/evidence/stub-server-moonshot-retry-0f4694b1dc.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ai/opencompat/moonshot_test.go",
+          "case": "TestMoonshotRetryAfterHeader/large_delay_with_until_aborted",
+          "receipt": "go/evidence/stub-server-moonshot-retry-0f4694b1dc.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ai/opencompat/moonshot_test.go",
+          "case": "TestMoonshotRetryAfterHeader/published_provider",
+          "receipt": "go/evidence/stub-server-moonshot-retry-0f4694b1dc.json"
         }
       ],
       "implementation": [
