@@ -299,3 +299,29 @@ func TestRolloutSoakStartsOnTheFirstPositiveProbe(t *testing.T) {
 		t.Fatalf("soak failed to count its initial observation: %v", err)
 	}
 }
+
+func TestInPlaceRolloutSoakBoundsBlockingProbe(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	var restored []string
+	_, err := (Provider{}).RunInPlace(ctx, deployrollout.InPlaceOptions{
+		Machines: instances("go-replica"),
+		Apply:    func(context.Context, deployrollout.Instance) error { return nil },
+		Rollback: func(ctx context.Context, machine deployrollout.Instance) error {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			restored = append(restored, machine.ID)
+			return nil
+		},
+		ProbeServing: func(ctx context.Context, _ string) (bool, error) {
+			<-ctx.Done()
+			return false, ctx.Err()
+		},
+		Policy: deployrollout.Policy{Soak: 5 * time.Millisecond, SoakGrace: 20 * time.Millisecond},
+	})
+	abort := expectAbort(t, err, deployrollout.Ready, "go-replica")
+	if ctx.Err() != nil || !errors.Is(abort, context.DeadlineExceeded) || !reflect.DeepEqual(restored, []string{"go-replica"}) {
+		t.Fatal("a blocking soak probe exhausted the rollout context or prevented rollback")
+	}
+}
