@@ -125,8 +125,9 @@ func TestMailgunReceiveAndThreadedReply(t *testing.T) {
 	}
 	fields.Del("Message-Id")
 	first, err := provider.ParseWebhookPayload(t.Context(), nil, []byte(fields.Encode()))
-	if err != nil || !strings.HasPrefix(first.ID, "mailgun-") {
-		t.Fatal("missing stable fallback identifier")
+	// Match the fallback identifier from the upstream TypeScript provider.
+	if err != nil || first.ID != "mailgun-c96393028c19194f505abc14d6eb742a" {
+		t.Fatal("the fallback identifier differed from TypeScript")
 	}
 	signedForm(provider, fields, now.Add(time.Second), "go-second-webhook-fixture")
 	second, err := provider.ParseWebhookPayload(t.Context(), nil, []byte(fields.Encode()))

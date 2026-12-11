@@ -39,7 +39,8 @@ func TestReadLegacyAndPodcastFeeds(t *testing.T) {
 		t.Fatalf("legacy RDF metadata did not normalize: %v", err)
 	}
 	item := parsed.Items[0]
-	if len(item.ID) != 40 || item.ID != itemID("Go entry", "2026-12-07T08:00:00.000Z") || item.PublishedAt != "2026-12-07T08:00:00.000Z" || item.Categories[0] != "Go" {
+	// Match synthesizeItemId from the upstream TypeScript parser.
+	if item.ID != "415893ccad80691af6a583c711325ef32ff0a0a5" || item.PublishedAt != "2026-12-07T08:00:00.000Z" || item.Categories[0] != "Go" {
 		t.Fatal("legacy item did not receive its stable identifier and UTC date")
 	}
 	const podcast = `<rss xmlns:i="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:a="http://www.w3.org/2005/Atom"><channel>
