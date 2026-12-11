@@ -43,7 +43,11 @@ assert.throws(() => core.setLocale('zhTW'), { message: 'Locale "zhTW" not found'
 const custom = simple.createSimpleI18nProvider('en')
 custom.addTranslations('en', { note_one: '{{count}} note', note_other: '{{count}} notes' })
 core.setProvider(custom)
-const bonded = [core.getLocale(), core.t('note', {}, { count: 1 }), core.t('note', {}, { count: 3 })]
+const bonded = [
+  core.getLocale(),
+  core.t('note', {}, { count: 1 }),
+  core.t('note', {}, { count: 3 }),
+]
 
 const locales = ['ar', 'en-US', 'fr', 'lt', 'pl', 'ru', 'zh-TW']
 const counts = [-3, -1, 0, 0.0004, 0.0005, 1, 1.0004, 1.0005, 2, 3, 11, 101, 1000000]
