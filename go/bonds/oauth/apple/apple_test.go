@@ -57,8 +57,12 @@ func TestAppleIdentityProtocol(t *testing.T) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /auth/keys":
 			fetches.Add(1)
-			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{"kty": "RSA", "alg": "RS256", "use": "sig", "kid": kid,
-				"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()), "e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes())}}})
+			jwk := map[string]string{"kty": "RSA", "kid": kid, "n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
+				"e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes())}
+			if step.Load() < 11 {
+				jwk["alg"], jwk["use"] = "RS256", "sig"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{jwk}})
 		case "POST /auth/token":
 			if r.ParseForm() != nil || r.Form.Get("client_id") != "go-service-id" || r.Form.Has("code_verifier") {
 				t.Error("Apple token exchange changed its required form fields")
@@ -102,7 +106,8 @@ func TestAppleIdentityProtocol(t *testing.T) {
 			}
 			now := clock()
 			claims := jwt.MapClaims{"iss": "https://appleid.apple.com", "aud": "go-service-id", "sub": "go-provider-person", "iat": now.Unix(),
-				"exp": now.Add(time.Hour).Unix(), "email": "go-identity@example.com", "email_verified": "true"}
+				"exp": now.Add(time.Hour).Unix(), "email": "go-identity@example.com", "email_verified": "true", "is_private_email": true,
+				"real_user_status": 2, "nonce": "go-one-use-identity-nonce", "access_token": "go-private-claim-token"}
 			if r.Form.Get("code") == "go-wrong-audience" {
 				claims["aud"] = "go-different-app"
 			}
@@ -153,6 +158,12 @@ func TestAppleIdentityProtocol(t *testing.T) {
 		user, err := verify("go-good")
 		if err != nil || user.Subject != "go-provider-person" || user.Email != "go-identity@example.com" || !user.EmailVerified || strings.Contains(user.Username, "access-token") {
 			t.Fatal("Apple could not normalize the signed identity and verified mailbox")
+		}
+		var profile map[string]any
+		if json.Unmarshal([]byte(user.ProfileData.JSON()), &profile) != nil || profile["aud"] != "go-service-id" ||
+			profile["sub"] != user.Subject || profile["email_verified"] != "true" || profile["is_private_email"] != true ||
+			profile["real_user_status"] != float64(2) || profile["nonce"] != nil || profile["access_token"] != nil {
+			t.Fatal("Apple did not retain only the authenticated profile fields")
 		}
 	}
 	if fetches.Load() != 1 {

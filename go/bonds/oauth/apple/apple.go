@@ -150,11 +150,14 @@ func (p *Provider) identity(ctx context.Context, raw string) (oauth.User, error)
 	if raw == "" || len(raw) > 32<<10 {
 		return oauth.User{}, ErrIdentity
 	}
-	var claims struct {
+	type identityClaims struct {
 		jwt.RegisteredClaims
-		Email         string          `json:"email"`
-		EmailVerified json.RawMessage `json:"email_verified"`
+		Email          string          `json:"email,omitempty"`
+		EmailVerified  json.RawMessage `json:"email_verified,omitempty"`
+		PrivateEmail   json.RawMessage `json:"is_private_email,omitempty"`
+		RealUserStatus *int            `json:"real_user_status,omitempty"`
 	}
+	var claims identityClaims
 	parsed, err := jwt.ParseWithClaims(raw, &claims, func(token *jwt.Token) (any, error) {
 		id, _ := token.Header["kid"].(string)
 		return p.keys.get(ctx, id)
@@ -171,6 +174,14 @@ func (p *Provider) identity(ctx context.Context, raw string) (oauth.User, error)
 		handle = claims.Subject
 	}
 	verified := string(claims.EmailVerified) == "true" || string(claims.EmailVerified) == `"true"`
+	// Persist the verified identity fields without the authorization nonce or tokens.
+	profile, err := json.Marshal(struct {
+		identityClaims
+		Audience string `json:"aud"`
+	}{identityClaims: claims, Audience: p.clientID})
+	if err != nil {
+		return oauth.User{}, ErrIdentity
+	}
 	return oauth.User{Subject: claims.Subject, Username: handle + "@apple", Email: claims.Email,
-		EmailVerified: claims.Email != "" && verified}, nil
+		EmailVerified: claims.Email != "" && verified, ProfileData: oauth.NewProfileData(profile)}, nil
 }

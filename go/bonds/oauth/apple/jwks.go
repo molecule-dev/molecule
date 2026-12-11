@@ -83,7 +83,7 @@ func (c *keyCache) download(ctx context.Context) (map[string]*rsa.PublicKey, err
 	}
 	result := make(map[string]*rsa.PublicKey, len(keys.Keys))
 	for _, key := range keys.Keys {
-		if key.Kty != "RSA" || key.Use != "sig" || key.Alg != "RS256" || key.Kid == "" || len(key.Kid) > 160 {
+		if key.Kty != "RSA" || key.Use != "" && key.Use != "sig" || key.Alg != "" && key.Alg != "RS256" || key.Kid == "" || len(key.Kid) > 160 {
 			continue
 		}
 		public, valid := oauthwire.RSAPublicKey(key.N, key.E)
