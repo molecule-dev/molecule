@@ -24582,6 +24582,18 @@
           "path": "go/app/project_typescript_test.go",
           "case": "TestPublishedProjectHandlersSharePostgreSQL/go-schema",
           "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/projects_test.go",
+          "case": "TestPostgreSQLProjectsHTTP",
+          "receipt": "go/evidence/local-live-analytics-resource-composition-8f9be3e89c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/projects_test.go",
+          "case": "TestSQLiteProjectsHTTP",
+          "receipt": "go/evidence/local-live-analytics-resource-composition-8f9be3e89c.json"
         }
       ],
       "implementation": [
@@ -25130,6 +25142,18 @@
           "path": "go/app/status_page_test.go",
           "case": "TestPostgreSQLStatusPageHTTP",
           "receipt": "go/evidence/local-live-status-page-805bb9bb8f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/status_page_test.go",
+          "case": "TestPostgreSQLStatusPageHTTP",
+          "receipt": "go/evidence/local-live-analytics-resource-composition-8f9be3e89c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/status_page_test.go",
+          "case": "TestSQLiteStatusPageHTTP",
+          "receipt": "go/evidence/local-live-analytics-resource-composition-8f9be3e89c.json"
         }
       ],
       "implementation": [
@@ -26838,6 +26862,30 @@
           "path": "go/app/oauth_form_post_test.go",
           "case": "TestOAuthFormPostContinuation/SQLite",
           "receipt": "go/evidence/local-live-oauth-form-browser-dde6222d98.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/projects_test.go",
+          "case": "TestPostgreSQLProjectsHTTP",
+          "receipt": "go/evidence/local-live-analytics-resource-composition-8f9be3e89c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/status_page_test.go",
+          "case": "TestPostgreSQLStatusPageHTTP",
+          "receipt": "go/evidence/local-live-analytics-resource-composition-8f9be3e89c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/projects_test.go",
+          "case": "TestSQLiteProjectsHTTP",
+          "receipt": "go/evidence/local-live-analytics-resource-composition-8f9be3e89c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/status_page_test.go",
+          "case": "TestSQLiteStatusPageHTTP",
+          "receipt": "go/evidence/local-live-analytics-resource-composition-8f9be3e89c.json"
         }
       ],
       "implementation": [
