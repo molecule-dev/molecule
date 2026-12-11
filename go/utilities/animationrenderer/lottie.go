@@ -12,6 +12,7 @@ type attributes = map[string]any
 
 func lottie(ctx context.Context, doc Document, size Resolution, fps float64, frames int) ([]byte, error) {
 	layers := []attributes{}
+	pathVertices := 200_000
 	scaleX, scaleY := float64(size.Width)/float64(doc.Width), float64(size.Height)/float64(doc.Height)
 	for index := len(doc.Layers) - 1; index >= 0; index-- {
 		if ctx.Err() != nil {
@@ -29,7 +30,7 @@ func lottie(ctx context.Context, doc Document, size Resolution, fps float64, fra
 			}
 			samples = append(samples, value)
 		}
-		shapes, err := lottieShapes(samples)
+		shapes, err := lottieShapes(samples, &pathVertices)
 		if err != nil {
 			return nil, err
 		}
@@ -42,7 +43,7 @@ func lottie(ctx context.Context, doc Document, size Resolution, fps float64, fra
 		if _, err := hexColor(doc.Background); err != nil {
 			return nil, ErrDocument
 		}
-		shapes, err := lottieShapes([]canvasrender.Layer{{Kind: "rect", Fill: doc.Background, Width: float64(size.Width), Height: float64(size.Height)}})
+		shapes, err := lottieShapes([]canvasrender.Layer{{Kind: "rect", Fill: doc.Background, Width: float64(size.Width), Height: float64(size.Height)}}, &pathVertices)
 		if err != nil {
 			return nil, err
 		}
@@ -50,14 +51,14 @@ func lottie(ctx context.Context, doc Document, size Resolution, fps float64, fra
 			"ip": 0, "op": frames, "st": 0, "sr": 1, "ks": staticLottieTransform(), "shapes": shapes})
 	}
 	result, err := json.Marshal(attributes{"v": "5.12.2", "fr": fps, "ip": 0, "op": frames, "w": size.Width, "h": size.Height,
-		"ddd": 0, "assets": []any{}, "layers": layers})
+		"ddd": 0, "nm": "molecule-animation", "assets": []any{}, "layers": layers})
 	if err != nil || len(result) > 32<<20 {
 		return nil, ErrDocument
 	}
 	return result, nil
 }
 
-func lottieShapes(samples []canvasrender.Layer) ([]attributes, error) {
+func lottieShapes(samples []canvasrender.Layer, pathVertices *int) ([]attributes, error) {
 	first := samples[0]
 	for _, layer := range samples {
 		transform := getTransform(layer)
@@ -74,7 +75,7 @@ func lottieShapes(samples []canvasrender.Layer) ([]attributes, error) {
 			for _, sample := range samples {
 				children = append(children, sample.Children[index])
 			}
-			child, err := lottieShapes(children)
+			child, err := lottieShapes(children, pathVertices)
 			if err != nil {
 				return nil, err
 			}
@@ -90,7 +91,22 @@ func lottieShapes(samples []canvasrender.Layer) ([]attributes, error) {
 			shape["ty"] = "el"
 		}
 		shapes = append(shapes, shape)
+	case "line":
+		shapes = append(shapes, attributes{"ty": "sh", "d": 1, "ks": linePath(samples)})
+	case "path":
+		paths, err := lottieSVGPaths(samples, pathVertices)
+		if err != nil {
+			return nil, err
+		}
+		shapes = append(shapes, paths...)
+	default:
+		return nil, ErrDocument
+	}
+	if first.Kind != "group" {
 		for _, paint := range []string{"fill", "stroke"} {
+			if paint == "fill" && first.Kind == "line" {
+				continue
+			}
 			style, err := lottiePaint(samples, paint)
 			if err != nil {
 				return nil, err
@@ -99,17 +115,6 @@ func lottieShapes(samples []canvasrender.Layer) ([]attributes, error) {
 				shapes = append(shapes, style)
 			}
 		}
-	case "line":
-		shapes = append(shapes, attributes{"ty": "sh", "d": 1, "ks": linePath(samples)})
-		stroke, err := lottiePaint(samples, "stroke")
-		if err != nil {
-			return nil, err
-		}
-		if stroke != nil {
-			shapes = append(shapes, stroke)
-		}
-	default:
-		return nil, ErrDocument
 	}
 	transform := attributes{"ty": "tr", "a": constant([]float64{0, 0}), "sk": constant(0), "sa": constant(0),
 		"p": curve(samples, func(l canvasrender.Layer) []float64 {
