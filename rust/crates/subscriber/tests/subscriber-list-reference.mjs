@@ -10,6 +10,7 @@ async function checkList() {
   const postgres = pathToFileURL(process.argv[3])
   const express = createRequire(module)('express')
   const { requestHandlerMap } = await import(module)
+  const { bond } = await import(new URL('../../api-bond/dist/index.js', module))
   const { setPool, setStore } = await import(new URL('../../api-database/dist/index.js', module))
   const { createPool, createStore } = await import(postgres)
   const url = process.env.MOLECULE_TEST_POSTGRESQL_URL
@@ -29,23 +30,37 @@ async function checkList() {
     )
     seeded = true
     const app = express()
+    app.set('trust proxy', 'loopback')
     app.use(express.json())
     const userId = randomUUID()
+    const otherId = randomUUID()
     app.use((req, res, next) => {
-      if (req.header('x-rust-subscriber-role') !== 'anonymous') {
+      const role = req.header('x-rust-subscriber-role')
+      if (role !== 'anonymous') {
         res.locals.session = {
-          userId,
-          isAdmin: req.header('x-rust-subscriber-role') !== 'ordinary',
+          userId: role === 'other' ? otherId : userId,
+          isAdmin: role !== 'ordinary',
         }
       }
       next()
     })
-    app.post('/subscribers', requestHandlerMap.subscribe)
-    app.get('/subscribers', requestHandlerMap.list)
-    app.get('/subscribers/confirm/:token', requestHandlerMap.confirm)
-    app.post('/subscribers/unsubscribe/:token', requestHandlerMap.unsubscribe)
-    app.get('/subscribers/:id', requestHandlerMap.read)
-    app.delete('/subscribers/:id', requestHandlerMap.del)
+    const handlers = requestHandlerMap
+    app.post('/subscribers', handlers.requireAdmin, handlers.rateLimitSubscribe, handlers.subscribe)
+    app.get('/subscribers', handlers.requireAdmin, handlers.list)
+    app.get('/subscribers/confirm/:token', handlers.rateLimitConfirm, handlers.confirm)
+    app.post('/subscribers/unsubscribe/:token', handlers.rateLimitUnsubscribe, handlers.unsubscribe)
+    app.get('/subscribers/:id', handlers.requireAdmin, handlers.read)
+    app.delete('/subscribers/:id', handlers.requireAdmin, handlers.del)
+    app.use((error, _req, res, next) => {
+      // Render the two documented authorizer errors as the application does.
+      if (error === 'Unauthorized.') {
+        return res.status(401).json({ error, errorKey: 'resource.error.unauthorized' })
+      }
+      if (error === 'Admin access required to manage subscribers') {
+        return res.status(403).json({ error, errorKey: 'subscriber.error.forbidden' })
+      }
+      return next(error)
+    })
     server = app.listen(0, '127.0.0.1')
     await once(server, 'listening')
     const base = `http://127.0.0.1:${server.address().port}/subscribers?topic=${topic}`
@@ -70,6 +85,7 @@ async function checkList() {
       assert.equal(response.body.errorKey, key)
     }
     await checkLifecycle(`http://127.0.0.1:${server.address().port}`, `${topic}-lifecycle`)
+    await checkThrottles(`http://127.0.0.1:${server.address().port}`, bond, userId, otherId)
   } finally {
     try {
       if (server) {
@@ -85,6 +101,63 @@ async function checkList() {
       await pool.end()
     }
   }
+}
+
+async function checkThrottles(base, bond, userId, otherId) {
+  const buckets = new Map()
+  bond('rate-limit', {
+    async consume(key) {
+      const count = (buckets.get(key) ?? 0) + 1
+      buckets.set(key, count)
+      return {
+        allowed: count === 1,
+        total: 1,
+        remaining: 0,
+        resetAt: new Date(Date.now() + 60_000),
+        retryAfter: 60,
+      }
+    },
+  })
+  async function check(path, method, role, status, ip = '192.0.2.4') {
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        'x-rust-subscriber-role': role,
+        'x-forwarded-for': ip,
+      },
+      body: method === 'POST' ? '{}' : undefined,
+      signal: AbortSignal.timeout(3000),
+    })
+    assert.equal(response.status, status)
+    const data = await response.json()
+    if (status === 401) assert.equal(response.headers.get('ratelimit-limit'), null)
+    else {
+      assert.equal(response.headers.get('ratelimit-limit'), '1')
+      assert.equal(response.headers.get('ratelimit-remaining'), '0')
+      assert.ok(Number(response.headers.get('ratelimit-reset')) > 0)
+    }
+    if (status === 429) {
+      assert.equal(response.headers.get('retry-after'), '60')
+      assert.equal(data.errorKey, 'rateLimit.error.tooManyRequests')
+    }
+  }
+  await check('/subscribers', 'POST', 'anonymous', 401)
+  await check('/subscribers', 'POST', 'admin', 400)
+  await check('/subscribers', 'POST', 'admin', 429, '192.0.2.5')
+  await check('/subscribers', 'POST', 'other', 400)
+  await check('/subscribers/confirm/rust-missing', 'GET', 'anonymous', 404)
+  await check('/subscribers/confirm/rust-other', 'GET', 'anonymous', 429)
+  await check('/subscribers/confirm/rust-other', 'GET', 'anonymous', 404, '192.0.2.5')
+  await check('/subscribers/unsubscribe/rust-missing', 'POST', 'anonymous', 404)
+  await check('/subscribers/unsubscribe/rust-other', 'POST', 'anonymous', 429)
+  assert.deepEqual(Object.fromEntries(buckets), {
+    [`resource:subscriber:subscribe:actor:${userId}`]: 2,
+    [`resource:subscriber:subscribe:actor:${otherId}`]: 1,
+    'resource:subscriber:confirm:ip:192.0.2.4': 2,
+    'resource:subscriber:confirm:ip:192.0.2.5': 1,
+    'resource:subscriber:unsubscribe:ip:192.0.2.4': 2,
+  })
 }
 
 async function checkLifecycle(base, topic) {
@@ -146,7 +219,9 @@ async function checkLifecycle(base, topic) {
 
 try {
   await checkList()
-  process.stdout.write('Published subscriber lifecycle, pagination and validation passed\n')
+  process.stdout.write(
+    'Published subscriber lifecycle, pagination, validation and rate limits passed\n',
+  )
 } catch {
   process.stderr.write('Published subscriber lifecycle, pagination or validation failed\n')
   process.exitCode = 1

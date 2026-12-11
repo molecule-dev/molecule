@@ -124,7 +124,7 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
         .router()
         .merge(Subscribers::new(store, auth, Arc::clone(&registry)).router());
     let (admin, admin_token) = register(&app, &format!("{fixture}-a")).await;
-    let (_, ordinary) = register(&app, &format!("{fixture}-b")).await;
+    let (reader, ordinary) = register(&app, &format!("{fixture}-b")).await;
     let operator = app.clone().layer(Extension(TrustedSubscriberClaims {
         user: admin,
         permissions: vec!["subscriber:manage".to_owned()],
@@ -364,6 +364,43 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
             },
         })),
     );
+    let other_admin = app.clone().layer(Extension(TrustedSubscriberClaims {
+        user: reader,
+        is_admin: true,
+        ..TrustedSubscriberClaims::default()
+    }));
+    let mutations = [
+        (&app, None, "192.0.2.4:10000", StatusCode::UNAUTHORIZED),
+        (
+            &operator,
+            Some(admin_token.as_str()),
+            "192.0.2.4:10000",
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            &operator,
+            Some(admin_token.as_str()),
+            "192.0.2.5:10000",
+            StatusCode::TOO_MANY_REQUESTS,
+        ),
+        (
+            &other_admin,
+            Some(ordinary.as_str()),
+            "192.0.2.4:10000",
+            StatusCode::BAD_REQUEST,
+        ),
+    ];
+    for (router, token, remote, expected) in mutations {
+        let result = call_from(router, "POST", "/subscribers", token, json!({}), remote).await;
+        assert_eq!(result.0, expected);
+        assert_eq!(
+            result.1.contains_key("ratelimit-limit"),
+            expected != StatusCode::UNAUTHORIZED
+        );
+        if expected == StatusCode::TOO_MANY_REQUESTS {
+            assert_limited(&result.1, &result.2);
+        }
+    }
     assert_eq!(
         call(
             &app,
@@ -385,7 +422,41 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     )
     .await;
     assert_eq!(limited.0, StatusCode::TOO_MANY_REQUESTS);
-    assert!(limited.1.contains_key(header::RETRY_AFTER));
+    assert_limited(&limited.1, &limited.2);
+    for (method, path, remote, expected) in [
+        (
+            "GET",
+            "/subscribers/confirm/rust-other",
+            "192.0.2.5:10000",
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            "POST",
+            "/subscribers/unsubscribe/rust-missing",
+            "192.0.2.4:10000",
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            "POST",
+            "/subscribers/unsubscribe/rust-other",
+            "192.0.2.4:10000",
+            StatusCode::TOO_MANY_REQUESTS,
+        ),
+    ] {
+        let result = call_from(&app, method, path, None, json!({}), remote).await;
+        assert_eq!(result.0, expected);
+        if expected == StatusCode::TOO_MANY_REQUESTS {
+            assert_limited(&result.1, &result.2);
+        }
+    }
+}
+
+fn assert_limited(headers: &HeaderMap, body: &Value) {
+    assert_eq!(headers["ratelimit-limit"], "1");
+    assert_eq!(headers["ratelimit-remaining"], "0");
+    assert!(headers.contains_key("ratelimit-reset"));
+    assert!(headers.contains_key(header::RETRY_AFTER));
+    assert_eq!(body["errorKey"], "rateLimit.error.tooManyRequests");
 }
 
 async fn register(app: &Router, username: &str) -> (Uuid, String) {
@@ -413,6 +484,17 @@ async fn call(
     token: Option<&str>,
     body: Value,
 ) -> (StatusCode, HeaderMap, Value) {
+    call_from(app, method, path, token, body, "192.0.2.4:10000").await
+}
+
+async fn call_from(
+    app: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+    remote: &str,
+) -> (StatusCode, HeaderMap, Value) {
     let mut request = Request::builder()
         .method(method)
         .uri(path)
@@ -421,9 +503,9 @@ async fn call(
         request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
     }
     let mut request = request.body(Body::from(body.to_string())).unwrap();
-    request.extensions_mut().insert(ConnectInfo(
-        "192.0.2.4:10000".parse::<SocketAddr>().unwrap(),
-    ));
+    request
+        .extensions_mut()
+        .insert(ConnectInfo(remote.parse::<SocketAddr>().unwrap()));
     let response = app.clone().oneshot(request).await.unwrap();
     let (part, body) = response.into_parts();
     let bytes = to_bytes(body, 1024 * 1024).await.unwrap();
