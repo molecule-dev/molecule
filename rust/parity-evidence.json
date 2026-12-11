@@ -1040,6 +1040,18 @@
   "@molecule/api-ai-embeddings-gemini": {
     "checks": [
       {
+        "case": "gemini_gateway_controls_and_task_prefixes_match_the_published_provider",
+        "mode": "stub-server",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/gemini-embeddings-published-gateway-controls.json"
+      },
+      {
+        "case": "gemini_embeddings_live_accepts_synthetic_video",
+        "mode": "vendor-live",
+        "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+        "receipt": "rust/evidence/gemini-live-multimodal-video.json"
+      },
+      {
         "case": "gemini_multimodal_payload_and_usage_match_the_published_provider",
         "mode": "stub-server",
         "path": "rust/crates/embeddings/tests/embedding_contract.rs",
@@ -1084,7 +1096,7 @@
     "implementation": [
       "rust/crates/embeddings/src/gemini.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-embeddings-local": {
     "checks": [
