@@ -1742,6 +1742,79 @@
     ],
     "sourceSha256": "c872e28c3942cf0589a3b87780f3aab359f84568e53a2eeb01580ae04848c7f3"
   },
+  "@molecule/app-chart-wrapper-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/charts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/charts_test.dart",
+        "case": "chart card and legend retain summary, footer, hidden state and clickable keys"
+      }
+    ],
+    "sourceSha256": "212822822286890ae9143065ee1552ec8928d73f947cb1ea1871edc80b09db3e"
+  },
+  "@molecule/app-chart-wrapper-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/charts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/charts_test.dart",
+        "case": "chart card and legend retain summary, footer, hidden state and clickable keys"
+      }
+    ],
+    "sourceSha256": "ec186afec6583e64fd6f108f9ed643742c4cdc77a89c2b981e30d9b391dac3ea"
+  },
+  "@molecule/app-chart-wrapper-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/charts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/charts_test.dart",
+        "case": "chart card and legend retain summary, footer, hidden state and clickable keys"
+      }
+    ],
+    "sourceSha256": "a3047bf6d25e6091b9ce43cc61927ca2f7b9de26f4e3a4ddd004c8ebb7fa6e64"
+  },
+  "@molecule/app-chart-wrapper-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/charts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/charts_test.dart",
+        "case": "chart card and legend retain summary, footer, hidden state and clickable keys"
+      }
+    ],
+    "sourceSha256": "47e86cae5eaad20964a61968dfdfc83b45f375ee71422f1cd220ed17202d6761"
+  },
+  "@molecule/app-chart-wrapper-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/charts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/charts_test.dart",
+        "case": "chart card and legend retain summary, footer, hidden state and clickable keys"
+      }
+    ],
+    "sourceSha256": "f6c54650cfc357f6fac8b249d3262c8e604db6a71dfa6a0626440ded1404aa5a"
+  },
+  "@molecule/app-charts": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_features/lib/src/charts.dart",
+      "packages/molecule_features/lib/src/chart_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/charts_test.dart",
+        "case": "chart provider cycles synced palettes, toggles series and updates labels and data atomically"
+      },
+      {
+        "path": "packages/molecule_features/test/charts_test.dart",
+        "case": "chart provider renders every advertised plot and exports a PNG"
+      }
+    ],
+    "sourceSha256": "f76d42fc8912885a1701f34ce11f0a4d213b8d862fb8a5571e18caeb5b183ba7"
+  },
   "@molecule/app-checklist-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/editing.dart"],

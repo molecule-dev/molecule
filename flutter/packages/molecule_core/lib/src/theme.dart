@@ -133,6 +133,7 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     );
   }
 
+  double get chartFillOpacity => 0.22;
   double get badgeOffset => smallGap / 2;
   double get dotOffset => smallGap / 4;
   double get readingTrackHeight => largeGap / 8;
