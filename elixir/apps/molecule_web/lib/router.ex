@@ -115,7 +115,7 @@ defmodule MoleculeWeb.Endpoint do
   plug(Plug.RequestId)
   import MoleculeWeb.Security, only: [origin: 2, parse: 2]
   plug(:origin)
-  plug(:parse, Plug.Parsers.init(parsers: [:urlencoded, :multipart, :json], json_decoder: Jason))
+  plug(:parse)
   plug(MoleculeWeb.TrackedRouter)
 end
 

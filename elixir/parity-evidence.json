@@ -842,6 +842,11 @@
         "mode": "local-live",
         "case": "signed MinIO object round trip preserves binary content",
         "path": "elixir/apps/molecule_core/test/storage_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "a rejected Phoenix upload deletes its signed MinIO object",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
       }
     ]
   },
@@ -1499,6 +1504,41 @@
         "mode": "contract",
         "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
         "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_web/lib/cookies.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "signed cookies, rotation, JSON values, malformed encoding and duplicates match npm",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-express": {
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/request_body.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "form detection, byte limits, multipart dispatch and storage rollback match npm",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "JSON keeps original bytes, enforces strict types and limits form counts",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "a rejected Phoenix upload deletes its signed MinIO object",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
       }
     ]
   }

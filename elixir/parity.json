@@ -3176,7 +3176,28 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "form detection, byte limits, multipart dispatch and storage rollback match npm",
+          "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "JSON keeps original bytes, enforces strict types and limits form counts",
+          "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "a rejected Phoenix upload deletes its signed MinIO object",
+          "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/request_body.ex",
+        "elixir/apps/molecule_web/lib/upload.ex"
+      ]
     },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
@@ -3208,7 +3229,15 @@
       "source": "packages/api/bonds/middleware/cookie-parser-express",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "signed cookies, rotation, JSON values, malformed encoding and duplicates match npm",
+          "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_web/lib/cookies.ex"]
     },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
@@ -5444,6 +5473,11 @@
           "mode": "local-live",
           "case": "signed MinIO object round trip preserves binary content",
           "path": "elixir/apps/molecule_core/test/storage_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "a rejected Phoenix upload deletes its signed MinIO object",
+          "path": "elixir/apps/molecule_web/test/parsers_test.exs"
         }
       ],
       "implementation": ["elixir/apps/molecule_core/lib/storage.ex"]

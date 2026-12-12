@@ -30,14 +30,18 @@ defmodule MoleculeWeb.Security do
     end
   end
 
-  def parse(conn, opts) do
+  def parse(conn, _opts) do
     alias MoleculeWeb.{CookieParser, BodyParser}
-    conn = if CookieParser.has?(), do: CookieParser.run(conn), else: fetch_cookies(conn)
+
+    conn =
+      if CookieParser.has?(),
+        do: CookieParser.run(conn),
+        else: CookieParser.Signed.factory().(conn)
 
     cond do
       conn.halted -> conn
       BodyParser.has?() -> BodyParser.run(conn)
-      true -> Plug.Parsers.call(conn, opts)
+      true -> MoleculeWeb.RequestBody.parse(conn)
     end
   end
 
