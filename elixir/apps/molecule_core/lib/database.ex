@@ -72,7 +72,8 @@ defmodule Molecule.Database do
                  {2_026_121_203, Molecule.Database.RecoveryMigration},
                  {2_026_121_204, Molecule.Database.OAuthMigration},
                  {2_026_121_205, Molecule.Database.RoomMigration},
-                 {2_026_121_206, Molecule.Database.PlanMigration}
+                 {2_026_121_206, Molecule.Database.PlanMigration},
+                 {2_026_121_207, Molecule.Database.AuditMigration}
                ],
                d,
                o

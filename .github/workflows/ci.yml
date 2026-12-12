@@ -119,12 +119,12 @@ jobs:
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - name: Exercise Phoenix sessions on MySQL
-        run: mix test apps/molecule_core/test/slug_test.exs apps/molecule_core/test/realtime_rooms_test.exs apps/molecule_core/test/entitlements_test.exs apps/molecule_web/test/account_test.exs apps/molecule_web/test/recovery_test.exs apps/molecule_web/test/oauth_test.exs
+        run: mix test apps/molecule_core/test/slug_test.exs apps/molecule_core/test/realtime_rooms_test.exs apps/molecule_core/test/entitlements_test.exs apps/molecule_core/test/audit_test.exs apps/molecule_web/test/account_test.exs apps/molecule_web/test/recovery_test.exs apps/molecule_web/test/oauth_test.exs
         env:
           MOLECULE_DATABASE: mysql
           MYSQL_URL: mysql://root:mysql@127.0.0.1:3306/elixir_contracts
       - name: Exercise Phoenix sessions on PostgreSQL
-        run: mix test apps/molecule_core/test/slug_test.exs apps/molecule_core/test/realtime_rooms_test.exs apps/molecule_core/test/entitlements_test.exs apps/molecule_web/test/account_test.exs apps/molecule_web/test/recovery_test.exs apps/molecule_web/test/oauth_test.exs
+        run: mix test apps/molecule_core/test/slug_test.exs apps/molecule_core/test/realtime_rooms_test.exs apps/molecule_core/test/entitlements_test.exs apps/molecule_core/test/audit_test.exs apps/molecule_web/test/account_test.exs apps/molecule_web/test/recovery_test.exs apps/molecule_web/test/oauth_test.exs
         env:
           MOLECULE_DATABASE: postgresql
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres

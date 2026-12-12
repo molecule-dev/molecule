@@ -1387,14 +1387,33 @@
       "source": "packages/api/bonds/audit/database",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-audit", "@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "published database audit log, filters, pagination and export bytes",
+          "path": "elixir/apps/molecule_core/test/audit_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/audit.ex",
+        "elixir/apps/molecule_core/lib/database.ex"
+      ]
     },
     "@molecule/api-audit-file": {
       "group": "bonds",
       "source": "packages/api/bonds/audit/file",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-audit"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "published file audit log, filters, pagination and export bytes",
+          "path": "elixir/apps/molecule_core/test/audit_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/audit.ex"]
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",
@@ -4004,7 +4023,15 @@
       "source": "packages/api/middleware/analytics",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published analytics exclusions, timing, severity and failure handling",
+          "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"]
     },
     "@molecule/api-middleware-body-parser": {
       "group": "middleware",
@@ -4193,14 +4220,30 @@
       "source": "packages/api/middleware/request-logging",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published request logging exclusions, timing, severity and failure handling",
+          "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"]
     },
     "@molecule/api-middleware-validation": {
       "group": "middleware",
       "source": "packages/api/middleware/validation",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-i18n", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published validation schemas, issue lists and pagination responses",
+          "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"]
     },
     "@molecule/api-mock-server": {
       "group": "testing",
@@ -6533,7 +6576,15 @@
       "source": "packages/api/bonds/sitemap/xml",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-sitemap"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published XML sitemaps, indexes, RSS and Atom bytes",
+          "path": "elixir/apps/molecule_core/test/publishing_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/sitemap.ex"]
     },
     "@molecule/api-slug": {
       "group": "utilities",
@@ -6775,7 +6826,15 @@
       "source": "packages/api/bonds/text-provenance/overlap",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published overlap attribution, user subtraction, prompt and source ties",
+          "path": "elixir/apps/molecule_core/test/publishing_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/provenance.ex"]
     },
     "@molecule/api-trash": {
       "group": "resources",

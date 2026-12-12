@@ -3390,5 +3390,85 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-audit-file": {
+    "implementation": ["elixir/apps/molecule_core/lib/audit.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "published file audit log, filters, pagination and export bytes",
+        "path": "elixir/apps/molecule_core/test/audit_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-audit-database": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/audit.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "published database audit log, filters, pagination and export bytes",
+        "path": "elixir/apps/molecule_core/test/audit_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-analytics": {
+    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published analytics exclusions, timing, severity and failure handling",
+        "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-request-logging": {
+    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published request logging exclusions, timing, severity and failure handling",
+        "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-validation": {
+    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published validation schemas, issue lists and pagination responses",
+        "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-sitemap-xml": {
+    "implementation": ["elixir/apps/molecule_core/lib/sitemap.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published XML sitemaps, indexes, RSS and Atom bytes",
+        "path": "elixir/apps/molecule_core/test/publishing_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "implementation": ["elixir/apps/molecule_core/lib/provenance.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published overlap attribution, user subtraction, prompt and source ties",
+        "path": "elixir/apps/molecule_core/test/publishing_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
