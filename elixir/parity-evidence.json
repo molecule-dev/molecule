@@ -4990,5 +4990,45 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-embeddings-gemini": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/gemini.ex",
+      "elixir/apps/molecule_core/lib/lookups.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Gemini prefix policy, multimodal parts, validation, batching, retries and token totals",
+        "path": "elixir/apps/molecule_core/test/gemini_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ocr-llm": {
+    "implementation": ["elixir/apps/molecule_core/lib/ocr_llm.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published LLM OCR image encoding, bounded token budgets, language, fences and stream errors",
+        "path": "elixir/apps/molecule_core/test/gemini_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-external-auth-supabase": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/supabase.ex",
+      "elixir/apps/molecule_core/lib/integrations.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Supabase configuration, client resets and anonymous user verification",
+        "path": "elixir/apps/molecule_core/test/supabase_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

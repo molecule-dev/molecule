@@ -39,6 +39,22 @@ for (const [pkg, names] of Object.entries({
   }
   for (const name of names) assert(prompts[name])
 }
+const ocrFile = new URL('../../packages/api/bonds/ocr/llm/src/prompt.ts', import.meta.url)
+const source = ts.createSourceFile(
+  ocrFile.pathname,
+  readFileSync(ocrFile, 'utf8'),
+  ts.ScriptTarget.Latest,
+  true,
+)
+const system = source.statements.find(
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'systemPrompt',
+)
+const array = system.body.statements[0].expression.expression.expression
+assert(ts.isArrayLiteralExpression(array) && ts.isSpreadElement(array.elements.at(-1)))
+prompts.OCR_SYSTEM = array.elements.slice(0, -1).map((node) => {
+  assert(ts.isStringLiteral(node))
+  return node.text
+})
 const path = new URL('../apps/molecule_core/priv/ai-prompts.json', import.meta.url)
 const output = await formatJson(JSON.stringify(prompts))
 if (process.argv.includes('--check'))
