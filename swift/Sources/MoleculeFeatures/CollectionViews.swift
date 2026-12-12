@@ -194,6 +194,7 @@
         theme.color("error"),
       ])
       .accessibilityLabel(Text(label))
+      .frame(minHeight: theme.mediaMinimumHeight)
       .accessibilityIdentifier("chart")
     }
   }

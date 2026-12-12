@@ -93,6 +93,10 @@ extension MoleculeTheme {
       return Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue, opacity: rgb.alpha)
     }
 
+    /// Keep native drawing surfaces usable in an unconstrained stack.
+    public var mediaMinimumHeight: CGFloat {
+      max(touchMinimum, CGFloat(spacingScale["xxxl"] ?? spacing)) * 3
+    }
     public var headingFont: Font { .headline }
     public var bodyFont: Font { .body }
     public var captionFont: Font { .callout }

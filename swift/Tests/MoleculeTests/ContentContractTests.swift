@@ -206,6 +206,12 @@ final class ContentContractTests: XCTestCase {
     XCTAssertEqual(editor.value.text, "🙂x\n")
     XCTAssertEqual(editor.length, 4)
     XCTAssertThrowsError(try editor.setSelection(1))
+    XCTAssertThrowsError(try editor.setSelection(0, length: 1))
+    let composite = quill.createEditor(value: .init("e\u{301}👩‍💻"))
+    XCTAssertThrowsError(try composite.setSelection(1))
+    XCTAssertThrowsError(try composite.setSelection(4))
+    try composite.setSelection(2, length: 5)
+    XCTAssertEqual(composite.selection, 2..<7)
     var events: [QuillSession.Event] = []
     let token = editor.on { events.append($0) }
     editor.setFocused(true)

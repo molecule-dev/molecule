@@ -308,12 +308,22 @@ extension BondRegistry {
   }
   private func characters(_ index: Int, _ length: Int = 0) throws -> Range<Int> {
     let text = buffer.text
-    guard index >= 0, length >= 0, index <= text.utf16.count, length <= text.utf16.count - index,
-      let range = Range(NSRange(location: index, length: length), in: text)
+    guard index >= 0, length >= 0, index <= text.utf16.count, length <= text.utf16.count - index
     else { throw RichTextBuffer.Failure.invalidRange }
-    return text.distance(
-      from: text.startIndex, to: range.lowerBound)..<text.distance(
-        from: text.startIndex, to: range.upperBound)
+    // Quill indexes UTF-16 units. Require exact grapheme boundaries even if
+    // Foundation would round a range inside a surrogate pair on this platform.
+    var offset = 0
+    var lower: Int?
+    for (position, character) in text.enumerated() {
+      if offset == index { lower = position }
+      if let lower, offset == index + length { return lower..<position }
+      offset += character.utf16.count
+      if offset > index + length { throw RichTextBuffer.Failure.invalidRange }
+    }
+    guard offset == index + length else { throw RichTextBuffer.Failure.invalidRange }
+    if index == offset { return text.count..<text.count }
+    guard let lower else { throw RichTextBuffer.Failure.invalidRange }
+    return lower..<text.count
   }
   private func filtered(_ runs: [RichTextBuffer.Operation]) -> [RichTextBuffer.Operation] {
     runs.compactMap { op in

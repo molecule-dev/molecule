@@ -171,6 +171,9 @@ final class AccessTests: XCTestCase {
     XCTAssertEqual(level, .error)
     XCTAssertEqual(component, "Settings")
     XCTAssertEqual(message, "URLError")
+    await recovery.report(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut), to: logger)
+    let bridged = await logger.message
+    XCTAssertEqual(bridged, "URLError")
     XCTAssertFalse(recovery.message.isEmpty)
   }
   func testFeatureFlagRow() {

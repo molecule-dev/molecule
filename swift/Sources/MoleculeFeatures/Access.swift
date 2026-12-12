@@ -487,7 +487,11 @@ public struct RootRecovery: Sendable {
     message = t("error.unknown", defaultValue: "An unexpected error occurred.")
   }
   public func report(_ error: any Error, to logger: any Logging) async {
-    await logger.log(.error, String(describing: type(of: error)), context: ["component": context])
+    // Darwin may bridge a Swift URLError to NSError at an existential boundary.
+    let category =
+      (error as NSError).domain == NSURLErrorDomain
+      ? String(describing: URLError.self) : String(describing: type(of: error))
+    await logger.log(.error, category, context: ["component": context])
   }
 }
 

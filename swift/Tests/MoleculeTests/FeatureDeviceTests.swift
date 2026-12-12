@@ -109,11 +109,15 @@ final class FeatureDeviceTests: XCTestCase {
             MoleculeRichTextEditor(
               source: .constant("**bold**"), onError: { XCTFail(String(describing: $0)) })))
       }
-      for view in views {
+      let names = [
+        "table", "chart", "kanban", "calendar", "markdown", "editor", "upload", "share", "map",
+        "player", "rich text",
+      ]
+      for (index, view) in views.enumerated() {
         let host = NSHostingView(rootView: view.environment(\.moleculeTheme, .dark))
         let size = host.fittingSize
         XCTAssertTrue(size.width.isFinite && size.height.isFinite)
-        XCTAssertGreaterThan(size.width + size.height, 0)
+        XCTAssertGreaterThan(size.width + size.height, 0, names[index])
       }
     }
   }

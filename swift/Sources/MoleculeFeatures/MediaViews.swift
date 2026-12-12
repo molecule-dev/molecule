@@ -32,6 +32,7 @@
           .stroke(theme.color("border"))
         }
       }
+      .frame(minHeight: theme.mediaMinimumHeight)
       .accessibilityIdentifier("map")
     }
   }
@@ -102,6 +103,7 @@
   #endif
 
   public struct MoleculeMediaPlayer: View {
+    @Environment(\.moleculeTheme) private var theme
     private let media: AppleMediaPlayer
     private let label: String
     public init(media: AppleMediaPlayer, label: String) {
@@ -111,6 +113,7 @@
     public var body: some View {
       NativePlayer(player: media.player)
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .frame(minHeight: theme.mediaMinimumHeight)
         .accessibilityLabel(Text(label))
         .accessibilityIdentifier("media.player")
         .onDisappear { media.apply(.pause) }
