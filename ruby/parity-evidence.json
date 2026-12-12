@@ -3018,5 +3018,22 @@
         "case": "PaymentsTest#test_status_and_redirects"
       }
     ]
+  },
+  "@molecule/api-payments-capture": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/payments_capture.rb",
+      "lib/molecule/providers/payments_capture/cards.rb",
+      "lib/molecule/providers/payments_capture/subscriptions.rb",
+      "lib/molecule/providers/payments_capture/refusals.rb",
+      "lib/molecule/providers/payments_capture/webhooks.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/payments_capture_test.rb",
+        "case": "PaymentsCaptureTest#test_lifecycle"
+      }
+    ]
   }
 }

@@ -1996,7 +1996,7 @@
     "version": "1.0.6",
     "sha256": "2a0a1ba8d1baf6c289ef33fa6e083e3ea0b5867905f01f711a3bd7637518f17e",
     "dependencies": ["@molecule/api-payments"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-payments-google": {
     "group": "bonds",
