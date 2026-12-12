@@ -474,6 +474,28 @@
     "implementation": ["csharp/Molecule.Core/Emails.cs", "csharp/Molecule.Core/Providers.cs"],
     "status": "verified"
   },
+  "@molecule/api-emails-mailgun": {
+    "checks": [
+      {
+        "case": "PublishedMessagesAndValidation",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/MailWireTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/MailProviders.cs", "csharp/Molecule.Core/Emails.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-emails-sendgrid": {
+    "checks": [
+      {
+        "case": "PublishedMessagesAndValidation",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/MailWireTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/MailProviders.cs", "csharp/Molecule.Core/Emails.cs"],
+    "status": "partial"
+  },
   "@molecule/api-equity-prices": {
     "checks": [
       {

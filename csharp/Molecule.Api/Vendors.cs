@@ -12,40 +12,6 @@ internal static class Settings
       config[name] is { Length: > 0 } value ? value : throw new InvalidOperationException($"Missing {name}.");
 }
 
-public sealed class SendGrid(HttpClient http, IConfiguration config) : IEmailTransport
-{
-  public async Task SendAsync(Mail mail, CancellationToken cancel = default)
-  {
-    using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.sendgrid.com/v3/mail/send");
-    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config.Required("SENDGRID_API_KEY"));
-    request.Content = JsonContent.Create(new
-    {
-      personalizations = new[] { new { to = new[] { new { email = mail.To } } } },
-      from = new { email = mail.From },
-      subject = mail.Subject,
-      content = new[] { new { type = "text/plain", value = mail.Text } },
-      mail_settings = new { sandbox_mode = new { enable = config.GetValue<bool>("SENDGRID_TEST_MODE") } }
-    });
-    using var response = await http.SendAsync(request, cancel);
-    response.EnsureSuccessStatusCode();
-  }
-}
-
-public sealed class Mailgun(HttpClient http, IConfiguration config) : IEmailTransport
-{
-  public async Task SendAsync(Mail mail, CancellationToken cancel = default)
-  {
-    var domain = Uri.EscapeDataString(config.Required("MAILGUN_DOMAIN"));
-    using var request = new HttpRequestMessage(HttpMethod.Post, $"https://api.mailgun.net/v3/{domain}/messages");
-    request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes("api:" + config.Required("MAILGUN_API_KEY"))));
-    var fields = new Dictionary<string, string> { { "from", mail.From }, { "to", mail.To }, { "subject", mail.Subject }, { "text", mail.Text } };
-    if (config.GetValue<bool>("MAILGUN_TEST_MODE")) fields["o:testmode"] = "yes";
-    request.Content = new FormUrlEncodedContent(fields);
-    using var response = await http.SendAsync(request, cancel);
-    response.EnsureSuccessStatusCode();
-  }
-}
-
 public sealed class PostHog(HttpClient http, IConfiguration config) : IAnalytics
 {
   public async Task TrackAsync(string name, string userId, IReadOnlyDictionary<string, object> properties, CancellationToken cancel = default)

@@ -8,7 +8,7 @@ public static class ProviderRegistration
 {
   public static IServiceCollection AddProviders(this IServiceCollection services, IConfiguration config)
   {
-    services.AddHttpClient();
+    services.AddHttpClient(string.Empty).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     var packages = config.GetSection("injected").Get<string[]>() ?? [];
     services.RegisterDataServices(config, packages);
     if (!packages.Contains("@molecule/api-password-scrypt"))

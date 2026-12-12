@@ -2060,7 +2060,15 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMessagesAndValidation",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/MailWireTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/MailProviders.cs", "csharp/Molecule.Core/Emails.cs"]
     },
     "@molecule/api-emails-resend": {
       "group": "bonds",
@@ -2086,7 +2094,15 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMessagesAndValidation",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/MailWireTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/MailProviders.cs", "csharp/Molecule.Core/Emails.cs"]
     },
     "@molecule/api-emails-sendmail": {
       "group": "bonds",
