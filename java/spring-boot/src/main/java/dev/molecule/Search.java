@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.util.*;
 
-public interface Search {
+public interface Search extends SearchService.Provider {
   void createIndex(String name, List<String> fields) throws IOException;
 
   void index(String name, String id, Map<String, Object> fields) throws IOException;

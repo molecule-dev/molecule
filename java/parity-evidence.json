@@ -2292,17 +2292,34 @@
       }
     ]
   },
+  "@molecule/api-search": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SearchService.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "searchContract",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
   "@molecule/api-search-meilisearch": {
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/Search.java"
+      "java/spring-boot/src/main/java/dev/molecule/Search.java",
+      "java/spring-boot/src/main/java/dev/molecule/SearchEngine.java"
     ],
     "checks": [
       {
         "mode": "local-live",
         "case": "meili",
         "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sharedMeilisearch",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SearchServicesTest.java"
       }
     ]
   },
@@ -2310,13 +2327,19 @@
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/Search.java"
+      "java/spring-boot/src/main/java/dev/molecule/Search.java",
+      "java/spring-boot/src/main/java/dev/molecule/SearchEngine.java"
     ],
     "checks": [
       {
         "mode": "local-live",
         "case": "typesense",
         "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sharedTypesense",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SearchServicesTest.java"
       }
     ]
   },

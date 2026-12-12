@@ -11,31 +11,15 @@ public final class SearchBonds {
   private SearchBonds() {}
 
   private static Map<String, Object> document(String id, Map<String, Object> fields) {
-    var result = new LinkedHashMap<>(fields);
+    var result = new LinkedHashMap<String, Object>();
     result.put("id", id);
+    result.putAll(fields);
     return result;
   }
 
   public static Search meili(URI url, String key) {
     var service = new JsonService(url, Map.of("Authorization", "Bearer " + key));
-    return new Search() {
-      private void submit(String method, String path, Object body) throws IOException {
-        var task = service.request(method, path, body).required("taskUid").asLong();
-        for (int i = 0; i < 200; i++) {
-          var status = service.request("GET", "tasks/" + task, null).required("status").asText();
-          if (status.equals("succeeded")) return;
-          if (status.equals("failed") || status.equals("canceled"))
-            throw new IOException("Indexing task " + status);
-          try {
-            Thread.sleep(100);
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException(e);
-          }
-        }
-        throw new IOException("Indexing timed out");
-      }
-
+    return new SearchEngine(service, true) {
       public void createIndex(String name, List<String> fields) throws IOException {
         submit("POST", "indexes", Map.of("uid", name, "primaryKey", "id"));
       }
@@ -66,7 +50,7 @@ public final class SearchBonds {
 
   public static Search typesense(URI url, String key) {
     var service = new JsonService(url, Map.of("X-TYPESENSE-API-KEY", key));
-    return new Search() {
+    return new SearchEngine(service, false) {
       public void createIndex(String name, List<String> fields) throws IOException {
         service.request(
             "POST",

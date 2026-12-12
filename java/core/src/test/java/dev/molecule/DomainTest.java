@@ -17,6 +17,7 @@ class DomainTest {
         new ProcessBuilder(
                 "node",
                 "../reference/domains.mjs",
+                "search",
                 "calendar",
                 "compliance",
                 "crypto-prices",
@@ -56,6 +57,10 @@ class DomainTest {
   }
 
   private static Object sample(Class<?> type, int index) throws Exception {
+    if (type == SearchService.SearchResult.class)
+      return new SearchService.SearchResult(List.of(), 0, 1, 20, null, 0);
+    if (type == SearchService.BulkIndexResult.class)
+      return new SearchService.BulkIndexResult(1, 0, Map.of());
     if (type == String.class) return "input-" + index;
     if (type == Double.class) return index + 0.125;
     if (type == Boolean.class) return true;
@@ -338,5 +343,10 @@ class DomainTest {
   @Test
   void contractNotificationCenter() throws Exception {
     compare("notification-center", NotificationCenter.Provider.class, NotificationCenter::new);
+  }
+
+  @Test
+  void searchContract() throws Exception {
+    compare("search", SearchService.Provider.class, SearchService::new);
   }
 }

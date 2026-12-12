@@ -298,7 +298,7 @@ public class ProviderConfiguration {
 
   @Bean
   @ConditionalOnProperty(name = "molecule.search")
-  @ConditionalOnMissingBean
+  @ConditionalOnMissingBean(SearchService.Provider.class)
   Search search(Environment env) {
     return switch (env.getRequiredProperty("molecule.search")) {
       case "meilisearch" ->
@@ -314,9 +314,8 @@ public class ProviderConfiguration {
   }
 
   @Bean
-  @ConditionalOnProperty(name = "molecule.search")
-  BondConfiguration.Registration searchBond(Search search) {
-    return registry -> registry.bond("search", search);
+  BondConfiguration.Registration searchBond(ObjectProvider<SearchService.Provider> search) {
+    return registry -> search.ifAvailable(provider -> registry.bond("search", provider));
   }
 
   @Bean

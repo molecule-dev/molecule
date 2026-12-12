@@ -115,6 +115,7 @@
   "@molecule/api-reporting",
   "@molecule/api-scheduler",
   "@molecule/api-screenshots",
+  "@molecule/api-search",
   "@molecule/api-secrets",
   "@molecule/api-shipping",
   "@molecule/api-sitemap",

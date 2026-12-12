@@ -5724,7 +5724,15 @@
       "source": "packages/api/core/search",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "searchContract",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/SearchService.java"]
     },
     "@molecule/api-search-elasticsearch": {
       "group": "bonds",
@@ -5744,11 +5752,17 @@
           "mode": "local-live",
           "case": "meili",
           "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "sharedMeilisearch",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SearchServicesTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
-        "java/spring-boot/src/main/java/dev/molecule/Search.java"
+        "java/spring-boot/src/main/java/dev/molecule/Search.java",
+        "java/spring-boot/src/main/java/dev/molecule/SearchEngine.java"
       ]
     },
     "@molecule/api-search-postgres": {
@@ -5776,11 +5790,17 @@
           "mode": "local-live",
           "case": "typesense",
           "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "sharedTypesense",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SearchServicesTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
-        "java/spring-boot/src/main/java/dev/molecule/Search.java"
+        "java/spring-boot/src/main/java/dev/molecule/Search.java",
+        "java/spring-boot/src/main/java/dev/molecule/SearchEngine.java"
       ]
     },
     "@molecule/api-secrets": {
