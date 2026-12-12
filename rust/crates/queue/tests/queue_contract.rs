@@ -283,7 +283,7 @@ async fn queue_core_resolves_the_application_bond_and_delegates_delivery_and_sub
     provider.delete_queue(name).await.unwrap();
 }
 
-async fn queue_lifecycle(provider: &dyn QueueProvider) {
+async fn queue_lifecycle(provider: &dyn QueueProvider, reopenable_after_close: bool) {
     let name = QueueName::new(format!("rust-{}", Uuid::new_v4())).unwrap();
     provider.ping().await.unwrap();
     let queue = provider.queue(name.clone()).await.unwrap();
@@ -361,7 +361,11 @@ async fn queue_lifecycle(provider: &dyn QueueProvider) {
     provider.delete_queue(name.clone()).await.unwrap();
     assert!(!provider.list_queues().await.unwrap().contains(&name));
     provider.close().await.unwrap();
-    provider.ping().await.unwrap();
+    if reopenable_after_close {
+        provider.ping().await.unwrap();
+    } else {
+        assert_eq!(provider.ping().await, Err(QueueError::Closed));
+    }
 }
 
 #[tokio::test]
@@ -397,7 +401,7 @@ async fn memory_lists_queues_in_creation_order_after_deletion_and_recreation() {
 
 #[tokio::test]
 async fn memory_queue_contract_and_expired_receipts() {
-    queue_lifecycle(&Memory::default()).await;
+    queue_lifecycle(&Memory::default(), true).await;
     let provider = Memory::default();
     let queue = provider
         .queue(QueueName::new("rust-lease").unwrap())
@@ -1232,7 +1236,7 @@ async fn redis_secrets_lazy_close_prefix_and_lifecycle_hooks_match_contract() {
 async fn rabbitmq_live_queue_contract() {
     let url = std::env::var("RABBITMQ_URL").expect("set the isolated RabbitMQ URL");
     let provider = RabbitMq::open(&url).await.unwrap();
-    queue_lifecycle(&provider).await;
+    queue_lifecycle(&provider, false).await;
 
     let registry = Registry::default();
     let options = RabbitMqOptions {
@@ -1379,7 +1383,7 @@ async fn rabbitmq_live_queue_contract_recovers_existing_handles_after_transport_
 async fn redis_live_queue_contract_and_independent_client_leases() {
     let url = std::env::var("REDIS_URL").expect("set the scoped Redis URL");
     let namespace = format!("rust-conformance-{}", Uuid::new_v4().simple());
-    queue_lifecycle(&RedisQueue::open(&url, &namespace).await.unwrap()).await;
+    queue_lifecycle(&RedisQueue::open(&url, &namespace).await.unwrap(), false).await;
 
     let one = RedisQueue::open(&url, &namespace).await.unwrap();
     let two = RedisQueue::open(&url, &namespace).await.unwrap();

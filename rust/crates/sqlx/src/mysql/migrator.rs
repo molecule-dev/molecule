@@ -123,7 +123,6 @@ impl Migrator for Mysql {
 async fn prepare_session(connection: &mut MySqlConnection) -> Result<(), sqlx::Error> {
     for statement in [
         "SET SESSION sql_mode = CONCAT_WS(',', @@SESSION.sql_mode, 'ANSI_QUOTES', 'NO_BACKSLASH_ESCAPES')",
-        "SET SESSION foreign_key_checks = 0",
         LEDGER,
         PROGRESS,
     ] {
@@ -237,7 +236,22 @@ async fn apply_statement(
         .execute(&mut *connection)
         .await
         .map_err(&fail)?;
-    if let Err(error) = connection.execute(sqlx::raw_sql(&statement.sql)).await {
+    // Disable FK checks only around DDL statements so out-of-order cross-table
+    // FKs can be created without silencing FK enforcement on DML migrations.
+    let disable_fk = is_ddl_statement(&statement.sql);
+    if disable_fk {
+        connection
+            .execute("SET SESSION foreign_key_checks = 0")
+            .await
+            .map_err(&fail)?;
+    }
+    let exec_result = connection.execute(sqlx::raw_sql(&statement.sql)).await;
+    if disable_fk {
+        let _ = connection
+            .execute("SET SESSION foreign_key_checks = 1")
+            .await;
+    }
+    if let Err(error) = exec_result {
         let native = error_number(&error);
         let already_exists = matches!(
             (statement.conditional, native),
@@ -254,4 +268,45 @@ async fn apply_statement(
     sqlx::query("UPDATE `_molecule_migration_progress` SET `in_flight` = FALSE, `next_statement` = ? WHERE `file` = ?")
         .bind((index + 1) as u64).bind(key).execute(&mut *connection).await.map_err(fail)?;
     Ok(())
+}
+
+fn is_ddl_statement(sql: &str) -> bool {
+    let mut rest = sql;
+    loop {
+        rest = rest.trim_start();
+        if let Some(after_dash) = rest.strip_prefix("--") {
+            rest = after_dash
+                .find('\n')
+                .map_or("", |newline| &after_dash[newline + 1..]);
+        } else if let Some(after_block) = rest.strip_prefix("/*") {
+            rest = after_block
+                .find("*/")
+                .map_or("", |end| &after_block[end + 2..]);
+        } else {
+            break;
+        }
+    }
+    let keyword = rest.split_whitespace().next().unwrap_or_default();
+    keyword.eq_ignore_ascii_case("CREATE")
+        || keyword.eq_ignore_ascii_case("ALTER")
+        || keyword.eq_ignore_ascii_case("DROP")
+        || keyword.eq_ignore_ascii_case("RENAME")
+        || keyword.eq_ignore_ascii_case("TRUNCATE")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_ddl_statement;
+
+    #[test]
+    fn ddl_classifier_distinguishes_ddl_from_dml_through_leading_comments() {
+        assert!(is_ddl_statement("CREATE TABLE foo (id INT)"));
+        assert!(is_ddl_statement(
+            "  -- comment\n  alter table foo add col int"
+        ));
+        assert!(is_ddl_statement("/* header */\nDROP TABLE IF EXISTS foo"));
+        assert!(!is_ddl_statement("INSERT INTO foo VALUES (1)"));
+        assert!(!is_ddl_statement("-- seed\nUPDATE foo SET x = 1"));
+        assert!(!is_ddl_statement("DELETE FROM foo WHERE id = 1"));
+    }
 }
