@@ -32,31 +32,31 @@ BondConfiguration.Registration clockRegistration(Clock clock) {
 
 Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Java or `registry.require("clock", Clock::class.java)` from Kotlin. Each Spring application owns its registry. For named AI providers, resolve a specific name when multiple providers are installed.
 
-| Spring property                          | Supported values                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| `molecule.database`                      | `sqlite` (default, `SQLITE_PATH`) or `postgresql` (`DATABASE_URL`)                    |
-| `molecule.password`                      | `bcrypt` (default, `SALT_ROUNDS`) or `scrypt` with bcrypt verification                |
-| `molecule.jwt`                           | `jsonwebtoken` (default RS256) or `webcrypto` (HS256 with `JWT_SECRET`)               |
-| `molecule.ai-vector-store`               | `memory`, `chroma` or `pgvector` (PostgreSQL)                                         |
-| `molecule.ai-embeddings`                 | `openai`                                                                              |
-| `molecule.encryption`                    | `webcrypto` or `aes`                                                                  |
-| `molecule.audit`                         | `file`                                                                                |
-| `molecule.permissions`                   | `custom`                                                                              |
-| `molecule.error-tracking`                | `console`                                                                             |
-| `molecule.sitemap`                       | `xml`                                                                                 |
-| `molecule.rate-limit`                    | `memory` (default) or `redis` (`REDIS_URL`)                                           |
-| `molecule.leadership`                    | `postgresql` (`DATABASE_URL`)                                                         |
-| `molecule.logger`                        | `console` or `loglevel`                                                               |
-| `molecule.cache`                         | `memory`, `memcached` or `redis`                                                      |
-| `molecule.queue`                         | `memory` or `rabbitmq`                                                                |
-| `molecule.secrets`                       | `env` or `doppler`                                                                    |
-| `molecule.sms`                           | `capture`, `twilio` or `vonage`                                                       |
-| `molecule.feature-flags`                 | `database`                                                                            |
-| `molecule.emails`                        | `capture`, `sendgrid` or `resend`                                                     |
-| `molecule.analytics`                     | `mixpanel` or `posthog`                                                               |
-| `molecule.search`                        | `meilisearch` or `typesense`                                                          |
-| `molecule.ai`                            | `alibaba`, `anthropic`, `deepseek`, `minimax`, `moonshot`, `openai`, `xai` or `zhipu` |
-| `molecule.comments`, `molecule.realtime` | `true` to enable                                                                      |
+| Spring property                          | Supported values                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------------------------- |
+| `molecule.database`                      | `sqlite` (default, `SQLITE_PATH`), `postgresql` (`DATABASE_URL`), `mysql` (`MYSQL_URL`) |
+| `molecule.password`                      | `bcrypt` (default, `SALT_ROUNDS`) or `scrypt` with bcrypt verification                  |
+| `molecule.jwt`                           | `jsonwebtoken` (default RS256) or `webcrypto` (HS256 with `JWT_SECRET`)                 |
+| `molecule.ai-vector-store`               | `memory`, `chroma` or `pgvector` (PostgreSQL)                                           |
+| `molecule.ai-embeddings`                 | `openai`                                                                                |
+| `molecule.encryption`                    | `webcrypto` or `aes`                                                                    |
+| `molecule.audit`                         | `file`                                                                                  |
+| `molecule.permissions`                   | `custom`                                                                                |
+| `molecule.error-tracking`                | `console`                                                                               |
+| `molecule.sitemap`                       | `xml`                                                                                   |
+| `molecule.rate-limit`                    | `memory` (default) or `redis` (`REDIS_URL`)                                             |
+| `molecule.leadership`                    | `postgresql` (`DATABASE_URL`)                                                           |
+| `molecule.logger`                        | `console` or `loglevel`                                                                 |
+| `molecule.cache`                         | `memory`, `memcached` or `redis`                                                        |
+| `molecule.queue`                         | `memory` or `rabbitmq`                                                                  |
+| `molecule.secrets`                       | `env` or `doppler`                                                                      |
+| `molecule.sms`                           | `capture`, `twilio` or `vonage`                                                         |
+| `molecule.feature-flags`                 | `database`                                                                              |
+| `molecule.emails`                        | `capture`, `sendgrid` or `resend`                                                       |
+| `molecule.analytics`                     | `mixpanel` or `posthog`                                                                 |
+| `molecule.search`                        | `meilisearch` or `typesense`                                                            |
+| `molecule.ai`                            | `alibaba`, `anthropic`, `deepseek`, `minimax`, `moonshot`, `openai`, `xai` or `zhipu`   |
+| `molecule.comments`, `molecule.realtime` | `true` to enable                                                                        |
 
 AI adapters currently support non-streaming text chat. The wire tests intercept the published clients' requests and compare URLs, authentication headers, JSON bodies, text events and token usage with the JVM adapters. No language model grades the responses.
 
@@ -121,3 +121,11 @@ For document extraction, OCR, PDF rendering, image transforms, screenshot captur
 Enable `molecule.two-factor=otplib` to mount `POST /api/users/{id}/verify-two-factor`. The signed-in owner can post `{"action":"setup"}`, enroll the returned QR code in an authenticator and post `{"action":"enable","token":"…"}`. After enrollment the password sign-in endpoint returns HTTP 206 until the client supplies `twoFactorToken`. A successful verification consumes the time step atomically. Disabling requires a fresh code. OAuth sign-in is refused on enrolled accounts.
 
 Treat enrollment responses, database files and backups as sensitive. The JDBC store persists pending and active TOTP secrets in `molecule_factors`. Protect the database with encryption at rest and restrict access. Keep the provider configured for as long as any enrolled account needs it.
+
+## Database and workflow contracts
+
+The MySQL 8.4 adapter uses a `mysql://` connection URL and enables ANSI identifier quoting per session. Use a dedicated schema and configure verified TLS for remote databases. Store operations bind JDBC `?` parameters. For single-row mutations MySQL reads the row back in the same transaction. The database comparisons run 96 published store cases per engine, plus rollback checks for user accounts, factors, sessions and comments.
+
+Two-factor enrollment stores active and pending credentials in `molecule_factors`. Protect the database and backups accordingly.
+
+`GithubActions` returns independent Jackson trees for standard workflows and reusable steps. Use `workflow("ci")`, `projectCi(true, true)` or `mobileRelease(options)`, then `generateWorkflow(tree)` to emit YAML. Only supply trusted workflow definitions. The CI sync script checks the templates against the TypeScript factories.

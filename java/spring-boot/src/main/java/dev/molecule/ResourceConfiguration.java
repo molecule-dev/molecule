@@ -43,20 +43,27 @@ public class ResourceConfiguration {
   @Bean
   @ConditionalOnMissingBean
   DataSource database(Environment env) {
-    var source = new DriverManagerDataSource();
-    switch (env.getProperty("molecule.database", "sqlite")) {
+    String driver = env.getProperty("molecule.database", "sqlite");
+    boolean mysql = driver.equals("mysql");
+    var source = mysql ? new MySqlSource() : new DriverManagerDataSource();
+    switch (driver) {
       case "sqlite" ->
           source.setUrl("jdbc:sqlite:" + env.getProperty("SQLITE_PATH", "molecule.db"));
-      case "postgresql" -> {
-        var uri = URI.create(env.getRequiredProperty("DATABASE_URL"));
-        if (!java.util.Set.of("postgresql", "postgres").contains(uri.getScheme())
+      case "mysql", "postgresql" -> {
+        var uri = URI.create(env.getRequiredProperty(mysql ? "MYSQL_URL" : "DATABASE_URL"));
+        if (!(mysql
+                ? "mysql".equals(uri.getScheme())
+                : java.util.Set.of("postgresql", "postgres").contains(uri.getScheme()))
             || uri.getHost() == null)
-          throw new IllegalArgumentException("Invalid PostgreSQL connection");
+          throw new IllegalArgumentException(
+              mysql ? "Invalid MySQL connection" : "Invalid PostgreSQL connection");
         source.setUrl(
-            "jdbc:postgresql://"
+            "jdbc:"
+                + driver
+                + "://"
                 + uri.getHost()
                 + ":"
-                + (uri.getPort() < 0 ? 5432 : uri.getPort())
+                + (uri.getPort() < 0 ? (mysql ? 3306 : 5432) : uri.getPort())
                 + uri.getRawPath()
                 + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery()));
         if (uri.getRawUserInfo() != null) {

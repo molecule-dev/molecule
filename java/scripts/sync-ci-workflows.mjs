@@ -8,33 +8,32 @@ import {
 } from '../../packages/api/ci/github-actions/src/workflows/workflows.ts'
 
 const output = new URL('../core/src/main/resources/dev/molecule/workflows.json', import.meta.url)
+const options = Object.fromEntries(
+  [
+    'appDir',
+    'nodeVersion',
+    'javaVersion',
+    'rubyVersion',
+    'macosRunner',
+    'androidTrack',
+    'tagPattern',
+  ].map((k) => [k, '@@' + k + '@@']),
+)
 const expected = {
-  ci: workflows.ci(),
-  ciMatrix: workflows.ciMatrix(),
-  integrationTests: workflows.integrationTests(),
-  projectCi: workflows.projectCi({ database: true, e2e: true }),
-  release: workflows.release(),
-  stagingDeploy: workflows.stagingDeploy(),
-  stagingTeardown: workflows.stagingTeardown(),
-  cacheNodeModules: commonSteps.cacheNodeModules(),
+  ...Object.fromEntries(Object.entries(workflows).map(([k, f]) => [k, f()])),
+  ...Object.fromEntries(Object.entries(commonSteps).map(([k, f]) => ['step.' + k, f()])),
+  projectDatabase: workflows.projectCi({ database: true }),
+  projectE2e: workflows.projectCi({ e2e: true }),
+  projectBoth: workflows.projectCi({ database: true, e2e: true }),
+  mobile: workflows.mobileRelease(options),
+  rootMobile: workflows.mobileRelease({ ...options, appDir: '.' }),
+  stageDriver: commonSteps.stageUp('@@driver@@'),
 }
-
-// Pass the GitHub context through the environment and quote it as one shell argument.
-const deploy = expected.stagingDeploy.jobs.deploy.steps.find((step) =>
-  step.run?.includes('stage up'),
-)
-assert.ok(deploy, 'expected a staging deploy step')
-deploy.env = { ...deploy.env, MOLECULE_STAGE_BRANCH: '${{ github.ref_name }}' }
-deploy.run = 'npx mlcl stage up --branch "$MOLECULE_STAGE_BRANCH"'
-const teardown = expected.stagingTeardown.jobs.teardown.steps.find((step) =>
-  step.run?.includes('stage down'),
-)
-assert.ok(teardown, 'expected a staging teardown step')
-teardown.env = {
-  ...teardown.env,
-  MOLECULE_STAGE_BRANCH: '${{ github.head_ref || github.event.ref }}',
+for (const step of [expected['step.stageUp'], expected['step.stageDown'], expected.stageDriver]) {
+  assert.ok(step.env.MOLECULE_STAGE_BRANCH)
+  assert.ok(step.run.includes('"$MOLECULE_STAGE_BRANCH"'))
+  assert.ok(!step.run.includes('${{'))
 }
-teardown.run = 'npx mlcl stage down --branch "$MOLECULE_STAGE_BRANCH" --force'
 const json = await format(JSON.stringify(expected, null, 2) + '\n', {
   parser: 'json',
   printWidth: 100,

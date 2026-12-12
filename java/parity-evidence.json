@@ -997,6 +997,17 @@
       }
     ]
   },
+  "@molecule/api-ci-github-actions": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/GithubActions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedWorkflows",
+        "path": "java/core/src/test/java/dev/molecule/GithubActionsTest.java"
+      }
+    ]
+  },
   "@molecule/api-code-sandbox": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
@@ -1113,6 +1124,22 @@
       {
         "mode": "local-live",
         "case": "postgresStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-mysql": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+      "java/spring-boot/src/main/java/dev/molecule/MySqlSource.java",
+      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "mysqlStore",
         "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
       }
     ]
@@ -2887,6 +2914,17 @@
         "mode": "contract",
         "case": "hostedServices",
         "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-qr-code": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/QrCode.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedQr",
+        "path": "java/core/src/test/java/dev/molecule/QrCodeTest.java"
       }
     ]
   },

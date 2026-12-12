@@ -275,7 +275,18 @@
     "@molecule/api-screenshots-molecule": "1.1.3",
     "@molecule/api-uptime-molecule": "1.2.0",
     "@molecule/api-two-factor-otplib": "1.0.6",
-    "@molecule/api-qr-code": "1.0.4"
+    "@molecule/api-qr-code": "1.0.4",
+    "@molecule/api-database-mysql": "1.6.0",
+    "@molecule/api-ci-github-actions": "1.1.1",
+    "@molecule/api-weather-open-meteo": "1.0.3",
+    "@molecule/api-weather-openweather": "1.0.3",
+    "@molecule/api-fx-rates-ecb": "1.0.5",
+    "@molecule/api-fx-rates-openexchange": "1.0.4",
+    "@molecule/api-crypto-prices-coingecko": "1.0.3",
+    "@molecule/api-crypto-prices-coinmarketcap": "1.0.4",
+    "@molecule/api-equity-prices-alpha-vantage": "1.0.4",
+    "@molecule/api-equity-prices-iex": "1.0.3",
+    "@molecule/api-equity-prices-polygon": "1.0.5"
   },
   "devDependencies": {
     "typescript": "6.0.3"

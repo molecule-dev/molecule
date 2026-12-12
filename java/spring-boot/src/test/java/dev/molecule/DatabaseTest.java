@@ -26,6 +26,12 @@ class DatabaseTest {
     verify("postgresql");
   }
 
+  @Test
+  @EnabledIfEnvironmentVariable(named = "MOLECULE_JAVA_SERVICES", matches = "true")
+  void mysqlStore() throws Exception {
+    verify("mysql");
+  }
+
   private void verify(String type) throws Exception {
     var proc =
         new ProcessBuilder("node", "../reference/database.mjs", type)
@@ -40,7 +46,14 @@ class DatabaseTest {
                 "test",
                 Map.of("molecule.database", type, "SQLITE_PATH", dir.resolve("db").toString())));
     var source = new ResourceConfiguration().database(env);
+    if (type.equals("mysql")) {
+      var props = new Properties();
+      props.setProperty("allowPublicKeyRetrieval", "true");
+      ((MySqlSource) source).setConnectionProperties(props);
+    }
     var jdbc = new JdbcResourceStore(source);
+    jdbc.installComments();
+    verifyResources(jdbc);
     var registry = new BondRegistry();
     var api = new Database(registry);
     api.setPool(jdbc);
@@ -110,6 +123,40 @@ class DatabaseTest {
       api.query("DROP TABLE IF EXISTS " + table, null);
       api.end();
     }
+  }
+
+  private static void verifyResources(JdbcResourceStore jdbc) throws Exception {
+    String id = UUID.randomUUID().toString();
+    String email = id + "@example.invalid";
+    var profile = new ResourceStore.Profile(id, email, null, "Åda");
+    var account = new ResourceStore.Account(profile, "test-hash");
+    try (var tx = jdbc.transaction()) {
+      assertEquals(profile, jdbc.oauth("fixture", id, account));
+      assertEquals(profile, jdbc.oauth("fixture", id, account));
+      assertEquals(account, jdbc.login(email).orElseThrow());
+      jdbc.pending(id, "first");
+      var stale = jdbc.factor(id);
+      jdbc.pending(id, "second");
+      assertFalse(jdbc.consume(id, stale, 1L, ResourceStore.Operation.ENABLE));
+      assertTrue(jdbc.consume(id, jdbc.factor(id), 2L, ResourceStore.Operation.ENABLE));
+      assertFalse(jdbc.consume(id, jdbc.factor(id), 2L, ResourceStore.Operation.LOGIN));
+      assertTrue(jdbc.consume(id, jdbc.factor(id), 3L, ResourceStore.Operation.LOGIN));
+      jdbc.issue(id, id, id, 100L);
+      assertEquals(account, jdbc.session(id, 99L).orElseThrow());
+      assertTrue(jdbc.session(id, 100L).isEmpty());
+      assertTrue(jdbc.renew(id, 200L));
+      assertTrue(jdbc.changePassword(id, "test-hash", "second-hash", id));
+      assertEquals("second-hash", jdbc.session(id, 150L).orElseThrow().hash());
+      jdbc.revoke(id);
+      assertTrue(jdbc.session(id, 150L).isEmpty());
+      jdbc.insert(new ResourceStore.Comment(id, id, "article", id, "one"));
+      assertEquals(1, jdbc.count("article", id));
+      assertTrue(jdbc.edit(id, id, "two"));
+      assertEquals("two", jdbc.comment(id).orElseThrow().body());
+      assertTrue(jdbc.delete(id, id));
+      tx.rollback();
+    }
+    assertTrue(jdbc.login(email).isEmpty());
   }
 
   private Map<String, Object> fields(JsonNode fields) {

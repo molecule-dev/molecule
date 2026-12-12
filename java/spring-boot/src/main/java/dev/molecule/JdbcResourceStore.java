@@ -17,6 +17,19 @@ public final class JdbcResourceStore extends JdbcDatabase
     super(source);
     db = new JdbcTemplate(source);
     tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+    if (mysql) {
+      db.execute(
+          "CREATE TABLE IF NOT EXISTS molecule_users (id VARCHAR(64) PRIMARY KEY, email VARCHAR(320) UNIQUE, username VARCHAR(255) UNIQUE, name TEXT, password_hash TEXT NOT NULL, planKey TEXT, planExpiresAt TEXT) COLLATE=utf8mb4_bin");
+      db.execute(
+          "CREATE TABLE IF NOT EXISTS molecule_factors (user_id VARCHAR(64) PRIMARY KEY, active TEXT, pending TEXT, last_step BIGINT, revision BIGINT NOT NULL, FOREIGN KEY(user_id) REFERENCES molecule_users(id) ON DELETE CASCADE) COLLATE=utf8mb4_bin");
+      db.execute(
+          "CREATE TABLE IF NOT EXISTS molecule_oauth (provider VARCHAR(64) NOT NULL, subject VARCHAR(512) NOT NULL, user_id VARCHAR(64) NOT NULL, PRIMARY KEY(provider,subject), FOREIGN KEY(user_id) REFERENCES molecule_users(id) ON DELETE CASCADE) COLLATE=utf8mb4_bin");
+      db.execute(
+          "CREATE TABLE IF NOT EXISTS molecule_sessions (session_id VARCHAR(128) UNIQUE, digest VARCHAR(128) PRIMARY KEY, user_id VARCHAR(64) NOT NULL, expires BIGINT NOT NULL, FOREIGN KEY(user_id) REFERENCES molecule_users(id)) COLLATE=utf8mb4_bin");
+      db.execute(
+          "CREATE TABLE IF NOT EXISTS molecule_comments (id VARCHAR(64) PRIMARY KEY, owner VARCHAR(64) NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, body TEXT NOT NULL, FOREIGN KEY(owner) REFERENCES molecule_users(id)) COLLATE=utf8mb4_bin");
+      return;
+    }
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_users (id TEXT PRIMARY KEY, email TEXT UNIQUE, username TEXT UNIQUE, name TEXT, password_hash TEXT NOT NULL)");
     db.execute(
@@ -64,7 +77,9 @@ public final class JdbcResourceStore extends JdbcDatabase
   @Override
   public void pending(String id, String secret) {
     db.update(
-        "INSERT INTO molecule_factors (user_id,pending,revision) VALUES(?,?,1) ON CONFLICT(user_id) DO UPDATE SET pending=excluded.pending, revision=molecule_factors.revision+1",
+        mysql
+            ? "INSERT INTO molecule_factors (user_id,pending,revision) VALUES(?,?,1) AS incoming ON DUPLICATE KEY UPDATE pending=incoming.pending,revision=molecule_factors.revision+1"
+            : "INSERT INTO molecule_factors (user_id,pending,revision) VALUES(?,?,1) ON CONFLICT(user_id) DO UPDATE SET pending=excluded.pending, revision=molecule_factors.revision+1",
         id,
         secret);
   }
@@ -101,6 +116,25 @@ public final class JdbcResourceStore extends JdbcDatabase
   }
 
   void installComments() {
+    if (mysql) {
+      db.execute(
+          """
+ CREATE TABLE IF NOT EXISTS molecule_thread_comments (
+ id VARCHAR(64) PRIMARY KEY, resourceType VARCHAR(255) NOT NULL, resourceId VARCHAR(255) NOT NULL, userId VARCHAR(64),
+ authorName TEXT, parentId VARCHAR(64), body TEXT NOT NULL, editedAt TEXT, createdAt VARCHAR(40) NOT NULL, updatedAt TEXT NOT NULL,
+ FOREIGN KEY(parentId) REFERENCES molecule_thread_comments(id) ON DELETE CASCADE,
+ INDEX molecule_thread_resource(resourceType,resourceId,createdAt), INDEX molecule_thread_parent(parentId))
+ COLLATE=utf8mb4_bin
+ """);
+      db.execute(
+          """
+ CREATE TABLE IF NOT EXISTS molecule_comment_numbers (
+ number INT PRIMARY KEY NOT NULL CHECK(number>0),
+ commentId VARCHAR(64) UNIQUE NOT NULL, FOREIGN KEY(commentId) REFERENCES molecule_thread_comments(id) ON DELETE CASCADE)
+ COLLATE=utf8mb4_bin
+ """);
+      return;
+    }
     db.execute(
         """
  CREATE TABLE IF NOT EXISTS molecule_thread_comments (

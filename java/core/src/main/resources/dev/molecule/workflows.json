@@ -41,6 +41,57 @@
       }
     }
   },
+  "projectCi": {
+    "name": "CI",
+    "on": {
+      "push": {
+        "branches": ["main"]
+      },
+      "pull_request": {
+        "branches": ["main"]
+      }
+    },
+    "jobs": {
+      "build": {
+        "runs-on": "ubuntu-latest",
+        "env": {},
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Lint",
+            "run": "npm run lint"
+          },
+          {
+            "name": "Type-check",
+            "run": "npm run typecheck"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          }
+        ]
+      }
+    }
+  },
   "ciMatrix": {
     "name": "CI Matrix",
     "on": {
@@ -84,6 +135,53 @@
           {
             "name": "Run tests",
             "run": "npm test"
+          }
+        ]
+      }
+    }
+  },
+  "release": {
+    "name": "Release",
+    "on": {
+      "push": {
+        "tags": ["v*"]
+      }
+    },
+    "jobs": {
+      "release": {
+        "runs-on": "ubuntu-latest",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm",
+              "registry-url": "https://registry.npmjs.org"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          },
+          {
+            "name": "Publish to npm",
+            "run": "npm publish --access public",
+            "env": {
+              "NODE_AUTH_TOKEN": "${{ secrets.NPM_TOKEN }}"
+            }
           }
         ]
       }
@@ -146,130 +244,6 @@
           {
             "name": "Run integration tests",
             "run": "npm run test:integration"
-          }
-        ]
-      }
-    }
-  },
-  "projectCi": {
-    "name": "CI",
-    "on": {
-      "push": {
-        "branches": ["main"]
-      },
-      "pull_request": {
-        "branches": ["main"]
-      }
-    },
-    "jobs": {
-      "build": {
-        "runs-on": "ubuntu-latest",
-        "services": {
-          "postgres": {
-            "image": "postgres:16",
-            "env": {
-              "POSTGRES_USER": "molecule",
-              "POSTGRES_PASSWORD": "molecule",
-              "POSTGRES_DB": "app_test"
-            },
-            "ports": ["5432:5432"],
-            "options": "--health-cmd \"pg_isready -U molecule\" --health-interval 5s --health-timeout 5s --health-retries 10"
-          }
-        },
-        "env": {
-          "DATABASE_URL": "postgres://molecule:molecule@localhost:5432/app_test"
-        },
-        "steps": [
-          {
-            "name": "Checkout code",
-            "uses": "actions/checkout@v4"
-          },
-          {
-            "name": "Setup Node.js",
-            "uses": "actions/setup-node@v4",
-            "with": {
-              "node-version": "20",
-              "cache": "npm"
-            }
-          },
-          {
-            "name": "Install dependencies",
-            "run": "npm ci"
-          },
-          {
-            "name": "Lint",
-            "run": "npm run lint"
-          },
-          {
-            "name": "Type-check",
-            "run": "npm run typecheck"
-          },
-          {
-            "name": "Build",
-            "run": "npm run build"
-          },
-          {
-            "name": "Run database migrations",
-            "run": "npm run db:setup"
-          },
-          {
-            "name": "Run tests",
-            "run": "npm test"
-          },
-          {
-            "name": "Install Playwright browsers",
-            "run": "npx playwright install --with-deps chromium"
-          },
-          {
-            "name": "Run E2E tests",
-            "run": "npm run test:e2e"
-          }
-        ]
-      }
-    }
-  },
-  "release": {
-    "name": "Release",
-    "on": {
-      "push": {
-        "tags": ["v*"]
-      }
-    },
-    "jobs": {
-      "release": {
-        "runs-on": "ubuntu-latest",
-        "steps": [
-          {
-            "name": "Checkout code",
-            "uses": "actions/checkout@v4"
-          },
-          {
-            "name": "Setup Node.js",
-            "uses": "actions/setup-node@v4",
-            "with": {
-              "node-version": "20",
-              "cache": "npm",
-              "registry-url": "https://registry.npmjs.org"
-            }
-          },
-          {
-            "name": "Install dependencies",
-            "run": "npm ci"
-          },
-          {
-            "name": "Build",
-            "run": "npm run build"
-          },
-          {
-            "name": "Run tests",
-            "run": "npm test"
-          },
-          {
-            "name": "Publish to npm",
-            "run": "npm publish --access public",
-            "env": {
-              "NODE_AUTH_TOKEN": "${{ secrets.NPM_TOKEN }}"
-            }
           }
         ]
       }
@@ -370,13 +344,903 @@
       }
     }
   },
-  "cacheNodeModules": {
+  "mobileRelease": {
+    "name": "Mobile Release",
+    "on": {
+      "push": {
+        "tags": ["mobile-v*"]
+      },
+      "workflow_dispatch": {
+        "inputs": {
+          "platform": {
+            "description": "Mobile platform to build and submit",
+            "required": true,
+            "default": "all",
+            "type": "choice",
+            "options": ["all", "android", "ios"]
+          },
+          "android_track": {
+            "description": "Google Play release track",
+            "required": false,
+            "default": "internal",
+            "type": "choice",
+            "options": ["internal", "alpha", "beta", "production"]
+          }
+        }
+      }
+    },
+    "jobs": {
+      "android": {
+        "name": "Build & Submit Android (Google Play)",
+        "runs-on": "ubuntu-latest",
+        "if": "github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'android'",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "22",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Setup Java",
+            "uses": "actions/setup-java@v4",
+            "with": {
+              "distribution": "temurin",
+              "java-version": "21",
+              "cache": "gradle"
+            }
+          },
+          {
+            "name": "Setup Android SDK",
+            "uses": "android-actions/setup-android@v3"
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build web bundle for mobile",
+            "working-directory": "app",
+            "run": "npm run build",
+            "env": {
+              "VITE_API_URL": "${{ secrets.VITE_API_URL }}"
+            }
+          },
+          {
+            "name": "Sync Capacitor Android project",
+            "working-directory": "app",
+            "run": "npx cap sync android"
+          },
+          {
+            "name": "Decode Android signing keystore",
+            "working-directory": "app",
+            "if": "secrets.ANDROID_KEYSTORE_BASE64 != ''",
+            "run": "printf \"%s\" \"$ANDROID_KEYSTORE_BASE64\" | base64 --decode > android/release.keystore\nchmod 600 android/release.keystore",
+            "env": {
+              "ANDROID_KEYSTORE_BASE64": "${{ secrets.ANDROID_KEYSTORE_BASE64 }}"
+            }
+          },
+          {
+            "name": "Build release Android App Bundle (.aab)",
+            "working-directory": "app/android",
+            "run": "if [ -n \"$ANDROID_KEYSTORE_PASSWORD\" ] && [ -n \"$ANDROID_KEY_ALIAS\" ] && [ -n \"$ANDROID_KEY_PASSWORD\" ]; then\n  ./gradlew bundleRelease \\\n    \"-Pandroid.injected.signing.store.file=$PWD/$ANDROID_KEYSTORE_PATH\" \\\n    \"-Pandroid.injected.signing.store.password=$ANDROID_KEYSTORE_PASSWORD\" \\\n    \"-Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS\" \\\n    \"-Pandroid.injected.signing.key.password=$ANDROID_KEY_PASSWORD\"\nelse\n  ./gradlew bundleRelease\nfi",
+            "env": {
+              "ANDROID_KEYSTORE_PATH": "release.keystore",
+              "ANDROID_KEYSTORE_PASSWORD": "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}",
+              "ANDROID_KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}",
+              "ANDROID_KEY_PASSWORD": "${{ secrets.ANDROID_KEY_PASSWORD }}"
+            }
+          },
+          {
+            "name": "Upload Android App Bundle artifact",
+            "uses": "actions/upload-artifact@v4",
+            "with": {
+              "name": "android-release-aab",
+              "path": "app/android/app/build/outputs/bundle/release/app-release.aab"
+            }
+          },
+          {
+            "name": "Setup Ruby",
+            "uses": "ruby/setup-ruby@v1",
+            "with": {
+              "ruby-version": "3.3",
+              "bundler-cache": false
+            }
+          },
+          {
+            "name": "Install Fastlane",
+            "run": "gem install fastlane --no-document"
+          },
+          {
+            "name": "Upload to Google Play",
+            "working-directory": "app",
+            "if": "secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != ''",
+            "run": "printf \"%s\" \"$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON\" > play-service-account.json\nchmod 600 play-service-account.json\ntrap \"rm -f play-service-account.json android/release.keystore\" EXIT\nfastlane android deploy track:\"${ANDROID_TRACK}\"",
+            "env": {
+              "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON": "${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}",
+              "PLAY_SERVICE_ACCOUNT_JSON_PATH": "play-service-account.json",
+              "ANDROID_KEYSTORE_PATH": "android/release.keystore",
+              "ANDROID_KEYSTORE_PASSWORD": "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}",
+              "ANDROID_KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}",
+              "ANDROID_KEY_PASSWORD": "${{ secrets.ANDROID_KEY_PASSWORD }}",
+              "ANDROID_TRACK": "${{ inputs.android_track || 'internal' }}"
+            }
+          }
+        ]
+      },
+      "ios": {
+        "name": "Build & Submit iOS (App Store Connect)",
+        "runs-on": "macos-15",
+        "if": "github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'ios'",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "22",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Setup Ruby",
+            "uses": "ruby/setup-ruby@v1",
+            "with": {
+              "ruby-version": "3.3",
+              "bundler-cache": false
+            }
+          },
+          {
+            "name": "Install Fastlane",
+            "run": "gem install fastlane --no-document"
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build web bundle for mobile",
+            "working-directory": "app",
+            "run": "npm run build",
+            "env": {
+              "VITE_API_URL": "${{ secrets.VITE_API_URL }}"
+            }
+          },
+          {
+            "name": "Sync Capacitor iOS project",
+            "working-directory": "app",
+            "run": "npx cap sync ios"
+          },
+          {
+            "name": "Install CocoaPods dependencies (when Podfile exists)",
+            "working-directory": "app/ios/App",
+            "run": "if [ -f Podfile ]; then pod install --repo-update; fi"
+          },
+          {
+            "name": "Build signed IPA & upload to TestFlight",
+            "working-directory": "app",
+            "if": "secrets.APP_STORE_CONNECT_API_KEY_ID != ''",
+            "run": "fastlane ios beta",
+            "env": {
+              "APP_STORE_CONNECT_API_KEY_ID": "${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}",
+              "APP_STORE_CONNECT_ISSUER_ID": "${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}",
+              "APP_STORE_CONNECT_API_KEY_BASE64": "${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}",
+              "MATCH_GIT_URL": "${{ secrets.MATCH_GIT_URL }}",
+              "MATCH_PASSWORD": "${{ secrets.MATCH_PASSWORD }}"
+            }
+          },
+          {
+            "name": "Upload iOS IPA artifact",
+            "uses": "actions/upload-artifact@v4",
+            "if": "always()",
+            "with": {
+              "name": "ios-release-ipa",
+              "path": "app/*.ipa",
+              "if-no-files-found": "ignore"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "step.checkout": {
+    "name": "Checkout code",
+    "uses": "actions/checkout@v4"
+  },
+  "step.setupNode": {
+    "name": "Setup Node.js",
+    "uses": "actions/setup-node@v4",
+    "with": {
+      "node-version": "20",
+      "cache": "npm"
+    }
+  },
+  "step.npmInstall": {
+    "name": "Install dependencies",
+    "run": "npm ci"
+  },
+  "step.npmBuild": {
+    "name": "Build",
+    "run": "npm run build"
+  },
+  "step.npmTest": {
+    "name": "Run tests",
+    "run": "npm test"
+  },
+  "step.npmLint": {
+    "name": "Lint",
+    "run": "npm run lint"
+  },
+  "step.cacheNodeModules": {
     "name": "Cache node_modules",
     "uses": "actions/cache@v4",
     "with": {
       "path": "node_modules",
       "key": "${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}",
       "restore-keys": "${{ runner.os }}-node-"
+    }
+  },
+  "step.stageUp": {
+    "name": "Deploy staging environment",
+    "run": "npx mlcl stage up --branch \"$MOLECULE_STAGE_BRANCH\"",
+    "env": {
+      "MOLECULE_STAGE_BRANCH": "${{ github.ref_name }}"
+    }
+  },
+  "step.stageDown": {
+    "name": "Tear down staging environment",
+    "run": "npx mlcl stage down --branch \"$MOLECULE_STAGE_BRANCH\" --force",
+    "env": {
+      "MOLECULE_STAGE_BRANCH": "${{ github.head_ref || github.event.ref }}"
+    },
+    "continue-on-error": true
+  },
+  "step.setupJava": {
+    "name": "Setup Java",
+    "uses": "actions/setup-java@v4",
+    "with": {
+      "distribution": "temurin",
+      "java-version": "21",
+      "cache": "gradle"
+    }
+  },
+  "step.setupRuby": {
+    "name": "Setup Ruby",
+    "uses": "ruby/setup-ruby@v1",
+    "with": {
+      "ruby-version": "3.3",
+      "bundler-cache": true
+    }
+  },
+  "projectDatabase": {
+    "name": "CI",
+    "on": {
+      "push": {
+        "branches": ["main"]
+      },
+      "pull_request": {
+        "branches": ["main"]
+      }
+    },
+    "jobs": {
+      "build": {
+        "runs-on": "ubuntu-latest",
+        "services": {
+          "postgres": {
+            "image": "postgres:16",
+            "env": {
+              "POSTGRES_USER": "molecule",
+              "POSTGRES_PASSWORD": "molecule",
+              "POSTGRES_DB": "app_test"
+            },
+            "ports": ["5432:5432"],
+            "options": "--health-cmd \"pg_isready -U molecule\" --health-interval 5s --health-timeout 5s --health-retries 10"
+          }
+        },
+        "env": {
+          "DATABASE_URL": "postgres://molecule:molecule@localhost:5432/app_test"
+        },
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Lint",
+            "run": "npm run lint"
+          },
+          {
+            "name": "Type-check",
+            "run": "npm run typecheck"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run database migrations",
+            "run": "npm run db:setup"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          }
+        ]
+      }
+    }
+  },
+  "projectE2e": {
+    "name": "CI",
+    "on": {
+      "push": {
+        "branches": ["main"]
+      },
+      "pull_request": {
+        "branches": ["main"]
+      }
+    },
+    "jobs": {
+      "build": {
+        "runs-on": "ubuntu-latest",
+        "env": {},
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Lint",
+            "run": "npm run lint"
+          },
+          {
+            "name": "Type-check",
+            "run": "npm run typecheck"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          },
+          {
+            "name": "Install Playwright browsers",
+            "run": "npx playwright install --with-deps chromium"
+          },
+          {
+            "name": "Run E2E tests",
+            "run": "npm run test:e2e"
+          }
+        ]
+      }
+    }
+  },
+  "projectBoth": {
+    "name": "CI",
+    "on": {
+      "push": {
+        "branches": ["main"]
+      },
+      "pull_request": {
+        "branches": ["main"]
+      }
+    },
+    "jobs": {
+      "build": {
+        "runs-on": "ubuntu-latest",
+        "services": {
+          "postgres": {
+            "image": "postgres:16",
+            "env": {
+              "POSTGRES_USER": "molecule",
+              "POSTGRES_PASSWORD": "molecule",
+              "POSTGRES_DB": "app_test"
+            },
+            "ports": ["5432:5432"],
+            "options": "--health-cmd \"pg_isready -U molecule\" --health-interval 5s --health-timeout 5s --health-retries 10"
+          }
+        },
+        "env": {
+          "DATABASE_URL": "postgres://molecule:molecule@localhost:5432/app_test"
+        },
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "20",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Lint",
+            "run": "npm run lint"
+          },
+          {
+            "name": "Type-check",
+            "run": "npm run typecheck"
+          },
+          {
+            "name": "Build",
+            "run": "npm run build"
+          },
+          {
+            "name": "Run database migrations",
+            "run": "npm run db:setup"
+          },
+          {
+            "name": "Run tests",
+            "run": "npm test"
+          },
+          {
+            "name": "Install Playwright browsers",
+            "run": "npx playwright install --with-deps chromium"
+          },
+          {
+            "name": "Run E2E tests",
+            "run": "npm run test:e2e"
+          }
+        ]
+      }
+    }
+  },
+  "mobile": {
+    "name": "Mobile Release",
+    "on": {
+      "push": {
+        "tags": ["@@tagPattern@@"]
+      },
+      "workflow_dispatch": {
+        "inputs": {
+          "platform": {
+            "description": "Mobile platform to build and submit",
+            "required": true,
+            "default": "all",
+            "type": "choice",
+            "options": ["all", "android", "ios"]
+          },
+          "android_track": {
+            "description": "Google Play release track",
+            "required": false,
+            "default": "@@androidTrack@@",
+            "type": "choice",
+            "options": ["internal", "alpha", "beta", "production"]
+          }
+        }
+      }
+    },
+    "jobs": {
+      "android": {
+        "name": "Build & Submit Android (Google Play)",
+        "runs-on": "ubuntu-latest",
+        "if": "github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'android'",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "@@nodeVersion@@",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Setup Java",
+            "uses": "actions/setup-java@v4",
+            "with": {
+              "distribution": "temurin",
+              "java-version": "@@javaVersion@@",
+              "cache": "gradle"
+            }
+          },
+          {
+            "name": "Setup Android SDK",
+            "uses": "android-actions/setup-android@v3"
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build web bundle for mobile",
+            "working-directory": "@@appDir@@",
+            "run": "npm run build",
+            "env": {
+              "VITE_API_URL": "${{ secrets.VITE_API_URL }}"
+            }
+          },
+          {
+            "name": "Sync Capacitor Android project",
+            "working-directory": "@@appDir@@",
+            "run": "npx cap sync android"
+          },
+          {
+            "name": "Decode Android signing keystore",
+            "working-directory": "@@appDir@@",
+            "if": "secrets.ANDROID_KEYSTORE_BASE64 != ''",
+            "run": "printf \"%s\" \"$ANDROID_KEYSTORE_BASE64\" | base64 --decode > android/release.keystore\nchmod 600 android/release.keystore",
+            "env": {
+              "ANDROID_KEYSTORE_BASE64": "${{ secrets.ANDROID_KEYSTORE_BASE64 }}"
+            }
+          },
+          {
+            "name": "Build release Android App Bundle (.aab)",
+            "working-directory": "@@appDir@@/android",
+            "run": "if [ -n \"$ANDROID_KEYSTORE_PASSWORD\" ] && [ -n \"$ANDROID_KEY_ALIAS\" ] && [ -n \"$ANDROID_KEY_PASSWORD\" ]; then\n  ./gradlew bundleRelease \\\n    \"-Pandroid.injected.signing.store.file=$PWD/$ANDROID_KEYSTORE_PATH\" \\\n    \"-Pandroid.injected.signing.store.password=$ANDROID_KEYSTORE_PASSWORD\" \\\n    \"-Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS\" \\\n    \"-Pandroid.injected.signing.key.password=$ANDROID_KEY_PASSWORD\"\nelse\n  ./gradlew bundleRelease\nfi",
+            "env": {
+              "ANDROID_KEYSTORE_PATH": "release.keystore",
+              "ANDROID_KEYSTORE_PASSWORD": "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}",
+              "ANDROID_KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}",
+              "ANDROID_KEY_PASSWORD": "${{ secrets.ANDROID_KEY_PASSWORD }}"
+            }
+          },
+          {
+            "name": "Upload Android App Bundle artifact",
+            "uses": "actions/upload-artifact@v4",
+            "with": {
+              "name": "android-release-aab",
+              "path": "@@appDir@@/android/app/build/outputs/bundle/release/app-release.aab"
+            }
+          },
+          {
+            "name": "Setup Ruby",
+            "uses": "ruby/setup-ruby@v1",
+            "with": {
+              "ruby-version": "@@rubyVersion@@",
+              "bundler-cache": false
+            }
+          },
+          {
+            "name": "Install Fastlane",
+            "run": "gem install fastlane --no-document"
+          },
+          {
+            "name": "Upload to Google Play",
+            "working-directory": "@@appDir@@",
+            "if": "secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != ''",
+            "run": "printf \"%s\" \"$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON\" > play-service-account.json\nchmod 600 play-service-account.json\ntrap \"rm -f play-service-account.json android/release.keystore\" EXIT\nfastlane android deploy track:\"${ANDROID_TRACK}\"",
+            "env": {
+              "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON": "${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}",
+              "PLAY_SERVICE_ACCOUNT_JSON_PATH": "play-service-account.json",
+              "ANDROID_KEYSTORE_PATH": "android/release.keystore",
+              "ANDROID_KEYSTORE_PASSWORD": "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}",
+              "ANDROID_KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}",
+              "ANDROID_KEY_PASSWORD": "${{ secrets.ANDROID_KEY_PASSWORD }}",
+              "ANDROID_TRACK": "${{ inputs.android_track || '@@androidTrack@@' }}"
+            }
+          }
+        ]
+      },
+      "ios": {
+        "name": "Build & Submit iOS (App Store Connect)",
+        "runs-on": "@@macosRunner@@",
+        "if": "github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'ios'",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "@@nodeVersion@@",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Setup Ruby",
+            "uses": "ruby/setup-ruby@v1",
+            "with": {
+              "ruby-version": "@@rubyVersion@@",
+              "bundler-cache": false
+            }
+          },
+          {
+            "name": "Install Fastlane",
+            "run": "gem install fastlane --no-document"
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build web bundle for mobile",
+            "working-directory": "@@appDir@@",
+            "run": "npm run build",
+            "env": {
+              "VITE_API_URL": "${{ secrets.VITE_API_URL }}"
+            }
+          },
+          {
+            "name": "Sync Capacitor iOS project",
+            "working-directory": "@@appDir@@",
+            "run": "npx cap sync ios"
+          },
+          {
+            "name": "Install CocoaPods dependencies (when Podfile exists)",
+            "working-directory": "@@appDir@@/ios/App",
+            "run": "if [ -f Podfile ]; then pod install --repo-update; fi"
+          },
+          {
+            "name": "Build signed IPA & upload to TestFlight",
+            "working-directory": "@@appDir@@",
+            "if": "secrets.APP_STORE_CONNECT_API_KEY_ID != ''",
+            "run": "fastlane ios beta",
+            "env": {
+              "APP_STORE_CONNECT_API_KEY_ID": "${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}",
+              "APP_STORE_CONNECT_ISSUER_ID": "${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}",
+              "APP_STORE_CONNECT_API_KEY_BASE64": "${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}",
+              "MATCH_GIT_URL": "${{ secrets.MATCH_GIT_URL }}",
+              "MATCH_PASSWORD": "${{ secrets.MATCH_PASSWORD }}"
+            }
+          },
+          {
+            "name": "Upload iOS IPA artifact",
+            "uses": "actions/upload-artifact@v4",
+            "if": "always()",
+            "with": {
+              "name": "ios-release-ipa",
+              "path": "@@appDir@@/*.ipa",
+              "if-no-files-found": "ignore"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "rootMobile": {
+    "name": "Mobile Release",
+    "on": {
+      "push": {
+        "tags": ["@@tagPattern@@"]
+      },
+      "workflow_dispatch": {
+        "inputs": {
+          "platform": {
+            "description": "Mobile platform to build and submit",
+            "required": true,
+            "default": "all",
+            "type": "choice",
+            "options": ["all", "android", "ios"]
+          },
+          "android_track": {
+            "description": "Google Play release track",
+            "required": false,
+            "default": "@@androidTrack@@",
+            "type": "choice",
+            "options": ["internal", "alpha", "beta", "production"]
+          }
+        }
+      }
+    },
+    "jobs": {
+      "android": {
+        "name": "Build & Submit Android (Google Play)",
+        "runs-on": "ubuntu-latest",
+        "if": "github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'android'",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "@@nodeVersion@@",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Setup Java",
+            "uses": "actions/setup-java@v4",
+            "with": {
+              "distribution": "temurin",
+              "java-version": "@@javaVersion@@",
+              "cache": "gradle"
+            }
+          },
+          {
+            "name": "Setup Android SDK",
+            "uses": "android-actions/setup-android@v3"
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build web bundle for mobile",
+            "run": "npm run build",
+            "env": {
+              "VITE_API_URL": "${{ secrets.VITE_API_URL }}"
+            }
+          },
+          {
+            "name": "Sync Capacitor Android project",
+            "run": "npx cap sync android"
+          },
+          {
+            "name": "Decode Android signing keystore",
+            "if": "secrets.ANDROID_KEYSTORE_BASE64 != ''",
+            "run": "printf \"%s\" \"$ANDROID_KEYSTORE_BASE64\" | base64 --decode > android/release.keystore\nchmod 600 android/release.keystore",
+            "env": {
+              "ANDROID_KEYSTORE_BASE64": "${{ secrets.ANDROID_KEYSTORE_BASE64 }}"
+            }
+          },
+          {
+            "name": "Build release Android App Bundle (.aab)",
+            "working-directory": "android",
+            "run": "if [ -n \"$ANDROID_KEYSTORE_PASSWORD\" ] && [ -n \"$ANDROID_KEY_ALIAS\" ] && [ -n \"$ANDROID_KEY_PASSWORD\" ]; then\n  ./gradlew bundleRelease \\\n    \"-Pandroid.injected.signing.store.file=$PWD/$ANDROID_KEYSTORE_PATH\" \\\n    \"-Pandroid.injected.signing.store.password=$ANDROID_KEYSTORE_PASSWORD\" \\\n    \"-Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS\" \\\n    \"-Pandroid.injected.signing.key.password=$ANDROID_KEY_PASSWORD\"\nelse\n  ./gradlew bundleRelease\nfi",
+            "env": {
+              "ANDROID_KEYSTORE_PATH": "release.keystore",
+              "ANDROID_KEYSTORE_PASSWORD": "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}",
+              "ANDROID_KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}",
+              "ANDROID_KEY_PASSWORD": "${{ secrets.ANDROID_KEY_PASSWORD }}"
+            }
+          },
+          {
+            "name": "Upload Android App Bundle artifact",
+            "uses": "actions/upload-artifact@v4",
+            "with": {
+              "name": "android-release-aab",
+              "path": "android/app/build/outputs/bundle/release/app-release.aab"
+            }
+          },
+          {
+            "name": "Setup Ruby",
+            "uses": "ruby/setup-ruby@v1",
+            "with": {
+              "ruby-version": "@@rubyVersion@@",
+              "bundler-cache": false
+            }
+          },
+          {
+            "name": "Install Fastlane",
+            "run": "gem install fastlane --no-document"
+          },
+          {
+            "name": "Upload to Google Play",
+            "if": "secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != ''",
+            "run": "printf \"%s\" \"$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON\" > play-service-account.json\nchmod 600 play-service-account.json\ntrap \"rm -f play-service-account.json android/release.keystore\" EXIT\nfastlane android deploy track:\"${ANDROID_TRACK}\"",
+            "env": {
+              "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON": "${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}",
+              "PLAY_SERVICE_ACCOUNT_JSON_PATH": "play-service-account.json",
+              "ANDROID_KEYSTORE_PATH": "android/release.keystore",
+              "ANDROID_KEYSTORE_PASSWORD": "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}",
+              "ANDROID_KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}",
+              "ANDROID_KEY_PASSWORD": "${{ secrets.ANDROID_KEY_PASSWORD }}",
+              "ANDROID_TRACK": "${{ inputs.android_track || '@@androidTrack@@' }}"
+            }
+          }
+        ]
+      },
+      "ios": {
+        "name": "Build & Submit iOS (App Store Connect)",
+        "runs-on": "@@macosRunner@@",
+        "if": "github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'ios'",
+        "steps": [
+          {
+            "name": "Checkout code",
+            "uses": "actions/checkout@v4"
+          },
+          {
+            "name": "Setup Node.js",
+            "uses": "actions/setup-node@v4",
+            "with": {
+              "node-version": "@@nodeVersion@@",
+              "cache": "npm"
+            }
+          },
+          {
+            "name": "Setup Ruby",
+            "uses": "ruby/setup-ruby@v1",
+            "with": {
+              "ruby-version": "@@rubyVersion@@",
+              "bundler-cache": false
+            }
+          },
+          {
+            "name": "Install Fastlane",
+            "run": "gem install fastlane --no-document"
+          },
+          {
+            "name": "Install dependencies",
+            "run": "npm ci"
+          },
+          {
+            "name": "Build web bundle for mobile",
+            "run": "npm run build",
+            "env": {
+              "VITE_API_URL": "${{ secrets.VITE_API_URL }}"
+            }
+          },
+          {
+            "name": "Sync Capacitor iOS project",
+            "run": "npx cap sync ios"
+          },
+          {
+            "name": "Install CocoaPods dependencies (when Podfile exists)",
+            "working-directory": "ios/App",
+            "run": "if [ -f Podfile ]; then pod install --repo-update; fi"
+          },
+          {
+            "name": "Build signed IPA & upload to TestFlight",
+            "if": "secrets.APP_STORE_CONNECT_API_KEY_ID != ''",
+            "run": "fastlane ios beta",
+            "env": {
+              "APP_STORE_CONNECT_API_KEY_ID": "${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}",
+              "APP_STORE_CONNECT_ISSUER_ID": "${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}",
+              "APP_STORE_CONNECT_API_KEY_BASE64": "${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}",
+              "MATCH_GIT_URL": "${{ secrets.MATCH_GIT_URL }}",
+              "MATCH_PASSWORD": "${{ secrets.MATCH_PASSWORD }}"
+            }
+          },
+          {
+            "name": "Upload iOS IPA artifact",
+            "uses": "actions/upload-artifact@v4",
+            "if": "always()",
+            "with": {
+              "name": "ios-release-ipa",
+              "path": "*.ipa",
+              "if-no-files-found": "ignore"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "stageDriver": {
+    "name": "Deploy staging environment",
+    "run": "npx mlcl stage up --branch \"$MOLECULE_STAGE_BRANCH\" --driver \"$MOLECULE_STAGE_DRIVER\"",
+    "env": {
+      "MOLECULE_STAGE_BRANCH": "${{ github.ref_name }}",
+      "MOLECULE_STAGE_DRIVER": "@@driver@@"
     }
   }
 }

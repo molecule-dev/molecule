@@ -13,9 +13,11 @@ public class JdbcDatabase implements Database.Pool, Database.Store {
   private final DataSource source;
   private final DataSourceTransactionManager transactions;
   private volatile boolean ended;
+  protected final boolean mysql;
 
   public JdbcDatabase(DataSource source) {
     this.source = source;
+    mysql = source instanceof MySqlSource;
     transactions = new DataSourceTransactionManager(source);
   }
 
@@ -124,7 +126,7 @@ public class JdbcDatabase implements Database.Pool, Database.Store {
     return String.join(", ", Collections.nCopies(n, "?"));
   }
 
-  private static String filter(List<Where> where, List<Object> values) {
+  private String filter(List<Where> where, List<Object> values) {
     if (where == null || where.isEmpty()) return "";
     var parts = new StringJoiner(" AND ", " WHERE ", "");
     for (var item : where) {
@@ -157,7 +159,7 @@ public class JdbcDatabase implements Database.Pool, Database.Store {
           }
         }
         case "like", "ilike" -> {
-          parts.add("LOWER(" + field + ") LIKE LOWER(?) ESCAPE '\\'");
+          parts.add("LOWER(" + field + ") LIKE LOWER(?)" + (mysql ? "" : " ESCAPE '\\'"));
           values.add(
               op.equals("like")
                   ? value
@@ -255,8 +257,20 @@ public class JdbcDatabase implements Database.Pool, Database.Store {
       fields.put("id", UUID.randomUUID().toString());
     String insert =
         fields.isEmpty()
-            ? " DEFAULT VALUES"
+            ? (mysql ? " () VALUES ()" : " DEFAULT VALUES")
             : " (" + columns(fields.keySet()) + ") VALUES (" + params(fields.size()) + ")";
+    if (mysql) {
+      try (var tx = transaction()) {
+        var count =
+            query("INSERT INTO " + name + insert, new ArrayList<>(fields.values())).rowCount();
+        var result =
+            new Mutation(
+                fields.get("id") == null ? null : findById(table, fields.get("id")).orElse(null),
+                count);
+        tx.commit();
+        return result;
+      }
+    }
     return mutation(
         query("INSERT INTO " + name + insert + " RETURNING *", new ArrayList<>(fields.values())));
   }
@@ -283,6 +297,14 @@ public class JdbcDatabase implements Database.Pool, Database.Store {
       throws SQLException {
     if (data.isEmpty())
       return findById(table, id).map(row -> new Mutation(row, 1)).orElse(new Mutation(null, 0));
+    if (mysql) {
+      try (var tx = transaction()) {
+        var count = update(table, byId(id), data, false).affected();
+        var result = new Mutation(findById(table, id).orElse(null), count);
+        tx.commit();
+        return result;
+      }
+    }
     return update(table, byId(id), data, true);
   }
 

@@ -1950,7 +1950,15 @@
       "source": "packages/api/ci/github-actions",
       "version": "1.1.1",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedWorkflows",
+          "path": "java/core/src/test/java/dev/molecule/GithubActionsTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/GithubActions.java"]
     },
     "@molecule/api-code-sandbox": {
       "group": "core",
@@ -2239,7 +2247,20 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "mysqlStore",
+          "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+        }
+      ],
+      "implementation": [
+        "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+        "java/spring-boot/src/main/java/dev/molecule/MySqlSource.java",
+        "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+      ]
     },
     "@molecule/api-database-pglite": {
       "group": "bonds",
@@ -5423,7 +5444,15 @@
       "source": "packages/api/utilities/qr-code",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedQr",
+          "path": "java/core/src/test/java/dev/molecule/QrCodeTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/QrCode.java"]
     },
     "@molecule/api-queue": {
       "group": "core",

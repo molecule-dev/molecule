@@ -18,11 +18,15 @@ function memory() {
     },
   }
 }
+import * as mysqlApi from '@molecule/api-database-mysql'
+const mysql = process.argv[2] === 'mysql'
 const sqlite = process.argv[2] === 'sqlite'
-const pool = sqlite
-  ? memory()
-  : createPool({ connectionString: process.env.DATABASE_URL, ssl: false })
-const store = (sqlite ? sqliteStore : createStore)(pool)
+const pool = mysql
+  ? mysqlApi.createPool()
+  : sqlite
+    ? memory()
+    : createPool({ connectionString: process.env.DATABASE_URL, ssl: false })
+const store = (mysql ? mysqlApi.createStore : sqlite ? sqliteStore : createStore)(pool)
 const cases = []
 async function check(method, ...args) {
   try {
@@ -33,9 +37,12 @@ async function check(method, ...args) {
 }
 db.setPool(pool)
 db.setStore(store)
-const ddl = '(id TEXT PRIMARY KEY, label TEXT, rank INTEGER, note TEXT)'
+const identifier = mysql ? '`' + table + '`' : '"' + table + '"'
+const ddl = mysql
+  ? '(id VARCHAR(64) PRIMARY KEY, label TEXT, `rank` INTEGER, note TEXT)'
+  : '(id TEXT PRIMARY KEY, label TEXT, rank INTEGER, note TEXT)'
 try {
-  await db.query(`CREATE TABLE "${table}" ${ddl}`)
+  await db.query(`CREATE TABLE ${identifier} ${ddl}`)
   for (const [rank, label] of ['Alpha', 'alpHa', 'A%_', 'beta', 'mini', 'one', 'two'].entries()) {
     await check('create', { id: 'key' + rank, label, rank, note: rank % 2 ? 'odd' : null })
   }
@@ -92,6 +99,6 @@ try {
   await check('findMany', { orderBy: [{ field: '', direction: 'desc' }] })
   console.log(JSON.stringify({ ddl, cases }))
 } finally {
-  await pool.query(`DROP TABLE IF EXISTS "${table}"`)
+  await pool.query(`DROP TABLE IF EXISTS ${identifier}`)
   await db.end()
 }
