@@ -21,6 +21,14 @@ class ChatTest < Minitest::Test
     end
   end
 
+  def test_system_and_token_budget
+    provider = Molecule::Providers::Chat.new('openai', http: method(:respond), api_key: SecureRandom.hex)
+    messages = [{ role: 'user', content: 'hello' }].freeze
+    provider.chat(messages:, system: 'Translate', maxTokens: 1234).to_a
+    assert_equal [{ role: 'system', content: 'Translate' }, *messages], @body[:messages]
+    assert_equal 1234, @body[:max_tokens]
+  end
+
   private
 
   def respond(method, url, headers:, json:)

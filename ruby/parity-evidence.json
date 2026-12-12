@@ -4968,5 +4968,19 @@
         "case": "AmazonTranslateTest#test_amazon"
       }
     ]
+  },
+  "@molecule/api-ai-translation-llm": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/translations/llm.rb",
+      "lib/molecule/providers/translations/numbered_mask.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/llm_translation_test.rb",
+        "case": "LlmTranslationTest#test_translation"
+      }
+    ]
   }
 }

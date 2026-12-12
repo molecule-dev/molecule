@@ -36,7 +36,7 @@ module Molecule
         system, conversation = messages.partition { |message| message.fetch(:role) == 'system' }
         prompt = [options[:system], *system.map { |item| item.fetch(:content) }].compact.join("\n\n")
         body = { messages: conversation, model: options.fetch(:model, @model),
-                 max_tokens: options.fetch(:max_tokens, 4096) }
+                 max_tokens: options.fetch(:max_tokens, options.fetch(:maxTokens, 4096)) }
         body[:system] = prompt unless prompt.empty?
         body.merge(parameters(options))
       end
