@@ -1916,6 +1916,25 @@
       }
     ]
   },
+  "@molecule/api-model-hosting": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ModelHosting.java",
+      "java/core/src/main/java/dev/molecule/NamedProviders.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "deploymentConstraints",
+        "path": "java/core/src/test/java/dev/molecule/HostingTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedNamedProviders",
+        "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
   "@molecule/api-monitoring": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Monitoring.java"],

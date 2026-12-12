@@ -98,6 +98,7 @@
   "@molecule/api-middleware-cors",
   "@molecule/api-middleware-request-logging",
   "@molecule/api-middleware-validation",
+  "@molecule/api-model-hosting",
   "@molecule/api-monitoring",
   "@molecule/api-multi-tenancy",
   "@molecule/api-notification-center",

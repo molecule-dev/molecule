@@ -12,6 +12,8 @@ public final class NamedProviders<T> {
     AI_RAG("AI RAG provider not configured. Bond an ai-rag provider first."),
     AI_SUMMARIZATION(
         "AI summarization provider not configured. Bond an AI summarization provider first."),
+    MODEL_HOSTING(
+        "Model hosting provider not configured. Bond a model-hosting provider (Cloud Run, Modal, RunPod, Koyeb or Docker) first."),
     CHANNEL("Channel provider not configured. Bond a channel provider first.");
     private final String missing;
 
@@ -28,7 +30,6 @@ public final class NamedProviders<T> {
   private final BondRegistry registry;
   private final Class<T> contract;
   private final String key;
-  private boolean promoted;
 
   public NamedProviders(BondRegistry registry, Category category, Class<T> contract) {
     this.category = category;
@@ -40,15 +41,11 @@ public final class NamedProviders<T> {
 
   public synchronized void setProvider(T provider) {
     registry.bond(key, provider);
-    promoted = false;
   }
 
   public synchronized void setProvider(String name, T provider) {
     registry.bond(key, name, provider);
-    if (registry.get(key, contract).isEmpty()) {
-      registry.bond(key, provider);
-      promoted = true;
-    }
+    registry.promoteIfAbsent(key, provider);
   }
 
   public Optional<T> getProviderByName(String name) {
@@ -64,7 +61,7 @@ public final class NamedProviders<T> {
     if (category == Category.CHANNEL) return singleton;
     var all = getAllProviders();
     if (singleton.isPresent())
-      return category == Category.AI_AGENTS && promoted && all.size() > 1
+      return category == Category.AI_AGENTS && registry.promoted(key) && all.size() > 1
           ? Optional.empty()
           : singleton;
     return all.size() == 1 ? all.values().stream().findFirst() : Optional.empty();

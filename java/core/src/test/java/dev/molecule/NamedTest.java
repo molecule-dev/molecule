@@ -26,7 +26,7 @@ class NamedTest {
     var mapper = new ObjectMapper();
     var reference = mapper.readTree(client.getInputStream());
     assertEquals(0, client.waitFor());
-    assertEquals(6, reference.size());
+    assertEquals(7, reference.size());
     for (var category : NamedProviders.Category.values()) {
       var registry = new BondRegistry();
       var api = new NamedProviders<>(registry, category, String.class);
@@ -59,6 +59,8 @@ class NamedTest {
       api.setProvider("a", "first");
       snapshot.run();
       api.setProvider("b", "second");
+      assertEquals(
+          api.getProvider(), new NamedProviders<>(registry, category, String.class).getProvider());
       snapshot.run();
       api.setProvider("explicit");
       snapshot.run();

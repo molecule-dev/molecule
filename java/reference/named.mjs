@@ -15,9 +15,11 @@ for (const key of [
   'ai-rag',
   'ai-summarization',
   'channel',
+  'model-hosting',
 ]) {
   const api = await import('@molecule/api-' + key)
   deepStrictEqual(Object.keys(api), [
+    ...(key === 'model-hosting' ? ['ENDPOINT_NAME_RE', 'assertDeployable'] : []),
     'getAllProviders',
     'getProvider',
     'getProviderByName',

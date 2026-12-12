@@ -3940,7 +3940,23 @@
       "source": "packages/api/core/model-hosting",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "deploymentConstraints",
+          "path": "java/core/src/test/java/dev/molecule/HostingTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "publishedNamedProviders",
+          "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/ModelHosting.java",
+        "java/core/src/main/java/dev/molecule/NamedProviders.java"
+      ]
     },
     "@molecule/api-model-hosting-cloud-run": {
       "group": "bonds",
