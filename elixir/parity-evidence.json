@@ -3559,5 +3559,53 @@
       }
     ],
     "status": "partial"
+  },
+  "@molecule/api-import-export-csv": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/csv.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published CSV and Excel escaping, bounded reads, job status, progress and query mapping",
+        "path": "elixir/apps/molecule_core/test/csv_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "native CSV writes and reads through the Ecto store",
+        "path": "elixir/apps/molecule_core/test/csv_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-feature-flags-database": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/flags.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published feature flag rules, rollout buckets, updates and deletion",
+        "path": "elixir/apps/molecule_core/test/flags_notifications_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notification-center-database": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/notification_center.ex",
+      "elixir/apps/molecule_core/lib/flags.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published inbox isolation, bulk delivery, unread counts and preference patches",
+        "path": "elixir/apps/molecule_core/test/flags_notifications_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

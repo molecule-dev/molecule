@@ -92,6 +92,15 @@ defmodule Molecule.Database do
   def close, do: invoke(pool(), :close, [])
   def active_transaction, do: Process.get({__MODULE__, :transaction})
 
+  def transactional? do
+    if has_pool?() do
+      {mod, _} = pool()
+      Code.ensure_loaded?(mod) and function_exported?(mod, :with_transaction, 2)
+    else
+      false
+    end
+  end
+
   def with_transaction(fun) do
     if active_transaction() do
       fun.()
@@ -170,7 +179,8 @@ defmodule Molecule.Database do
                  {2_026_121_204, Molecule.Database.OAuthMigration},
                  {2_026_121_205, Molecule.Database.RoomMigration},
                  {2_026_121_206, Molecule.Database.PlanMigration},
-                 {2_026_121_207, Molecule.Database.AuditMigration}
+                 {2_026_121_207, Molecule.Database.AuditMigration},
+                 {2_026_121_208, Molecule.Database.FlagsAndNotifications}
                ],
                d,
                o

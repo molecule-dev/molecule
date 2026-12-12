@@ -2793,7 +2793,18 @@
       "source": "packages/api/bonds/feature-flags/database",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-database", "@molecule/api-feature-flags"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published feature flag rules, rollout buckets, updates and deletion",
+          "path": "elixir/apps/molecule_core/test/flags_notifications_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/flags.ex",
+        "elixir/apps/molecule_core/lib/database.ex"
+      ]
     },
     "@molecule/api-feed-podcast": {
       "group": "utilities",
@@ -3198,7 +3209,23 @@
       "source": "packages/api/bonds/import-export/csv",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-database", "@molecule/api-import-export"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published CSV and Excel escaping, bounded reads, job status, progress and query mapping",
+          "path": "elixir/apps/molecule_core/test/csv_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "native CSV writes and reads through the Ecto store",
+          "path": "elixir/apps/molecule_core/test/csv_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/csv.ex",
+        "elixir/apps/molecule_core/lib/database.ex"
+      ]
     },
     "@molecule/api-instance-leadership": {
       "group": "core",
@@ -4498,7 +4525,19 @@
       "source": "packages/api/bonds/notifications/database",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-database", "@molecule/api-notification-center"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published inbox isolation, bulk delivery, unread counts and preference patches",
+          "path": "elixir/apps/molecule_core/test/flags_notifications_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/notification_center.ex",
+        "elixir/apps/molecule_core/lib/flags.ex",
+        "elixir/apps/molecule_core/lib/database.ex"
+      ]
     },
     "@molecule/api-notifications": {
       "group": "core",
