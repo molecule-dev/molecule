@@ -119,6 +119,7 @@
     "@molecule/api-i18n": "1.0.7",
     "@molecule/api-i18n-simple": "1.0.4",
     "@molecule/api-image": "1.0.4",
+    "@molecule/api-image-molecule": "1.1.1",
     "@molecule/api-import-export": "1.0.5",
     "@molecule/api-import-export-csv": "1.0.5",
     "@molecule/api-instance-leadership": "1.1.1",
@@ -204,6 +205,7 @@
     "@molecule/api-password-scrypt": "1.0.0",
     "@molecule/api-payments": "1.2.4",
     "@molecule/api-pdf": "1.0.4",
+    "@molecule/api-pdf-molecule": "1.1.2",
     "@molecule/api-permissions": "1.0.4",
     "@molecule/api-permissions-custom": "1.0.5",
     "@molecule/api-process-lifecycle": "1.2.1",
@@ -289,6 +291,7 @@
     "jsqr": "1.4.0",
     "memcached": "2.2.2",
     "otplib": "13.5.0",
+    "pdf-lib": "1.17.1",
     "pngjs": "7.0.0",
     "typescript": "6.0.3",
     "zod": "4.6.7"

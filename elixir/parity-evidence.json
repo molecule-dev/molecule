@@ -4028,5 +4028,35 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-pdf-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_files.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted pdf limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_files_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-image-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_files.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted image limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_files_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

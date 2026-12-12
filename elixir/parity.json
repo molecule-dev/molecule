@@ -3266,7 +3266,19 @@
       "source": "packages/api/bonds/image/molecule",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-image", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published hosted image limits, inputs, HTTP payloads and service failures",
+          "path": "elixir/apps/molecule_core/test/hosted_files_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/hosted_files.ex",
+        "elixir/apps/molecule_core/lib/hosted.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex"
+      ]
     },
     "@molecule/api-image-sharp": {
       "group": "bonds",
@@ -5231,7 +5243,19 @@
       "source": "packages/api/bonds/pdf/molecule",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-pdf", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published hosted pdf limits, inputs, HTTP payloads and service failures",
+          "path": "elixir/apps/molecule_core/test/hosted_files_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/hosted_files.ex",
+        "elixir/apps/molecule_core/lib/hosted.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex"
+      ]
     },
     "@molecule/api-pdf-pdfkit": {
       "group": "bonds",
