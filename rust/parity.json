@@ -4441,6 +4441,37 @@
         "rust/crates/runtime-defaults/src/concrete/deferred.rs"
       ]
     },
+    "@molecule/api-bonds-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-fastify",
+      "version": "1.1.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-fastify",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-fastify",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-fastify"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-bonds-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-hono",
@@ -4535,7 +4566,7 @@
     "@molecule/api-bonds-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -12840,6 +12871,18 @@
         "rust/crates/molecule-api/src/middleware/upload.rs"
       ]
     },
+    "@molecule/api-middleware-body-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-fastify",
+      "version": "1.1.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
@@ -12873,7 +12916,7 @@
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -12995,6 +13038,15 @@
         "rust/crates/molecule-api/src/middleware/cookies.rs"
       ]
     },
+    "@molecule/api-middleware-cookie-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-fastify",
+      "version": "1.1.0",
+      "dependencies": [
+        "@molecule/api-middleware-cookie-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-hono",
@@ -13033,7 +13085,7 @@
     "@molecule/api-middleware-cookie-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -13148,6 +13200,15 @@
         "rust/crates/molecule-api/src/middleware/cors.rs"
       ]
     },
+    "@molecule/api-middleware-cors-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-fastify",
+      "version": "1.1.0",
+      "dependencies": [
+        "@molecule/api-middleware-cors"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-hono",
@@ -13210,7 +13271,7 @@
     "@molecule/api-middleware-cors-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -17189,7 +17250,7 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
@@ -17697,7 +17758,7 @@
     "@molecule/api-resource": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -22007,6 +22068,23 @@
         "rust/crates/molecule-api/src/server.rs"
       ]
     },
+    "@molecule/api-server-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-fastify",
+      "version": "1.1.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
+        "@molecule/api-resource"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-server-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-hono",
@@ -22095,7 +22173,7 @@
     "@molecule/api-server-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
@@ -23594,7 +23672,7 @@
     "@molecule/api-utilities-validation": {
       "group": "utilities",
       "source": "packages/api/utilities/validation",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [],
       "status": "verified",
       "evidence": [

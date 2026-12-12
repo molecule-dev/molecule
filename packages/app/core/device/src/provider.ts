@@ -97,6 +97,13 @@ export const createWebDeviceProvider = (): DeviceProvider => {
         (typeof document !== 'undefined' && document.referrer.includes('android-app://'))
       )
     },
+
+    refresh(): void {
+      cachedDeviceInfo = null
+      cachedScreenInfo = null
+      cachedHardwareInfo = null
+      cachedFeatureSupport = null
+    },
   }
 }
 
