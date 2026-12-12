@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'e2e.dart';
+import 'src/preview_console_log.dart';
+
+export 'src/preview_bridges.dart';
+export 'src/preview_console_log.dart';
 
 typedef _Map = Map<String, Object?>;
 
@@ -12,6 +16,7 @@ class PreviewProvider implements E2EProvider {
     required this.token,
     this.pageId,
     this.connectTimeout = const Duration(seconds: 10),
+    this.logWriter,
   }) {
     if (port < 1 || port > 65535) throw ArgumentError('Invalid preview port');
     if (token.isEmpty) throw ArgumentError('Missing preview token');
@@ -20,6 +25,7 @@ class PreviewProvider implements E2EProvider {
   final String token;
   final String? pageId;
   final Duration connectTimeout;
+  final PreviewConsoleLogWriter? logWriter;
   @override
   String get name => 'preview';
   @override
@@ -35,7 +41,7 @@ class PreviewProvider implements E2EProvider {
     );
     final socket = await WebSocket.connect(uri.toString())
         .timeout(connectTimeout);
-    final page = PreviewPage._(socket, options);
+    final page = PreviewPage._(socket, options, logWriter: logWriter);
     try {
       final pages = await page.listPages();
       page._current ??= selectPreviewPage(pages, preferred: pageId);
@@ -61,11 +67,12 @@ String? selectPreviewPage(List<_Map> pages, {String? preferred}) {
 }
 
 class PreviewPage implements E2ETransport {
-  PreviewPage._(this.socket, this.options) {
+  PreviewPage._(this.socket, this.options, {this.logWriter}) {
     socket.listen(_receive, onDone: _end, onError: (Object error) => _end());
   }
   final WebSocket socket;
   final E2EConnectOptions options;
+  final PreviewConsoleLogWriter? logWriter;
   final _pending = <String, Completer<_Map>>{};
   final _pages = <String, _Map>{};
   final _events = StreamController<E2EEvent>.broadcast();
@@ -133,6 +140,7 @@ class PreviewPage implements E2ETransport {
       case 'visibility':
         _pages[id]?['hidden'] = message['hidden'];
       case 'console' || 'pageerror':
+        logWriter?.write(message);
         if (id == _current)
           _events.add(E2EEvent(message['event'] as String, message));
     }

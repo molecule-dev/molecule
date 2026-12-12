@@ -104,7 +104,8 @@ void main() {
   });
   test('health range boundaries and unit conversions preserve calendar days, values and statistical units', () {
     final now = DateTime.utc(2024, 3, 1, 1, 2);
-    expect(HealthRange.lastDays(1, now).start, DateTime.utc(2024, 2, 29, 1, 2));
+    expect(HealthRange.lastDays(1, now).start, DateTime.utc(2024, 2, 29));
+    expect(HealthRange.lastDays(1, now).end, now);
     expect(HealthRange.today(now).end, DateTime.utc(2024, 3, 2));
     expect(() => HealthRange(now, now), throwsArgumentError);
     expect(HealthMetric.height.fromStore(1.75), 175);
@@ -147,4 +148,233 @@ void main() {
     expect(sessions.last.efficiency, 1);
     expect(sleepEfficiency(8, 0), 0);
   });
+
+  test('health exposes all 42 metrics, DataTypeGroups, units, platform mappings, capabilities, statistics, convenience helpers, and unbonded throws', () async {
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      reset();
+    });
+
+    // All 42 HealthMetric values have non-empty units via getUnitForType
+    expect(HealthMetric.values, hasLength(42));
+    for (final metric in HealthMetric.values) {
+      expect(getUnitForType(metric), isNotEmpty);
+      expect(getUnitForType(metric), metric.unit);
+      expect(metric.fromStore(metric.toStore(42)), closeTo(42, 1e-9));
+    }
+
+    // DataTypeGroups completeness
+    expect(DataTypeGroups.activity, hasLength(6));
+    expect(DataTypeGroups.body, hasLength(5));
+    expect(DataTypeGroups.vitals, hasLength(6));
+    expect(DataTypeGroups.sleep, hasLength(6));
+    expect(DataTypeGroups.nutrition, hasLength(6));
+
+    // Platform-specific HealthDataType mappings (Android vs iOS)
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(HealthMetric.distance.type, HealthDataType.DISTANCE_WALKING_RUNNING);
+    expect(
+      HealthMetric.heartRateVariability.type,
+      HealthDataType.HEART_RATE_VARIABILITY_SDNN,
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(HealthMetric.distance.type, HealthDataType.DISTANCE_DELTA);
+    expect(
+      HealthMetric.heartRateVariability.type,
+      HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
+    );
+
+    // HealthRange.lastDays midnight alignment & safe clamping
+    final noon = DateTime.utc(2025, 6, 15, 12, 30);
+    expect(HealthRange.lastDays(7, noon).start, DateTime.utc(2025, 6, 8));
+    expect(HealthRange.lastDays(0, noon).start, DateTime.utc(2025, 6, 15));
+    expect(HealthRange.lastDays(-10, noon).start, DateTime.utc(2025, 6, 15));
+    final exactMidnight = DateTime.utc(2025, 6, 15, 0, 0);
+    expect(
+      HealthRange.lastDays(0, exactMidnight).start,
+      DateTime.utc(2025, 6, 14),
+    );
+    expect(HealthRange.lastDays(999999999, noon).start.isBefore(noon), isTrue);
+
+    // Unbonded top-level helpers throw StateError
+    await expectLater(getStepsToday(clock: noon), throwsStateError);
+    await expectLater(getActiveEnergyToday(clock: noon), throwsStateError);
+    await expectLater(getLastNightSleep(clock: noon), throwsStateError);
+
+    // Bonded provider: queryStatistics, getStepsToday, getActiveEnergyToday, getLastNightSleep,
+    // workouts, openHealthApp, getAuthorizationStatus, getCapabilities
+    var healthAppOpened = 0;
+    final store = _RichHealthStore();
+    final provider = NativeHealth(
+      store: store,
+      openHealthAppHandler: () async => healthAppOpened++,
+    );
+    bond(healthBond, provider);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final iosCaps = await provider.getCapabilities();
+    expect(iosCaps.supported, isTrue);
+    expect(iosCaps.platform, 'ios');
+    expect(iosCaps.supportsBackgroundDelivery, isTrue);
+    expect(iosCaps.readableTypes, contains(HealthMetric.steps));
+
+    expect(
+      await provider.getAuthorizationStatus(HealthMetric.steps),
+      HealthAuthStatus.authorized,
+    );
+    store.permissionResult = false;
+    expect(
+      await provider.getAuthorizationStatus(HealthMetric.steps, write: true),
+      HealthAuthStatus.denied,
+    );
+    store.permissionResult = null;
+    expect(
+      await provider.getAuthorizationStatus(HealthMetric.steps),
+      HealthAuthStatus.notDetermined,
+    );
+    store.permissionResult = true;
+
+    expect(await getStepsToday(clock: noon), 3500.0);
+    expect(await getActiveEnergyToday(clock: noon), 420.0);
+    final lastSleep = await getLastNightSleep(clock: noon);
+    expect(lastSleep, isNotNull);
+    expect(lastSleep!.timeAsleep, 360);
+
+    final workoutList = await provider.workouts(HealthRange.today(noon));
+    expect(workoutList, hasLength(1));
+
+    await provider.openHealthApp();
+    expect(healthAppOpened, 1);
+
+    // Unsupported desktop platform
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    expect(provider.available, isEmpty);
+    expect((await provider.getCapabilities()).supported, isFalse);
+    expect(
+      await provider.getAuthorizationStatus(HealthMetric.steps),
+      HealthAuthStatus.unsupported,
+    );
+
+    // Negative limit & non-finite sample validation
+    await expectLater(
+      provider.samples(HealthMetric.steps, HealthRange.today(noon), limit: -1),
+      throwsArgumentError,
+    );
+    expect(
+      () => HealthSample(
+        HealthMetric.steps,
+        double.infinity,
+        HealthRange.today(noon),
+      ),
+      throwsArgumentError,
+    );
+  });
+}
+
+class _RichHealthStore extends Fake implements Health {
+  bool? permissionResult = true;
+
+  @override
+  Future<void> configure() async {}
+
+  @override
+  bool isDataTypeAvailable(HealthDataType type) => const {
+    HealthDataType.STEPS,
+    HealthDataType.ACTIVE_ENERGY_BURNED,
+    HealthDataType.SLEEP_ASLEEP,
+    HealthDataType.WORKOUT,
+  }.contains(type);
+
+  @override
+  Future<bool?> hasPermissions(
+    List<HealthDataType> types, {
+    List<HealthDataAccess>? permissions,
+  }) async => permissionResult;
+
+  @override
+  Future<List<HealthDataPoint>> getHealthDataFromTypes({
+    required List<HealthDataType> types,
+    required DateTime startTime,
+    required DateTime endTime,
+    List<RecordingMethod> recordingMethodsToFilter = const [],
+    int? limit,
+    Map<HealthDataType, HealthDataUnit>? preferredUnits,
+  }) async {
+    final type = types.single;
+    if (type == HealthDataType.STEPS) {
+      return [
+        _numPoint(
+          type,
+          1500,
+          startTime,
+          startTime.add(const Duration(hours: 1)),
+        ),
+        _numPoint(
+          type,
+          2000,
+          startTime.add(const Duration(hours: 2)),
+          startTime.add(const Duration(hours: 3)),
+        ),
+      ];
+    }
+    if (type == HealthDataType.ACTIVE_ENERGY_BURNED) {
+      return [
+        _numPoint(
+          type,
+          420,
+          startTime,
+          startTime.add(const Duration(hours: 1)),
+        ),
+      ];
+    }
+    if (type == HealthDataType.SLEEP_ASLEEP) {
+      return [
+        _numPoint(
+          type,
+          360,
+          startTime,
+          startTime.add(const Duration(hours: 6)),
+        ),
+      ];
+    }
+    if (type == HealthDataType.WORKOUT) {
+      return [
+        HealthDataPoint(
+          uuid: 'w-1',
+          value: WorkoutHealthValue(
+            workoutActivityType: HealthWorkoutActivityType.RUNNING,
+            totalEnergyBurned: 300,
+            totalDistance: 5000,
+          ),
+          type: HealthDataType.WORKOUT,
+          unit: HealthDataUnit.NO_UNIT,
+          dateFrom: startTime,
+          dateTo: startTime.add(const Duration(minutes: 30)),
+          sourcePlatform: HealthPlatformType.appleHealth,
+          sourceDeviceId: 'watch',
+          sourceId: 'watch',
+          sourceName: 'Apple Watch',
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  HealthDataPoint _numPoint(
+    HealthDataType type,
+    num value,
+    DateTime from,
+    DateTime to,
+  ) => HealthDataPoint(
+    uuid: '${type.name}-${from.millisecondsSinceEpoch}',
+    value: NumericHealthValue(numericValue: value),
+    type: type,
+    unit: HealthDataUnit.COUNT,
+    dateFrom: from,
+    dateTo: to,
+    sourcePlatform: HealthPlatformType.appleHealth,
+    sourceDeviceId: 'watch',
+    sourceId: 'watch',
+    sourceName: 'Health',
+  );
 }

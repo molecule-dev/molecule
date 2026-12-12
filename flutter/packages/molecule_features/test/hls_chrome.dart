@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:molecule_features/src/hls.dart';
 import 'package:molecule_features/src/video.dart';
 import 'package:molecule_features/web_hls.dart';
+import 'package:molecule_features/web_video.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
@@ -34,5 +35,19 @@ void main() {
     expect(player.source, isNull);
     expect(player.qualityLevels, isEmpty);
     expect(video.getAttribute('src'), isNull);
+  });
+
+  test('watchBrowserCaptions switches track mode to hidden inline and restores original mode on detach', () {
+    final video = web.HTMLVideoElement();
+    web.document.body!.appendChild(video);
+    addTearDown(() => video.remove());
+    final track = video.addTextTrack('captions', 'English', 'en');
+    track.mode = 'disabled';
+    final seen = <String>[];
+    final detach = watchBrowserCaptions(video, track, seen.add);
+    expect(track.mode, 'hidden');
+    expect(seen, ['']);
+    detach();
+    expect(track.mode, 'disabled');
   });
 }

@@ -78,6 +78,32 @@ void main() {
         ),
         throwsA(isA<I18nError>()),
       );
+      expect(
+        () => md.render(
+          'text',
+          options: const MarkdownOptions(components: {'p': 'x'}),
+        ),
+        throwsA(
+          isA<I18nError>().having(
+            (e) => e.key,
+            'key',
+            'markdown.components.unsupported',
+          ),
+        ),
+      );
+      final fenced = md.render(
+        '```ts\nconst x = 1\n```\n\nNote[^1]\n\n[^1]: Footnote',
+        options: const MarkdownOptions(
+          elementAttributes: {
+            'code': {'class': 'code-extra'},
+          },
+        ),
+      );
+      expect(fenced.html, contains('language-ts'));
+      expect(fenced.html, contains('code-extra'));
+      expect(fenced.html, contains('data-footnotes'));
+      expect(fenced.html, contains('aria-label="Footnotes"'));
+      expect(fenced.html, isNot(contains('footnote-label')));
     },
   );
 }

@@ -6,21 +6,28 @@ import 'package:web/web.dart' as web;
 import 'src/device_profile.dart';
 import 'src/device.dart';
 
-class WebDevice extends PlatformDevice {
+class WebDevice extends PlatformDevice implements DeviceInfoProvider {
   final _nav = web.window.navigator;
   String get userAgent => _nav.userAgent;
   String get platform => _nav.platform.isEmpty ? 'unknown' : _nav.platform;
   String get language => _nav.language.isEmpty ? 'en' : _nav.language;
-  List<String> get languages =>
-      _nav.languages.toDart.map((v) => v.toDart).toList();
+  List<String> get languages {
+    final list = _nav.languages.toDart
+        .map((v) => v.toDart)
+        .where((v) => v.isNotEmpty)
+        .toList();
+    return list.isEmpty ? [language] : list;
+  }
+
   bool get online => _nav.onLine;
   bool get standalone =>
       web.window.matchMedia('(display-mode: standalone)').matches ||
       (_nav['standalone'] as JSBoolean?)?.toDart == true ||
-      web.document.referrer.startsWith('android-app://');
+      web.document.referrer.contains('android-app://');
   DeviceProfile? _profile;
   HardwareInfo? _snapshot;
   Set<DeviceFeature>? _features;
+  @override
   void refresh() {
     _profile = null;
     _snapshot = null;
@@ -33,16 +40,23 @@ class WebDevice extends PlatformDevice {
   );
   ScreenInfo get screen {
     final w = web.window, s = w.screen;
+    var orientationType = '';
+    try {
+      if (s.has('orientation')) {
+        final orientation = s['orientation'] as JSObject?;
+        orientationType = (orientation?['type'] as JSString?)?.toDart ?? '';
+      }
+    } catch (_) {}
+    final pixelRatio = w.devicePixelRatio;
     return (
       width: s.width,
       height: s.height,
       availableWidth: s.availWidth,
       availableHeight: s.availHeight,
-      pixelRatio: w.devicePixelRatio,
-      colorDepth: s.colorDepth,
+      pixelRatio: pixelRatio > 0 ? pixelRatio : 1,
+      colorDepth: s.colorDepth > 0 ? s.colorDepth : 24,
       portrait:
-          w.innerHeight > w.innerWidth ||
-          s.orientation.type.contains('portrait'),
+          w.innerHeight > w.innerWidth || orientationType.contains('portrait'),
       darkMode: w.matchMedia('(prefers-color-scheme: dark)').matches,
     );
   }
@@ -53,14 +67,18 @@ class WebDevice extends PlatformDevice {
     String? renderer;
     try {
       final canvas = web.HTMLCanvasElement();
-      final context = canvas.getContext('webgl') as web.WebGLRenderingContext?;
+      final context =
+          (canvas.getContext('webgl') ??
+                  canvas.getContext('experimental-webgl'))
+              as web.WebGLRenderingContext?;
       gpu = context != null;
       if (context?.getExtension('WEBGL_debug_renderer_info') != null) {
         renderer = (context!.getParameter(0x9246) as JSString?)?.toDart;
       }
     } catch (_) {}
+    final cores = _nav.hardwareConcurrency;
     return (
-      cpuCores: _nav.hardwareConcurrency,
+      cpuCores: cores > 0 ? cores : 1,
       maxTouchPoints: _nav.maxTouchPoints,
       hasWebGL: gpu,
       memory: (_nav['deviceMemory'] as JSNumber?)?.toDartDouble,
@@ -93,7 +111,29 @@ class WebDevice extends PlatformDevice {
           };
         }),
       );
+
+  @override
+  DeviceProfile getDeviceInfo() => profile;
+  @override
+  ScreenInfo getScreenInfo() => screen;
+  @override
+  HardwareInfo getHardwareInfo() => hardware;
+  @override
+  Set<DeviceFeature> getFeatureSupport() => features;
+  @override
   bool supports(DeviceFeature feature) => features.contains(feature);
+  @override
+  String getUserAgent() => userAgent;
+  @override
+  String getPlatform() => platform;
+  @override
+  String getLanguage() => language;
+  @override
+  List<String> getLanguages() => languages;
+  @override
+  bool isOnline() => online;
+  @override
+  bool isStandalone() => standalone;
   @override
   Future<Map<String, Object?>> info() async => {
     'name': profile.name,

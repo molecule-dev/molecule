@@ -125,4 +125,79 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  test('maps bond helpers, defaultStyles, named events, geocode/directions and Leaflet option mappers work', () async {
+    addTearDown(() => unbond(mapsBond));
+    expect(defaultMapStyles.keys, containsAll(['osm', 'light', 'dark']));
+    expect(hasMapProvider(), isFalse);
+    final provider = FlutterMaps(
+      onGeocode: (q) async => [GeocodeResult(address: q, coordinates: east)],
+      onReverseGeocode: (p) async =>
+          GeocodeResult(address: 'Origin', coordinates: p),
+      onDirections: (a, b) async => DirectionsResult(
+        distanceMeters: calculateDistance(a, b),
+        durationSeconds: 3600,
+        geometry: [a, b],
+      ),
+    );
+    setMapProvider(provider);
+    expect(hasMapProvider(), isTrue);
+    expect((await getMapProvider().geocode('East')).single.coordinates, east);
+    expect((await getMapProvider().reverseGeocode(origin))?.address, 'Origin');
+    expect((await getMapProvider().getDirections(origin, east))?.geometry, [
+      origin,
+      east,
+    ]);
+
+    final c = createMap(
+      const MapConfig(center: origin, zoom: 5, pitch: 20, scrollZoom: false),
+    );
+    addTearDown(c.destroy);
+    final events = <Map<String, Object?>>[];
+    final off = c.onEvent(MapEventType.load, events.add);
+    c.emitEvent(MapEventType.load, {'ok': true});
+    off();
+    c.emitEvent(MapEventType.load, {'ok': false});
+    expect(events, [
+      {'ok': true},
+    ]);
+
+    final leafletOpts = leafletMapOptions(
+      const MapConfig(
+        center: origin,
+        zoom: 6,
+        scrollZoom: false,
+        dragPan: false,
+        keyboard: false,
+      ),
+    );
+    expect(leafletOpts['scrollWheelZoom'], isFalse);
+    expect(leafletOpts['dragging'], isFalse);
+    expect(leafletOpts['keyboard'], isFalse);
+    expect(leafletSvgPinHtml(color: Colors.red), contains('<svg'));
+    expect(
+      leafletPolylineOptions(
+        strokeColor: '#ff0000',
+        weight: 4,
+        dashArray: [5, 5],
+      )['dashArray'],
+      '5, 5',
+    );
+    expect(
+      leafletShapeOptions(
+        fillColor: '#00ff00',
+        fillOpacity: 0.4,
+        radius: 500,
+      )['fillOpacity'],
+      0.4,
+    );
+    expect(
+      leafletPopupOptions(
+        maxWidth: 240,
+        closeButton: false,
+        className: 'tip',
+      )['maxWidth'],
+      240,
+    );
+  });
 }

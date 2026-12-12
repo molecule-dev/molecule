@@ -10,6 +10,7 @@ import 'transitions.dart';
 class NetworkStatus {
   const NetworkStatus(
     this.type, {
+    bool? connected,
     this.isMetered,
     this.saveData,
     this.cellularGeneration,
@@ -17,13 +18,14 @@ class NetworkStatus {
     this.downlinkSpeed,
     this.uplinkSpeed,
     this.rtt,
-  });
+  }) : _connected = connected;
   final ConnectionType type;
+  final bool? _connected;
   final bool? isMetered, saveData, airplaneMode;
   final String? cellularGeneration;
   final double? downlinkSpeed, uplinkSpeed;
   final Duration? rtt;
-  bool get connected => type != ConnectionType.none;
+  bool get connected => _connected ?? type != ConnectionType.none;
   bool get suitableForLargeDownload =>
       connected &&
       isMetered != true &&

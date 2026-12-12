@@ -57,7 +57,7 @@ String getInitials(Contact c) {
 
 enum ContactsPermission { granted, limited, prompt, denied, unsupported }
 
-enum ContactSort { name, modified }
+enum ContactSort { name, created, modified }
 
 typedef ContactsCapabilities = ({
   bool supported,
@@ -65,6 +65,7 @@ typedef ContactsCapabilities = ({
   bool canWrite,
   bool hasPicker,
   bool supportsPhotos,
+  int? maxResults,
 });
 
 abstract interface class ContactsProvider {
@@ -73,6 +74,14 @@ abstract interface class ContactsProvider {
   Future<ContactsCapabilities> capabilities();
   Future<List<Contact>> getAll({
     String? query,
+    Set<ContactProperty>? fields,
+    ContactSort sort,
+    bool descending,
+    int offset,
+    int? limit,
+  });
+  Future<List<Contact>> search(
+    String query, {
     Set<ContactProperty>? fields,
     ContactSort sort,
     bool descending,
@@ -89,7 +98,11 @@ abstract interface class ContactsProvider {
 const contactsBond = Bond<ContactsProvider>('contacts');
 
 class NativeContacts implements ContactsProvider {
-  const NativeContacts();
+  const NativeContacts({
+    Future<Contact?> Function({Set<ContactProperty>? properties})? pickContact,
+  }) : _pickContact = pickContact;
+  final Future<Contact?> Function({Set<ContactProperty>? properties})?
+  _pickContact;
   bool get supported =>
       !kIsWeb &&
       [
@@ -125,7 +138,32 @@ class NativeContacts implements ContactsProvider {
       canWrite: allowed,
       hasPicker: supported,
       supportsPhotos: supported,
+      maxResults: null,
     );
+  }
+
+  List<Contact> _sortAndPage(
+    Iterable<Contact> rows, {
+    required ContactSort sort,
+    required bool descending,
+    required int offset,
+    required int? limit,
+  }) {
+    final ordered = rows.toList()
+      ..sort((a, b) {
+        final comparison = switch (sort) {
+          ContactSort.name => formatDisplayName(
+            a,
+          ).toLowerCase().compareTo(formatDisplayName(b).toLowerCase()),
+          ContactSort.created => (a.id ?? '').compareTo(b.id ?? ''),
+          ContactSort.modified =>
+            (a.android?.lastUpdatedTimestamp ?? 0).compareTo(
+              b.android?.lastUpdatedTimestamp ?? 0,
+            ),
+        };
+        return descending ? -comparison : comparison;
+      });
+    return ordered.skip(offset).take(limit ?? ordered.length).toList();
   }
 
   @override
@@ -147,18 +185,78 @@ class NativeContacts implements ContactsProvider {
       properties: properties,
       filter: query?.isNotEmpty == true ? ContactFilter.name(query!) : null,
     );
-    final ordered = rows.toList()
-      ..sort((a, b) {
-        final comparison = sort == ContactSort.name
-            ? formatDisplayName(a)
-                  .toLowerCase()
-                  .compareTo(formatDisplayName(b).toLowerCase())
-            : (a.android?.lastUpdatedTimestamp ?? 0).compareTo(
-                b.android?.lastUpdatedTimestamp ?? 0,
-              );
-        return descending ? -comparison : comparison;
-      });
-    return ordered.skip(offset).take(limit ?? ordered.length).toList();
+    return _sortAndPage(
+      rows,
+      sort: sort,
+      descending: descending,
+      offset: offset,
+      limit: limit,
+    );
+  }
+
+  @override
+  Future<List<Contact>> search(
+    String query, {
+    Set<ContactProperty>? fields,
+    ContactSort sort = ContactSort.name,
+    bool descending = false,
+    int offset = 0,
+    int? limit,
+  }) async {
+    if (offset < 0 || limit != null && limit < 0)
+      throw ArgumentError('Invalid page');
+    final needle = query.trim().toLowerCase();
+    final digits = needle.replaceAll(RegExp(r'\D'), '');
+    final properties = {
+      ...fields ?? ContactProperties.allProperties,
+      ContactProperty.name,
+      ContactProperty.phone,
+      ContactProperty.email,
+      ContactProperty.organization,
+      if (sort == ContactSort.modified) ContactProperty.timestamp,
+    };
+    final rows = await FlutterContacts.getAll(properties: properties);
+    final matched = needle.isEmpty
+        ? rows
+        : rows.where((c) {
+            if (formatDisplayName(c).toLowerCase().contains(needle)) {
+              return true;
+            }
+            final n = c.name;
+            if (n != null &&
+                [n.prefix, n.first, n.middle, n.last, n.suffix, n.nickname]
+                    .whereType<String>()
+                    .any((v) => v.toLowerCase().contains(needle))) {
+              return true;
+            }
+            if (c.emails.any((e) => e.address.toLowerCase().contains(needle))) {
+              return true;
+            }
+            if (c.phones.any((p) {
+              if (p.number.toLowerCase().contains(needle)) return true;
+              if (digits.isNotEmpty) {
+                return p.number.replaceAll(RegExp(r'\D'), '').contains(digits);
+              }
+              return false;
+            })) {
+              return true;
+            }
+            if (c.organizations.any(
+              (o) => [o.name, o.jobTitle, o.departmentName]
+                  .whereType<String>()
+                  .any((v) => v.toLowerCase().contains(needle)),
+            )) {
+              return true;
+            }
+            return false;
+          });
+    return _sortAndPage(
+      matched,
+      sort: sort,
+      descending: descending,
+      offset: offset,
+      limit: limit,
+    );
   }
 
   @override
@@ -187,11 +285,12 @@ class NativeContacts implements ContactsProvider {
     Set<ContactProperty>? fields,
     bool multiple = false,
   }) async {
+    final props = fields ?? ContactProperties.allProperties;
     final results = <Contact>[];
     do {
-      final picked = await FlutterContacts.native.showPicker(
-        properties: fields ?? ContactProperties.allProperties,
-      );
+      final picked = _pickContact != null
+          ? await _pickContact(properties: props)
+          : await FlutterContacts.native.showPicker(properties: props);
       if (picked == null) break;
       if (results.every((c) => c.id != picked.id)) results.add(picked);
     } while (multiple);

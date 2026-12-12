@@ -35,13 +35,48 @@ extension type _Options._(JSObject _) implements JSObject {
 
 /// Load the marked and marked-footnote UMD bundles before binding this provider.
 class MarkedMarkdown extends DartMarkdown {
-  const MarkedMarkdown({super.headingIds, super.slugify});
+  const MarkedMarkdown({
+    super.headingIds,
+    super.slugify,
+    super.defaultSanitize,
+    super.defaultGfm,
+    super.defaultBreaks,
+    super.defaultLinkTarget,
+  }) : super(supportsComponents: false);
+
   @override
   String get name => 'marked';
+
+  @override
+  MarkdownOptions resolveOptions(MarkdownOptions options) {
+    final defaults = MarkdownOptions(
+      sanitize: defaultSanitize,
+      gfm: defaultGfm,
+      breaks: defaultBreaks,
+      linkTarget: defaultLinkTarget,
+    );
+    return MarkdownOptions(
+      sanitize: options.sanitize == true ? defaults.sanitize : options.sanitize,
+      gfm: options.gfm == true ? defaults.gfm : options.gfm,
+      breaks: options.breaks == false ? defaults.breaks : options.breaks,
+      linkTarget: options.linkTarget ?? defaults.linkTarget,
+      elementAttributes: options.elementAttributes,
+      allowedElements: options.allowedElements,
+      disallowedElements: options.disallowedElements,
+      components: options.components,
+    );
+  }
+
   @override
   String parseSource(String source, MarkdownOptions options) {
-    String raw(_Html token) =>
-        options.sanitize ? const HtmlEscape().convert(token.text) : token.text;
+    String raw(_Html token) {
+      if (options.sanitize) return const HtmlEscape().convert(token.text);
+      return token.text.replaceFirstMapped(
+        RegExp(r'^<([a-zA-Z][a-zA-Z0-9-]*)(\s|>)'),
+        (m) => '<${m[1]} data-mol-raw=""${m[2]}',
+      );
+    }
+
     final parser = _Marked(
       _Options(
         gfm: options.gfm,

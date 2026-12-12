@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 
 import 'package:intl/intl.dart' hide TextDirection;
@@ -13,6 +13,12 @@ export 'languages.dart';
 
 typedef Dictionary = Map<String, String>;
 typedef LocalePack = Map<String, Dictionary>;
+
+enum DateStyle { full, long, medium, short }
+
+enum TimeStyle { full, long, medium, short }
+
+enum NumberStyle { decimal, currency, percent }
 
 Future<LocalePack> loadLocalePack(String locale, {AssetBundle? bundle}) async {
   final raw = await (bundle ?? rootBundle).loadString(
@@ -27,28 +33,28 @@ class LocaleConfig {
   const LocaleConfig(
     this.code, {
     this.name,
+    this.nativeName,
     this.direction,
     this.translations = const {},
     this.loader,
   });
   final String code;
   final String? name;
+  final String? nativeName;
   final TextDirection? direction;
   final Dictionary translations;
   final Future<Dictionary> Function()? loader;
 }
 
 class Translations extends ChangeNotifier {
-  final _catalog = {
-    for (final code in languageNames.keys)
-      code: LocaleConfig(code, name: languageNames[code]),
-  };
+  final Map<String, LocaleConfig> _catalog;
   final _pending = <String, Future<Dictionary>>{};
   List<LocaleConfig> get locales => List.unmodifiable(_catalog.values);
   void addLocale(LocaleConfig config) {
     _catalog[config.code] = config;
     _pending.remove(config.code);
     _overrides[config.code] = {...config.translations};
+    _nestedOverrides.remove(config.code);
     notifyListeners();
   }
 
@@ -56,6 +62,7 @@ class Translations extends ChangeNotifier {
     if (_catalog.remove(code) == null) return false;
     _pending.remove(code);
     _overrides.remove(code);
+    _nestedOverrides.remove(code);
     notifyListeners();
     return true;
   }
@@ -66,10 +73,29 @@ class Translations extends ChangeNotifier {
     }
   }
 
-  Translations({this.loader = loadLocalePack, this.primaryLocale = 'en'})
-    : _locale = primaryLocale {
-    if (!languageNames.containsKey(primaryLocale))
+  Translations({
+    this.loader = loadLocalePack,
+    this.primaryLocale = 'en',
+    List<LocaleConfig>? initialLocales,
+  }) : _locale = primaryLocale,
+       _catalog = initialLocales != null
+           ? {for (final config in initialLocales) config.code: config}
+           : {
+               for (final code in languageNames.keys)
+                 code: LocaleConfig(code, name: languageNames[code]),
+             } {
+    if (initialLocales != null) {
+      for (final config in initialLocales) {
+        if (config.translations.isNotEmpty) {
+          _overrides[config.code] = {...config.translations};
+        }
+      }
+      if (!_catalog.containsKey(primaryLocale)) {
+        _catalog[primaryLocale] = LocaleConfig(primaryLocale);
+      }
+    } else if (!languageNames.containsKey(primaryLocale)) {
       throw ArgumentError.value(primaryLocale);
+    }
   }
   final String primaryLocale;
   final Future<LocalePack> Function(String) loader;
@@ -133,6 +159,7 @@ class Translations extends ChangeNotifier {
   String _locale;
   String get locale => _locale;
   final _overrides = <String, Dictionary>{};
+  final _nestedOverrides = <String, Map<String, Object?>>{};
   LocalePack _packs = {}, _primary = {};
   Dictionary _fallback = {};
   Dictionary _current = {};
@@ -197,36 +224,100 @@ class Translations extends ChangeNotifier {
     List<String> items, {
     ListStyle type = ListStyle.conjunction,
   }) => localizedList(items, _locale, type: type);
-  String formatRelativeTime(DateTime value, {DateTime? now, TimeUnit? unit}) =>
-      relativeTime(
-        value.difference(now ?? DateTime.now()),
-        _locale,
-        unit: unit,
-      );
+
+  String formatRelativeTime(
+    Object? value, {
+    DateTime? now,
+    TimeUnit? unit,
+    RelativeStyle style = RelativeStyle.long,
+  }) {
+    final date = _coerceDate(value);
+    if (date == null) {
+      return translate('i18n.date.invalidDate', defaultValue: 'Invalid Date');
+    }
+    return relativeTime(
+      date.difference(now ?? DateTime.now()),
+      _locale,
+      unit: unit,
+      style: style,
+    );
+  }
+
   TextDirection get direction =>
       _catalog[_locale]?.direction ??
       (rtlLanguages.contains(_locale) ? TextDirection.rtl : TextDirection.ltr);
+
+  static void _flattenInto(
+    Map<String, Object?> source,
+    Dictionary flat,
+    String prefix,
+  ) {
+    for (final entry in source.entries) {
+      final path = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
+      final value = entry.value;
+      if (value is String) {
+        flat[path] = value;
+      } else if (value is Map<String, Object?>) {
+        _flattenInto(value, flat, path);
+      } else if (value is Map) {
+        _flattenInto(
+          {for (final e in value.entries) e.key.toString(): e.value},
+          flat,
+          path,
+        );
+      }
+    }
+  }
+
+  static bool _changesText(
+    Map<String, Object?> existing,
+    Map<String, Object?> incoming,
+  ) {
+    for (final entry in incoming.entries) {
+      final prev = existing[entry.key];
+      final next = entry.value;
+      if (next is Map) {
+        final nextMap = next is Map<String, Object?>
+            ? next
+            : {for (final e in next.entries) e.key.toString(): e.value};
+        if (prev is Map<String, Object?>) {
+          if (_changesText(prev, nextMap)) return true;
+        } else if (nextMap.isNotEmpty) {
+          return true;
+        }
+      } else if (prev != next) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void addTranslations(
     String language,
-    Dictionary entries, {
+    Map<String, Object?> entries, {
     String? namespace,
   }) {
     final created = !_catalog.containsKey(language);
     _catalog.putIfAbsent(language, () => LocaleConfig(language));
-    if (namespace != null)
-      entries = {
-        for (final entry in entries.entries)
-          '$namespace.${entry.key}': entry.value,
-      };
-    if (!created &&
-        entries.entries.every((e) => _overrides[language]?[e.key] == e.value))
-      return;
-    (_overrides[language] ??= {}).addAll(entries);
+    final scoped = namespace == null
+        ? entries
+        : <String, Object?>{namespace: entries};
+    final flat = <String, String>{};
+    _flattenInto(scoped, flat, '');
+    final prevNested = _nestedOverrides[language] ?? const <String, Object?>{};
+    final changed =
+        created ||
+        flat.entries.any((e) => _overrides[language]?[e.key] != e.value) ||
+        _changesText(prevNested, scoped);
+    if (!changed) return;
+    _nestedOverrides[language] = deepMerge(prevNested, scoped);
+    (_overrides[language] ??= {}).addAll(flat);
     if (created ||
         language == _locale ||
         language == primaryLocale ||
-        language == "en")
+        language == 'en') {
       notifyListeners();
+    }
   }
 
   String? _read(String key, String? module, String language) {
@@ -234,6 +325,11 @@ class Translations extends ChangeNotifier {
     final fallback = language != _locale;
     final override = _overrides[language]?[key];
     if (override != null) return override;
+    final nested = _nestedOverrides[language];
+    if (nested != null) {
+      final resolved = getNestedValue(nested, key);
+      if (resolved != null) return resolved;
+    }
     if (module == null) return (fallback ? _fallback : _current)[key];
     if (fallback) return _primary[module]?[key];
     return _loaded[module]?[key] ?? _packs[module]?[key];
@@ -242,6 +338,7 @@ class Translations extends ChangeNotifier {
   bool exists(String key, {String? module}) =>
       _read(key, module, _locale) != null ||
       _read(key, module, primaryLocale) != null;
+
   String translate(
     String key, {
     String? module,
@@ -268,7 +365,7 @@ class Translations extends ChangeNotifier {
     final template =
         lookup(_locale) ??
         lookup(primaryLocale) ??
-        (count == null ? null : pluralDefaults[getPluralForm(count, "en")]) ??
+        (count == null ? null : pluralDefaults[getPluralForm(count, 'en')]) ??
         defaultValue ??
         key;
     if (skipInterpolation || count == null && values.isEmpty) return template;
@@ -282,38 +379,93 @@ class Translations extends ChangeNotifier {
     num value, {
     String? currency,
     bool percent = false,
+    NumberStyle? style,
     int? decimals,
+    int? minimumFractionDigits,
+    int? maximumFractionDigits,
+    bool useGrouping = true,
   }) {
     if (!value.isFinite) return '';
-    final format = currency != null
-        ? NumberFormat.simpleCurrency(
-            locale: numberLocale(_locale),
-            name: currency,
-          )
-        : percent
-        ? NumberFormat.percentPattern(numberLocale(_locale))
-        : NumberFormat.decimalPattern(numberLocale(_locale));
+    final effectiveStyle =
+        style ??
+        (currency != null
+            ? NumberStyle.currency
+            : percent
+            ? NumberStyle.percent
+            : NumberStyle.decimal);
+    final loc = numberLocale(_locale);
+    final format = switch (effectiveStyle) {
+      NumberStyle.currency => NumberFormat.simpleCurrency(
+        locale: loc,
+        name: currency ?? 'USD',
+      ),
+      NumberStyle.percent => NumberFormat.percentPattern(loc),
+      NumberStyle.decimal => NumberFormat.decimalPattern(loc),
+    };
+    if (!useGrouping) format.turnOffGrouping();
     if (decimals != null) {
       format.minimumFractionDigits = decimals;
       format.maximumFractionDigits = decimals;
+    } else {
+      if (minimumFractionDigits != null) {
+        format.minimumFractionDigits = minimumFractionDigits;
+      }
+      if (maximumFractionDigits != null) {
+        format.maximumFractionDigits = maximumFractionDigits;
+      }
     }
     return format.format(value);
   }
 
-  String formatDate(Object value, {String? pattern}) {
-    final date = switch (value) {
-      DateTime d => d,
-      int n when n.abs() <= 8640000000000000 =>
-        DateTime.fromMillisecondsSinceEpoch(n),
-      String s => DateTime.tryParse(s),
-      _ => null,
-    };
-    if (date == null)
+  static DateTime? _coerceDate(Object? value) => switch (value) {
+    DateTime d => d,
+    int n when n.abs() <= 8640000000000000 =>
+      DateTime.fromMillisecondsSinceEpoch(n),
+    double n when n.isFinite && n.abs() <= 8640000000000000 =>
+      DateTime.fromMillisecondsSinceEpoch(n.round()),
+    String s => DateTime.tryParse(s),
+    _ => null,
+  };
+
+  String formatDate(
+    Object? value, {
+    String? pattern,
+    DateStyle? dateStyle,
+    TimeStyle? timeStyle,
+    bool relative = false,
+    DateTime? now,
+    TimeUnit? unit,
+  }) {
+    final date = _coerceDate(value);
+    if (date == null) {
       return translate('i18n.date.invalidDate', defaultValue: 'Invalid Date');
-    return (pattern == null
-            ? DateFormat.yMd(dateLocale(_locale))
-            : DateFormat(pattern, dateLocale(_locale)))
-        .format(date);
+    }
+    if (relative) {
+      return formatRelativeTime(date, now: now, unit: unit);
+    }
+    final loc = dateLocale(_locale);
+    if (pattern != null) return DateFormat(pattern, loc).format(date);
+    DateFormat? df = switch (dateStyle) {
+      DateStyle.full => DateFormat.yMMMMEEEEd(loc),
+      DateStyle.long => DateFormat.yMMMMd(loc),
+      DateStyle.medium => DateFormat.yMMMd(loc),
+      DateStyle.short => DateFormat.yMd(loc),
+      null => null,
+    };
+    if (timeStyle != null) {
+      final addTime = switch (timeStyle) {
+        TimeStyle.full ||
+        TimeStyle.long ||
+        TimeStyle.medium => (DateFormat f) => f.add_jms(),
+        TimeStyle.short => (DateFormat f) => f.add_jm(),
+      };
+      df = df == null
+          ? (timeStyle == TimeStyle.short
+                ? DateFormat.jm(loc)
+                : DateFormat.jms(loc))
+          : addTime(df);
+    }
+    return (df ?? DateFormat.yMd(loc)).format(date);
   }
 
   VoidCallback onLocaleChange(ValueChanged<String> listener) {
@@ -323,11 +475,76 @@ class Translations extends ChangeNotifier {
   }
 }
 
+/// Reactive widget-tree scope delivering [Translations] updates to descendants.
+class I18nScope extends InheritedNotifier<Translations> {
+  const I18nScope({
+    super.key,
+    required Translations provider,
+    required super.child,
+  }) : super(notifier: provider);
+
+  static Translations? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<I18nScope>()?.notifier;
+
+  static Translations of(BuildContext context) =>
+      maybeOf(context) ?? translations;
+}
+
 const i18nBond = Bond<Translations>('i18n');
 final _defaultTranslations = Translations();
 Translations get translations => get(i18nBond) ?? _defaultTranslations;
+String getLocale() => translations.locale;
 Future<void> loadContent(String name) => translations.loadContent(name);
-Future<void> setLocale(String tag) => translations.setLocale(tag);
+Future<void> setLocale(String tag, {bool strict = false}) =>
+    translations.setLocale(tag, strict: strict);
+void addLocale(LocaleConfig config) => translations.addLocale(config);
+void addTranslations(
+  String language,
+  Map<String, Object?> entries, {
+  String? namespace,
+}) => translations.addTranslations(language, entries, namespace: namespace);
+void registerLocaleModule(Map<String, Dictionary> dictionaries) =>
+    translations.registerLocaleModule(dictionaries);
+void registerContent(String name, Future<Dictionary> Function(String) fetch) =>
+    translations.registerContent(name, fetch);
+VoidCallback onLocaleChange(ValueChanged<String> listener) =>
+    translations.onLocaleChange(listener);
+String formatLocalizedNumber(
+  num value, {
+  String? currency,
+  bool percent = false,
+  NumberStyle? style,
+  int? decimals,
+  int? minimumFractionDigits,
+  int? maximumFractionDigits,
+  bool useGrouping = true,
+}) => translations.formatNumber(
+  value,
+  currency: currency,
+  percent: percent,
+  style: style,
+  decimals: decimals,
+  minimumFractionDigits: minimumFractionDigits,
+  maximumFractionDigits: maximumFractionDigits,
+  useGrouping: useGrouping,
+);
+String formatLocalizedDate(
+  Object? value, {
+  String? pattern,
+  DateStyle? dateStyle,
+  TimeStyle? timeStyle,
+  bool relative = false,
+  DateTime? now,
+  TimeUnit? unit,
+}) => translations.formatDate(
+  value,
+  pattern: pattern,
+  dateStyle: dateStyle,
+  timeStyle: timeStyle,
+  relative: relative,
+  now: now,
+  unit: unit,
+);
 String t(
   String key, {
   String? module,

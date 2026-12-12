@@ -175,4 +175,84 @@ void main() {
     expect(noRetry.isConnected(), isFalse);
     expect(noRetry.getPresence('lobby'), isEmpty);
   });
+
+  test('SocketIoProvider defaults to websocket+polling, redacts join-denied credentials, and enforces outbound buffer caps', () async {
+    const defaults = SocketIoProvider();
+    expect(defaults.transports, const ['websocket', 'polling']);
+    expect(
+      redactRealtimeReason(
+        'Rejected Bearer top-secret-tok from https://u:p@host.test/?token=abc',
+      ),
+      allOf(
+        isNot(contains('top-secret-tok')),
+        isNot(contains('u:p@')),
+        isNot(contains('token=abc')),
+      ),
+    );
+
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final received = <List<Object?>>[];
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.add(
+        '0${jsonEncode({'sid': 'cap', 'upgrades': [], 'pingInterval': 25000, 'pingTimeout': 20000, 'maxPayload': 1000000})}',
+      );
+      socket.listen((packet) {
+        final frame = packet as String;
+        if (frame.startsWith('40')) {
+          socket.add('40{"sid":"cap-c"}');
+        } else if (frame.startsWith('42')) {
+          final msg = jsonDecode(frame.substring(2)) as List;
+          received.add(msg);
+          if (msg.first == 'molecule:join') {
+            final room = (msg.last as Map)['room'];
+            if (room == 'denied-secret') {
+              socket.add(
+                '42${jsonEncode([
+                  'molecule:join-denied',
+                  {'room': room, 'reason': 'Forbidden Bearer super-secret-jwt'},
+                ])}',
+              );
+            } else {
+              socket.add(
+                '42${jsonEncode([
+                  'molecule:joined',
+                  {'room': room},
+                ])}',
+              );
+            }
+          }
+        }
+      });
+    });
+    addTearDown(() => server.close(force: true));
+
+    const capped = SocketIoProvider(maxBufferSize: 2);
+    final conn = capped.connect(Uri.parse('http://127.0.0.1:${server.port}'));
+    addTearDown(conn.disconnect);
+
+    // Buffer 3 messages while connecting; only first 2 fit in the cap.
+    conn.send('evt', {'n': 1});
+    conn.send('evt', {'n': 2});
+    conn.send('evt', {'n': 3});
+
+    await conn.joinRoom('ok').timeout(const Duration(seconds: 5));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final evts = [
+      for (final m in received)
+        if (m.first == 'evt') (m.last as Map)['n'],
+    ];
+    expect(evts, [1, 2]);
+
+    await expectLater(
+      conn.joinRoom('denied-secret'),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'redacted reason',
+          isNot(contains('super-secret-jwt')),
+        ),
+      ),
+    );
+  });
 }

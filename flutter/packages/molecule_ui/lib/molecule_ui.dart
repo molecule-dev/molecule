@@ -67,3 +67,8 @@ export 'src/tour.dart';
 export 'src/embedded_chat.dart';
 export 'src/margin_html.dart';
 export 'src/showcase.dart';
+export 'src/glass.dart';
+export 'src/form_kit.dart';
+export 'src/interactive_kit.dart';
+export 'src/app_chrome_kit.dart';
+export 'src/shepherd.dart';

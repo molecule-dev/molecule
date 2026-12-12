@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'e2e.dart';
+import 'src/e2e_console_guard.dart';
 import 'src/e2e_runtime.dart';
+
+export 'src/e2e_console_guard.dart';
+export 'src/e2e_expect.dart';
 
 typedef _Map = Map<String, Object?>;
 
@@ -59,6 +63,16 @@ class E2EFixture {
     'attr': 'data-testid',
     'm': {'s': id, 'exact': true},
   });
+
+  Future<String> title() async {
+    final info = await run('info', const []);
+    return info['title']?.toString() ?? '';
+  }
+
+  Future<String> currentUrl() async {
+    final info = await run('info', const []);
+    return info['url']?.toString() ?? page.url.toString();
+  }
 }
 
 class E2ELocator {
@@ -105,6 +119,10 @@ class E2ELocator {
   Future<void> waitFor(String state, {Duration? timeout}) async {
     await fixture.run('waitFor', [steps, state], limit: timeout);
   }
+
+  /// Sends a single matcher probe to the in-page `__molE2E` runtime.
+  Future<_Map> probe(String matcher, [_Map args = const {}]) =>
+      fixture.run('expect', [steps, matcher, args]);
 }
 
 /// Close the session even when the test fails. Unexpected browser errors fail
@@ -113,14 +131,22 @@ Future<T> withBrowserPage<T>(
   E2EProvider provider,
   Future<T> Function(E2EFixture) body, {
   E2EConnectOptions options = const E2EConnectOptions(),
+  List<String?>? allowConsoleErrors,
 }) async {
   final page = await provider.connect(options);
-  final errors = <String>[];
+  final guard = ConsoleGuard(allowedPatterns: allowConsoleErrors);
   final subscription = page.events.listen((event) {
     final p = event.payload;
-    if (event.name == 'pageerror') errors.add('pageerror: ${p['message']}');
-    if (event.name == 'console' && p['type'] == 'error')
-      errors.add("console.error: ${p['text']} ${p['url'] ?? ''}");
+    if (event.name == 'pageerror') {
+      guard.recordPageError(p['message']?.toString() ?? '');
+    }
+    if (event.name == 'console' && p['type'] == 'error') {
+      guard.recordConsoleError(
+        p['text']?.toString() ?? '',
+        url: p['url']?.toString(),
+        lineNumber: (p['lineNumber'] as num?)?.toInt(),
+      );
+    }
   });
   final T result;
   try {
@@ -135,6 +161,6 @@ Future<T> withBrowserPage<T>(
       await subscription.cancel();
     }
   }
-  if (errors.isNotEmpty) throw StateError(errors.join('\n'));
+  guard.assertClean();
   return result;
 }

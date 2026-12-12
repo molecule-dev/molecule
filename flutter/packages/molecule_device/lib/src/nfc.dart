@@ -18,6 +18,11 @@ class NdefMessage {
   Iterable<ndef.UriRecord> get uris => records.whereType<ndef.UriRecord>();
   String? get text => texts.firstOrNull?.text;
   String? get uri => uris.firstOrNull?.uriString;
+  static ndef.NDEFRecord emptyRecord() => ndef.NDEFRecord(
+    tnf: ndef.TypeNameFormat.empty,
+    type: Uint8List(0),
+    payload: Uint8List(0),
+  );
   static ndef.TextRecord textRecord(String text, {String language = 'en'}) =>
       ndef.TextRecord(text: text, language: language);
   static ndef.UriRecord uriRecord(String url) => ndef.UriRecord.fromString(url);
@@ -42,7 +47,22 @@ typedef NfcTag = ({
   NdefMessage? message,
 });
 
-enum NfcPermission { granted, disabled, unsupported }
+/// Format an NFC tag ID as colon-separated uppercase hex byte pairs.
+String formatTagId(String id) {
+  if (RegExp(r'^[0-9A-Fa-f]+$').hasMatch(id)) {
+    return RegExp(r'.{1,2}')
+        .allMatches(id)
+        .map((m) => m[0]!.toUpperCase())
+        .join(':');
+  }
+  return id;
+}
+
+/// Returns `true` when [uri] uses a custom scheme rather than `http://`/`https://`.
+bool isDeepLink(String uri) =>
+    !uri.startsWith('http://') && !uri.startsWith('https://');
+
+enum NfcPermission { granted, denied, prompt, disabled, unsupported }
 
 typedef NfcCapabilities = ({
   bool supported,
@@ -55,6 +75,9 @@ typedef NfcCapabilities = ({
 
 abstract interface class NfcProvider {
   Future<NfcPermission> permission();
+  Future<NfcPermission> requestPermission();
+  Future<bool> isAvailable();
+  Future<bool> isEnabled();
   Future<NfcCapabilities> capabilities();
   Future<bool> openSettings();
   Future<NfcTag> scanOnce({Duration? timeout, String? alert});
@@ -64,16 +87,40 @@ abstract interface class NfcProvider {
     bool continuous = false,
   });
   Future<void> write(NdefMessage message, {bool lock = false, String? alert});
+  Future<void> writeText(
+    String text, {
+    String language = 'en',
+    bool lock = false,
+    String? alert,
+  });
+  Future<void> writeUrl(String url, {bool lock = false, String? alert});
   Future<void> erase();
   Future<void> makeReadOnly();
 }
 
 const nfcBond = Bond<NfcProvider>('nfc');
 
+/// Unbonded-safe check for whether NFC is available and enabled.
+Future<bool> isNfcAvailable() async {
+  if (!isBonded(nfcBond)) return false;
+  return getProvider(nfcBond).isAvailable();
+}
+
 class NativeNfc implements NfcProvider {
+  NativeNfc({
+    Future<NfcPermission> Function({required bool request})? checkPermission,
+    Future<bool> Function()? openSettingsHandler,
+  }) : _checkPermission = checkPermission,
+       _openSettingsHandler = openSettingsHandler;
+
+  final Future<NfcPermission> Function({required bool request})?
+  _checkPermission;
+  final Future<bool> Function()? _openSettingsHandler;
   bool _busy = false;
+
   @override
   Future<NfcPermission> permission() async {
+    if (_checkPermission != null) return _checkPermission(request: false);
     if (kIsWeb ||
         ![
           TargetPlatform.android,
@@ -86,6 +133,20 @@ class NativeNfc implements NfcProvider {
       NFCAvailability.not_supported => NfcPermission.unsupported,
     };
   }
+
+  @override
+  Future<NfcPermission> requestPermission() async {
+    if (_checkPermission != null) return _checkPermission(request: true);
+    return permission();
+  }
+
+  @override
+  Future<bool> isAvailable() async =>
+      (await permission()) == NfcPermission.granted;
+
+  @override
+  Future<bool> isEnabled() async =>
+      (await permission()) == NfcPermission.granted;
 
   @override
   Future<NfcCapabilities> capabilities() async {
@@ -103,7 +164,8 @@ class NativeNfc implements NfcProvider {
   }
 
   @override
-  Future<bool> openSettings() => permissions.openAppSettings();
+  Future<bool> openSettings() =>
+      _openSettingsHandler?.call() ?? permissions.openAppSettings();
   Future<T> _session<T>(
     Future<T> Function(NFCTag) action, {
     Duration? timeout,
@@ -167,7 +229,27 @@ class NativeNfc implements NfcProvider {
         if (lock) await FlutterNfcKit.makeNdefReadOnly();
       }, alert: alert);
   @override
-  Future<void> erase() => write(NdefMessage([ndef.NDEFRecord()]));
+  Future<void> writeText(
+    String text, {
+    String language = 'en',
+    bool lock = false,
+    String? alert,
+  }) => write(
+    NdefMessage([NdefMessage.textRecord(text, language: language)]),
+    lock: lock,
+    alert: alert,
+  );
+
+  @override
+  Future<void> writeUrl(String url, {bool lock = false, String? alert}) =>
+      write(
+        NdefMessage([NdefMessage.uriRecord(url)]),
+        lock: lock,
+        alert: alert,
+      );
+
+  @override
+  Future<void> erase() => write(NdefMessage([NdefMessage.emptyRecord()]));
   @override
   Future<void> makeReadOnly() => _session((tag) async {
     if (tag.ndefCanMakeReadOnly != true)

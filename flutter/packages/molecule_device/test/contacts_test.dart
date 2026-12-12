@@ -109,4 +109,135 @@ void main() {
     await api.delete('new');
     expect(await api.getById('new'), isNull);
   });
+
+  test('contacts search across name/email/phone/org, capabilities, openSettings, pick, sorting, permissions, and missing-contact errors', () async {
+    var permResponse = 'granted';
+    var openedSettings = 0;
+    final fixture = <Map<String, Object?>>[
+      {
+        ...const Contact(
+          id: 'c1',
+          displayName: 'Ada Lovelace',
+          name: Name(first: 'Ada', last: 'Lovelace'),
+          phones: [Phone(number: '+1 (555) 111-2222', isPrimary: true)],
+          emails: [Email(address: 'ada@analytical.org')],
+          organizations: [
+            Organization(
+              name: 'Engine Labs',
+              jobTitle: 'Architect',
+              departmentName: 'R&D',
+            ),
+          ],
+        ).toJson(),
+        'android': {'lastUpdatedTimestamp': 200},
+      },
+      {
+        ...const Contact(
+          id: 'c2',
+          displayName: 'Grace Hopper',
+          name: Name(first: 'Grace', last: 'Hopper'),
+          phones: [Phone(number: '555-999-8888')],
+          emails: [Email(address: 'grace@navy.mil')],
+          organizations: [
+            Organization(name: 'Compiler Corp', jobTitle: 'Admiral'),
+          ],
+        ).toJson(),
+        'android': {'lastUpdatedTimestamp': 100},
+      },
+    ];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return switch (call.method) {
+        'permissions.check' => permResponse,
+        'permissions.request' => permResponse,
+        'permissions.openSettings' => () {
+          openedSettings++;
+          return null;
+        }(),
+        'crud.getAll' => fixture,
+        'crud.get' => null,
+        _ => throw StateError(call.method),
+      };
+    });
+
+    final api = getProvider(contactsBond);
+
+    // search across name, email, phone digits, and organization/jobTitle
+    expect((await api.search('lovelace')).single.id, 'c1');
+    expect((await api.search('navy.mil')).single.id, 'c2');
+    expect((await api.search('5551112222')).single.id, 'c1');
+    expect((await api.search('compiler')).single.id, 'c2');
+    expect((await api.search('r&d')).single.id, 'c1');
+    expect(await api.search('no-such-person'), isEmpty);
+
+    // sorting by created, modified, descending, and pagination limits
+    final byModifiedAsc = await api.getAll(sort: ContactSort.modified);
+    expect(byModifiedAsc.map((c) => c.id), ['c2', 'c1']);
+    final byModifiedDesc = await api.getAll(
+      sort: ContactSort.modified,
+      descending: true,
+    );
+    expect(byModifiedDesc.map((c) => c.id), ['c1', 'c2']);
+    final byCreatedDesc = await api.getAll(
+      sort: ContactSort.created,
+      descending: true,
+    );
+    expect(byCreatedDesc.map((c) => c.id), ['c2', 'c1']);
+    expect(await api.getAll(limit: 0), isEmpty);
+    await expectLater(api.getAll(limit: -1), throwsArgumentError);
+    await expectLater(api.search('a', offset: -1), throwsArgumentError);
+
+    // capabilities & maxResults across permission states + unsupported platform
+    var caps = await api.capabilities();
+    expect(caps.supported, isTrue);
+    expect(caps.canRead, isTrue);
+    expect(caps.canWrite, isTrue);
+    expect(caps.hasPicker, isTrue);
+    expect(caps.supportsPhotos, isTrue);
+    expect(caps.maxResults, isNull);
+
+    permResponse = 'denied';
+    expect(await api.permission(), ContactsPermission.denied);
+    caps = await api.capabilities();
+    expect(caps.canRead, isFalse);
+    expect(caps.canWrite, isFalse);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    expect(await api.permission(), ContactsPermission.unsupported);
+    expect((await api.capabilities()).supported, isFalse);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+
+    // openSettings, getById miss, update missing
+    await api.openSettings();
+    expect(openedSettings, 1);
+    expect(await api.getById('missing'), isNull);
+    await expectLater(api.update('missing', (c) => c), throwsStateError);
+
+    // pick single, multiple with deduplication, and cancel
+    final queue = <Contact?>[
+      const Contact(id: 'p1', displayName: 'One'),
+      const Contact(id: 'p1', displayName: 'One'),
+      const Contact(id: 'p2', displayName: 'Two'),
+      null,
+    ];
+    final pickerContacts = NativeContacts(
+      pickContact: ({properties}) async =>
+          queue.isEmpty ? null : queue.removeAt(0),
+    );
+    final single = await pickerContacts.pick();
+    expect(single.map((c) => c.id), ['p1']);
+    final multi = await pickerContacts.pick(multiple: true);
+    expect(multi.map((c) => c.id), ['p1', 'p2']);
+
+    // Formatter edge cases
+    expect(formatDisplayName(const Contact()), 'Unknown');
+    expect(formatDisplayName(const Contact(displayName: 'Direct')), 'Direct');
+    expect(getInitials(const Contact(displayName: 'Solo')), 'SO');
+    expect(
+      formatPhoneNumber(const Phone(number: '5551234567')),
+      '(555) 123-4567',
+    );
+    expect(getPrimaryPhone(const Contact()), isNull);
+    expect(getPrimaryEmail(const Contact()), isNull);
+  });
 }

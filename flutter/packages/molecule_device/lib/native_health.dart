@@ -84,21 +84,84 @@ class HealthRange {
   factory HealthRange.lastDays(int days, [DateTime? clock]) {
     final d = clock ?? DateTime.now();
     final date = d.isUtc ? DateTime.utc : DateTime.new;
-    return HealthRange(
-      date(
-        d.year,
-        d.month,
-        d.day - days,
-        d.hour,
-        d.minute,
-        d.second,
-        d.millisecond,
-        d.microsecond,
-      ),
-      d,
-    );
+    final safeDays = days < 0 ? 0 : (days > 100000 ? 100000 : days);
+    var start = date(d.year, d.month, d.day - safeDays);
+    if (!start.isBefore(d)) {
+      start = date(d.year, d.month, d.day - 1);
+    }
+    return HealthRange(start, d);
   }
 }
+
+/// Standard unit string for a [HealthMetric].
+String getUnitForType(HealthMetric metric) => metric.unit;
+
+/// Predefined groups of related health metrics.
+abstract final class DataTypeGroups {
+  static const activity = [
+    HealthMetric.steps,
+    HealthMetric.distance,
+    HealthMetric.activeEnergy,
+    HealthMetric.basalEnergy,
+    HealthMetric.flights,
+    HealthMetric.exerciseTime,
+  ];
+  static const body = [
+    HealthMetric.weight,
+    HealthMetric.height,
+    HealthMetric.bodyFat,
+    HealthMetric.bmi,
+    HealthMetric.leanBodyMass,
+  ];
+  static const vitals = [
+    HealthMetric.heartRate,
+    HealthMetric.restingHeartRate,
+    HealthMetric.bloodPressureSystolic,
+    HealthMetric.bloodPressureDiastolic,
+    HealthMetric.oxygenSaturation,
+    HealthMetric.bodyTemperature,
+  ];
+  static const sleep = [
+    HealthMetric.sleepAnalysis,
+    HealthMetric.sleepInBed,
+    HealthMetric.sleepAsleep,
+    HealthMetric.sleepAwake,
+    HealthMetric.sleepRem,
+    HealthMetric.sleepDeep,
+  ];
+  static const nutrition = [
+    HealthMetric.water,
+    HealthMetric.caffeine,
+    HealthMetric.calories,
+    HealthMetric.protein,
+    HealthMetric.carbohydrates,
+    HealthMetric.fat,
+  ];
+}
+
+enum HealthAuthStatus {
+  authorized,
+  denied,
+  notDetermined,
+  sharingDenied,
+  unsupported,
+}
+
+typedef HealthStatistics = ({
+  int count,
+  double? sum,
+  double? average,
+  double? min,
+  double? max,
+});
+
+typedef HealthCapabilities = ({
+  bool supported,
+  String? platform,
+  Set<HealthMetric> readableTypes,
+  Set<HealthMetric> writableTypes,
+  bool supportsBackgroundDelivery,
+});
 
 class HealthSample {
   HealthSample(
@@ -195,12 +258,20 @@ class SleepSession {
 abstract interface class HealthProvider {
   Future<bool> authorize(Set<HealthMetric> read, {Set<HealthMetric> write});
   Future<bool?> authorized(HealthMetric metric, {bool write});
+  Future<HealthAuthStatus> getAuthorizationStatus(
+    HealthMetric metric, {
+    bool write,
+  });
   Future<List<HealthSample>> samples(
     HealthMetric metric,
     HealthRange range, {
     bool ascending,
     int? limit,
   });
+  Future<HealthStatistics> queryStatistics(
+    HealthMetric metric,
+    HealthRange range,
+  );
   Future<bool> write(HealthSample sample);
   Future<List<SleepSession>> sleep(HealthRange range);
   Future<List<HealthDataPoint>> workouts(HealthRange range);
@@ -211,14 +282,40 @@ abstract interface class HealthProvider {
     int? meters,
   });
   Future<bool> delete(HealthMetric metric, HealthRange range);
+  Future<void> openHealthApp();
+  Future<HealthCapabilities> getCapabilities();
   Set<HealthMetric> get available;
 }
 
 const healthBond = Bond<HealthProvider>('health');
 
+/// Total steps recorded today using the bonded [healthBond] provider.
+Future<double> getStepsToday({DateTime? clock}) async {
+  final stats = await getProvider(healthBond)
+      .queryStatistics(HealthMetric.steps, HealthRange.today(clock));
+  return stats.sum ?? 0;
+}
+
+/// Total active energy burned today (kcal) using the bonded [healthBond] provider.
+Future<double> getActiveEnergyToday({DateTime? clock}) async {
+  final stats = await getProvider(healthBond)
+      .queryStatistics(HealthMetric.activeEnergy, HealthRange.today(clock));
+  return stats.sum ?? 0;
+}
+
+/// Most recent sleep session from the last 24 hours using the bonded [healthBond] provider.
+Future<SleepSession?> getLastNightSleep({DateTime? clock}) async {
+  final sessions = await getProvider(healthBond)
+      .sleep(HealthRange.lastDays(1, clock));
+  return sessions.firstOrNull;
+}
+
 class NativeHealth implements HealthProvider {
-  NativeHealth({Health? store}) : _store = store ?? Health();
+  NativeHealth({Health? store, Future<void> Function()? openHealthAppHandler})
+    : _store = store ?? Health(),
+      _openHealthAppHandler = openHealthAppHandler;
   final Health _store;
+  final Future<void> Function()? _openHealthAppHandler;
   Future<void>? _ready;
   Future<void> _configure() => _ready ??= _store.configure();
   @override
@@ -262,6 +359,35 @@ class NativeHealth implements HealthProvider {
       permissions: [write ? HealthDataAccess.WRITE : HealthDataAccess.READ],
     );
   }
+
+  @override
+  Future<HealthAuthStatus> getAuthorizationStatus(
+    HealthMetric metric, {
+    bool write = false,
+  }) async {
+    if (kIsWeb ||
+        !const [
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        ].contains(defaultTargetPlatform)) {
+      return HealthAuthStatus.unsupported;
+    }
+    if (!available.contains(metric)) {
+      return HealthAuthStatus.unsupported;
+    }
+    final status = await authorized(metric, write: write);
+    return switch (status) {
+      true => HealthAuthStatus.authorized,
+      false => HealthAuthStatus.denied,
+      null => HealthAuthStatus.notDetermined,
+    };
+  }
+
+  @override
+  Future<HealthStatistics> queryStatistics(
+    HealthMetric metric,
+    HealthRange range,
+  ) async => HealthSample.statistics(await samples(metric, range));
 
   @override
   Future<List<HealthSample>> samples(
@@ -358,6 +484,32 @@ class NativeHealth implements HealthProvider {
       type: metric.type,
       startTime: range.start,
       endTime: range.end,
+    );
+  }
+
+  @override
+  Future<void> openHealthApp() async {
+    if (_openHealthAppHandler != null) {
+      await _openHealthAppHandler();
+    }
+  }
+
+  @override
+  Future<HealthCapabilities> getCapabilities() async {
+    final types = available;
+    final platform = kIsWeb
+        ? null
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.iOS => 'ios',
+            TargetPlatform.android => 'android',
+            _ => null,
+          };
+    return (
+      supported: types.isNotEmpty,
+      platform: platform,
+      readableTypes: types,
+      writableTypes: types,
+      supportsBackgroundDelivery: platform == 'ios' && types.isNotEmpty,
     );
   }
 }

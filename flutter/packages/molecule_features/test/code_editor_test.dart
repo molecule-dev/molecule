@@ -116,4 +116,61 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+  test('code editor bond registration, EditorConfig copyWith and state models work', () {
+    reset();
+    expect(hasEditorProvider(), isFalse);
+    expect(getEditorProvider(), isNull);
+    final editor = FlutterCodeEditor();
+    setEditorProvider(editor);
+    expect(hasEditorProvider(), isTrue);
+    expect(getEditorProvider(), same(editor));
+
+    const cfg = EditorConfig(
+      theme: 'molecule-dark',
+      fontSize: 13,
+      minimap: true,
+    );
+    final updated = cfg.copyWith(readOnly: true, folding: false);
+    expect(updated.theme, 'molecule-dark');
+    expect(updated.readOnly, isTrue);
+    expect(updated.folding, isFalse);
+
+    const diag = EditorDiagnostic(
+      message: 'Type mismatch',
+      severity: EditorDiagnosticSeverity.error,
+      startLine: 4,
+      startColumn: 2,
+      endLine: 4,
+      endColumn: 10,
+      source: 'ts',
+    );
+    const fix = FixWithAIRequest(
+      path: 'src/a.ts',
+      diagnostics: [diag],
+      codeContext: 'const a: number = "x";',
+      line: 4,
+    );
+    const EditorSelection sel = (
+      start: (line: 4, column: 2),
+      end: (line: 4, column: 10),
+    );
+    const state = EditorState(
+      openFiles: [
+        (
+          path: 'src/a.ts',
+          label: 'a.ts',
+          isDirty: false,
+          isPreview: false,
+          isActive: true,
+        ),
+      ],
+      activeFile: 'src/a.ts',
+      cursorPosition: (line: 4, column: 2),
+    );
+    expect(fix.diagnostics.single.message, 'Type mismatch');
+    expect(sel.end.column, 10);
+    expect(state.openFiles.single.label, 'a.ts');
+    editor.dispose();
+    reset();
+  });
 }

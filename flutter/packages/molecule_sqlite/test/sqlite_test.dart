@@ -42,6 +42,7 @@ void main() {
     expect(info.schemaVersion, 2);
     expect(info.engine, startsWith('SQLite 3.'));
     expect(info.persistent, isTrue);
+    expect(info.supersededBackends, isEmpty);
     final inserted = await db.exec(
       'insert into notes(title,payload) values(:title,:payload)',
       {
@@ -62,7 +63,11 @@ void main() {
         ['c'],
         ['a'],
       ]),
-      throwsA(isA<SqliteException>()),
+      throwsA(
+        isA<LocalDbError>()
+            .having((e) => e.code, 'code', 'sql')
+            .having((e) => e.cause, 'cause', isA<SqliteException>()),
+      ),
     );
     await db.close();
     expect(directory.listSync(), isNotEmpty);
@@ -83,9 +88,12 @@ void main() {
     );
     await expectLater(
       reopened.query('select ?', [9007199254740992]),
-      throwsRangeError,
+      throwsA(isA<LocalDbError>().having((e) => e.code, 'code', 'invalid')),
     );
-    await expectLater(reopened.query('select ?', [true]), throwsArgumentError);
+    await expectLater(
+      reopened.query('select ?', [true]),
+      throwsA(isA<LocalDbError>().having((e) => e.code, 'code', 'invalid')),
+    );
     await reopened.close();
   });
 
@@ -107,11 +115,17 @@ void main() {
     release.complete();
     await expectLater(task, throwsStateError);
     expect(await query, isEmpty);
-    await expectLater(escaped.query('select 1'), throwsStateError);
+    await expectLater(
+      escaped.query('select 1'),
+      throwsA(isA<LocalDbError>().having((e) => e.code, 'code', 'closed')),
+    );
     final event = expectLater(other.destroyed, emits(null));
     await db.destroy();
     await event;
-    await expectLater(other.query('select 1'), throwsStateError);
+    await expectLater(
+      other.query('select 1'),
+      throwsA(isA<LocalDbError>().having((e) => e.code, 'code', 'closed')),
+    );
     expect(directory.listSync(), isEmpty);
     final fresh = await provider.open('user');
     expect((await fresh.info()).schemaVersion, 0);
@@ -121,20 +135,66 @@ void main() {
   test(
     'failed migrations leave both schema and user version unchanged',
     () async {
+      // A failing first migration rolls back its own statements and leaves version 0.
+      await expectLater(
+        provider.open(
+          'user',
+          migrations: const [
+            (
+              version: 1,
+              name: 'bad-initial',
+              statements: [
+                'create table ghost(id integer)',
+                'select * from missing',
+              ],
+            ),
+          ],
+        ),
+        throwsA(
+          isA<LocalDbError>()
+              .having((e) => e.code, 'code', 'sql')
+              .having((e) => e.message, 'message', contains('bad-initial')),
+        ),
+      );
+      final clean = await provider.open('user');
+      expect((await clean.info()).schemaVersion, 0);
+      expect(
+        await clean.query("select name from sqlite_master where name='ghost'"),
+        isEmpty,
+      );
+      await clean.close();
+
+      // Each version checkpoints in its own transaction: v1 & v2 stay committed
+      // when v3 fails, while v3 leaves its own schema and version unchanged.
       await expectLater(
         provider.open(
           'user',
           migrations: [
             ...migrations,
-            (version: 3, name: 'bad', statements: ['select * from missing']),
+            (
+              version: 3,
+              name: 'bad-v3',
+              statements: [
+                'create table ghost_v3(id integer)',
+                'select * from missing',
+              ],
+            ),
           ],
         ),
-        throwsA(isA<SqliteException>()),
+        throwsA(
+          isA<LocalDbError>()
+              .having((e) => e.code, 'code', 'sql')
+              .having((e) => e.message, 'message', contains('bad-v3')),
+        ),
       );
       final db = await provider.open('user');
-      expect((await db.info()).schemaVersion, 0);
+      expect((await db.info()).schemaVersion, 2);
       expect(
         await db.query("select name from sqlite_master where name='notes'"),
+        hasLength(1),
+      );
+      expect(
+        await db.query("select name from sqlite_master where name='ghost_v3'"),
         isEmpty,
       );
       await db.close();
@@ -218,9 +278,49 @@ void main() {
       );
       final result = toLocalDbError(e);
       expect(result.code, 'quota-exceeded');
+      expect(isQuotaError(e), isTrue);
+      expect(isQuotaError(result), isTrue);
+      expect(isQuotaError(StateError('QuotaExceededError: disk full')), isTrue);
+      expect(isQuotaError(StateError('other')), isFalse);
+      expect(describeError(e), 'full');
+      expect(describeError(e), isNot(contains('private')));
       expect(result.toJson().toString(), isNot(contains('private')));
+      final wire = toWire(e);
+      expect(wire['code'], 'quota-exceeded');
+      expect(fromWire(wire).sqliteCode, 269);
       expect(LocalDbError.fromJson(result.toJson()).sqliteCode, 269);
       expect(toLocalDbError(result), same(result));
     },
   );
+
+  test('top-level local database bond helpers open, destroy, estimate and report unavailable when unbonded', () async {
+    reset();
+    expect(hasLocalDatabaseProvider(), isFalse);
+    expect(
+      getLocalDatabaseProvider,
+      throwsA(isA<LocalDbError>().having((e) => e.code, 'code', 'unavailable')),
+    );
+
+    setLocalDatabaseProvider(SQLiteProvider(directory: directory.uri));
+    expect(hasLocalDatabaseProvider(), isTrue);
+    expect(getLocalDatabaseProvider(), isA<SQLiteProvider>());
+
+    final estimate = await estimateLocalStorage();
+    expect(estimate.supported, isFalse);
+    final persistence = await requestLocalPersistence();
+    expect(persistence, (supported: false, persisted: false));
+
+    final db = await openLocalDatabase('user', migrations: migrations);
+    final seen = <DatabaseEvent>[];
+    final unsubscribe = db.subscribe(seen.add);
+    await db.exec("insert into notes(title) values('bonded')");
+    expect(
+      (await db.query('select title from notes')).single['title'],
+      'bonded',
+    );
+    await destroyLocalDatabase('user');
+    await Future<void>.delayed(Duration.zero);
+    expect(seen, [(type: 'destroyed', role: null)]);
+    unsubscribe();
+  });
 }

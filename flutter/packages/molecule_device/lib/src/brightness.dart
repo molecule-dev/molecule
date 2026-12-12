@@ -45,10 +45,28 @@ double clampBrightness(double value) {
 }
 
 class NativeBrightness implements BrightnessProvider {
-  NativeBrightness({ScreenBrightness? screen})
-    : _screen = screen ?? ScreenBrightness();
+  NativeBrightness({
+    ScreenBrightness? screen,
+    Future<bool> Function()? readKeepScreenOn,
+    Future<void> Function(bool keepOn)? writeKeepScreenOn,
+  }) : _screen = screen ?? ScreenBrightness(),
+       _readKeepScreenOn = readKeepScreenOn ?? _defaultReadKeepScreenOn,
+       _writeKeepScreenOn = writeKeepScreenOn ?? _defaultWriteKeepScreenOn;
   final ScreenBrightness _screen;
-  late final animation = BrightnessController(this);
+  final Future<bool> Function() _readKeepScreenOn;
+  final Future<void> Function(bool keepOn) _writeKeepScreenOn;
+
+  static Future<bool> _defaultReadKeepScreenOn() => WakelockPlus.enabled;
+  static Future<void> _defaultWriteKeepScreenOn(bool keepOn) =>
+      WakelockPlus.toggle(enable: keepOn);
+
+  late final animation = BrightnessController(_AnimationTarget(this));
+
+  Future<void> _writeBrightness(double target, {required bool persist}) =>
+      persist
+      ? _screen.setSystemScreenBrightness(target)
+      : _screen.setApplicationScreenBrightness(target);
+
   @override
   Future<double> getBrightness() => _screen.application;
   @override
@@ -63,11 +81,8 @@ class NativeBrightness implements BrightnessProvider {
       await animation.animateTo(target, duration: duration, persist: persist);
       return;
     }
-    if (persist) {
-      await _screen.setSystemScreenBrightness(target);
-    } else {
-      await _screen.setApplicationScreenBrightness(target);
-    }
+    animation.stop();
+    await _writeBrightness(target, persist: persist);
   }
 
   @override
@@ -83,10 +98,9 @@ class NativeBrightness implements BrightnessProvider {
   }
 
   @override
-  Future<bool> isKeepScreenOn() => WakelockPlus.enabled;
+  Future<bool> isKeepScreenOn() => _readKeepScreenOn();
   @override
-  Future<void> setKeepScreenOn(bool keepOn) =>
-      WakelockPlus.toggle(enable: keepOn);
+  Future<void> setKeepScreenOn(bool keepOn) => _writeKeepScreenOn(keepOn);
   @override
   Future<void> reset() {
     animation.stop();
@@ -191,4 +205,42 @@ class BrightnessController {
       if (ticket == _generation) _running = false;
     }
   }
+}
+
+class _AnimationTarget implements BrightnessProvider {
+  _AnimationTarget(this._owner);
+  final NativeBrightness _owner;
+
+  @override
+  Future<double> getBrightness() => _owner.getBrightness();
+
+  @override
+  Future<void> setBrightness(
+    double value, {
+    bool persist = false,
+    bool animate = false,
+    Duration duration = const Duration(milliseconds: 300),
+  }) => _owner._writeBrightness(clampBrightness(value), persist: persist);
+
+  @override
+  Future<BrightnessState> getState() => _owner.getState();
+
+  @override
+  Future<bool> isAutoBrightness() => _owner.isAutoBrightness();
+
+  @override
+  Future<void> setAutoBrightness(bool enabled) =>
+      _owner.setAutoBrightness(enabled);
+
+  @override
+  Future<void> setKeepScreenOn(bool keepOn) => _owner.setKeepScreenOn(keepOn);
+
+  @override
+  Future<bool> isKeepScreenOn() => _owner.isKeepScreenOn();
+
+  @override
+  Future<void> reset() => _owner.reset();
+
+  @override
+  Future<BrightnessCapabilities> getCapabilities() => _owner.getCapabilities();
 }

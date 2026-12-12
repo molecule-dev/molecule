@@ -32,20 +32,33 @@ class UserMenu extends StatelessWidget {
   final VoidCallback onSignOut;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
-    tooltip: t('userMenu.open', defaultValue: 'Open user menu'),
-    icon: const Icon(Icons.account_circle_outlined),
-    onSelected: (action) => action(),
-    itemBuilder: (context) => [
-      PopupMenuItem(enabled: false, child: Text(name)),
-      PopupMenuItem(
-        value: onSettings,
-        child: Text(t('nav.settings', defaultValue: 'Settings')),
+  Widget build(BuildContext context) {
+    final i18n = I18nScope.maybeOf(context) ?? translations;
+    return ListenableBuilder(
+      listenable: i18n,
+      builder: (context, _) => PopupMenuButton<VoidCallback>(
+        tooltip: i18n.translate(
+          'userMenu.open',
+          defaultValue: 'Open user menu',
+        ),
+        icon: const Icon(Icons.account_circle_outlined),
+        onSelected: (action) => action(),
+        itemBuilder: (context) => [
+          PopupMenuItem(enabled: false, child: Text(name)),
+          PopupMenuItem(
+            value: onSettings,
+            child: Text(
+              i18n.translate('nav.settings', defaultValue: 'Settings'),
+            ),
+          ),
+          PopupMenuItem(
+            value: onSignOut,
+            child: Text(
+              i18n.translate('settings.logOut', defaultValue: 'Sign out'),
+            ),
+          ),
+        ],
       ),
-      PopupMenuItem(
-        value: onSignOut,
-        child: Text(t('settings.logOut', defaultValue: 'Sign out')),
-      ),
-    ],
-  );
+    );
+  }
 }

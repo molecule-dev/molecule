@@ -11,7 +11,7 @@ import 'local_io.dart' if (dart.library.js_interop) 'local_web.dart';
 const documentDatabaseBond = Bond<LocalDatabaseProvider>('document-database');
 const localBlobStoreBond = Bond<LocalBlobStoreProvider>('local-blob-store');
 
-enum BlobBackend { native, indexeddb, memory }
+enum BlobBackend { native, opfs, indexeddb, memory }
 
 typedef BlobAttempt = ({BlobBackend backend, bool ok, int milliseconds});
 typedef BlobInfo = ({

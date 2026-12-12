@@ -1,4 +1,5 @@
 export 'src/bond.dart';
+export 'src/color_math.dart';
 export 'src/i18n.dart';
 export 'src/theme.dart';
 export 'src/format.dart';
@@ -8,4 +9,6 @@ export 'src/flags.dart';
 export 'src/icons.dart';
 export 'src/fonts.dart';
 export 'src/styling.dart';
+export 'src/tailwind_styling.dart';
+export 'src/ui_core.dart';
 export 'src/utilities.dart';

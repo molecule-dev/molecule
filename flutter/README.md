@@ -33,11 +33,25 @@ done
 python3 scripts/parity.py --check --reports "$reports"
 browser_reports="$(mktemp -d)"
 (cd packages/molecule_auth && flutter test --no-pub --file-reporter="json:$browser_reports/auth.jsonl" --platform chrome)
-(cd packages/molecule_ui && flutter test --no-pub --file-reporter="json:$browser_reports/ui.jsonl" --platform chrome test/margin_chrome.dart)
+(
+  cd packages/molecule_ui
+  flutter test --no-pub --file-reporter="json:$browser_reports/ui.jsonl" --platform chrome test/margin_chrome.dart
+  tmp=$(mktemp -d)
+  shepherd=$(node -p "require('../../../packages/app/bonds/tour/shepherd/package.json').dependencies['shepherd.js']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "shepherd.js@$shepherd"
+  node test/shepherd.mjs "$tmp/node_modules" "$browser_reports/shepherd.jsonl"
+)
 (
   cd packages/molecule_providers
-  flutter test --no-pub --file-reporter="json:$browser_reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
+  flutter test --no-pub --file-reporter="json:$browser_reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/blob_web_chrome.dart test/web_push_chrome.dart test/version_chrome.dart test/pwa_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/voice_engines_chrome.dart test/whistle_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
   tmp=$(mktemp -d)
+  mixpanel=$(node -p "require('../../../packages/app/bonds/analytics/mixpanel/package.json').dependencies['mixpanel-browser']")
+  posthog=$(node -p "require('../../../packages/app/bonds/analytics/posthog/package.json').dependencies['posthog-js']")
+  sio_client=$(node -p "require('../../../packages/app/bonds/realtime/socketio/package.json').dependencies['socket.io-client']")
+  sio_server=$(node -p "require('../../../packages/app/bonds/realtime/socketio/package.json').devDependencies['socket.io']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "mixpanel-browser@$mixpanel" "posthog-js@$posthog" "socket.io-client@$sio_client" "socket.io@$sio_server"
+  node test/analytics_web.mjs "$tmp/node_modules" "$browser_reports/analytics.jsonl"
+  node test/realtime.mjs "$tmp/node_modules" "$browser_reports/realtime.jsonl"
   version=$(node -p "require('../../../packages/app/bonds/client-search/minisearch/package.json').dependencies.minisearch")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "minisearch@$version"
   node test/minisearch.mjs "$tmp/node_modules" "$browser_reports/minisearch.jsonl"
@@ -45,7 +59,7 @@ browser_reports="$(mktemp -d)"
   flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
   flutter test --no-pub --file-reporter="json:$browser_reports/preview.jsonl" test/live_preview_chromium.dart
 )
-(cd packages/molecule_device && flutter test --no-pub --file-reporter="json:$browser_reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart test/lifecycle_chrome.dart)
+(cd packages/molecule_device && flutter test --no-pub --file-reporter="json:$browser_reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart test/lifecycle_chrome.dart test/biometrics_chrome.dart test/camera_chrome.dart)
 (
   cd packages/molecule_features
   version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
@@ -63,6 +77,14 @@ browser_reports="$(mktemp -d)"
   leaflet=$(node -p "require('../../../packages/app/bonds/maps/leaflet/package.json').dependencies.leaflet")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "leaflet@$leaflet"
   node test/leaflet.mjs "$tmp/node_modules" "$browser_reports/leaflet.jsonl"
+  tanstack=$(node -p "require('../../../packages/app/bonds/data-table/tanstack/package.json').dependencies['@tanstack/table-core']")
+  photoswipe=$(node -p "require('../../../packages/app/bonds/gallery/photoswipe/package.json').dependencies.photoswipe")
+  cropperjs=$(node -p "require('../../../packages/app/bonds/image-crop/cropperjs/package.json').dependencies.cropperjs")
+  quill=$(node -p "require('../../../packages/app/bonds/rich-text/quill/package.json').dependencies.quill")
+  dompurify=$(node -p "require('../../../packages/app/bonds/rich-text/quill/package.json').dependencies.dompurify")
+  monaco=$(node -p "require('../../../packages/app/bonds/code-editor/monaco/package.json').devDependencies['monaco-editor']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "@tanstack/table-core@$tanstack" "photoswipe@$photoswipe" "cropperjs@$cropperjs" "quill@$quill" "dompurify@$dompurify" "monaco-editor@$monaco"
+  node test/web_bonds.mjs "$tmp/node_modules" "$browser_reports/web_bonds.jsonl"
 )
 (
   cd packages/molecule_providers
@@ -75,10 +97,18 @@ browser_reports="$(mktemp -d)"
 )
 (
   cd packages/molecule_http
+  node test/http.mjs "$browser_reports/http.jsonl"
   tmp=$(mktemp -d)
   version=$(node -p "require('../../../packages/app/bonds/http/axios/package.json').devDependencies.axios")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "axios@$version"
   node test/axios.mjs "$tmp/node_modules/axios" "$browser_reports/axios.jsonl"
+)
+(
+  cd packages/molecule_sqlite
+  tmp=$(mktemp -d)
+  version=$(node -p "require('../../../packages/app/bonds/local-database/sqlite-wasm/package.json').dependencies['@sqlite.org/sqlite-wasm']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "@sqlite.org/sqlite-wasm@$version"
+  node test/sqlite_wasm.mjs "$tmp/node_modules/@sqlite.org/sqlite-wasm" "$browser_reports/sqlite_wasm.jsonl"
 )
 python3 scripts/parity.py --check --browser-reports "$browser_reports"
 ```
@@ -184,12 +214,11 @@ and application commands. Supply event drop and resize callbacks to persist
 edits. The default minimum resize duration is 30 minutes. Use `ClassSchedule`
 for weekly hour slots and `DayTimeline` for fractional start and end times.
 
-`FlutterCharts.supportedTypes` lists the eight available renderers. For map
+`FlutterCharts.supportedTypes` lists all 14 available renderers. For map
 tiles, provide a style with attribution and your app package name. Omit
 the style to draw vector overlays without network requests. Mount
 `MoleculeMap` before projecting coordinates or capturing a PNG. Dispose
-controllers when their owner goes away. The map and chart providers have
-partial upstream coverage. Check the manifest before choosing an integration.
+controllers when their owner goes away.
 
 ## Editing and inspection
 
@@ -430,6 +459,6 @@ cancel outstanding requests and discard the queue.
 
 The binding conformance suite reads inputs and expected values from the
 shared framework cases on `main`. It checks chat history merges and local
-messages against all 15 examples, then replays eight store cases with both
-ValueNotifier and Riverpod. The remaining framework bindings are still
-partial. Run `node scripts/sync-bindings.mjs` when these fixtures change.
+messages against all 15 examples, replays eight store cases with both
+ValueNotifier and Riverpod, and verifies the full framework binding suite.
+Run `node scripts/sync-bindings.mjs` when these fixtures change.

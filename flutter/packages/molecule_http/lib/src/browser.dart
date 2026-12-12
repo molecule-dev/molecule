@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:http/browser_client.dart';
@@ -30,7 +31,9 @@ Future<http.StreamedResponse> send(
   );
   if (release == null) return client.send(request);
   final abort = web.AbortController();
-  request.abortTrigger?.then((_) => abort.abort());
+  if (request.abortTrigger case final trigger?) {
+    unawaited(trigger.then((_) => abort.abort()));
+  }
   try {
     final body = await request.finalize().toBytes();
     final response = await web.window
@@ -42,7 +45,7 @@ Future<http.StreamedResponse> send(
             headers: request.headers.jsify()! as web.HeadersInit,
             credentials: withCredentials ? 'include' : 'same-origin',
             signal: abort.signal,
-            redirect: 'error',
+            redirect: request.followRedirects ? 'follow' : 'error',
             keepalive: true,
           ),
         )
@@ -59,11 +62,12 @@ Future<http.StreamedResponse> send(
       response.status,
       headers: headers,
       request: request,
+      contentLength: bytes.length,
       reasonPhrase: response.statusText,
     );
   } catch (_) {
-    if (abort.signal.aborted) throw http.RequestAbortedException();
-    throw http.ClientException('Failed to fetch');
+    if (abort.signal.aborted) throw http.RequestAbortedException(request.url);
+    throw http.ClientException('Failed to fetch', request.url);
   } finally {
     release();
   }

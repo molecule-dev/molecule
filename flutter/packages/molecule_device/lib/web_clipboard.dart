@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -18,12 +19,22 @@ class WebClipboard extends ClipboardProvider {
   @override
   ClipboardCapabilities get capabilities {
     final rich = globalContext.has('ClipboardItem');
+    final canRead = _has('readText');
+    final canWrite = _has('writeText') || legacyCopyFallback;
+    final canReadHtml = rich && _has('read');
+    final canReadImage = rich && _has('read');
+    final canWriteImage = rich && _has('write');
     return ClipboardCapabilities(
-      canRead: _has('readText'),
-      canWrite: _has('writeText') || legacyCopyFallback,
-      canReadHtml: rich && _has('read'),
-      canReadImage: rich && _has('read'),
-      canWriteImage: rich && _has('write'),
+      canRead: canRead,
+      canWrite: canWrite,
+      canReadHtml: canReadHtml,
+      canReadImage: canReadImage,
+      canWriteImage: canWriteImage,
+      availableTypes: {
+        if (canRead || canWrite) 'text/plain',
+        if (canReadHtml || canWriteImage) 'text/html',
+        if (canReadImage || canWriteImage) 'image/png',
+      },
     );
   }
 
@@ -38,43 +49,77 @@ class WebClipboard extends ClipboardProvider {
       }
     }
     if (legacyCopyFallback) {
-      final area = web.HTMLTextAreaElement()
-        ..value = text
-        ..readOnly = true;
-      final previous = web.document.activeElement;
-      web.document.body!.append(area);
-      try {
-        area.select();
-        if (web.document.execCommand('copy')) return;
-      } finally {
-        area.remove();
-        if (previous != null && previous.isA<web.HTMLElement>())
-          (previous as web.HTMLElement).focus();
+      final body = web.document.body;
+      if (body != null) {
+        final area = web.HTMLTextAreaElement()
+          ..value = text
+          ..readOnly = true;
+        area.style
+          ..position = 'fixed'
+          ..top = '0'
+          ..left = '-9999px';
+        final previous = web.document.activeElement;
+        body.append(area);
+        var copied = false;
+        try {
+          area.select();
+          try {
+            copied = web.document.execCommand('copy');
+          } catch (_) {
+            copied = false;
+          }
+        } finally {
+          area.remove();
+          if (previous != null && previous.isA<web.HTMLElement>()) {
+            (previous as web.HTMLElement).focus();
+          }
+        }
+        if (copied) return;
       }
     }
     throw UnsupportedError('Clipboard unavailable');
   }
 
   @override
-  Future<void> write(ClipboardContent content) async {
-    if ((content.image == null && content.html == null) ||
-        !capabilities.canWriteImage) {
-      if (content.image != null && content.plain.isEmpty)
+  Future<void> write(ClipboardContent content, {WriteOptions? options}) async {
+    final raw = content.data;
+    final hasRich =
+        content.image != null ||
+        content.html != null ||
+        (raw != null && raw.type != 'text/plain');
+    if (!hasRich || !capabilities.canWriteImage) {
+      if (content.image != null && content.plain.isEmpty) {
         throw UnsupportedError('Image clipboard unavailable');
-      return writeText(content.plain);
+      }
+      final fallback = content.plain.isNotEmpty
+          ? content.plain
+          : (raw != null && raw.value is String ? raw.value as String : '');
+      return writeText(fallback);
     }
     final parts = JSObject();
     void add(String mime, JSAny data) {
       parts[mime] = web.Blob([data].toJS, web.BlobPropertyBag(type: mime));
     }
 
-    if (content.text != null || content.html != null || content.url != null)
+    if (content.text != null || content.html != null || content.url != null) {
       add('text/plain', content.plain.toJS);
+    }
     if (content.html != null) add('text/html', content.html!.toJS);
     if (content.image != null) {
-      if (!content.imageType.startsWith('image/'))
+      if (!content.imageType.startsWith('image/')) {
         throw ArgumentError.value(content.imageType);
+      }
       add(content.imageType, content.image!.toJS);
+    }
+    if (raw != null) {
+      final val = raw.value;
+      if (val is String) {
+        add(raw.type, val.toJS);
+      } else if (val is Uint8List) {
+        add(raw.type, val.toJS);
+      } else {
+        throw ArgumentError.value(val, 'data.value');
+      }
     }
     await _clipboard!.write([web.ClipboardItem(parts)].toJS).toDart;
   }
@@ -93,8 +138,9 @@ class WebClipboard extends ClipboardProvider {
 
   @override
   Future<String> readText() async {
-    if (!capabilities.canRead)
+    if (!capabilities.canRead) {
       throw UnsupportedError('Clipboard reading unavailable');
+    }
     return (await _clipboard!.readText().toDart).toDart;
   }
 
@@ -102,26 +148,38 @@ class WebClipboard extends ClipboardProvider {
   Future<ClipboardContent> read({Set<String>? preferredTypes}) async {
     String? text, html;
     web.Blob? image;
+    ClipboardRawData? raw;
     for (final item in await _items()) {
       for (final mime in item.types.toDart) {
         final type = mime.toDart;
         if (preferredTypes != null && !preferredTypes.contains(type)) continue;
-        if (type == 'text/plain')
+        if (type == 'text/plain') {
           text ??=
               (await (await item.getType(type).toDart).text().toDart).toDart;
-        if (type == 'text/html')
+        } else if (type == 'text/html') {
           html ??=
               (await (await item.getType(type).toDart).text().toDart).toDart;
-        if (type.startsWith('image/'))
+        } else if (type.startsWith('image/')) {
           image ??= await item.getType(type).toDart;
+        } else if (raw == null) {
+          final blob = await item.getType(type).toDart;
+          final bytes = (await blob.arrayBuffer().toDart).toDart.asUint8List();
+          raw = ClipboardRawData(type: type, value: bytes);
+        }
       }
     }
     if (text == null &&
         html == null &&
         image == null &&
+        raw == null &&
         capabilities.canRead &&
-        (preferredTypes == null || preferredTypes.contains('text/plain')))
-      text = await readText();
+        (preferredTypes == null || preferredTypes.contains('text/plain'))) {
+      try {
+        text = await readText();
+      } catch (_) {
+        return const ClipboardContent();
+      }
+    }
     return ClipboardContent(
       text: text,
       html: html,
@@ -129,6 +187,7 @@ class WebClipboard extends ClipboardProvider {
       image: image == null
           ? null
           : (await image.arrayBuffer().toDart).toDart.asUint8List(),
+      data: raw,
     );
   }
 }

@@ -200,4 +200,99 @@ void main() {
       expect(find.text('Playback failed'), findsOneWidget);
     },
   );
+
+  test('video bond helpers, typed PlayerEvent emitter, quality levels, controls, fullscreen and PiP work', () async {
+    addTearDown(() => unbond(videoBond));
+    expect(hasVideoProvider(), isFalse);
+    final native = const NativeVideoProvider();
+    expect(native.name, 'video_player');
+    expect(native.isLoaded, isTrue);
+    expect(native.supportsHls, isTrue);
+    expect(native.supportsDash, isTrue);
+
+    final provider = _Provider();
+    setVideoProvider(provider);
+    expect(hasVideoProvider(), isTrue);
+    expect(getVideoProvider(), same(provider));
+
+    final session = VideoSession(
+      provider: provider,
+      tracks: [
+        CaptionTrack(
+          Uri.parse('en.vtt'),
+          'en',
+          'English',
+          kind: TextTrackKind.captions,
+          isDefault: true,
+        ),
+      ],
+    );
+    addTearDown(session.dispose);
+    final log = <PlayerEvent>[];
+    final unsubSeek = session.on(
+      PlayerEvent.seeked,
+      (_) => log.add(PlayerEvent.seeked),
+    );
+    session.on(
+      PlayerEvent.volumechange,
+      (_) => log.add(PlayerEvent.volumechange),
+    );
+    session.on(PlayerEvent.ratechange, (_) => log.add(PlayerEvent.ratechange));
+    session.on(
+      PlayerEvent.fullscreenchange,
+      (_) => log.add(PlayerEvent.fullscreenchange),
+    );
+    session.on(
+      PlayerEvent.enterpictureinpicture,
+      (_) => log.add(PlayerEvent.enterpictureinpicture),
+    );
+    session.on(
+      PlayerEvent.leavepictureinpicture,
+      (_) => log.add(PlayerEvent.leavepictureinpicture),
+    );
+    session.on(
+      PlayerEvent.qualitychange,
+      (_) => log.add(PlayerEvent.qualitychange),
+    );
+
+    await session.load([
+      VideoSource(Uri.parse('hd'), label: '1080p', bitrate: 5000),
+      VideoSource(Uri.parse('sd'), label: '480p', bitrate: 1500),
+    ]);
+    expect(session.getQualityLevels().map((q) => q.label), ['1080p', '480p']);
+    await session.setQuality('480p');
+    expect(session.quality?.label, '480p');
+    await session.setTextTrack('en');
+    expect(session.getActiveTextTrack()?.kind, TextTrackKind.captions);
+    await session.setTextTrack(null);
+    expect(session.getActiveTextTrack(), isNull);
+
+    await session.seek(const Duration(seconds: 12));
+    unsubSeek();
+    await session.seek(const Duration(seconds: 20));
+    await session.setVolume(0.5);
+    await session.setPlaybackRate(1.25);
+    session.toggleFullscreen();
+    session.togglePip();
+    session.togglePip();
+    session.hideControls();
+    expect(session.controlsVisible, isFalse);
+    session.showControls();
+    expect(session.controlsVisible, isTrue);
+    expect(session.snapshot.fullscreen, isTrue);
+    expect(session.snapshot.pip, isFalse);
+    expect(log.where((e) => e == PlayerEvent.seeked).length, 1);
+    expect(
+      log,
+      containsAll([
+        PlayerEvent.qualitychange,
+        PlayerEvent.volumechange,
+        PlayerEvent.ratechange,
+        PlayerEvent.fullscreenchange,
+        PlayerEvent.enterpictureinpicture,
+        PlayerEvent.leavepictureinpicture,
+      ]),
+    );
+    expect(const ControlsConfig().playbackRates, [0.5, 1.0, 1.25, 1.5, 2.0]);
+  });
 }

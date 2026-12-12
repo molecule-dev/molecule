@@ -115,63 +115,97 @@ class _ThreeState extends State<ThreeViewer>
   Widget build(BuildContext context) {
     final theme = Theme.of(context).colorScheme;
     final model = mesh;
-    if (failed)
-      return Center(
-        child: Text(
-          t('threeViewer.error', defaultValue: 'Failed to load 3D model.'),
-        ),
-      );
-    if (model == null)
-      return Center(
-        child: CircularProgressIndicator(
-          semanticsLabel: t(
-            'threeViewer.loading',
-            defaultValue: 'Loading 3D model…',
-          ),
-        ),
-      );
     void magnify(double z) => setState(() => zoom = z.clamp(.1, 10));
-    return Semantics(
-      label: t('threeViewer.aria.canvas', defaultValue: '3D model viewer'),
-      onIncrease: () => magnify(zoom * 1.1),
-      onDecrease: () => magnify(zoom / 1.1),
-      child: Listener(
-        onPointerSignal: (e) {
-          if (e is PointerScrollEvent)
-            GestureBinding.instance.pointerSignalResolver.register(
-              e,
-              (_) => magnify(zoom * math.exp(-e.scrollDelta.dy * .001)),
-            );
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onScaleStart: (_) => initial = zoom,
-          onScaleUpdate: (e) {
-            yaw += e.focalPointDelta.dx * .01;
-            pitch = (pitch + e.focalPointDelta.dy * .01).clamp(
-              -math.pi / 2,
-              math.pi / 2,
-            );
-            magnify(initial * e.scale);
-          },
+    return LayoutBuilder(
+      builder: (context, box) {
+        final height = box.hasBoundedHeight
+            ? math.max(box.maxHeight, 240.0)
+            : 240.0;
+        final width = box.hasBoundedWidth ? box.maxWidth : 240.0;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 240),
           child: ColoredBox(
             color: widget.background ?? theme.surface,
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: MeshPainter(
-                model,
-                widget.cameraTarget ?? model.center,
-                yaw,
-                pitch,
-                zoom,
-                spin,
-                theme,
-                widget.lighting,
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (model != null && !failed)
+                    Semantics(
+                      label: t(
+                        'threeViewer.aria.canvas',
+                        defaultValue: '3D model viewer',
+                      ),
+                      onIncrease: () => magnify(zoom * 1.1),
+                      onDecrease: () => magnify(zoom / 1.1),
+                      child: Listener(
+                        onPointerSignal: (e) {
+                          if (e is PointerScrollEvent) {
+                            GestureBinding.instance.pointerSignalResolver
+                                .register(
+                                  e,
+                                  (_) => magnify(
+                                    zoom * math.exp(-e.scrollDelta.dy * .001),
+                                  ),
+                                );
+                          }
+                        },
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onScaleStart: (_) => initial = zoom,
+                          onScaleUpdate: (e) {
+                            yaw += e.focalPointDelta.dx * .01;
+                            pitch = (pitch + e.focalPointDelta.dy * .01).clamp(
+                              -math.pi / 2,
+                              math.pi / 2,
+                            );
+                            magnify(initial * e.scale);
+                          },
+                          child: CustomPaint(
+                            size: Size(width, height),
+                            painter: MeshPainter(
+                              model,
+                              widget.cameraTarget ?? model.center,
+                              yaw,
+                              pitch,
+                              zoom,
+                              spin,
+                              theme,
+                              widget.lighting,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (failed)
+                    Center(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          t(
+                            'threeViewer.error',
+                            defaultValue: 'Failed to load 3D model.',
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (model == null)
+                    Center(
+                      child: CircularProgressIndicator(
+                        semanticsLabel: t(
+                          'threeViewer.loading',
+                          defaultValue: 'Loading 3D model…',
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

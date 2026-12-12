@@ -147,7 +147,88 @@ class ChartLegend extends StatelessWidget {
   }
 }
 
-enum ChartType { line, area, bar, pie, doughnut, scatter, bubble, radar, polar }
+enum ChartType {
+  line,
+  area,
+  bar,
+  pie,
+  doughnut,
+  scatter,
+  bubble,
+  radar,
+  polar,
+  heatmap,
+  treemap,
+  funnel,
+  gauge,
+  candlestick,
+}
+
+enum ChartAxisType { linear, logarithmic, category, time, timeseries }
+
+enum ChartPosition { top, bottom, left, right }
+
+class AxisConfig {
+  const AxisConfig({
+    this.type = ChartAxisType.linear,
+    this.title,
+    this.min,
+    this.max,
+    this.beginAtZero = false,
+    this.grid = true,
+    this.stacked = false,
+    this.position,
+    this.tickFormatter,
+  });
+  final ChartAxisType type;
+  final String? title;
+  final double? min, max;
+  final bool beginAtZero, grid, stacked;
+  final ChartPosition? position;
+  final String Function(num)? tickFormatter;
+}
+
+class LegendConfig {
+  const LegendConfig({
+    this.display = true,
+    this.position = ChartPosition.bottom,
+    this.align = 'center',
+    this.onClick,
+  });
+  final bool display;
+  final ChartPosition position;
+  final String align;
+  final ValueChanged<int>? onClick;
+}
+
+class TooltipConfig {
+  const TooltipConfig({
+    this.enabled = true,
+    this.mode = 'index',
+    this.intersect = false,
+  });
+  final bool enabled, intersect;
+  final String mode;
+}
+
+class AnimationConfig {
+  const AnimationConfig({
+    this.duration = Duration.zero,
+    this.easing = 'easeOutQuart',
+    this.delay = Duration.zero,
+    this.loop = false,
+  });
+  final Duration duration, delay;
+  final String easing;
+  final bool loop;
+}
+
+class FontConfig {
+  const FontConfig({this.family, this.size, this.weight});
+  final String? family;
+  final double? size;
+  final FontWeight? weight;
+}
 
 class ChartPoint {
   const ChartPoint(
@@ -170,6 +251,16 @@ class ChartDataset {
     this.label,
     List<ChartPoint> points, {
     this.color,
+    this.borderColor,
+    this.borderWidth = 2,
+    this.fill = false,
+    this.tension,
+    this.pointRadius,
+    this.pointStyle,
+    this.stack,
+    this.yAxisId,
+    this.xAxisId,
+    this.order = 0,
     this.hidden = false,
     this.curved = false,
   }) : points = List.unmodifiable(points);
@@ -177,21 +268,49 @@ class ChartDataset {
     String label,
     List<num> values, {
     Color? color,
+    Color? borderColor,
+    double borderWidth = 2,
+    bool fill = false,
+    double? tension,
+    String? stack,
+    int order = 0,
     bool hidden = false,
+    bool curved = false,
   }) => ChartDataset(
     label,
     [for (final n in values) ChartPoint(n.toDouble())],
     color: color,
+    borderColor: borderColor,
+    borderWidth: borderWidth,
+    fill: fill,
+    tension: tension,
+    stack: stack,
+    order: order,
     hidden: hidden,
+    curved: curved,
   );
   final String label;
   final List<ChartPoint> points;
-  final Color? color;
-  final bool hidden, curved;
+  final Color? color, borderColor;
+  final double borderWidth;
+  final double? tension, pointRadius;
+  final String? pointStyle, stack, yAxisId, xAxisId;
+  final int order;
+  final bool hidden, curved, fill;
   ChartDataset copy({bool? hidden, List<ChartPoint>? points}) => ChartDataset(
     label,
     points ?? this.points,
     color: color,
+    borderColor: borderColor,
+    borderWidth: borderWidth,
+    fill: fill,
+    tension: tension,
+    pointRadius: pointRadius,
+    pointStyle: pointStyle,
+    stack: stack,
+    yAxisId: yAxisId,
+    xAxisId: xAxisId,
+    order: order,
     hidden: hidden ?? this.hidden,
     curved: curved,
   );
@@ -205,22 +324,147 @@ class ChartConfig {
     this.title,
     this.palette = 'default',
     this.legend = true,
+    this.legendConfig,
+    this.tooltipConfig,
+    this.animationConfig,
+    this.fontConfig,
+    this.xAxis,
+    this.yAxis,
+    this.responsive = true,
+    this.maintainAspectRatio = true,
+    this.aspectRatio,
+    this.padding,
     this.duration = Duration.zero,
     this.minY,
     this.maxY,
     this.grid = true,
     this.onPoint,
+    this.onHover,
+    this.onResize,
   });
   final ChartType type;
   final List<String> labels;
   final List<ChartDataset> datasets;
   final String? title;
   final String palette;
-  final bool legend, grid;
+  final bool legend, grid, responsive, maintainAspectRatio;
+  final LegendConfig? legendConfig;
+  final TooltipConfig? tooltipConfig;
+  final AnimationConfig? animationConfig;
+  final FontConfig? fontConfig;
+  final AxisConfig? xAxis, yAxis;
+  final double? aspectRatio;
+  final EdgeInsets? padding;
   final Duration duration;
   final double? minY, maxY;
   final void Function(int dataset, int index)? onPoint;
+  final void Function(int dataset, int index)? onHover;
+  final ValueChanged<Size>? onResize;
 }
+
+void setChartProvider(ChartProvider provider) => bond(chartBond, provider);
+bool hasChartProvider() => isBonded(chartBond);
+ChartProvider getChartProvider() => get(chartBond) ?? const FlutterCharts();
+ChartInstance createChart(ChartConfig config) =>
+    getChartProvider().createChart(config);
+ChartInstance createLineChart(
+  List<ChartDataset> datasets, {
+  List<String> labels = const [],
+  String? title,
+  String palette = 'default',
+}) => createChart(
+  ChartConfig(
+    type: ChartType.line,
+    datasets: datasets,
+    labels: labels,
+    title: title,
+    palette: palette,
+  ),
+);
+ChartInstance createBarChart(
+  List<ChartDataset> datasets, {
+  List<String> labels = const [],
+  String? title,
+  String palette = 'default',
+}) => createChart(
+  ChartConfig(
+    type: ChartType.bar,
+    datasets: datasets,
+    labels: labels,
+    title: title,
+    palette: palette,
+  ),
+);
+ChartInstance createPieChart(
+  List<ChartDataset> datasets, {
+  List<String> labels = const [],
+  String? title,
+  String palette = 'default',
+}) => createChart(
+  ChartConfig(
+    type: ChartType.pie,
+    datasets: datasets,
+    labels: labels,
+    title: title,
+    palette: palette,
+  ),
+);
+ChartInstance createDoughnutChart(
+  List<ChartDataset> datasets, {
+  List<String> labels = const [],
+  String? title,
+  String palette = 'default',
+}) => createChart(
+  ChartConfig(
+    type: ChartType.doughnut,
+    datasets: datasets,
+    labels: labels,
+    title: title,
+    palette: palette,
+  ),
+);
+ChartInstance createAreaChart(
+  List<ChartDataset> datasets, {
+  List<String> labels = const [],
+  String? title,
+  String palette = 'default',
+}) => createChart(
+  ChartConfig(
+    type: ChartType.area,
+    datasets: datasets,
+    labels: labels,
+    title: title,
+    palette: palette,
+  ),
+);
+ChartInstance createScatterChart(
+  List<ChartDataset> datasets, {
+  List<String> labels = const [],
+  String? title,
+  String palette = 'default',
+}) => createChart(
+  ChartConfig(
+    type: ChartType.scatter,
+    datasets: datasets,
+    labels: labels,
+    title: title,
+    palette: palette,
+  ),
+);
+ChartInstance createRadarChart(
+  List<ChartDataset> datasets, {
+  List<String> labels = const [],
+  String? title,
+  String palette = 'default',
+}) => createChart(
+  ChartConfig(
+    type: ChartType.radar,
+    datasets: datasets,
+    labels: labels,
+    title: title,
+    palette: palette,
+  ),
+);
 
 abstract interface class ChartProvider {
   String get name;
@@ -315,15 +559,22 @@ class ChartInstance extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String> toBase64Image() async {
+  Future<String> toBase64Image({
+    String type = 'image/png',
+    double? quality,
+  }) async {
     final boundary = key.currentContext?.findRenderObject();
-    if (boundary is! RenderRepaintBoundary)
+    if (boundary is! RenderRepaintBoundary) {
       throw StateError('Chart is detached');
+    }
     final image = await boundary.toImage();
     try {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) throw StateError('PNG encoding failed');
-      return 'data:image/png;base64,' +
+      final mime = type == 'image/jpeg' || type == 'image/webp'
+          ? type
+          : 'image/png';
+      return 'data:$mime;base64,' +
           base64Encode(
             bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
           );
@@ -331,6 +582,9 @@ class ChartInstance extends ChangeNotifier {
       image.dispose();
     }
   }
+
+  ChartInstance getInstance() => this;
+  void destroy() => dispose();
 }
 
 class MoleculeChart extends StatelessWidget {
@@ -589,6 +843,34 @@ class MoleculeChart extends StatelessWidget {
                         dataEntries: [
                           for (final p in series[i].points)
                             RadarEntry(value: p.y),
+                        ],
+                      ),
+                  ],
+                ),
+                duration: config.duration,
+              );
+            case ChartType.heatmap ||
+                ChartType.treemap ||
+                ChartType.funnel ||
+                ChartType.gauge ||
+                ChartType.candlestick:
+              return BarChart(
+                BarChartData(
+                  titlesData: labels,
+                  gridData: grid,
+                  minY: config.minY,
+                  maxY: config.maxY,
+                  barGroups: [
+                    for (final (j, p) in first.indexed)
+                      BarChartGroupData(
+                        x: j,
+                        barRods: [
+                          BarChartRodData(
+                            toY: p.y,
+                            color:
+                                p.color ??
+                                chartColor(j, palette: config.palette),
+                          ),
                         ],
                       ),
                   ],

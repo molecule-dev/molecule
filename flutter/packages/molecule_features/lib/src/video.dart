@@ -51,10 +51,129 @@ class VideoSource {
   final Map<String, String> headers;
 }
 
+enum TextTrackKind { subtitles, captions, descriptions, chapters, metadata }
+
 class CaptionTrack {
-  const CaptionTrack(this.uri, this.language, this.label);
+  const CaptionTrack(
+    this.uri,
+    this.language,
+    this.label, {
+    this.kind = TextTrackKind.subtitles,
+    this.isDefault = false,
+  });
   final Uri uri;
   final String language, label;
+  final TextTrackKind kind;
+  final bool isDefault;
+}
+
+class VideoQualityLevel {
+  const VideoQualityLevel({
+    required this.id,
+    required this.label,
+    required this.index,
+    this.bitrate,
+    this.resolution,
+  });
+  final String id, label;
+  final int index;
+  final int? bitrate;
+  final String? resolution;
+}
+
+class ControlsConfig {
+  const ControlsConfig({
+    this.playPause = true,
+    this.progress = true,
+    this.currentTime = true,
+    this.duration = true,
+    this.volume = true,
+    this.mute = true,
+    this.fullscreen = true,
+    this.pip = false,
+    this.settings = false,
+    this.captions = true,
+    this.quality = false,
+    this.playbackRate = false,
+    this.download = false,
+    this.seekForward = false,
+    this.seekBackward = false,
+    this.seekTime = 10,
+    this.playbackRates = const [0.5, 1.0, 1.25, 1.5, 2.0],
+  });
+  final bool playPause,
+      progress,
+      currentTime,
+      duration,
+      volume,
+      mute,
+      fullscreen,
+      pip,
+      settings,
+      captions,
+      quality,
+      playbackRate,
+      download,
+      seekForward,
+      seekBackward;
+  final int seekTime;
+  final List<double> playbackRates;
+}
+
+enum PlayerEvent {
+  play,
+  pause,
+  ended,
+  timeupdate,
+  progress,
+  seeking,
+  seeked,
+  volumechange,
+  ratechange,
+  waiting,
+  canplay,
+  canplaythrough,
+  loadedmetadata,
+  loadeddata,
+  durationchange,
+  error,
+  fullscreenchange,
+  enterpictureinpicture,
+  leavepictureinpicture,
+  qualitychange,
+}
+
+class PlayerStateSnapshot {
+  const PlayerStateSnapshot({
+    required this.playing,
+    required this.paused,
+    required this.ended,
+    required this.seeking,
+    required this.waiting,
+    required this.fullscreen,
+    required this.pip,
+    required this.currentTime,
+    required this.duration,
+    required this.volume,
+    required this.muted,
+    required this.playbackRate,
+    required this.aspectRatio,
+    this.buffered = const [],
+    this.quality,
+  });
+  final bool playing, paused, ended, seeking, waiting, fullscreen, pip, muted;
+  final Duration currentTime, duration;
+  final double volume, playbackRate, aspectRatio;
+  final List<({Duration start, Duration end})> buffered;
+  final VideoQualityLevel? quality;
+}
+
+abstract interface class VideoProviderInfo {
+  String get name;
+  bool get isLoaded;
+  List<String> get supportedFormats;
+  bool get supportsHls;
+  bool get supportsDash;
 }
 
 abstract interface class VideoProvider {
@@ -63,8 +182,27 @@ abstract interface class VideoProvider {
   Widget view(media.VideoPlayerController player);
 }
 
-class NativeVideoProvider implements VideoProvider {
+void setVideoProvider(VideoProvider provider) => bond(videoBond, provider);
+bool hasVideoProvider() => isBonded(videoBond);
+VideoProvider getVideoProvider() =>
+    get(videoBond) ?? const NativeVideoProvider();
+
+class NativeVideoProvider implements VideoProvider, VideoProviderInfo {
   const NativeVideoProvider();
+  @override
+  String get name => 'video_player';
+  @override
+  bool get isLoaded => true;
+  @override
+  List<String> get supportedFormats => const [
+    'video/mp4',
+    'application/x-mpegURL',
+    'application/dash+xml',
+  ];
+  @override
+  bool get supportsHls => true;
+  @override
+  bool get supportsDash => true;
   @override
   Future<media.VideoPlayerController> open(VideoSource source) async {
     final type = source.mimeType ?? getVideoType(source.uri.toString());
@@ -126,9 +264,151 @@ class VideoSession extends ChangeNotifier {
   Object? _error;
   Object? get error => _error ?? state?.errorDescription;
   int _revision = 0, _trackRevision = 0;
-  bool _closed = false, _playing = false, _ended = false;
+  bool _closed = false,
+      _playing = false,
+      _ended = false,
+      _fullscreen = false,
+      _pip = false,
+      _controlsVisible = true;
   double _unmutedVolume = 1;
+  List<VideoSource> _availableSources = const [];
+  VideoQualityLevel? _activeQuality;
+  final _eventHandlers = <PlayerEvent, List<ValueChanged<Object?>>>{};
+
   bool get muted => state?.volume == 0;
+  bool get isFullscreen => _fullscreen;
+  bool get isPip => _pip;
+  bool get controlsVisible => _controlsVisible;
+  VideoQualityLevel? get quality => _activeQuality;
+  List<CaptionTrack> getTextTracks() => List.unmodifiable(tracks);
+  CaptionTrack? getActiveTextTrack() => _track;
+  Future<void> setTextTrack(String? language) => setTrack(
+    language == null
+        ? null
+        : tracks.where((t) => t.language == language).firstOrNull,
+  );
+  List<VideoQualityLevel> getQualityLevels() => [
+    for (final (i, item) in _availableSources.indexed)
+      VideoQualityLevel(
+        id: item.label ?? item.resolution ?? 'source-$i',
+        label: item.label ?? item.resolution ?? 'Source ${i + 1}',
+        index: i,
+        bitrate: item.bitrate,
+        resolution: item.resolution,
+      ),
+  ];
+  Future<void> setQuality(Object selector) async {
+    final levels = getQualityLevels();
+    VideoQualityLevel? target;
+    if (selector is int) {
+      if (selector >= 0 && selector < levels.length) target = levels[selector];
+    } else if (selector is String) {
+      for (final level in levels) {
+        if (level.id == selector || level.label == selector) {
+          target = level;
+          break;
+        }
+      }
+    }
+    if (target == null) return;
+    _activeQuality = target;
+    await load(
+      [_availableSources[target.index]],
+      autoplay: _playing,
+      muted: muted,
+      preservePosition: true,
+    );
+    _emit(PlayerEvent.qualitychange, target);
+  }
+
+  void showControls() {
+    if (_controlsVisible) return;
+    _controlsVisible = true;
+    notifyListeners();
+  }
+
+  void hideControls() {
+    if (!_controlsVisible) return;
+    _controlsVisible = false;
+    notifyListeners();
+  }
+
+  void enterFullscreen() {
+    if (_fullscreen) return;
+    _fullscreen = true;
+    _emit(PlayerEvent.fullscreenchange, true);
+    notifyListeners();
+  }
+
+  void exitFullscreen() {
+    if (!_fullscreen) return;
+    _fullscreen = false;
+    _emit(PlayerEvent.fullscreenchange, false);
+    notifyListeners();
+  }
+
+  void toggleFullscreen() => _fullscreen ? exitFullscreen() : enterFullscreen();
+
+  void enterPip() {
+    if (_pip) return;
+    _pip = true;
+    _emit(PlayerEvent.enterpictureinpicture, true);
+    notifyListeners();
+  }
+
+  void exitPip() {
+    if (!_pip) return;
+    _pip = false;
+    _emit(PlayerEvent.leavepictureinpicture, false);
+    notifyListeners();
+  }
+
+  void togglePip() => _pip ? exitPip() : enterPip();
+
+  VoidCallback on(PlayerEvent event, ValueChanged<Object?> handler) {
+    final list = _eventHandlers.putIfAbsent(event, () => []);
+    list.add(handler);
+    return () => off(event, handler);
+  }
+
+  void off(PlayerEvent event, ValueChanged<Object?> handler) {
+    _eventHandlers[event]?.remove(handler);
+  }
+
+  void _emit(PlayerEvent event, [Object? data]) {
+    if (_closed) return;
+    final copy = List<ValueChanged<Object?>>.of(
+      _eventHandlers[event] ?? const [],
+    );
+    for (final fn in copy) {
+      fn(data);
+    }
+  }
+
+  PlayerStateSnapshot get snapshot {
+    final current = state;
+    return PlayerStateSnapshot(
+      playing: current?.isPlaying ?? false,
+      paused: !(current?.isPlaying ?? false),
+      ended: _ended,
+      seeking: false,
+      waiting: current?.isBuffering ?? false,
+      fullscreen: _fullscreen,
+      pip: _pip,
+      currentTime: current?.position ?? Duration.zero,
+      duration: current?.duration ?? Duration.zero,
+      volume: current?.volume ?? 1,
+      muted: muted,
+      playbackRate: current?.playbackSpeed ?? 1,
+      aspectRatio: current?.aspectRatio ?? (16 / 9),
+      buffered: [
+        for (final range in current?.buffered ?? const <media.DurationRange>[])
+          (start: range.start, end: range.end),
+      ],
+      quality: _activeQuality,
+    );
+  }
+
   void _update() {
     if (_closed) return;
     final current = state;
@@ -139,9 +419,13 @@ class VideoSession extends ChangeNotifier {
     _playing = current.isPlaying;
     if (ended) {
       onEnded?.call();
+      _emit(PlayerEvent.ended);
     } else if (changed) {
       (_playing ? onPlay : onPause)?.call();
+      _emit(_playing ? PlayerEvent.play : PlayerEvent.pause);
     }
+    if (current.isBuffering) _emit(PlayerEvent.waiting);
+    _emit(PlayerEvent.timeupdate, current.position);
     if (!_closed) notifyListeners();
   }
 
@@ -153,6 +437,7 @@ class VideoSession extends ChangeNotifier {
   }) async {
     if (sources.isEmpty) throw ArgumentError('Provide a video source');
     if (_closed) throw StateError('Closed video session');
+    if (!preservePosition) _availableSources = List.unmodifiable(sources);
     final revision = ++_revision;
     final previous = state;
     _error = null;
@@ -225,13 +510,14 @@ class VideoSession extends ChangeNotifier {
   Future<void> seek(Duration time) async {
     final active = _player;
     if (active == null) return;
-    await active.seekTo(
-      time.isNegative
-          ? Duration.zero
-          : time > active.value.duration
-          ? active.value.duration
-          : time,
-    );
+    final clamped = time.isNegative
+        ? Duration.zero
+        : time > active.value.duration
+        ? active.value.duration
+        : time;
+    _emit(PlayerEvent.seeking, clamped);
+    await active.seekTo(clamped);
+    _emit(PlayerEvent.seeked, clamped);
   }
 
   Future<void> skip(Duration delta) =>
@@ -240,17 +526,22 @@ class VideoSession extends ChangeNotifier {
     final level = value.clamp(0.0, 1.0);
     if (level > 0) _unmutedVolume = level;
     await _player?.setVolume(level);
+    _emit(PlayerEvent.volumechange, level);
   }
 
   Future<void> toggleMute() => setVolume(muted ? _unmutedVolume : 0);
-  Future<void> setPlaybackRate(double rate) async =>
-      _player?.setPlaybackSpeed(rate);
+  Future<void> setPlaybackRate(double rate) async {
+    await _player?.setPlaybackSpeed(rate);
+    _emit(PlayerEvent.ratechange, rate);
+  }
+
   @override
   void dispose() {
     if (_closed) return;
     _closed = true;
     _revision++;
     _trackRevision++;
+    _eventHandlers.clear();
     _player?.removeListener(_update);
     unawaited(_player?.dispose());
     _player = null;

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:molecule_core/molecule_core.dart';
 import 'package:molecule_providers/molecule_providers.dart';
 
 class _Worker implements UpdateWorker {
@@ -127,5 +128,139 @@ void main() {
       '1 new feature and 1 bug fixed',
     );
     expect(summarizeReleaseNotes(entries, DateTime(2026, 4)), isNull);
+  });
+
+  test('Version bond helpers, VersionState, on/off handlers, and release notes git builder preserve upstream semantics', () async {
+    reset();
+    expect(hasVersionProvider(), isFalse);
+    final events = <(VersionEvent, Object?)>[];
+    final checker = VersionChecker(
+      initial: const VersionInfo(
+        buildId: 'build-1',
+        version: '1.0.0',
+        buildTime: '2026-03-01T00:00:00Z',
+        commitHash: 'abc1234',
+        branch: 'main',
+      ),
+      reload: () {},
+      url: Uri.https('example.org', '/version.json'),
+      client: MockClient((request) async {
+        if (request.url.path == '/release-notes.json') {
+          return http.Response(
+            jsonEncode({
+              'builtAt': '2026-03-05T10:00:00Z',
+              'entries': [
+                {
+                  'type': 'feat',
+                  'time': '2026-03-04T12:00:00Z',
+                  'text': 'Add keyboard shortcuts',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode({'buildId': 'build-2', 'version': '1.1.0'}),
+          200,
+        );
+      }),
+    );
+    addTearDown(() {
+      checker.dispose();
+      reset();
+    });
+    setVersionProvider(checker);
+    expect(hasVersionProvider(), isTrue);
+    expect(getVersionProvider(), same(checker));
+
+    final offUpdate = checker.on(
+      VersionEvent.updateAvailable,
+      (data) => events.add((VersionEvent.updateAvailable, data)),
+    );
+    expect(await checkForUpdates(), isTrue);
+    final snap = getVersionState();
+    expect(snap.buildId, 'build-1');
+    expect(snap.version, '1.0.0');
+    expect(snap.newBuildId, 'build-2');
+    expect(snap.newVersion, '1.1.0');
+    expect(snap.isUpdateAvailable, isTrue);
+    expect(snap.isServiceWorkerWaiting, isFalse);
+    expect(events, hasLength(1));
+    expect((events.single.$2 as Map)['new'], isA<VersionInfo>());
+
+    offUpdate();
+    dismissVersionUpdate();
+    expect(getVersionState().isUpdateAvailable, isFalse);
+
+    // Release-notes conventional-commit builder + HTML meta injection.
+    expect(
+      commitToReleaseNote('2026-03-02T00:00:00Z', 'test: add spec'),
+      isNull,
+    );
+    expect(
+      commitToReleaseNote('2026-03-02T00:00:00Z', 'docs(readme): update'),
+      isNull,
+    );
+    expect(
+      commitToReleaseNote(
+        '2026-03-02T00:00:00Z',
+        'feat: internal',
+        'Release-Note: none',
+      ),
+      isNull,
+    );
+    final overridden = commitToReleaseNote(
+      '2026-03-02T00:00:00Z',
+      'chore(deps): bump foo',
+      'Some details\nRelease-Note: faster cold start.',
+    );
+    expect(overridden?.type, ReleaseNoteType.other);
+    expect(overridden?.text, 'Faster cold start');
+
+    final featEntry = commitToReleaseNote(
+      '2026-03-03T00:00:00Z',
+      'feat(editor)!: add split panes.',
+    );
+    expect(featEntry?.type, ReleaseNoteType.feat);
+    expect(featEntry?.text, 'Add split panes');
+
+    final built = buildReleaseNotesFromGit(
+      runGit: (args) {
+        if (args.contains('-1')) return '2026-03-05T10:00:00Z\n';
+        return [
+          '2026-03-05T10:00:00Z${gitLogFieldSeparator}fix(ui): keep scroll position.${gitLogFieldSeparator}$gitLogRecordSeparator',
+          '2026-03-04T09:00:00Z${gitLogFieldSeparator}ci: tweak workflow${gitLogFieldSeparator}$gitLogRecordSeparator',
+          '2026-03-03T08:00:00Z${gitLogFieldSeparator}perf: stream large tables${gitLogFieldSeparator}$gitLogRecordSeparator',
+        ].join('\n');
+      },
+    );
+    expect(built.builtAt, '2026-03-05T10:00:00Z');
+    expect(built.entries.map((e) => e.type), [
+      ReleaseNoteType.fix,
+      ReleaseNoteType.perf,
+    ]);
+    final artifacts = createReleaseNotesBuildArtifacts(built);
+    expect(artifacts.fileName, 'release-notes.json');
+    expect(
+      artifacts.metaTag,
+      '<meta name="molecule-build-time" content="2026-03-05T10:00:00Z">',
+    );
+    final html = injectBuildTimeMeta(
+      '<html><head><title>App</title></head><body></body></html>',
+      built.builtAt,
+    );
+    expect(html, contains(artifacts.metaTag!));
+    // Re-injection replaces instead of duplicating.
+    final reInjected = injectBuildTimeMeta(html, '2026-03-06T12:00:00Z');
+    expect(RegExp('molecule-build-time').allMatches(reInjected).length, 1);
+    expect(reInjected, contains('2026-03-06T12:00:00Z'));
+
+    // Non-git failure returns empty release notes gracefully.
+    final fallback = buildReleaseNotesFromGit(
+      runGit: (_) => throw StateError('not a git repo'),
+    );
+    expect(fallback.builtAt, isNull);
+    expect(fallback.entries, isEmpty);
   });
 }

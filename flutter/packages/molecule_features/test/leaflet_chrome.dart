@@ -95,6 +95,43 @@ void main() {
     c.closePopups();
     c.clearMarkers();
     expect(host.querySelector('.leaflet-marker-icon'), isNull);
+    // Missing marker click listener returns safe no-op; styled vectors, bindPopup, off() and getSnapshot() work
+    final noop = c.onMarkerClick('unknown', (_) {});
+    noop();
+    c.addMarker(
+      const MapPin('styled', zero, title: 'Styled'),
+      popupText: 'Pinned info',
+    );
+    expect(host.querySelector('.molecule-leaflet-pin svg'), isNotNull);
+    c.addPolyline(
+      'styled-line',
+      [zero, east],
+      strokeColor: '#ff0000',
+      weight: 4,
+      strokeOpacity: 0.8,
+      dashArray: [4, 2],
+    );
+    c.addPolygon(
+      'styled-poly',
+      [zero, east, north],
+      fillColor: '#00ff00',
+      fillOpacity: 0.5,
+      strokeColor: '#003300',
+      strokeWidth: 2,
+    );
+    c.addCircle(
+      'styled-circle',
+      zero,
+      800,
+      fillColor: '#0000ff',
+      fillOpacity: 0.3,
+      strokeColor: '#000088',
+      strokeWidth: 2,
+    );
+    c.openPopup(east, 'Popup', maxWidth: 220, className: 'custom-tip');
+    expect(host.querySelector('.custom-tip'), isNotNull);
+    expect(c.getCanvas(), same(host));
+    await expectLater(c.getSnapshot(), throwsUnsupportedError);
     c.dispose();
     expect(host.querySelector('.leaflet-map-pane'), isNull);
   });

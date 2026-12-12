@@ -20,4 +20,42 @@ void main() {
     expect(await revoked, isNull);
     expect(push.pending, isEmpty);
   });
+  test('WebPush unified listeners, badge count, delivered API and destroy lifecycle work cleanly in Chromium', () async {
+    final push = WebPush(vapidPublicKey: 'test-vapid');
+    addTearDown(push.destroy);
+
+    final received = <NotificationReceivedEvent>[];
+    final actions = <NotificationActionEvent>[];
+    final offReceived = push.onNotificationReceived(received.add);
+    final offAction = push.onNotificationAction(actions.add);
+
+    const sample = PushNotification(
+      id: 'n-1',
+      title: 'Hello',
+      body: 'World',
+      data: {'route': '/inbox'},
+    );
+    push.dispatchReceived(sample);
+    push.dispatchAction(sample, actionId: 'open');
+    expect(received.single.notification.id, 'n-1');
+    expect(received.single.foreground, isTrue);
+    expect(actions.single.actionId, 'open');
+
+    offReceived();
+    offAction();
+    push.dispatchReceived(sample);
+    expect(received, hasLength(1));
+
+    expect(await push.getDelivered(), isEmpty);
+    expect(await push.getPendingLocal(), isEmpty);
+    await push.removeDelivered(['n-1']);
+    await push.removeAllDelivered();
+    await push.cancelLocal('missing');
+    await push.cancelAllLocal();
+
+    await push.setBadge(3);
+    expect(await push.getBadge(), 3);
+    await push.clearBadge();
+    expect(await push.getBadge(), 0);
+  });
 }

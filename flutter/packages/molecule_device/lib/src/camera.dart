@@ -17,6 +17,27 @@ enum PhotoFormat { jpeg, png, webp }
 
 enum CameraAccess { granted, denied, prompt }
 
+enum CameraSource { camera, photos, prompt }
+
+enum PhotoResultType { base64, dataUrl, uri }
+
+enum VideoQuality { low, medium, high }
+
+/// Captured or recorded video metadata.
+class CapturedVideo {
+  const CapturedVideo({
+    required this.uri,
+    this.webPath,
+    this.duration,
+    this.mimeType,
+  });
+
+  final String uri;
+  final String? webPath;
+  final Duration? duration;
+  final String? mimeType;
+}
+
 class CapturedPhoto {
   const CapturedPhoto(
     this.bytes,
@@ -42,12 +63,16 @@ class PhotoOptions {
     this.format = PhotoFormat.jpeg,
     this.edit,
     this.saveToGallery = false,
+    this.source = CameraSource.camera,
+    this.resultType = PhotoResultType.dataUrl,
   });
   final int quality;
   final int? width, height;
   final PhotoFormat format;
   final PhotoEdit? edit;
   final bool saveToGallery;
+  final CameraSource source;
+  final PhotoResultType resultType;
 }
 
 Uint8List _encode((Uint8List, PhotoFormat, int, int?, int?) task) {
@@ -82,14 +107,25 @@ abstract interface class CameraProvider {
     PhotoOptions options,
   });
   Future<List<CapturedPhoto>> pickPhotos({int? limit, PhotoOptions options});
-  Future<XFile?> getVideo({Duration? duration, bool front, ImageSource source});
+  Future<XFile?> getVideo({
+    Duration? duration,
+    bool front,
+    ImageSource source,
+    VideoQuality quality,
+  });
   Future<void> startPreview({bool front, ResolutionPreset resolution});
   Widget preview();
   Future<void> flipCamera();
+  Future<bool> hasTorch();
   Future<void> toggleTorch(bool enabled);
   Future<CapturedPhoto?> capturePreview({PhotoOptions options});
   Future<void> stopPreview();
   Future<void> dispose();
+}
+
+extension CameraProviderPermissions on CameraProvider {
+  Future<CameraAccess> checkPermission() => permission(request: false);
+  Future<CameraAccess> requestPermission() => permission(request: true);
 }
 
 const cameraBond = Bond<CameraProvider>('camera');
@@ -100,14 +136,21 @@ class NativeCamera implements CameraProvider {
     this.cameras = availableCameras,
     CameraController Function(CameraDescription, ResolutionPreset)? controller,
     Future<void> Function(Uint8List, String)? save,
+    Future<CameraAccess> Function({required bool request})? checkPermission,
+    Future<bool> Function(CameraController controller)? checkTorch,
   }) : _picker = picker ?? ImagePicker(),
        _create =
            controller ?? ((d, r) => CameraController(d, r, enableAudio: false)),
-       _save = save ?? ((bytes, name) => Gal.putImageBytes(bytes, name: name));
+       _save = save ?? ((bytes, name) => Gal.putImageBytes(bytes, name: name)),
+       _checkPermission = checkPermission,
+       _checkTorch = checkTorch;
   final ImagePicker _picker;
   final Future<List<CameraDescription>> Function() cameras;
   final CameraController Function(CameraDescription, ResolutionPreset) _create;
   final Future<void> Function(Uint8List, String) _save;
+  final Future<CameraAccess> Function({required bool request})?
+  _checkPermission;
+  final Future<bool> Function(CameraController controller)? _checkTorch;
   CameraController? _active;
   ResolutionPreset _resolution = ResolutionPreset.high;
   int _epoch = 0;
@@ -116,7 +159,11 @@ class NativeCamera implements CameraProvider {
     if (_disposed) throw StateError('Camera disposed');
   }
 
+  @override
   Future<CameraAccess> permission({bool request = false}) async {
+    if (_checkPermission != null) {
+      return _checkPermission(request: request);
+    }
     final access = request
         ? await Permission.camera.request()
         : await Permission.camera.status;
@@ -185,11 +232,13 @@ class NativeCamera implements CameraProvider {
     return photos;
   }
 
+  @override
   Future<XFile?> getVideo({
     Duration? duration,
     bool front = false,
     ImageSource source = ImageSource.camera,
-  }) {
+    VideoQuality quality = VideoQuality.high,
+  }) async {
     _check();
     return _picker.pickVideo(
       source: source,
@@ -232,10 +281,20 @@ class NativeCamera implements CameraProvider {
     _resolution = resolution;
   }
 
+  @override
   Future<void> flipCamera() => startPreview(
     front: _controller.description.lensDirection != CameraLensDirection.front,
     resolution: _resolution,
   );
+  @override
+  Future<bool> hasTorch() async {
+    final active = _active;
+    if (active == null) return false;
+    if (_checkTorch != null) return _checkTorch(active);
+    return active.description.lensDirection == CameraLensDirection.back;
+  }
+
+  @override
   Future<void> toggleTorch(bool enabled) =>
       _controller.setFlashMode(enabled ? FlashMode.torch : FlashMode.off);
   Future<CapturedPhoto?> capturePreview({

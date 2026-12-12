@@ -173,4 +173,75 @@ void main() {
       expect(next.user!.id, 'one');
       expect(reads, 2);
     });
+  if (kIsWeb)
+    test('BrowserTokenStore persists explicit token mode across localStorage, sessionStorage and client recreation in Chrome', () async {
+      const key = 'molecule-chrome-token-test';
+      final store = BrowserTokenStore(tokenKey: key);
+      await store.write(null);
+      addTearDown(() => store.write(null));
+
+      final transport = MockClient((request) async {
+        if (request.url.path == '/api/users/log-in') {
+          return http.Response(
+            jsonEncode({'user': profile, 'accessToken': 'chrome-tok-1'}),
+            200,
+          );
+        }
+        if (request.url.path == '/api/users/me') {
+          expect(request.headers['authorization'], 'Bearer chrome-tok-1');
+          return reply();
+        }
+        return http.Response('{}', 200);
+      });
+
+      final first = AuthClient(
+        apiBase: origin,
+        mode: CredentialMode.token,
+        tokenStore: store,
+        storagePrefix: 'browser-token-chrome:',
+        httpClient: transport,
+      );
+      addTearDown(first.dispose);
+
+      expect(
+        await first.login(
+          identifier: 'ada',
+          password: 'secret',
+          remember: true,
+        ),
+        isTrue,
+      );
+      expect(await store.read(), 'chrome-tok-1');
+
+      final reloaded = AuthClient(
+        apiBase: origin,
+        mode: CredentialMode.token,
+        tokenStore: BrowserTokenStore(tokenKey: key),
+        storagePrefix: 'browser-token-chrome:',
+        httpClient: transport,
+      );
+      addTearDown(reloaded.dispose);
+      await reloaded.initialize();
+      expect(reloaded.isAuthenticated, isTrue);
+      expect(reloaded.user!.id, 'one');
+      expect(reloaded.accessToken, 'chrome-tok-1');
+
+      // Switch persistence to sessionStorage and verify isolation from localStorage.
+      store.setRemember(false);
+      expect(await store.read(), 'chrome-tok-1');
+      final localOnly = BrowserTokenStore(
+        tokenKey: key,
+        kind: BrowserStorageKind.local,
+      );
+      expect(await localOnly.read(), isNull);
+      final sessionOnly = BrowserTokenStore(
+        tokenKey: key,
+        kind: BrowserStorageKind.session,
+      );
+      expect(await sessionOnly.read(), 'chrome-tok-1');
+
+      await first.logout();
+      expect(await localOnly.read(), isNull);
+      expect(await sessionOnly.read(), isNull);
+    });
 }

@@ -127,7 +127,7 @@ class _AccordionState<T extends Object> extends State<Accordion<T>> {
   void _toggle(T value) {
     final next = Set.of(_current);
     if (next.contains(value)) {
-      if (!widget.collapsible) return;
+      if (!widget.collapsible && next.length == 1) return;
       next.remove(value);
     } else {
       if (!widget.multiple) next.clear();
@@ -154,7 +154,9 @@ class _AccordionState<T extends Object> extends State<Accordion<T>> {
                 title: item.header,
                 enabled:
                     !item.disabled &&
-                    (widget.collapsible || !_current.contains(item.value)),
+                    (widget.collapsible ||
+                        !_current.contains(item.value) ||
+                        _current.length > 1),
                 trailing: Icon(
                   _current.contains(item.value)
                       ? Icons.expand_less
@@ -198,6 +200,7 @@ class Pagination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final i18n = I18nScope.maybeOf(context) ?? translations;
     final pages = <int>{
       for (var i = 1; i <= boundaries && i <= totalPages; i++) ...[
         i,
@@ -210,58 +213,71 @@ class Pagination extends StatelessWidget {
       )
         i,
     }.toList()..sort();
-    Widget control(
-      String key,
-      String fallback,
-      IconData icon,
-      int destination,
-    ) => IconButton(
-      tooltip: t('ui.pagination.$key', defaultValue: fallback),
-      icon: Icon(icon),
-      onPressed:
-          destination == page || destination < 1 || destination > totalPages
-          ? null
-          : () => onChanged(destination),
-    );
-    return Semantics(
-      container: true,
-      label: t('ui.pagination.nav', defaultValue: 'Pagination'),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (showFirstLast)
-            control('first', 'Go to first page', Icons.first_page, 1),
-          if (showPrevNext)
-            control(
-              'previous',
-              'Go to previous page',
-              Icons.chevron_left,
-              page - 1,
-            ),
-          for (final (index, number) in pages.indexed) ...[
-            if (index > 0 && pages[index - 1] + 1 < number)
-              Text(t('ui.icon.ellipsis', defaultValue: '…')),
-            Semantics(
-              selected: number == page,
-              child: TextButton(
-                onPressed: number == page ? null : () => onChanged(number),
-                child: Text(
-                  '$number',
-                  semanticsLabel: t(
-                    'ui.pagination.goToPage',
-                    defaultValue: 'Go to page {{page}}',
-                    values: {'page': number},
+    return ListenableBuilder(
+      listenable: i18n,
+      builder: (context, _) {
+        Widget control(
+          String key,
+          String fallback,
+          IconData icon,
+          int destination,
+        ) => IconButton(
+          tooltip: i18n.translate('ui.pagination.$key', defaultValue: fallback),
+          icon: Icon(icon),
+          onPressed:
+              destination == page || destination < 1 || destination > totalPages
+              ? null
+              : () => onChanged(destination),
+        );
+        return Semantics(
+          container: true,
+          label: i18n.translate(
+            'ui.pagination.nav',
+            defaultValue: 'Pagination',
+          ),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (showFirstLast)
+                control('first', 'Go to first page', Icons.first_page, 1),
+              if (showPrevNext)
+                control(
+                  'previous',
+                  'Go to previous page',
+                  Icons.chevron_left,
+                  page - 1,
+                ),
+              for (final (index, number) in pages.indexed) ...[
+                if (index > 0 && pages[index - 1] + 1 < number)
+                  Text(i18n.translate('ui.icon.ellipsis', defaultValue: '…')),
+                Semantics(
+                  selected: number == page,
+                  child: TextButton(
+                    onPressed: number == page ? null : () => onChanged(number),
+                    child: Text(
+                      '$number',
+                      semanticsLabel: i18n.translate(
+                        'ui.pagination.goToPage',
+                        defaultValue: 'Go to page {{page}}',
+                        values: {'page': number},
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ],
-          if (showPrevNext)
-            control('next', 'Go to next page', Icons.chevron_right, page + 1),
-          if (showFirstLast)
-            control('last', 'Go to last page', Icons.last_page, totalPages),
-        ],
-      ),
+              ],
+              if (showPrevNext)
+                control(
+                  'next',
+                  'Go to next page',
+                  Icons.chevron_right,
+                  page + 1,
+                ),
+              if (showFirstLast)
+                control('last', 'Go to last page', Icons.last_page, totalPages),
+            ],
+          ),
+        );
+      },
     );
   }
 }

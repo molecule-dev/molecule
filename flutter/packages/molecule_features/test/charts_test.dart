@@ -168,6 +168,19 @@ void main() {
                   .length,
               2,
             );
+          case ChartType.heatmap ||
+              ChartType.treemap ||
+              ChartType.funnel ||
+              ChartType.gauge ||
+              ChartType.candlestick:
+            expect(
+              tester
+                  .widget<BarChart>(find.byType(BarChart))
+                  .data
+                  .barGroups
+                  .length,
+              3,
+            );
         }
       }
       c
@@ -177,4 +190,61 @@ void main() {
       expect(find.text('No data'), findsOneWidget);
     },
   );
+
+  test('chart bond helpers, shorthand factories and extended axis/legend/dataset options work', () {
+    addTearDown(() => unbond(chartBond));
+    expect(hasChartProvider(), isFalse);
+    setChartProvider(const FlutterCharts());
+    expect(hasChartProvider(), isTrue);
+    expect(getChartProvider().name, 'fl_chart');
+
+    final line = createLineChart(
+      [a],
+      labels: const ['Jan', 'Feb', 'Mar'],
+      title: 'Trend',
+    );
+    expect(line.config.type, ChartType.line);
+    expect(line.getInstance(), same(line));
+    line.destroy();
+
+    for (final created in [
+      createBarChart([a]),
+      createPieChart([a]),
+      createDoughnutChart([a]),
+      createAreaChart([a]),
+      createScatterChart([a]),
+      createRadarChart([a]),
+    ]) {
+      created.destroy();
+    }
+
+    final stacked = ChartConfig(
+      type: ChartType.bar,
+      datasets: [
+        ChartDataset.values('A', [1, 2], stack: 's1', borderWidth: 3, order: 1),
+        ChartDataset.values('B', [3, 4], stack: 's1', tension: 0.3, order: 2),
+      ],
+      xAxis: const AxisConfig(
+        type: ChartAxisType.category,
+        stacked: true,
+        title: 'Month',
+      ),
+      yAxis: const AxisConfig(
+        type: ChartAxisType.logarithmic,
+        beginAtZero: true,
+      ),
+      legendConfig: const LegendConfig(
+        position: ChartPosition.top,
+        align: 'start',
+      ),
+      tooltipConfig: const TooltipConfig(mode: 'nearest', intersect: true),
+      animationConfig: const AnimationConfig(
+        duration: Duration(milliseconds: 250),
+      ),
+      fontConfig: const FontConfig(family: 'Inter', size: 12),
+    );
+    expect(stacked.xAxis?.stacked, isTrue);
+    expect(stacked.yAxis?.type, ChartAxisType.logarithmic);
+    expect(stacked.datasets.first.stack, 's1');
+  });
 }

@@ -171,3 +171,7 @@ class _BrowserSession implements RecordingSession {
 
   Future<void> discard() async => _finish(const RecordingResult.discarded());
 }
+
+/// Browser fallback provider matching `@molecule/app-audio-recording-expo/browser`.
+const RecordingProvider browserExpoRecordingProvider =
+    BrowserRecordingProvider();

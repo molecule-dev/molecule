@@ -100,4 +100,67 @@ void main() {
       expect(order, ['setup']);
     },
   );
+
+  test('Individual setupApp*, createDefaultHttpClientWithAuthBearer, createDefaultAuthClientWithHttpSync and optional bonds wire cleanly', () async {
+    final seen = <(String, String?)>[];
+    final transport = MockClient((req) async {
+      seen.add((req.url.path, req.headers['authorization']));
+      return http.Response('{}', 200);
+    });
+
+    String? token = 'tok-1';
+    final bearer = createDefaultHttpClientWithAuthBearer(
+      baseUrl: Uri.parse('https://example.org/api/'),
+      getToken: () => token,
+      stripApiPrefix: true,
+      authScheme: 'Token',
+      transport: transport,
+    );
+    addTearDown(bearer.httpClient.close);
+    bearer.setupHttpDefault();
+    await getHttpClient().request(
+      const RequestConfig(HttpMethod.get, '/api/items'),
+    );
+    expect(seen.single, ('/api/items', 'Token tok-1'));
+
+    reset();
+    seen.clear();
+    final synced = createDefaultAuthClientWithFetchClient(
+      apiBase: Uri.parse('https://example.org/api/'),
+      tokenStore: _Tokens(),
+      authTransport: transport,
+      httpTransport: transport,
+    );
+    addTearDown(() {
+      synced.authClient.dispose();
+      getHttpClient().close();
+    });
+    synced.setupAuthDefault();
+    await synced.authClient.setSession(
+      AuthSession(User.fromJson({'id': 'u1'}), accessToken: 'live-jwt'),
+    );
+    await getHttpClient().request(const RequestConfig(HttpMethod.get, 'me'));
+    expect(seen.last.$2, 'Bearer live-jwt');
+
+    setupAppChartsChartjs();
+    setupAppClientSearchMinisearch();
+    setupAppCodeEditorMonaco();
+    setupAppCommandPaletteCmdk();
+    setupAppDragDropDndkit();
+    setupAppKeyboardShortcutsHotkeys();
+    setupAppMapsLeaflet();
+    await setupAppRealtimeSocketio();
+    setupAppVideoHls();
+    setupAppVirtualScrollTanstack();
+    expect(isBonded(clientSearchBond), isTrue);
+    expect(isBonded(shortcutsBond), isTrue);
+    expect(isBonded(realtimeBond), isTrue);
+    expect(isBonded(optionalChartsBond), isTrue);
+    expect(isBonded(optionalCodeEditorBond), isTrue);
+    expect(isBonded(optionalCommandPaletteBond), isTrue);
+    expect(isBonded(optionalDragDropBond), isTrue);
+    expect(isBonded(optionalMapsBond), isTrue);
+    expect(isBonded(optionalVideoBond), isTrue);
+    expect(isBonded(optionalVirtualScrollBond), isTrue);
+  });
 }

@@ -177,18 +177,28 @@ void main() {
         );
         expect(requests.last.url.path, '/api/billing/status');
       }
-      for (final ok in [false, true]) {
-        responses.add(reply({'canceled': ok}));
-        await tester.tap(find.text('Cancel subscription'));
-        await tester.pumpAndSettle();
-        expect(requests.last.url.path, '/api/billing/cancel');
-        expect(jsonDecode(requests.last.body), isEmpty);
-        expect(
-          find.textContaining('Could not cancel'),
-          ok ? findsNothing : findsOneWidget,
-        );
-        expect(canceled, ok ? 1 : 0);
-      }
+      // {canceled: false} is a non-error response (no error alert, no onCanceled).
+      responses.add(reply({'canceled': false}));
+      await tester.tap(find.text('Cancel subscription'));
+      await tester.pumpAndSettle();
+      expect(requests.last.url.path, '/api/billing/cancel');
+      expect(jsonDecode(requests.last.body), isEmpty);
+      expect(find.textContaining('Could not cancel'), findsNothing);
+      expect(canceled, 0);
+
+      // An HTTP failure surfaces the cancel error alert.
+      responses.add(reply({'error': 'server error'}, 500));
+      await tester.tap(find.text('Cancel subscription'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not cancel'), findsOneWidget);
+      expect(canceled, 0);
+
+      // {canceled: true} clears the error and confirms cancellation.
+      responses.add(reply({'canceled': true}));
+      await tester.tap(find.text('Cancel subscription'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not cancel'), findsNothing);
+      expect(canceled, 1);
     },
   );
   testWidgets(
@@ -259,6 +269,272 @@ void main() {
       await tester.pumpWidget(page(false));
       await tester.pumpAndSettle();
       expect(requests, hasLength(2));
+    },
+  );
+  test('billing formatting helpers and reactive ChangeNotifier controllers manage plans, status, checkout and portal state', () async {
+    // Label & limit formatting helpers.
+    expect(billingPeriodLabel('month'), 'per month');
+    expect(billingPeriodLabel('year'), 'per year');
+    expect(billingBilledLabel('month'), 'Billed monthly');
+    expect(billingBilledLabel('year'), 'Billed annually');
+    expect(humanizeLimitKey('maxProjects'), 'Max projects');
+    expect(humanizeLimitKey('can_invite'), 'Can invite');
+    expect(billingLimitLabel('maxProjects'), 'Max projects');
+    expect(billingLimitValue(12500), '12,500');
+    expect(billingLimitValue(999999), 'Unlimited');
+    expect(billingLimitValue(true), '✓');
+    expect(billingLimitValue(false), '—');
+    expect(billingLimitValue(null), '—');
+    expect(billingLimitValue('SSO'), 'SSO');
+
+    final sampleTiers = <BillingTier>[
+      (
+        key: 'free',
+        name: 'Free',
+        prices: [
+          (period: 'month', price: r'$0', stripePriceId: null, savings: null),
+        ],
+        limits: const {'maxProjects': 3},
+        perSeat: false,
+      ),
+      (
+        key: 'pro',
+        name: 'Pro',
+        prices: [
+          (
+            period: 'month',
+            price: r'$19',
+            stripePriceId: 'p_pro',
+            savings: null,
+          ),
+        ],
+        limits: const {'maxProjects': 50},
+        perSeat: false,
+      ),
+      (
+        key: 'team',
+        name: 'Team',
+        prices: [
+          (
+            period: 'month',
+            price: r'$49',
+            stripePriceId: 'p_team',
+            savings: null,
+          ),
+        ],
+        limits: const {'maxProjects': 999999},
+        perSeat: true,
+      ),
+    ];
+    expect(autoSelectPopularTier(sampleTiers, 'month'), 'team');
+    expect(centerPopularTier(sampleTiers, 'team').map((t) => t.key).toList(), [
+      'free',
+      'team',
+      'pro',
+    ]);
+
+    // Reactive ChangeNotifier controllers.
+    responses.addAll([
+      reply({
+        'planKey': 'pro',
+        'category': 'pro',
+        'name': 'Pro',
+        'isFree': false,
+        'limits': {'maxProjects': 50},
+      }),
+      reply({
+        'data': [
+          {
+            'key': 'pro',
+            'name': 'Pro',
+            'prices': [
+              {'period': 'month', 'price': r'$19', 'stripePriceId': 'p_pro'},
+            ],
+          },
+        ],
+      }),
+      reply({'checkoutUrl': 'https://checkout.stripe.com/pay/cs_123'}),
+      reply({'canceled': false}),
+      reply({'canceled': true}),
+    ]);
+
+    final statusCtrl = BillingStatusController(billing: billing);
+    final plansCtrl = BillingPlansController(billing: billing);
+    final checkoutCtrl = BillingCheckoutController(billing: billing);
+    final portalCtrl = BillingPortalController(
+      billing: billing,
+      openPortalUrl: () async =>
+          Uri.parse('https://billing.stripe.com/session'),
+    );
+    addTearDown(() {
+      statusCtrl.dispose();
+      plansCtrl.dispose();
+      checkoutCtrl.dispose();
+      portalCtrl.dispose();
+    });
+
+    final loadedStatus = await statusCtrl.load();
+    expect(loadedStatus?.name, 'Pro');
+    expect(statusCtrl.data?.isFree, isFalse);
+    expect(statusCtrl.error, isNull);
+
+    final loadedPlans = await plansCtrl.load();
+    expect(loadedPlans?.single.key, 'pro');
+    expect(plansCtrl.loading, isFalse);
+
+    final started = await checkoutCtrl.start('p_pro');
+    expect(started?.url?.host, 'checkout.stripe.com');
+    expect(checkoutCtrl.error, isNull);
+
+    expect(await portalCtrl.cancel(), isFalse);
+    expect(portalCtrl.error, isNull);
+    expect(portalCtrl.canceled, isFalse);
+
+    expect(await portalCtrl.cancel(), isTrue);
+    expect(portalCtrl.canceled, isTrue);
+
+    final portalUri = await portalCtrl.openPortal();
+    expect(portalUri, Uri.parse('https://billing.stripe.com/session'));
+    expect(portalCtrl.portalUrl, portalUri);
+  });
+  testWidgets(
+    'BillingPricingPage renders LimitsList/LimitsItem, highlights popular tier, handles checkout and redirects unauthenticated visitors',
+    (tester) async {
+      final tiersPayload = {
+        'data': [
+          {
+            'key': 'free',
+            'name': 'Free',
+            'prices': [
+              {'period': 'month', 'price': r'$0', 'stripePriceId': null},
+            ],
+            'limits': {'maxProjects': 3, 'canExport': false},
+            'perSeat': false,
+          },
+          {
+            'key': 'pro',
+            'name': 'Pro',
+            'prices': [
+              {
+                'period': 'month',
+                'price': r'$19',
+                'stripePriceId': 'price_pro',
+                'savings': 'save 20%',
+              },
+            ],
+            'limits': {'maxProjects': 999999, 'canExport': true},
+            'perSeat': false,
+          },
+          {
+            'key': 'team',
+            'name': 'Team',
+            'prices': [
+              {
+                'period': 'month',
+                'price': r'$49',
+                'stripePriceId': 'price_team',
+              },
+            ],
+            'limits': {'maxProjects': 999999, 'canExport': true},
+            'perSeat': true,
+          },
+        ],
+      };
+
+      // Verify custom translation key billing.status.currentPlan on BillingStatusBadge.
+      final translations = Translations();
+      translations.addTranslations('en', {
+        'billing.status.currentPlan': 'Active tier: {{tierName}}',
+      });
+      setProvider(i18nBond, translations);
+      responses.add(
+        reply({
+          'name': 'Studio',
+          'category': 'pro',
+          'planKey': 'studio',
+          'isFree': true,
+        }),
+      );
+      await tester.pumpWidget(host(BillingStatusBadge(billing: billing)));
+      await tester.pumpAndSettle();
+      expect(find.text('Active tier: Studio'), findsOneWidget);
+      unbond(i18nBond);
+
+      // Authenticated PricingPage with default limits & checkout redirect.
+      final redirects = <Uri>[];
+      var updated = 0;
+      responses.addAll([
+        reply(tiersPayload),
+        reply({'checkoutUrl': 'https://checkout.stripe.com/pro'}),
+        reply({'updated': true}),
+      ]);
+      await tester.pumpWidget(
+        host(
+          BillingPricingPage(
+            billing: billing,
+            onCheckoutRedirect: redirects.add,
+            onSubscriptionUpdated: () => updated++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Choose your plan'), findsOneWidget);
+      expect(find.text('Most popular'), findsOneWidget);
+      expect(find.text('per seat'), findsOneWidget);
+      expect(find.text('Max projects: Unlimited'), findsNWidgets(2));
+      expect(find.text('Current plan'), findsOneWidget);
+      expect(find.text('Upgrade to Pro'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Upgrade to Pro'));
+      await tester.tap(find.text('Upgrade to Pro'));
+      await tester.pumpAndSettle();
+      expect(redirects.single, Uri.parse('https://checkout.stripe.com/pro'));
+
+      await tester.ensureVisible(find.text('Upgrade to Team'));
+      await tester.tap(find.text('Upgrade to Team'));
+      await tester.pumpAndSettle();
+      expect(updated, 1);
+
+      // Unauthenticated visitor failing checkout (401) gets redirected to /login + custom LimitsList.
+      final navigated = <String>[];
+      responses.addAll([
+        reply(tiersPayload),
+        reply({'error': 'Unauthorized'}, 401),
+      ]);
+      await tester.pumpWidget(
+        host(
+          BillingPricingPage(
+            key: const ValueKey('anon'),
+            billing: billing,
+            isAuthenticated: false,
+            unauthenticatedRedirect: '/login',
+            onNavigate: navigated.add,
+            renderLimits: (limits) {
+              final map = limits as Map<String, dynamic>;
+              return LimitsList(
+                children: [
+                  LimitsItem(child: Text('Projects: ${map['maxProjects']}')),
+                  LimitsItem(
+                    included: map['canExport'] == true,
+                    child: const Text('Data export'),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Data export'), findsNWidgets(3));
+      await tester.ensureVisible(find.text('Upgrade to Pro'));
+      await tester.tap(find.text('Upgrade to Pro'));
+      await tester.pumpAndSettle();
+      expect(navigated, ['/login']);
+      expect(
+        find.text('Could not start checkout. Please try again.'),
+        findsOneWidget,
+      );
     },
   );
 }

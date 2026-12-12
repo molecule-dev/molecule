@@ -13,6 +13,7 @@ import 'source_view.dart';
 
 const codeEditorBond = Bond<EditorProvider>('code-editor');
 typedef EditorPosition = ({int line, int column});
+typedef EditorSelection = ({EditorPosition start, EditorPosition end});
 typedef EditorChange = ({String path, String content, int version});
 typedef EditorTab = ({
   String path,
@@ -26,6 +27,50 @@ typedef EditorDiff = ({
   String originalContent,
   String modifiedContent,
 });
+
+enum EditorDiagnosticSeverity { error, warning, info, hint }
+
+class EditorDiagnostic {
+  const EditorDiagnostic({
+    required this.message,
+    required this.severity,
+    required this.startLine,
+    required this.startColumn,
+    required this.endLine,
+    required this.endColumn,
+    this.source,
+  });
+  final String message;
+  final EditorDiagnosticSeverity severity;
+  final int startLine, startColumn, endLine, endColumn;
+  final String? source;
+}
+
+class FixWithAIRequest {
+  const FixWithAIRequest({
+    required this.path,
+    required this.diagnostics,
+    required this.codeContext,
+    this.selectedCode,
+    required this.line,
+  });
+  final String path;
+  final List<EditorDiagnostic> diagnostics;
+  final String codeContext;
+  final String? selectedCode;
+  final int line;
+}
+
+class EditorState {
+  const EditorState({
+    required this.openFiles,
+    this.activeFile,
+    this.cursorPosition,
+  });
+  final List<EditorTab> openFiles;
+  final String? activeFile;
+  final EditorPosition? cursorPosition;
+}
 
 class EditorFile {
   const EditorFile({
@@ -42,18 +87,54 @@ class EditorFile {
 
 class EditorConfig {
   const EditorConfig({
+    this.theme,
     this.fontFamily,
     this.fontSize,
     this.wordWrap = false,
     this.readOnly = false,
+    this.minimap = true,
+    this.scrollBeyondLastLine = false,
     this.tabSize = 2,
     this.folding = true,
   }) : assert(tabSize > 0);
-  final String? fontFamily;
+  final String? theme, fontFamily;
   final double? fontSize;
-  final bool wordWrap, readOnly, folding;
+  final bool wordWrap, readOnly, minimap, scrollBeyondLastLine, folding;
   final int tabSize;
+
+  EditorConfig copyWith({
+    String? theme,
+    String? fontFamily,
+    double? fontSize,
+    bool? wordWrap,
+    bool? readOnly,
+    bool? minimap,
+    bool? scrollBeyondLastLine,
+    int? tabSize,
+    bool? folding,
+  }) => EditorConfig(
+    theme: theme ?? this.theme,
+    fontFamily: fontFamily ?? this.fontFamily,
+    fontSize: fontSize ?? this.fontSize,
+    wordWrap: wordWrap ?? this.wordWrap,
+    readOnly: readOnly ?? this.readOnly,
+    minimap: minimap ?? this.minimap,
+    scrollBeyondLastLine: scrollBeyondLastLine ?? this.scrollBeyondLastLine,
+    tabSize: tabSize ?? this.tabSize,
+    folding: folding ?? this.folding,
+  );
 }
+
+void setEditorProvider(EditorProvider provider) =>
+    bond(codeEditorBond, provider);
+bool hasEditorProvider() => isBonded(codeEditorBond);
+EditorProvider? getEditorProvider() => get(codeEditorBond);
+EditorProvider requireEditorProvider() =>
+    get(codeEditorBond) ??
+    (throw I18nError(
+      'codeEditor.error.noProvider',
+      fallback: 'No code editor provider has been bonded.',
+    ));
 
 abstract interface class EditorProvider {
   String get name;

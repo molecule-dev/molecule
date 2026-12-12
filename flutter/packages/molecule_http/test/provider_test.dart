@@ -200,4 +200,22 @@ void main() {
       expect(KeepaliveBudget.shared.inFlightBytes, 0);
     });
   }
+
+  test('requestBodyBytes and keepaliveBytesInFlight track encoded sizes across payload types', () {
+    expect(requestBodyBytes(null), 0);
+    expect(requestBodyBytes('héllo'), 6);
+    expect(requestBodyBytes(Uint8List.fromList([1, 2, 3, 4])), 4);
+    expect(requestBodyBytes({'a': 1}), 7);
+    expect(requestBodyBytes(const MultipartBody(fields: {'a': '1'})), isNull);
+
+    final budget = KeepaliveBudget();
+    final release = budget.reserve(
+      method: HttpMethod.post,
+      sameOrigin: true,
+      bytes: 128,
+    )!;
+    expect(keepaliveBytesInFlight(budget), 128);
+    release();
+    expect(keepaliveBytesInFlight(budget), 0);
+  });
 }

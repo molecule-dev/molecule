@@ -17,6 +17,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   TypedAuthClient({
     required this.adapter,
     this.onEnvelopeMismatch,
+    this.onMappedToken,
     Uri? apiBase,
     http.Client? httpClient,
     TokenStore? tokenStore,
@@ -35,8 +36,16 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
          timeout,
        ),
        _mode = mode ?? (kIsWeb ? CredentialMode.cookie : CredentialMode.token),
-       _store = kIsWeb ? null : tokenStore,
-       _refreshStore = kIsWeb ? null : refreshStore,
+       _store =
+           (mode ?? (kIsWeb ? CredentialMode.cookie : CredentialMode.token)) ==
+               CredentialMode.token
+           ? tokenStore
+           : null,
+       _refreshStore =
+           (mode ?? (kIsWeb ? CredentialMode.cookie : CredentialMode.token)) ==
+               CredentialMode.token
+           ? refreshStore
+           : null,
        _marker = signOutMarker ?? platform.signOutMarker(storagePrefix),
        _hasSessionHint = hasSessionHint ?? platform.hasSessionHint {
     if (adapter.requestEnvelope?.trim().isEmpty == true)
@@ -52,7 +61,9 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   final AuthAdapter<P, R, U> adapter;
   final void Function(AuthEventType operation, int status, List<String> fields)?
   onEnvelopeMismatch;
+  final void Function(AuthEventType operation)? onMappedToken;
   final _reported = <AuthEventType>{};
+  final _reportedMappedToken = <AuthEventType>{};
   final Duration timeout;
   final AuthTransport _transport;
   final TokenStore? _store, _refreshStore;
@@ -64,7 +75,16 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   bool _cookieCandidate = false;
   Future<void>? _restoring;
 
-  Future<void> whenRestored() => _restoring ?? Future.value();
+  Future<void> whenRestored({Duration? timeout}) {
+    if (timeout != null && timeout.isNegative) {
+      throw ArgumentError.value(timeout, 'timeout', 'Must not be negative.');
+    }
+    final restoring = _restoring;
+    if (restoring == null) return Future.value();
+    if (timeout == null) return restoring;
+    return restoring.timeout(timeout, onTimeout: () {});
+  }
+
   Future<void> validateSession() => restore();
   VoidCallback onAuthChange(ValueChanged<AuthState<P>> callback) =>
       subscribe(callback);
@@ -159,8 +179,16 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
             _checkOwner();
             final value = await action();
             _checkOwner();
-            if (!_closed)
-              _state.value = AuthState(status: _resolved, user: _user);
+            if (!_closed) {
+              final next = AuthState(status: _resolved, user: _user);
+              final current = _state.value;
+              if (current.status != next.status ||
+                  !identical(current.user, next.user) ||
+                  current.loading != next.loading ||
+                  current.error != next.error) {
+                _state.value = next;
+              }
+            }
             return value;
           } catch (error) {
             if (!_closed && generation == _generation) {
@@ -198,14 +226,48 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     notifyListeners();
   }
 
+  void _validateToken(String? token) {
+    if (token != null && (!RegExp(r'^\S+$').hasMatch(token) || token.isEmpty)) {
+      throw const AuthException('auth.error.invalidResponse');
+    }
+  }
+
+  void _applyRemember(bool? remember) {
+    if (remember == null || !_tokens) return;
+    if (_store case final BrowserTokenStore browserStore) {
+      browserStore.setRemember(remember);
+    }
+    if (_refreshStore case final BrowserTokenStore browserRefresh) {
+      browserRefresh.setRemember(remember);
+    }
+  }
+
+  Future<void> _persistTokens(
+    String? token, {
+    String? refresh,
+    bool replace = false,
+    bool? remember,
+  }) async {
+    if (!_tokens) return;
+    _validateToken(token);
+    _applyRemember(remember);
+    if (replace || refresh != null) {
+      await _refreshStore?.write(refresh);
+      _checkOwner();
+    }
+    await _store?.write(token);
+    _checkOwner();
+  }
+
   Future<void> _save(
     String? token, {
     String? refresh,
     bool replace = false,
+    bool? remember,
   }) async {
     if (!_tokens) return;
-    if (token != null && (!RegExp(r'^\S+$').hasMatch(token) || token.isEmpty))
-      throw const AuthException('auth.error.invalidResponse');
+    _validateToken(token);
+    _applyRemember(remember);
     if (replace || refresh != null) {
       await _refreshStore?.write(refresh);
       _checkOwner();
@@ -214,6 +276,16 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     await _store?.write(token);
     _checkOwner();
     _token = token;
+  }
+
+  void _reportMappedToken(AuthEventType operation) {
+    if (_tokens || onMappedToken == null) return;
+    if (!_reportedMappedToken.add(operation)) return;
+    try {
+      onMappedToken!(operation);
+    } catch (_) {
+      // Diagnostic callbacks must never alter the authentication outcome.
+    }
   }
 
   Future<void> _clear() async {
@@ -249,6 +321,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     Object? data,
     bool authenticated = false,
     AuthEventType? establish,
+    bool? remember,
   }) async {
     final response = await _transport
         .send(
@@ -288,7 +361,11 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     _checkOwner();
     if (body['twoFactorRequired'] == true) return body;
     if (establish != null) {
-      await _adopt(_decode(body, response.token), event: establish);
+      await _adopt(
+        _decode(body, response.token, operation: establish),
+        event: establish,
+        remember: remember,
+      );
     } else if (authenticated &&
         response.token != null &&
         path != adapter.logoutEndpoint) {
@@ -312,8 +389,16 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     AuthJson body,
     String? header, {
     bool renewing = false,
+    AuthEventType? operation,
   }) {
     final mapped = renewing ? _tryMap(body) : adapter.readSession?.call(body);
+    if (!_tokens &&
+        mapped?.accessToken != null &&
+        mapped!.accessToken!.isNotEmpty) {
+      _reportMappedToken(
+        operation ?? (renewing ? AuthEventType.refresh : AuthEventType.login),
+      );
+    }
     final expires = body['expiresAt'];
     final profile =
         mapped?.user ??
@@ -343,6 +428,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
   Future<void> _adopt(
     AuthSession<P> value, {
     required AuthEventType event,
+    bool? remember,
   }) async {
     _checkOwner();
     final renewing = event == AuthEventType.refresh;
@@ -356,6 +442,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
       value.accessToken,
       refresh: value.refreshToken,
       replace: !renewing,
+      remember: remember,
     );
     _checkOwner();
     _marker.signedOut = false;
@@ -437,7 +524,13 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
         authenticated: true,
       );
       _checkOwner();
-      final profile = _tryMap(response)?.user ?? adapter.readProfile(response);
+      final mapped = _tryMap(response);
+      if (!_tokens &&
+          mapped?.accessToken != null &&
+          mapped!.accessToken!.isNotEmpty) {
+        _reportMappedToken(AuthEventType.refresh);
+      }
+      final profile = mapped?.user ?? adapter.readProfile(response);
       if (!_tokens) {
         if (_marker.signedOut || shouldRestoreUser?.call(profile) == false) {
           _cookieCandidate = false;
@@ -502,34 +595,132 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     });
   }
 
-  @override
-  Future<void> setSession(AuthSession<P> session) => _queue(
-    () => _adopt(session, event: AuthEventType.login),
-    silentStart: true,
-  );
+  void _publishOptimisticSession(AuthSession<P> session) {
+    _marker.signedOut = false;
+    if (_tokens) {
+      _token = session.accessToken;
+      _refreshToken = session.refreshToken;
+    } else {
+      _cookieCandidate = true;
+    }
+    _session++;
+    _user = session.user;
+    _pendingUser = null;
+    _pendingToken = null;
+    _state.value = AuthState(status: AuthStatus.authenticated, user: _user);
+    _events.add(AuthEvent(AuthEventType.login, user: _user));
+    notifyListeners();
+    _schedule(session.expiresAt);
+  }
 
   @override
-  Future<void> setAccessToken(String? token) => _queue(() async {
-    if (!_tokens)
-      throw StateError('Cookie sessions do not expose bearer credentials');
-    if (_user != null) {
-      await _save(token);
-      _schedule();
-      return;
+  Future<void> setSession(AuthSession<P> session) {
+    _checkOpen();
+    if (_tokens && session.accessToken == null) {
+      return Future.error(const AuthException('auth.error.invalidResponse'));
     }
-    _pendingToken = token;
-    if (token != null && _pendingUser != null)
-      await _adopt(
-        AuthSession(_pendingUser!, accessToken: token),
-        event: AuthEventType.login,
+    if (_tokens) {
+      try {
+        _validateToken(session.accessToken);
+      } catch (error) {
+        return Future.error(error);
+      }
+    }
+    if (_pending == 0) {
+      _publishOptimisticSession(session);
+      return _queue(
+        () => _persistTokens(
+          session.accessToken,
+          refresh: session.refreshToken,
+          replace: true,
+        ),
+        silentStart: true,
       );
-  });
+    }
+    return _queue(
+      () => _adopt(session, event: AuthEventType.login),
+      silentStart: true,
+    );
+  }
+
+  @override
+  Future<void> setAccessToken(String? token) {
+    _checkOpen();
+    if (!_tokens) {
+      return Future.error(
+        StateError('Cookie sessions do not expose bearer credentials'),
+      );
+    }
+    try {
+      _validateToken(token);
+    } catch (error) {
+      return Future.error(error);
+    }
+    if (_pending == 0) {
+      if (_user != null) {
+        _token = token;
+        _schedule();
+        return _queue(() => _persistTokens(token), silentStart: true);
+      }
+      _pendingToken = token;
+      if (token != null && _pendingUser != null) {
+        final session = AuthSession(_pendingUser!, accessToken: token);
+        _publishOptimisticSession(session);
+        return _queue(
+          () => _persistTokens(token, replace: true),
+          silentStart: true,
+        );
+      }
+      return Future.value();
+    }
+    return _queue(() async {
+      if (_user != null) {
+        await _save(token);
+        _schedule();
+        return;
+      }
+      _pendingToken = token;
+      if (token != null && _pendingUser != null) {
+        await _adopt(
+          AuthSession(_pendingUser!, accessToken: token),
+          event: AuthEventType.login,
+        );
+      }
+    }, silentStart: true);
+  }
 
   @override
   Future<void> setUser(P? profile) {
+    _checkOpen();
     if (profile == null) {
-      if (_pending > 0 || isAuthenticated) return _endSession(remote: false);
+      if (_pending > 0 || isAuthenticated || _cookieCandidate) {
+        return _endSession(remote: false);
+      }
       _pendingUser = null;
+      return Future.value();
+    }
+    if (_pending == 0) {
+      if (_user != null) {
+        if (adapter.identity(profile) != adapter.identity(_user!)) {
+          return Future.error(
+            const AuthException('auth.error.profileSessionChanged'),
+          );
+        }
+        _user = profile;
+        _pendingUser = null;
+        _state.value = AuthState(status: _resolved, user: _user);
+        notifyListeners();
+        return Future.value();
+      }
+      _pendingUser = profile;
+      if (_pendingToken != null) {
+        final session = AuthSession(profile, accessToken: _pendingToken);
+        _publishOptimisticSession(session);
+        return _queue(
+          () => _persistTokens(session.accessToken, replace: true),
+          silentStart: true,
+        );
+      }
       return Future.value();
     }
     return _queue(() async {
@@ -548,8 +739,8 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
     }, silentStart: true);
   }
 
-  @override
-  Future<void> registerAccount(R registration) => _queue(() async {
+  /// Registers an account and returns a typed [AuthResult].
+  Future<AuthResult<P>> registerWithResult(R registration) => _queue(() async {
     await _request(
       'POST',
       adapter.registerEndpoint,
@@ -559,10 +750,21 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
         operation: AuthEventType.register,
       ),
     );
+    return AuthResult<P>(
+      user: _user,
+      accessToken: _token,
+      refreshToken: _refreshToken,
+      expiresAt: _token == null ? null : tokenExpiration(_token!),
+    );
   });
 
   @override
-  Future<bool> login({
+  Future<void> registerAccount(R registration) =>
+      registerWithResult(registration).then<void>((_) {});
+
+  /// Signs in and returns a typed [AuthResult], including [AuthChallenge]
+  /// metadata when two-factor authentication is required.
+  Future<AuthResult<P>> loginWithResult({
     required String identifier,
     required String password,
     String? twoFactorToken,
@@ -572,6 +774,7 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
       'POST',
       adapter.loginEndpoint,
       establish: AuthEventType.login,
+      remember: remember,
       data: adapter.body({
         if (identifier.contains('@'))
           'email': identifier
@@ -582,8 +785,45 @@ class TypedAuthClient<P extends Object, R extends Object, U extends Object>
         'remember': ?remember,
       }, operation: AuthEventType.login),
     );
-    return result['twoFactorRequired'] != true;
+    if (result['twoFactorRequired'] == true) {
+      return AuthResult<P>(
+        challenge: AuthChallenge(
+          twoFactorRequired: true,
+          data: Map<String, Object?>.unmodifiable(result),
+        ),
+      );
+    }
+    return AuthResult<P>(
+      user: _user,
+      accessToken: _token,
+      refreshToken: _refreshToken,
+      expiresAt: _token == null ? null : tokenExpiration(_token!),
+    );
   });
+
+  @override
+  Future<bool> login({
+    required String identifier,
+    required String password,
+    String? twoFactorToken,
+    bool? remember,
+  }) async => !(await loginWithResult(
+    identifier: identifier,
+    password: password,
+    twoFactorToken: twoFactorToken,
+    remember: remember,
+  )).twoFactorRequired;
+
+  /// Refreshes the session and returns a typed [AuthResult].
+  Future<AuthResult<P>> refreshWithResult() async {
+    await refresh();
+    return AuthResult<P>(
+      user: _user,
+      accessToken: _token,
+      refreshToken: _refreshToken,
+      expiresAt: _token == null ? null : tokenExpiration(_token!),
+    );
+  }
 
   @override
   Uri oauthUri(String provider, {String redirectTo = '/'}) {
@@ -758,8 +998,11 @@ class AuthClient extends TypedAuthClient<User, AuthJson, AuthJson>
   AuthClient({
     super.apiBase,
     super.onEnvelopeMismatch,
+    super.onMappedToken,
     super.httpClient,
     super.tokenStore,
+    super.refreshStore,
+    super.mode,
     super.timeout,
     super.hasSessionHint,
     super.cookieRestore,

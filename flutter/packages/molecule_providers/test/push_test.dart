@@ -157,4 +157,85 @@ void main() {
       expect(requests.length, 1);
     },
   );
+  test('setPushProvider, getPushProvider, hasPushProvider, enablePushNotifications and disablePushNotifications return typed PushToggleResult', () async {
+    expect(hasPushProvider(), isFalse);
+    final webAdapter = Adapter(PushPlatform.web);
+    setPushProvider(webAdapter);
+    expect(hasPushProvider(), isTrue);
+    expect(getPushProvider(), same(webAdapter));
+
+    final client = HttpClient(
+      baseUrl: Uri.parse('https://app.example/api/'),
+      transport: MockClient((request) async {
+        requests.add(request);
+        return http.Response(
+          jsonEncode(responses.removeAt(0)),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(client.close);
+
+    // Permission denied returns PushToggleResult.failed(permissionDenied) without throwing.
+    webAdapter.permission = PushPermission.denied;
+    final denied = await enablePushNotifications(http: client);
+    expect(denied.ok, isFalse);
+    expect(denied.reason, PushFailure.permissionDenied);
+
+    // Server unconfigured returns serverUnconfigured.
+    webAdapter.permission = PushPermission.granted;
+    responses.add({});
+    final unconfigured = await enablePushNotifications(http: client);
+    expect(unconfigured.ok, isFalse);
+    expect(unconfigured.reason, PushFailure.serverUnconfigured);
+
+    // Registration failure returns registerFailed with message.
+    webAdapter.failed = true;
+    responses.add({'publicKey': 'vapid-key'});
+    final regFailed = await enablePushNotifications(http: client);
+    expect(regFailed.ok, isFalse);
+    expect(regFailed.reason, PushFailure.registerFailed);
+    expect(regFailed.message, isNotEmpty);
+
+    // Full enable succeeds and persists web subscription.
+    webAdapter.failed = false;
+    responses.addAll([
+      {'publicKey': 'vapid-key'},
+      [
+        {'id': 'dev-1', 'isCurrent': true},
+      ],
+      {},
+    ]);
+    final enabled = await enablePushNotifications(http: client);
+    expect(enabled.ok, isTrue);
+    expect(enabled.reason, isNull);
+
+    // Disable succeeds even when local unregister throws.
+    webAdapter.failed = true;
+    responses.addAll([
+      [
+        {'id': 'dev-1', 'isCurrent': true, 'hasPushSubscription': true},
+      ],
+      {},
+    ]);
+    final disabled = await disablePushNotifications(http: client);
+    expect(disabled.ok, isTrue);
+
+    // readCurrentDevicePushEnabled reads server truth and degrades safely.
+    responses.add([
+      {'id': 'dev-1', 'isCurrent': true, 'hasPushSubscription': true},
+    ]);
+    expect(await readCurrentDevicePushEnabled(client), isTrue);
+
+    // Token platform & subscription helpers.
+    const androidToken = PushToken(PushPlatform.android, 'fcm-tok');
+    const iosToken = PushToken(PushPlatform.ios, 'apns-tok');
+    expect(pushPlatformFromToken(androidToken), 'fcm');
+    expect(pushPlatformFromToken(iosToken), 'apn');
+    expect(subscriptionFromToken(androidToken), {
+      'registrationId': 'fcm-tok',
+      'registrationType': 'FCM',
+    });
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:molecule_core/molecule_core.dart';
 import 'package:molecule_features/molecule_features.dart';
 
@@ -138,6 +139,97 @@ void main() {
           .html;
       expect('<br>'.allMatches(html), hasLength(2));
       expect(html, contains('a\nb'));
+    },
+  );
+
+  test('markdown merges fenced code classes, filters allowed/disallowed elements, validates components and renders MarkdownContent', () {
+    final fenced = md.render(
+      '```dart\nfinal x = 1;\n```',
+      options: const MarkdownOptions(
+        elementAttributes: {
+          'code': {'class': 'hl-block'},
+        },
+      ),
+    );
+    expect(fenced.html, contains('language-dart'));
+    expect(fenced.html, contains('hl-block'));
+
+    final allowed = md.render(
+      '# Title\n\nHello **bold** and *em*',
+      options: const MarkdownOptions(
+        allowedElements: {'p', 'strong'},
+        disallowedElements: {'strong'},
+      ),
+    );
+    expect(allowed.html, contains('<strong>bold</strong>'));
+    expect(allowed.html, isNot(contains('<h1>')));
+    expect(allowed.html, isNot(contains('<em>')));
+
+    final disallowed = md.render(
+      'Hello **bold** and *em*',
+      options: const MarkdownOptions(disallowedElements: {'em'}),
+    );
+    expect(disallowed.html, contains('<strong>bold</strong>'));
+    expect(disallowed.html, isNot(contains('<em>')));
+
+    expect(
+      () => md.render(
+        'hi',
+        options: const MarkdownOptions(components: {'p': 'custom'}),
+      ),
+      throwsA(
+        isA<I18nError>().having(
+          (e) => e.key,
+          'key',
+          'markdown.components.unsupported',
+        ),
+      ),
+    );
+
+    const native = NativeMarkdownProvider();
+    expect(native.name, 'react-markdown');
+    expect(
+      native
+          .render('hi', options: const MarkdownOptions(components: {'p': 'ok'}))
+          .html,
+      contains('<p>hi</p>'),
+    );
+    expect(
+      () => native.render(
+        'hi',
+        options: const MarkdownOptions(components: {'script': 'bad'}),
+      ),
+      throwsA(
+        isA<I18nError>().having(
+          (e) => e.key,
+          'key',
+          'markdown.components.invalid',
+        ),
+      ),
+    );
+    expect(
+      encodeMarkdownUrl('https://example.org/a b.png'),
+      'https://example.org/a%20b.png',
+    );
+    expect(escapeMarkdownHtml('<a&b>'), '&lt;a&amp;b&gt;');
+  });
+
+  testWidgets(
+    'MarkdownContent renders safe markdown and suppresses unsafe URLs on tap',
+    (tester) async {
+      final tapped = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MarkdownContent(
+              '# Guide\n\n[Safe](https://example.org) and [Unsafe](javascript:alert(1))',
+              onTapLink: (url, _) => tapped.add(url),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Guide'), findsOneWidget);
+      expect(tapped, isEmpty);
     },
   );
 }

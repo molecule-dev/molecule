@@ -79,3 +79,45 @@ OverlayPosition calculateOverlayPosition(
     top: shift(result.top, minY, maxY) + scroll.dy,
   );
 }
+
+/// Calculates tooltip placement inside [viewport] with the kit's 8px gap and
+/// 8px viewport margin using shift collision resolution.
+OverlayPosition calculateTooltipPosition(
+  Rect anchor,
+  Size surface,
+  Rect viewport, {
+  required OverlaySide placement,
+  Offset scroll = Offset.zero,
+}) => calculateOverlayPosition(
+  anchor,
+  surface,
+  viewport,
+  placement: placement,
+  offset: 8,
+  padding: 8,
+  collision: OverlayCollision.shift,
+  scroll: scroll,
+);
+
+/// Calculates dropdown menu offsets relative to [trigger] with optional scroll.
+({double top, double left}) calculateDropdownPosition(
+  Rect trigger,
+  Size menu, {
+  required OverlaySide placement,
+  OverlayAlign align = OverlayAlign.center,
+  double offset = 4,
+  Offset scroll = Offset.zero,
+}) {
+  final pos = calculateOverlayPosition(
+    trigger,
+    menu,
+    Rect.zero,
+    placement: placement,
+    align: align,
+    offset: offset,
+    padding: 0,
+    collision: OverlayCollision.none,
+    scroll: scroll,
+  );
+  return (top: pos.top, left: pos.left);
+}

@@ -53,7 +53,9 @@ String interpolate(
   onNonMatch: literal,
   onMatch: (m) {
     final key = m[1] ?? m[2]!;
-    if (!values.containsKey(key)) return m[0]!;
+    if (!values.containsKey(key)) {
+      return m[1] != null ? '{{$key}}' : '{$key}';
+    }
     final value = values[key];
     return value is DateTime
         ? DateFormat.yMd(dateLocale(locale)).format(value)

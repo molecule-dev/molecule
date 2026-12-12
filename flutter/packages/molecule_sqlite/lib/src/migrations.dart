@@ -10,7 +10,7 @@ class LocalDbError implements Exception {
   factory LocalDbError.fromJson(Map<String, Object?> data) => LocalDbError(
     data['code'] as String,
     data['message'] as String,
-    sqliteCode: data['sqliteCode'] as int?,
+    sqliteCode: (data['sqliteCode'] as num?)?.toInt(),
   );
   Map<String, Object> toJson() => {
     'code': code,
@@ -21,17 +21,42 @@ class LocalDbError implements Exception {
   String toString() => 'LocalDbError($code): $message';
 }
 
+final _quotaPattern = RegExp(
+  r'QuotaExceededError|NS_ERROR_DOM_QUOTA_REACHED',
+  caseSensitive: false,
+);
+
+/// Formats any thrown error cleanly without leaking SQL bound parameters.
+String describeError(Object? error) {
+  if (error is LocalDbError) return error.message;
+  if (error is SqliteException) return error.message;
+  return error.toString();
+}
+
+/// Returns `true` when [error] represents storage quota exhaustion.
+bool isQuotaError(Object? error) {
+  if (error is LocalDbError) return error.code == 'quota-exceeded';
+  if (error is SqliteException && (error.extendedResultCode & 255) == 13) {
+    return true;
+  }
+  return _quotaPattern.hasMatch(describeError(error));
+}
+
+/// Serializes any error into a plain wire map safe for channel/worker transport.
+Map<String, Object> toWire(Object error) => toLocalDbError(error).toJson();
+
+/// Reconstructs a [LocalDbError] from a serialized wire map.
+LocalDbError fromWire(Map<String, Object?> wire) => LocalDbError.fromJson(wire);
+
 LocalDbError toLocalDbError(Object error, {int? sqliteCode}) {
   if (error is LocalDbError) return error;
   final code =
       sqliteCode ??
       (error is SqliteException ? error.extendedResultCode : null);
   // Driver exception strings can include bound values. Keep them out of wire errors.
-  final message = error is SqliteException ? error.message : error.toString();
+  final message = describeError(error);
   final quota =
-      code != null && code & 255 == 13 ||
-      RegExp(r'QuotaExceededError|NS_ERROR_DOM_QUOTA_REACHED')
-          .hasMatch(message);
+      (code != null && code & 255 == 13) || _quotaPattern.hasMatch(message);
   return LocalDbError(
     quota
         ? 'quota-exceeded'
@@ -39,8 +64,14 @@ LocalDbError toLocalDbError(Object error, {int? sqliteCode}) {
         ? 'sql'
         : error is ArgumentError
         ? 'invalid'
-        : error is StateError && message.contains('closed')
+        : error is StateError &&
+              RegExp(
+                r'closed|destroyed',
+                caseSensitive: false,
+              ).hasMatch(message)
         ? 'closed'
+        : error is StateError && message.contains('transaction executor')
+        ? 'invalid'
         : 'unknown',
     message,
     sqliteCode: code,

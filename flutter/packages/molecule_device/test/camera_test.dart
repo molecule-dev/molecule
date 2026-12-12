@@ -149,4 +149,111 @@ void main() {
     expect(pending.disposed, isTrue);
     expect(camera.preview, throwsStateError);
   });
+
+  test('Camera supports hasTorch, permission hooks, VideoQuality/CapturedVideo/CameraSource/PhotoResultType, and validation errors', () async {
+    var access = CameraAccess.prompt;
+    var requested = false;
+    var torchSupported = true;
+    final opened = <_Controller>[];
+    final camera = NativeCamera(
+      picker: _Picker(),
+      cameras: cameras,
+      controller: (desc, _) {
+        final ctrl = _Controller(desc);
+        opened.add(ctrl);
+        return ctrl;
+      },
+      checkPermission: ({required request}) async {
+        requested = request;
+        if (request) access = CameraAccess.granted;
+        return access;
+      },
+      checkTorch: (ctrl) async =>
+          torchSupported &&
+          ctrl.description.lensDirection == CameraLensDirection.back,
+    );
+
+    // Permissions via both permission() and extension helpers
+    expect(await camera.checkPermission(), CameraAccess.prompt);
+    expect(requested, isFalse);
+    expect(await camera.requestPermission(), CameraAccess.granted);
+    expect(requested, isTrue);
+
+    // hasTorch before preview is false, during rear preview is true, after flip to front is false
+    expect(await camera.hasTorch(), isFalse);
+    await camera.startPreview(front: false);
+    expect(await camera.hasTorch(), isTrue);
+    await camera.toggleTorch(false);
+    expect(opened.last.mode, FlashMode.off);
+    await camera.flipCamera();
+    expect(await camera.hasTorch(), isFalse);
+    torchSupported = false;
+    await camera.flipCamera();
+    expect(await camera.hasTorch(), isFalse);
+    await camera.stopPreview();
+
+    // New value types
+    const video = CapturedVideo(
+      uri: 'file:///clip.mp4',
+      webPath: 'blob:clip',
+      duration: Duration(seconds: 5),
+      mimeType: 'video/mp4',
+    );
+    expect(video.uri, 'file:///clip.mp4');
+    expect(video.mimeType, 'video/mp4');
+    expect(
+      const PhotoOptions(
+        source: CameraSource.photos,
+        resultType: PhotoResultType.base64,
+      ).source,
+      CameraSource.photos,
+    );
+    expect(
+      await camera.getVideo(quality: VideoQuality.low, front: true),
+      isNull,
+    );
+
+    // Validation & error paths
+    await expectLater(camera.pickPhotos(limit: 0), throwsRangeError);
+    await expectLater(
+      camera.getPhoto(options: const PhotoOptions(quality: 101)),
+      throwsRangeError,
+    );
+    await expectLater(
+      camera.getPhoto(options: const PhotoOptions(width: 0)),
+      throwsArgumentError,
+    );
+
+    // Unavailable lens throws StateError
+    final backOnly = NativeCamera(
+      cameras: () async => [
+        const CameraDescription(
+          name: 'back',
+          lensDirection: CameraLensDirection.back,
+          sensorOrientation: 0,
+        ),
+      ],
+    );
+    await expectLater(backOnly.startPreview(front: true), throwsStateError);
+
+    // Initialize failure disposes controller cleanly
+    final failingCtrl = _FailingController((await cameras()).last);
+    final failingCam = NativeCamera(
+      cameras: cameras,
+      controller: (_, _) => failingCtrl,
+    );
+    await expectLater(failingCam.startPreview(), throwsStateError);
+    expect(failingCtrl.disposed, isTrue);
+
+    await camera.dispose();
+    await expectLater(camera.getPhoto(), throwsStateError);
+    await expectLater(camera.pickPhotos(), throwsStateError);
+    await expectLater(camera.getVideo(), throwsStateError);
+  });
+}
+
+class _FailingController extends _Controller {
+  _FailingController(super.description);
+  @override
+  Future<void> initialize() async => throw StateError('init failed');
 }

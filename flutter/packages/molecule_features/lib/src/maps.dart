@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show EagerGestureRecognizer, kTouchSlop;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -61,6 +62,82 @@ class MapStyle {
   final String id, name, url, attribution;
 }
 
+const defaultMapStyles = <String, MapStyle>{
+  'osm': MapStyle(
+    'osm',
+    'OpenStreetMap',
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '© OpenStreetMap contributors',
+  ),
+  'light': MapStyle(
+    'light',
+    'Carto Positron',
+    'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+    attribution: '© OpenStreetMap contributors © CARTO',
+  ),
+  'dark': MapStyle(
+    'dark',
+    'Carto Dark Matter',
+    'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    attribution: '© OpenStreetMap contributors © CARTO',
+  ),
+};
+
+class GeocodeResult {
+  const GeocodeResult({
+    required this.address,
+    required this.coordinates,
+    this.bounds,
+    this.components = const {},
+  });
+  final String address;
+  final LatLng coordinates;
+  final LatLngBounds? bounds;
+  final Map<String, String> components;
+}
+
+class DirectionsStep {
+  const DirectionsStep({
+    required this.instruction,
+    required this.distanceMeters,
+    required this.durationSeconds,
+  });
+  final String instruction;
+  final double distanceMeters;
+  final double durationSeconds;
+}
+
+class DirectionsResult {
+  const DirectionsResult({
+    required this.distanceMeters,
+    required this.durationSeconds,
+    required this.geometry,
+    this.steps = const [],
+  });
+  final double distanceMeters;
+  final double durationSeconds;
+  final List<LatLng> geometry;
+  final List<DirectionsStep> steps;
+}
+
+enum MapEventType {
+  click,
+  dblclick,
+  contextmenu,
+  mouseenter,
+  mouseleave,
+  mousemove,
+  movestart,
+  move,
+  moveend,
+  zoomstart,
+  zoom,
+  zoomend,
+  load,
+  idle,
+  resize,
+}
+
 class MapConfig {
   const MapConfig({
     required this.center,
@@ -70,16 +147,35 @@ class MapConfig {
     this.minZoom = 0,
     this.maxZoom = 19,
     this.bearing = 0,
+    this.pitch = 0,
     this.maxBounds,
     this.interactions = const InteractionOptions(),
+    this.scrollZoom = true,
+    this.dragPan = true,
+    this.dragRotate = true,
+    this.doubleClickZoom = true,
+    this.keyboard = true,
+    this.touchZoomRotate = true,
+    this.touchPitch = true,
+    this.renderWorldCopies = true,
+    this.locale,
     this.attribution = true,
   }) : assert(style == null || userAgentPackageName != null);
   final LatLng center;
-  final double zoom, minZoom, maxZoom, bearing;
+  final double zoom, minZoom, maxZoom, bearing, pitch;
   final MapStyle? style;
   final String? userAgentPackageName;
   final LatLngBounds? maxBounds;
   final InteractionOptions interactions;
+  final bool scrollZoom,
+      dragPan,
+      dragRotate,
+      doubleClickZoom,
+      keyboard,
+      touchZoomRotate,
+      touchPitch,
+      renderWorldCopies;
+  final String? locale;
   final bool attribution;
 }
 
@@ -140,17 +236,53 @@ class MapPopup {
 
 typedef MapViewport = ({LatLng center, double zoom, double bearing});
 
+/// Unified map controller contract implemented by native [MoleculeMapController] and web [LeafletController].
+abstract interface class MapInstance {
+  MapViewport get viewport;
+  LatLngBounds get bounds;
+  List<MapPin> get markers;
+  Offset project(LatLng point);
+  LatLng unproject(Offset point);
+  void addMarker(MapPin pin);
+  void updateMarker(String id, MapPin Function(MapPin) update);
+  void removeMarker(String id);
+  void clearMarkers();
+  VoidCallback onMarkerClick(String id, ValueChanged<MapPin> handler);
+  void closePopups();
+  void resize();
+  Future<String> getSnapshot();
+  void destroy();
+}
+
 abstract interface class MapsProvider {
   String get name;
   bool get isLoaded;
   List<MapStyle> get styles;
   MoleculeMapController createMap(MapConfig config);
+  Future<List<GeocodeResult>> geocode(String query);
+  Future<GeocodeResult?> reverseGeocode(LatLng point);
+  Future<DirectionsResult?> getDirections(LatLng origin, LatLng destination);
 }
 
+void setMapProvider(MapsProvider provider) => bond(mapsBond, provider);
+bool hasMapProvider() => isBonded(mapsBond);
+MapsProvider getMapProvider() => get(mapsBond) ?? const FlutterMaps();
+MoleculeMapController createMap(MapConfig config) =>
+    getMapProvider().createMap(config);
+
 class FlutterMaps implements MapsProvider {
-  const FlutterMaps({this.styles = const []});
+  const FlutterMaps({
+    this.styles = const [],
+    this.onGeocode,
+    this.onReverseGeocode,
+    this.onDirections,
+  });
   @override
   final List<MapStyle> styles;
+  final Future<List<GeocodeResult>> Function(String query)? onGeocode;
+  final Future<GeocodeResult?> Function(LatLng point)? onReverseGeocode;
+  final Future<DirectionsResult?> Function(LatLng origin, LatLng destination)?
+  onDirections;
   @override
   String get name => 'flutter_map';
   @override
@@ -158,9 +290,20 @@ class FlutterMaps implements MapsProvider {
   @override
   MoleculeMapController createMap(MapConfig config) =>
       MoleculeMapController(config);
+  @override
+  Future<List<GeocodeResult>> geocode(String query) async =>
+      onGeocode != null ? onGeocode!(query) : const [];
+  @override
+  Future<GeocodeResult?> reverseGeocode(LatLng point) async =>
+      onReverseGeocode != null ? onReverseGeocode!(point) : null;
+  @override
+  Future<DirectionsResult?> getDirections(
+    LatLng origin,
+    LatLng destination,
+  ) async => onDirections != null ? onDirections!(origin, destination) : null;
 }
 
-class MoleculeMapController extends ChangeNotifier {
+class MoleculeMapController extends ChangeNotifier implements MapInstance {
   MoleculeMapController(this.config);
   final MapConfig config;
   final instance = MapController();
@@ -170,21 +313,44 @@ class MoleculeMapController extends ChangeNotifier {
   final _areas = <String, Polygon>{};
   final _circles = <String, CircleMarker>{};
   final _listeners = <String, Set<ValueChanged<MapPin>>>{};
+  final _namedEvents =
+      <MapEventType, List<ValueChanged<Map<String, Object?>>>>{};
   final _popups = <MapPopup>[];
   AnimationController? _motion;
   bool _ready = false;
+  double _pitch = 0;
   bool get ready => _ready;
+  double get pitch => _pitch;
+  @override
   List<MapPin> get markers => List.unmodifiable(_markers.values);
   List<MapPopup> get popups => List.unmodifiable(_popups);
+  @override
   MapViewport get viewport => (
     center: instance.camera.center,
     zoom: instance.camera.zoom,
     bearing: instance.camera.rotation,
   );
+  @override
   LatLngBounds get bounds => instance.camera.visibleBounds;
+  @override
   Offset project(LatLng p) => instance.camera.latLngToScreenOffset(p);
+  @override
   LatLng unproject(Offset p) => instance.camera.screenOffsetToLatLng(p);
-  void setViewport({LatLng? center, double? zoom, double? bearing}) {
+  void setViewport({
+    LatLng? center,
+    double? zoom,
+    double? bearing,
+    double? pitch,
+    bool animate = false,
+    Duration duration = const Duration(milliseconds: 400),
+  }) {
+    if (pitch != null) _pitch = pitch;
+    if (animate && _motion != null && _ready) {
+      unawaited(
+        flyTo(center: center, zoom: zoom, bearing: bearing, duration: duration),
+      );
+      return;
+    }
     _motion?.stop();
     final current = viewport;
     instance.moveAndRotate(
@@ -192,6 +358,32 @@ class MoleculeMapController extends ChangeNotifier {
       zoom ?? current.zoom,
       bearing ?? current.bearing,
     );
+    emitEvent(MapEventType.moveend, {
+      'center': center ?? current.center,
+      'zoom': zoom ?? current.zoom,
+    });
+  }
+
+  VoidCallback onEvent(
+    MapEventType type,
+    ValueChanged<Map<String, Object?>> handler,
+  ) {
+    final list = _namedEvents.putIfAbsent(type, () => []);
+    list.add(handler);
+    return () => offEvent(type, handler);
+  }
+
+  void offEvent(MapEventType type, ValueChanged<Map<String, Object?>> handler) {
+    _namedEvents[type]?.remove(handler);
+  }
+
+  void emitEvent(MapEventType type, [Map<String, Object?> data = const {}]) {
+    final handlers = List<ValueChanged<Map<String, Object?>>>.of(
+      _namedEvents[type] ?? const [],
+    );
+    for (final h in handlers) {
+      h(data);
+    }
   }
 
   Future<void> flyTo({
@@ -334,9 +526,19 @@ class MoleculeMapController extends ChangeNotifier {
   }
 
   @override
+  Future<String> getSnapshot({double pixelRatio = 1}) async {
+    final bytes = await snapshot(pixelRatio: pixelRatio);
+    return 'data:image/png;base64,${base64Encode(bytes)}';
+  }
+
+  @override
+  void destroy() => dispose();
+
+  @override
   void dispose() {
     _motion?.stop();
     _listeners.clear();
+    _namedEvents.clear();
     _ready = false;
     instance.dispose();
     super.dispose();

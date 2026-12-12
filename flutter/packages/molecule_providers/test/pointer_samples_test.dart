@@ -54,4 +54,34 @@ void main() {
       ..cancel();
     expect(closed, [false, true]);
   });
+
+  test('DragAxisNegotiator enforces touch slop, yields orthogonal scroll movement, and cancels pending long-press drags', () {
+    // Horizontal drag yields on vertical movement > 8px, locks in on horizontal movement > 8px.
+    final horiz = DragAxisNegotiator(
+      downPosition: const Offset(100, 100),
+      isTouch: true,
+      axis: DragAxis.horizontal,
+    )..markAcquired();
+    expect(horiz.shouldYield(const Offset(105, 103)), isFalse);
+    expect(horiz.shouldYield(const Offset(102, 115)), isTrue);
+
+    final horizKeep = DragAxisNegotiator(
+      downPosition: const Offset(100, 100),
+      isTouch: true,
+      axis: DragAxis.horizontal,
+    )..markAcquired();
+    expect(horizKeep.shouldYield(const Offset(115, 102)), isFalse);
+    expect(horizKeep.axisChosen, isTrue);
+    // Once locked in, subsequent vertical drift never yields.
+    expect(horizKeep.shouldYield(const Offset(115, 200)), isFalse);
+
+    // Long-press before acquire yields immediately once movement exceeds 8px slop.
+    final longPress = DragAxisNegotiator(
+      downPosition: const Offset(10, 10),
+      isTouch: true,
+      touchStart: TouchStartMode.longPress,
+    );
+    expect(longPress.shouldYield(const Offset(14, 14)), isFalse);
+    expect(longPress.shouldYield(const Offset(25, 10)), isTrue);
+  });
 }

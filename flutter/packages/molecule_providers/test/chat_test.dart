@@ -236,4 +236,95 @@ void main() {
     expect(events.last.payload['message']['hidden'], isTrue);
     expect(events.last.payload['message']['queued'], isFalse);
   });
+
+  test('HttpChat retries 409 lock conflicts, stops on errorKey 409, parses limit billing metadata, honors resume Retry-After jitter, and generates queue UUIDs', () async {
+    final delays = <Duration>[];
+    final api = HttpChat(
+      client,
+      endpoint,
+      delay: (d) async => delays.add(d),
+      random: () => 0.5,
+    );
+    responses.addAll([
+      // Lock-held 409 retries twice then succeeds.
+      reply({'error': 'busy'}, status: 409),
+      reply({'error': 'busy'}, status: 409),
+      reply('data: {"type":"done"}\n'),
+      // 409 with errorKey fails immediately without retrying.
+      reply({
+        'error': 'Deleting project',
+        'errorKey': 'project.deleting',
+      }, status: 409),
+      // 402 structured limit / billing metadata error.
+      reply({
+        'error': 'Insufficient credits',
+        'limitType': 'monthly_credits',
+        'requiresSignup': false,
+        'billingAction': 'add_funds',
+        'upgradeTier': null,
+      }, status: 402),
+      // Resume 503 with retryAfter then 502 with jitter then 200.
+      reply({'error': 'draining', 'retryAfter': '2'}, status: 503),
+      reply({'error': 'bad gateway'}, status: 502),
+      reply('data: {"type":"done"}\n'),
+    ]);
+
+    await api.send(const ChatTurn('retry-lock'), events.add);
+    expect(delays, [
+      const Duration(milliseconds: 500),
+      const Duration(milliseconds: 1000),
+    ]);
+    expect(events.last.type, 'done');
+
+    delays.clear();
+    await api.send(const ChatTurn('deleting'), events.add);
+    expect(delays, isEmpty);
+    expect(events.last.type, 'error');
+    expect(events.last.payload['status'], 409);
+
+    await api.send(const ChatTurn('billed'), events.add);
+    expect(events.last.type, 'error');
+    expect(events.last.payload['status'], 402);
+    expect(events.last.payload['limitType'], 'monthly_credits');
+    expect(events.last.payload['requiresSignup'], isFalse);
+    expect(events.last.payload['billingAction'], 'add_funds');
+    expect(events.last.payload.containsKey('upgradeTier'), isTrue);
+    expect(events.last.payload['upgradeTier'], isNull);
+
+    delays.clear();
+    await api.send(const ChatTurn(''), events.add, resume: true);
+    expect(delays, [
+      const Duration(seconds: 2),
+      // attempt=1: base=600, random=0.5 -> 600 + 300 = 900ms
+      const Duration(milliseconds: 900),
+    ]);
+    expect(events.last.type, 'done');
+
+    // queue() without id auto-generates a UUID v4 and echoes it back.
+    final uuidPattern = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+    String? capturedId;
+    final autoClient = HttpClient(
+      baseUrl: Uri.parse('https://example.org/api/'),
+      transport: MockClient.streaming((request, body) async {
+        final parsed = jsonDecode(await body.bytesToString()) as Map;
+        capturedId = parsed['id'] as String?;
+        return reply({
+          'message': {
+            'id': capturedId,
+            'queued': true,
+            'role': 'user',
+            'content': 'hi',
+          },
+        });
+      }),
+    );
+    addTearDown(autoClient.close);
+    final autoChat = HttpChat(autoClient, endpoint);
+    final qEvents = <AiEvent>[];
+    await autoChat.queue(const ChatTurn('hi'), qEvents.add);
+    expect(capturedId, matches(uuidPattern));
+    expect(qEvents.single.payload['message']['id'], capturedId);
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:molecule_core/molecule_core.dart';
 import 'package:molecule_core/web_i18next.dart';
@@ -39,4 +40,38 @@ void main() {
     await t.setLocale('en');
     expect(web.document.documentElement!.getAttribute('dir'), 'ltr');
   });
+
+  testWidgets(
+    'I18nScope reacts to live I18nextTranslations locale switches in Chrome',
+    (tester) async {
+      final t = (await tester.runAsync(
+        () => I18nextTranslations.create(
+          initialLocale: 'en',
+          loader: (code) async => {
+            'messages': code == 'en'
+                ? {'title': 'Welcome'}
+                : {'title': 'Bienvenida'},
+          },
+        ),
+      ))!;
+      addTearDown(t.dispose);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: I18nScope(
+            provider: t,
+            child: Builder(
+              builder: (context) =>
+                  Text(I18nScope.of(context).translate('title')),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Welcome'), findsOneWidget);
+      await tester.runAsync(() => t.setLocale('es'));
+      await tester.pump();
+      expect(find.text('Bienvenida'), findsOneWidget);
+    },
+  );
 }

@@ -98,4 +98,52 @@ void main() {
       editor.dispose();
     },
   );
+  test('rich text bond registration, toolbar presets, Quill mapping and off() work', () {
+    reset();
+    expect(hasRichTextProvider(), isFalse);
+    expect(getRichTextProvider(), isA<QuillProvider>());
+    setRichTextProvider(provider);
+    expect(hasRichTextProvider(), isTrue);
+    expect(getRichTextProvider(), same(provider));
+
+    final presets = quillToolbars;
+    expect(
+      presets.keys,
+      containsAll([
+        RichToolbar.minimal,
+        RichToolbar.standard,
+        RichToolbar.full,
+      ]),
+    );
+    expect(presets[RichToolbar.minimal]!.first, [
+      'bold',
+      'italic',
+      'underline',
+    ]);
+    expect(
+      mergeQuillModules(
+        toolbar: presets[RichToolbar.minimal]!,
+        modules: const {
+          'history': {'delay': 500},
+        },
+      ),
+      {
+        'history': {'delay': 500},
+        'toolbar': presets[RichToolbar.minimal]!,
+      },
+    );
+
+    final editor = provider.createEditor(value: provider.textToValue('abc'));
+    final events = <RichChange>[];
+    void listener(RichChange c) => events.add(c);
+    editor.on(EditorEvent.textChange, listener);
+    editor.insertText('d', 3, EditSource.api);
+    expect(events.single.source, EditSource.api);
+    editor.off(EditorEvent.textChange, listener);
+    editor.insertText('e', 4);
+    expect(events, hasLength(1));
+    expect(editor.getEditorInstance(), isA<q.QuillController>());
+    editor.destroy();
+    reset();
+  });
 }

@@ -37,7 +37,17 @@ class ChartJsProvider implements ChartProvider {
   @override
   String get name => 'chartjs';
   @override
-  List<ChartType> get supportedTypes => ChartType.values;
+  List<ChartType> get supportedTypes => const [
+    ChartType.line,
+    ChartType.bar,
+    ChartType.pie,
+    ChartType.doughnut,
+    ChartType.area,
+    ChartType.scatter,
+    ChartType.bubble,
+    ChartType.radar,
+    ChartType.polar,
+  ];
   void registerPlugin(JSObject plugin) => ChartJsHandle.register(plugin);
   void setDefaults({bool? responsive, bool? maintainAspectRatio}) {
     if (responsive != null) {
@@ -115,10 +125,10 @@ class ChartJsInstance extends ChartInstance {
   @override
   void resize() => instance.resize();
   @override
-  Future<String> toBase64Image([
+  Future<String> toBase64Image({
     String type = 'image/png',
-    double quality = 1,
-  ]) async => instance.toBase64Image(type, quality).toDart;
+    double? quality,
+  }) async => instance.toBase64Image(type, quality ?? 1).toDart;
   @override
   void dispose() {
     _handle?.destroy();

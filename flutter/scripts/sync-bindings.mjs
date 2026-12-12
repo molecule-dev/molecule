@@ -18,9 +18,20 @@ const hooks = registerHooks({
   },
 })
 const chat = await import(new URL('bindings/cases/chat.ts', root))
-const { useStoreCases } = await import(new URL('bindings/cases/store.ts', root))
+const store = await import(new URL('bindings/cases/store.ts', root))
+const moleculeProviderMod = await import(new URL('bindings/cases/molecule-provider.ts', root))
+const sessionReadyMod = await import(new URL('bindings/cases/session-ready.ts', root))
+const routedViewMod = await import(new URL('bindings/cases/routed-view.ts', root))
+const themeMod = await import(new URL('bindings/cases/theme.ts', root))
+const i18nMod = await import(new URL('bindings/cases/i18n.ts', root))
+const routerMod = await import(new URL('bindings/cases/router.ts', root))
+const authMod = await import(new URL('bindings/cases/auth.ts', root))
+const nativeMod = await import(new URL('bindings/cases/native.ts', root))
+const ideMod = await import(new URL('bindings/cases/ide.ts', root))
 hooks.deregister()
+
 const goldens = JSON.parse(readFileSync(new URL('bindings/goldens.json', root))).cases
+
 const cases = []
 for (const { hook, cases: specs } of [chat.convergeHistoryCases, chat.localOnlyMessagesCases]) {
   assert.deepEqual(specs.map((c) => c.name).sort(), Object.keys(goldens[hook]).sort())
@@ -32,16 +43,55 @@ for (const { hook, cases: specs } of [chat.convergeHistoryCases, chat.localOnlyM
     cases.push({ hook, name: spec.name, args: spec.args, expected: snapshots[0].result })
   }
 }
-const stores = useStoreCases.cases.map((spec) => {
-  const record = goldens.useStore[spec.name]
-  assert.equal(record.snapshots.length, 1 + (spec.steps?.length ?? 0))
-  return {
-    ...spec,
-    expected: record.snapshots.map((snapshot) => (snapshot === null ? null : snapshot.result)),
-  }
+
+function syncSuite(hookCases) {
+  const { hook, cases: specs } = hookCases
+  const goldenMap = goldens[hook]
+  assert.ok(goldenMap, `Missing golden map for ${hook}`)
+  assert.deepEqual(specs.map((c) => c.name).sort(), Object.keys(goldenMap).sort())
+  return specs.map((spec) => {
+    const record = goldenMap[spec.name]
+    assert.equal(record.snapshots.length, 1 + (spec.steps?.length ?? 0))
+    return {
+      ...spec,
+      expected: record.snapshots.map((snapshot) => (snapshot === null ? null : snapshot.result)),
+    }
+  })
+}
+
+const stores = syncSuite(store.useStoreCases)
+
+const constants = [
+  ideMod.defaultAgentNameCases,
+  ideMod.defaultProductNameCases,
+  ideMod.defaultAgentIdentityCases,
+].flatMap(({ hook, cases: specs }) => {
+  assert.deepEqual(specs.map((c) => c.name).sort(), Object.keys(goldens[hook]).sort())
+  return specs.map((spec) => ({
+    hook,
+    name: spec.name,
+    expected: goldens[hook][spec.name].snapshots[0].result,
+  }))
 })
-assert.equal(stores.length, Object.keys(goldens.useStore).length)
-const data = JSON.stringify({ chat: cases, stores })
+
+const data = JSON.stringify({
+  chat: cases,
+  stores,
+  constants,
+  moleculeProvider: syncSuite(moleculeProviderMod.MoleculeProviderCases),
+  sessionReady: syncSuite(sessionReadyMod.SessionReadyCases),
+  routedView: syncSuite(routedViewMod.RoutedViewCases),
+  themeMode: syncSuite(themeMod.useThemeModeCases),
+  locale: syncSuite(i18nMod.useLocaleCases),
+  direction: syncSuite(i18nMod.useDirectionCases),
+  location: syncSuite(routerMod.useLocationCases),
+  params: syncSuite(routerMod.useParamsCases),
+  query: syncSuite(routerMod.useQueryCases),
+  isActive: syncSuite(routerMod.useIsActiveCases),
+  user: syncSuite(authMod.useUserCases),
+  isAuthenticated: syncSuite(authMod.useIsAuthenticatedCases),
+  platform: syncSuite(nativeMod.usePlatformCases),
+})
 assert(!data.includes("'''"))
 const output = new URL('../packages/molecule_providers/test/binding_cases.dart', import.meta.url)
 const text =

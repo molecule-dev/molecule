@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:molecule_core/molecule_core.dart';
 
-import 'feedback.dart';
+import 'feedback.dart' show Avatar;
 
 enum StatusKind {
   success,

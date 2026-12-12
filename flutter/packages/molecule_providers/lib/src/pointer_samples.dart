@@ -1,5 +1,77 @@
 import 'dart:ui';
 
+/// Axis constraint for touch drag scroll negotiation.
+enum DragAxis { any, horizontal, vertical }
+
+/// Touch drag initiation mode.
+enum TouchStartMode { immediate, longPress }
+
+/// Normalized drag sample relative to the host viewport bounds.
+typedef DragPoint = ({
+  double x,
+  double y,
+  double dx,
+  double dy,
+  Rect bounds,
+  bool altKey,
+  bool ctrlKey,
+  bool metaKey,
+  bool shiftKey,
+});
+
+/// Default touch movement threshold (CSS pixels) before deciding drag vs scroll.
+const double kDragTouchSlop = 8;
+
+/// Default touch long-press duration (milliseconds) for [TouchStartMode.longPress].
+const int kDragLongPressMs = 500;
+
+/// Pure-Dart touch slop & axis-yield state machine mirroring `web-drag.ts`.
+final class DragAxisNegotiator {
+  DragAxisNegotiator({
+    required this.downPosition,
+    required this.isTouch,
+    this.axis = DragAxis.any,
+    this.touchStart = TouchStartMode.immediate,
+    this.ownsTouch = false,
+    this.touchActionNone = false,
+    this.resumed = false,
+    this.slop = kDragTouchSlop,
+  }) : _axisChosen =
+           (isTouch && !resumed && touchStart == TouchStartMode.longPress) ||
+           axis == DragAxis.any ||
+           (isTouch && (ownsTouch || touchActionNone));
+
+  final Offset downPosition;
+  final bool isTouch;
+  final DragAxis axis;
+  final TouchStartMode touchStart;
+  final bool ownsTouch;
+  final bool touchActionNone;
+  final bool resumed;
+  final double slop;
+
+  bool _acquired = false;
+  bool _axisChosen;
+
+  bool get acquired => _acquired;
+  bool get axisChosen => _axisChosen;
+
+  void markAcquired() => _acquired = true;
+
+  /// Returns `true` when touch movement exceeds [slop] either before acquire
+  /// (cancelling a pending long-press) or orthogonally to [axis] (yielding to
+  /// native scroll).
+  bool shouldYield(Offset position) {
+    if (!isTouch || (_acquired && _axisChosen)) return false;
+    final dx = (position.dx - downPosition.dx).abs();
+    final dy = (position.dy - downPosition.dy).abs();
+    if ((dx > dy ? dx : dy) <= slop) return false;
+    if (!_acquired) return true;
+    _axisChosen = true;
+    return axis == DragAxis.horizontal ? dy > dx : dx > dy;
+  }
+}
+
 class HoverTransition {
   bool _inside = false, _touch = false;
   bool accept(bool entered, {String? pointerType}) {
@@ -23,8 +95,9 @@ WheelSample? wheelSample(
       deltaMode < 0 ||
       deltaMode > 2 ||
       !deltaY.isFinite ||
-      deltaY == 0)
+      deltaY == 0) {
     return null;
+  }
   return (at: position - origin, deltaY: deltaY, deltaMode: deltaMode);
 }
 

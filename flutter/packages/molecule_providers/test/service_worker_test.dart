@@ -47,4 +47,90 @@ void main() {
       );
     },
   );
+
+  test('Service worker resolves base-aware navigation fallback, wires push/importScripts, and normalizes push payloads safely', () {
+    expect(
+      resolveServiceWorkerNavigationFallback('https://example.org/app/'),
+      '/app/index.html',
+    );
+    expect(
+      resolveServiceWorkerNavigationFallback('https://example.org/'),
+      '/index.html',
+    );
+    expect(resolveServiceWorkerNavigationFallback(null), '/index.html');
+    expect(resolveServiceWorkerNavigationFallback('not a url'), '/index.html');
+
+    final withPush = buildServiceWorker(
+      revision: 'v2',
+      assets: ['index.html'],
+      pushNotifications: true,
+      importScripts: ['push-sw.js'],
+    );
+    expect(withPush, contains('importScripts("push-sw.js");'));
+    expect(withPush, contains("event.data?.type === 'WINDOW_FOCUSED'"));
+    expect(withPush, contains("self.addEventListener('push'"));
+    expect(withPush, contains("self.addEventListener('notificationclick'"));
+    expect(withPush, contains(r'api|health|socket\.io'));
+
+    expect(
+      () => buildServiceWorker(
+        revision: 'v2',
+        assets: [],
+        importScripts: ['https://evil.example/sw.js'],
+      ),
+      throwsArgumentError,
+    );
+
+    // Push payload normalization & href sanitization.
+    final flat = normalizePushPayload({
+      'title': 'New comment',
+      'body': 'Alice replied',
+      'href': '/posts/42',
+      'suppressWhenFocused': true,
+    });
+    expect(flat?.title, 'New comment');
+    expect(flat?.options['body'], 'Alice replied');
+    expect((flat?.options['data'] as Map)['href'], '/posts/42');
+    expect(flat?.suppressWhenFocused, isTrue);
+
+    final nested = normalizePushPayload(
+      jsonEncode({
+        'title': 'Deploy ready',
+        'options': {
+          'body': 'v2.1 live',
+          'data': {'href': 'https://app.example.com/deploys'},
+        },
+      }),
+    );
+    expect(nested?.title, 'Deploy ready');
+    expect(nested?.options['body'], 'v2.1 live');
+    expect(nested?.suppressWhenFocused, isFalse);
+
+    final plainText = normalizePushPayload('Plain text alert');
+    expect(plainText?.title, 'Plain text alert');
+    expect(normalizePushPayload({'body': 'no title'}), isNull);
+
+    expect(sanitizeNotificationHref('/inbox/12?tab=all'), '/inbox/12?tab=all');
+    expect(
+      sanitizeNotificationHref('https://example.com/ok'),
+      'https://example.com/ok',
+    );
+    expect(sanitizeNotificationHref('javascript:alert(1)'), '/');
+    expect(sanitizeNotificationHref('data:text/html,hi'), '/');
+    expect(sanitizeNotificationHref('//evil.example/path'), '/');
+    expect(sanitizeNotificationHref(r'/\evil.example/path'), '/');
+    expect(sanitizeNotificationHref(null), '/');
+
+    // Workbox template parity.
+    final workbox = generateWorkboxServiceWorkerTemplate(
+      pushNotifications: true,
+      maxImageCacheEntries: 25,
+      imageCacheExtensions: ['webp', 'avif'],
+    );
+    expect(workbox, contains('clientsClaim()'));
+    expect(workbox, contains('maxEntries: 25'));
+    expect(workbox, contains('png|webp|avif'));
+    expect(workbox, contains("case 'WINDOW_FOCUSED':"));
+    expect(workbox, contains("self.addEventListener('push'"));
+  });
 }

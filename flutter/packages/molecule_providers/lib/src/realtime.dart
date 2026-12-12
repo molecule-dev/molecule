@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:molecule_core/molecule_core.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
+import 'telemetry.dart';
+
 const realtimeBond = Bond<RealtimeProvider>('realtime');
 
 enum RealtimeState { connecting, connected, reconnecting, disconnected }
@@ -88,15 +90,25 @@ abstract interface class RealtimeConnection {
   void disconnect();
 }
 
+/// Redacts credentials, tokens, and URL secrets from a realtime denial reason.
+String redactRealtimeReason(String reason) {
+  final scrubbed = redact({'reason': reason})['reason'];
+  return scrubbed is String ? scrubbed : reason;
+}
+
 /// Speaks the room and presence protocol of @molecule/api-realtime-socketio.
 class SocketIoProvider implements RealtimeProvider {
   const SocketIoProvider({
     this.joinTimeout = const Duration(seconds: 15),
     this.maxBufferSize = 100,
     this.bufferEvents = true,
-    this.transports = const ['websocket'],
+    this.transports = defaultTransports,
     this.path = '/socket.io',
   });
+
+  /// Default Socket.IO transport preference order (WebSocket first, polling fallback).
+  static const List<String> defaultTransports = ['websocket', 'polling'];
+
   final Duration joinTimeout;
   final int maxBufferSize;
   final bool bufferEvents;
@@ -285,6 +297,11 @@ class _SocketConnection implements RealtimeConnection {
         _pending.remove(room)?.complete();
         _flush(room);
       case 'molecule:join-denied':
+        final rawReason = data['reason'];
+        final message = rawReason is String && rawReason.isNotEmpty
+            ? redactRealtimeReason(rawReason)
+            : 'Join denied for room "$room"';
+        _forget(room, StateError(message));
       case 'molecule:left':
         _forget(room, StateError('Room unavailable'));
       case 'molecule:presence':

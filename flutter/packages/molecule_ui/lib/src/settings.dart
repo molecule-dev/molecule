@@ -269,35 +269,46 @@ class ConfirmDialog extends StatelessWidget {
   final VoidCallback onConfirm, onClose;
   final bool loading, destructive;
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !loading,
-    child: AlertDialog(
-      title: title,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: MoleculeTheme.of(context).gap,
-        children: [?description, ?child],
+  Widget build(BuildContext context) {
+    final i18n = I18nScope.maybeOf(context) ?? translations;
+    return ListenableBuilder(
+      listenable: i18n,
+      builder: (context, _) => PopScope(
+        canPop: !loading,
+        child: AlertDialog(
+          title: title,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: MoleculeTheme.of(context).gap,
+            children: [?description, ?child],
+          ),
+          scrollable: true,
+          actions: [
+            TextButton(
+              onPressed: loading ? null : onClose,
+              child: Text(
+                cancelLabel ??
+                    i18n.translate('confirm.cancel', defaultValue: 'Cancel'),
+              ),
+            ),
+            FilledButton(
+              style: destructive ? _danger(context) : null,
+              onPressed: loading ? null : onConfirm,
+              child: Text(
+                loading
+                    ? i18n.translate('common.loading', defaultValue: '…')
+                    : confirmLabel ??
+                          i18n.translate(
+                            'confirm.confirm',
+                            defaultValue: 'Confirm',
+                          ),
+              ),
+            ),
+          ],
+        ),
       ),
-      scrollable: true,
-      actions: [
-        TextButton(
-          onPressed: loading ? null : onClose,
-          child: Text(
-            cancelLabel ?? t('confirm.cancel', defaultValue: 'Cancel'),
-          ),
-        ),
-        FilledButton(
-          style: destructive ? _danger(context) : null,
-          onPressed: loading ? null : onConfirm,
-          child: Text(
-            loading
-                ? t('common.loading', defaultValue: '…')
-                : confirmLabel ?? t('confirm.confirm', defaultValue: 'Confirm'),
-          ),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 enum FlagType { boolean, multivariate, percentage, string }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -159,6 +160,91 @@ void main() {
       await tester.pumpAndSettle();
       expect(errors, 1);
       expect(find.text('Failed to load 3D model.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ThreeViewer enforces minHeight, preserves background during load/error, fences stale loads and avoids reloads on presentation prop changes',
+    (tester) async {
+      expect(f.resolveFormat('model.gltf'), f.ThreeViewerFormat.gltf);
+      expect(f.resolveFormat('model.glb?v=1'), f.ThreeViewerFormat.glb);
+      expect(f.resolveFormat('model.STL#top'), f.ThreeViewerFormat.stl);
+      expect(
+        f.resolveFormat('unknown', f.ThreeViewerFormat.obj),
+        f.ThreeViewerFormat.obj,
+      );
+
+      var readCalls = 0;
+      var loadCalls = 0;
+      final first = Completer<Uint8List>();
+      final second = Completer<Uint8List>();
+      Future<Uint8List> reader(Uri uri) {
+        readCalls++;
+        return uri.path.endsWith('first.obj') ? first.future : second.future;
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: f.ThreeViewer(
+                src: Uri.parse('https://example.org/first.obj'),
+                read: reader,
+                background: Colors.indigo,
+                onLoad: () => loadCalls++,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(f.ThreeViewer)).height,
+        greaterThanOrEqualTo(240),
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      // Supersede first load before it resolves.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: f.ThreeViewer(
+                src: Uri.parse('https://example.org/second.obj'),
+                read: reader,
+                background: Colors.indigo,
+                onLoad: () => loadCalls++,
+              ),
+            ),
+          ),
+        ),
+      );
+      second.complete(obj);
+      await tester.pumpAndSettle();
+      expect(loadCalls, 1);
+      first.complete(Uint8List(0));
+      await tester.pump();
+      expect(find.text('Failed to load 3D model.'), findsNothing);
+
+      // Changing lighting/background/autoRotate/onLoad must NOT reload the mesh.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: f.ThreeViewer(
+                src: Uri.parse('https://example.org/second.obj'),
+                read: reader,
+                lighting: f.ThreeViewerLighting.sunset,
+                background: Colors.teal,
+                autoRotate: true,
+                onLoad: () => loadCalls++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(readCalls, 2);
+      expect(loadCalls, 1);
     },
   );
 }

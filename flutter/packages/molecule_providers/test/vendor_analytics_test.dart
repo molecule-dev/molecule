@@ -114,4 +114,100 @@ void main() {
       ),
     );
   });
+
+  test('MixpanelAnalyticsClient supports super properties, peopleSet, alias, opt-out toggling, and missing-token graceful noop', () async {
+    final warnings = <String>[];
+    final requests = <http.Request>[];
+    final client = MockClient((req) async {
+      requests.add(req);
+      return http.Response('1', 200);
+    });
+
+    final missing = MixpanelAnalyticsClient(
+      options: MixpanelOptions(onWarning: warnings.add, enabled: true),
+      client: client,
+    );
+    expect(warnings.single, contains('VITE_MIXPANEL_TOKEN'));
+    await missing.track('dropped');
+    expect(requests, isEmpty);
+
+    final mp = MixpanelAnalyticsClient(
+      options: const MixpanelOptions(token: 'mp-token', enabled: true),
+      client: client,
+    );
+    mp.register({'env': 'prod', 'secret_token': 'shh'});
+    expect(mp.superProperties['secret_token'], '[REDACTED]');
+    await mp.identify('user-1', email: 'a@b.c', name: 'Ada');
+    await mp.peopleSet({'plan': 'pro'});
+    await mp.alias('alias-1');
+    await mp.track('signup', properties: {'step': 1});
+    await mp.flush();
+
+    expect(requests.map((r) => r.body).join(), isNot(contains('shh')));
+    final bodies = [
+      for (final r in requests) (jsonDecode(r.body) as List).single as Map,
+    ];
+    expect(bodies.any((b) => b['event'] == r'$create_alias'), isTrue);
+    final signup = bodies.singleWhere((b) => b['event'] == 'signup');
+    expect(signup['properties']['env'], 'prod');
+    expect(signup['properties']['step'], 1);
+
+    final countBefore = requests.length;
+    mp.optOutCapturing();
+    expect(mp.hasOptedOutCapturing, isTrue);
+    await mp.track('ignored');
+    expect(requests.length, countBefore);
+
+    mp.optInCapturing();
+    expect(mp.hasOptedOutCapturing, isFalse);
+    await mp.reset();
+    expect(mp.superProperties, isEmpty);
+  });
+
+  test('PostHogAnalyticsClient supports session properties, feature flags reload, opt-out toggling, and missing-key graceful noop', () async {
+    final warnings = <String>[];
+    final requests = <http.Request>[];
+    final client = MockClient((req) async {
+      requests.add(req);
+      if (req.url.path.contains('decide')) {
+        return http.Response(
+          jsonEncode({
+            'featureFlags': {'dark-mode': true, 'checkout': 'v2'},
+          }),
+          200,
+        );
+      }
+      return http.Response('{"status":1}', 200);
+    });
+
+    final missing = PostHogAnalyticsClient(
+      options: PostHogOptions(onWarning: warnings.add, enabled: true),
+      client: client,
+    );
+    expect(warnings.single, contains('VITE_POSTHOG_KEY'));
+    await missing.capture('dropped');
+    expect(requests, isEmpty);
+
+    final ph = PostHogAnalyticsClient(
+      options: const PostHogOptions(apiKey: 'phc_test', enabled: true),
+      client: client,
+    );
+    ph.register({'release': '2.0', 'api_key': 'secret-val'});
+    await ph.identify('u-9', name: 'Grace');
+    await ph.capture('checkout_started', properties: {'items': 3});
+    final flags = await ph.reloadFeatureFlags();
+    expect(flags['dark-mode'], isTrue);
+    expect(ph.isFeatureEnabled('dark-mode'), isTrue);
+    expect(ph.getFeatureFlag('checkout'), 'v2');
+    expect(requests.map((r) => r.body).join(), isNot(contains('secret-val')));
+
+    final beforeOptOut = requests.length;
+    ph.optOutCapturing();
+    await ph.capture('blocked');
+    expect(requests.length, beforeOptOut);
+
+    ph.optInCapturing();
+    await ph.reset();
+    expect(ph.isFeatureEnabled('dark-mode'), isFalse);
+  });
 }

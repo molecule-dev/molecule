@@ -10,6 +10,7 @@ import 'package:vsc_quill_delta_to_html/vsc_quill_delta_to_html.dart';
 
 import 'markdown.dart';
 import 'plugin_material.dart';
+import 'quill_toolbars.dart';
 
 const richTextBond = Bond<RichTextProvider>('rich-text');
 typedef RichTextValue = ({String text, String html, Delta? delta});
@@ -40,6 +41,30 @@ abstract interface class RichTextProvider {
     RichToolbar toolbar,
   });
 }
+
+void setRichTextProvider(RichTextProvider provider) =>
+    bond(richTextBond, provider);
+bool hasRichTextProvider() => isBonded(richTextBond);
+RichTextProvider getRichTextProvider() =>
+    get(richTextBond) ?? const QuillProvider();
+RichTextEditor createRichTextEditor({
+  RichTextValue? value,
+  bool readOnly = false,
+  String? placeholder,
+  RichToolbar toolbar = RichToolbar.standard,
+}) => getRichTextProvider().createEditor(
+  value: value,
+  readOnly: readOnly,
+  placeholder: placeholder,
+  toolbar: toolbar,
+);
+RichTextValue createEmptyRichTextValue() =>
+    getRichTextProvider().createEmptyValue();
+RichTextValue htmlToRichTextValue(String html) =>
+    getRichTextProvider().htmlToValue(html);
+RichTextValue textToRichTextValue(String text) =>
+    getRichTextProvider().textToValue(text);
+String sanitizeRichHtml(String html) => _clean(html);
 
 String _clean(String html) {
   final tree = parseFragment(html);
@@ -93,9 +118,13 @@ String _clean(String html) {
 }
 
 class QuillProvider implements RichTextProvider {
-  const QuillProvider();
+  const QuillProvider({this.theme = 'snow', this.formats});
+  final String theme;
+  final Set<FormatType>? formats;
   @override
   String getName() => 'quill';
+  Map<RichToolbar, ToolbarConfig> getToolbarPresets() =>
+      defaultRichTextToolbars;
   @override
   RichTextValue createEmptyValue() => (text: '', html: '', delta: Delta());
   @override
@@ -148,7 +177,24 @@ class RichTextEditor extends ChangeNotifier {
   EditSource _source = EditSource.user;
   VoidCallback on(EditorEvent event, ValueChanged<RichChange> handler) {
     (_listeners[event] ??= {}).add(handler);
-    return () => _listeners[event]?.remove(handler);
+    return () => off(event, handler);
+  }
+
+  void off(EditorEvent event, ValueChanged<RichChange> handler) {
+    _listeners[event]?.remove(handler);
+  }
+
+  q.QuillController getEditorInstance() => controller;
+  void destroy() => dispose();
+
+  T _withSource<T>(EditSource source, T Function() run) {
+    final prev = _source;
+    _source = source;
+    try {
+      return run();
+    } finally {
+      _source = prev;
+    }
   }
 
   void _emit(EditorEvent event, Object? previous, Object? value) {
@@ -218,50 +264,107 @@ class RichTextEditor extends ChangeNotifier {
 
   int _at(int? index) =>
       (index ?? getSelection()?.index ?? getLength()).clamp(0, getLength() - 1);
-  void insertText(String text, [int? index]) =>
-      controller.replaceText(_at(index), 0, text, null);
-  void insertHTML(String html, [int? index]) {
+  void insertText(
+    String text, [
+    int? index,
+    EditSource source = EditSource.api,
+  ]) => _withSource(
+    source,
+    () => controller.replaceText(_at(index), 0, text, null),
+  );
+  void insertHTML(
+    String html, [
+    int? index,
+    EditSource source = EditSource.api,
+  ]) {
     final content = const QuillProvider().htmlToValue(html).delta!;
-    if (content.isNotEmpty)
-      controller.replaceText(_at(index), 0, content, null);
+    if (content.isNotEmpty) {
+      _withSource(
+        source,
+        () => controller.replaceText(_at(index), 0, content, null),
+      );
+    }
   }
 
-  void insertEmbed(String type, Object value, [int? index]) {
+  void insertEmbed(
+    String type,
+    Object value, [
+    int? index,
+    EditSource source = EditSource.api,
+  ]) {
     if ((type == 'image' || type == 'video') &&
-        !isSafeMarkdownUrl(value.toString()))
+        !isSafeMarkdownUrl(value.toString())) {
       throw ArgumentError('Unsafe media URL');
-    controller.replaceText(_at(index), 0, q.Embeddable(type, value), null);
+    }
+    _withSource(
+      source,
+      () => controller.replaceText(
+        _at(index),
+        0,
+        q.Embeddable(type, value),
+        null,
+      ),
+    );
   }
 
-  void deleteText(int index, int length) {
+  void deleteText(int index, int length, {EditSource source = EditSource.api}) {
     final start = _at(index);
-    controller.replaceText(
-      start,
-      length.clamp(0, getLength() - 1 - start),
-      '',
-      null,
+    _withSource(
+      source,
+      () => controller.replaceText(
+        start,
+        length.clamp(0, getLength() - 1 - start),
+        '',
+        null,
+      ),
     );
   }
 
   q.Attribute _attr(String format, Object value) {
-    if (format == 'link' && !isSafeMarkdownUrl(value.toString()))
+    if (format == 'link' && !isSafeMarkdownUrl(value.toString())) {
       throw ArgumentError('Unsafe link');
+    }
     return q.Attribute.fromKeyValue(format, value) ??
         (throw ArgumentError.value(format));
   }
 
-  void format(String name, [Object value = true]) =>
-      controller.formatSelection(_attr(name, value));
-  void formatText(int index, int length, String name, [Object value = true]) =>
-      controller.formatText(index, length, _attr(name, value));
-  void removeFormat(int index, int length) {
+  void format(
+    String name, [
+    Object value = true,
+    EditSource source = EditSource.api,
+  ]) =>
+      _withSource(source, () => controller.formatSelection(_attr(name, value)));
+
+  void formatTyped(
+    FormatType type, [
+    Object value = true,
+    EditSource source = EditSource.api,
+  ]) => format(type.key, value, source);
+
+  void formatText(
+    int index,
+    int length,
+    String name, [
+    Object value = true,
+    EditSource source = EditSource.api,
+  ]) => _withSource(
+    source,
+    () => controller.formatText(index, length, _attr(name, value)),
+  );
+  void removeFormat(
+    int index,
+    int length, {
+    EditSource source = EditSource.api,
+  }) {
     final attributes = {
       for (final style in controller.document.collectAllStyles(index, length))
         ...style.attributes,
     };
-    for (final attr in attributes.values) {
-      controller.formatText(index, length, q.Attribute.clone(attr, null));
-    }
+    _withSource(source, () {
+      for (final attr in attributes.values) {
+        controller.formatText(index, length, q.Attribute.clone(attr, null));
+      }
+    });
   }
 
   SelectionRange? getSelection() {
@@ -269,14 +372,21 @@ class RichTextEditor extends ChangeNotifier {
     return s.isValid ? (index: s.start, length: s.end - s.start) : null;
   }
 
-  void setSelection(int index, [int length = 0]) {
+  void setSelection(
+    int index, [
+    int length = 0,
+    EditSource source = EditSource.api,
+  ]) {
     final start = _at(index);
-    controller.updateSelection(
-      TextSelection(
-        baseOffset: start,
-        extentOffset: (start + length).clamp(start, getLength() - 1),
+    _withSource(
+      source,
+      () => controller.updateSelection(
+        TextSelection(
+          baseOffset: start,
+          extentOffset: (start + length).clamp(start, getLength() - 1),
+        ),
+        q.ChangeSource.local,
       ),
-      q.ChangeSource.local,
     );
   }
 

@@ -3089,9 +3089,20 @@ jobs:
       - name: Verify browser cookie restoration and sign-out persistence
         working-directory: flutter/packages/molecule_auth
         run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/auth.jsonl" --platform chrome
-      - name: Verify IndexedDB persistence, isolation and browser push availability
+      - name: Verify browser storage, voice, PWA, overlay, pointer and push providers in Chrome
         working-directory: flutter/packages/molecule_providers
-        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
+        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/blob_web_chrome.dart test/web_push_chrome.dart test/version_chrome.dart test/pwa_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/voice_engines_chrome.dart test/whistle_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
+      - name: Exercise Mixpanel, PostHog and Socket.IO web providers in Chrome
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          tmp=$(mktemp -d)
+          mixpanel=$(node -p "require('../../../packages/app/bonds/analytics/mixpanel/package.json').dependencies['mixpanel-browser']")
+          posthog=$(node -p "require('../../../packages/app/bonds/analytics/posthog/package.json').dependencies['posthog-js']")
+          sio_client=$(node -p "require('../../../packages/app/bonds/realtime/socketio/package.json').dependencies['socket.io-client']")
+          sio_server=$(node -p "require('../../../packages/app/bonds/realtime/socketio/package.json').devDependencies['socket.io']")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "mixpanel-browser@$mixpanel" "posthog-js@$posthog" "socket.io-client@$sio_client" "socket.io@$sio_server"
+          node test/analytics_web.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/analytics.jsonl"
+          node test/realtime.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/realtime.jsonl"
       - name: Run the client search contract against MiniSearch in Chrome
         working-directory: flutter/packages/molecule_providers
         run: |
@@ -3124,12 +3135,24 @@ jobs:
           leaflet=$(node -p "require('../../../packages/app/bonds/maps/leaflet/package.json').dependencies.leaflet")
           npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "leaflet@$leaflet"
           node test/leaflet.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/leaflet.jsonl"
-      - name: Exercise exported margin note controls in Chrome
+          tanstack=$(node -p "require('../../../packages/app/bonds/data-table/tanstack/package.json').dependencies['@tanstack/table-core']")
+          photoswipe=$(node -p "require('../../../packages/app/bonds/gallery/photoswipe/package.json').dependencies.photoswipe")
+          cropperjs=$(node -p "require('../../../packages/app/bonds/image-crop/cropperjs/package.json').dependencies.cropperjs")
+          quill=$(node -p "require('../../../packages/app/bonds/rich-text/quill/package.json').dependencies.quill")
+          dompurify=$(node -p "require('../../../packages/app/bonds/rich-text/quill/package.json').dependencies.dompurify")
+          monaco=$(node -p "require('../../../packages/app/bonds/code-editor/monaco/package.json').devDependencies['monaco-editor']")
+          npm install --prefix "$RUNNER_TEMP/web-bonds" --ignore-scripts --no-audit --no-fund "@tanstack/table-core@$tanstack" "photoswipe@$photoswipe" "cropperjs@$cropperjs" "quill@$quill" "dompurify@$dompurify" "monaco-editor@$monaco"
+          node test/web_bonds.mjs "$RUNNER_TEMP/web-bonds/node_modules" "$RUNNER_TEMP/browser-reports/web_bonds.jsonl"
+      - name: Exercise exported margin note controls and Shepherd tour in Chrome
         working-directory: flutter/packages/molecule_ui
-        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/ui.jsonl" --platform chrome test/margin_chrome.dart
-      - name: Verify rich clipboard item encoding in Chrome
+        run: |
+          flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/ui.jsonl" --platform chrome test/margin_chrome.dart
+          shepherd=$(node -p "require('../../../packages/app/bonds/tour/shepherd/package.json').dependencies['shepherd.js']")
+          npm install --prefix "$RUNNER_TEMP/shepherd" --ignore-scripts --no-audit --no-fund "shepherd.js@$shepherd"
+          node test/shepherd.mjs "$RUNNER_TEMP/shepherd/node_modules" "$RUNNER_TEMP/browser-reports/shepherd.jsonl"
+      - name: Verify browser device, clipboard, biometrics and camera contracts in Chrome
         working-directory: flutter/packages/molecule_device
-        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart test/lifecycle_chrome.dart
+        run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart test/lifecycle_chrome.dart test/biometrics_chrome.dart test/camera_chrome.dart
       - name: Drive Playwright Chromium from Dart
         working-directory: flutter/packages/molecule_providers
         run: |
@@ -3139,11 +3162,19 @@ jobs:
           npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "playwright@$version" "ws@$ws"
           "$tmp/node_modules/.bin/playwright" install chromium --only-shell
           NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/playwright.jsonl" test/playwright_chromium.dart test/fixtures_chromium.dart test/preview_driver_chromium.dart
-      - name: Exercise Axios status, body, redirect and abort handling
+      - name: Exercise Fetch and Axios HTTP transports in Chrome
         working-directory: flutter/packages/molecule_http
         run: |
+          node test/http.mjs "$RUNNER_TEMP/browser-reports/http.jsonl"
           tmp=$(mktemp -d)
           version=$(node -p "require('../../../packages/app/bonds/http/axios/package.json').devDependencies.axios")
           npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "axios@$version"
           node test/axios.mjs "$tmp/node_modules/axios" "$RUNNER_TEMP/browser-reports/axios.jsonl"
+      - name: Verify SQLite WASM OPFS, IndexedDB and Web Locks coordination in Chrome
+        working-directory: flutter/packages/molecule_sqlite
+        run: |
+          tmp=$(mktemp -d)
+          version=$(node -p "require('../../../packages/app/bonds/local-database/sqlite-wasm/package.json').dependencies['@sqlite.org/sqlite-wasm']")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "@sqlite.org/sqlite-wasm@$version"
+          node test/sqlite_wasm.mjs "$tmp/node_modules/@sqlite.org/sqlite-wasm" "$RUNNER_TEMP/browser-reports/sqlite_wasm.jsonl"
       - run: python3 scripts/parity.py --check --browser-reports "$RUNNER_TEMP/browser-reports"

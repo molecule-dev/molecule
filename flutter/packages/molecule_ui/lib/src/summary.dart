@@ -3,12 +3,14 @@ import 'package:molecule_core/molecule_core.dart';
 
 enum Scale { small, medium, large }
 
-enum Tone { primary, success, warning, error, info }
+enum ControlSize { xs, sm, md, lg, xl }
+
+enum Tone { primary, secondary, success, warning, error, info }
 
 class ProgressBar extends StatelessWidget {
   const ProgressBar({
     super.key,
-    required this.value,
+    this.value,
     this.max = 100,
     this.label,
     this.valueLabel,
@@ -16,44 +18,62 @@ class ProgressBar extends StatelessWidget {
     this.description,
     this.size = Scale.medium,
     this.color = Tone.primary,
+    this.showValue = false,
+    this.indeterminate = false,
   });
-  final double value, max;
+  final double? value;
+  final double max;
   final String? label, valueLabel, accessibleName, description;
   final Scale size;
   final Tone color;
+  final bool showValue;
+  final bool indeterminate;
+
   @override
   Widget build(BuildContext context) {
     final theme = MoleculeTheme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: theme.smallGap,
-      children: [
-        if (label != null || valueLabel != null)
-          Row(
-            children: [
-              Expanded(child: Text(label ?? '')),
-              if (valueLabel != null) Text(valueLabel!),
-            ],
-          ),
-        ListenableBuilder(
-          listenable: translations,
-          builder: (context, _) => Semantics(
+    final i18n = I18nScope.maybeOf(context) ?? translations;
+    final isIndeterminate = indeterminate || value == null;
+    final double? normalized = isIndeterminate
+        ? null
+        : (max <= 0 ? 0.0 : (value! / max).clamp(0.0, 1.0));
+    final String? trailingValue =
+        valueLabel ??
+        (showValue && normalized != null
+            ? '${(normalized * 100).round()}%'
+            : null);
+    return ListenableBuilder(
+      listenable: i18n,
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: theme.smallGap,
+        children: [
+          if (label != null || trailingValue != null)
+            Row(
+              children: [
+                Expanded(child: Text(label ?? '')),
+                if (trailingValue != null) Text(trailingValue),
+              ],
+            ),
+          Semantics(
             hint: description,
             child: LinearProgressIndicator(
               semanticsLabel:
                   accessibleName ??
                   label ??
-                  t('progressBar.label', defaultValue: 'Progress'),
-              value: max == 0 ? 0 : (value / max).clamp(0, 1),
+                  i18n.translate('progressBar.label', defaultValue: 'Progress'),
+              value: normalized,
               color: theme.tone(context, color.name),
               minHeight: theme.trackHeight(size.name),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
+
+typedef Progress = ProgressBar;
 
 class ProgressCard extends StatelessWidget {
   const ProgressCard({

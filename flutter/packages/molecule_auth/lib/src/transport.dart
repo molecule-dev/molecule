@@ -7,6 +7,7 @@ import 'contracts.dart';
 import 'envelope.dart';
 import 'models.dart';
 import 'native.dart' if (dart.library.js_interop) 'browser.dart' as platform;
+import 'token.dart';
 
 final class AuthTransport {
   AuthTransport(Uri base, http.Client? client, this.scheme, this.timeout)
@@ -63,13 +64,11 @@ final class AuthTransport {
     void Function(int, List<String>)? onMissingFields,
     bool Function(AuthJson)? isChallenge,
   }) async {
+    final uri = endpoint(path);
+    final safeUrl = redactAuthUrl(uri.toString());
     final abort = _abort = Completer<void>();
     final request =
-        http.AbortableRequest(
-            method,
-            endpoint(path),
-            abortTrigger: abort.future,
-          )
+        http.AbortableRequest(method, uri, abortTrigger: abort.future)
           ..followRedirects = false
           ..headers['Accept'] = 'application/json';
     if (credential != null)
@@ -86,9 +85,24 @@ final class AuthTransport {
           .timeout(timeout);
     } on TimeoutException {
       if (!abort.isCompleted) abort.complete();
-      throw const AuthException('auth.error.requestTimedOut');
+      throw AuthException(
+        'auth.error.requestTimedOut',
+        method: method,
+        url: safeUrl,
+      );
+    } on http.RequestAbortedException {
+      throw AuthException(
+        'auth.error.aborted',
+        aborted: true,
+        method: method,
+        url: safeUrl,
+      );
     } on http.ClientException {
-      throw const AuthException('auth.error.requestFailed');
+      throw AuthException(
+        'auth.error.requestFailed',
+        method: method,
+        url: safeUrl,
+      );
     } finally {
       _abort = null;
     }
@@ -99,10 +113,21 @@ final class AuthTransport {
           ? <String, dynamic>{}
           : jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
-      throw AuthException('auth.error.requestFailed', statusCode: status);
+      throw AuthException(
+        'auth.error.requestFailed',
+        statusCode: status,
+        data: status < 200 || status >= 300 ? const {} : null,
+        method: method,
+        url: safeUrl,
+      );
     }
     if (decoded is! AuthJson)
-      throw AuthException('auth.error.invalidResponse', statusCode: status);
+      throw AuthException(
+        'auth.error.invalidResponse',
+        statusCode: status,
+        method: method,
+        url: safeUrl,
+      );
     if (status < 200 || status >= 300) {
       // An API may echo the submitted password or token in its error text.
       // Keep diagnostic and UI messages free of those credentials.
@@ -116,47 +141,74 @@ final class AuthTransport {
         }
       }
       final key = decoded['errorKey'];
-      final message = decoded['error'];
+      final message = decoded['error'] ?? decoded['message'];
       final sensitive = <String>{?credential};
-      void scan(Object? data) {
-        if (data is Map) {
-          for (final entry in data.entries) {
+      final sensitiveKeyPattern = RegExp(
+        'password|secret|code|token|key|state|auth|credential|cookie',
+        caseSensitive: false,
+      );
+      void scan(Object? input) {
+        if (input is Map) {
+          for (final entry in input.entries) {
+            final entryKey = entry.key.toString();
             if (entry.value is String &&
-                RegExp(
-                  'password|secret|code|token|key|state',
-                  caseSensitive: false,
-                ).hasMatch(entry.key.toString())) {
+                sensitiveKeyPattern.hasMatch(entryKey)) {
               sensitive.add(entry.value as String);
+            } else if (entry.value is Iterable &&
+                sensitiveKeyPattern.hasMatch(entryKey)) {
+              for (final item in entry.value as Iterable) {
+                if (item is String && item.isNotEmpty) sensitive.add(item);
+              }
             } else {
               scan(entry.value);
             }
           }
-        } else if (data is Iterable) {
-          data.forEach(scan);
+        } else if (input is Iterable) {
+          input.forEach(scan);
         }
       }
 
       scan(data);
+      scan(uri.queryParametersAll);
+      final redactedData = redactAuthData(decoded, sensitive: sensitive);
       bool safe(Object? value) =>
           value is String &&
-          !sensitive.any((part) => part.isNotEmpty && value.contains(part));
+          !sensitive.any((part) => part.isNotEmpty && value.contains(part)) &&
+          !RegExp(
+            r'\b(Bearer|Basic)\s+\S+',
+            caseSensitive: false,
+          ).hasMatch(value) &&
+          redactAuthUrl(value) == value;
       throw AuthException(
-        safe(key) && RegExp(r'^[\w.-]+$').hasMatch(key)
+        safe(key) && RegExp(r'^[\w.-]+$').hasMatch(key as String)
             ? key
             : 'auth.error.requestFailed',
         statusCode: status,
-        message: safe(message) ? message : null,
+        message: safe(message) ? message as String : null,
+        data: redactedData,
+        method: method,
+        url: safeUrl,
       );
     }
     final challenge =
         decoded['twoFactorRequired'] == true ||
         allowChallenge && isChallenge?.call(decoded) == true;
     if (status == 206 || challenge) {
-      if (allowChallenge && challenge)
-        return (
-          body: <String, dynamic>{'twoFactorRequired': true},
-          token: null,
-        );
+      if (allowChallenge && challenge) {
+        final challengeBody = <String, dynamic>{
+          for (final entry in decoded.entries)
+            if (!const {
+              'accessToken',
+              'refreshToken',
+              'token',
+              'user',
+              'props',
+            }.contains(entry.key))
+              entry.key: entry.value,
+          'twoFactorRequired': true,
+        };
+        return (body: challengeBody, token: null);
+      }
       throw const AuthException('auth.error.invalidResponse');
     }
     final header =

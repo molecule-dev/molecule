@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:molecule_core/molecule_core.dart';
@@ -176,16 +177,17 @@ class _StatusState extends State<BillingStatusBadge> {
       busy = true;
       failed = false;
     });
-    bool canceled = false;
+    var canceled = false;
+    var errored = false;
     try {
       canceled = await widget.billing.cancel();
     } catch (_) {
-      canceled = false;
+      errored = true;
     }
     if (!mounted || generation != ticket) return;
     setState(() {
       busy = false;
-      failed = !canceled;
+      failed = errored;
     });
     if (canceled) widget.onCanceled?.call();
   }
@@ -194,8 +196,9 @@ class _StatusState extends State<BillingStatusBadge> {
   Widget build(BuildContext context) => FutureBuilder(
     future: status,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done)
+      if (snapshot.connectionState != ConnectionState.done) {
         return Text(t('billing.status.loading', defaultValue: 'Loading…'));
+      }
       final data = snapshot.data;
       if (data == null) return const SizedBox.shrink();
       return Wrap(
@@ -204,9 +207,9 @@ class _StatusState extends State<BillingStatusBadge> {
         children: [
           Text(
             t(
-              'billing.status.current',
+              'billing.status.currentPlan',
               values: {'tierName': data.name},
-              defaultValue: 'Current plan: ${data.name}',
+              defaultValue: 'Current plan: {{tierName}}',
             ),
           ),
           if (widget.showCancel && !data.isFree)
@@ -571,4 +574,709 @@ class _UpgradeState extends State<TiersUpgradeSection> {
       );
     },
   );
+}
+
+// ---------------------------------------------------------------------------
+// Billing label & limit formatting helpers
+// ---------------------------------------------------------------------------
+
+/// Localized label for a billing period (`'month'` or `'year'`).
+String billingPeriodLabel(String period) => switch (period) {
+  'year' => t('billing.pricing.period.year', defaultValue: 'per year'),
+  _ => t('billing.pricing.period.month', defaultValue: 'per month'),
+};
+
+/// Localized "billed" line for a billing period (`'month'` or `'year'`).
+String billingBilledLabel(String period) => switch (period) {
+  'year' => t('billing.pricing.billed.year', defaultValue: 'Billed annually'),
+  _ => t('billing.pricing.billed.month', defaultValue: 'Billed monthly'),
+};
+
+/// Converts camelCase or snake_case limit keys into readable English labels
+/// (e.g. `maxProjects` -> `'Max projects'`, `can_invite` -> `'Can invite'`).
+String humanizeLimitKey(String key) {
+  if (key.isEmpty) return key;
+  final spaced = key
+      .replaceAll('_', ' ')
+      .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+      .toLowerCase();
+  return spaced[0].toUpperCase() + spaced.substring(1);
+}
+
+/// Localized label for a tier limit key (`billing.pricing.limit.<key>`).
+String billingLimitLabel(String key) =>
+    t('billing.pricing.limit.$key', defaultValue: humanizeLimitKey(key));
+
+String _formatNumber(num value) {
+  if (value is int || value == value.truncateToDouble()) {
+    final raw = value.toInt().toString();
+    final negative = raw.startsWith('-');
+    final digits = negative ? raw.substring(1) : raw;
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+      buffer.write(digits[i]);
+    }
+    return negative ? '-$buffer' : buffer.toString();
+  }
+  return value.toString();
+}
+
+/// Formats a tier limit value for display: numbers `>= 999999` become localized
+/// `'Unlimited'`, booleans become `'✓'`/`'—'`, numbers gain grouping commas,
+/// strings pass through, and collections serialize safely.
+String billingLimitValue(Object? value) {
+  if (value is num && value >= 999999) {
+    return t('billing.pricing.unlimited', defaultValue: 'Unlimited');
+  }
+  if (value is bool) return value ? '✓' : '—';
+  if (value is num) return _formatNumber(value);
+  if (value == null) return '—';
+  if (value is String) return value;
+  try {
+    return jsonEncode(value);
+  } catch (_) {
+    return value.toString();
+  }
+}
+
+int _priceToCents(String? label) {
+  if (label == null || label.isEmpty) return 0;
+  final match = RegExp(r'(\d+(?:[.,]\d+)?)').firstMatch(label);
+  if (match == null) return 0;
+  final parsed = double.tryParse(match[1]!.replaceAll(',', '.'));
+  return parsed == null ? 0 : (parsed * 100).round();
+}
+
+/// Selects the highest-priced paid tier with a Stripe price ID for [period].
+String? autoSelectPopularTier(List<BillingTier> tiers, String period) {
+  String? bestKey;
+  var bestCents = -1;
+  for (final tier in tiers) {
+    final price =
+        tier.prices.where((p) => p.period == period).firstOrNull ??
+        tier.prices.firstOrNull;
+    if (price?.stripePriceId == null || price!.stripePriceId!.isEmpty) continue;
+    final cents = _priceToCents(price.price);
+    if (cents > bestCents) {
+      bestCents = cents;
+      bestKey = tier.key;
+    }
+  }
+  return bestKey;
+}
+
+/// Moves [popularKey] to the visual center (`length ~/ 2`) when 3+ tiers exist.
+List<BillingTier> centerPopularTier(
+  List<BillingTier> tiers,
+  String? popularKey,
+) {
+  if (popularKey == null || tiers.length < 3)
+    return List<BillingTier>.of(tiers);
+  final targetIdx = tiers.length ~/ 2;
+  final currentIdx = tiers.indexWhere((t) => t.key == popularKey);
+  if (currentIdx == -1 || currentIdx == targetIdx) {
+    return List<BillingTier>.of(tiers);
+  }
+  final next = List<BillingTier>.of(tiers);
+  final popular = next.removeAt(currentIdx);
+  next.insert(targetIdx, popular);
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Reactive Billing ChangeNotifier Controllers
+// ---------------------------------------------------------------------------
+
+/// Reactive controller for `GET /billing/status` (mirrors `useBillingStatus`).
+class BillingStatusController extends ChangeNotifier {
+  BillingStatusController({BillingProvider? billing}) : _billing = billing;
+
+  final BillingProvider? _billing;
+  BillingStatus? _data;
+  bool _loading = false;
+  Object? _error;
+  int _generation = 0;
+  bool _disposed = false;
+
+  BillingProvider get billing => _billing ?? getProvider(billingBond);
+  BillingStatus? get data => _data;
+  bool get loading => _loading;
+  Object? get error => _error;
+
+  Future<BillingStatus?> load() async {
+    final ticket = ++_generation;
+    _loading = true;
+    _error = null;
+    if (!_disposed) notifyListeners();
+    try {
+      final result = await billing.status();
+      if (_disposed || ticket != _generation) return null;
+      _data = result;
+      _loading = false;
+      notifyListeners();
+      return result;
+    } catch (err) {
+      if (_disposed || ticket != _generation) return null;
+      _error = err;
+      _loading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<BillingStatus?> refresh() => load();
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    super.dispose();
+  }
+}
+
+/// Reactive controller for `GET /billing/tiers` (mirrors `usePricingTiers`).
+class BillingPlansController extends ChangeNotifier {
+  BillingPlansController({BillingProvider? billing}) : _billing = billing;
+
+  final BillingProvider? _billing;
+  List<BillingTier>? _data;
+  bool _loading = false;
+  Object? _error;
+  int _generation = 0;
+  bool _disposed = false;
+
+  BillingProvider get billing => _billing ?? getProvider(billingBond);
+  List<BillingTier>? get data => _data;
+  bool get loading => _loading;
+  Object? get error => _error;
+
+  Future<List<BillingTier>?> load() async {
+    final ticket = ++_generation;
+    _loading = true;
+    _error = null;
+    if (!_disposed) notifyListeners();
+    try {
+      final result = List<BillingTier>.unmodifiable(await billing.tiers());
+      if (_disposed || ticket != _generation) return null;
+      _data = result;
+      _loading = false;
+      notifyListeners();
+      return result;
+    } catch (err) {
+      if (_disposed || ticket != _generation) return null;
+      _error = err;
+      _loading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<BillingTier>?> refresh() => load();
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    super.dispose();
+  }
+}
+
+/// Reactive controller for `POST /billing/checkout` (mirrors `useStartCheckout`).
+class BillingCheckoutController extends ChangeNotifier {
+  BillingCheckoutController({BillingProvider? billing}) : _billing = billing;
+
+  final BillingProvider? _billing;
+  CheckoutResult? _data;
+  bool _loading = false;
+  Object? _error;
+  int _generation = 0;
+  bool _disposed = false;
+
+  BillingProvider get billing => _billing ?? getProvider(billingBond);
+  CheckoutResult? get data => _data;
+  bool get loading => _loading;
+  Object? get error => _error;
+
+  Future<CheckoutResult?> start(String priceId) async {
+    final ticket = ++_generation;
+    _data = null;
+    _loading = true;
+    _error = null;
+    if (!_disposed) notifyListeners();
+    try {
+      final result = await billing.checkout(priceId);
+      if (_disposed || ticket != _generation) return null;
+      _data = result;
+      _loading = false;
+      notifyListeners();
+      return result;
+    } catch (err) {
+      if (_disposed || ticket != _generation) return null;
+      _data = null;
+      _error = err;
+      _loading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    super.dispose();
+  }
+}
+
+/// Reactive controller for `POST /billing/cancel` and subscription management
+/// portal operations (mirrors `useCancelSubscription`).
+class BillingPortalController extends ChangeNotifier {
+  BillingPortalController({BillingProvider? billing, this.openPortalUrl})
+    : _billing = billing;
+
+  final BillingProvider? _billing;
+  final Future<Uri?> Function()? openPortalUrl;
+  bool? _canceled;
+  Uri? _portalUrl;
+  bool _loading = false;
+  Object? _error;
+  int _generation = 0;
+  bool _disposed = false;
+
+  BillingProvider get billing => _billing ?? getProvider(billingBond);
+  bool? get canceled => _canceled;
+  Uri? get portalUrl => _portalUrl;
+  bool get loading => _loading;
+  Object? get error => _error;
+
+  /// Cancels the active subscription. Returns `true` if canceled, `false` if
+  /// the API responded `{canceled: false}` (non-error), or `null` if the
+  /// request threw (setting [error]).
+  Future<bool?> cancel() async {
+    final ticket = ++_generation;
+    _canceled = null;
+    _loading = true;
+    _error = null;
+    if (!_disposed) notifyListeners();
+    try {
+      final result = await billing.cancel();
+      if (_disposed || ticket != _generation) return null;
+      _canceled = result;
+      _loading = false;
+      notifyListeners();
+      return result;
+    } catch (err) {
+      if (_disposed || ticket != _generation) return null;
+      _canceled = null;
+      _error = err;
+      _loading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// Opens the configured customer billing portal when [openPortalUrl] is set.
+  Future<Uri?> openPortal() async {
+    final loader = openPortalUrl;
+    if (loader == null) return null;
+    final ticket = ++_generation;
+    _loading = true;
+    _error = null;
+    if (!_disposed) notifyListeners();
+    try {
+      final uri = await loader();
+      if (_disposed || ticket != _generation) return null;
+      _portalUrl = uri;
+      _loading = false;
+      notifyListeners();
+      return uri;
+    } catch (err) {
+      if (_disposed || ticket != _generation) return null;
+      _error = err;
+      _loading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    super.dispose();
+  }
+}
+
+/// Alias matching upstream `useCancelSubscription` terminology.
+typedef BillingCancelController = BillingPortalController;
+
+// ---------------------------------------------------------------------------
+// LimitsList, LimitsItem & BillingPricingPage widgets
+// ---------------------------------------------------------------------------
+
+/// Stacked feature checklist container for use inside [BillingPricingPage].
+class LimitsList extends StatelessWidget {
+  const LimitsList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = MoleculeTheme.of(context).smallGap;
+    return Semantics(
+      container: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: gap,
+        children: children,
+      ),
+    );
+  }
+}
+
+/// Single checklist row inside [LimitsList] showing a check icon when
+/// [included] is true or a muted dash when false.
+class LimitsItem extends StatelessWidget {
+  const LimitsItem({super.key, required this.child, this.included = true});
+
+  final Widget child;
+  final bool included;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final gap = MoleculeTheme.of(context).smallGap;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: Icon(
+            included ? Icons.check_circle_outline : Icons.remove,
+            size: 18,
+            color: included
+                ? theme.colorScheme.primary
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        SizedBox(width: gap),
+        Flexible(
+          child: DefaultTextStyle.merge(
+            style: included
+                ? null
+                : TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    decoration: TextDecoration.lineThrough,
+                  ),
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Public pricing page fetching `/billing/tiers` and driving checkout via
+/// `/billing/checkout`, matching `@molecule/app-billing-*`'s `PricingPage`.
+class BillingPricingPage extends StatefulWidget {
+  const BillingPricingPage({
+    super.key,
+    this.billing,
+    this.period = 'month',
+    this.renderLimits,
+    this.headingKey = 'billing.pricing.heading',
+    this.headingDefault = 'Choose your plan',
+    this.subheadingKey = 'billing.pricing.subheading',
+    this.subheadingDefault =
+        'Pick the plan that fits how you work. Upgrade or downgrade any time.',
+    this.isAuthenticated = true,
+    this.unauthenticatedRedirect = '/login',
+    this.popularTierKey,
+    this.highlightPopular = true,
+    this.onCheckoutRedirect,
+    this.onSubscriptionUpdated,
+    this.onNavigate,
+  });
+
+  final BillingProvider? billing;
+  final String period;
+  final Widget Function(Object? limits)? renderLimits;
+  final String headingKey;
+  final String headingDefault;
+  final String? subheadingKey;
+  final String subheadingDefault;
+  final bool isAuthenticated;
+  final String? unauthenticatedRedirect;
+  final String? popularTierKey;
+  final bool highlightPopular;
+  final ValueChanged<Uri>? onCheckoutRedirect;
+  final VoidCallback? onSubscriptionUpdated;
+  final ValueChanged<String>? onNavigate;
+
+  @override
+  State<BillingPricingPage> createState() => _BillingPricingPageState();
+}
+
+class _BillingPricingPageState extends State<BillingPricingPage> {
+  late BillingPlansController _plans;
+  late BillingCheckoutController _checkout;
+
+  @override
+  void initState() {
+    super.initState();
+    _initControllers();
+  }
+
+  void _initControllers() {
+    _plans = BillingPlansController(billing: widget.billing);
+    _checkout = BillingCheckoutController(billing: widget.billing);
+    unawaited(_plans.load());
+  }
+
+  @override
+  void didUpdateWidget(covariant BillingPricingPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.billing != widget.billing) {
+      _plans.dispose();
+      _checkout.dispose();
+      _initControllers();
+    }
+  }
+
+  @override
+  void dispose() {
+    _plans.dispose();
+    _checkout.dispose();
+    super.dispose();
+  }
+
+  bool _isSafeRedirectPath(String path) {
+    final trimmed = path.trim();
+    if (trimmed.isEmpty) return false;
+    if (trimmed.startsWith('/')) {
+      return trimmed.length == 1 || (trimmed[1] != '/' && trimmed[1] != r'\');
+    }
+    final uri = Uri.tryParse(trimmed);
+    return uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+  }
+
+  Future<void> _handleUpgrade(String? priceId) async {
+    if (priceId == null || priceId.isEmpty) return;
+    final response = await _checkout.start(priceId);
+    if (!mounted) return;
+    if (response == null) {
+      final redirect = widget.unauthenticatedRedirect;
+      if (!widget.isAuthenticated &&
+          redirect != null &&
+          _isSafeRedirectPath(redirect)) {
+        widget.onNavigate?.call(redirect);
+      }
+      return;
+    }
+    if (response.url != null) {
+      widget.onCheckoutRedirect?.call(response.url!);
+    } else if (response.updated) {
+      widget.onSubscriptionUpdated?.call();
+    }
+  }
+
+  Widget _buildDefaultLimits(Object? limits) {
+    if (limits is! Map) return const SizedBox.shrink();
+    return LimitsList(
+      children: [
+        for (final entry in limits.entries)
+          LimitsItem(
+            child: Text(
+              '${billingLimitLabel(entry.key.toString())}: ${billingLimitValue(entry.value)}',
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_plans, _checkout]),
+      builder: (context, _) {
+        final theme = MoleculeTheme.of(context);
+        if (_plans.loading) {
+          return Center(
+            child: Text(
+              t('billing.pricing.loading', defaultValue: 'Loading plans…'),
+            ),
+          );
+        }
+        final rawTiers = _plans.data;
+        if (_plans.error != null || rawTiers == null) {
+          return Center(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                t(
+                  'billing.pricing.error',
+                  defaultValue: 'Could not load pricing. Try again later.',
+                ),
+              ),
+            ),
+          );
+        }
+
+        final resolvedPopular = !widget.highlightPopular
+            ? null
+            : (widget.popularTierKey ??
+                  autoSelectPopularTier(rawTiers, widget.period));
+        final ordered = centerPopularTier(rawTiers, resolvedPopular);
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(theme.largeGap),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: theme.gap,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  t(widget.headingKey, defaultValue: widget.headingDefault),
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+              ),
+              if (widget.subheadingKey != null)
+                Text(
+                  t(
+                    widget.subheadingKey!,
+                    defaultValue: widget.subheadingDefault,
+                  ),
+                ),
+              Wrap(
+                spacing: theme.gap,
+                runSpacing: theme.gap,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final tier in ordered)
+                    _buildTierCard(
+                      context,
+                      tier,
+                      popular: tier.key == resolvedPopular,
+                    ),
+                ],
+              ),
+              if (_checkout.error != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    t(
+                      'billing.pricing.checkoutError',
+                      defaultValue:
+                          'Could not start checkout. Please try again.',
+                    ),
+                  ),
+                ),
+              Text(
+                t(
+                  'billing.pricing.reassurance',
+                  defaultValue:
+                      'Cancel anytime · No credit card required to start',
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTierCard(
+    BuildContext context,
+    BillingTier tier, {
+    required bool popular,
+  }) {
+    final theme = MoleculeTheme.of(context);
+    final price =
+        tier.prices.where((p) => p.period == widget.period).firstOrNull ??
+        tier.prices.firstOrNull;
+    final hasPriceId =
+        price?.stripePriceId != null && price!.stripePriceId!.isNotEmpty;
+    final billedText = billingBilledLabel(price?.period ?? widget.period);
+    final subtitle = price?.savings != null && price!.savings!.isNotEmpty
+        ? '$billedText · ${price.savings!.toUpperCase()}'
+        : billedText;
+
+    return Card(
+      key: ValueKey('pricing-tier-${tier.key}'),
+      elevation: popular ? 6 : 2,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: 240,
+          maxWidth: popular ? 320 : 280,
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(theme.gap),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: theme.smallGap,
+            children: [
+              if (popular)
+                Chip(
+                  label: Text(
+                    t(
+                      'billing.pricing.mostPopular',
+                      defaultValue: 'Most popular',
+                    ),
+                  ),
+                )
+              else
+                Text(t('billing.pricing.tierEyebrow', defaultValue: 'Tier')),
+              Text(tier.name, style: Theme.of(context).textTheme.titleLarge),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    price?.price ?? '—',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  if (tier.perSeat) ...[
+                    SizedBox(width: theme.smallGap / 2),
+                    Text(
+                      t('billing.pricing.perSeat', defaultValue: 'per seat'),
+                    ),
+                  ],
+                ],
+              ),
+              Text(subtitle),
+              widget.renderLimits != null
+                  ? widget.renderLimits!(tier.limits)
+                  : _buildDefaultLimits(tier.limits),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  key: ValueKey('pricing-cta-${tier.key}'),
+                  onPressed: !hasPriceId || _checkout.loading
+                      ? null
+                      : () => _handleUpgrade(price.stripePriceId),
+                  child: Text(
+                    hasPriceId
+                        ? t(
+                            'billing.pricing.upgradeCta',
+                            values: {'tierName': tier.name},
+                            defaultValue: 'Upgrade to {{tierName}}',
+                          )
+                        : t(
+                            'billing.pricing.currentCta',
+                            defaultValue: 'Current plan',
+                          ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

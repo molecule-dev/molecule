@@ -177,7 +177,11 @@ void main() {
     '401 events omit secrets and error interceptors receive sanitized failures',
     () async {
       responses.add(
-        http.Response('private echo', 401, headers: {'set-cookie': 'private'}),
+        http.Response(
+          '{"code":"SESSION_EXPIRED","error":"private echo","password":"private"}',
+          401,
+          headers: {'set-cookie': 'private'},
+        ),
       );
       client.authToken = 'private';
       final events = <AuthFailure>[];
@@ -191,8 +195,20 @@ void main() {
         client.post('login?token=private', {'password': 'private'}),
         failure(HttpFailure.response),
       );
-      expect(events.single, (method: HttpMethod.post, sentCredentials: true));
+      expect(events.single.method, HttpMethod.post);
+      expect(events.single.sentCredentials, isTrue);
+      expect(events.single.status, 401);
+      expect(events.single.code, 'SESSION_EXPIRED');
+      expect(
+        events.single.url,
+        'https://app.example/api/login?token=[REDACTED]',
+      );
+      expect(events.single.url, isNot(contains('private')));
       expect(failures.single.status, 401);
+      expect(failures.single.code, 'SESSION_EXPIRED');
+      expect(failures.single.message, isNull);
+      expect((failures.single.data as Map)['password'], '[REDACTED]');
+      expect(failures.single.data.toString(), isNot(contains('private')));
       expect(failures.single.toString(), isNot(contains('private')));
     },
   );
@@ -239,4 +255,250 @@ void main() {
       await expectLater(client.get('malformed'), failure(HttpFailure.decode));
     },
   );
+
+  test('HttpError captures redacted response data and code while preserving validation fields', () async {
+    responses.add(
+      http.Response(
+        jsonEncode({
+          'code': 'VALIDATION_FAILED',
+          'error': 'Invalid input',
+          'errors': {
+            'email': ['must be valid'],
+          },
+          'token': 'secret-tok',
+          'link': 'https://alice:pw@app.example/cb?token=secret-tok&page=1',
+        }),
+        422,
+      ),
+    );
+    HttpError? captured;
+    try {
+      await client.post('users', {'email': 'bad'});
+    } on HttpError catch (error) {
+      captured = error;
+    }
+    expect(captured, isNotNull);
+    expect(captured!.status, 422);
+    expect(captured.code, 'VALIDATION_FAILED');
+    expect(captured.message, 'Invalid input');
+    final body = captured.data as Map<String, Object?>;
+    expect(body['errors'], {
+      'email': ['must be valid'],
+    });
+    expect(body['token'], '[REDACTED]');
+    expect(
+      body['link'],
+      'https://[REDACTED]@app.example/cb?token=[REDACTED]&page=1',
+    );
+    expect(
+      HttpError.redactUrlCredentials(
+        'https://user:pass@api.example/x?api_key=k1&ok=1#access_token=t1',
+      ),
+      'https://[REDACTED]@api.example/x?api_key=[REDACTED]&ok=1#access_token=[REDACTED]',
+    );
+    final rawBinary = Uint8List.fromList([0xff, 0xfe, 0x00, 0x01]);
+    final snappedBinary = snapshotHttpErrorBody(rawBinary) as Uint8List;
+    expect(snappedBinary, rawBinary);
+    expect(identical(snappedBinary, rawBinary), isFalse);
+  });
+
+  test('MultipartBody encodes fields and files without clobbering boundary Content-Type', () async {
+    final multipartClient = HttpClient(
+      baseUrl: root,
+      defaultHeaders: {'Content-Type': 'application/json'},
+      transport: MockClient((request) async {
+        requests.add(request);
+        return http.Response('{"uploaded":true}', 201);
+      }),
+    );
+    addTearDown(multipartClient.close);
+
+    final payload = MultipartBody(
+      fields: {'title': 'avatar'},
+      files: [
+        MultipartFile(
+          field: 'file',
+          filename: 'pic.txt',
+          contentType: 'text/plain',
+          bytes: Uint8List.fromList(utf8.encode('hello-file')),
+        ),
+      ],
+    );
+    expect(requestBodyBytes(payload), isNull);
+
+    final result = await multipartClient.json(
+      RequestConfig(
+        HttpMethod.post,
+        'upload',
+        headers: {'Content-Type': 'application/json'},
+        data: payload,
+      ),
+    );
+    expect(result.status, 201);
+    final contentType = requests.single.headers['content-type']!;
+    expect(contentType, startsWith('multipart/form-data; boundary='));
+    expect(requests.single.body, contains('name="title"'));
+    expect(requests.single.body, contains('avatar'));
+    expect(requests.single.body, contains('filename="pic.txt"'));
+    expect(requests.single.body, contains('hello-file'));
+  });
+
+  test('RequestConfig responseType dispatches json, text, bytes and stream decoders', () async {
+    responses.addAll([
+      http.Response('{"k":1}', 200),
+      http.Response('plain-text', 200),
+      http.Response.bytes([1, 2, 3], 200),
+      http.Response('streamed', 200),
+    ]);
+    final asJson = await client.execute(
+      const RequestConfig(HttpMethod.get, 'j', responseType: ResponseType.json),
+    );
+    expect(asJson.data, {'k': 1});
+
+    final asText = await client.execute(
+      const RequestConfig(HttpMethod.get, 't', responseType: ResponseType.text),
+    );
+    expect(asText.data, 'plain-text');
+
+    final asBytes = await client.execute(
+      const RequestConfig(
+        HttpMethod.get,
+        'b',
+        responseType: ResponseType.bytes,
+      ),
+    );
+    expect(asBytes.data, Uint8List.fromList([1, 2, 3]));
+
+    final asStream = await client.execute(
+      const RequestConfig(
+        HttpMethod.get,
+        's',
+        responseType: ResponseType.stream,
+      ),
+    );
+    expect(
+      await (asStream.data as Stream<List<int>>).transform(utf8.decoder).join(),
+      'streamed',
+    );
+  });
+
+  test('top-level bond helpers and late-bonded clients inherit live authTokenSource and authGate', () async {
+    core.unbond(httpBond);
+    addTearDown(() {
+      setAuthTokenSource(null);
+      setAuthGate(null);
+      core.unbond(httpBond);
+    });
+    expect(hasHttpClient(), isFalse);
+    expect(getHttpClient, throwsStateError);
+
+    String? liveToken;
+    var gateRuns = 0;
+    setAuthTokenSource(() => liveToken);
+    setAuthGate(() async {
+      if (liveToken == null) {
+        gateRuns++;
+        liveToken = 'restored-live';
+      }
+    });
+
+    final lateClient = HttpClient(
+      baseUrl: root,
+      transport: MockClient((request) async {
+        requests.add(request);
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+    addTearDown(lateClient.close);
+    setHttpClient(lateClient);
+
+    expect(hasHttpClient(), isTrue);
+    expect(getHttpClient(), same(lateClient));
+
+    await httpGet('/api/items', params: {'p': 1});
+    expect(gateRuns, 1);
+    expect(requests.last.url.path, '/api/items');
+    expect(requests.last.headers['authorization'], 'Bearer restored-live');
+    expect(lateClient.authToken, 'restored-live');
+
+    liveToken = 'rotated-live';
+    await httpPost('items', {'a': 1});
+    await httpPut('items/1', {'a': 2});
+    await httpPatch('items/1', {'a': 3});
+    await httpDelete('items/1', data: {'confirm': true});
+    expect(
+      requests.skip(1).map((r) => r.headers['authorization']),
+      everyElement('Bearer rotated-live'),
+    );
+    expect(requests.map((r) => r.method), [
+      'GET',
+      'POST',
+      'PUT',
+      'PATCH',
+      'DELETE',
+    ]);
+  });
+
+  test('MoleculeTransport forwards per-request withCredentials and keepalive overrides', () async {
+    final recorded = <({bool withCredentials, bool? keepalive})>[];
+    final transport = _RecordingTransport((
+      request, {
+      required withCredentials,
+      required keepalive,
+    }) async {
+      recorded.add((withCredentials: withCredentials, keepalive: keepalive));
+      return http.StreamedResponse(Stream.value(utf8.encode('{}')), 200);
+    });
+    final api = HttpClient(
+      baseUrl: root,
+      withCredentials: false,
+      transport: transport,
+    );
+    addTearDown(api.close);
+
+    await api.json(
+      const RequestConfig(
+        HttpMethod.post,
+        'track',
+        data: {'event': 'click'},
+        withCredentials: true,
+        keepalive: true,
+      ),
+    );
+    await api.json(
+      const RequestConfig(
+        HttpMethod.post,
+        'upload',
+        data: MultipartBody(fields: {'a': 'b'}),
+      ),
+    );
+    expect(recorded, [
+      (withCredentials: true, keepalive: true),
+      (withCredentials: false, keepalive: false),
+    ]);
+  });
+}
+
+final class _RecordingTransport extends http.BaseClient
+    implements MoleculeTransport {
+  _RecordingTransport(this._handler);
+
+  final Future<http.StreamedResponse> Function(
+    http.BaseRequest request, {
+    required bool withCredentials,
+    required bool? keepalive,
+  })
+  _handler;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      _handler(request, withCredentials: false, keepalive: null);
+
+  @override
+  Future<http.StreamedResponse> sendConfigured(
+    http.BaseRequest request, {
+    required bool withCredentials,
+    required bool? keepalive,
+  }) =>
+      _handler(request, withCredentials: withCredentials, keepalive: keepalive);
 }
