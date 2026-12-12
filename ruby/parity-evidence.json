@@ -3246,5 +3246,117 @@
         "case": "CsvTest#test_round_trip"
       }
     ]
+  },
+  "@molecule/api-agent-transcript-cursor": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/markdown.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_cursor"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/markdown.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_markdown"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/conversation.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_conversation"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/gemini.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_gemini"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/pi.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_pi"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-aider": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/aider.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_aider"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/copilot.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_copilot"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/opencode.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_opencode"
+      }
+    ]
   }
 }

@@ -135,7 +135,7 @@
     "version": "1.0.2",
     "sha256": "b00c3e507d9da0badea70a42f660e940ef35751f60170a3250196131aaffe270",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-autodetect": {
     "group": "bonds",
@@ -188,7 +188,7 @@
     "version": "1.0.2",
     "sha256": "8023bbe3b2f4bfb76d56e9a55151884a99d61b41eb233913dd8f0bcece306871",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-cursor": {
     "group": "bonds",
@@ -196,7 +196,7 @@
     "version": "1.0.2",
     "sha256": "29257d9c2a15fe05ee76dadb8a9e14813f738a3a8d4637c4e03e03670293c9e6",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-gemini-cli": {
     "group": "bonds",
@@ -204,7 +204,7 @@
     "version": "1.0.3",
     "sha256": "c444671844bed1ef4ab606a3a9222de0f9f15ecdd653a71dbef01c9e712e8d09",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-markdown-chat": {
     "group": "bonds",
@@ -212,7 +212,7 @@
     "version": "1.0.2",
     "sha256": "27dbe134aefb1efc0feef1ae85df036d182f96eca25a3182be0ddf06d6f02aa3",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-molecule-ide": {
     "group": "bonds",
@@ -220,7 +220,7 @@
     "version": "1.0.2",
     "sha256": "6085e8ef78b7e1f797ef66a15b97c84b322ee3d7a499ac0a1fe7871e9317f298",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-opencode": {
     "group": "bonds",
@@ -228,7 +228,7 @@
     "version": "1.0.2",
     "sha256": "479081425aae132e489c91b254c69e34f8ecc1b94ca0b98c1f4f13dba95cdb79",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-pi": {
     "group": "bonds",
@@ -236,7 +236,7 @@
     "version": "1.0.2",
     "sha256": "7f3205539d44e5561eadeccdd6b6dd8226b92a0b73f880882ab23f0cb6b63a86",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-agents-llm": {
     "group": "bonds",
