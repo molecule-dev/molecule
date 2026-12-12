@@ -2486,7 +2486,7 @@
       "@molecule/api-encryption",
       "@molecule/api-uploads"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-uploads-filesystem": {
     "group": "bonds",
@@ -2502,7 +2502,7 @@
     "version": "1.1.8",
     "sha256": "1c55be3453eb0d159a7545c0e3b0bf3f4342d5b1085021a8508febaccc620153",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-uploads"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-uploads-s3": {
     "group": "bonds",

@@ -2752,5 +2752,52 @@
         "case": "UploadsTest#test_interrupted"
       }
     ]
+  },
+  "@molecule/api-uploads-encrypted": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/uploads/encrypted.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/encrypted_uploads_test.rb",
+        "case": "EncryptedUploadsTest#test_interop"
+      },
+      {
+        "mode": "contract",
+        "path": "test/encrypted_uploads_test.rb",
+        "case": "EncryptedUploadsTest#test_tampering"
+      },
+      {
+        "mode": "contract",
+        "path": "test/encrypted_uploads_test.rb",
+        "case": "EncryptedUploadsTest#test_unavailable"
+      }
+    ]
+  },
+  "@molecule/api-uploads-mirror": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/uploads/mirror.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/mirror_uploads_test.rb",
+        "case": "MirrorUploadsTest#test_identifiers"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/mirror_uploads_test.rb",
+        "case": "MirrorUploadsTest#test_invalid"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/mirror_uploads_test.rb",
+        "case": "MirrorUploadsTest#test_fallback"
+      },
+      {
+        "mode": "contract",
+        "path": "test/mirror_uploads_test.rb",
+        "case": "MirrorUploadsTest#test_failures"
+      }
+    ]
   }
 }
