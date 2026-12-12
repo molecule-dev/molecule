@@ -1,0 +1,71 @@
+{
+  "name": "@molecule/api-server-default-fastify",
+  "version": "1.0.0",
+  "description": "Fastify 5 server, lifecycle manager, and adapter for Molecule resource handlers.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "server",
+    "default",
+    "fastify"
+  ],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@molecule/api-process-lifecycle": "1.2.1",
+    "fastify": "5.12.9"
+  },
+  "peerDependencies": {
+    "@molecule/api-bond": "^1.0.5",
+    "@molecule/api-error-tracking": "^1.0.4",
+    "@molecule/api-logger": "^1.0.3",
+    "@molecule/api-middleware-body-parser": "^1.2.0",
+    "@molecule/api-middleware-cookie-parser": "^1.0.3",
+    "@molecule/api-middleware-cookie-parser-fastify": "^1.0.0",
+    "@molecule/api-middleware-cors": "^1.1.0",
+    "@molecule/api-resource": "^1.6.0"
+  },
+  "devDependencies": {
+    "@molecule/api-bond": "1.0.5",
+    "@molecule/api-error-tracking": "1.0.4",
+    "@molecule/api-i18n": "1.0.7",
+    "@molecule/api-logger": "1.0.3",
+    "@molecule/api-middleware-body-parser": "1.2.0",
+    "@molecule/api-middleware-body-parser-fastify": "1.0.0",
+    "@molecule/api-middleware-cookie-parser": "1.0.3",
+    "@molecule/api-middleware-cookie-parser-fastify": "1.0.0",
+    "@molecule/api-middleware-cors": "1.2.0",
+    "@molecule/api-middleware-cors-fastify": "1.0.0",
+    "@molecule/api-realtime": "1.0.4",
+    "@molecule/api-resource": "1.6.0",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/infrastructure/server-default-fastify"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-server-default-fastify",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}
