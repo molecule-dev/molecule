@@ -3299,5 +3299,96 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-decisions-jeff": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published jeff wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-jev": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published jev wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-kev": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published kev wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-laya": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published laya wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-intern-decision": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published intern-decision wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-liquid-d1": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published liquid-d1 wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-molecule": {
+    "implementation": ["elixir/apps/molecule_core/lib/hosted.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted decisions body, hints, limits and bearer policy",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-llm": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/llm_decisions.ex",
+      "elixir/apps/molecule_core/lib/decisions.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published LLM decision prompts, normalization, extraction and stream events",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
