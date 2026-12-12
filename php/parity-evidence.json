@@ -1619,6 +1619,19 @@
       }
     ]
   },
+  "@molecule/api-instance-leadership-postgresql": {
+    "implementation": [
+      "php/packages/instance-leadership-postgresql/src/Providers/PostgresLeadership.php",
+      "php/packages/database/src/Core/PgSessions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SchedulerTest.php",
+        "case": "test_leadership"
+      }
+    ]
+  },
   "@molecule/api-jwt": {
     "implementation": [
       "php/packages/jwt/src/Core/Jwt.php",
@@ -3050,6 +3063,47 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-scheduler\""
+      }
+    ]
+  },
+  "@molecule/api-scheduler-cloudflare": {
+    "implementation": [
+      "php/packages/scheduler-cloudflare/src/Providers/CloudflareScheduler.php",
+      "php/packages/scheduler/src/Core/Tasks.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SchedulerTest.php",
+        "case": "test_cloudflare"
+      }
+    ]
+  },
+  "@molecule/api-scheduler-default": {
+    "implementation": [
+      "php/packages/scheduler-default/src/Providers/DefaultScheduler.php",
+      "php/packages/scheduler/src/Core/Tasks.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SchedulerTest.php",
+        "case": "test_default"
+      }
+    ]
+  },
+  "@molecule/api-scheduler-postgresql": {
+    "implementation": [
+      "php/packages/scheduler-postgresql/src/Providers/PostgresScheduler.php",
+      "php/packages/scheduler-postgresql/src/Providers/PostgresTaskLock.php",
+      "php/packages/scheduler/src/Core/Tasks.php",
+      "php/packages/database/src/Core/PgSessions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SchedulerTest.php",
+        "case": "test_postgresql"
       }
     ]
   },

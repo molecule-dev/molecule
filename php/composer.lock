@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "db2c7aa94c474f2d3fdfc9f64eee860f",
+    "content-hash": "f63db9806283f039870b7bf8f1d0931f",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -6234,6 +6234,36 @@
             }
         },
         {
+            "name": "molecule/api-instance-leadership-postgresql",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/instance-leadership-postgresql",
+                "reference": "ff82c0bc5f4a1d40965577b3d0d0d5b180a0827a"
+            },
+            "require": {
+                "ext-pdo_pgsql": "*",
+                "molecule/api-database": "^0.1",
+                "molecule/api-instance-leadership": "^0.1",
+                "php": "^8.4",
+                "revolt/event-loop": "^1.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PostgreSQL provider for @molecule/api-instance-leadership: one leader across every API instance via a session advisory lock on a dedicated connection, with demotion when the connection is lost.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-jwt",
             "version": "0.1.0",
             "dist": {
@@ -9532,11 +9562,12 @@
             "dist": {
                 "type": "path",
                 "url": "packages/scheduler",
-                "reference": "9beb9e0f3941f88aea9fe60cb1a73df433fa2249"
+                "reference": "0df65eda2fc66efd970eaed2f7bee8b3668a5530"
             },
             "require": {
                 "molecule/api-bond": "^0.1",
-                "php": "^8.4"
+                "php": "^8.4",
+                "revolt/event-loop": "^1.0"
             },
             "type": "library",
             "autoload": {
@@ -9548,6 +9579,91 @@
                 "Apache-2.0"
             ],
             "description": "Task scheduling and cron jobs",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-scheduler-cloudflare",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/scheduler-cloudflare",
+                "reference": "091914e00eb6a9ce4282d7a592169a3ea6d5500b"
+            },
+            "require": {
+                "molecule/api-scheduler": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Scheduler provider for Cloudflare Workers Cron Triggers — the platform owns the clock, so tasks run from the scheduled() handler instead of an in-process timer.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-scheduler-default",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/scheduler-default",
+                "reference": "e196d9e6453016e62f57120322bda9e2caec955c"
+            },
+            "require": {
+                "molecule/api-scheduler": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default in-process task scheduler",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-scheduler-postgresql",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/scheduler-postgresql",
+                "reference": "55c892b3584c8f56734ee24085a7e47d01723361"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "ext-pdo_pgsql": "*",
+                "molecule/api-database": "^0.1",
+                "molecule/api-scheduler": "^0.1",
+                "php": "^8.4",
+                "revolt/event-loop": "^1.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PostgreSQL-coordinated scheduler provider for @molecule/api-scheduler: in-process timers that take a per-task advisory lock so a scheduled task runs ONCE across every API instance.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

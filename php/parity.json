@@ -3782,7 +3782,19 @@
       "version": "1.1.3",
       "digest": "1fd32e111d709b03da52a8e5bf9d5506091737a02ceada6fc15d547cc102c39d",
       "dependencies": ["@molecule/api-bond", "@molecule/api-instance-leadership"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/instance-leadership-postgresql/src/Providers/PostgresLeadership.php",
+        "php/packages/database/src/Core/PgSessions.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SchedulerTest.php",
+          "case": "test_leadership"
+        }
+      ],
+      "composer": "molecule/api-instance-leadership-postgresql"
     },
     "@molecule/api-jwt": {
       "group": "core",
@@ -7283,7 +7295,19 @@
       "version": "1.0.6",
       "digest": "cf08383547b704174a578954e0ee7f0badfdb250035acef40b05e28efc2150b2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-scheduler"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/scheduler-cloudflare/src/Providers/CloudflareScheduler.php",
+        "php/packages/scheduler/src/Core/Tasks.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SchedulerTest.php",
+          "case": "test_cloudflare"
+        }
+      ],
+      "composer": "molecule/api-scheduler-cloudflare"
     },
     "@molecule/api-scheduler-default": {
       "group": "bonds",
@@ -7291,7 +7315,19 @@
       "version": "1.0.4",
       "digest": "fff1a593bc5c2fa8ef63ed1aed9fda796b377f1fb858750db8595f30ad3f7a18",
       "dependencies": ["@molecule/api-bond", "@molecule/api-scheduler"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/scheduler-default/src/Providers/DefaultScheduler.php",
+        "php/packages/scheduler/src/Core/Tasks.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SchedulerTest.php",
+          "case": "test_default"
+        }
+      ],
+      "composer": "molecule/api-scheduler-default"
     },
     "@molecule/api-scheduler-postgresql": {
       "group": "bonds",
@@ -7299,7 +7335,21 @@
       "version": "1.1.5",
       "digest": "9f368d0c2419fbbb3df1932d4468cdc90c213871fcae60601384de5707519c52",
       "dependencies": ["@molecule/api-bond", "@molecule/api-scheduler"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/scheduler-postgresql/src/Providers/PostgresScheduler.php",
+        "php/packages/scheduler-postgresql/src/Providers/PostgresTaskLock.php",
+        "php/packages/scheduler/src/Core/Tasks.php",
+        "php/packages/database/src/Core/PgSessions.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SchedulerTest.php",
+          "case": "test_postgresql"
+        }
+      ],
+      "composer": "molecule/api-scheduler-postgresql"
     },
     "@molecule/api-screenshots": {
       "group": "core",

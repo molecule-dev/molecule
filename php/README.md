@@ -130,3 +130,9 @@ Inject `@molecule/api-feature-flags-database` and use `Molecule\Core\FeatureFlag
 ## Templates and hosted services
 
 Compile only trusted Handlebars templates. LightnCandy compiles them to PHP. Pass untrusted values as data and keep escaping enabled. The hosted image, PDF, vault and Resend comparisons use fixture transports. Sendmail tests capture MIME locally. These checks do not deliver email, modify a remote vault or incur hosted rendering charges.
+
+## Scheduled work
+
+Run the default and PostgreSQL schedulers in a long-lived worker. Call `schedule` with a name, intervalMs and handler on `Molecule\Core\Scheduler`, then call `start`. Keep the Revolt event loop alive for the worker lifetime. The Cloudflare provider exposes `runDueTasks()` for an external cron trigger after startup. Synchronous handlers block other work on that loop.
+
+Set `DATABASE_URL` for the PostgreSQL scheduler and instance leadership providers. Both require a session-affine PostgreSQL connection for advisory locks. Use a direct connection or session pooling. Release leadership and stop timers during shutdown. The contract suite uses two independent connections to a disposable PostgreSQL database to test contention and handoff.
