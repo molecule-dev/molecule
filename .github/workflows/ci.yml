@@ -3044,3 +3044,57 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Check Go module metadata
         run: go mod tidy -diff
+
+  flutter-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos --no-pub
+      - run: node scripts/sync-theme.mjs --check
+      - run: node scripts/sync-icons.mjs --check
+      - run: node scripts/sync-oauth.mjs --check
+      - run: node scripts/sync-badges.mjs --check
+      - run: node scripts/sync-effects.mjs --check
+      - run: node scripts/sync-fonts.mjs --check
+      - run: node scripts/sync-locales.mjs --check
+      - run: node scripts/sync-formats.mjs --check
+      - name: Test every package and match evidence to passing cases
+        run: |
+          set -eo pipefail
+          reports="$(mktemp -d)"
+          for package in packages/*; do
+            (cd "$package" && flutter test --no-pub --reporter json) |
+              tee "$reports/${package##*/}.jsonl"
+          done
+          python3 scripts/parity.py --check --reports "$reports"
+      - name: Verify browser cookie restoration and sign-out persistence
+        working-directory: flutter/packages/molecule_auth
+        run: flutter test --no-pub --platform chrome
+      - name: Verify IndexedDB persistence, isolation and browser push availability
+        working-directory: flutter/packages/molecule_providers
+        run: flutter test --no-pub --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart
+      - name: Test service worker upgrades and cache isolation in Chromium
+        working-directory: flutter/packages/molecule_providers
+        run: flutter test --no-pub test/service_worker_chromium.dart
+      - name: Check preview sizing and isolation in the compiled web application
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
+          flutter test --no-pub test/live_preview_chromium.dart
+      - name: Verify rich clipboard item encoding in Chrome
+        working-directory: flutter/packages/molecule_device
+        run: flutter test --no-pub --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart
