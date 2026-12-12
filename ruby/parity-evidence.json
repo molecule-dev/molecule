@@ -4134,5 +4134,47 @@
         "case": "DecisionsTest#test_liquid_d1"
       }
     ]
+  },
+  "@molecule/api-ai-decisions-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/ai.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_ai_test.rb",
+        "case": "HostedAiTest#test_decisions"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/ai.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_ai_test.rb",
+        "case": "HostedAiTest#test_speech"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/ai.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_ai_test.rb",
+        "case": "HostedAiTest#test_image_generation"
+      }
+    ]
   }
 }
