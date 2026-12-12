@@ -54,6 +54,7 @@ class SocialTest {
             "--server.port=0",
             "--SQLITE_PATH=" + temp.resolve("test.db"),
             "--molecule.reactions=true",
+            "--molecule.follows=true",
             "--molecule.bookmarks=true",
             "--molecule.database=" + type)) {
       var reactions = ctx.getBean(Reactions.class);
@@ -73,7 +74,20 @@ class SocialTest {
       var output =
           new String(proc.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
       assertEquals(0, proc.waitFor());
-      assertEquals("77", output.strip());
+      assertEquals("112", output.strip());
+      var follows = ctx.getBean(Follows.class);
+      assertEquals(1, follows.getFollowerCount("post", "42"));
+      assertEquals(1, follows.getFollowerCount("post", "43"));
+      assertFalse(follows.isFollowing(null, "post", "42"));
+      follows.follow("test", "author", "42");
+      follows.follow("test", "author", "43");
+      assertEquals(2, follows.getFollowingCount("test"));
+      assertEquals(
+          Set.of("42", "43"),
+          follows.getFollowedIds("test", "author", List.of("42", "42", "43", "44")));
+      assertTrue(follows.getFollowedIds(null, "author", List.of("42")).isEmpty());
+      assertTrue(follows.getFollowedIds("test", "author", List.of()).isEmpty());
+
       assertEquals(Map.of("like", 1, "star", 1), reactions.getReactionCounts("post", "42"));
       var denial =
           assertThrows(

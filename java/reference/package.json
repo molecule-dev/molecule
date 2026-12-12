@@ -288,7 +288,9 @@
     "@molecule/api-equity-prices-iex": "1.0.3",
     "@molecule/api-equity-prices-polygon": "1.0.5",
     "@molecule/api-resource-bookmark": "1.0.8",
-    "@molecule/api-resource-reaction": "1.1.2"
+    "@molecule/api-resource-reaction": "1.1.2",
+    "@molecule/api-resource-follow": "1.1.4",
+    "@molecule/api-leaderboard": "1.0.5"
   },
   "devDependencies": {
     "typescript": "6.0.3"

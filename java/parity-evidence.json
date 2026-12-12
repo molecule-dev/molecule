@@ -1714,6 +1714,20 @@
       }
     ]
   },
+  "@molecule/api-leaderboard": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Leaderboard.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedLeaderboard",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LeaderboardTest.java"
+      }
+    ]
+  },
   "@molecule/api-locales-ai": {
     "status": "verified",
     "implementation": [
@@ -3149,6 +3163,27 @@
         "mode": "local-live",
         "case": "postgresCommentRouter",
         "path": "java/spring-boot/src/test/java/dev/molecule/CommentContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-follow": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Follows.java",
+      "java/core/src/main/java/dev/molecule/ResourceFields.java",
+      "java/spring-boot/src/main/java/dev/molecule/FollowRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
       }
     ]
   },

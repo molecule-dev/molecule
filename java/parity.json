@@ -3383,7 +3383,18 @@
       "source": "packages/api/utilities/leaderboard",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedLeaderboard",
+          "path": "java/spring-boot/src/test/java/dev/molecule/LeaderboardTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Leaderboard.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      ]
     },
     "@molecule/api-link-preview": {
       "group": "utilities",
@@ -6000,7 +6011,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "sqliteRoutes",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "postgresRoutes",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Follows.java",
+        "java/core/src/main/java/dev/molecule/ResourceFields.java",
+        "java/spring-boot/src/main/java/dev/molecule/FollowRoutes.java",
+        "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      ]
     },
     "@molecule/api-resource-forum-thread": {
       "group": "resources",

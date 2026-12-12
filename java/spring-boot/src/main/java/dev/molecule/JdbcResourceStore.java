@@ -109,12 +109,44 @@ public final class JdbcResourceStore extends JdbcDatabase
   protected String physicalTable(String table) {
     return switch (table) {
       case "users" -> "molecule_users";
+      case "leaderboard_events" -> "molecule_leaderboard_events";
+      case "leaderboard_rollups" -> "molecule_leaderboard_rollups";
+      case "follows" -> "molecule_follows";
       case "bookmarks" -> "molecule_bookmarks";
       case "reactions" -> "molecule_reactions";
       case "comments" -> "molecule_thread_comments";
       case "comment_numbers" -> "molecule_comment_numbers";
       default -> table;
     };
+  }
+
+  void installLeaderboard() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_leaderboard_events (
+id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(255) NOT NULL, metric VARCHAR(255) NOT NULL,
+"value" DOUBLE PRECISION NOT NULL, scope_key VARCHAR(255), occurred_at VARCHAR(32) NOT NULL)
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_leaderboard_rollups (
+id VARCHAR(64) PRIMARY KEY, metric VARCHAR(255) NOT NULL, window_kind VARCHAR(32) NOT NULL,
+window_start VARCHAR(32) NOT NULL, window_end VARCHAR(32) NOT NULL, scope_key VARCHAR(255),
+user_id VARCHAR(255) NOT NULL, score DOUBLE PRECISION NOT NULL, "rank" INTEGER NOT NULL)
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
+  }
+
+  void installFollows() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_follows (
+id VARCHAR(64) PRIMARY KEY, "followerId" VARCHAR(64) NOT NULL, "targetType" VARCHAR(255) NOT NULL,
+"targetId" VARCHAR(255) NOT NULL, "createdAt" VARCHAR(32) NOT NULL, "updatedAt" VARCHAR(32) NOT NULL,
+UNIQUE("followerId","targetType","targetId"))
+"""
+            + (mysql ? " COLLATE=utf8mb4_bin" : ""));
   }
 
   void installBookmarks() {

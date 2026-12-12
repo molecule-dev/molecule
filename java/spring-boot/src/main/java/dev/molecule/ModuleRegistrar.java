@@ -125,6 +125,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "drug-database" -> bound(DrugDatabase.class);
       case "equity-prices" -> bound(EquityPrices.class);
       case "flights" -> bound(Flights.class);
+      case "leaderboard" -> bound(Leaderboard.class);
       case "fx-rates" -> bound(FxRates.class);
       case "hotels" -> bound(Hotels.class);
       case "kyc" -> bound(Kyc.class);

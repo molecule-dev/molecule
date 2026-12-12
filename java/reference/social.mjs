@@ -6,6 +6,7 @@ import express from 'express'
 import { strict as assert } from 'node:assert'
 import { createStore } from '@molecule/api-database-sqlite/store.js'
 import { setPool, setStore } from '@molecule/api-database'
+import * as follows from '@molecule/api-resource-follow'
 import * as bookmarks from '@molecule/api-resource-bookmark'
 import * as reactions from '@molecule/api-resource-reaction'
 const db = new DatabaseSync(':memory:')
@@ -17,6 +18,7 @@ app.use((req, res, next) => {
 })
 for (const [kind, pkg] of [
   ['bookmark', bookmarks],
+  ['follow', follows],
   ['reaction', reactions],
 ]) {
   const sql = await readFile(
@@ -66,7 +68,15 @@ try {
     assert.match(row.id, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i)
     assert.equal(row.createdAt, row.updatedAt)
     assert.equal(new Date(row.createdAt).toISOString(), row.createdAt)
-    const identity = [row.resourceType, row.resourceId, row.userId, row.type].join('|')
+    const identity = [
+      row.resourceType,
+      row.resourceId,
+      row.userId,
+      row.type,
+      row.targetId,
+      row.targetType,
+      row.followerId,
+    ].join('|')
     const keys = [row.id, row.createdAt]
     if (identities[i].has(identity)) assert.deepEqual(keys, identities[i].get(identity))
     else identities[i].set(identity, keys)
@@ -157,6 +167,38 @@ try {
   for (const query of ['?type=like', '?type=none', '']) {
     await compare('DELETE', reactionsPath + query, 0, 204)
     await compare('GET', reactionsPath, 0, 200)
+  }
+  for (const [method, path] of [
+    ['GET', '/following'],
+    ['GET', '/follow/check/post/42'],
+    ['POST', '/follow/post/42'],
+    ['DELETE', '/follow/post/42'],
+  ])
+    await compare(method, path, null, 401)
+  for (const [user, target] of [
+    [0, 'post/42'],
+    [1, 'post/42'],
+    [0, 'post/42'],
+    [0, 'post/43'],
+    [1, 'project/21'],
+  ])
+    await compare('POST', '/follow/' + target, user, 201)
+  for (const query of [
+    '',
+    '?limit=1',
+    '?limit=99999',
+    '?limit=-1',
+    '?limit=2abc&offset=1',
+    '?limit=0',
+  ]) {
+    await compare('GET', '/post/42/followers' + query, null, 200)
+    for (const user of [0, 1]) await compare('GET', '/following' + query, user, 200)
+  }
+  for (const user of [0, 1]) await compare('GET', '/follow/check/post/43', user, 200)
+  for (const user of [0, 0]) {
+    await compare('DELETE', '/follow/post/42', user, 204)
+    await compare('GET', '/follow/check/post/42', user, 200)
+    await compare('GET', '/post/42/followers', null, 200)
   }
   console.log(total)
 } finally {

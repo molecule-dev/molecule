@@ -24,6 +24,7 @@ import org.springframework.security.crypto.password.*;
   CommentRoutes.class,
   ReactionRoutes.class,
   BookmarkRoutes.class,
+  FollowRoutes.class,
   RealtimeConfiguration.class
 })
 public class ResourceConfiguration {
@@ -109,8 +110,12 @@ public class ResourceConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  ResourceStore resourceStore(DataSource source) {
-    return new JdbcResourceStore(source);
+  ResourceStore resourceStore(DataSource source, Environment env) {
+    var store = new JdbcResourceStore(source);
+    if (java.util.Arrays.stream(env.getProperty("molecule.modules", "").split(","))
+        .map(String::strip)
+        .anyMatch("@molecule/api-leaderboard"::equals)) store.installLeaderboard();
+    return store;
   }
 
   @Bean

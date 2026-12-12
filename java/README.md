@@ -137,3 +137,7 @@ Select `molecule.weather=open-meteo` or `openweather`. The latter requires `OPEN
 ## Bookmarks and reactions
 
 Enable `molecule.bookmarks=true` for the authenticated collection at `/api/bookmarks`. Bookmarks are private to each session owner. Adding the same resource twice returns the original bookmark. Enable `molecule.reactions=true` for `/api/{resourceType}/{resourceId}/reactions`. Summary reads are public by default. For private resources register a `Reactions.Policy` with `registerReactionResourceAccessPolicy` before serving requests. Once a policy exists, unregistered resource types are denied unless a wildcard policy authorizes them. Writes require authentication. The JDBC adapter keeps these records in `molecule_bookmarks` and `molecule_reactions`.
+
+Enable `molecule.follows=true` for `/api/follow/{targetType}/{targetId}`, the signed-in following list, follow checks and public follower lists. The npm comparison covers 112 requests across these three resources on both PostgreSQL and SQLite.
+
+Add `@molecule/api-leaderboard` to `molecule.modules` for the `Leaderboard` bean. It uses UTC calendar windows, scoped events and competition ranking. The SQLite conformance test compares 720 computed boards and exercises repeated rollups and event deletion against the published implementation.
