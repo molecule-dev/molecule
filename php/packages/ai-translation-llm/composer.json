@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-ai-translation-llm",
+  "description": "Language-model translation provider for molecule.dev — translates through any @molecule/api-ai model, hosted or self-hosted",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-translation": "^0.1",
+    "molecule/api-ai": "^0.1",
+    "ext-intl": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

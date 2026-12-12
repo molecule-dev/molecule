@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f6eef49352cd1a0d4d28ac8db698c0a1",
+    "content-hash": "7399806de5b7d858011fd74ac00113db",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3015,6 +3015,35 @@
             }
         },
         {
+            "name": "molecule/api-ai-classification-llm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-classification-llm",
+                "reference": "3da5512dfbf8962fb61cc5292dde2bde43768611"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-classification": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "LLM-backed classification provider for molecule.dev — composes the swappable ai chat bond to score text against candidate labels",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-decisions",
             "version": "0.1.0",
             "dist": {
@@ -3512,6 +3541,35 @@
             }
         },
         {
+            "name": "molecule/api-ai-summarization-llm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-summarization-llm",
+                "reference": "4d687a3421b54345f0aefd1f4e6d13536d9c0b2b"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-summarization": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "LLM-backed summarization for molecule.dev over the swappable ai chat bond: one-sentence TL;DRs with a word cap enforced in code (whole sentences, re-asks when long) and a hashed file cache",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-summarization-molecule",
             "version": "0.1.0",
             "dist": {
@@ -3617,6 +3675,35 @@
                 "Apache-2.0"
             ],
             "description": "Google Cloud Translation provider for molecule.dev — text translation via the Google Translate API",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-translation-llm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-translation-llm",
+                "reference": "edf0944a41e9ffbc365793bd5e480c5dd1663a3f"
+            },
+            "require": {
+                "ext-intl": "*",
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-translation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Language-model translation provider for molecule.dev — translates through any @molecule/api-ai model, hosted or self-hosted",
             "transport-options": {
                 "symlink": true,
                 "relative": true

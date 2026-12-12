@@ -251,6 +251,16 @@
       }
     ]
   },
+  "@molecule/api-ai-classification-llm": {
+    "implementation": ["php/packages/ai-classification-llm/src/Providers/LlmClassifier.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LanguageTest.php",
+        "case": "test_classification"
+      }
+    ]
+  },
   "@molecule/api-ai-decisions": {
     "implementation": [
       "php/packages/ai-decisions/src/Core/AIDecisions.php",
@@ -471,6 +481,16 @@
       }
     ]
   },
+  "@molecule/api-ai-summarization-llm": {
+    "implementation": ["php/packages/ai-summarization-llm/src/Providers/LlmSummary.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LanguageTest.php",
+        "case": "test_summarization"
+      }
+    ]
+  },
   "@molecule/api-ai-summarization-molecule": {
     "implementation": ["php/packages/ai-summarization-molecule/src/Providers/HostedSummary.php"],
     "checks": [
@@ -517,6 +537,16 @@
         "mode": "contract",
         "path": "php/tests/TranslationTest.php",
         "case": "test_google"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-llm": {
+    "implementation": ["php/packages/ai-translation-llm/src/Providers/LlmTranslation.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranslationChatTest.php",
+        "case": "test_translation"
       }
     ]
   },

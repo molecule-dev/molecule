@@ -489,7 +489,16 @@
       "version": "1.0.5",
       "digest": "46786ff46950d62408d6e3a8ce736ef6d6cb1d4a33f4ad3736b71563f28cf494",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-classification", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-classification-llm/src/Providers/LlmClassifier.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/LanguageTest.php",
+          "case": "test_classification"
+        }
+      ],
+      "composer": "molecule/api-ai-classification-llm"
     },
     "@molecule/api-ai-decisions": {
       "group": "core",
@@ -1129,7 +1138,16 @@
       "version": "1.1.4",
       "digest": "821b120f10085f26ee0971afe4197fcdd62918567924e01c6be104325f5ffa38",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-summarization-llm/src/Providers/LlmSummary.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/LanguageTest.php",
+          "case": "test_summarization"
+        }
+      ],
+      "composer": "molecule/api-ai-summarization-llm"
     },
     "@molecule/api-ai-summarization-molecule": {
       "group": "bonds",
@@ -1244,7 +1262,16 @@
       "version": "1.1.3",
       "digest": "554df29d0f240dcebb0017e29a56470963ae6afa3ee2231804406f5ddba4aa95",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-translation"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-translation-llm/src/Providers/LlmTranslation.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranslationChatTest.php",
+          "case": "test_translation"
+        }
+      ],
+      "composer": "molecule/api-ai-translation-llm"
     },
     "@molecule/api-ai-translation-madlad": {
       "group": "bonds",
