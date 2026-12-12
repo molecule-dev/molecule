@@ -34,6 +34,8 @@ require_relative 'providers/vector/pgvector'
 require_relative 'providers/vector/chroma'
 require_relative 'providers/queue'
 require_relative 'providers/analytics'
+require_relative 'providers/sms/twilio'
+require_relative 'providers/sms/vonage'
 require_relative 'providers/telemetry'
 require_relative 'providers/markets'
 require_relative 'providers/axiom/logger'
@@ -112,6 +114,8 @@ module Molecule
       'emails-capture' => [:email, -> { Capture.new }],
       'channel-capture' => [:channel, -> { ChannelCapture.new }],
       'sms-capture' => [:sms, -> { SmsCapture.new }],
+      'sms-twilio' => [:sms, -> { Sms::Twilio.new }],
+      'sms-vonage' => [:sms, -> { Sms::Vonage.new }],
       **Hooks::FACTORIES,
       'push-capture' => [:'push-notifications', -> { PushCapture.new }],
       'emails-sendmail' => [:email, lambda {

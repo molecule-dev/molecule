@@ -270,6 +270,8 @@
     "@molecule/api-slug": "1.0.4",
     "@molecule/api-sms": "1.0.4",
     "@molecule/api-sms-capture": "1.0.4",
+    "@molecule/api-sms-twilio": "1.0.3",
+    "@molecule/api-sms-vonage": "1.0.3",
     "@molecule/api-smtp": "1.0.7",
     "@molecule/api-spaced-repetition": "1.0.3",
     "@molecule/api-stack-fingerprint": "1.0.4",

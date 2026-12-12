@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'sms/bulk'
+
 require 'securerandom'
 require 'time'
 require_relative '../activity'
@@ -80,20 +82,12 @@ module Molecule
 
     # Bulk delivery retains order and accounts for failures returned or raised.
     class SmsCapture < DeliveryCapture
+      include SmsBulk
+
       def send(to, message, options = nil)
         capture('sms', to, message, { to:, message:, options: }.compact) do |id|
           @real ? @real.send(to, message, options) : { id: "captured-#{id}", status: 'sent', to: }
         end
-      end
-
-      def send_bulk(messages)
-        results = messages.map do |msg|
-          send(msg[:to], msg[:message], msg[:options])
-        rescue StandardError
-          { id: '', status: 'failed', to: msg[:to] }
-        end
-        failed = results.count { |item| item[:status] == 'failed' }
-        { results:, total: messages.size, successful: messages.size - failed, failed: }
       end
 
       def get_status(id) = @real ? @real.get_status(id) : { id:, status: 'sent' }

@@ -2484,7 +2484,7 @@
     "version": "1.0.3",
     "sha256": "eabc18027f6ad1c9c632245608bc2eef7ab3a35dda34740cc7d5b4b3aad7b223",
     "dependencies": ["@molecule/api-logger", "@molecule/api-secrets", "@molecule/api-sms"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-sms-vonage": {
     "group": "bonds",
@@ -2492,7 +2492,7 @@
     "version": "1.0.3",
     "sha256": "8c8bd886c3ee55315ed16dbc3d388a7a091b0c4e09c93f9378eade93e9ab5bc4",
     "dependencies": ["@molecule/api-secrets", "@molecule/api-sms"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-templating-handlebars": {
     "group": "bonds",

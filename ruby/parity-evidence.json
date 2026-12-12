@@ -4602,5 +4602,35 @@
         "case": "EquityTest#test_polygon"
       }
     ]
+  },
+  "@molecule/api-sms-twilio": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/sms/base.rb",
+      "lib/molecule/providers/sms/bulk.rb",
+      "lib/molecule/providers/sms/twilio.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/sms_providers_test.rb",
+        "case": "SmsProvidersTest#test_twilio"
+      }
+    ]
+  },
+  "@molecule/api-sms-vonage": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/sms/base.rb",
+      "lib/molecule/providers/sms/bulk.rb",
+      "lib/molecule/providers/sms/vonage.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/sms_providers_test.rb",
+        "case": "SmsProvidersTest#test_vonage"
+      }
+    ]
   }
 }
