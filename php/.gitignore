@@ -5,3 +5,4 @@
 /storage/
 /bootstrap/cache/
 /tests/published/node_modules/
+/database/*.sqlite*

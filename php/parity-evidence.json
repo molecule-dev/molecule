@@ -1,4 +1,44 @@
 {
+  "@molecule/api-breach-check": {
+    "implementation": ["php/src/Utilities/BreachCheck.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UtilityContractTest.php",
+        "case": "test_breach_check"
+      }
+    ]
+  },
+  "@molecule/api-email-templates": {
+    "implementation": ["php/src/Catalogs/EmailTemplates.php", "php/src/Catalogs/TemplateValue.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EmailContractTest.php",
+        "case": "test_published_template_registry_and_rendering"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/EmailContractTest.php",
+        "case": "test_published_localized_template"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/EmailContractTest.php",
+        "case": "test_published_transport_and_template_delivery"
+      }
+    ]
+  },
+  "@molecule/api-emails": {
+    "implementation": ["php/src/Emails.php", "php/src/Contracts/EmailTransport.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EmailContractTest.php",
+        "case": "test_published_transport_and_template_delivery"
+      }
+    ]
+  },
   "@molecule/api-locales-ai": {
     "implementation": ["php/src/Catalogs/Locales.php"],
     "checks": [
@@ -366,6 +406,110 @@
         "mode": "contract",
         "path": "php/tests/LocaleContractTest.php",
         "case": "test_published_dictionaries with data set \"@molecule/api-locales-user-payments\""
+      }
+    ]
+  },
+  "@molecule/api-payroll-tax-us": {
+    "implementation": ["php/src/Utilities/PayrollTaxUs.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UtilityContractTest.php",
+        "case": "test_payroll_tax_us"
+      }
+    ]
+  },
+  "@molecule/api-rank-score": {
+    "implementation": ["php/src/Utilities/RankScore.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UtilityContractTest.php",
+        "case": "test_rank_score"
+      }
+    ]
+  },
+  "@molecule/api-realtime": {
+    "implementation": ["php/src/Realtime/Realtime.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RealtimeTest.php",
+        "case": "test_managed_rooms_against_published_provider"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/RealtimeTest.php",
+        "case": "test_live_presence_against_published_provider"
+      }
+    ]
+  },
+  "@molecule/api-realtime-ws": {
+    "implementation": ["php/src/Realtime/WebSocketProvider.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RealtimeTest.php",
+        "case": "test_managed_rooms_against_published_provider"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/RealtimeTest.php",
+        "case": "test_live_presence_against_published_provider"
+      }
+    ]
+  },
+  "@molecule/api-resource-ai-models": {
+    "implementation": [
+      "php/src/Catalogs/Models.php",
+      "php/src/Catalogs/ModelPricing.php",
+      "php/src/Catalogs/ModelController.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelsContractTest.php",
+        "case": "test_published_catalog_and_successors"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelsContractTest.php",
+        "case": "test_published_pricing_for_regions_windows_and_schedule"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelsContractTest.php",
+        "case": "test_published_model_discovery_and_authentication"
+      }
+    ]
+  },
+  "@molecule/api-slug": {
+    "implementation": ["php/src/Utilities/Slug.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UtilityContractTest.php",
+        "case": "test_slug"
+      }
+    ]
+  },
+  "@molecule/api-spaced-repetition": {
+    "implementation": ["php/src/Utilities/SpacedRepetition.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UtilityContractTest.php",
+        "case": "test_spaced_repetition"
+      }
+    ]
+  },
+  "@molecule/api-utilities-validation": {
+    "implementation": ["php/src/Utilities/Validation.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UtilityContractTest.php",
+        "case": "test_utilities_validation"
       }
     ]
   }

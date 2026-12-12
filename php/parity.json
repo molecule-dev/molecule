@@ -1134,7 +1134,15 @@
       "version": "1.0.3",
       "digest": "3a2645a8c42114088f103c88a8895703b27eeaabdacdb54e31e59da38c58a3a0",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Utilities/BreachCheck.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UtilityContractTest.php",
+          "case": "test_breach_check"
+        }
+      ]
     },
     "@molecule/api-cache": {
       "group": "core",
@@ -1639,7 +1647,28 @@
       "version": "1.0.5",
       "digest": "091e02f1347a24fbf0f323012f0caf2d615190479cdf2d4a114f30ecfd459bee",
       "dependencies": ["@molecule/api-emails", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/src/Catalogs/EmailTemplates.php",
+        "php/src/Catalogs/TemplateValue.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EmailContractTest.php",
+          "case": "test_published_template_registry_and_rendering"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/EmailContractTest.php",
+          "case": "test_published_localized_template"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/EmailContractTest.php",
+          "case": "test_published_transport_and_template_delivery"
+        }
+      ]
     },
     "@molecule/api-emails": {
       "group": "core",
@@ -1647,7 +1676,15 @@
       "version": "1.0.4",
       "digest": "2c765fe8d05988f449eaf0da167ffcb36c1570cbc0bdbee58258a0c14fa06442",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Emails.php", "php/src/Contracts/EmailTransport.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EmailContractTest.php",
+          "case": "test_published_transport_and_template_delivery"
+        }
+      ]
     },
     "@molecule/api-emails-capture": {
       "group": "bonds",
@@ -3583,7 +3620,15 @@
       "version": "1.0.4",
       "digest": "9c42aa21c67d0742a0829792dbbb6423d2df3dfd917b3b108176aac9ab0e2703",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Utilities/PayrollTaxUs.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UtilityContractTest.php",
+          "case": "test_payroll_tax_us"
+        }
+      ]
     },
     "@molecule/api-pdf": {
       "group": "core",
@@ -3862,7 +3907,15 @@
       "version": "1.0.4",
       "digest": "0e8466da807fb4c2657d2bce7d7fdd884389f017104787f13b1ea4c378421c8a",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Utilities/RankScore.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UtilityContractTest.php",
+          "case": "test_rank_score"
+        }
+      ]
     },
     "@molecule/api-rate-limit": {
       "group": "core",
@@ -3894,7 +3947,20 @@
       "version": "1.0.4",
       "digest": "2835f1e37b82c141932b1b5a3b557f2b71e31b69766ba995131077e96111af41",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Realtime/Realtime.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RealtimeTest.php",
+          "case": "test_managed_rooms_against_published_provider"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/RealtimeTest.php",
+          "case": "test_live_presence_against_published_provider"
+        }
+      ]
     },
     "@molecule/api-realtime-rooms": {
       "group": "utilities",
@@ -3926,7 +3992,20 @@
       "version": "1.0.5",
       "digest": "e9f4a68c50cedd0d1309bd0c6b9b125440b7b2fbcb3ea30e09cca33fe4575976",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Realtime/WebSocketProvider.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RealtimeTest.php",
+          "case": "test_managed_rooms_against_published_provider"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/RealtimeTest.php",
+          "case": "test_live_presence_against_published_provider"
+        }
+      ]
     },
     "@molecule/api-realtime-yjs": {
       "group": "bonds",
@@ -4035,7 +4114,29 @@
       "version": "1.26.0",
       "digest": "f3e8992be39f2cbac0b65f04ed6dc5fd764cd5e9a7a4ece11934e75c1fb0eee8",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/src/Catalogs/Models.php",
+        "php/src/Catalogs/ModelPricing.php",
+        "php/src/Catalogs/ModelController.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ModelsContractTest.php",
+          "case": "test_published_catalog_and_successors"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/ModelsContractTest.php",
+          "case": "test_published_pricing_for_regions_windows_and_schedule"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/ModelsContractTest.php",
+          "case": "test_published_model_discovery_and_authentication"
+        }
+      ]
     },
     "@molecule/api-resource-api-key": {
       "group": "resources",
@@ -4870,7 +4971,15 @@
       "version": "1.0.4",
       "digest": "3a1a104350b0a257157de892fa16d34cce0f14f0ebb27b3c9d4e387d7fd25292",
       "dependencies": ["@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Utilities/Slug.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UtilityContractTest.php",
+          "case": "test_slug"
+        }
+      ]
     },
     "@molecule/api-sms": {
       "group": "core",
@@ -4918,7 +5027,15 @@
       "version": "1.0.3",
       "digest": "f95eb4f0c67f28c9bd06bc57d1cb0fc2ed1410222edb04b9eba275925d3fd9ff",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Utilities/SpacedRepetition.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UtilityContractTest.php",
+          "case": "test_spaced_repetition"
+        }
+      ]
     },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",
@@ -5170,7 +5287,15 @@
       "version": "1.0.4",
       "digest": "15105236f93c70dcc67dc3fa587c29dc107fe9a79c7d4424ece76e98b54ee837",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Utilities/Validation.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UtilityContractTest.php",
+          "case": "test_utilities_validation"
+        }
+      ]
     },
     "@molecule/api-video-meetings": {
       "group": "core",

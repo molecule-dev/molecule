@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Molecule\Tests;
 
+use Illuminate\Config\Repository;
 use Illuminate\Foundation\Application;
 use LogicException;
 use Molecule\Bond;
@@ -54,6 +55,7 @@ final class BondTest extends TestCase
     public function test_container_and_facade_share_the_same_registry(): void
     {
         $app = new Application(dirname(__DIR__));
+        $app->instance('config', new Repository(['bonds' => []]));
         $app->register(BondServiceProvider::class);
         Bond::setFacadeApplication($app);
         try {

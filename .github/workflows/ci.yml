@@ -3022,3 +3022,132 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Check Go module metadata
         run: go mod tidy -diff
+
+  php-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: php
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: molecule_php
+          POSTGRES_PASSWORD: molecule_php_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U molecule_php"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: molecule_php_ci
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli PING"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211:11211
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: molecule_php
+          RABBITMQ_DEFAULT_PASS: molecule_php_ci
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      chroma:
+        image: chromadb/chroma:1.5.5@sha256:0771874eaffc80fb4a66ba4de41a8fadf0447240b08d92353450e26ee43c9355
+        ports:
+          - 8010:8000
+      meilisearch:
+        image: getmeili/meilisearch:v1.36@sha256:203a0854738be101bfdada825ac3cbf95e5681bc849757b6bc199e4cfae98faa
+        env:
+          MEILI_MASTER_KEY: php-ci-meili-test-only
+        ports:
+          - 7700:7700
+      typesense:
+        image: typesense/typesense:30.0@sha256:297dc401dc19d634726b1191b20d4d2adb7cbf1435273fff71f6b69691f6548f
+        env:
+          TYPESENSE_API_KEY: php-ci-typesense-test-only
+          TYPESENSE_DATA_DIR: /data
+        ports:
+          - 8108:8108
+        options: --tmpfs /data
+      mailpit:
+        image: axllent/mailpit:v1.29@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_php:molecule_php_ci@127.0.0.1:5432/postgres
+      MOLECULE_TEST_MYSQL_URL: mysql://root:molecule_php_ci@127.0.0.1:3306/mysql
+      MOLECULE_TEST_CHROMA_URL: http://127.0.0.1:8010
+      REDIS_URL: redis://127.0.0.1:6379/0
+      MEMCACHED_SERVERS: 127.0.0.1:11211
+      RABBITMQ_URL: amqp://molecule_php:molecule_php_ci@127.0.0.1:5672/
+      MEILISEARCH_API_KEY: php-ci-meili-test-only
+      TYPESENSE_API_KEY: php-ci-typesense-test-only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, redis, memcached, sockets, mbstring, curl, bcmath, xml, zip, pcntl
+          tools: composer:v2
+          coverage: none
+      - name: Install runtime and published npm references
+        run: |
+          composer validate --strict
+          composer install --prefer-dist --no-interaction
+          npm ci --prefix tests/published --ignore-scripts
+      - name: Check PHP formatting and static types
+        run: |
+          composer lint
+          composer typecheck
+          vendor/bin/phpstan analyse --memory-limit=1G integration
+      - name: Check catalogs and execute PHPUnit with parity evidence validation
+        run: |
+          for script in scripts/*.mjs; do node "$script" --check; done
+          python3 scripts/parity.py --check
+      - name: Exercise backing services including MinIO
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/php-minio.XXXXXX")
+          curl --fail --silent --show-error --location --retry 3 https://github.com/minio/minio/releases/download/RELEASE.2025-09-07T16-13-09Z/minio.linux-amd64.RELEASE.2025-09-07T16-13-09Z -o "$fixture/minio"
+          echo "7c5bd8512c6e966455b1d198209358b2d191c77a83ab377c4073281065fb855f  $fixture/minio" | sha256sum --check
+          chmod +x "$fixture/minio"
+          printf 'FROM scratch\nCOPY minio /minio\nENTRYPOINT ["/minio"]\n' > "$fixture/Dockerfile"
+          docker build -t php-minio "$fixture"
+          export MINIO_ROOT_USER=php-conformance
+          MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
+          export MINIO_ROOT_PASSWORD
+          docker run -d --name php-minio -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD php-minio server /data
+          trap 'docker stop php-minio' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:9000/minio/health/ready
+          DEPLOY_TARGET_S3_ACCESS_KEY_ID="$MINIO_ROOT_USER" DEPLOY_TARGET_S3_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD" vendor/bin/phpunit integration
