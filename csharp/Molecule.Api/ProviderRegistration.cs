@@ -26,6 +26,30 @@ public static class ProviderRegistration
     });
     foreach (var package in packages)
     {
+      const string bodyPrefix = "@molecule/api-middleware-body-parser-";
+      if (package.StartsWith(bodyPrefix, StringComparison.Ordinal) && Enum.TryParse<MiddlewareFlavor>(package[bodyPrefix.Length..], true, out var bodyFlavor))
+      {
+        var body = new BodyParser(bodyFlavor);
+        services.AddBond<HttpMiddleware>("middleware:body-parser", body.Default());
+        services.AddBond<ParserFactory>("middleware:body-parser:json-factory", args => body.Create(args.FirstOrDefault() as System.Text.Json.Nodes.JsonObject));
+        continue;
+      }
+      const string corsPrefix = "@molecule/api-middleware-cors-";
+      if (package.StartsWith(corsPrefix, StringComparison.Ordinal) && Enum.TryParse<MiddlewareFlavor>(package[corsPrefix.Length..], true, out var corsFlavor))
+      {
+        var cors = new CorsMiddleware(corsFlavor, config);
+        services.AddBond<HttpMiddleware>("middleware:cors", cors.Default());
+        services.AddBond<ParserFactory>("middleware:cors:factory", args => cors.Create(args.FirstOrDefault() as System.Text.Json.Nodes.JsonObject ?? new()));
+        continue;
+      }
+      const string cookiePrefix = "@molecule/api-middleware-cookie-parser-";
+      if (package.StartsWith(cookiePrefix, StringComparison.Ordinal) && Enum.TryParse<MiddlewareFlavor>(package[cookiePrefix.Length..], true, out var flavor))
+      {
+        var parser = new CookieParser(flavor);
+        services.AddBond<HttpMiddleware>("middleware:cookie-parser", parser.Create());
+        services.AddBond<ParserFactory>("middleware:cookie-parser:factory", args => parser.Create(args.FirstOrDefault() switch { string key => [key], string[] keys => keys, _ => null }, args.ElementAtOrDefault(1) as Func<string, string>));
+        continue;
+      }
       const string readerPrefix = "@molecule/api-agent-transcript-";
       if (package.StartsWith(readerPrefix, StringComparison.Ordinal))
       {

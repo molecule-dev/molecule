@@ -2058,6 +2058,36 @@
     "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-middleware-body-parser-express": {
+    "checks": [
+      {
+        "case": "PublishedBodies",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/BodyParserTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/BodyParser.cs",
+      "csharp/Molecule.Core/HttpMiddleware.cs",
+      "csharp/Molecule.Core/Cookies.cs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-body-parser-hono": {
+    "checks": [
+      {
+        "case": "PublishedBodies",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/BodyParserTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/BodyParser.cs",
+      "csharp/Molecule.Core/HttpMiddleware.cs",
+      "csharp/Molecule.Core/Cookies.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-middleware-cookie-parser": {
     "checks": [
       {
@@ -2069,6 +2099,28 @@
     "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "checks": [
+      {
+        "case": "PublishedParserAndSerialization",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CookieTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Cookies.cs", "csharp/Molecule.Core/HttpMiddleware.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-cookie-parser-hono": {
+    "checks": [
+      {
+        "case": "PublishedParserAndSerialization",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CookieTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Cookies.cs", "csharp/Molecule.Core/HttpMiddleware.cs"],
+    "status": "verified"
+  },
   "@molecule/api-middleware-cors": {
     "checks": [
       {
@@ -2078,6 +2130,36 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/HttpMiddleware.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-cors-express": {
+    "checks": [
+      {
+        "case": "PublishedCorsResponses",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CorsBondTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/CorsMiddleware.cs",
+      "csharp/Molecule.Core/HttpMiddleware.cs",
+      "csharp/Molecule.Core/Cookies.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-cors-hono": {
+    "checks": [
+      {
+        "case": "PublishedCorsResponses",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CorsBondTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/CorsMiddleware.cs",
+      "csharp/Molecule.Core/HttpMiddleware.cs",
+      "csharp/Molecule.Core/Cookies.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-middleware-request-logging": {

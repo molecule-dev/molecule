@@ -4261,7 +4261,19 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedBodies",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/BodyParserTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/BodyParser.cs",
+        "csharp/Molecule.Core/HttpMiddleware.cs",
+        "csharp/Molecule.Core/Cookies.cs"
+      ]
     },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
@@ -4269,7 +4281,19 @@
       "version": "1.0.0",
       "sourceSha256": "7022104750942f044efbe1885d40530fe6b5d09c754e120baea864eda426ee5b",
       "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedBodies",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/BodyParserTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/BodyParser.cs",
+        "csharp/Molecule.Core/HttpMiddleware.cs",
+        "csharp/Molecule.Core/Cookies.cs"
+      ]
     },
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",
@@ -4306,7 +4330,18 @@
       "version": "1.0.5",
       "sourceSha256": "f857687afaf74b82f43c6e83d8974c30762f4441f24659259307dd3813e74811",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedParserAndSerialization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CookieTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Cookies.cs",
+        "csharp/Molecule.Core/HttpMiddleware.cs"
+      ]
     },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
@@ -4314,7 +4349,18 @@
       "version": "1.0.0",
       "sourceSha256": "43d8d7e92da3bf13154b18e3fbefc2f51dcc5ad2ef8fdef025e275f1f393a1e2",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedParserAndSerialization",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CookieTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Cookies.cs",
+        "csharp/Molecule.Core/HttpMiddleware.cs"
+      ]
     },
     "@molecule/api-middleware-cookie-parser-nestjs": {
       "group": "bonds",
@@ -4346,7 +4392,19 @@
       "version": "1.0.6",
       "sourceSha256": "ddc7ea75b80d0e766d67c385e2c986eab0151c65f256ab188769af6bd5fe4aa8",
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCorsResponses",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CorsBondTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/CorsMiddleware.cs",
+        "csharp/Molecule.Core/HttpMiddleware.cs",
+        "csharp/Molecule.Core/Cookies.cs"
+      ]
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
@@ -4354,7 +4412,19 @@
       "version": "1.0.0",
       "sourceSha256": "2c6ee0bce67dae83726e0a988e954f12216636e36d1a55f5b77b6f0eee594834",
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCorsResponses",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CorsBondTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/CorsMiddleware.cs",
+        "csharp/Molecule.Core/HttpMiddleware.cs",
+        "csharp/Molecule.Core/Cookies.cs"
+      ]
     },
     "@molecule/api-middleware-cors-nestjs": {
       "group": "bonds",
