@@ -1169,9 +1169,17 @@
           "mode": "local-live",
           "case": "live memcached interchanges JSON with the published provider",
           "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "live memcached exchanges tags, overwrite indexes, batches and scoped clears with npm",
+          "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/cache/memcached.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/cache/memcached.ex",
+        "elixir/apps/molecule_core/lib/cache/remote.ex"
+      ]
     },
     "@molecule/api-cache-memory": {
       "group": "bonds",
@@ -1199,9 +1207,17 @@
           "mode": "local-live",
           "case": "live redis interchanges JSON with the published provider",
           "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "live redis exchanges tags, overwrite indexes, batches and scoped clears with npm",
+          "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/cache/redis.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/cache/redis.ex",
+        "elixir/apps/molecule_core/lib/cache/remote.ex"
+      ]
     },
     "@molecule/api-calendar": {
       "group": "core",
