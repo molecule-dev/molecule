@@ -4183,6 +4183,17 @@
       }
     ]
   },
+  "@molecule/api-resource-activity-feed": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-address": {
     "status": "verified",
     "implementation": [
@@ -4199,6 +4210,61 @@
         "mode": "contract",
         "case": "postgresRoutes",
         "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-ai-conversation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-ai-models": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-api-key": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-article": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-booking": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
       }
     ]
   },
@@ -4231,6 +4297,17 @@
       }
     ]
   },
+  "@molecule/api-resource-cart": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-comment": {
     "status": "verified",
     "implementation": [
@@ -4260,6 +4337,72 @@
       }
     ]
   },
+  "@molecule/api-resource-course": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-device": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-device-auth-token": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-event-type": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-feature-flag": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-firmware": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-follow": {
     "status": "verified",
     "implementation": [
@@ -4281,6 +4424,50 @@
       }
     ]
   },
+  "@molecule/api-resource-forum-thread": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-grade": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-inventory": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-invoice": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-journal-entry": {
     "status": "verified",
     "implementation": [
@@ -4298,6 +4485,116 @@
         "mode": "contract",
         "case": "postgresRoutes",
         "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-medication": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-meeting": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-message": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-notification": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-order": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-payment": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-payment-method": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-product": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-project": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-property": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
       }
     ]
   },
@@ -4331,6 +4628,83 @@
       }
     ]
   },
+  "@molecule/api-resource-readings": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-review": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-room-type": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CatalogAndCommerceResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCatalogAndCommerceResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-share": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SocialHealthEduResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSocialHealthEduResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-status-page": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-subscriber": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-tag": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-task": {
     "status": "verified",
     "implementation": [
@@ -4348,6 +4722,28 @@
         "mode": "contract",
         "case": "postgresRoutes",
         "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-template": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-thread": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
       }
     ]
   },
@@ -4386,6 +4782,39 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48996587444",
         "runtimeCommit": "b6423d06addd05fe0deeea34b15d1f49eb633b68",
         "receipt": "java/evidence/chromium-48996587444.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-version-history": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-wiki-page": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-workspace": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/AuthDeviceOpsResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAuthDeviceOpsResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
       }
     ]
   },
@@ -4815,6 +5244,17 @@
         "mode": "contract",
         "case": "publishedAttribution",
         "path": "java/core/src/test/java/dev/molecule/OverlapTest.java"
+      }
+    ]
+  },
+  "@molecule/api-trash": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentCollabResources.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContentCollabResources",
+        "path": "java/spring-boot/src/test/java/dev/molecule/Step4ResourcesTest.java"
       }
     ]
   },
