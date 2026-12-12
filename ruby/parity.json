@@ -1568,6 +1568,19 @@
     "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
     "status": "verified"
   },
+  "@molecule/api-middleware-body-parser-nestjs": {
+    "group": "bonds",
+    "source": "packages/api/bonds/middleware/body-parser-nestjs",
+    "version": "1.0.0",
+    "sha256": "f78e9c4940cf0d90cf94c02bb25789333dc0fb44362ceb3afa5979983205e4a5",
+    "dependencies": [
+      "@molecule/api-analytics",
+      "@molecule/api-bond",
+      "@molecule/api-i18n",
+      "@molecule/api-middleware-body-parser"
+    ],
+    "status": "unported"
+  },
   "@molecule/api-middleware-cookie-parser-express": {
     "group": "bonds",
     "source": "packages/api/bonds/middleware/cookie-parser-express",
@@ -1584,6 +1597,14 @@
     "dependencies": ["@molecule/api-middleware-cookie-parser"],
     "status": "verified"
   },
+  "@molecule/api-middleware-cookie-parser-nestjs": {
+    "group": "bonds",
+    "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
+    "version": "1.0.0",
+    "sha256": "2ae6ba7476f9a55e5bedb07e590e8696864d2886c6ab26512d08b3bee85207bc",
+    "dependencies": ["@molecule/api-middleware-cookie-parser"],
+    "status": "unported"
+  },
   "@molecule/api-middleware-cors-express": {
     "group": "bonds",
     "source": "packages/api/bonds/middleware/cors-express",
@@ -1599,6 +1620,14 @@
     "sha256": "fbbc4d85c867f063c3724cecfe716d38a61b419c0576cc6a966b0b8758c8628a",
     "dependencies": ["@molecule/api-middleware-cors"],
     "status": "verified"
+  },
+  "@molecule/api-middleware-cors-nestjs": {
+    "group": "bonds",
+    "source": "packages/api/bonds/middleware/cors-nestjs",
+    "version": "1.0.0",
+    "sha256": "1d65a645780e8942b65177520e9b9f717fc8fe188ddfbbe8d560454d26755ce8",
+    "dependencies": ["@molecule/api-middleware-cors"],
+    "status": "unported"
   },
   "@molecule/api-model-hosting-cloud-run": {
     "group": "bonds",
@@ -3651,6 +3680,38 @@
     ],
     "status": "unported"
   },
+  "@molecule/api-bonds-default-nestjs": {
+    "group": "infrastructure",
+    "source": "packages/api/infrastructure/bonds-default-nestjs",
+    "version": "1.0.0",
+    "sha256": "8852ac5182de894e5adf7f74ef163767ac3b90510dab7971c92088289684f0f4",
+    "dependencies": [
+      "@molecule/api-bond",
+      "@molecule/api-config",
+      "@molecule/api-config-env",
+      "@molecule/api-database",
+      "@molecule/api-emails",
+      "@molecule/api-emails-capture",
+      "@molecule/api-i18n",
+      "@molecule/api-jwt",
+      "@molecule/api-jwt-webcrypto",
+      "@molecule/api-middleware-body-parser",
+      "@molecule/api-middleware-body-parser-nestjs",
+      "@molecule/api-middleware-cookie-parser",
+      "@molecule/api-middleware-cookie-parser-nestjs",
+      "@molecule/api-middleware-cors",
+      "@molecule/api-middleware-cors-nestjs",
+      "@molecule/api-password",
+      "@molecule/api-password-scrypt",
+      "@molecule/api-rate-limit",
+      "@molecule/api-rate-limit-memory",
+      "@molecule/api-resource",
+      "@molecule/api-resource-device",
+      "@molecule/api-resource-user",
+      "@molecule/api-server-default-nestjs"
+    ],
+    "status": "unported"
+  },
   "@molecule/api-resource": {
     "group": "infrastructure",
     "source": "packages/api/infrastructure/resource",
@@ -3694,6 +3755,24 @@
       "@molecule/api-middleware-cookie-parser",
       "@molecule/api-middleware-cookie-parser-hono",
       "@molecule/api-middleware-cors",
+      "@molecule/api-resource"
+    ],
+    "status": "unported"
+  },
+  "@molecule/api-server-default-nestjs": {
+    "group": "infrastructure",
+    "source": "packages/api/infrastructure/server-default-nestjs",
+    "version": "1.0.0",
+    "sha256": "79452b5ba6411b074209272fd526f23ffe10d130483f66b5e14b6be5cb450e42",
+    "dependencies": [
+      "@molecule/api-bond",
+      "@molecule/api-error-tracking",
+      "@molecule/api-logger",
+      "@molecule/api-middleware-body-parser",
+      "@molecule/api-middleware-cookie-parser",
+      "@molecule/api-middleware-cookie-parser-nestjs",
+      "@molecule/api-middleware-cors",
+      "@molecule/api-process-lifecycle",
       "@molecule/api-resource"
     ],
     "status": "unported"
