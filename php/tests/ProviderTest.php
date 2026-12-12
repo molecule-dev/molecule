@@ -12,14 +12,15 @@ use Illuminate\Http\Client\Request;
 use Molecule\Bonds;
 use Molecule\BondServiceProvider;
 use Molecule\Providers\Axiom;
-use Molecule\Providers\Cache;
 use Molecule\Providers\Connections;
 use Molecule\Providers\Doppler;
 use Molecule\Providers\Environment;
 use Molecule\Providers\Mailgun;
+use Molecule\Providers\MemcachedCache;
 use Molecule\Providers\Mixpanel;
 use Molecule\Providers\ProviderServiceProvider;
 use Molecule\Providers\QueueProvider;
+use Molecule\Providers\RedisCache;
 use Molecule\Providers\RedisQueueProvider;
 use Molecule\Providers\SendGrid;
 use PHPUnit\Framework\TestCase;
@@ -39,8 +40,8 @@ final class ProviderTest extends TestCase
     public function test_laravel_boot_injects_both_provider_selections(): void
     {
         foreach ([
-            ['cache-memcached' => ['cache', Cache::class], 'queue-memory' => ['queue', QueueProvider::class], 'secrets-env' => ['secrets', Environment::class], 'analytics-axiom' => ['analytics', Axiom::class], 'emails-mailgun' => ['email', Mailgun::class]],
-            ['cache-redis' => ['cache', Cache::class], 'queue-redis' => ['queue', RedisQueueProvider::class], 'secrets-doppler' => ['secrets', Doppler::class], 'analytics-mixpanel' => ['analytics', Mixpanel::class], 'emails-sendgrid' => ['email', SendGrid::class]],
+            ['cache-memcached' => ['cache', MemcachedCache::class], 'queue-memory' => ['queue', QueueProvider::class], 'secrets-env' => ['secrets', Environment::class], 'analytics-axiom' => ['analytics', Axiom::class], 'emails-mailgun' => ['email', Mailgun::class]],
+            ['cache-redis' => ['cache', RedisCache::class], 'queue-redis' => ['queue', RedisQueueProvider::class], 'secrets-doppler' => ['secrets', Doppler::class], 'analytics-mixpanel' => ['analytics', Mixpanel::class], 'emails-sendgrid' => ['email', SendGrid::class]],
         ] as $selection) {
             $app = new Application(dirname(__DIR__));
             $packages = array_map(static fn (string $name) => '@molecule/api-'.$name, array_keys($selection));
@@ -118,7 +119,7 @@ final class ProviderTest extends TestCase
         foreach (['redis' => Connections::redis(...), 'memcached' => Connections::memcached(...)] as $kind => $connect) {
             $prefix = 'php-'.bin2hex(random_bytes(12)).':';
             $expected = $this->reference($kind, $prefix);
-            $cache = new Cache($connect, $prefix);
+            $cache = $kind === 'redis' ? new RedisCache($connect, $prefix) : new MemcachedCache($connect, $prefix);
             try {
                 $cache->setMany([['a', ['n' => 1]], ['b', false]], ['ttl' => 60, 'tags' => ['t']]);
                 $first = $cache->getMany(['missing', 'a', 'b']);

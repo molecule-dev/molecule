@@ -482,7 +482,11 @@
     ]
   },
   "@molecule/api-cache-memcached": {
-    "implementation": ["php/src/Providers/Cache.php", "php/src/Providers/Connections.php"],
+    "implementation": [
+      "php/packages/cache/src/Providers/Cache.php",
+      "php/src/Providers/Connections.php",
+      "php/packages/cache-memcached/src/Providers/MemcachedCache.php"
+    ],
     "checks": [
       {
         "mode": "local-live",
@@ -502,7 +506,11 @@
     ]
   },
   "@molecule/api-cache-redis": {
-    "implementation": ["php/src/Providers/Cache.php", "php/src/Providers/Connections.php"],
+    "implementation": [
+      "php/packages/cache/src/Providers/Cache.php",
+      "php/src/Providers/Connections.php",
+      "php/packages/cache-redis/src/Providers/RedisCache.php"
+    ],
     "checks": [
       {
         "mode": "local-live",
@@ -972,7 +980,7 @@
     ]
   },
   "@molecule/api-locales-ai": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -982,7 +990,7 @@
     ]
   },
   "@molecule/api-locales-ai-anthropic": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -992,7 +1000,7 @@
     ]
   },
   "@molecule/api-locales-ai-conversation": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1002,7 +1010,7 @@
     ]
   },
   "@molecule/api-locales-analytics": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1012,7 +1020,7 @@
     ]
   },
   "@molecule/api-locales-body-parser": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1022,7 +1030,7 @@
     ]
   },
   "@molecule/api-locales-cache": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1032,7 +1040,7 @@
     ]
   },
   "@molecule/api-locales-code-sandbox": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1042,7 +1050,7 @@
     ]
   },
   "@molecule/api-locales-code-sandbox-docker": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1052,7 +1060,7 @@
     ]
   },
   "@molecule/api-locales-config": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1062,7 +1070,7 @@
     ]
   },
   "@molecule/api-locales-database": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1072,7 +1080,7 @@
     ]
   },
   "@molecule/api-locales-device": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1082,7 +1090,7 @@
     ]
   },
   "@molecule/api-locales-emails": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1092,7 +1100,7 @@
     ]
   },
   "@molecule/api-locales-monitoring": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1102,7 +1110,7 @@
     ]
   },
   "@molecule/api-locales-notifications": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1112,7 +1120,7 @@
     ]
   },
   "@molecule/api-locales-payment": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1122,7 +1130,7 @@
     ]
   },
   "@molecule/api-locales-payments-google": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1132,7 +1140,7 @@
     ]
   },
   "@molecule/api-locales-payments-stripe": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1142,7 +1150,7 @@
     ]
   },
   "@molecule/api-locales-product": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1152,7 +1160,7 @@
     ]
   },
   "@molecule/api-locales-project": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1162,7 +1170,7 @@
     ]
   },
   "@molecule/api-locales-property": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1172,7 +1180,7 @@
     ]
   },
   "@molecule/api-locales-queue": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1182,7 +1190,7 @@
     ]
   },
   "@molecule/api-locales-queue-rabbitmq": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1192,7 +1200,7 @@
     ]
   },
   "@molecule/api-locales-resource": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1202,7 +1210,7 @@
     ]
   },
   "@molecule/api-locales-resource-api-key": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1212,7 +1220,7 @@
     ]
   },
   "@molecule/api-locales-resource-course": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1222,7 +1230,7 @@
     ]
   },
   "@molecule/api-locales-resource-grade": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1232,7 +1240,7 @@
     ]
   },
   "@molecule/api-locales-resource-message": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1242,7 +1250,7 @@
     ]
   },
   "@molecule/api-locales-resource-version-history": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1252,7 +1260,7 @@
     ]
   },
   "@molecule/api-locales-scheduler": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1262,7 +1270,7 @@
     ]
   },
   "@molecule/api-locales-secrets": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1272,7 +1280,7 @@
     ]
   },
   "@molecule/api-locales-secrets-doppler": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1282,7 +1290,7 @@
     ]
   },
   "@molecule/api-locales-status-page": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1292,7 +1300,7 @@
     ]
   },
   "@molecule/api-locales-tag": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1302,7 +1310,7 @@
     ]
   },
   "@molecule/api-locales-trash": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1312,7 +1320,7 @@
     ]
   },
   "@molecule/api-locales-uploads": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1322,7 +1330,7 @@
     ]
   },
   "@molecule/api-locales-user": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1332,7 +1340,7 @@
     ]
   },
   "@molecule/api-locales-user-payments": {
-    "implementation": ["php/src/Catalogs/Locales.php"],
+    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
     "checks": [
       {
         "mode": "contract",
@@ -1785,11 +1793,29 @@
       }
     ]
   },
+  "@molecule/api-resource-comment": {
+    "implementation": [
+      "php/packages/resource-comment/src/CommentResourceAccessError.php",
+      "php/packages/resource-comment/src/Comments.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_comments"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_guest_comments_and_parent_permissions"
+      }
+    ]
+  },
   "@molecule/api-resource-device": {
     "implementation": [
       "php/packages/resource-device/src/DeviceService.php",
       "php/src/Devices.php",
-      "php/src/Session.php"
+      "php/packages/resource-user/src/Session.php"
     ],
     "checks": [
       {

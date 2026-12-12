@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1fd1a05feba34f7bb704eece8cc96568",
+    "content-hash": "d2118be0aa68ddda4b153beaa912606a",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3365,6 +3365,34 @@
             }
         },
         {
+            "name": "molecule/api-cache-memcached",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/cache-memcached",
+                "reference": "52264cf9b92fbf473feb3a881865509253f162de"
+            },
+            "require": {
+                "ext-memcached": "*",
+                "molecule/api-cache": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Memcached cache provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-cache-memory",
             "version": "0.1.0",
             "dist": {
@@ -3386,6 +3414,34 @@
                 "Apache-2.0"
             ],
             "description": "In-memory cache provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-cache-redis",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/cache-redis",
+                "reference": "8b1d6356184e3996e1d0e7fb11d7fa458e9ab79d"
+            },
+            "require": {
+                "ext-redis": "*",
+                "molecule/api-cache": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Redis cache provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4269,6 +4325,33 @@
                 "Apache-2.0"
             ],
             "description": "Provider-agnostic hotel search/offer/book core interface.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-i18n",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/i18n",
+                "reference": "232c98b2d23dc1181bbf3e547c2a3b01fc5c66d2"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Multi-language support with translations",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6096,6 +6179,36 @@
             }
         },
         {
+            "name": "molecule/api-resource-comment",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-comment",
+                "reference": "69eb039fa087770c46c6819bc94e988b8646595d"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Threaded comments on any resource with polymorphic attachment, pagination and sequential integer comment numbers (createNumberedComment)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-device",
             "version": "0.1.0",
             "dist": {
@@ -6118,6 +6231,40 @@
                 "Apache-2.0"
             ],
             "description": "Device resource types and schema for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-user",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-user",
+                "reference": "f740aaedb8019e9af62c9dbb79a6649ad384abea"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-jwt": "^0.1",
+                "molecule/api-locales-user": "^0.1",
+                "molecule/api-password": "^0.1",
+                "molecule/api-resource-device": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "User registration, login, JWT sessions",
             "transport-options": {
                 "symlink": true,
                 "relative": true

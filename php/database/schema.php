@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 if (! Schema::hasTable('users')) {
@@ -38,10 +39,38 @@ if (! Schema::hasColumn('devices', 'createdAt')) {
 if (! Schema::hasTable('comments')) {
     Schema::create('comments', static function (Blueprint $table): void {
         $table->uuid('id')->primary();
-        $table->foreignUuid('userId')->constrained('users')->cascadeOnDelete();
-        $table->string('parentId')->index();
+        $table->foreignUuid('userId')->nullable()->constrained('users')->cascadeOnDelete();
+        $table->string('resourceId')->index();
         $table->text('body');
         $table->string('createdAt');
         $table->string('updatedAt');
+    });
+}
+
+if (! Schema::hasColumn('comments', 'resourceType')) {
+    if (! Schema::hasColumn('comments', 'resourceId')) {
+        Schema::table('comments', static function (Blueprint $table): void {
+            $table->renameColumn('parentId', 'resourceId');
+            $table->uuid('userId')->nullable()->change();
+        });
+    }
+    Schema::table('comments', static function (Blueprint $table): void {
+        $table->string('resourceType')->default('project');
+        $table->foreignUuid('parentId')->nullable()->constrained('comments')->cascadeOnDelete();
+        $table->string('authorName', 120)->nullable();
+        $table->string('editedAt')->nullable();
+        $table->index(['resourceType', 'resourceId', 'createdAt']);
+    });
+}
+if (! Schema::hasTable('comment_numbers')) {
+    Schema::create('comment_numbers', static function (Blueprint $table): void {
+        $table->integer('number')->primary();
+        $table->foreignUuid('commentId')->unique()->constrained('comments')->cascadeOnDelete();
+    });
+    DB::transaction(static function (): void {
+        $number = 0;
+        foreach (DB::table('comments')->orderBy('createdAt')->orderBy('id')->lazy() as $row) {
+            DB::table('comment_numbers')->insert(['number' => ++$number, 'commentId' => $row->id]);
+        }
     });
 }

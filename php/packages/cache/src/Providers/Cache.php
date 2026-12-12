@@ -10,7 +10,7 @@ use Memcached;
 use Redis;
 use RuntimeException;
 
-final class Cache
+abstract class Cache
 {
     private Redis|Memcached|null $client = null;
 

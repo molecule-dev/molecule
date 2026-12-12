@@ -1,0 +1,22 @@
+{
+  "name": "molecule/api-resource-user",
+  "description": "User registration, login, JWT sessions",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1",
+    "ext-mbstring": "*",
+    "laravel/framework": "^13.0",
+    "molecule/api-i18n": "^0.1",
+    "molecule/api-password": "^0.1",
+    "molecule/api-jwt": "^0.1",
+    "molecule/api-resource-device": "^0.1",
+    "molecule/api-locales-user": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

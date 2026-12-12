@@ -6,8 +6,11 @@ namespace Molecule\Tests;
 
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Molecule\Bonds;
+use Molecule\CommentResourceAccessError;
+use Molecule\Comments;
 use Molecule\Core\Jwt;
 use Molecule\Devices;
 use Molecule\DeviceService;
@@ -221,5 +224,100 @@ final class UsersTest extends TestCase
             self::assertSame($expected['push'][$index]['statusCode'], $result->getStatusCode());
             self::assertSame($expected['push'][$index]['body'], $result->getData(true));
         }
+    }
+
+    public function test_comments(): void
+    {
+        if (! is_dir(__DIR__.'/../integration/published/node_modules')) {
+            self::markTestSkipped('Requires published SQLite contracts');
+        }
+        $node = new Process(['node', __DIR__.'/../integration/published/comments.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $contract = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $routes = array_column($contract['routes'], null, 'handler');
+        $map = $cookies = [];
+        foreach (['11111111-1234-4234-8234-111111111111', 'other'] as $who) {
+            $signup = $this->send('POST', '', ['email' => $who.'@example.test', 'password' => bin2hex(random_bytes(12))])->assertCreated();
+            $map[$who] = $signup->json('user.id');
+            $cookies[$who] = ['token' => $signup->json('accessToken')];
+        }
+        $seen = [];
+        foreach ($contract['entries'] as $entry) {
+            $route = $routes[$entry['handler']];
+            $seen[$entry['handler']] = true;
+            $path = $route['path'];
+            foreach ($entry['params'] as $key => $value) {
+                $path = str_replace(':'.$key, $map[$value] ?? $value, $path);
+            }
+            $body = $entry['body'];
+            if (isset($body['parentId'])) {
+                $body['parentId'] = $map[$body['parentId']] ?? $body['parentId'];
+            }
+            $request = Request::create('/api'.$path.'?'.http_build_query($entry['query']), strtoupper($route['method']), [], $cookies[$entry['who']] ?? [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost'], json_encode((object) $body, JSON_THROW_ON_ERROR));
+            $result = TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
+            $result->assertStatus($entry['status']);
+            if ($entry['status'] === 204) {
+                $result->assertNoContent();
+
+                continue;
+            }
+            $expected = $entry['response'];
+            if ($entry['status'] === 201) {
+                self::assertTrue(Str::isUuid($result->json('id')));
+                $map[$expected['id']] = $result->json('id');
+            }
+            $this->matchComment($expected, $result->json(), $map);
+            $result->assertExactJson($expected);
+        }
+        self::assertEqualsCanonicalizing(array_keys($routes), array_keys($seen));
+    }
+
+    /** @param array<mixed> $expected
+     * @param array<mixed> $actual
+     * @param array<string,string> $map */
+    private function matchComment(array &$expected, array $actual, array $map): void
+    {
+        foreach ($expected as $key => &$value) {
+            if (is_array($value)) {
+                $this->matchComment($value, $actual[$key], $map);
+            } elseif (is_string($value) && in_array($key, ['createdAt', 'updatedAt', 'editedAt'], true)) {
+                self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/', $actual[$key]);
+                self::assertLessThan(60, abs(time() - (int) strtotime($actual[$key])));
+                $value = $actual[$key];
+            } elseif (is_string($value)) {
+                $value = $map[$value] ?? $value;
+            }
+        }
+        if (isset($actual['editedAt'])) {
+            self::assertGreaterThan($actual['createdAt'], $actual['updatedAt']);
+        }
+    }
+
+    public function test_guest_comments_and_parent_permissions(): void
+    {
+        $service = app(Comments::class);
+        $registry = app(Bonds::class);
+        $registry->bond('comment-access', 'article', static fn (array $context) => $context['resourceId'] === 'public' && $context['action'] !== 'moderate');
+        $guest = $service->createNumberedComment('article', 'public', null, ['body' => '  testing ', 'authorName' => '  Alex ']);
+        self::assertSame('Alex', $guest->authorName);
+        self::assertSame('testing', $guest->body);
+        self::assertSame(1, $guest->number);
+        self::assertSame(1, $service->numberComment($guest->id));
+        self::assertSame([$guest->id => 1], $service->commentNumbers([$guest->id]));
+        self::assertEquals($guest, $service->getCommentByNumber(1));
+        self::assertNull($service->getCommentByNumber(0));
+        foreach (['article/public' => 200, 'article/private' => 404, 'unknown/public' => 404] as $target => $status) {
+            $req = Request::create('/api/'.$target.'/comments', 'GET');
+            app()->instance('request', $req);
+            self::assertSame($status, $service->list($req, ...explode('/', $target))->getStatusCode());
+        }
+        try {
+            $service->createComment('article', 'private', null, ['authorName' => 'Alex', 'body' => 'restricted']);
+            self::fail('Comment should not be written');
+        } catch (CommentResourceAccessError) {
+            self::assertNull($service->getCommentByNumber(2));
+        }
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Author name is required for guest comments');
+        $service->createComment('article', 'public', null, ['body' => 'anonymous']);
     }
 }

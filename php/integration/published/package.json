@@ -3,6 +3,7 @@
     "@molecule/api-database": "1.4.0",
     "@molecule/api-database-mysql": "1.6.0",
     "@molecule/api-database-postgresql": "1.4.6",
-    "@molecule/api-database-sqlite": "1.5.0"
+    "@molecule/api-database-sqlite": "1.5.0",
+    "@molecule/api-resource-comment": "1.7.2"
   }
 }

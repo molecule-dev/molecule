@@ -1594,14 +1594,19 @@
       "digest": "9547b149dce58e1d7642d5fe815546a2ecd3f99c1f24bbdf8c240bd53a7a2268",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
       "status": "verified",
-      "implementation": ["php/src/Providers/Cache.php", "php/src/Providers/Connections.php"],
+      "implementation": [
+        "php/packages/cache/src/Providers/Cache.php",
+        "php/src/Providers/Connections.php",
+        "php/packages/cache-memcached/src/Providers/MemcachedCache.php"
+      ],
       "evidence": [
         {
           "mode": "local-live",
           "path": "php/tests/ProviderTest.php",
           "case": "test_cache_tag_and_bulk_contract"
         }
-      ]
+      ],
+      "composer": "molecule/api-cache-memcached"
     },
     "@molecule/api-cache-memory": {
       "group": "bonds",
@@ -1627,14 +1632,19 @@
       "digest": "e3c0bd2d65b5e35f7a87e9d91a642069e55ef2d98c8e6cae48ae338d1b095d73",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
       "status": "verified",
-      "implementation": ["php/src/Providers/Cache.php", "php/src/Providers/Connections.php"],
+      "implementation": [
+        "php/packages/cache/src/Providers/Cache.php",
+        "php/src/Providers/Connections.php",
+        "php/packages/cache-redis/src/Providers/RedisCache.php"
+      ],
       "evidence": [
         {
           "mode": "local-live",
           "path": "php/tests/ProviderTest.php",
           "case": "test_cache_tag_and_bulk_contract"
         }
-      ]
+      ],
+      "composer": "molecule/api-cache-redis"
     },
     "@molecule/api-calendar": {
       "group": "core",
@@ -2959,7 +2969,8 @@
       "version": "1.0.7",
       "digest": "7c16126458285a7a1c02074e3c575a660b4ad4bd869cf589513bb5c0de73bbe7",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "unported",
+      "composer": "molecule/api-i18n"
     },
     "@molecule/api-i18n-simple": {
       "group": "bonds",
@@ -3182,7 +3193,7 @@
       "digest": "26383d8f7452b1b000375d99dea63ce902317c7e82d737950c107a6ec04a8cd4",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3199,7 +3210,7 @@
       "digest": "9235e1d864f2f88d960d51c3c5c098c9f800f903b9e35acac1771cca03199b6a",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3216,7 +3227,7 @@
       "digest": "fc35651dce29aa865e03bf106022d1bc1097d4e399acfb2ec0e5b235f50c88e6",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3233,7 +3244,7 @@
       "digest": "1c7fdb89dba027faf133cab8ed0f56e42cb850e73107d4e28ec788ae2eb26b67",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3250,7 +3261,7 @@
       "digest": "e7f028e010d9e953bd673003b904e816c62c2d728cadc1fe10d3a1810fd15a2d",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3267,7 +3278,7 @@
       "digest": "16c44a98273f19a2156e6aa9c3083fc6230fab54869daadae42e1cf6f0951879",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3284,7 +3295,7 @@
       "digest": "808274579683ae890964f2034a753538e82682ca1f06008bac37db7b3c26afcc",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3301,7 +3312,7 @@
       "digest": "13e36a76fd78e79f73be38e712af85cbb07ff7032ce9fb6c925a51c535f0b54e",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3318,7 +3329,7 @@
       "digest": "2b5946976297ddc958ddd10b40dc70624255af01383e1f0c8feb3b840526eeee",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3335,7 +3346,7 @@
       "digest": "51085d5f89dd5720d183d9fe3368b4a85e1cc88131062ba64f032996837f62ce",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3352,7 +3363,7 @@
       "digest": "a3fb28bca1c10d6eec9f24d4fbeb75585945525ec92dddbfc650a9cdafc13f1b",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3369,7 +3380,7 @@
       "digest": "3b0aeb521a2e89fe1a9b989fd93986442a8e06394284251e9a48ee1278dc53b4",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3386,7 +3397,7 @@
       "digest": "3fb1349b9fa38df879c1dee2f7d3f004cb7b87b78c48dad8191cca846c6bb3ab",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3403,7 +3414,7 @@
       "digest": "913d316427b2ad7312a3a813e77a12fefd31b481381202a310076812c2fe531c",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3420,7 +3431,7 @@
       "digest": "e1c23df0c5ce45e6f9a9b555396d117339d81f776bfae4f0c3df34fbe25fb263",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3437,7 +3448,7 @@
       "digest": "c18047dc39a467f05449a3737bee488fc096f2e76540e9facdfb21b1afdba5cb",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3454,7 +3465,7 @@
       "digest": "d19751320fd60b4e61ccb96f44510108aef9246003733d488fda2004b6191bc3",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3471,7 +3482,7 @@
       "digest": "1dec95f177169bf972e2ad2a8ae7b4fc4f0d78ab0c79dc53b0c8accf60921ed0",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3488,7 +3499,7 @@
       "digest": "a9d4aecbf7f3ea5d79e617fa03a590b25f9ec6b26619671fc998072125b4977c",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3505,7 +3516,7 @@
       "digest": "abcab1a51a5bc4a473d9233150327d4401418091014a656906b280d4d802dd2e",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3522,7 +3533,7 @@
       "digest": "15334fb98e69c83fff874489b9f2093a6f35f0b28067fc5207be0447e8b14d4d",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3539,7 +3550,7 @@
       "digest": "535d666072899802228b46bbd7ed60d98dcffdf9b1dd5db8d9592aaa3737d3c5",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3556,7 +3567,7 @@
       "digest": "7e93de3f71b008e99b49189853cbcdc0b52262e6e921cf2ca25b07ef10a05330",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3573,7 +3584,7 @@
       "digest": "89529b436f4ebe0f92c985e3d28835367da9b7b959a21122f30a46b901b13917",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3590,7 +3601,7 @@
       "digest": "a347a8b6c5afdd3a5684fdfa1bdc7227664278151688800b5acc18b24b3103bd",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3607,7 +3618,7 @@
       "digest": "3e567b4bf0a027670f7aab7560b884795b9194920cd5aa0a31380f185c62dc69",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3624,7 +3635,7 @@
       "digest": "316aa2481a4aa83c98dfa9608d8bd8cc876114e70df53c8d680f04eae589c99f",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3641,7 +3652,7 @@
       "digest": "4f81a61cefbdf5c06f1dc698912a57ff2b5bd7206a91aa06ae7dca508aa31773",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3658,7 +3669,7 @@
       "digest": "465a166fa2fa37043bc80b5748bf8b610d484318bd14ccff6ebb5f2715f6699c",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3675,7 +3686,7 @@
       "digest": "4b71f908885e571e32bdd242038f21a481a53853b56fd905761a376bc4e7679b",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3692,7 +3703,7 @@
       "digest": "e6baf6ffb502f2da35060089bee792591d6404d7734192614f296d0c0a686452",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3709,7 +3720,7 @@
       "digest": "3c4ab509b71e922154fbac46e93b503dd3db2cc24b6640f675908d327b9f707d",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3726,7 +3737,7 @@
       "digest": "1838b910c438418bd977980a4b95e3211f60d7c2fe6c3d20e1eed31ce6f4466b",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3743,7 +3754,7 @@
       "digest": "fcdf84301c07eb9ae4be1cc54c0aaf699c25cb89d5509ceb5bc0e79f4da1640b",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3760,7 +3771,7 @@
       "digest": "90a53fd36ccf34c613bed4a0947e1aae421c7ee38650aaacb161cff8fe8db9cd",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3777,7 +3788,7 @@
       "digest": "3bc305d5fd7f19e4bd551a62dc862b5c453eedfbf06b47a2a12abb585d318ca4",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -3794,7 +3805,7 @@
       "digest": "17b70a84baa0c3e3696ec4f1f77125a3db46729e78e0fe6a12cf2d63d8578a5f",
       "dependencies": ["@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Catalogs/Locales.php"],
+      "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -5451,7 +5462,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-comment/src/CommentResourceAccessError.php",
+        "php/packages/resource-comment/src/Comments.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_comments"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_guest_comments_and_parent_permissions"
+        }
+      ],
+      "composer": "molecule/api-resource-comment"
     },
     "@molecule/api-resource-course": {
       "group": "resources",
@@ -5482,7 +5510,7 @@
       "implementation": [
         "php/packages/resource-device/src/DeviceService.php",
         "php/src/Devices.php",
-        "php/src/Session.php"
+        "php/packages/resource-user/src/Session.php"
       ],
       "evidence": [
         {
@@ -5939,7 +5967,8 @@
         "@molecule/api-two-factor",
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "unported",
+      "composer": "molecule/api-resource-user"
     },
     "@molecule/api-resource-version-history": {
       "group": "resources",

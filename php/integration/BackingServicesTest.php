@@ -6,8 +6,9 @@ namespace Molecule\Tests;
 
 use Aws\S3\S3Client;
 use GuzzleHttp\Client;
-use Molecule\Providers\Cache;
 use Molecule\Providers\Connections;
+use Molecule\Providers\MemcachedCache;
+use Molecule\Providers\RedisCache;
 use PDO;
 use PhpAmqpLib\Connection\AMQPStreamConnection;
 use PhpAmqpLib\Message\AMQPMessage;
@@ -62,8 +63,7 @@ final class BackingServicesTest extends TestCase
 
     public function test_cache_round_trip(): void
     {
-        foreach ([Connections::redis(...), Connections::memcached(...)] as $factory) {
-            $cache = new Cache($factory);
+        foreach ([new RedisCache(Connections::redis(...)), new MemcachedCache(Connections::memcached(...))] as $cache) {
             $cache->set($this->id, ['x' => 1], ['ttl' => 60]);
             self::assertSame(['x' => 1], $cache->get($this->id));
             self::assertTrue($cache->delete($this->id));

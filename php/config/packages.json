@@ -75,6 +75,7 @@
   "@molecule/api-geolocation-mapbox",
   "@molecule/api-git-provider",
   "@molecule/api-hotels",
+  "@molecule/api-i18n",
   "@molecule/api-image",
   "@molecule/api-import-export",
   "@molecule/api-jwt",
