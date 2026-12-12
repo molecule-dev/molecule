@@ -1446,6 +1446,69 @@
       }
     ]
   },
+  "@molecule/api-middleware-analytics": {
+    "implementation": ["php/packages/middleware-analytics/src/Middleware/RequestAnalytics.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MiddlewareTest.php",
+        "case": "test_analytics"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser": {
+    "implementation": ["php/packages/middleware-body-parser/src/Middleware/BodyParser.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MiddlewareTest.php",
+        "case": "test_body"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "implementation": ["php/packages/middleware-cookie-parser/src/Middleware/CookieParser.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MiddlewareTest.php",
+        "case": "test_cookie"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors": {
+    "implementation": ["php/packages/middleware-cors/src/Middleware/Cors.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MiddlewareTest.php",
+        "case": "test_cors"
+      }
+    ]
+  },
+  "@molecule/api-middleware-request-logging": {
+    "implementation": ["php/packages/middleware-request-logging/src/Middleware/RequestLogging.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MiddlewareTest.php",
+        "case": "test_logging"
+      }
+    ]
+  },
+  "@molecule/api-middleware-validation": {
+    "implementation": [
+      "php/packages/middleware-validation/src/Middleware/InvalidFields.php",
+      "php/packages/middleware-validation/src/Middleware/Validation.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MiddlewareTest.php",
+        "case": "test_validation"
+      }
+    ]
+  },
   "@molecule/api-multi-tenancy": {
     "implementation": [
       "php/packages/multi-tenancy/src/Core/MultiTenancy.php",

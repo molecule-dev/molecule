@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ef00170bef1ad7d8c881cc91ea605b4e",
+    "content-hash": "5d01fc4c7afd4420030e7f7deda30791",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5626,6 +5626,171 @@
                 "Apache-2.0"
             ],
             "description": "Media streaming core interface for molecule.dev — create adaptive streams, transcode, generate manifests, and retrieve segments",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-analytics",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-analytics",
+                "reference": "72104f574d1f992eea67e106acfef3ec34a73767"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "API request metrics middleware via getAnalytics()",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-body-parser",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-body-parser",
+                "reference": "e746717e9d742bdc9c0bcf601a45a21d12396887"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Body parser middleware interface (JSON and multipart)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-cookie-parser",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cookie-parser",
+                "reference": "8451d17457823c6c6717d94bdbadc486338effd2"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Cookie parser middleware interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-cors",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cors",
+                "reference": "493f5f99a20ea00b39133f02a6374c2a44d045e3"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "CORS middleware interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-request-logging",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-request-logging",
+                "reference": "65667b20929f5cf3842b3bbbe8ca6c8d43b619ee"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Structured HTTP request-logging middleware (method, path, status, duration via the bonded logger)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-validation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-validation",
+                "reference": "4d4a1e180e844855597e042ea0d9c4a5cab13cb5"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Zod-based request validation middleware (body, params, query) with structured 400 error responses.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

@@ -4006,7 +4006,16 @@
       "version": "1.0.4",
       "digest": "d8398bd4ee90dcb058dee0007ed83cebd1e14d91a17bf987b4d670ab3dc4de04",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/middleware-analytics/src/Middleware/RequestAnalytics.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MiddlewareTest.php",
+          "case": "test_analytics"
+        }
+      ],
+      "composer": "molecule/api-middleware-analytics"
     },
     "@molecule/api-middleware-body-parser": {
       "group": "middleware",
@@ -4014,7 +4023,16 @@
       "version": "1.2.0",
       "digest": "1761015b9c5c6ff3119b63b1db6a788865f5737a997c6fc611eb62e43a9180e8",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/middleware-body-parser/src/Middleware/BodyParser.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MiddlewareTest.php",
+          "case": "test_body"
+        }
+      ],
+      "composer": "molecule/api-middleware-body-parser"
     },
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
@@ -4056,7 +4074,16 @@
       "version": "1.0.3",
       "digest": "604ea747a05219f05a2a3b82e8ddde66c8e2f047a0bfa210ced7a93bf3685c67",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/middleware-cookie-parser/src/Middleware/CookieParser.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MiddlewareTest.php",
+          "case": "test_cookie"
+        }
+      ],
+      "composer": "molecule/api-middleware-cookie-parser"
     },
     "@molecule/api-middleware-cookie-parser-express": {
       "group": "bonds",
@@ -4088,7 +4115,16 @@
       "version": "1.2.0",
       "digest": "b5c6d0226dc90e53df5c0595d60755fa46d3323107eed4dccd17dfe5186c68bf",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/middleware-cors/src/Middleware/Cors.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MiddlewareTest.php",
+          "case": "test_cors"
+        }
+      ],
+      "composer": "molecule/api-middleware-cors"
     },
     "@molecule/api-middleware-cors-express": {
       "group": "bonds",
@@ -4120,7 +4156,18 @@
       "version": "1.0.3",
       "digest": "698cb31ca15f2e19e3d732421f4f0276151347ebaa8fe0589a88dd9a8445134a",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/middleware-request-logging/src/Middleware/RequestLogging.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MiddlewareTest.php",
+          "case": "test_logging"
+        }
+      ],
+      "composer": "molecule/api-middleware-request-logging"
     },
     "@molecule/api-middleware-validation": {
       "group": "middleware",
@@ -4128,7 +4175,19 @@
       "version": "1.2.0",
       "digest": "a2c27edab1eeaee942a7153eecb5bd5517a8749fe19c0ec51b5408a8d7ed429e",
       "dependencies": ["@molecule/api-i18n", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/middleware-validation/src/Middleware/InvalidFields.php",
+        "php/packages/middleware-validation/src/Middleware/Validation.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MiddlewareTest.php",
+          "case": "test_validation"
+        }
+      ],
+      "composer": "molecule/api-middleware-validation"
     },
     "@molecule/api-mock-server": {
       "group": "testing",

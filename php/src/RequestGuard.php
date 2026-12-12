@@ -7,6 +7,7 @@ namespace Molecule;
 use Closure;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
+use Molecule\Middleware\Cors;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class RequestGuard
@@ -19,7 +20,8 @@ final readonly class RequestGuard
         $origin = $request->headers->get('Origin');
         if (! $request->isMethodSafe()) {
             $allowed = [...config('cors.allowed_origins', []), $request->getSchemeAndHttpHost()];
-            if ($origin !== null && $request->header('Sec-Fetch-Site') !== 'same-origin' && ! in_array($origin, $allowed, true)) {
+            $local = in_array(Cors::LOCAL, config('cors.allowed_origins_patterns', []), true) && $origin !== null && preg_match(Cors::LOCAL, $origin);
+            if (! $local && $origin !== null && $request->header('Sec-Fetch-Site') !== 'same-origin' && ! in_array($origin, $allowed, true)) {
                 return response()->json(['error' => 'Forbidden.', 'errorKey' => 'resource.error.forbidden'], 403);
             }
             if ($request->getContent() !== '' && ! $request->isJson()) {

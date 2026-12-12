@@ -16,6 +16,8 @@ use Molecule\Core\Jwt;
 use Molecule\Core\Logger;
 use Molecule\Core\StreamEncryption;
 use Molecule\Core\UploadStorage;
+use Molecule\Middleware\RequestAnalytics;
+use Molecule\Middleware\RequestLogging;
 use Molecule\Weather\OpenMeteo;
 use Molecule\Weather\OpenWeather;
 
@@ -23,6 +25,11 @@ final class ProviderServiceProvider extends ServiceProvider
 {
     public function boot(Bonds $bonds, Factory $http): void
     {
+        foreach (['analytics' => RequestAnalytics::class, 'request-logging' => RequestLogging::class] as $slug => $class) {
+            if (in_array('@molecule/api-middleware-'.$slug, config('bonds'), true)) {
+                $this->app->make('router')->prependMiddlewareToGroup('api', $class);
+            }
+        }
         if (! $bonds->isBonded('jwt')) {
             $jwt = new JsonWebToken;
             $bonds->bond('jwt', $jwt);
