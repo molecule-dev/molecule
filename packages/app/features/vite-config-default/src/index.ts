@@ -86,8 +86,14 @@
  * of the `@molecule` package that OWNS the dep — this factory aggregates all
  * such declarations into `optimizeDeps.include` automatically.
  *
- * The factory takes no options beyond branding — extend the result with
- * vite's `mergeConfig(createDefaultViteConfig(branding), overrides)`.
+ * Pass optional `{ pwa: { precache, runtimeCaching, maximumFileSizeToCacheInBytes } }`
+ * as a second argument to `createDefaultViteConfig` (or inside `createFrameworkViteConfig`)
+ * to precache extra worker chunks or `.wasm` assets and add Workbox `runtimeCaching` rules.
+ * Installed `@molecule/*` packages that ship dedicated workers or WebAssembly binaries
+ * (such as `@molecule/app-local-database-sqlite-wasm` and `@molecule/app-local-blob-store-web`)
+ * can also declare `"molecule": { "pwaPrecache": [...], "pwaRuntimeCaching": [...] }` in their
+ * `package.json`, and this factory aggregates those rules automatically with zero app-side config.
+ * For any other Vite overrides, extend the result with `mergeConfig(createDefaultViteConfig(branding), overrides)`.
  * The PWA build emits `push-sw.js` and importScripts it into the Workbox
  * generateSW worker so delivered web-push notifications actually display.
  * It also writes `release-notes.json` and stamps the build's commit time into

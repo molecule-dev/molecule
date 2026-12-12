@@ -69,26 +69,43 @@ export type SvelteKitPrecache = Pick<
   'globPatterns' | 'dontCacheBustURLsMatching' | 'manifestTransforms'
 >
 
+/** Extra precache patterns merged into {@link svelteKitPrecache}. */
+export interface SvelteKitPrecacheExtra {
+  /** Additional Workbox `globPatterns` (e.g. worker scripts or `.wasm` assets). */
+  globPatterns?: readonly string[]
+  /** Matcher returning `true` for non-shell entries that must stay in the precache manifest. */
+  matchPrecache?: (url: string) => boolean
+}
+
 /**
  * The service worker's precache for a SvelteKit site: the HTML and icons, and of kit's
- * hashed files under `_app/immutable/` only the shell ({@link svelteKitShellFiles}). The
- * hashed files are precached without a revision, since their names change with their
+ * hashed files under `_app/immutable/` only the shell ({@link svelteKitShellFiles}), plus any
+ * extra precache rules declared by installed `@molecule/*` packages or `options.pwa.precache`.
+ * The hashed files are precached without a revision, since their names change with their
  * content. Spread it into vite-plugin-pwa's `workbox` options.
  *
  * @param clientManifest - Vite's client manifest written by kit's build.
+ * @param extra - Optional extra precache globs and entry matcher.
  * @returns The workbox options.
  */
-export function svelteKitPrecache(clientManifest = SVELTEKIT_CLIENT_MANIFEST): SvelteKitPrecache {
+export function svelteKitPrecache(
+  clientManifest = SVELTEKIT_CLIENT_MANIFEST,
+  extra?: SvelteKitPrecacheExtra,
+): SvelteKitPrecache {
+  const extraGlobs = extra?.globPatterns ?? []
+  const matchExtra = extra?.matchPrecache
   return {
-    globPatterns: ['**/*.{html,ico,png,svg}', '_app/immutable/**/*.{js,css}'],
+    globPatterns: ['**/*.{html,ico,png,svg}', '_app/immutable/**/*.{js,css}', ...extraGlobs],
     dontCacheBustURLsMatching: /^_app\/immutable\//,
     manifestTransforms: [
       (entries) => {
         const shell = svelteKitShellFiles(clientManifest)
         return {
-          manifest: entries.filter(
-            (entry) => !entry.url.startsWith('_app/immutable/') || shell.has(entry.url),
-          ),
+          manifest: entries.filter((entry) => {
+            if (matchExtra?.(entry.url)) return true
+            if (/\.wasm$/.test(entry.url)) return false
+            return !entry.url.startsWith('_app/immutable/') || shell.has(entry.url)
+          }),
           warnings: [],
         }
       },

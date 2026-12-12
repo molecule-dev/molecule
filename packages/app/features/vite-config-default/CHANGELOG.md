@@ -1,5 +1,11 @@
 # @molecule/app-vite-config-default
 
+## 1.12.0
+
+### Minor Changes
+
+- Add `pwa` options (`precache`, `runtimeCaching`, `maximumFileSizeToCacheInBytes`) and automatic aggregation of `molecule.pwaPrecache` and `molecule.pwaRuntimeCaching` from installed `@molecule/*` packages so worker chunks and WebAssembly assets cache cleanly offline.
+
 ## 1.11.1
 
 ### Patch Changes
