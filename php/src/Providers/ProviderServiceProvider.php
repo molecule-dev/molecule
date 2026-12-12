@@ -269,6 +269,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-fx-rates-ecb' => ['fx-rates', new Ecb($http, $bonds)],
                 '@molecule/api-fx-rates-openexchange' => ['fx-rates', new OpenExchange($http, $bonds, env('OPENEXCHANGE_FX_BASE_URL', 'https://openexchangerates.org/api'))],
                 '@molecule/api-analytics-mixpanel' => ['analytics', new Mixpanel($http)],
+                '@molecule/api-emails-resend' => ['email', new ResendMail($http)],
+                '@molecule/api-emails-sendmail' => ['email', new Sendmail($http)],
                 '@molecule/api-emails-mailgun' => ['email', new Mailgun($http)],
                 '@molecule/api-emails-sendgrid' => ['email', new SendGrid($http)],
                 '@molecule/api-secrets-env' => ['secrets', new Environment],

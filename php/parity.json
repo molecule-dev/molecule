@@ -2844,7 +2844,16 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/emails-resend/src/Providers/ResendMail.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OutboundTest.php",
+          "case": "test_resend"
+        }
+      ],
+      "composer": "molecule/api-emails-resend"
     },
     "@molecule/api-emails-sendgrid": {
       "group": "bonds",
@@ -2874,7 +2883,16 @@
       "version": "1.0.12",
       "digest": "60db77fab1e3cf8c3097d62cf4fca356e2449710dfd37be497a4956a35e85f79",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-emails"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/emails-sendmail/src/Providers/Sendmail.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OutboundTest.php",
+          "case": "test_sendmail"
+        }
+      ],
+      "composer": "molecule/api-emails-sendmail"
     },
     "@molecule/api-emails-ses": {
       "group": "bonds",

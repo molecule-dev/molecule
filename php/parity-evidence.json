@@ -1146,6 +1146,16 @@
       }
     ]
   },
+  "@molecule/api-emails-resend": {
+    "implementation": ["php/packages/emails-resend/src/Providers/ResendMail.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OutboundTest.php",
+        "case": "test_resend"
+      }
+    ]
+  },
   "@molecule/api-emails-sendgrid": {
     "implementation": ["php/packages/emails-sendgrid/src/Providers/SendGrid.php"],
     "checks": [
@@ -1153,6 +1163,16 @@
         "mode": "contract",
         "path": "php/tests/EmailDeliveryTest.php",
         "case": "test_sendgrid"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendmail": {
+    "implementation": ["php/packages/emails-sendmail/src/Providers/Sendmail.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OutboundTest.php",
+        "case": "test_sendmail"
       }
     ]
   },
