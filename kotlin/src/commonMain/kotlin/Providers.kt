@@ -131,3 +131,31 @@ fun isGlass(name: String = THEME_PROVIDER): Boolean =
     "@molecule/app-theme-glass" -> true
     else -> error("Unknown theme provider: $name")
   }
+
+fun timelineFactory(selection: String = TIMELINE_PROVIDER): TimelineProvider =
+  when (selection) {
+    "@molecule/app-timeline-default" -> DefaultTimeline()
+    "@molecule/app-timeline-insertion-order" -> DefaultTimeline(sortByDate = false)
+    else -> error("Unsupported timeline provider: $selection")
+  }
+
+fun colorPickerFactory(selection: String = COLOR_PICKER_PROVIDER): ColorPickerProvider =
+  when (selection) {
+    "@molecule/app-color-picker-default" -> DefaultColorPicker()
+    "@molecule/app-color-picker-rgb" -> DefaultColorPicker(ColorFormat.Rgb)
+    else -> error("Unsupported color picker provider: $selection")
+  }
+
+fun dateRangeFactory(selection: String = DATE_RANGE_PICKER_PROVIDER): DateRangePickerProvider =
+  when (selection) {
+    "@molecule/app-date-range-picker-default" -> DefaultDateRangePicker()
+    "@molecule/app-date-range-picker-single" -> DefaultDateRangePicker(singleDate = true)
+    else -> error("Unsupported date range provider: $selection")
+  }
+
+fun treeViewFactory(selection: String = TREE_VIEW_PROVIDER): TreeViewProvider =
+  when (selection) {
+    "@molecule/app-tree-view-default" -> DefaultTreeView()
+    "@molecule/app-tree-view-expanded" -> DefaultTreeView(expandAll = true)
+    else -> error("Unsupported tree view provider: $selection")
+  }

@@ -674,7 +674,11 @@
       "sourceSha256": "1df0060c3ba0d075544b25c61bd195038503d708bdcb32a1183bf9ca12eec8f7",
       "version": "3.6.1",
       "status": "partial",
-      "implementation": ["src/commonMain/kotlin/Auth.kt"],
+      "implementation": [
+        "src/commonMain/kotlin/Auth.kt",
+        "src/commonMain/kotlin/AccountLink.kt",
+        "src/wasmJsMain/kotlin/Web.kt"
+      ],
       "evidence": [
         {
           "case": "liveAccountLifecycle",
@@ -691,6 +695,14 @@
         {
           "case": "cookiesNeverReplayBearerAndFailuresClearLocalSession",
           "class": "dev.molecule.AuthContractTest"
+        },
+        {
+          "case": "recoveryAndOAuthCallbacksAreScopedAndDecodedOnce",
+          "class": "dev.molecule.AccountLinksTest"
+        },
+        {
+          "case": "optionalAccountEndpointsUseTheExpectedCredentials",
+          "class": "dev.molecule.AccountOperationsTest"
         }
       ]
     },
@@ -1563,7 +1575,17 @@
       "source": "packages/app/core/code-editor",
       "sourceSha256": "6a0918105e66a31990aa1a38952ba237ce09aa4a09c6e3a6936ccaa9fbeecf21",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/CodeEditor.kt",
+        "src/commonMain/kotlin/Components.kt"
+      ],
+      "evidence": [
+        {
+          "case": "editorKeepsUnsavedChangesAndPerFileCursor",
+          "class": "dev.molecule.EditorTest"
+        }
+      ]
     },
     "@molecule/app-code-editor-monaco": {
       "group": "bonds",
@@ -1612,7 +1634,14 @@
       "source": "packages/app/core/color-picker",
       "sourceSha256": "eae5702f107a8f73240039825d497936d7821606085f83e3e57b4c13e753b192",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Pickers.kt", "src/commonMain/kotlin/Registry.kt"],
+      "evidence": [
+        {
+          "case": "colorValueAndFormatAreIndependent",
+          "class": "dev.molecule.PickersTest"
+        }
+      ]
     },
     "@molecule/app-color-picker-angular": {
       "group": "features",
@@ -1626,7 +1655,23 @@
       "source": "packages/app/bonds/color-picker/default",
       "sourceSha256": "a99d78381878cdaabcc2ace4bfbd4ef094c0540f4991b4435d5e57fdc812c43c",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Pickers.kt",
+        "src/commonMain/kotlin/Registry.kt",
+        "src/commonMain/kotlin/Bonds.kt",
+        "src/commonMain/kotlin/Providers.kt"
+      ],
+      "evidence": [
+        {
+          "case": "colorValueAndFormatAreIndependent",
+          "class": "dev.molecule.PickersTest"
+        },
+        {
+          "case": "optionalProfilesChangeDefaultBehavior",
+          "class": "dev.molecule.SelectionTest"
+        }
+      ]
     },
     "@molecule/app-color-picker-react": {
       "group": "features",
@@ -2067,14 +2112,37 @@
       "source": "packages/app/core/date-range-picker",
       "sourceSha256": "618def82b57e47706f9d22356993350808d1c1ef51b22e9956e5b621800d2bcb",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Pickers.kt", "src/commonMain/kotlin/Registry.kt"],
+      "evidence": [
+        {
+          "case": "dateRangeBoundsModeAndLifecycle",
+          "class": "dev.molecule.PickersTest"
+        }
+      ]
     },
     "@molecule/app-date-range-picker-default": {
       "group": "bonds",
       "source": "packages/app/bonds/date-range-picker/default",
       "sourceSha256": "52f6e85a82f3b7f231230b23698dd22c0ea809066e841ad6a1ee649258088dce",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Pickers.kt",
+        "src/commonMain/kotlin/Registry.kt",
+        "src/commonMain/kotlin/Bonds.kt",
+        "src/commonMain/kotlin/Providers.kt"
+      ],
+      "evidence": [
+        {
+          "case": "dateRangeBoundsModeAndLifecycle",
+          "class": "dev.molecule.PickersTest"
+        },
+        {
+          "case": "optionalProfilesChangeDefaultBehavior",
+          "class": "dev.molecule.SelectionTest"
+        }
+      ]
     },
     "@molecule/app-day-timeline-angular": {
       "group": "features",
@@ -3733,7 +3801,14 @@
       "source": "packages/app/core/gallery",
       "sourceSha256": "3681ef43561babda2ff6466a6a5ca9f031fbc052115fd9a8e584c888f10243a8",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Gallery.kt", "src/commonMain/kotlin/Registry.kt"],
+      "evidence": [
+        {
+          "case": "galleryBoundsAndCloseEvents",
+          "class": "dev.molecule.PickersTest"
+        }
+      ]
     },
     "@molecule/app-gallery-photoswipe": {
       "group": "bonds",
@@ -4094,6 +4169,10 @@
         {
           "case": "translatedLabelsAndValuesComeFromPackagedResources",
           "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "packagedLanguagesHandleRegionFallbackAndDirection",
+          "class": "dev.molecule.LanguagesTest"
         }
       ]
     },
@@ -4924,7 +5003,7 @@
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/Persistence.kt",
-        "src/jvmMain/kotlin/PersistenceJvm.kt"
+        "src/jvmMain/kotlin/SqliteDatabase.kt"
       ],
       "evidence": [
         {
@@ -4948,7 +5027,7 @@
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/Persistence.kt",
-        "src/jvmMain/kotlin/PersistenceJvm.kt"
+        "src/jvmMain/kotlin/SqliteDatabase.kt"
       ],
       "evidence": [
         {
@@ -8364,12 +8443,20 @@
       "source": "packages/app/core/notification-center",
       "sourceSha256": "53a693c0f2194e5bca240b9fdb5fd242bfaf7f308597862251f3366a9496a396",
       "version": "1.0.3",
-      "status": "partial",
-      "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Notifications.kt",
+        "src/commonMain/kotlin/Core.kt",
+        "src/commonMain/kotlin/Registry.kt"
+      ],
       "evidence": [
         {
-          "case": "notificationsReplaceByIdAndTrackReadState",
-          "class": "dev.molecule.FoundationsTest"
+          "case": "paginationEventsAndReadState",
+          "class": "dev.molecule.NotificationsTest"
+        },
+        {
+          "case": "pollingDeduplicatesAndStopsOnDestroy",
+          "class": "dev.molecule.NotificationsTest"
         }
       ]
     },
@@ -8385,7 +8472,22 @@
       "source": "packages/app/bonds/notification-center/default",
       "sourceSha256": "2fd72b3fa585c9b9c04dc63e75b1b67cc4e3d9bb31cc9d38950cf26f57d62580",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Notifications.kt",
+        "src/commonMain/kotlin/Core.kt",
+        "src/commonMain/kotlin/Registry.kt"
+      ],
+      "evidence": [
+        {
+          "case": "paginationEventsAndReadState",
+          "class": "dev.molecule.NotificationsTest"
+        },
+        {
+          "case": "pollingDeduplicatesAndStopsOnDestroy",
+          "class": "dev.molecule.NotificationsTest"
+        }
+      ]
     },
     "@molecule/app-notification-center-react": {
       "group": "features",
@@ -9569,8 +9671,13 @@
       "sourceSha256": "2181a45a2b04db4334348d3bbb665fc3e1a6b17f99416239b667ea46710a66ac",
       "version": "1.0.4",
       "status": "partial",
-      "implementation": ["src/commonMain/kotlin/Foundations.kt"],
-      "evidence": []
+      "implementation": ["src/commonMain/kotlin/Core.kt", "src/commonMain/kotlin/Foundations.kt"],
+      "evidence": [
+        {
+          "case": "desktopClientExchangesMessagesWithLocalWebSocket",
+          "class": "dev.molecule.RealtimeTest"
+        }
+      ]
     },
     "@molecule/app-realtime-socketio": {
       "group": "bonds",
@@ -9724,7 +9831,14 @@
       "source": "packages/app/features/rich-text",
       "sourceSha256": "20ea6134b20193df371a1db4a41ad83dcf36898073b7d92f1e2e0f059ea3f477",
       "version": "1.0.8",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/RichText.kt"],
+      "evidence": [
+        {
+          "case": "formattingSplitsOverlapsAndEscapesHtml",
+          "class": "dev.molecule.EditorTest"
+        }
+      ]
     },
     "@molecule/app-rich-text-quill": {
       "group": "bonds",
@@ -10832,7 +10946,7 @@
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/Providers.kt",
-        "src/jvmMain/kotlin/PersistenceJvm.kt"
+        "src/jvmMain/kotlin/crypto/SecureStorage.kt"
       ],
       "evidence": [
         {
@@ -11073,6 +11187,10 @@
         {
           "case": "translatedLabelsAndValuesComeFromPackagedResources",
           "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "themeMetricsAndColorsMatchAllPackedDesigns",
+          "class": "dev.molecule.TokensTest"
         }
       ]
     },
@@ -11207,7 +11325,14 @@
       "source": "packages/app/core/timeline",
       "sourceSha256": "ec3f655f519fb4b1b2df2cda6ed00de2762bd7233dbc9a574ef78df3855fcc5a",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Timeline.kt", "src/commonMain/kotlin/Registry.kt"],
+      "evidence": [
+        {
+          "case": "timelineOrderingAndIsolation",
+          "class": "dev.molecule.PickersTest"
+        }
+      ]
     },
     "@molecule/app-timeline-angular": {
       "group": "features",
@@ -11221,7 +11346,23 @@
       "source": "packages/app/bonds/timeline/default",
       "sourceSha256": "81f32d61bf1a57064b2f579901d9915e8951a52b5bb986c5ad98978a1f9e5659",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Timeline.kt",
+        "src/commonMain/kotlin/Registry.kt",
+        "src/commonMain/kotlin/Bonds.kt",
+        "src/commonMain/kotlin/Providers.kt"
+      ],
+      "evidence": [
+        {
+          "case": "timelineOrderingAndIsolation",
+          "class": "dev.molecule.PickersTest"
+        },
+        {
+          "case": "optionalProfilesChangeDefaultBehavior",
+          "class": "dev.molecule.SelectionTest"
+        }
+      ]
     },
     "@molecule/app-timeline-react": {
       "group": "features",
@@ -11394,7 +11535,12 @@
       "sourceSha256": "41e988e85f0433d8694760dd56ba4da6323f9355fece737273bdc8b77c4c8b38",
       "version": "1.0.3",
       "status": "verified",
-      "implementation": ["src/commonMain/kotlin/TreeView.kt", "src/commonMain/kotlin/Registry.kt"],
+      "implementation": [
+        "src/commonMain/kotlin/TreeView.kt",
+        "src/commonMain/kotlin/Registry.kt",
+        "src/commonMain/kotlin/Bonds.kt",
+        "src/commonMain/kotlin/Providers.kt"
+      ],
       "evidence": [
         {
           "case": "treeContract",
@@ -11403,6 +11549,10 @@
         {
           "case": "treeMoveContract",
           "class": "dev.molecule.NavigationTest"
+        },
+        {
+          "case": "optionalProfilesChangeDefaultBehavior",
+          "class": "dev.molecule.SelectionTest"
         }
       ]
     },

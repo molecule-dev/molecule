@@ -44,6 +44,7 @@ kotlin {
     }
     jvmTest.dependencies {
       implementation(compose.desktop.uiTestJUnit4)
+      implementation("org.java-websocket:Java-WebSocket:1.6.0")
     }
   }
 }

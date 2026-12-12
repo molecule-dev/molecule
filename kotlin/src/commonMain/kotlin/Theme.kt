@@ -1,6 +1,9 @@
 package dev.molecule
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -9,7 +12,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.molecule.resources.Res
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -19,6 +27,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 class Strings(
   private val entries: Map<String, String>,
+  val language: String = "en",
 ) {
   fun t(
     key: String,
@@ -48,6 +57,61 @@ class Tokens(
   val control = size("spacing", "xxxl")
   val width = size("breakpoints", "mobileL")
 
+  val shapes get() =
+    Shapes(
+      extraSmall = RoundedCornerShape(size("borderRadius", "sm")),
+      small = RoundedCornerShape(size("borderRadius", "md")),
+      medium = RoundedCornerShape(size("borderRadius", "lg")),
+      large = RoundedCornerShape(size("borderRadius", "xl")),
+      extraLarge = RoundedCornerShape(size("borderRadius", "xl")),
+    )
+
+  private fun style(
+    size: String,
+    weight: String = "normal",
+    line: String = "normal",
+  ): TextStyle {
+    val typography = theme.getValue("typography").jsonObject
+
+    fun metric(
+      group: String,
+      key: String,
+    ) = typography
+      .getValue(group)
+      .jsonObject
+      .getValue(key)
+      .jsonPrimitive.content
+    val scaled = metric("fontSize", size).removeSuffix("rem").toFloat() * 16
+    return TextStyle(
+      fontSize = scaled.sp,
+      fontWeight = FontWeight(metric("fontWeight", weight).toInt()),
+      lineHeight =
+        (
+          scaled *
+            metric("lineHeight", line).toFloat()
+        ).sp,
+    )
+  }
+
+  val typography get() =
+    Typography(
+      displayLarge = style("5xl", "bold", "tight"),
+      displayMedium = style("4xl", "bold", "tight"),
+      displaySmall = style("3xl", "bold", "tight"),
+      headlineLarge = style("3xl", "semibold", "tight"),
+      headlineMedium = style("2xl", "semibold", "tight"),
+      headlineSmall = style("xl", "semibold", "tight"),
+      titleLarge = style("xl", "medium"),
+      titleMedium = style("base", "medium"),
+      titleSmall = style("sm", "medium"),
+      bodyLarge = style("base"),
+      bodyMedium = style("sm"),
+      bodySmall = style("xs"),
+      labelLarge = style("sm", "medium"),
+      labelMedium = style("xs", "medium"),
+      labelSmall = style("xs", "normal"),
+    )
+
   fun color(name: String): Color {
     val raw = token("colors", name)
     if (raw.startsWith("#")) return Color(0xff000000L or raw.drop(1).toLong(16))
@@ -71,10 +135,42 @@ fun t(
   values: Map<String, String> = emptyMap(),
 ) = LocalStrings.current.t(key, fallback, values)
 
-suspend fun loadStrings(language: String): Strings {
-  require(language.matches(Regex("[a-z]{2,3}(-[A-Z]{2})?")))
+data class Language(
+  val code: String,
+  val name: String,
+)
+
+suspend fun languages(): List<Language> =
+  Res
+    .readBytes("files/languages.txt")
+    .decodeToString()
+    .lineSequence()
+    .filter { it.isNotBlank() }
+    .map {
+      Language(it.substringBefore(' '), it.substringAfter(' '))
+    }.toList()
+
+internal fun resolveLanguage(
+  requested: String,
+  available: List<Language>,
+): String {
+  val tag = requested.trim().replace('_', '-')
+  return available.find { it.code.equals(tag, true) }?.code
+    ?: available.find { it.code.equals(tag.substringBefore('-'), true) }?.code
+    ?: "en"
+}
+
+internal fun direction(code: String) = if (code in setOf("ar", "fa", "he", "ur")) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+private suspend fun entries(language: String): Map<String, String> {
   val packs = Json.parseToJsonElement(Res.readBytes("files/locales/$language.json").decodeToString()).jsonObject
-  return Strings(packs.values.flatMap { it.jsonObject.entries }.associate { it.key to it.value.jsonPrimitive.content })
+  return packs.values.flatMap { it.jsonObject.entries }.associate { it.key to it.value.jsonPrimitive.content }
+}
+
+suspend fun loadStrings(language: String): Strings {
+  val selected = resolveLanguage(language, languages())
+  val fallback = entries("en")
+  return Strings(if (selected == "en") fallback else fallback + entries(selected), selected)
 }
 
 @Composable
@@ -100,12 +196,37 @@ fun MoleculeTheme(
       surface = design.color("surface"),
       onSurface = design.color("text"),
       secondary = design.color("secondary"),
+      onSecondary = design.color("textInverse"),
+      primaryContainer = design.color("primaryLight"),
+      onPrimaryContainer = design.color("text"),
+      secondaryContainer = design.color("secondaryLight"),
+      onSecondaryContainer = design.color("text"),
+      tertiary = design.color("info"),
+      onTertiary = design.color("textInverse"),
+      tertiaryContainer = design.color("infoLight"),
+      onTertiaryContainer = design.color("text"),
+      surfaceTint = design.color("primary"),
+      surfaceVariant = design.color("surfaceSecondary"),
+      surfaceContainerLowest = design.color("background"),
+      surfaceContainerLow = design.color("surface"),
+      surfaceContainer = design.color("surfaceSecondary"),
+      surfaceContainerHigh = design.color("backgroundSecondary"),
+      surfaceContainerHighest = design.color("backgroundTertiary"),
+      outlineVariant = design.color("borderSecondary"),
+      onError = design.color("textInverse"),
+      errorContainer = design.color("errorLight"),
+      onErrorContainer = design.color("text"),
+      scrim = design.color("overlay"),
       error = design.color("error"),
       outline = design.color("border"),
       onSurfaceVariant = design.color("textSecondary"),
     )
   val translations = strings ?: return
-  CompositionLocalProvider(LocalTokens provides design, LocalStrings provides translations) {
-    MaterialTheme(colorScheme = scheme, content = content)
+  CompositionLocalProvider(
+    LocalTokens provides design,
+    LocalStrings provides translations,
+    LocalLayoutDirection provides direction(translations.language),
+  ) {
+    MaterialTheme(colorScheme = scheme, shapes = design.shapes, typography = design.typography, content = content)
   }
 }

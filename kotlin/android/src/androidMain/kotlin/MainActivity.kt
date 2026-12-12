@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.AndroidViewModel
-import io.ktor.client.HttpClient
 
 private class AndroidStorage(
   private val prefs: SharedPreferences,
@@ -33,16 +32,22 @@ private class AndroidStorage(
 class SessionModel(
   application: Application,
 ) : AndroidViewModel(application) {
-  private val client = HttpClient { followRedirects = false }
+  private val client = moleculeHttpClient()
   private val store = AndroidStorage(application.getSharedPreferences("molecule", Context.MODE_PRIVATE))
+  private val database = AndroidDatabase(application)
   val services =
-    registry(store, KtorTransport(client, BuildConfig.API_BASE), false).apply {
+    appRegistry(store, client, BuildConfig.API_BASE, false).apply {
+      bond(Persistence.database, database)
+      bond(Persistence.blobs, DatabaseBlobs(database))
+      val encrypted = AndroidStorage(application.getSharedPreferences("molecule.secure", Context.MODE_PRIVATE))
+      bond(Persistence.secure, AndroidSecureStorage(encrypted))
       bond(Device.audio, AndroidAudio)
       bond(Device.clipboard, AndroidClipboard(application))
     }
   val router = Router("/login") {}
 
   override fun onCleared() {
+    database.close()
     client.close()
     super.onCleared()
   }

@@ -1,14 +1,34 @@
 package dev.molecule
 
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 object Services {
+  val realtime = Key<RealtimeClient>("realtime")
+  val notifications = Key<NotificationProvider>("notification-center")
+  val featureFlags = Key<FeatureFlags>("feature-flags")
   val storage = Key<Storage>("storage")
   val state = Key<StateProvider>("state")
   val auth = Key<AuthClient>("auth")
   val http = Key<Transport>("http")
   val theme = Key<Boolean>("glass")
+}
+
+fun moleculeHttpClient() =
+  HttpClient {
+    followRedirects = false
+    install(WebSockets)
+  }
+
+fun appRegistry(
+  persistent: Storage,
+  client: HttpClient,
+  base: String,
+  cookies: Boolean,
+) = registry(persistent, KtorTransport(client, base), cookies).apply {
+  bond(Services.realtime, RealtimeClient(client))
 }
 
 fun registry(
@@ -21,6 +41,14 @@ fun registry(
   bond(Services.http, transport)
   bond(Services.auth, AuthClient(getProvider(Services.http), cookies))
   bond(Services.theme, isGlass())
+  bond(Services.featureFlags, FeatureFlags(emptyMap(), getProvider(Services.storage)))
+  bond(Services.notifications, DefaultNotifications())
+  bond(stepperKey, DefaultStepper)
+  bond(treeViewKey, treeViewFactory())
+  bond(timelineKey, timelineFactory())
+  bond(galleryKey, ComposeGallery)
+  bond(colorPickerKey, colorPickerFactory())
+  bond(dateRangeKey, dateRangeFactory())
 }
 
 class Router(

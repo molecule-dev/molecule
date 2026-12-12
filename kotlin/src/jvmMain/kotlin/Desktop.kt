@@ -2,7 +2,6 @@ package dev.molecule
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import io.ktor.client.HttpClient
 import java.util.prefs.Preferences
 
 private object DesktopStorage : Storage {
@@ -19,9 +18,9 @@ private object DesktopStorage : Storage {
 }
 
 fun main() {
-  val client = HttpClient { followRedirects = false }
+  val client = moleculeHttpClient()
   val base = System.getenv("MOLECULE_API_URL") ?: "http://localhost:4000/api"
-  val services = registry(DesktopStorage, KtorTransport(client, base), false)
+  val services = appRegistry(DesktopStorage, client, base, false)
   services.bond(Device.audio, DesktopAudio)
   services.bond(Device.clipboard, DesktopClipboard)
   val router = Router("/login") {}

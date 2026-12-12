@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -96,8 +97,11 @@ fun MoleculeForgotPassword(submit: (String) -> Unit) {
 }
 
 @Composable
-fun MoleculeResetPassword(submit: (String, String) -> Unit) {
-  val token = field("auth.resetPassword.token")
+fun MoleculeResetPassword(
+  initialToken: String = "",
+  submit: (String, String) -> Unit,
+) {
+  val token = field("auth.resetPassword.token", true, initialToken)
   val password = field("auth.resetPassword.newPassword", true)
   MoleculeButton(t("auth.resetPassword.button")) { submit(token, password) }
 }
@@ -129,6 +133,9 @@ fun MoleculeApp(
   services: Registry,
   router: Router,
   restore: Boolean,
+  consumeLink: () -> AccountLink? = { null },
+  oauthProviders: Set<String> = emptySet(),
+  authorize: ((String) -> Unit)? = null,
   ready: (String) -> Unit = {},
 ) {
   val auth = services.getProvider(Services.auth)
@@ -137,12 +144,18 @@ fun MoleculeApp(
   val user by auth.user.collectAsState()
   val scope = rememberCoroutineScope()
   val status = remember { services.getProvider(Services.state).createStore("") }
+  var resetToken by remember { mutableStateOf("") }
   var initialized by remember { mutableStateOf(false) }
   var busy by remember { mutableStateOf(false) }
   var challenge by remember(route) { mutableStateOf(false) }
+  var language by remember { mutableStateOf(store.get("locale") ?: "en") }
+  val available by produceState<List<Language>>(emptyList()) { value = languages() }
   var dark by remember { mutableStateOf(store.get("dark") == "true") }
 
-  fun open(path: String) = router.open(path, auth.user.value != null)
+  fun open(path: String) {
+    if (path != "/reset-password") resetToken = ""
+    router.open(path, auth.user.value != null)
+  }
 
   fun runAction(
     success: String = "",
@@ -166,9 +179,15 @@ fun MoleculeApp(
     }
   }
   LaunchedEffect(auth) {
-    if (restore) {
+    val link = consumeLink()
+    if (link != null || restore) {
       try {
-        auth.restore()
+        when (link) {
+          is AccountLink.Reset -> resetToken = link.token
+          is AccountLink.OAuth -> auth.oauth(link.provider, link.code, link.state)
+          AccountLink.Invalid -> status.value = "auth.error.requestFailed"
+          null -> auth.restore()
+        }
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (_: Exception) {
@@ -179,7 +198,7 @@ fun MoleculeApp(
     initialized = true
   }
   if (!initialized) return
-  MoleculeTheme(services.getProvider(Services.theme), dark, store.get("locale") ?: "en") {
+  MoleculeTheme(services.getProvider(Services.theme), dark, language) {
     val tokens = LocalTokens.current
     Surface(Modifier.fillMaxSize()) {
       Box(contentAlignment = Alignment.TopCenter) {
@@ -224,7 +243,7 @@ fun MoleculeApp(
                 }
               "/forgot-password" -> MoleculeForgotPassword { runAction("auth.forgotPassword.success") { auth.forgot(it) } }
               "/reset-password" ->
-                MoleculeResetPassword { token, password ->
+                MoleculeResetPassword(resetToken) { token, password ->
                   runAction("common.saved") {
                     auth.reset(token, password)
                     open("/login")
@@ -236,10 +255,25 @@ fun MoleculeApp(
                 }
             }
             if (route == "/login") {
+              if (authorize != null && !challenge) {
+                oauthProviders.forEach { provider ->
+                  TextButton(onClick = { authorize(auth.oauthPath(provider, "/oauth/$provider")) }) {
+                    Text(t("auth.oauth.continueWith", "Continue with {{provider}}", mapOf("provider" to provider)))
+                  }
+                }
+              }
               TextButton(onClick = { open("/signup") }) { Text(t("auth.login.signUp")) }
               TextButton(onClick = { open("/forgot-password") }) { Text(t("auth.login.forgotPassword")) }
             } else if (route != "/settings") {
               TextButton(onClick = { open("/login") }) { Text(t("auth.login.logIn")) }
+            }
+            if (route == "/login" || route == "/settings") {
+              val selected = LocalStrings.current.language
+              val current = available.find { it.code == selected }?.name ?: selected
+              MoleculeSelect(t("footer.language", "Language") + " · " + current, available.map { it.name }) { index ->
+                language = available[index].code
+                store.put("locale", language)
+              }
             }
             val message = status.observe()
             if (busy) {

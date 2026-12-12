@@ -10,9 +10,23 @@ The shared Compose UI and Ktor client live in `src/commonMain`. The Desktop host
 
 The browser restores a session from the API's HTTP-only cookie when its non-secret presence cookie exists. Native clients keep the bearer token in memory. Desktop and Android preferences hold UI settings. Hosts that need encrypted storage can supply a platform key to the JVM AES-GCM adapter.
 
+## Browser account links
+
+Serve the app shell at `/reset-password` and `/oauth/:provider` as well as `/`. Keep the `/api` proxy ahead of this fallback. The web host removes the query string with `history.replaceState` before rendering the form. Password recovery links populate the token field. Reset tokens and OAuth codes stay out of preferences.
+
+For OAuth, configure the provider in the API, set `APP_ORIGIN` to the app origin, and register the matching callback URL with the provider. For example, GitHub uses `https://your-app.example/oauth/github`. List the enabled provider IDs in the web host's HTML head.
+
+```html
+<meta name="molecule-oauth-providers" content="github,google" />
+```
+
+With no provider list, the app offers password sign-in only. A two-factor login challenge keeps the credentials in the form while the user supplies the second factor.
+
 ## Providers
 
 `Bonds.kt` holds the selections used by generated apps. The state providers use StateFlow or Compose snapshot state. The storage options use platform preferences or memory. Themes use the standard or liquid-glass token packs. Use a single typed `Key<T>` instance when registering and resolving a capability. Named providers coexist with the default binding.
+
+The shared registry also provides tree views, timelines, color and date pickers, a gallery, steppers and notifications. The client factory installs Ktor WebSockets on all three platforms. Close the client when its host shuts down. Supply the UI coroutine scope and API callbacks when creating a notification feed, then call `destroy()` to cancel polling and realtime delivery.
 
 ## Verification
 
