@@ -16,6 +16,7 @@ require_relative 'rails/devices_controller'
 require_relative 'rails/follows_controller'
 require_relative 'rails/articles_controller'
 require_relative 'rails/bookmarks_controller'
+require_relative 'rails/tags_controller'
 require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
@@ -74,4 +75,16 @@ Molecule::Engine.routes.append do
   get '/bookmarks/folders', to: 'molecule/bookmarks#folders'
   get '/bookmarks/check/:resource_type/:resource_id', to: 'molecule/bookmarks#check'
   delete '/bookmarks/:resource_type/:resource_id', to: 'molecule/bookmarks#destroy'
+end
+
+Molecule::Engine.routes.append do
+  post '/tags', to: 'molecule/tags#create'
+  get '/tags', to: 'molecule/tags#index'
+  get '/tags/popular', to: 'molecule/tags#popular'
+  get '/tags/:id', to: 'molecule/tags#show'
+  patch '/tags/:id', to: 'molecule/tags#update'
+  delete '/tags/:id', to: 'molecule/tags#destroy'
+  get '/tags/:slug/resources', to: 'molecule/tags#resources'
+  post '/:resource_type/:resource_id/tags', to: 'molecule/tags#attach'
+  delete '/:resource_type/:resource_id/tags/:tag_id', to: 'molecule/tags#detach'
 end

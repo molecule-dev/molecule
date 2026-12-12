@@ -70,6 +70,7 @@ module Molecule
     def load_session(claims)
       @device = database.devices.find_by(id: claims['deviceId'], user_id: claims['userId'])
       @user = database.users.find_by(id: @device.user_id) if @device
+      @session_claims = claims if @user
     end
   end
 end

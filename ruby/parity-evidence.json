@@ -3918,5 +3918,28 @@
         "case": "HookTransportTest#test_post_transport"
       }
     ]
+  },
+  "@molecule/api-resource-tag": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/rails.rb",
+      "lib/molecule/rails/tag.rb",
+      "lib/molecule/rails/tag_access.rb",
+      "lib/molecule/rails/tags_controller.rb",
+      "lib/molecule/rails/base_controller.rb",
+      "lib/molecule/rails/database.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/tags_test.rb",
+        "case": "RailsTest#test_tags"
+      },
+      {
+        "mode": "contract",
+        "path": "test/tags_test.rb",
+        "case": "RailsTest#test_tag_claims"
+      }
+    ]
   }
 }

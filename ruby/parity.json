@@ -4713,7 +4713,7 @@
       "@molecule/api-resource",
       "@molecule/api-slug"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-resource-task": {
     "group": "resources",
