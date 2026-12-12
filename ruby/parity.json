@@ -4994,7 +4994,7 @@
     "version": "1.0.5",
     "sha256": "3c0ebc526ffbfcc636e5d0a8f8fc1bbf33ea134d996f49325a33ee5ee89fe2ce",
     "dependencies": ["@molecule/api-database", "@molecule/api-realtime"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-recurring-schedule": {
     "group": "utilities",

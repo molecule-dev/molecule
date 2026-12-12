@@ -2996,5 +2996,16 @@
         "case": "RecurrenceTest#test_windows"
       }
     ]
+  },
+  "@molecule/api-realtime-rooms": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/realtime_rooms.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/rooms_test.rb",
+        "case": "RoomsTest#test_rooms"
+      }
+    ]
   }
 }
