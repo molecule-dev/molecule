@@ -23,6 +23,18 @@ if (! Schema::hasTable('devices')) {
         $table->bigInteger('expiresAt');
     });
 }
+if (! Schema::hasColumn('devices', 'createdAt')) {
+    Schema::table('devices', static function (Blueprint $table): void {
+        $table->string('createdAt')->nullable();
+        $table->string('updatedAt')->nullable();
+        $table->text('name')->nullable();
+        $table->string('pushPlatform')->nullable();
+        $table->json('pushSubscription')->nullable();
+        $table->boolean('hasPushSubscription')->nullable();
+        $table->index(['userId', 'updatedAt']);
+        $table->index(['userId', 'createdAt']);
+    });
+}
 if (! Schema::hasTable('comments')) {
     Schema::create('comments', static function (Blueprint $table): void {
         $table->uuid('id')->primary();

@@ -18,6 +18,8 @@ use UnexpectedValueException;
 
 final class Session
 {
+    public function __construct(private readonly DeviceService $devices) {}
+
     private function algorithm(): string
     {
         $algorithm = env('JWT_ALGORITHM', env('JWT_SECRET') ? 'HS256' : 'RS256');
@@ -46,13 +48,12 @@ final class Session
     /** @param array<string,mixed> $user */
     public function issue(array $user, int $status): JsonResponse
     {
-        $device = (string) Str::uuid();
         $id = (string) Str::uuid();
         $now = time();
         $expires = $now + (int) env('JWT_EXPIRES_TIME', 604800);
+        $device = $this->devices->register($user['id'], mb_substr(request()->userAgent() ?? '', 0, 512), $expires);
         $payload = ['id' => $id, 'userId' => $user['id'], 'deviceId' => $device, 'iat' => $now, 'exp' => $expires];
         $token = JWT::encode($payload, $this->key(true), $this->algorithm());
-        DB::table('devices')->insert(['id' => $device, 'userId' => $user['id'], 'expiresAt' => $expires]);
         $response = response()->json(['props' => $user, 'accessToken' => $token, 'user' => $user], $status, ['Authorization' => 'Bearer '.$token]);
         foreach (['token' => $token, 'sessionId' => $id, 'mol_auth' => '1'] as $name => $value) {
             $response->headers->setCookie(new Cookie($this->cookieName($name), $value, $expires, '/', null, app()->isProduction(), $name !== 'mol_auth', false, 'lax'));
@@ -93,7 +94,7 @@ final class Session
     public function revoke(Request $request): JsonResponse
     {
         if ($this->resolve($request)) {
-            DB::table('devices')->where('id', $request->attributes->get('deviceId'))->delete();
+            $this->devices->delete($request->attributes->get('deviceId'));
         }
         $response = response()->json(['success' => true]);
         foreach (['token', 'sessionId', 'mol_auth'] as $name) {

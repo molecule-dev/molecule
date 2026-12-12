@@ -14,7 +14,7 @@ use Molecule\Core\Password;
 
 final readonly class Users
 {
-    public function __construct(private Session $session, private Password $passwords) {}
+    public function __construct(private Session $session, private Password $passwords, private DeviceService $devices) {}
 
     private function error(string $name, int $status = 400, int $max = 1024): JsonResponse
     {
@@ -108,9 +108,37 @@ final readonly class Users
         return response()->json($body);
     }
 
+    private function authSelf(Request $request, string $id): string
+    {
+        $user = $request->attributes->get('userId');
+        abort_unless($id === 'me' || $id === $user, 403);
+
+        return $user;
+    }
+
+    public function show(Request $request, string $id): JsonResponse
+    {
+        return response()->json(['props' => $this->read($this->authSelf($request, $id)), 'twoFactorEnabled' => false, 'hasPendingTwoFactor' => false]);
+    }
+
+    public function delete(Request $request, string $id): JsonResponse
+    {
+        $id = $this->authSelf($request, $id);
+
+        return DB::transaction(function () use ($id): JsonResponse {
+            if (! DB::table('users')->where('id', $id)->delete()) {
+                return $this->error('notFound', 404);
+            }
+            $this->devices->deleteByUserId($id);
+            $this->devices->track(['name' => 'user.deleted', 'userId' => $id]);
+
+            return response()->json(['props' => ['id' => $id]]);
+        });
+    }
+
     public function update(Request $request, string $id): JsonResponse
     {
-        abort_unless($id === $request->attributes->get('userId'), 403);
+        $id = $this->authSelf($request, $id);
         if (! $request->has('name')) {
             return $this->error('noUpdatableFields');
         }
@@ -121,7 +149,7 @@ final readonly class Users
 
     public function password(Request $request, string $id): JsonResponse
     {
-        abort_unless($id === $request->attributes->get('userId'), 403);
+        $id = $this->authSelf($request, $id);
         $new = $request->input('newPassword');
         if ($failure = $this->validatePassword($new, true)) {
             return $failure;
@@ -141,7 +169,7 @@ final readonly class Users
             } catch (\RangeException) {
                 return $this->error('passwordTooLong', 400, 72);
             }
-            DB::table('devices')->where('userId', $id)->where('id', '!=', $request->attributes->get('deviceId'))->delete();
+            $this->devices->deleteOthersByUserId($id, $request->attributes->get('deviceId'));
 
             return response()->json(['success' => true]);
         });

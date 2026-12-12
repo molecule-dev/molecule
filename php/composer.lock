@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b0475f249b8ea04592bfc5128e92e219",
+    "content-hash": "b32d21be0c0fc6a8abd4696032678fce",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4602,6 +4602,34 @@
                 "Apache-2.0"
             ],
             "description": "Aggregate reporting core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-device",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-device",
+                "reference": "0193dc20680719f56ce3bf5dd42dbdcf75a22f97"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Device resource types and schema for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

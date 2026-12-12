@@ -103,6 +103,7 @@
     "molecule/api-realtime": "^0.1",
     "molecule/api-realtime-ws": "^0.1",
     "molecule/api-reporting": "^0.1",
+    "molecule/api-resource-device": "^0.1",
     "molecule/api-scheduler": "^0.1",
     "molecule/api-screenshots": "^0.1",
     "molecule/api-search": "^0.1",

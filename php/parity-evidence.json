@@ -1219,6 +1219,20 @@
       }
     ]
   },
+  "@molecule/api-resource-device": {
+    "implementation": [
+      "php/packages/resource-device/src/DeviceService.php",
+      "php/src/Devices.php",
+      "php/src/Session.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_devices_and_ownership"
+      }
+    ]
+  },
   "@molecule/api-scheduler": {
     "implementation": ["php/packages/scheduler/src/Core/Scheduler.php"],
     "checks": [

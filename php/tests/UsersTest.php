@@ -7,6 +7,9 @@ namespace Molecule\Tests;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
+use Molecule\Bonds;
+use Molecule\Devices;
+use Molecule\DeviceService;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -105,5 +108,103 @@ final class UsersTest extends TestCase
         self::assertSame($signup->json('user.id'), $claims['userId']);
         $this->send('GET', '/me', [], ['token' => $token])->assertOk();
         $this->send('GET', '/me', [], ['token' => 'invalid.'.$token])->assertUnauthorized();
+    }
+
+    /** @param array<string,mixed> $data
+     * @return TestResponse<Response> */
+    private function device(string $method, string $path, string $token, array $data = []): TestResponse
+    {
+        $request = Request::create('/api/devices'.$path, $method, [], ['token' => $token], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'], json_encode((object) $data, JSON_THROW_ON_ERROR));
+
+        return TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
+    }
+
+    public function test_devices_and_ownership(): void
+    {
+        $input = ['email' => 'owner@example.test', 'password' => bin2hex(random_bytes(10))];
+        $signup = $this->send('POST', '', $input)->assertCreated();
+        $user = $signup->json('user.id');
+        $token = $signup->json('accessToken');
+        $device = $this->device('GET', '', $token)->assertOk()->json('0.id');
+        $second = $this->send('POST', '/log-in', $input)->assertOk()->json('accessToken');
+        $other = $this->send('POST', '', ['email' => 'other@example.test', 'password' => $input['password']])->assertCreated()->json('accessToken');
+        $rows = $this->device('GET', '', $second)->assertOk()->assertJsonCount(2)->json();
+        unset($rows[0]['isCurrent']);
+        self::assertNotSame($device, $rows[0]['id']);
+        $samples = [
+            ['name' => 'Browser', 'userId' => 'other', 'expiresAt' => 0], ['pushPlatform' => 'invalid'], ['name' => null], ['hasPushSubscription' => 1],
+            ['pushSubscription' => ['keys' => ['p256dh' => 'x']]], ['pushSubscription' => ['endpoint' => 'https://example.test', 'keys' => ['p256dh' => 'key', 'auth' => 'auth'], 'extra' => 1], 'hasPushSubscription' => true, 'pushPlatform' => 'web'],
+            ['pushSubscription' => ['registrationId' => 'token', 'registrationType' => 'FCM']], ['pushSubscription' => ['registrationId' => 'token', 'registrationType' => 'other']], ['pushSubscription' => null, 'hasPushSubscription' => false],
+        ];
+        $node = new Process(['node', __DIR__.'/published/devices.mjs']);
+        $node->setInput(json_encode(compact('samples', 'rows') + ['session' => ['userId' => $user, 'deviceId' => $device]], JSON_THROW_ON_ERROR))->mustRun();
+        $expected = json_decode($node->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $this->device('GET', '', $token)->assertOk()->assertExactJson($expected['query']['body']);
+        $this->device('GET', '/'.$device, $token)->assertOk()->assertExactJson($expected['read']['body']);
+        foreach (['GET', 'PATCH', 'DELETE'] as $method) {
+            $this->device($method, '/'.$device, $other)->assertForbidden();
+        }
+        foreach ($samples as $i => $sample) {
+            $want = $expected['updates'][$i];
+            $actual = $this->device('PATCH', '/'.$device, $token, $sample)->assertStatus($want['statusCode']);
+            if (isset($want['body']['props']['updatedAt'])) {
+                self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/', $actual->json('props.updatedAt'));
+                $want['body']['props']['updatedAt'] = $actual->json('props.updatedAt');
+            }
+            $actual->assertExactJson($want['body']);
+        }
+        $events = [];
+        $service = app(DeviceService::class);
+        $third = $service->createOrUpdate($user, 'named fixture');
+        self::assertNotNull($third);
+        self::assertSame($third, $service->createOrUpdate($user, 'named fixture'));
+        self::assertTrue($service->exists($third));
+        $this->device('PATCH', '/'.$third, $second, ['hasPushSubscription' => true, 'pushPlatform' => 'fcm', 'pushSubscription' => ['registrationId' => 'demo', 'registrationType' => 'FCM']])->assertOk();
+        self::assertSame([$third], array_column($service->getWithPushSubscription($user), 'id'));
+        $service->delete($third);
+        self::assertFalse($service->exists($third));
+        $stop = $service->onRevoked(static function (?string $value) use (&$events): void {
+            $events[] = $value;
+        });
+        $this->device('DELETE', '/'.$device, $second)->assertOk()->assertExactJson($expected['del']['body']);
+        $stop();
+        $service->delete($device);
+        self::assertSame($expected['events'], $events);
+        $this->send('GET', '/me', [], ['token' => $token])->assertUnauthorized();
+        $this->send('GET', '/'.$user, [], ['token' => $second])->assertOk()->assertJsonMissingPath('props.passwordHash');
+        $this->send('DELETE', '/'.$user, [], ['token' => $other])->assertForbidden();
+        $this->send('DELETE', '/me', [], ['token' => $second])->assertOk()->assertExactJson(['props' => ['id' => $user]]);
+        $this->send('GET', '/me', [], ['token' => $second])->assertUnauthorized();
+        $this->send('GET', '/me', [], ['token' => $other])->assertOk();
+        $push = app(Devices::class);
+        foreach ([null, new class
+        {
+            public function getPublicKey(): null
+            {
+                return null;
+            }
+        }, new class
+        {
+            public function getPublicKey(): string
+            {
+                return 'key';
+            }
+        }, new class
+        {
+            public function getPublicKey(): string
+            {
+                return 'key';
+            }
+
+            public function fetchPublicKey(): string
+            {
+                return 'hosted';
+            }
+        }] as $index => $provider) {
+            app(Bonds::class)->bond('push-notifications', $provider);
+            $result = $push->publicKey();
+            self::assertSame($expected['push'][$index]['statusCode'], $result->getStatusCode());
+            self::assertSame($expected['push'][$index]['body'], $result->getData(true));
+        }
     }
 }

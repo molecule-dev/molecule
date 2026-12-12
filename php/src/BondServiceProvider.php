@@ -12,6 +12,10 @@ final class BondServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Bonds::class);
+        $this->app->singleton(DeviceService::class);
+        if (in_array('@molecule/api-resource-device', config('bonds'), true)) {
+            $this->app->make(Bonds::class)->bond('device', $this->app->make(DeviceService::class));
+        }
         $this->app->singleton(Core\Logger::class);
         $this->app->singleton(Core\Analytics::class);
         $this->app->singleton(Catalogs\EmailTemplates::class);

@@ -4955,7 +4955,20 @@
         "@molecule/api-locales-device",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-device/src/DeviceService.php",
+        "php/src/Devices.php",
+        "php/src/Session.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_devices_and_ownership"
+        }
+      ],
+      "composer": "molecule/api-resource-device"
     },
     "@molecule/api-resource-device-auth-token": {
       "group": "resources",

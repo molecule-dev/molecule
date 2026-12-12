@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Molecule\Bonds;
 use Molecule\Catalogs\ModelController;
 use Molecule\Comments;
+use Molecule\Devices;
 use Molecule\Session;
 use Molecule\Users;
 
@@ -13,6 +15,14 @@ Route::post('users/log-in', [Users::class, 'login']);
 Route::post('users/logout', [Users::class, 'logout']);
 Route::middleware(Session::class)->group(static function (): void {
     Route::get('users/me', [Users::class, 'me']);
+    Route::get('users/{id}', [Users::class, 'show']);
+    Route::delete('users/{id}', [Users::class, 'delete']);
+    if (in_array('@molecule/api-resource-device', config('bonds'), true)) {
+        Route::get('devices', [Devices::class, 'query']);
+        Route::get('devices/{id}', [Devices::class, 'read']);
+        Route::patch('devices/{id}', [Devices::class, 'update']);
+        Route::delete('devices/{id}', [Devices::class, 'delete']);
+    }
     Route::patch('users/{id}', [Users::class, 'update']);
     Route::patch('users/{id}/password', [Users::class, 'password']);
     Route::get('ai/models', ModelController::class);
@@ -24,3 +34,7 @@ Route::middleware(Session::class)->group(static function (): void {
         Route::delete('comments/{id}', [Comments::class, 'delete']);
     }
 });
+
+if (in_array('@molecule/api-resource-device', config('bonds'), true) && app(Bonds::class)->isBonded('push-notifications')) {
+    Route::get('devices/push/public-key', [Devices::class, 'publicKey']);
+}
