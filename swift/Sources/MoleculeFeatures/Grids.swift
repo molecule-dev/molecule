@@ -763,6 +763,10 @@ public struct RuleEditor: Sendable {
       if let selection { table.selected = selection.wrappedValue }
       return table
     }
+    private var rowSelection: ((String, Bool) -> Void)? {
+      guard model.bulkSelect else { return nil }
+      return { id, checked in check(id, checked) }
+    }
     private func check(_ id: String, _ checked: Bool) {
       if let selection {
         selection.wrappedValue = model.nextSelection(
@@ -774,7 +778,7 @@ public struct RuleEditor: Sendable {
     public var body: some View {
       VStack {
         TableBody(
-          table: table, phase: model.phase, onRow: onRow, select: model.bulkSelect ? check : nil,
+          table: table, phase: model.phase, onRow: onRow, select: rowSelection,
           actions: model.actions, onAction: onAction, actionsLabel: actionsLabel)
         footer
       }
@@ -1244,7 +1248,7 @@ public struct RuleEditor: Sendable {
     }
     private var box: some View {
       HStack(spacing: theme.spacing) {
-        TextField(placeholder, text: Binding(get: { model.query.raw }, set: query))
+        TextField(placeholder, text: Binding(get: { model.query.raw }, set: { query($0) }))
           .focused($focused)
           .onSubmit { if let active = model.active { open(active) } }
           .onKeyPress(.upArrow) {

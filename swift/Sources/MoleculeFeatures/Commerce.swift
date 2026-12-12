@@ -849,7 +849,7 @@ public struct TransactionLedger: Sendable {
     }
     private func marker(_ index: Int) -> some View {
       let step = history.steps[index]
-      return layout(vertical) {
+      return layout(vertical).callAsFunction {
         Circle().fill(theme.color(step.dot))
           .frame(width: theme.milestoneDiameter, height: theme.milestoneDiameter)
           .overlay {
@@ -867,10 +867,10 @@ public struct TransactionLedger: Sendable {
     }
     public var body: some View {
       VStack(alignment: .leading, spacing: theme.spacing) {
-        layout(vertical) {
+        layout(vertical).callAsFunction {
           ForEach(history.steps.indices, id: \.self) { i in
             let step = history.steps[i]
-            layout(!vertical) {
+            layout(!vertical).callAsFunction {
               marker(i)
               VStack(alignment: .leading, spacing: theme.spacing) {
                 Label(

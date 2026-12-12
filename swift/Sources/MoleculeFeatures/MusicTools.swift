@@ -557,7 +557,7 @@ public struct ChapterTimeline: Sendable {
         Text(name).font(theme.headingFont)
         Slider(value: $channel.level, in: 0...1, step: 0.01)
           .frame(width: height).rotationEffect(.degrees(-90)).frame(
-            width: theme.spacingScale["xl"], height: height
+            width: theme.spacingScale["xl"] ?? theme.spacing, height: height
           )
           .accessibilityLabel(
             t("audioMixer.aria.fader", values: ["name": name], defaultValue: "{{name}} fader"))
@@ -912,7 +912,7 @@ public struct ChapterTimeline: Sendable {
           } placeholder: {
             ProgressView()
           }
-          .frame(width: theme.spacingScale["2xl"]).accessibilityLabel(
+          .frame(width: theme.spacingScale["2xl"] ?? theme.spacing).accessibilityLabel(
             t(
               "chapterList.aria.thumbnail", values: ["title": chapter.title],
               defaultValue: "Thumbnail for {{title}}"))

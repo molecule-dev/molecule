@@ -515,7 +515,7 @@ public struct WeatherReport: Sendable {
     }
     private func channel(
       _ key: String, _ fallback: String, _ value: Double, _ limit: Double = 1,
-      change: @escaping (Double) -> Void
+      change: @escaping @MainActor @Sendable (Double) -> Void
     ) -> some View {
       let label = t("colorPicker." + key, defaultValue: fallback)
       return HStack {
