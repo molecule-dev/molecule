@@ -1,3 +1,16 @@
 {
- "@molecule/api-bond":{"status":"partial","implementation":["java/core/src/main/java/dev/molecule/BondRegistry.java","java/spring-boot/src/main/java/dev/molecule/BondConfiguration.java"],"checks":[{"mode":"contract","case":"publishedRegistryContract","path":"java/core/src/test/java/dev/molecule/BondRegistryTest.java"}]}
+  "@molecule/api-bond": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BondRegistry.java",
+      "java/spring-boot/src/main/java/dev/molecule/BondConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistryContract",
+        "path": "java/core/src/test/java/dev/molecule/BondRegistryTest.java"
+      }
+    ]
+  }
 }

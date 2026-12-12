@@ -63,7 +63,7 @@ jobs:
         run: |
           python3 java/scripts/parity.py --check
           for script in java/scripts/*.mjs; do node "$script" --check; done
-          node_modules/.bin/prettier --check 'java/**/*.{json,mjs,md}'
+          node_modules/.bin/prettier --ignore-path /dev/null --check 'java/**/*.{json,mjs,md}'
       - name: Run Spotless, strict compilation and JUnit contracts against npm
         working-directory: java
         run: ./mvnw -B clean verify

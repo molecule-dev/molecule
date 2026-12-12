@@ -1,1 +1,7 @@
-{"private":true,"name":"molecule-java-reference","dependencies":{"@molecule/api-bond":"1.0.5"}}
+{
+  "private": true,
+  "name": "molecule-java-reference",
+  "dependencies": {
+    "@molecule/api-bond": "1.0.5"
+  }
+}
