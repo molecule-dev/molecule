@@ -26,28 +26,28 @@ export const parseUserAgent = (ua: string): DeviceInfo => {
     const match = ua.match(/(?:Opera|OPR)[/ ](\d+(?:\.\d+)?)/i)
     browserVersion = match?.[1] || ''
   }
-  // Edge
-  else if (/Edg/.test(ua)) {
+  // Edge (desktop & iOS)
+  else if (/Edg(?:iOS)?\//.test(ua) || /Edg/.test(ua)) {
     browserName = 'Microsoft Edge'
-    const match = ua.match(/Edg\/(\d+(?:\.\d+)?)/i)
+    const match = ua.match(/(?:EdgiOS|Edg)\/(\d+(?:\.\d+)?)/i)
     browserVersion = match?.[1] || ''
   }
-  // Chrome
-  else if (/Chrome/.test(ua) && !/Chromium/.test(ua)) {
+  // Chrome (desktop, Android, and iOS CriOS)
+  else if ((/Chrome/.test(ua) && !/Chromium/.test(ua)) || /CriOS\//.test(ua)) {
     browserName = 'Chrome'
-    const match = ua.match(/Chrome\/(\d+(?:\.\d+)?)/i)
+    const match = ua.match(/(?:Chrome|CriOS)\/(\d+(?:\.\d+)?)/i)
+    browserVersion = match?.[1] || ''
+  }
+  // Firefox (desktop, Android, and iOS FxiOS)
+  else if (/Firefox|FxiOS\//.test(ua)) {
+    browserName = 'Firefox'
+    const match = ua.match(/(?:Firefox|FxiOS)\/(\d+(?:\.\d+)?)/i)
     browserVersion = match?.[1] || ''
   }
   // Safari
   else if (/Safari/.test(ua) && !/Chrome/.test(ua)) {
     browserName = 'Safari'
     const match = ua.match(/Version\/(\d+(?:\.\d+)?)/i)
-    browserVersion = match?.[1] || ''
-  }
-  // Firefox
-  else if (/Firefox/.test(ua)) {
-    browserName = 'Firefox'
-    const match = ua.match(/Firefox\/(\d+(?:\.\d+)?)/i)
     browserVersion = match?.[1] || ''
   }
   // IE
@@ -69,8 +69,8 @@ export const parseUserAgent = (ua: string): DeviceInfo => {
     { pattern: /Windows NT 6\.3/, name: 'Windows 8.1', family: 'Windows' },
     { pattern: /Windows NT 6\.2/, name: 'Windows 8', family: 'Windows' },
     { pattern: /Windows NT 6\.1/, name: 'Windows 7', family: 'Windows' },
-    { pattern: /Mac OS X/, name: 'macOS', family: 'macOS' },
     { pattern: /iPhone|iPad|iPod/, name: 'iOS', family: 'iOS' },
+    { pattern: /Mac OS X/, name: 'macOS', family: 'macOS' },
     { pattern: /Android/, name: 'Android', family: 'Android' },
     { pattern: /Linux/, name: 'Linux', family: 'Linux' },
     { pattern: /CrOS/, name: 'Chrome OS', family: 'Chrome OS' },
