@@ -98,6 +98,91 @@ describe('@molecule/app-routing-next', () => {
         const params = router.getParams<{ slug: string }>()
         expect(params.slug).toBe('2024/01/hello')
       })
+
+      it('should omit undefined optional catch-all params from Next 15/16 useParams()', () => {
+        const nextParams: Record<string, string | string[] | undefined> = {
+          id: '42',
+          slug: undefined,
+        }
+        const router = createNextRouter({
+          pathname: '/docs/42',
+          params: nextParams,
+        })
+
+        const params = router.getParams()
+        expect(params).toEqual({ id: '42' })
+        expect('slug' in params).toBe(false)
+      })
+
+      it('should accept null params without throwing', () => {
+        const router = createNextRouter({
+          pathname: '/',
+          params: null,
+        })
+
+        expect(router.getParams()).toEqual({})
+      })
+
+      it('should fall back when pathname is null during a fallback render', () => {
+        const router = createNextRouter({
+          pathname: null,
+        })
+
+        expect(router.getLocation().pathname).toBe('/')
+
+        Object.defineProperty(globalThis, 'window', {
+          value: { location: { pathname: '/fallback-target', search: '', hash: '' } },
+          writable: true,
+          configurable: true,
+        })
+        try {
+          expect(router.getLocation().pathname).toBe('/fallback-target')
+        } finally {
+          Object.defineProperty(globalThis, 'window', {
+            value: originalWindow,
+            writable: true,
+            configurable: true,
+          })
+        }
+      })
+
+      it('should accept URLSearchParams directly and preserve repeated query keys', () => {
+        const searchParams = new URLSearchParams([
+          ['tag', 'nextjs'],
+          ['tag', 'app-router'],
+          ['page', '2'],
+        ])
+        const router = createNextRouter({
+          pathname: '/search',
+          searchParams,
+        })
+
+        expect(router.getLocation().search).toBe('?tag=nextjs&tag=app-router&page=2')
+        expect(router.getQuery()).toEqual({
+          tag: ['nextjs', 'app-router'],
+          page: '2',
+        })
+      })
+
+      it('should accept null searchParams as empty query', () => {
+        const router = createNextRouter({
+          pathname: '/search',
+          searchParams: null,
+        })
+
+        expect(router.getLocation().search).toBe('')
+        expect(router.getQuery()).toEqual({})
+      })
+
+      it('should support a plain searchParams object with a literal "entries" query key', () => {
+        const router = createNextRouter({
+          pathname: '/log',
+          searchParams: { entries: '25' },
+        })
+
+        expect(router.getLocation().search).toBe('?entries=25')
+        expect(router.getQuery()).toEqual({ entries: '25' })
+      })
     })
 
     describe('getLocation', () => {
