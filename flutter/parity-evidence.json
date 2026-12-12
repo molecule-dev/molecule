@@ -7615,9 +7615,32 @@
     "sourceSha256": "bffb46d77b2088f824ecac280cd7d5abfd16f5cb9186a527b6465ea343f83097"
   },
   "@molecule/app-markdown": {
-    "status": "partial",
-    "implementation": ["packages/molecule_features/lib/src/content.dart"],
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/markdown.dart",
+      "packages/molecule_features/lib/src/content.dart"
+    ],
     "evidence": [
+      {
+        "path": "packages/molecule_features/test/markdown_test.dart",
+        "case": "Unicode headings use visible labels and collision-free anchors"
+      },
+      {
+        "path": "packages/molecule_features/test/markdown_test.dart",
+        "case": "raw markup is escaped by default and trusted HTML requires opt in"
+      },
+      {
+        "path": "packages/molecule_features/test/markdown_test.dart",
+        "case": "scheme policy removes active links while keeping emphasis and alt text"
+      },
+      {
+        "path": "packages/molecule_features/test/markdown_test.dart",
+        "case": "renderer protects owned attributes and applies element slots and safe targets"
+      },
+      {
+        "path": "packages/molecule_features/test/markdown_test.dart",
+        "case": "GFM tables, deletions and breaks respect options and fenced literals"
+      },
       {
         "path": "packages/molecule_features/test/features_test.dart",
         "case": "calendar selection, markdown content and chart data"

@@ -1,0 +1,240 @@
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' show parseFragment;
+import 'package:markdown/markdown.dart' as md;
+import 'package:molecule_core/molecule_core.dart';
+
+const markdownBond = Bond<MarkdownProvider>('markdown');
+typedef TocEntry = ({String id, String text, int level});
+typedef RenderedMarkdown = ({String html, List<TocEntry> toc});
+
+enum LinkTarget { blank, self }
+
+class MarkdownOptions {
+  const MarkdownOptions({
+    this.sanitize = true,
+    this.gfm = true,
+    this.breaks = false,
+    this.linkTarget,
+    this.elementAttributes = const {},
+  });
+  final bool sanitize, gfm, breaks;
+  final LinkTarget? linkTarget;
+  final Map<String, Map<String, String>> elementAttributes;
+}
+
+abstract interface class MarkdownProvider {
+  String get name;
+  RenderedMarkdown render(
+    String source, {
+    MarkdownOptions options = const MarkdownOptions(),
+  });
+}
+
+String Function(String) createHeadingSlugger([
+  String Function(String)? slugBase,
+]) {
+  final used = <String>{};
+  return (String text) {
+    final slug = text
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s_-]', unicode: true), '')
+        .trim()
+        .replaceAll(RegExp(r'[\s_]+'), '-')
+        .replaceAll(RegExp('-{2,}'), '-');
+    final custom = slugBase?.call(text);
+    final base = custom == null
+        ? (RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(slug)
+              ? slug
+              : 'section')
+        : custom.isEmpty
+        ? 'section'
+        : custom;
+    var result = base, n = 2;
+    while (!used.add(result)) {
+      result = '$base-${n++}';
+    }
+    return result;
+  };
+}
+
+bool isRefusedMarkdownUrl(String url, {bool sanitize = true}) {
+  final cleaned = url.replaceAll(RegExp(r'[\s\x00-\x1f\x7f-\x9f]'), '');
+  final scheme = RegExp(
+    r'^([a-z][a-z0-9+.-]*):',
+    caseSensitive: false,
+  ).firstMatch(cleaned)?.group(1)?.toLowerCase();
+  if (scheme == null) return false;
+  return sanitize
+      ? !const {
+          'http',
+          'https',
+          'mailto',
+          'tel',
+          'irc',
+          'ircs',
+          'xmpp',
+        }.contains(scheme)
+      : const {'javascript', 'vbscript'}.contains(scheme);
+}
+
+bool isSafeMarkdownUrl(String url) => !isRefusedMarkdownUrl(url);
+const markdownElements = {
+  'a',
+  'img',
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'ul',
+  'ol',
+  'li',
+  'table',
+  'thead',
+  'tbody',
+  'tr',
+  'th',
+  'td',
+  'pre',
+  'code',
+  'blockquote',
+  'hr',
+  'em',
+  'strong',
+  'del',
+  'input',
+  'footnotes',
+};
+void checkElementAttributes(Map<String, Map<String, String>> attributes) {
+  for (final MapEntry(key: element, value: names) in attributes.entries) {
+    if (!markdownElements.contains(element))
+      throw I18nError(
+        'markdown.elementAttributes.unknownElement',
+        values: {'element': element},
+      );
+    for (final name in names.keys) {
+      final lower = name.toLowerCase();
+      final values = {'element': element, 'name': name};
+      if (const {'href', 'src', 'id'}.contains(lower) || lower.startsWith('on'))
+        throw I18nError('markdown.elementAttributes.refused', values: values);
+      if (name.isEmpty || RegExp(r'''[\s"'/>=<\x00]''').hasMatch(name))
+        throw I18nError(
+          'markdown.elementAttributes.invalidName',
+          values: values,
+        );
+    }
+  }
+}
+
+class DartMarkdown implements MarkdownProvider {
+  const DartMarkdown({this.headingIds = true, this.slugify});
+  final bool headingIds;
+  final String Function(String)? slugify;
+  @override
+  String get name => 'markdown';
+  @override
+  RenderedMarkdown render(
+    String source, {
+    MarkdownOptions options = const MarkdownOptions(),
+  }) {
+    checkElementAttributes(options.elementAttributes);
+    final ext = options.gfm
+        ? md.ExtensionSet.gitHubFlavored
+        : md.ExtensionSet.commonMark;
+    final syntax = md.ExtensionSet(
+      ext.blockSyntaxes,
+      ext.inlineSyntaxes
+          .where((s) => !options.sanitize || s is! md.InlineHtmlSyntax)
+          .toList(),
+    );
+    final html = md.markdownToHtml(
+      source,
+      extensionSet: syntax,
+      withDefaultBlockSyntaxes: false,
+      blockSyntaxes: [
+        ...syntax.blockSyntaxes,
+        const md.EmptyBlockSyntax(),
+        if (!options.sanitize) const md.HtmlBlockSyntax(),
+        const md.SetextHeaderSyntax(),
+        const md.HeaderSyntax(),
+        const md.CodeBlockSyntax(),
+        const md.BlockquoteSyntax(),
+        const md.HorizontalRuleSyntax(),
+        const md.UnorderedListSyntax(),
+        const md.OrderedListSyntax(),
+        const md.LinkReferenceDefinitionSyntax(),
+        const md.ParagraphSyntax(),
+      ],
+    );
+    final tree = parseFragment(html);
+    final toc = <TocEntry>[], slug = createHeadingSlugger(slugify);
+    for (final element in tree.querySelectorAll('a, img')) {
+      final link = element.localName == 'a';
+      final url = element.attributes[link ? 'href' : 'src'];
+      if (url != null &&
+          isRefusedMarkdownUrl(url, sanitize: options.sanitize)) {
+        if (link) {
+          for (final node in element.nodes.toList()) {
+            element.parentNode!.insertBefore(node, element);
+          }
+          element.remove();
+        } else {
+          element.replaceWith(dom.Text(element.attributes['alt'] ?? ''));
+        }
+        continue;
+      }
+      if (link && options.linkTarget == LinkTarget.blank) {
+        element.attributes['target'] = '_blank';
+        element.attributes['rel'] = 'noopener noreferrer';
+      } else if (link && options.linkTarget == LinkTarget.self) {
+        element.attributes['target'] = '_self';
+      }
+    }
+    for (final element in tree.querySelectorAll('*')) {
+      final tag = element.localName!;
+      if (headingIds && RegExp(r'^h[1-6]$').hasMatch(tag)) {
+        final copy = element.clone(true);
+        for (final image in copy.querySelectorAll('img')) {
+          image.replaceWith(dom.Text(image.attributes['alt'] ?? ''));
+        }
+        final text = copy.text.trim(), id = slug(text);
+        element.id = id;
+        toc.add((id: id, text: text, level: int.parse(tag[1])));
+      }
+      final key = tag == 'section' && element.classes.contains('footnotes')
+          ? 'footnotes'
+          : tag;
+      element.attributes.addAll(options.elementAttributes[key] ?? const {});
+    }
+    if (options.breaks) {
+      void split(dom.Node parent) {
+        for (final child in parent.nodes.toList()) {
+          if (child is dom.Element &&
+              !{'code', 'pre'}.contains(child.localName))
+            split(child);
+          if (child is dom.Text && child.data.contains('\n')) {
+            final index = parent.nodes.indexOf(child);
+            final previous = index > 0 ? parent.nodes[index - 1] : null;
+            final parts =
+                (previous is dom.Element && previous.localName == 'br'
+                        ? child.data.replaceFirst(RegExp(r'^\n'), '')
+                        : child.data)
+                    .split('\n');
+            for (final (i, part) in parts.indexed) {
+              if (i > 0) parent.insertBefore(dom.Element.tag('br'), child);
+              parent.insertBefore(dom.Text(part), child);
+            }
+            child.remove();
+          }
+        }
+      }
+
+      for (final p in tree.querySelectorAll('p')) {
+        split(p);
+      }
+    }
+    return (html: tree.outerHtml, toc: List.unmodifiable(toc));
+  }
+}
