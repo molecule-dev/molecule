@@ -2533,7 +2533,7 @@
     "version": "1.1.1",
     "sha256": "7352858d35906d75a1c8d565075f3fcfb5e211db946314a717418564e33d9799",
     "dependencies": ["@molecule/api-uptime"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-uptime-molecule": {
     "group": "bonds",
@@ -3438,7 +3438,7 @@
     "version": "1.1.0",
     "sha256": "5d972ed355b8e4315955bf4db207972a993e57d0a3aebc2d81c8ba626ed66dea",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-video-meetings": {
     "group": "core",

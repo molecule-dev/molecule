@@ -2880,5 +2880,37 @@
         "case": "MonitoringTest#test_health"
       }
     ]
+  },
+  "@molecule/api-uptime": {
+    "status": "verified",
+    "implementation": ["lib/molecule/uptime.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/uptime_test.rb",
+        "case": "UptimeTest#test_validation"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/uptime_test.rb",
+        "case": "UptimeTest#test_addresses"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/uptime_test.rb",
+        "case": "UptimeTest#test_http"
+      }
+    ]
+  },
+  "@molecule/api-uptime-fetch": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/uptime.rb", "lib/molecule/uptime.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/uptime_test.rb",
+        "case": "UptimeTest#test_http"
+      }
+    ]
   }
 }
