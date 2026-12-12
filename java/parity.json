@@ -2344,7 +2344,15 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-calendar-microsoft": {
       "group": "bonds",
@@ -2356,7 +2364,15 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-canvas-render": {
       "group": "utilities",
@@ -2516,14 +2532,30 @@
       "source": "packages/api/bonds/code-sandbox/docker",
       "version": "1.3.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-code-sandbox-e2b": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/e2b",
       "version": "1.4.6",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-code-sandbox-flyio": {
       "group": "bonds",
@@ -2535,14 +2567,30 @@
         "@molecule/api-i18n",
         "@molecule/api-proxy-agent"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
       "version": "1.0.12",
       "dependencies": ["@molecule/api-bond", "@molecule/api-code-sandbox", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-compliance": {
       "group": "core",
@@ -3031,14 +3079,30 @@
       "source": "packages/api/bonds/deploy-rollout/fly",
       "version": "2.0.3",
       "dependencies": ["@molecule/api-deploy-rollout"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-deploy-rollout-sandbox": {
       "group": "bonds",
       "source": "packages/api/bonds/deploy-rollout/sandbox",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-code-sandbox", "@molecule/api-deploy-rollout"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-deploy-target": {
       "group": "core",
@@ -3060,7 +3124,15 @@
       "source": "packages/api/bonds/deploy-target/s3",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-deploy-target", "@molecule/api-proxy-agent"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-document-text": {
       "group": "core",
@@ -3103,7 +3175,15 @@
       "source": "packages/api/bonds/document-text/pdfjs",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-document-text"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-drug-database": {
       "group": "core",
@@ -3125,7 +3205,15 @@
       "source": "packages/api/bonds/drug-database/rxnorm",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-drug-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-email-templates": {
       "group": "core",
@@ -3544,7 +3632,15 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-esign": {
       "group": "core",
@@ -3566,7 +3662,15 @@
       "source": "packages/api/bonds/esign/hellosign",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-bond", "@molecule/api-esign", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-export-pptx": {
       "group": "utilities",
@@ -3606,7 +3710,15 @@
       "source": "packages/api/bonds/external-auth/supabase",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-external-auth"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-feature-flags": {
       "group": "core",
@@ -3928,28 +4040,60 @@
       "source": "packages/api/bonds/git-provider/gitea",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-git-provider-github": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/github",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-git-provider-gitlab": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/gitlab",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-git-provider-smolforge": {
       "group": "bonds",
       "source": "packages/api/bonds/git-provider/smolforge",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-git-workspace": {
       "group": "utilities",
@@ -4019,21 +4163,45 @@
       "source": "packages/api/bonds/http/axios",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-http-fetch": {
       "group": "bonds",
       "source": "packages/api/bonds/http/fetch",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-http-relay": {
       "group": "bonds",
       "source": "packages/api/bonds/http/relay",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-http", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-i18n": {
       "group": "core",
@@ -4108,7 +4276,15 @@
       "source": "packages/api/bonds/image/jimp",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-image"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-image-molecule": {
       "group": "bonds",
@@ -4133,7 +4309,15 @@
       "source": "packages/api/bonds/image/sharp",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-image"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-imap": {
       "group": "utilities",
@@ -4170,7 +4354,15 @@
       "source": "packages/api/bonds/import-export/csv",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-database", "@molecule/api-import-export"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-instance-leadership": {
       "group": "core",
@@ -4281,7 +4473,15 @@
       "source": "packages/api/bonds/kyc/stripe-identity",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-bond", "@molecule/api-kyc", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-leaderboard": {
       "group": "utilities",
@@ -5053,14 +5253,30 @@
       "source": "packages/api/bonds/logger/pino",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-logger-winston": {
       "group": "bonds",
       "source": "packages/api/bonds/logger/winston",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-media-streaming": {
       "group": "core",
@@ -5082,7 +5298,15 @@
       "source": "packages/api/bonds/media-streaming/hls",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-media-streaming"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-middleware-analytics": {
       "group": "middleware",
@@ -5436,7 +5660,15 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-model-hosting-docker": {
       "group": "bonds",
@@ -5448,7 +5680,15 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-model-hosting-koyeb": {
       "group": "bonds",
@@ -5460,7 +5700,15 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-model-hosting-modal": {
       "group": "bonds",
@@ -5472,7 +5720,15 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-model-hosting-runpod": {
       "group": "bonds",
@@ -5484,7 +5740,15 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSandboxHostingGitAndDeployBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SandboxAndHostingBonds.java"]
     },
     "@molecule/api-monitoring": {
       "group": "core",
@@ -5681,7 +5945,15 @@
       "source": "packages/api/bonds/nutrition-database/open-food-facts",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-nutrition-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-oauth": {
       "group": "core",
@@ -5747,7 +6019,15 @@
       "source": "packages/api/bonds/oauth-client/generic",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-oauth-client"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-oauth-discord": {
       "group": "bonds",
@@ -6489,14 +6769,30 @@
       "source": "packages/api/bonds/pdf/pdfkit",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-pdf"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-pdf-puppeteer": {
       "group": "bonds",
       "source": "packages/api/bonds/pdf/puppeteer",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-pdf", "@molecule/api-uptime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-permissions": {
       "group": "core",
@@ -6770,7 +7066,15 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-push-notifications-molecule": {
       "group": "bonds",
@@ -6799,7 +7103,15 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-qr-code": {
       "group": "utilities",
@@ -8417,7 +8729,15 @@
       "source": "packages/api/bonds/screenshots/puppeteer",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-screenshots", "@molecule/api-uptime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-search": {
       "group": "core",
@@ -8595,7 +8915,15 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-semantic-search": {
       "group": "utilities",
@@ -8729,14 +9057,30 @@
       "source": "packages/api/bonds/shipping/easypost",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-shipping-shippo": {
       "group": "bonds",
       "source": "packages/api/bonds/shipping/shippo",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-sitemap": {
       "group": "core",
@@ -8982,14 +9326,30 @@
       "source": "packages/api/bonds/templating/handlebars",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-templating"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-templating-mjml": {
       "group": "bonds",
       "source": "packages/api/bonds/templating/mjml",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-templating"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-testing": {
       "group": "testing",
@@ -9360,7 +9720,15 @@
       "source": "packages/api/bonds/video-meetings/zoom",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-meetings"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-video-render": {
       "group": "utilities",
@@ -9397,14 +9765,30 @@
       "source": "packages/api/bonds/video-rooms/daily-co",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-video-rooms-livekit": {
       "group": "bonds",
       "source": "packages/api/bonds/video-rooms/livekit",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-wallet-pass": {
       "group": "utilities",
@@ -9446,7 +9830,15 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-wearable-oura": {
       "group": "bonds",
@@ -9458,7 +9850,15 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSaasAndDomainBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SaasAndDomainBonds.java"]
     },
     "@molecule/api-weather": {
       "group": "core",
@@ -9549,7 +9949,15 @@
       "source": "packages/api/bonds/web-content/readability",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-uptime", "@molecule/api-web-content"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedHttpLoggerPushTemplateAndMediaBonds",
+          "path": "java/spring-boot/src/test/java/dev/molecule/Step8FinalBondsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/HttpLoggerAndMediaBonds.java"]
     },
     "@molecule/api-web-search": {
       "group": "core",

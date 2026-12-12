@@ -37,8 +37,10 @@ public final class HttpLoggerAndMediaBonds {
   // ---- HTTP adapters (http-axios, http-fetch, http-relay) ----
   public static Http.Client createHttpClient(
       String variant, String baseUrl, Map<String, String> headers) {
-    var base = new Http.ConfigurableClient(baseUrl, headers);
-    return base;
+    var defaults = new LinkedHashMap<String, Object>();
+    if (baseUrl != null && !baseUrl.isEmpty()) defaults.put("baseURL", baseUrl);
+    if (headers != null && !headers.isEmpty()) defaults.put("headers", Map.copyOf(headers));
+    return Http.create(defaults);
   }
 
   public static Map<String, Object> buildRelayEnvelope(
