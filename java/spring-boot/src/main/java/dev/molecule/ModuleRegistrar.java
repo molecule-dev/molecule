@@ -98,6 +98,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "web-content" -> bound(WebContent.class);
       case "workflow" -> bound(Workflows.class);
       case "activity" -> bound(Activity.class);
+      case "encryption" -> bound(Encryption.class);
       case "audit" -> bound(Audit.class);
       case "error-tracking" -> bound(ErrorTracking.class);
       case "permissions" -> bound(Permissions.class);

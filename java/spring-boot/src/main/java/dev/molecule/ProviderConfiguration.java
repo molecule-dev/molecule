@@ -10,6 +10,23 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.encryption")
+  @ConditionalOnMissingBean
+  Encryption.Provider encryption(Environment env) {
+    var key = env.getRequiredProperty("ENCRYPTION_KEY");
+    return switch (env.getRequiredProperty("molecule.encryption")) {
+      case "aes" -> new AesEncryption(key);
+      case "webcrypto" -> new WebCrypto(key);
+      default -> throw new IllegalArgumentException("Unknown encryption bond");
+    };
+  }
+
+  @Bean
+  BondConfiguration.Registration encryptionBinding(ObjectProvider<Encryption.Provider> provider) {
+    return registry -> provider.ifAvailable(value -> new Encryption(registry).setProvider(value));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.audit", havingValue = "file")
   @ConditionalOnMissingBean
   Audit.Provider fileAudit(Environment env) {

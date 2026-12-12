@@ -144,6 +144,9 @@
     "@molecule/api-travel": "1.0.4",
     "@molecule/api-weather": "1.0.5",
     "@molecule/api-web-content": "1.1.1",
-    "@molecule/api-workflow": "1.0.4"
+    "@molecule/api-workflow": "1.0.4",
+    "@molecule/api-encryption": "1.1.4",
+    "@molecule/api-encryption-webcrypto": "1.0.0",
+    "@molecule/api-encryption-aes": "1.1.3"
   }
 }

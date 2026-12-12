@@ -57,3 +57,9 @@ AI adapters currently support non-streaming text chat. The wire tests intercept 
 The generated `spring-boot/src/main/resources/dev/molecule/modules.json` catalog lists verified core, utility and locale packages in this revision. Set `molecule.modules` to a comma-separated list of those package names. Each entry registers a Spring bean under its full npm name. For example, with `molecule.modules=@molecule/api-cache,@molecule/api-locales-cache` and `molecule.cache=memory`, inject `CacheService` and use `@Qualifier("@molecule/api-locales-cache")` to select its `LocaleCatalog`. Provider categories still require a configured bond to perform operations. Utility classes keep their static APIs and expose a primary operation as a functional interface in `ModuleRegistrar`.
 
 The PostgreSQL leadership bond holds a dedicated database session. Call `acquireLeadership` to start contending and `releaseLeadership` to stop. The feature flag provider creates the `feature_flags` table if absent. Email and SMS capture providers record activity locally unless a delivery provider is supplied to `Capture`. Use a test activity sink to inspect captured messages.
+
+## Encryption
+
+Choose `molecule.encryption=webcrypto` for the Web Crypto contract or `molecule.encryption=aes` for the streaming provider. Supply a 256-bit `ENCRYPTION_KEY` as 64 hex digits through your secret manager. A custom provider bean can load prior versions. Retain them until stored data has been re-encrypted. Rotation updates the in-memory keyring only.
+
+The AES provider reads and writes `mol-aead-chunked-v2`. It verifies each chunk before releasing its bytes. Write to a temporary destination and publish only after `decryptStream` returns successfully, because truncation can be detected after earlier chunks were read. The Node AES package remains partial. Java rejects malformed hexadecimal input more strictly, and its Spring configuration does not yet register the Node secret metadata.

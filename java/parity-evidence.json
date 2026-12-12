@@ -685,6 +685,42 @@
       }
     ]
   },
+  "@molecule/api-encryption": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Encryption.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedKeyringsAndStreams",
+        "path": "java/core/src/test/java/dev/molecule/EncryptionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-encryption-aes": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/AesEncryption.java",
+      "java/core/src/main/java/dev/molecule/WebCrypto.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedKeyringsAndStreams",
+        "path": "java/core/src/test/java/dev/molecule/EncryptionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-encryption-webcrypto": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/WebCrypto.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedKeyringsAndStreams",
+        "path": "java/core/src/test/java/dev/molecule/EncryptionTest.java"
+      }
+    ]
+  },
   "@molecule/api-equity-prices": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/EquityPrices.java"],

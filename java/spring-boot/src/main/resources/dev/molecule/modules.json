@@ -28,6 +28,7 @@
   "@molecule/api-drug-database",
   "@molecule/api-email-templates",
   "@molecule/api-emails",
+  "@molecule/api-encryption",
   "@molecule/api-equity-prices",
   "@molecule/api-error-tracking",
   "@molecule/api-external-auth",
