@@ -12,6 +12,7 @@ import {
   onMounted,
   onUnmounted,
   ref,
+  shallowRef,
   toValue,
   watch,
 } from 'vue'
@@ -184,10 +185,10 @@ const sameLocation = (a: RouteLocation, b: RouteLocation): boolean =>
 export function useRouter(): UseRouterResult {
   const router = useRouterInstance()
 
-  // Reactive state
-  const currentLocation = ref<RouteLocation>(router.getLocation())
-  const currentParams = ref<RouteParams>(router.getParams())
-  const currentQuery = ref<QueryParams>(router.getQuery())
+  // Reactive state (shallowRef keeps location.state raw so forwarding it to History APIs never hits Proxy DataCloneError)
+  const currentLocation = shallowRef<RouteLocation>(router.getLocation())
+  const currentParams = shallowRef<RouteParams>(router.getParams())
+  const currentQuery = shallowRef<QueryParams>(router.getQuery())
 
   // Subscribe to route changes
   let unsubscribe: (() => void) | null = null
