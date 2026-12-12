@@ -12,6 +12,11 @@ private actor HarnessPeer: Realtime, E2EChannel {
   private(set) var commands: [String] = []
   private(set) var launch: PlaywrightProvider.Launch?
   private var polls = 0
+  private var rejectNext = false
+  private var noPeers = false
+  private(set) var runtimeFrames: [Data] = []
+  func disconnectOnce() { rejectNext = true }
+  func setEmpty(_ value: Bool) { noPeers = value }
   func opened(_ launch: PlaywrightProvider.Launch) { self.launch = launch }
   func connect(_ url: URL) { endpoint = url }
   func receive() async throws -> Data {
@@ -43,13 +48,18 @@ private actor HarnessPeer: Realtime, E2EChannel {
         ["id": "active", "href": "http://localhost:3000/", "hidden": false, "lastSeen": 2],
         ["id": "old", "href": "http://localhost:3000/old", "hidden": false, "lastSeen": 1],
       ]
-      try emit(["id": id, "ok": true, "value": pages])
+      try emit(["id": id, "ok": true, "value": noPeers ? [] : pages])
       return
     }
     guard message["op"] as? String == "cmd", let selected = message["pageId"] as? String,
       let cmd = message["cmd"] as? [String: Any], let op = cmd["op"] as? String
     else { throw E2EFailure.invalidResponse }
     commands.append(op)
+    if rejectNext {
+      rejectNext = false
+      try emit(["id": id, "noPage": true, "ok": false])
+      return
+    }
     var reply: [String: Any] = ["id": id, "pageId": selected, "ok": true]
     switch op {
     case "viewport":
@@ -66,6 +76,18 @@ private actor HarnessPeer: Realtime, E2EChannel {
       try emit(["event": "navigated", "pageId": selected, "href": "http://localhost:3000/\(delta)"])
     case "evaluate":
       guard let source = cmd["source"] as? String else { throw E2EFailure.invalidResponse }
+      if source.contains("__molE2E"), let call = cmd["arg"] as? [String: Any] {
+        runtimeFrames.append(try JSONSerialization.data(withJSONObject: call))
+        switch call["fn"] as? String {
+        case "act": reply["value"] = runtimeFrames.count == 1 ? ["retry": true] : ["ok": true]
+        case "probe": reply["value"] = ["pass": false]
+        case "readAll": reply["value"] = ["ok": true, "value": 2]
+        case "read": reply["value"] = ["strict": true, "count": 3]
+        default: throw E2EFailure.invalidResponse
+        }
+        try emit(reply)
+        return
+      }
       switch source {
       case "() => document.readyState": reply["value"] = "complete"
       case "() => true": reply["value"] = true
@@ -257,8 +279,155 @@ final class TestHarnessTests: XCTestCase {
     } catch let failure as E2EFailure { XCTAssertEqual(failure, .timeout("page request")) }
     await page.close()
     do {
-      _ = try await PreviewProvider(environment: [:]).connect()
+      _ = try await PreviewProvider(environment: [:], tokenDirectory: nil).connect()
       XCTFail("Missing driver credentials accepted")
     } catch let failure as E2EFailure { XCTAssertEqual(failure, .unsupported("MOL_E2E_TOKEN")) }
+  }
+}
+
+extension TestHarnessTests {
+  @MainActor func testFixtureLocatorRuntime() async throws {
+    let peer = HarnessPeer()
+    let page = try await E2EPage.attach(peer)
+    let target = page.locator("form").role("textbox", name: .init("Title", exact: true)).first
+    try await target.fill("Quoted \"title\" 🏔")
+    let calls = await peer.runtimeFrames
+    XCTAssertEqual(calls.count, 2)
+    let original = try JSONDecoder().decode(SocketValue.self, from: try XCTUnwrap(calls.first))
+    let retried = try JSONDecoder().decode(SocketValue.self, from: try XCTUnwrap(calls.last))
+    XCTAssertEqual(original, retried)
+    guard case .object(let payload) = original, case .array(let args) = payload["args"],
+      case .array(let steps) = args.first
+    else { return XCTFail("Missing locator chain") }
+    XCTAssertEqual(payload["fn"], .string("act"))
+    XCTAssertEqual(args.last, .object(["value": .string("Quoted \"title\" 🏔")]))
+    XCTAssertEqual(steps.first, .object(["k": .string("raw"), "sel": .string("form")]))
+    XCTAssertEqual(steps.last, .object(["k": .string("nth"), "i": .integer(0)]))
+    let all = try await page.locator("li").all()
+    XCTAssertEqual(all.count, 2)
+    try await target.expect(.toBeEmpty, negated: true)
+    do {
+      try await target.expect(.toBeVisible, timeout: 0)
+      XCTFail("Failed probe passed")
+    } catch let failure as E2EFailure { XCTAssertEqual(failure, .timeout("toBeVisible")) }
+    do {
+      _ = try await page.locator("input").read(.inputValue, as: String.self)
+      XCTFail("Non-unique read accepted")
+    } catch let failure as E2EFailure { XCTAssertEqual(failure, .strictMode("inputValue", 3)) }
+    await page.close()
+  }
+
+  @MainActor func testPreviewDiscoveryAndReconnect() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = directory.appendingPathComponent("mol-e2e-3222.json")
+    let token = UUID().uuidString
+    try JSONEncoder().encode(["token": token]).write(to: file)
+    let peer = HarnessPeer()
+    let provider = PreviewProvider(
+      environment: ["MOL_E2E_PREVIEW_PORT": "5173", "VITE_PORT": "3222"], tokenDirectory: directory,
+      socket: { peer })
+    XCTAssertEqual(provider.candidatePorts, [5173, 3222, 3000])
+    let page = try await provider.connect()
+    let endpoint = await peer.endpoint
+    XCTAssertEqual(endpoint?.port, 3222)
+    let list = try await page.pages()
+    XCTAssertEqual(list.map(\.id), ["hidden", "active", "old"])
+    await peer.disconnectOnce()
+    let retried = try await page.evaluate("() => true", as: Bool.self)
+    XCTAssertTrue(retried)
+    let commands = await peer.commands
+    XCTAssertEqual(commands, ["evaluate", "evaluate"])
+    await page.close()
+    let empty = HarnessPeer()
+    await empty.setEmpty(true)
+    do {
+      _ = try await PreviewProvider(
+        port: 3223, token: token, connectTimeout: 150, socket: { empty }
+      )
+      .connect()
+      XCTFail("Empty hub returned a page")
+    } catch let failure as E2EFailure {
+      XCTAssertEqual(failure, .noPage)
+      XCTAssertTrue(failure.localizedDescription.contains("MOL_E2E_PROVIDER=playwright"))
+    }
+    let closes = await empty.closes
+    XCTAssertEqual(closes, 1)
+  }
+
+  @MainActor func testPlaywrightLaunchOverrides() async throws {
+    let peer = HarnessPeer()
+    let provider = try PlaywrightProvider(
+      browser: .firefox, headed: false,
+      launchOptions: .init(
+        executablePath: "/test/firefox", args: ["--private-window"], slowMo: 12, timeout: 4567),
+      environment: ["MOL_E2E_BROWSER": "invalid", "MOL_E2E_HEADED": "1"]
+    ) { launch in
+      await peer.opened(launch)
+      return peer
+    }
+    let page = try await provider.connect()
+    let launch = await peer.launch
+    XCTAssertEqual(launch?.browser, .firefox)
+    XCTAssertEqual(launch?.headless, true)
+    XCTAssertEqual(launch?.launchOptions.slowMo, 12)
+    XCTAssertEqual(launch?.launchOptions.timeout, 4567)
+    XCTAssertEqual(launch?.launchOptions.args, ["--private-window"])
+    XCTAssertEqual(launch?.launchOptions.executablePath, "/test/firefox")
+    await page.close()
+  }
+}
+
+extension TestHarnessTests {
+  @MainActor func testRunnerResolutionAndManagedSetup() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let environment = ["PLAYWRIGHT_BROWSERS_PATH": " " + directory.path + " ", "CI": "  "]
+    let missing = E2ERunner(environment: environment, sandbox: true)
+    XCTAssertEqual(missing.name, "preview")
+    XCTAssertEqual(missing.browserPath, directory.path)
+    XCTAssertFalse(missing.installed)
+    try FileManager.default.createDirectory(
+      at: directory.appendingPathComponent("chromium_headless_shell-1453"),
+      withIntermediateDirectories: true)
+    let available = E2ERunner(environment: environment, sandbox: true, processors: 1)
+    XCTAssertTrue(available.installed)
+    XCTAssertEqual(available.name, "playwright")
+    XCTAssertEqual(available.workers, 1)
+    let forced = E2ERunner(
+      environment: ["MOL_E2E_PROVIDER": " preview ", "PLAYWRIGHT_BROWSERS_PATH": "0"],
+      sandbox: false, installed: true)
+    XCTAssertEqual(forced.browserPath, NSHomeDirectory() + "/.cache/ms-playwright")
+    XCTAssertEqual(forced.workers, 1)
+    XCTAssertEqual(forced.timeout, 60000)
+    XCTAssertEqual(forced.maxFailures, 0)
+    let registry = BondRegistry()
+    let resolved = try await available.bindDefault(in: registry)
+    XCTAssertEqual((resolved as? PlaywrightProvider)?.installArgs, ["--only-shell", "chromium"])
+    let existing = try await forced.bindDefault(in: registry)
+    XCTAssertEqual(existing.name, "playwright")
+    await registry.unbond(E2ERunner.provider)
+    let switched = try await forced.bindDefault(in: registry)
+    XCTAssertEqual(switched.name, "preview")
+    XCTAssertEqual(
+      PlaywrightProvider.installationArguments(.chromium, headed: true, environment: [:]),
+      ["--no-shell", "chromium"])
+    XCTAssertEqual(
+      PlaywrightProvider.installationArguments(
+        .chromium, headed: false, environment: ["PWDEBUG": "1"]), ["--no-shell", "chromium"])
+    XCTAssertEqual(
+      PlaywrightProvider.installationArguments(.webkit, headed: false, environment: [:]), ["webkit"]
+    )
+    XCTAssertNil(
+      PlaywrightProvider.installationArguments(
+        .chromium, headed: false, environment: ["MOL_E2E_SKIP_BROWSER_INSTALL": "1"]))
+    XCTAssertNil(
+      PlaywrightProvider.installationArguments(
+        .firefox, headed: false, options: .init(executablePath: "/test/browser"), environment: [:]))
+    XCTAssertNil(
+      PlaywrightProvider.installationArguments(
+        .chromium, headed: true, environment: ["PW_TEST_CONNECT_WS_ENDPOINT": "ws://localhost:3000"]
+      ))
   }
 }

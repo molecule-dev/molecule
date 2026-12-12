@@ -284,3 +284,238 @@ final class DataContractTests: XCTestCase {
     XCTAssertTrue(map.instance.model.markers.isEmpty)
   }
 }
+
+extension DataContractTests {
+  @MainActor func testStructuredFilters() async throws {
+    struct Constraint: Equatable, Sendable {
+      let range: ClosedRange<Int>
+      let tags: Set<String>
+    }
+    let rows = [("12", "a"), ("7", "b"), ("22", "b"), ("17", "c")].enumerated().map {
+      TableCard.Row(String($0.offset), ["price": $0.element.0, "tag": $0.element.1])
+    }
+    let columns = ["price", "tag", "_predicate_price"].map { key in
+      RecordSession.Column(
+        .init(id: key, label: key) { $0.cells[key] ?? "" }, sortable: true, filterable: true)
+    }
+    let constraint = Constraint(range: 10...25, tags: ["a", "b"])
+    let predicate = RecordSession.Predicate(constraint) { row, value in
+      guard let tag = row.cells["tag"], let price = Int(row.cells["price"] ?? "") else {
+        return false
+      }
+      return value.tags.contains(tag) && value.range.contains(price)
+    }
+    let session = try RecordSession(
+      provider: TanStackAdapter(), data: rows, columns: columns,
+      options: .init(pageSize: 1, multiSelect: true, selection: [1]),
+      sorting: [.init("price", ascending: false)], predicates: ["price": predicate])
+    XCTAssertEqual(session.rows, [rows[2]])
+    XCTAssertEqual(session.totalRowCount, 4)
+    XCTAssertEqual(session.pagination.totalRows, 2)
+    XCTAssertEqual(session.filterValues["price"] as? Constraint, constraint)
+    XCTAssertEqual(session.visibleColumns.map(\.id), columns.map(\.id))
+    var clicked: [Int] = []
+    session.instance.onRowClick = { _, index in clicked.append(index) }
+    session.instance.click("2")
+    XCTAssertEqual(clicked, [2])
+    XCTAssertEqual(session.instance.selectedIndices, [1, 2])
+    session.instance.page(1)
+    XCTAssertEqual(session.rows, [rows[0]])
+    session.filter("tag", value: "a")
+    XCTAssertEqual(session.filterValues.count, 2)
+    XCTAssertEqual(session.rows, [rows[0]])
+    try session.filter(
+      "tag",
+      predicate: .init(Set(["b", "c"])) { row, options in options.contains(row.cells["tag"] ?? "") }
+    )
+    XCTAssertEqual(session.rows, [rows[2]])
+    try session.filter("price", predicate: nil)
+    XCTAssertEqual(session.filterValues.count, 1)
+    XCTAssertEqual(session.pagination.totalRows, 3)
+    session.clearFilters()
+    XCTAssertTrue(session.filterValues.isEmpty)
+    XCTAssertEqual(session.instance.selectedIndices, [1, 2])
+    try session.filter("price", predicate: predicate)
+    try session.replace(columns: [columns[1]])
+    XCTAssertTrue(session.filterValues.isEmpty)
+    XCTAssertEqual(session.pagination.totalRows, 4)
+    XCTAssertEqual(session.instance.table.columns.map(\.id), ["tag"])
+  }
+
+  @MainActor func testChartAxes() async throws {
+    let logAxis = ChartAxis(.logarithmic, minimum: 1, maximum: 100, tickLimit: 3)
+    let scale = try logAxis.scale(values: [1, 10, 100])
+    XCTAssertEqual(scale.ticks.map(\.value), [1, 10, 100])
+    XCTAssertEqual(scale.fraction(10), 0.5, accuracy: 0.00001)
+    XCTAssertThrowsError(try logAxis.scale(values: [0, 1]))
+    XCTAssertThrowsError(try ChartAxis(minimum: 5, maximum: 2).scale(values: [2]))
+    let dates = [0.0, 86400, 864000]
+    let uniform = try ChartAxis(.timeseries).scale(values: dates)
+    let time = try ChartAxis(.time, tickLimit: 2).scale(values: dates)
+    XCTAssertEqual(uniform.fraction(86400), 0.5, accuracy: 0.00001)
+    XCTAssertEqual(time.fraction(86400), 0.1, accuracy: 0.00001)
+    XCTAssertEqual(time.ticks.first?.label, "1970-01-01T00:00:00Z")
+    let category = try ChartAxis(.category).scale(values: [0, 1, 1], labels: ["A", "B"])
+    XCTAssertEqual(category.ticks.map(\.label), ["A", "B"])
+    XCTAssertEqual(category.fraction(1), 0.75)
+    let linear = ChartAxis(title: "Linear", minimum: 0, maximum: 100, step: 25) { "\(Int($0))%" }
+    XCTAssertEqual(
+      try linear.scale(values: [10]).ticks.map(\.label), ["0%", "25%", "50%", "75%", "100%"])
+    let points = dates.map { RichChart.Point(.date(Date(timeIntervalSince1970: $0)), 10) }
+    let chart = RichChart(
+      .line,
+      datasets: [
+        .init(id: "log", label: "Log", data: points),
+        .init(id: "other", label: "Other", data: points, axis: "z"),
+      ], xAxis: .init(.time, title: "Date"), axes: ["y": logAxis, "z": linear])
+    let layout = try chart.layout()
+    XCTAssertEqual(layout.hits.count, 6)
+    XCTAssertLessThan(layout.hits[0].location.y, layout.hits[3].location.y)
+    let svg = try Self.svg(chart.toBase64Image())
+    XCTAssertTrue(svg.contains("Linear"))
+    XCTAssertTrue(svg.contains("Date"))
+    XCTAssertTrue(svg.contains("25%"))
+    chart.axes["z"] = nil
+    XCTAssertThrowsError(try chart.layout())
+  }
+
+  @MainActor func testChartStyles() async throws {
+    let values = [10.0, 7, 3].enumerated().map { index, value in
+      RichChart.Point(
+        .category("Q\(index)"), value, radius: Double(index + 2),
+        candle: .init(open: value - 1, high: value + 1, low: value - 2), metadata: ["index": index])
+    }
+    let chart = RichChart(
+      .line,
+      datasets: [
+        .init(id: "series", label: "A & B", data: values),
+        .init(id: "other", label: "Hidden", data: values, hidden: true),
+      ], axes: ["y": ChartAxis(minimum: 0, maximum: 12)])
+    chart.tooltip = { "<\($0.text)>" }
+    var clicks: [Int] = []
+    chart.onClick = { clicks.append($0.index) }
+    var highlights: [Int] = []
+    chart.onHover = { highlights.append($0.index) }
+    for style in RichChart.Style.allCases {
+      chart.style = style
+      let layout = try chart.layout()
+      XCTAssertEqual(layout.hits.count, 3)
+      XCTAssertEqual(layout.hits[1].point.metadata["index"] as? Int, 1)
+      XCTAssertTrue(layout.hits.allSatisfy { $0.location.x.isFinite && $0.location.y.isFinite })
+      let marks = layout.marks.filter { !$0.label.isEmpty }
+      XCTAssertEqual(marks.map(\.label), ["<Q0>", "<Q1>", "<Q2>"])
+      let svg = try Self.svg(chart.toBase64Image())
+      XCTAssertTrue(svg.contains("A &amp; B"))
+      XCTAssertTrue(svg.contains("&lt;Q1&gt;"))
+      XCTAssertFalse(svg.contains("Hidden"))
+      switch style {
+      case .line, .scatter, .bubble, .area, .radar:
+        guard case .circle(_, let radius) = marks[2].shape else {
+          return XCTFail("Expected point marker")
+        }
+        XCTAssertEqual(radius, 4)
+        if style == .radar || style == .area { XCTAssertTrue(svg.contains("<polygon")) }
+      case .candlestick:
+        XCTAssertTrue(svg.contains("<polyline"))
+        guard case .polygon(let body) = marks[0].shape else {
+          return XCTFail("Missing candlestick body")
+        }
+        XCTAssertLessThan(body[0].y, body[2].y)
+      case .heatmap:
+        XCTAssertGreaterThan(marks[0].opacity, marks[1].opacity)
+      case .funnel, .treemap, .bar:
+        guard case .polygon(let path) = marks[0].shape else {
+          return XCTFail("Expected quadrilateral")
+        }
+        XCTAssertEqual(path.count, 4)
+        if style == .funnel { XCTAssertGreaterThan(path[1].x, path[2].x) }
+        if style == .treemap { XCTAssertEqual(path[1].x - path[0].x, 270, accuracy: 0.0001) }
+      case .gauge, .pie, .doughnut, .polar:
+        guard case .polygon(let path) = marks[0].shape else { return XCTFail("Missing arc") }
+        XCTAssertGreaterThan(path.count, 8)
+      }
+    }
+    chart.style = .bubble
+    let hit = try chart.layout().hits[1]
+    try chart.select(hit.location)
+    try chart.select(hit.location, hover: true)
+    XCTAssertEqual(clicks, [1])
+    XCTAssertEqual(highlights, [1])
+    chart.style = .candlestick
+    chart.datasets[0].data[0].candle = nil
+    XCTAssertThrowsError(try chart.layout())
+    chart.destroy()
+    XCTAssertTrue(try chart.layout().marks.isEmpty)
+  }
+
+  @MainActor func testMapCamera() async throws {
+    let origin = try XCTUnwrap(MapCoordinate(latitude: 0, longitude: 0))
+    let point = try XCTUnwrap(MapCoordinate(latitude: 5, longitude: 12))
+    let session = MapSession(
+      provider: LeafletAdapter(), center: origin, zoom: 4, size: .init(width: 640, height: 320))
+    let east = try XCTUnwrap(MapCoordinate(latitude: 0, longitude: 12))
+    let before = session.project(east)
+    try session.setCamera(.init(center: origin, zoom: 4, bearing: -270, pitch: 60))
+    XCTAssertEqual(session.camera.bearing, 90)
+    let after = session.project(east)
+    XCTAssertEqual(after.x, 320, accuracy: 0.00001)
+    XCTAssertEqual(160 - after.y, (before.x - 320) / 2, accuracy: 0.00001)
+    let projected = session.project(point)
+    let unprojected = try XCTUnwrap(session.unproject(projected))
+    XCTAssertEqual(unprojected.latitude, point.latitude, accuracy: 0.000001)
+    XCTAssertEqual(unprojected.longitude, point.longitude, accuracy: 0.000001)
+    var tapped: MapCoordinate?
+    session.on(.click) { tapped = $0.coordinate }
+    session.send(.click, point: projected)
+    XCTAssertEqual(tapped, unprojected)
+    let extent = try XCTUnwrap(MapExtent([origin, point]))
+    try session.fit(extent, padding: 12)
+    for vertex in [origin, point] {
+      let p = session.project(vertex)
+      XCTAssertTrue((11.99...628.01).contains(p.x))
+      XCTAssertTrue((11.99...308.01).contains(p.y))
+      XCTAssertEqual(session.bounds?.contains(vertex), true)
+    }
+    session.maxBounds = extent
+    let outside = try XCTUnwrap(MapCoordinate(latitude: 60, longitude: 40))
+    try await session.flyTo(outside, zoom: 5, bearing: 358, pitch: 35, frames: 2, interval: .zero)
+    XCTAssertEqual(session.camera.center, point)
+    XCTAssertEqual(session.camera.bearing, 358)
+    XCTAssertEqual(session.camera.pitch, 35)
+    XCTAssertThrowsError(try session.setCamera(.init(center: origin, zoom: 3, bearing: .nan)))
+  }
+
+  @MainActor func testMapSnapshot() async throws {
+    let origin = try XCTUnwrap(MapCoordinate(latitude: 0, longitude: 0))
+    let session = MapSession(
+      provider: LeafletAdapter(), center: origin, zoom: 0, size: .init(width: 256, height: 256))
+    session.instance.model.set(.init(id: "a", title: "A & B", coordinate: origin))
+    session.instance.open("<Home>", at: origin)
+    try session.instance.set("radius", shape: .circle(origin, radius: 100))
+    let png = try XCTUnwrap(
+      Data(
+        base64Encoded:
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+      ))
+    let source = MapTileSource(attribution: "City & State") { tile in
+      XCTAssertEqual(tile, .init(z: 0, x: 0, y: 0))
+      return (.png, png)
+    }
+    try session.setCamera(.init(center: origin, zoom: 0, bearing: 45, pitch: 35))
+    let svg = try Self.svg(
+      await session.snapshot(source: source, size: .init(width: 512, height: 512)))
+    XCTAssertEqual(svg.components(separatedBy: "<image ").count, 2)
+    XCTAssertTrue(svg.contains("data:image/png;base64," + png.base64EncodedString()))
+    XCTAssertTrue(svg.contains("rotate(-45.0)"))
+    XCTAssertTrue(svg.contains("viewBox=\"0 0 512.0 512.0\""))
+    XCTAssertTrue(svg.contains("A &amp; B"))
+    XCTAssertTrue(svg.contains("&lt;Home&gt;"))
+    XCTAssertTrue(svg.contains("City &amp; State"))
+    XCTAssertTrue(svg.contains("<ellipse"))
+    let invalid = MapTileSource(attribution: "unused") { _ in (.jpeg, Data()) }
+    do {
+      _ = try await session.snapshot(source: invalid)
+      XCTFail("Empty tiles must fail")
+    } catch MapTileSource.Failure.invalidImage {}
+  }
+}

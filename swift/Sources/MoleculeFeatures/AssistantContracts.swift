@@ -209,6 +209,7 @@ public struct AssistantAPI: Sendable {
     guard let target = parts.url else { throw URLError(.badURL) }
     var request = URLRequest(url: target)
     request.httpMethod = method
+    if suffix == "-queue" { request.timeoutInterval = 20 }
     request.httpBody = body
     if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
     for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
@@ -380,7 +381,19 @@ public struct AssistantTranscript: Sendable {
   }
 }
 
+private final class ChatMetadata: @unchecked Sendable {
+  private let lock = NSLock()
+  private var latest: ConversationClient.History?
+  func update(_ history: ConversationClient.History) { lock.withLock { latest = history } }
+  var history: ConversationClient.History? { lock.withLock { latest } }
+}
+
 public struct HTTPChatProvider: ConversationService {
+  private let metadata = ChatMetadata()
+  public let name = "http"
+  public var lastMeta: [String: AssistantValue] { metadata.history?.metadata ?? [:] }
+  public var isServerStreaming: Bool { metadata.history?.streaming ?? false }
+
   public let api: AssistantAPI
   private let owner = StreamOwner()
   public init(_ api: AssistantAPI) { self.api = api }
@@ -402,7 +415,10 @@ public struct HTTPChatProvider: ConversationService {
     return try api.open(turn, owner: StreamOwner())
   }
   public func transcript() async throws -> AssistantTranscript {
-    try AssistantTranscript(data: await api.fetch("GET"))
+    let data = try await api.fetch("GET")
+    let result = try AssistantTranscript(data: data)
+    metadata.update(result.history)
+    return result
   }
   public func load() async throws -> ConversationClient.History { try await transcript().history }
   public func clear() async throws { _ = try await api.fetch("DELETE") }
@@ -452,10 +468,15 @@ public struct HTTPChatProvider: ConversationService {
   public func edit(_ id: String, message: String, attachments: [Conversation.Attachment]? = nil)
     async throws
   {
-    try await ConversationClient(api.endpoint).edit(id, message: message, attachments: attachments)
+    struct Edit: Encodable {
+      let id, message: String
+      let attachments: [Conversation.Attachment]?
+    }
+    let body = try JSONEncoder().encode(Edit(id: id, message: message, attachments: attachments))
+    _ = try await api.fetch("PATCH", body: body, suffix: "-queue")
   }
   public func remove(_ id: String) async throws {
-    try await ConversationClient(api.endpoint).remove(id)
+    _ = try await api.fetch("DELETE", body: JSONEncoder().encode(["id": id]), suffix: "-queue")
   }
 }
 
@@ -606,6 +627,10 @@ public struct AssistantReply: Sendable {
   public private(set) var message: Conversation.Message
   public private(set) var attributes: [String: AssistantValue] = [:]
   private var thinkingSince: Date?
+  public init(continuing existing: Conversation.Message) {
+    message = existing
+    message.isStreaming = true
+  }
   public init(id: String, timestamp: Double = Date().timeIntervalSince1970 * 1000) {
     message = .init(.assistant, content: "", id: id, timestamp: timestamp)
     message.isStreaming = true

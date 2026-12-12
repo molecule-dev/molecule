@@ -422,3 +422,229 @@ extension AssistantContractTests {
     XCTAssertEqual(call["fileDiff"], .object(["original": .text(""), "modified": .text("shown")]))
   }
 }
+
+extension AssistantContractTests {
+  @MainActor func testChatPersistence() async throws {
+    let store = MemoryStorage()
+    let fixture = AssistantScript([
+      (
+        200,
+        #"""
+        data: {"type":"message_start","id":"r","timestamp":1}
+        id: cursor
+        data: {"type":"text","content":"before"}
+        """#
+      ),
+      (
+        200,
+        #"{"messages":[{"role":"assistant","id":"r","content":"before","timestamp":1}],"mode":"plan","fastMode":true,"extra":"x"}"#
+      ),
+      (
+        200,
+        #"""
+        data: {"type":"attached","messageId":"r"}
+        data: {"type":"text","content":" after"}
+        data: {"type":"done"}
+        """#
+      ),
+      (200, #"{"messages":[]}"#),
+    ])
+    let provider = HTTPChatProvider(try fixture.api)
+    let session = ChatSession(provider, projectID: "a", storage: store, retryTick: .seconds(30))
+    await session.connect(loadOnMount: false)
+    let sending = Task { await session.sendMessage(.init("question")) }
+    for _ in 0..<500 where session.state.retryCountdown == nil {
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    XCTAssertEqual(session.state.retryCountdown?.secondsRemaining, 5)
+    XCTAssertEqual(session.state.messages.last?.content, "before")
+    await session.disconnect()
+    await sending.value
+    let restored = HTTPChatProvider(try fixture.api)
+    let next = ChatSession(restored, projectID: "a", storage: store, retryTick: .zero)
+    await next.connect()
+    XCTAssertFalse(next.state.isLoading)
+    XCTAssertNil(next.state.error)
+    XCTAssertEqual(next.state.messages.map(\.content), ["before after"])
+    XCTAssertEqual(next.state.mode, .plan)
+    XCTAssertTrue(next.state.fastMode)
+    XCTAssertEqual(restored.lastMeta["extra"], .text("x"))
+    XCTAssertFalse(restored.isServerStreaming)
+    guard fixture.calls.values.count == 3 else { return XCTFail("expected one resumed turn") }
+    XCTAssertEqual(fixture.calls.values[2].value(forHTTPHeaderField: "Last-Event-ID"), "cursor")
+    XCTAssertEqual(try fixture.body(2), ["message": .text(""), "resume": .flag(true)])
+    await next.disconnect()
+    let clean = ChatSession(
+      HTTPChatProvider(try fixture.api), projectID: "a", storage: store, retryTick: .zero)
+    await clean.connect()
+    XCTAssertTrue(clean.state.messages.isEmpty)
+    XCTAssertEqual(fixture.calls.values.count, 4)
+  }
+
+  @MainActor func testChatRecovery() async throws {
+    let fixture = AssistantScript([
+      (502, "upstream"),
+      (
+        200,
+        #"""
+        data: {"type":"text","content":"fixed"}
+        data: {"type":"done"}
+        """#
+      ),
+      (
+        503,
+        #"{"error":"quota","limitType":"credits","billingAction":"upgrade","upgradeTier":null}"#
+      ),
+      (500, "temporary"),
+    ])
+    let client = HTTPChatProvider(try fixture.api)
+    let session = ChatSession(client, retryTick: .zero)
+    await session.sendMessage(.init("one", messageId: "stable"))
+    XCTAssertEqual(session.state.messages.map(\.content), ["one", "fixed"])
+    XCTAssertNil(session.state.retryCountdown)
+    XCTAssertNil(session.state.error)
+    XCTAssertEqual(try fixture.body(0), try fixture.body(1))
+    await session.sendMessage(.init("two"))
+    XCTAssertEqual(session.state.error, "quota")
+    XCTAssertEqual(session.state.errorMeta?["billingAction"], .text("upgrade"))
+    XCTAssertEqual(session.state.errorMeta?["upgradeTier"], .null)
+    XCTAssertEqual(fixture.calls.values.count, 3)
+    let paused = ChatSession(client, retryTick: .seconds(30))
+    let sending = Task { await paused.sendMessage(.init("pause")) }
+    for _ in 0..<500 where paused.state.retryCountdown == nil {
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    if paused.state.retryCountdown == nil {
+      sending.cancel()
+      return XCTFail("missing retry")
+    }
+    XCTAssertEqual(paused.state.retryCountdown?.attempt, 1)
+    await paused.cancelRetry()
+    await sending.value
+    XCTAssertNil(paused.state.retryCountdown)
+    XCTAssertFalse(paused.state.isLoading)
+    XCTAssertEqual(paused.state.error, "HTTP 500: temporary")
+    XCTAssertEqual(fixture.calls.values.count, 4)
+  }
+
+  @MainActor func testRemoteChat() async throws {
+    let fixture = AssistantScript([(200, #"{"messages":[],"streaming":false}"#)])
+    let client = HTTPChatProvider(try fixture.api)
+    let viewer = ChatSession(client, readOnly: true)
+    await viewer.connect(loadOnMount: false)
+    var snapshots = viewer.subscribe().makeAsyncIterator()
+    let initial = await snapshots.next()
+    XCTAssertEqual(initial?.messages, [])
+    let remote = AsyncThrowingStream<AssistantFrame, Error>.makeStream()
+    viewer.listen(to: remote.stream)
+    remote.continuation.yield(
+      .init(["type": .text("message_start"), "id": .text("reply"), "timestamp": .number(7)]))
+    remote.continuation.yield(.init(["type": .text("text"), "content": .text("hello")]))
+    remote.continuation.yield(.init(["type": .text("status"), "label": .text("writing")]))
+    for _ in 0..<500 where viewer.state.streamingStatus == nil {
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    XCTAssertTrue(viewer.state.isRemoteStreaming)
+    XCTAssertEqual(viewer.state.messages.first?.timestamp, 7)
+    XCTAssertEqual(viewer.state.messages.first?.content, "hello")
+    XCTAssertEqual(viewer.state.streamingStatus, "writing")
+    remote.continuation.yield(.init(["type": .text("done")]))
+    remote.continuation.finish()
+    for _ in 0..<500 where viewer.state.isRemoteStreaming {
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    XCTAssertFalse(viewer.state.isRemoteStreaming)
+    XCTAssertNil(viewer.state.streamingStatus)
+    XCTAssertEqual(viewer.state.messages.first?.isStreaming, false)
+    for (status, count) in [("running", 7), ("succeeded", 3), ("running", 18)] {
+      try await viewer.applyRemoteEvent(
+        .init([
+          "type": .text("background_task"),
+          "task": .object([
+            "id": .text("t"), "status": .text(status), "outputChars": .number(Double(count)),
+          ]),
+        ]))
+    }
+    try await viewer.applyRemoteEvent(.init(["type": .text("mode"), "mode": .text("plan")]))
+    viewer.appendCardMessage(.text("card"), id: "card", timestamp: 2)
+    viewer.appendCardMessage(.text("duplicate"), id: "card", timestamp: 3)
+    let snapshot = await snapshots.next()
+    XCTAssertEqual(snapshot?.mode, .plan)
+    XCTAssertEqual(snapshot?.messages.count, 2)
+    XCTAssertEqual(snapshot?.attributes["card"]?["cardEvent"], .text("card"))
+    XCTAssertEqual(snapshot?.backgroundTasks.first?["status"], .text("succeeded"))
+    XCTAssertEqual(snapshot?.backgroundTasks.first?["outputChars"], .number(7))
+    await viewer.sendMessage(.init("forbidden"))
+    try await viewer.clearHistory()
+    XCTAssertTrue(fixture.calls.values.isEmpty)
+    viewer.noteRemoteStreamEvent()
+    for _ in 0..<500 where fixture.calls.values.isEmpty {
+      try await Task.sleep(for: .milliseconds(2))
+    }
+    XCTAssertEqual(fixture.calls.values.map(\.httpMethod), ["GET"])
+    await viewer.disconnect()
+  }
+
+  @MainActor func testDurableChatQueue() async throws {
+    let fixture = AssistantScript([
+      (
+        200,
+        #"{"message":{"id":"q","queued":true,"timestamp":2,"content":"pending","role":"user"}}"#
+      ),
+      (200, "{}"),
+      (
+        200,
+        #"{"messages":[{"id":"q","queued":true,"timestamp":2,"content":"edited","role":"user"}],"userStoppedAt":"2026-01-01"}"#
+      ),
+      (409, #"{"error":"delivered"}"#),
+      (200, "{}"),
+      (200, "{}"),
+      (200, "data: [DONE]"),
+      (200, "{}"),
+    ])
+    let storage = MemoryStorage()
+    let client = HTTPChatProvider(try fixture.api)
+    let chat = ChatSession(client, projectID: "p", conversationID: "conv", storage: storage)
+    await chat.connect(loadOnMount: false)
+    try await chat.applyRemoteEvent(.init(["type": .text("message_start"), "id": .text("m")]))
+    await chat.sendMessage(.init("pending", messageId: "q"))
+    XCTAssertEqual(chat.state.messages.last?.queued, true)
+    try await chat.editQueuedMessage("q", message: "edited")
+    XCTAssertEqual(chat.state.messages.last?.content, "edited")
+    XCTAssertEqual(fixture.calls.values.first?.timeoutInterval, 20)
+    await chat.disconnect()
+    let next = ChatSession(
+      client, projectID: "p", conversationID: "conv", storage: storage, retryTick: .zero)
+    await next.connect()
+    XCTAssertTrue(next.state.stoppedByUser)
+    XCTAssertEqual(next.state.messages.map(\.content), ["edited"])
+    do {
+      try await next.deleteQueuedMessage("q")
+      XCTFail("expected delivery race")
+    } catch let failure as AssistantFailure {
+      XCTAssertEqual(failure.errorDescription, "delivered")
+    }
+    XCTAssertEqual(next.state.messages.map(\.content), ["edited"])
+    try await next.deleteQueuedMessage("q")
+    var stale = Conversation.Message(.user, content: "late", id: "q")
+    stale.queued = true
+    await next.appendCompleteMessage(stale)
+    XCTAssertTrue(next.state.messages.isEmpty)
+    await next.abort()
+    var automatic = Conversation.Turn("auto")
+    automatic.automatic = true
+    await next.sendMessage(automatic)
+    XCTAssertEqual(fixture.calls.values.count, 6)
+    XCTAssertEqual(
+      try fixture.body(5), ["conversationId": .text("conv"), "userInitiated": .flag(true)])
+    automatic.userInitiated = true
+    await next.sendMessage(automatic)
+    XCTAssertFalse(next.state.stoppedByUser)
+    XCTAssertEqual(next.state.messages.first?.content, "auto")
+    try await next.clearHistory()
+    XCTAssertTrue(next.state.messages.isEmpty)
+    XCTAssertEqual(
+      fixture.calls.values.map(\.httpMethod),
+      ["POST", "PATCH", "GET", "DELETE", "DELETE", "POST", "POST", "DELETE"])
+  }
+}

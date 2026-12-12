@@ -41,6 +41,8 @@ public protocol E2EProvider: Sendable {
 public struct E2ERunner: Sendable {
   public static let provider = Bond<any E2EProvider>("e2e")
   public let name: String
+  public let browserPath: String
+  public let installed: Bool
   public let sandbox, fullyParallel: Bool
   public let workers, retries, maxFailures, timeout: Int
   private let environment: [String: String]
@@ -64,6 +66,8 @@ public struct E2ERunner: Sendable {
       ?? ((try? FileManager.default.contentsOfDirectory(atPath: path))?.contains {
         $0.hasPrefix("chromium")
       } ?? false)
+    self.browserPath = path
+    self.installed = hasBrowser
     name = configured.isEmpty ? (sandbox && !hasBrowser ? "preview" : "playwright") : configured
     fullyParallel = name != "preview"
     workers = !fullyParallel ? 1 : sandbox ? min(max(1, processors), 2) : max(1, processors / 2)
@@ -105,6 +109,25 @@ public struct E2ERunner: Sendable {
     }
     return servers
   }
+  /// Applies the same provider selection as the default fixture while preserving application overrides.
+  public func bindDefault(in registry: BondRegistry) async throws -> any E2EProvider {
+    if let current = await registry.getProvider(Self.provider) { return current }
+    let choice: any E2EProvider
+    if let custom = await registry.getProvider(Self.provider, name: name) {
+      choice = custom
+    } else {
+      switch name {
+      case "playwright":
+        choice = try PlaywrightProvider(installIfMissing: true, environment: environment)
+      case "preview": choice = PreviewProvider(environment: environment)
+      default: throw E2EFailure.unsupported("No E2E provider named " + name)
+      }
+    }
+    do { try await registry.register(Self.provider, choice) } catch BondRegistry.Failure.duplicate {
+      return try await registry.require(Self.provider)
+    }
+    return choice
+  }
   public func connect(in registry: BondRegistry, options: E2EOptions = .init()) async throws
     -> E2EPage
   {
@@ -142,6 +165,7 @@ private struct PreviewSocket: E2EChannel {
 public enum E2EEvent: Equatable, Sendable {
   case console(E2EConsoleEntry)
   case pageError(E2EConsoleEntry)
+  case dialog(type: String, message: String, defaultValue: String)
   case close
 }
 
@@ -187,7 +211,9 @@ public actor E2EPage: E2ETransport {
   private var pending: [String: CheckedContinuation<Data, Error>] = [:]
   private let channel: any E2EChannel
   private let options: E2EOptions
+  public var actionTimeout: Int { options.timeout }
   private var reader: Task<Void, Never>?
+  private var requestedSize: E2EViewport?
   private var navigation = 0
   private var waitingForDocument = false
   private init(channel: any E2EChannel, options: E2EOptions) {
@@ -195,24 +221,33 @@ public actor E2EPage: E2ETransport {
     self.options = options
   }
   public static func attach(
-    _ channel: any E2EChannel, options: E2EOptions = .init(), preferred: String? = nil
+    _ channel: any E2EChannel, options: E2EOptions = .init(), preferred: String? = nil,
+    connectTimeout: Int? = nil, preferViewport: Bool = false
   ) async throws -> E2EPage {
     let page = E2EPage(channel: channel, options: options)
     do {
-      try await page.start(preferred: preferred)
-      if let viewport = options.viewport { _ = try await page.viewport(viewport) }
+      try await page.start(preferred: preferred, timeout: connectTimeout ?? options.timeout)
+      if let viewport = options.viewport {
+        do { _ = try await page.viewport(viewport) } catch E2EFailure.unsupported
+          where preferViewport
+        {
+          // A standalone preview tab cannot be resized.
+        }
+      }
       return page
     } catch {
       await page.close()
       throw error
     }
   }
-  private struct Peer: Decodable {
-    let id, href: String
-    let hidden: Bool
-    let lastSeen: Double
+  public struct Peer: Decodable, Sendable {
+    public let id, href: String
+    public let hidden: Bool
+    public let lastSeen: Double
+    public let title, base: String?
+    public let framed: Bool?
   }
-  private func start(preferred: String?) async throws {
+  private func start(preferred: String?, timeout: Int) async throws {
     reader = Task { [weak self, channel] in
       do {
         while !Task.isCancelled {
@@ -225,10 +260,16 @@ public actor E2EPage: E2ETransport {
         }
       } catch { await self?.close() }
     }
-    let deadline = ContinuousClock.now.advanced(by: .milliseconds(options.timeout))
+    try await selectPage(preferred: preferred, timeout: timeout)
+  }
+  public func pages(timeout: Int? = nil) async throws -> [Peer] {
+    let data = try await request(["op": "list"], timeout: timeout ?? options.timeout)
+    return try JSONDecoder().decode([Peer].self, from: data)
+  }
+  private func selectPage(preferred: String?, timeout: Int) async throws {
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(timeout))
     repeat {
-      let data = try await request(["op": "list"], timeout: options.timeout)
-      let peers = try JSONDecoder().decode([Peer].self, from: data)
+      let peers = try await pages(timeout: timeout > 0 ? timeout : options.timeout)
       let selected =
         peers.first { $0.id == preferred }
         ?? peers.sorted {
@@ -240,12 +281,19 @@ public actor E2EPage: E2ETransport {
         url = URL(string: selected.href)
         return
       }
+      if timeout <= 0 { break }
       try await Task.sleep(for: .milliseconds(50))
     } while ContinuousClock.now < deadline
     throw E2EFailure.noPage
   }
   private func received(_ data: Data) {
     guard let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+      return
+    }
+    if message["event"] as? String == "launch-error" {
+      let diagnostic = message["message"] as? String ?? "Could not launch Playwright"
+      for item in pending.values { item.resume(throwing: E2EFailure.remote(diagnostic)) }
+      pending.removeAll()
       return
     }
     let id = message["pageId"] as? String
@@ -278,6 +326,11 @@ public actor E2EPage: E2ETransport {
           location: message["url"] as? String))
     case "pageerror":
       record(.init(type: "pageerror", text: message["message"] as? String ?? "Error"))
+    case "dialog":
+      let dialog = E2EEvent.dialog(
+        type: message["type"] as? String ?? "alert", message: message["message"] as? String ?? "",
+        defaultValue: message["defaultValue"] as? String ?? "")
+      for listener in listeners.values { listener.yield(dialog) }
     case "page-closed": pageID = nil
     default: break
     }
@@ -310,9 +363,18 @@ public actor E2EPage: E2ETransport {
   }
   private func command(_ action: [String: Any], timeout: Int? = nil) async throws -> Data {
     guard !closed else { throw E2EFailure.closed }
-    guard let pageID else { throw E2EFailure.noPage }
-    return try await request(
-      ["op": "cmd", "pageId": pageID, "cmd": action], timeout: timeout ?? options.timeout)
+    let budget = timeout ?? options.timeout
+    if pageID == nil { try await selectPage(preferred: nil, timeout: budget) }
+    guard let selected = pageID else { throw E2EFailure.noPage }
+    do {
+      return try await request(["op": "cmd", "pageId": selected, "cmd": action], timeout: budget)
+    } catch E2EFailure.noPage {
+      // The hub confirms the action was never delivered. A timeout is not safe to retry.
+      try await selectPage(preferred: nil, timeout: budget)
+      guard let replacement = pageID else { throw E2EFailure.noPage }
+      return try await request(
+        ["op": "cmd", "pageId": replacement, "cmd": action], timeout: budget)
+    }
   }
   public func evaluate<Value: Decodable & Sendable>(
     _ source: String, as type: Value.Type, argument: Data? = nil
@@ -325,13 +387,22 @@ public actor E2EPage: E2ETransport {
   }
   @discardableResult public func viewport(_ size: E2EViewport) async throws -> E2EViewport {
     guard size.width > 0, size.height > 0 else { throw E2EFailure.unsupported("viewport") }
-    return try JSONDecoder().decode(
+    let actual = try JSONDecoder().decode(
       E2EViewport.self,
       from: await command(["op": "viewport", "width": size.width, "height": size.height]))
+    guard actual.width > 0, actual.height > 0, abs(actual.width - size.width) <= 2,
+      abs(actual.height - size.height) <= 2
+    else {
+      throw E2EFailure.unsupported(
+        "The preview host cannot resize this tab. Use a framed preview or Playwright.")
+    }
+    requestedSize = size
+    return actual
   }
   public func navigate(_ destination: Navigation) async throws {
     guard !waitingForDocument else { throw E2EFailure.unsupported("concurrent navigation") }
     let previous = navigation
+    let originalPage = pageID
     var payload: [String: Any]
     var history = false
     switch destination {
@@ -356,6 +427,9 @@ public actor E2EPage: E2ETransport {
       if history && ContinuousClock.now >= began.advanced(by: .milliseconds(1500)) { break }
       guard ContinuousClock.now < deadline else { throw E2EFailure.timeout("navigation") }
       try await Task.sleep(for: .milliseconds(25))
+    }
+    if originalPage != pageID, let size = requestedSize {
+      do { _ = try await viewport(size) } catch E2EFailure.unsupported { requestedSize = nil }
     }
     while try await evaluate("() => document.readyState", as: String.self) != "complete" {
       guard ContinuousClock.now < deadline else { throw E2EFailure.timeout("document") }
@@ -436,26 +510,92 @@ public struct E2EFixtures: Sendable {
   }
 }
 
-/// Explicit local driver credentials keep the IDE preview token out of logs and source files.
+extension E2EFailure: LocalizedError {
+  public var errorDescription: String? {
+    switch self {
+    case .noPage:
+      return "No preview page is attached. Open the IDE preview or use MOL_E2E_PROVIDER=playwright."
+    case .unsupported(let reason), .remote(let reason): return reason
+    case .timeout(let action): return "Timed out waiting for " + action
+    case .strictMode(let selector, let count):
+      return "Strict mode violation. \(selector) resolved to \(count) elements."
+    case .closed: return "The browser or preview connection closed."
+    case .invalidResponse: return "Invalid browser response."
+    case .console(let entries):
+      return entries.map { $0.type + " " + $0.text }.joined(separator: "\n")
+    }
+  }
+}
+
+private actor PreviewHistory {
+  static let shared = PreviewHistory()
+  private var empty: [Int: ContinuousClock.Instant] = [:]
+  func recent(_ port: Int) -> Bool {
+    guard let time = empty[port] else { return false }
+    return time.duration(to: .now) < .seconds(60)
+  }
+  func remember(_ port: Int, empty: Bool) { self.empty[port] = empty ? .now : nil }
+}
+
+/// Discovery uses only the local hub's own driver file and a loopback connection.
 public struct PreviewProvider: E2EProvider {
   public let name = "preview"
-  public let port: Int
+  public let candidatePorts: [Int]
+  public var port: Int { candidatePorts.first ?? 5173 }
   public let preferred: String?
+  private let connectTimeout: Int
   private let token: String?
-  private let socket: @Sendable () -> any Realtime
+  private let tokenDirectory: URL?
+  private let socket: (@Sendable () -> any Realtime)?
   public init(
-    port: Int? = nil, token: String? = nil, preferred: String? = nil,
+    port: Int? = nil, token: String? = nil, preferred: String? = nil, connectTimeout: Int = 5000,
     environment: [String: String] = ProcessInfo.processInfo.environment,
-    socket: @escaping @Sendable () -> any Realtime = { WebSocketClient() }
+    tokenDirectory: URL? = FileManager.default.temporaryDirectory,
+    socket: (@Sendable () -> any Realtime)? = nil
   ) {
-    self.port = port ?? Int(environment["MOL_E2E_PREVIEW_PORT"] ?? "") ?? 5173
+    var ports: [Int] = []
+    for value in [
+      port, Int(environment["MOL_E2E_PREVIEW_PORT"] ?? ""), 5173,
+      Int(environment["VITE_PORT"] ?? ""), 3000,
+    ] {
+      if let value, (1...65535).contains(value), !ports.contains(value) { ports.append(value) }
+    }
+    candidatePorts = ports
+    self.connectTimeout = max(1, connectTimeout)
     self.token = token ?? environment["MOL_E2E_TOKEN"]
     self.preferred = preferred
     self.socket = socket
+    self.tokenDirectory = tokenDirectory
+  }
+  private struct Driver: Decodable {
+    let token: String
+    let port: Int?
+  }
+  private func driver(_ port: Int) -> String? {
+    if let token, !token.isEmpty { return token }
+    guard let path = tokenDirectory?.appendingPathComponent("mol-e2e-\(port).json"),
+      let bytes = try? Data(contentsOf: path),
+      let driver = try? JSONDecoder().decode(Driver.self, from: bytes),
+      driver.port == nil || driver.port == port, !driver.token.isEmpty
+    else { return nil }
+    return driver.token
   }
   public func connect(_ options: E2EOptions = .init()) async throws -> E2EPage {
-    guard let token, !token.isEmpty else { throw E2EFailure.unsupported("MOL_E2E_TOKEN") }
-    guard (1...65535).contains(port) else { throw URLError(.badURL) }
+    var lastFailure: (any Error)?
+    for port in candidatePorts {
+      guard let token = driver(port) else { continue }
+      do {
+        let page = try await open(port, token: token, options: options)
+        await PreviewHistory.shared.remember(port, empty: false)
+        return page
+      } catch E2EFailure.noPage {
+        await PreviewHistory.shared.remember(port, empty: true)
+        throw E2EFailure.noPage
+      } catch is CancellationError { throw CancellationError() } catch { lastFailure = error }
+    }
+    throw lastFailure ?? E2EFailure.unsupported("MOL_E2E_TOKEN")
+  }
+  private func open(_ port: Int, token: String, options: E2EOptions) async throws -> E2EPage {
     var components = URLComponents()
     components.scheme = "ws"
     components.host = "127.0.0.1"
@@ -467,19 +607,55 @@ public struct PreviewProvider: E2EProvider {
     components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(
       of: "+", with: "%2B")
     guard let url = components.url else { throw URLError(.badURL) }
-    let connection = socket()
+    let channel: any E2EChannel
+    #if os(Linux)
+      if socket == nil {
+        let process = try BrowserProcess.preview()
+        try await process.send(url.absoluteString)
+        channel = process
+      } else {
+        channel = try await openSocket(url)
+      }
+    #else
+      channel = try await openSocket(url)
+    #endif
+    let timeout = await PreviewHistory.shared.recent(port) ? 0 : connectTimeout
+    return try await E2EPage.attach(
+      channel, options: options, preferred: preferred, connectTimeout: timeout, preferViewport: true
+    )
+  }
+  private func openSocket(_ url: URL) async throws -> PreviewSocket {
+    let connection = socket?() ?? WebSocketClient()
     do { try await connection.connect(url) } catch {
       await connection.close()
       throw error
     }
-    return try await E2EPage.attach(
-      PreviewSocket(socket: connection), options: options, preferred: preferred)
+    return PreviewSocket(socket: connection)
   }
 }
 
 public struct PlaywrightProvider: E2EProvider {
   public enum Browser: String, Sendable, Codable { case chromium, firefox, webkit }
+  public struct LaunchOptions: Sendable, Codable {
+    public var executablePath: String?
+    public var channel: String?
+    public var args: [String]
+    public var slowMo: Int?
+    public var timeout: Int?
+    public init(
+      executablePath: String? = nil, channel: String? = nil, args: [String] = [],
+      slowMo: Int? = nil, timeout: Int? = nil
+    ) {
+      self.executablePath = executablePath
+      self.channel = channel
+      self.args = args
+      self.slowMo = slowMo
+      self.timeout = timeout
+    }
+  }
   public struct Launch: Sendable, Codable {
+    public let installArgs: [String]?
+    public let launchOptions: LaunchOptions
     public let browser: Browser
     public let headless: Bool
     public let options: E2EOptions
@@ -487,51 +663,131 @@ public struct PlaywrightProvider: E2EProvider {
   public let name = "playwright"
   public let browser: Browser
   public let headed: Bool
+  public let launchOptions: LaunchOptions
+  public let installArgs: [String]?
+  public static func installationArguments(
+    _ browser: Browser, headed: Bool, options: LaunchOptions = .init(),
+    environment: [String: String] = ProcessInfo.processInfo.environment
+  ) -> [String]? {
+    guard environment["MOL_E2E_SKIP_BROWSER_INSTALL"] != "1", options.executablePath == nil,
+      options.channel == nil || options.channel == "chromium",
+      (environment["PW_TEST_CONNECT_WS_ENDPOINT"] ?? "").isEmpty,
+      (environment["SELENIUM_REMOTE_URL"] ?? "").isEmpty
+    else { return nil }
+    guard browser == .chromium else { return [browser.rawValue] }
+    let debug =
+      environment["PWDEBUG"] ?? environment["npm_config_pwdebug"] ?? environment[
+        "npm_package_config_pwdebug"] ?? ""
+    let inspector = !["", "0", "false", "console"].contains(debug)
+    return [
+      headed || inspector || options.channel == "chromium" ? "--no-shell" : "--only-shell",
+      "chromium",
+    ]
+  }
   private let launch: (@Sendable (Launch) async throws -> any E2EChannel)?
   public init(
-    browser: Browser? = nil, headed: Bool? = nil,
+    browser: Browser? = nil, headed: Bool? = nil, launchOptions: LaunchOptions = .init(),
+    installIfMissing: Bool = false,
     environment: [String: String] = ProcessInfo.processInfo.environment,
     launch: (@Sendable (Launch) async throws -> any E2EChannel)? = nil
   ) throws {
     guard let resolved = browser ?? Browser(rawValue: environment["MOL_E2E_BROWSER"] ?? "chromium")
     else { throw E2EFailure.unsupported("MOL_E2E_BROWSER") }
+    self.launchOptions = launchOptions
     self.browser = resolved
     self.headed = headed ?? (environment["MOL_E2E_HEADED"] == "1")
+    self.installArgs =
+      installIfMissing
+      ? Self.installationArguments(
+        resolved, headed: self.headed, options: launchOptions, environment: environment) : nil
     self.launch = launch
   }
   public func connect(_ options: E2EOptions = .init()) async throws -> E2EPage {
-    let spec = Launch(browser: browser, headless: !headed, options: options)
+    let spec = Launch(
+      installArgs: installArgs, launchOptions: launchOptions, browser: browser, headless: !headed,
+      options: options)
     let channel: any E2EChannel
     if let launch {
       channel = try await launch(spec)
     } else {
       #if os(macOS) || os(Linux)
-        channel = try PlaywrightProcess(spec)
+        channel = try BrowserProcess.playwright(spec)
       #else
         throw E2EFailure.unsupported("Playwright requires a desktop host")
       #endif
     }
-    return try await E2EPage.attach(channel, options: options)
+    return try await E2EPage.attach(
+      channel, options: options, connectTimeout: installArgs == nil ? options.timeout : 270000)
   }
 }
 
 #if os(macOS) || os(Linux)
   /// Run in the test project's directory with @playwright/test and its selected browser installed.
   /// Only framed JSON travels over stdin. Evaluation runs in the isolated page.
-  private actor PlaywrightProcess: E2EChannel {
+  private actor BrowserProcess: E2EChannel {
+    static func playwright(_ spec: PlaywrightProvider.Launch) throws -> BrowserProcess {
+      try BrowserProcess(
+        bridge, config: String(decoding: try JSONEncoder().encode(spec), as: UTF8.self))
+    }
+    #if os(Linux)
+      /// FoundationNetworking lacks a working WebSocket transport on some Linux distributions.
+      /// The local hub URL arrives through stdin so its credential never appears in argv.
+      static func preview() throws -> BrowserProcess {
+        try BrowserProcess(
+          #"""
+          const lines = require('node:readline').createInterface({input:process.stdin})
+          const WebSocket = require('ws')
+          let socket, pending = []
+          lines.on('line', line => {
+            if (!socket) {
+              socket = new WebSocket(line)
+              socket.on('open', () => { for (const msg of pending) socket.send(msg); pending=[] })
+              socket.on('message', raw => process.stdout.write(raw.toString() + '\n'))
+              socket.on('error', () => socket.terminate())
+              socket.on('close', () => { lines.close(); process.stdin.destroy() })
+            } else if (socket.readyState === WebSocket.OPEN) socket.send(line)
+            else pending.push(line)
+          })
+          lines.on('close', () => { if (socket) socket.terminate() })
+          """#, config: "")
+      }
+    #endif
     private static let bridge = #"""
       const {createInterface} = require('node:readline')
       const config = JSON.parse(process.argv[1])
       const send = msg => process.stdout.write(JSON.stringify(msg) + '\n')
       const pageId = 'playwright'
       async function main() {
-        const browser = await require('@playwright/test')[config.browser].launch({headless:config.headless})
+        const launch = () => require('@playwright/test')[config.browser].launch({headless:config.headless,...config.launchOptions})
+        let browser
+        try { browser = await launch() } catch (error) {
+          if (!config.installArgs || !/Executable doesn't exist/.test(error.message)) throw error
+          const cli = require.resolve('@playwright/test/cli')
+          require('node:child_process').execFileSync(process.execPath,[cli,'install',...config.installArgs],
+            {timeout:240000,stdio:['ignore',2,2]})
+          browser = await launch()
+        }
         try {
           const o = config.options
           const context = await browser.newContext({baseURL:o.baseURL,viewport:o.viewport})
           context.setDefaultTimeout(o.timeout)
           context.setDefaultNavigationTimeout(o.navigationTimeout)
+          const runtime = require.resolve.paths('@molecule/app-e2e-fixtures-default')
+            .map(root => require('node:path').join(root, '@molecule/app-e2e-fixtures-default/dist/runtime.js'))
+            .find(path => require('node:fs').existsSync(path))
+          if (runtime) {
+            const {installE2ERuntime} = await import(require('node:url').pathToFileURL(runtime).href)
+            await context.addInitScript({content:'(' + String(installE2ERuntime) + ')()'})
+          }
           const page = await context.newPage()
+          if (runtime && !await page.evaluate(() => !!globalThis.__molE2E)) {
+            const {installE2ERuntime} = await import(require('node:url').pathToFileURL(runtime).href)
+            await page.evaluate(installE2ERuntime)
+          }
+          page.on('dialog', async d => {
+            send({event:'dialog',pageId,type:d.type(),message:d.message(),defaultValue:d.defaultValue()})
+            await d.dismiss()
+          })
           page.on('console', m => send({event:'console',pageId,type:m.type(),text:m.text(),url:m.location().url}))
           page.on('pageerror', e => send({event:'pageerror',pageId,message:e.message}))
           const lines = createInterface({input:process.stdin})
@@ -558,18 +814,22 @@ public struct PlaywrightProvider: E2EProvider {
           await context.close()
         } finally { await browser.close() }
       }
-      main().catch(e=>{ console.error(e.message); process.exitCode = 1; process.stdin.destroy() })
+      main().catch(e=>{
+        send({event:'launch-error',message:e.message + '\nInstall with npx playwright install ' + config.browser})
+        process.exitCode = 1
+        process.stdin.destroy()
+      })
       """#
     private let process: Process
     private let input, output: FileHandle
     private var buffer = Data()
-    init(_ spec: PlaywrightProvider.Launch) throws {
+    private init(_ script: String, config: String) throws {
       let child = Process()
       let stdin = Pipe()
       let stdout = Pipe()
       child.executableURL = URL(fileURLWithPath: "/usr/bin/env")
       child.arguments = [
-        "node", "-e", Self.bridge, String(decoding: try JSONEncoder().encode(spec), as: UTF8.self),
+        "node", "-e", script, config,
       ]
       child.standardInput = stdin
       child.standardOutput = stdout

@@ -49,12 +49,12 @@ public actor RestoreGate {
 public struct BootstrapHTTP: HTTPTransport {
   public typealias Token = @Sendable () async throws -> String?
   public let baseURL: URL
-  private let transport: any HTTPTransport
+  private var transport: any HTTPTransport
   public let gate: RestoreGate
   private let model: AuthViewModel?
   private let token: Token?
   private let scheme: String
-  private let stripAPIPrefix: Bool
+  private var stripAPIPrefix: Bool
   public init(
     baseURL: URL, transport: any HTTPTransport = HTTPClient(),
     gate: RestoreGate = .init(open: true), auth: AuthViewModel? = nil, stripAPIPrefix: Bool = false,
@@ -78,8 +78,37 @@ public struct BootstrapHTTP: HTTPTransport {
     self.stripAPIPrefix = stripAPIPrefix
     self.scheme = scheme
   }
-  public func setupHttpDefault(in registry: BondRegistry) async {
-    await registry.setProvider(APIClient.bond, self)
+  private static let source = Bond<Self>("http-default-authorization")
+  /// Attach the current account to a newly installed transport. The configured
+  /// API root is the credential boundary, even for another path on the same host.
+  public func setupHttpDefault(in registry: isolated BondRegistry) {
+    if let source = registry.getProvider(Self.source), source.baseURL == baseURL {
+      registry.setProvider(APIClient.bond, source.usingTransport(from: self))
+    } else {
+      registry.setProvider(APIClient.bond, self)
+    }
+  }
+  private func usingTransport(from client: BootstrapHTTP) -> BootstrapHTTP {
+    var copy = self
+    copy.transport = client.transport
+    copy.stripAPIPrefix = client.stripAPIPrefix
+    return copy
+  }
+  fileprivate func synchronize(in registry: isolated BondRegistry, replacing: Bool) {
+    registry.setProvider(Self.source, self)
+    if !replacing, let previous = registry.getProvider(APIClient.bond) {
+      if let http = previous as? Self {
+        if http.baseURL == baseURL {
+          registry.setProvider(APIClient.bond, usingTransport(from: http))
+        }
+      } else {
+        var copy = self
+        copy.transport = previous
+        registry.setProvider(APIClient.bond, copy)
+      }
+    } else {
+      registry.setProvider(APIClient.bond, self)
+    }
   }
   public func request(_ method: APIClient.Method, _ path: String, body: Data? = nil) async throws
     -> HTTPResult
@@ -336,7 +365,7 @@ public struct DefaultClassMap: Sendable {
   public func setupAppUiTailwind() async { await registry.bond(Self.classMap, DefaultClassMap()) }
   public func setupAuthDefault() async {
     await registry.setProvider(AppRuntime.authKey, runtime.auth)
-    await http.setupHttpDefault(in: registry)
+    await http.synchronize(in: registry, replacing: true)
     await registry.setProvider(APIClient.bond, name: "session", runtime.authenticated)
   }
   public func setupRouting(_ renderer: RendererKind) async throws {
@@ -400,11 +429,13 @@ public struct DefaultClassMap: Sendable {
 public struct DefaultAuthClient: Sendable {
   public let authClient: AuthViewModel
   public let httpClient: BootstrapHTTP?
+  private let replaceHTTP: Bool
   public let gate: RestoreGate
   public init(
     baseURL: URL, storage: any Storage, mode: SessionMode = .cookie,
-    transport: any HTTPTransport = HTTPClient(), syncHTTP: Bool = true
+    transport: any HTTPTransport = HTTPClient(), syncHTTP: Bool = true, replaceHTTP: Bool = true
   ) throws {
+    self.replaceHTTP = replaceHTTP
     let gate = RestoreGate()
     self.gate = gate
     let auth = AuthViewModel(baseURL: baseURL, storage: storage, mode: mode, transport: transport)
@@ -415,7 +446,7 @@ public struct DefaultAuthClient: Sendable {
   }
   public func setupAuthDefault(in registry: BondRegistry) async {
     await registry.setProvider(AppRuntime.authKey, authClient)
-    if let httpClient { await httpClient.setupHttpDefault(in: registry) }
+    if let httpClient { await httpClient.synchronize(in: registry, replacing: replaceHTTP) }
   }
   public func initialize() async throws {
     do {
@@ -455,7 +486,8 @@ extension DefaultBonds {
   public static func createDefaultAuthClientWithHttpSync(
     baseURL: URL, storage: any Storage, mode: SessionMode = .bearer, transport: any HTTPTransport
   ) throws -> DefaultAuthClient {
-    try .init(baseURL: baseURL, storage: storage, mode: mode, transport: transport)
+    try .init(
+      baseURL: baseURL, storage: storage, mode: mode, transport: transport, replaceHTTP: false)
   }
   public static func createDefaultAuthClientWithFetchClient(
     baseURL: URL, storage: any Storage, mode: SessionMode = .cookie,
@@ -650,3 +682,213 @@ extension DefaultBonds {
     }
   }
 #endif
+
+/// Empty registration fields are explicit, so a client with no application
+/// fields cannot silently accept an arbitrary dictionary from a form.
+public struct NoRegistrationFields: Encodable, Sendable {
+  public init() {}
+}
+
+public struct BootstrapAuthConfig<Profile: Codable & Sendable, Fields: Encodable & Sendable>:
+  Sendable
+{
+  public typealias Client = JWTClient<Profile>
+  public let baseURL: URL
+  public let storage: any Storage
+  public let transport: any HTTPTransport
+  public let identity: @Sendable (Profile) -> String
+  public var options = Client.Configuration()
+  public var requestEnvelope: String?
+  public var mapRequestBody: (@Sendable ([String: SocketValue], Client.Operation) throws -> Data)?
+  public var profileRequestBody: (@Sendable ([String: SocketValue]) throws -> Data)?
+  public init(
+    profile: Profile.Type, registration: Fields.Type, baseURL: URL, storage: any Storage,
+    transport: any HTTPTransport = HTTPClient(timeout: 10),
+    identity: @escaping @Sendable (Profile) -> String
+  ) {
+    self.baseURL = baseURL
+    self.storage = storage
+    self.transport = transport
+    self.identity = identity
+  }
+  public init(
+    baseURL: URL, storage: any Storage, transport: any HTTPTransport = HTTPClient(timeout: 10)
+  )
+  where Profile == User, Fields == NoRegistrationFields {
+    self.init(
+      profile: User.self, registration: NoRegistrationFields.self, baseURL: baseURL,
+      storage: storage, transport: transport, identity: { $0.id })
+  }
+  fileprivate func create() throws -> Client {
+    if let requestEnvelope, requestEnvelope.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    {
+      throw AuthError.invalidResponse
+    }
+    var settings = options
+    settings.mapBody = { operation, bytes in
+      switch operation {
+      case .login, .register, .profile:
+        let object = try JSONDecoder().decode([String: SocketValue].self, from: bytes)
+        if operation == .profile {
+          if let profileRequestBody { return try profileRequestBody(object) }
+        } else if let mapRequestBody {
+          return try mapRequestBody(object, operation)
+        }
+        if let requestEnvelope {
+          return try JSONEncoder().encode([requestEnvelope: object])
+        }
+      default: break
+      }
+      return try options.mapBody(operation, bytes)
+    }
+    return try Client(
+      baseURL: baseURL, storage: storage, http: transport, configuration: settings,
+      identity: identity)
+  }
+}
+
+private func bootstrapObject<Value: Encodable>(_ value: Value) throws -> [String: SocketValue] {
+  let data = try JSONEncoder().encode(value)
+  guard case .object(let object) = try JSONDecoder().decode(SocketValue.self, from: data)
+  else { throw AuthError.invalidResponse }
+  return object
+}
+
+extension JWTClient {
+  /// Only send fields changed by the typed edit, including explicit nulls for
+  /// optional properties omitted by Codable. Compute the diff inside the actor.
+  public func updateProfileFields(_ edit: @Sendable (inout Profile) throws -> Void) async throws
+    -> Profile
+  {
+    guard let user else { throw AuthError.notSignedIn }
+    let encoded = try JSONEncoder().encode(user)
+    var draft = try JSONDecoder().decode(Profile.self, from: encoded)
+    try edit(&draft)
+    let before = try bootstrapObject(user)
+    let after = try bootstrapObject(draft)
+    var patch = after.filter { before[$0.key] != $0.value }
+    for key in before.keys where after[key] == nil { patch[key] = .null }
+    if patch.isEmpty { return user }
+    return try await updateProfile(patch)
+  }
+}
+
+/// One typed account per scene. A request waits for an active restoration
+/// only. Login, registration and the restore itself use the raw transport.
+public actor BootstrapAccount<Profile: Codable & Sendable, Fields: Encodable & Sendable> {
+  public typealias Client = JWTClient<Profile>
+  public static var bond: Bond<BootstrapAccount> { Bond("auth-client") }
+  public nonisolated let client: Client
+  private var restoration: Task<Profile?, Error>?
+  private var destroyed = false
+  fileprivate init(_ client: Client) { self.client = client }
+  public var user: Profile? { get async { await client.user } }
+  public var accessToken: String? { get async { await client.accessToken } }
+  public func subscribe() async -> AsyncStream<Client.Event> { await client.events() }
+  @discardableResult public func initialize() async throws -> Profile? {
+    guard !destroyed else { throw CancellationError() }
+    if let restoration { return try await restoration.value }
+    let task = Task { [client] in try await client.restore() }
+    restoration = task
+    defer { restoration = nil }
+    return try await task.value
+  }
+  public func whenRestored() async throws {
+    _ = await restoration?.result
+    try Task.checkCancellation()
+    if destroyed { throw CancellationError() }
+  }
+  fileprivate func authorization() async throws -> String? {
+    try await whenRestored()
+    return await client.accessToken
+  }
+  public func setSession(_ session: Client.Session) async throws {
+    try await client.setSession(session)
+  }
+  public func login(
+    email: String, password: String, remember: Bool? = nil, twoFactorToken: String? = nil
+  ) async throws -> Profile {
+    var values: [String: SocketValue] = ["email": .string(email), "password": .string(password)]
+    if let remember { values["remember"] = .bool(remember) }
+    if let twoFactorToken { values["twoFactorToken"] = .string(twoFactorToken) }
+    return try await client.login(values)
+  }
+  public func register(
+    email: String, password: String, name: String? = nil, metadata: [String: SocketValue]? = nil,
+    fields: Fields
+  ) async throws -> Profile {
+    var values = try bootstrapObject(fields)
+    guard values["email"] == nil, values["password"] == nil else { throw AuthError.invalidResponse }
+    values["email"] = .string(email)
+    values["password"] = .string(password)
+    if let name { values["name"] = .string(name) }
+    if let metadata { values["metadata"] = .object(metadata) }
+    if let name = values["name"] {
+      guard case .string = name else { throw AuthError.invalidResponse }
+    }
+    if let metadata = values["metadata"] {
+      guard case .object = metadata else { throw AuthError.invalidResponse }
+    }
+    return try await client.register(values)
+  }
+  public func register(
+    email: String, password: String, name: String? = nil, metadata: [String: SocketValue]? = nil
+  ) async throws -> Profile where Fields == NoRegistrationFields {
+    try await register(
+      email: email, password: password, name: name, metadata: metadata, fields: .init())
+  }
+  public func updateProfile(_ edit: @Sendable (inout Profile) throws -> Void) async throws
+    -> Profile
+  {
+    try await client.updateProfileFields(edit)
+  }
+  public func logout() async throws { try await client.logout() }
+  public func refresh() async throws -> Profile { try await client.refresh() }
+  public func destroy() async {
+    destroyed = true
+    restoration?.cancel()
+    await client.destroy()
+  }
+}
+
+public struct DefaultJWTClient<Profile: Codable & Sendable, Fields: Encodable & Sendable>: Sendable
+{
+  public let authClient: BootstrapAccount<Profile, Fields>
+  public let httpClient: BootstrapHTTP?
+  private let replaceHTTP: Bool
+  fileprivate init(
+    _ config: BootstrapAuthConfig<Profile, Fields>, sync: Bool, fetch: URL? = nil,
+    transport: (any HTTPTransport)? = nil
+  ) throws {
+    let account = BootstrapAccount<Profile, Fields>(try config.create())
+    authClient = account
+    replaceHTTP = fetch != nil
+    httpClient =
+      sync
+      ? try BootstrapHTTP(
+        baseURL: fetch ?? config.baseURL, transport: transport ?? config.transport,
+        scheme: config.options.authScheme, token: { try await account.authorization() }) : nil
+  }
+  public func setupAuthDefault(in registry: isolated BondRegistry) {
+    registry.setProvider(BootstrapAccount<Profile, Fields>.bond, authClient)
+    httpClient?.synchronize(in: registry, replacing: replaceHTTP)
+  }
+}
+
+extension DefaultBonds {
+  public static func createDefaultAuthClient<P, F>(_ config: BootstrapAuthConfig<P, F>) throws
+    -> DefaultJWTClient<P, F>
+  {
+    try .init(config, sync: false)
+  }
+  public static func createDefaultAuthClientWithHttpSync<P, F>(_ config: BootstrapAuthConfig<P, F>)
+    throws -> DefaultJWTClient<P, F>
+  {
+    try .init(config, sync: true)
+  }
+  public static func createDefaultAuthClientWithFetchClient<P, F>(
+    _ config: BootstrapAuthConfig<P, F>, baseURL: URL? = nil, transport: (any HTTPTransport)? = nil
+  ) throws -> DefaultJWTClient<P, F> {
+    try .init(config, sync: true, fetch: baseURL ?? config.baseURL, transport: transport)
+  }
+}

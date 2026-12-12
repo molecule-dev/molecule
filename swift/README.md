@@ -3,7 +3,7 @@
 SwiftPM exposes four libraries on Swift 6, macOS 14 and iOS 17. Linux builds the same models, providers and HTTP client. On Linux, install the OpenSSL and SQLite development headers (`libssl-dev` and `libsqlite3-dev` on Debian or Ubuntu).
 
 - `MoleculeCore` provides typed provider keys, state and storage actors, themes, catalogs, validation, navigation, query caching and event sinks.
-- `MoleculeAuth` implements the user resource client. Pass a URL ending in `/api` and an application-owned storage provider to `AuthViewModel`. The client isolates its cookies from shared browser state.
+- `MoleculeAuth` implements the user resource client. Pass a URL ending in `/api` and an application-owned storage provider to `AuthViewModel`. The client isolates its cookies from shared browser state. For APIs with custom profiles and rotating refresh credentials, use `JWTClient<Profile>` with a stable identity function, secure storage and application-specific endpoint mappings.
 - `MoleculeUI` includes the SwiftUI account flow and controls. Use the `moleculeTheme` environment value to override the system light and dark defaults.
 - `MoleculeFeatures` includes data views, editors, media, upload and device services. Apple hosts must supply the relevant usage descriptions for microphone, calendar and Face ID access, and configure their audio session on iOS.
 
@@ -22,6 +22,7 @@ python3 scripts/parity.py --check --reports .build/tests.log
 node scripts/sync-locales.mjs --check
 node scripts/sync-theme.mjs --check
 node scripts/sync-icons.mjs --check
+node scripts/sync-class-map.mjs --check
 python3 scripts/sync-fonts.py --check
 ```
 
@@ -33,4 +34,4 @@ To test the Swift browser adapter in Chromium, install `@playwright/test` in a N
 
 `parity.json` inventories the app workspaces and hashes package metadata and source files. A verified entry names an implemented native contract and passing tests in `parity-evidence.json`. Framework variants can share one native implementation when they expose the same behavior. Partial entries identify narrower implementations. Unported entries have no recorded coverage. Apple-only UI compilation is a separate CI gate.
 
-To update the catalogs and tokens, run all three Node scripts and `python3 scripts/sync-fonts.py` without `--check`. Review upstream changes before updating any source hash in the evidence file. Regenerate the inventory with `python3 scripts/parity.py --reports .build/tests.log` and format both manifests using Prettier.
+To update the catalogs and tokens, run all four Node scripts and `python3 scripts/sync-fonts.py` without `--check`. Review upstream changes before updating any source hash in the evidence file. Regenerate the inventory with `python3 scripts/parity.py --reports .build/tests.log` and format both manifests using Prettier.
