@@ -21,6 +21,11 @@ public class BondConfiguration {
                   env.getProperty("MOLECULE_API_KEY"),
                   env.getProperty("MOLECULE_SERVICES_URL"),
                   null);
+      if ("molecule".equals(env.getProperty("molecule.ai-translation")))
+        Translation.providers(registry).setProvider(new BrokerTranslation(broker.get()));
+      beans
+          .getBeanProvider(Translation.class)
+          .ifAvailable(provider -> Translation.providers(registry).setProvider(provider));
       if ("molecule".equals(env.getProperty("molecule.web-search")))
         new WebSearch(registry).setProvider(broker.get().webSearch());
       beans

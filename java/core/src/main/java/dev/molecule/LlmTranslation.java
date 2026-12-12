@@ -63,8 +63,12 @@ public final class LlmTranslation implements Translation {
 
   @Override
   public List<Language> getSupportedLanguages(String type) {
+    return languageList("languages");
+  }
+
+  static List<Language> languageList(String table) {
     return TABLES
-        .required("languages")
+        .required(table)
         .valueStream()
         .map(n -> new Language(n.textValue(), languageName(n.textValue()), null))
         .toList();

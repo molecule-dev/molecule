@@ -176,6 +176,23 @@ public final class Broker {
     }
     int status = response.status();
     var text = (String) response.data();
+    if (name.equals("ai-translation") && (status < 200 || status >= 300)) {
+      JsonNode error;
+      try {
+        error = JSON.readTree(text);
+      } catch (IOException malformed) {
+        error = JSON.createObjectNode();
+      }
+      String reason =
+          error
+              .path("error")
+              .asText(
+                  text.isEmpty() ? "no details" : text.substring(0, Math.min(200, text.length())));
+      throw new Failure(
+          "molecule.dev translation error (" + status + "): " + reason,
+          status,
+          error.path("errorKey").textValue());
+    }
     if (bounded) {
       boolean success = status >= 200 && status < 300;
       JsonNode result;

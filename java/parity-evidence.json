@@ -786,6 +786,17 @@
       }
     ]
   },
+  "@molecule/api-ai-translation-molecule": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/BrokerTranslation.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedTranslations",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTranslationTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-vector-store": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
@@ -915,6 +926,31 @@
         "mode": "contract",
         "case": "publishedObservability",
         "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-analytics-axiom": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/AxiomAnalytics.java",
+      "java/core/src/main/java/dev/molecule/AxiomIngester.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAnalytics",
+        "path": "java/core/src/test/java/dev/molecule/AnalyticsDeliveryTest.java"
+      }
+    ]
+  },
+  "@molecule/api-analytics-http": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/HttpAnalytics.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAnalytics",
+        "path": "java/core/src/test/java/dev/molecule/AnalyticsDeliveryTest.java"
       }
     ]
   },
@@ -2560,6 +2596,20 @@
         "mode": "contract",
         "case": "publishedObservability",
         "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-logger-axiom": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/AxiomLogger.java",
+      "java/core/src/main/java/dev/molecule/AxiomIngester.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedLogger",
+        "path": "java/core/src/test/java/dev/molecule/AxiomLoggerTest.java"
       }
     ]
   },

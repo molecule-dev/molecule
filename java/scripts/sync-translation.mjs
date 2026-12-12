@@ -29,6 +29,7 @@ function text(value) {
   return value.text
 }
 const languages = values(await source('provider.ts'), 'LANGUAGE_CODES').map(text)
+const hosted = values(await source('../../molecule/src/provider.ts'), 'LANGUAGE_CODES').map(text)
 const func = (await source('prompt.ts')).statements.find(
   (s) => ts.isFunctionDeclaration(s) && s.name.text === 'systemPrompt',
 )
@@ -37,10 +38,13 @@ if (!ts.isTemplateExpression(intro) || intro.templateSpans.length !== 3)
   throw new Error('Unexpected translation introduction')
 const template =
   intro.head.text + intro.templateSpans.map((part, i) => '{' + i + '}' + part.literal.text).join('')
-const output = await format(JSON.stringify({ languages, template, lines: lines.map(text) }), {
-  parser: 'json',
-  printWidth: 100,
-})
+const output = await format(
+  JSON.stringify({ languages, hosted, template, lines: lines.map(text) }),
+  {
+    parser: 'json',
+    printWidth: 100,
+  },
+)
 if (process.argv.includes('--check')) {
   if ((await readFile(target, 'utf8')) !== output)
     throw new Error('LLM translation languages or prompt changed')

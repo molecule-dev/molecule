@@ -505,12 +505,43 @@ public class ProviderConfiguration {
     return registry -> provider.ifAvailable(value -> new Permissions(registry).setProvider(value));
   }
 
+  private static AxiomIngester axiom(Environment env) {
+    var stamp = new java.util.LinkedHashMap<String, Object>();
+    for (String key : java.util.List.of("env", "service", "region", "version")) {
+      var value = env.getProperty("molecule.axiom." + key);
+      if (value == null && key.equals("env")) value = env.getProperty("NODE_ENV");
+      if (value != null && !value.isEmpty()) stamp.put(key, value);
+    }
+    var cfg =
+        new AxiomIngester.Config(
+            env.getProperty("AXIOM_TOKEN"),
+            env.getProperty("AXIOM_DATASET"),
+            env.getProperty("AXIOM_ORG_ID"),
+            env.getProperty("AXIOM_EDGE_URL"),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            stamp);
+    return new AxiomIngester(cfg, java.time.Clock.systemUTC(), null, System.err::println);
+  }
+
   @Bean
   @ConditionalOnProperty(name = "molecule.logger")
   @ConditionalOnMissingBean
   Logging.Logger logger(Environment env) {
     return switch (env.getRequiredProperty("molecule.logger")) {
       case "console" -> Logging.consoleLogger();
+      case "axiom" ->
+          new AxiomLogger(
+              axiom(env),
+              Logging.consoleLogger(),
+              Logging.Level.parse(env.getProperty("molecule.axiom.level")),
+              !"object".equals(env.getProperty("molecule.axiom.fields-mode")));
       case "loglevel" -> new Logging.LogLevel().provider();
       default -> throw new IllegalArgumentException("Unknown logger bond");
     };
@@ -578,7 +609,16 @@ public class ProviderConfiguration {
   @Bean
   @ConditionalOnProperty(name = "molecule.analytics")
   @ConditionalOnMissingBean(Analytics.Sink.class)
-  RemoteBonds.Analytics analytics(Environment env, RemoteBonds.Transport transport) {
+  Analytics.Sink analytics(Environment env, RemoteBonds.Transport transport) {
+    if ("http".equals(env.getProperty("molecule.analytics")))
+      return new HttpAnalytics(
+          env.getProperty("MOLECULE_ANALYTICS_URL"),
+          env.getProperty("molecule.analytics.source"),
+          null,
+          null,
+          java.time.Clock.systemUTC());
+    if ("axiom".equals(env.getProperty("molecule.analytics")))
+      return new AxiomAnalytics(axiom(env), java.time.Clock.systemUTC());
     return RemoteBonds.analytics(env.getRequiredProperty("molecule.analytics"), env, transport);
   }
 
