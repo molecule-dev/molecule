@@ -4668,5 +4668,22 @@
         "case": "SesTest#test_ses"
       }
     ]
+  },
+  "@molecule/api-resource-task": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/rails/task.rb",
+      "lib/molecule/rails/task_input.rb",
+      "lib/molecule/rails/resource_input.rb",
+      "lib/molecule/rails/tasks_controller.rb",
+      "lib/molecule/rails.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/tasks_test.rb",
+        "case": "RailsTest#test_task_routes"
+      }
+    ]
   }
 }

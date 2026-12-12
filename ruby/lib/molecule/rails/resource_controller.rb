@@ -14,6 +14,10 @@ module Molecule
       return renew_session(claims) if @user
       return if public_read?
 
+      unauthorized_resource
+    end
+
+    def unauthorized_resource
       resource_error('resource.error.unauthorized', 'Unauthorized.', 401)
     end
 

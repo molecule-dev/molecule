@@ -4805,7 +4805,7 @@
       "@molecule/api-middleware-validation",
       "@molecule/api-resource"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-resource-template": {
     "group": "resources",

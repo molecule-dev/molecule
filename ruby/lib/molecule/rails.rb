@@ -17,6 +17,7 @@ require_relative 'rails/follows_controller'
 require_relative 'rails/articles_controller'
 require_relative 'rails/bookmarks_controller'
 require_relative 'rails/tags_controller'
+require_relative 'rails/tasks_controller'
 require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
@@ -87,4 +88,13 @@ Molecule::Engine.routes.append do
   get '/tags/:slug/resources', to: 'molecule/tags#resources'
   post '/:resource_type/:resource_id/tags', to: 'molecule/tags#attach'
   delete '/:resource_type/:resource_id/tags/:tag_id', to: 'molecule/tags#detach'
+end
+
+Molecule::Engine.routes.append do
+  get '/tasks', to: 'molecule/tasks#index'
+  post '/tasks', to: 'molecule/tasks#create'
+  post '/tasks/reorder', to: 'molecule/tasks#reorder'
+  get '/tasks/:id', to: 'molecule/tasks#show'
+  put '/tasks/:id', to: 'molecule/tasks#update'
+  delete '/tasks/:id', to: 'molecule/tasks#destroy'
 end
