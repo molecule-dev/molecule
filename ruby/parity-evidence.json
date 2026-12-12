@@ -2046,5 +2046,61 @@
         "case": "SecretsTest#test_layers"
       }
     ]
+  },
+  "@molecule/api-email-templates": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/email_templates.rb",
+      "lib/molecule/email_templates/html.rb",
+      "lib/molecule/i18n.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/email_templates_test.rb",
+        "case": "EmailTemplatesTest#test_registry"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/email_templates_test.rb",
+        "case": "EmailTemplatesTest#test_render"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/email_templates_test.rb",
+        "case": "EmailTemplatesTest#test_html"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/email_templates_test.rb",
+        "case": "EmailTemplatesTest#test_send"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/email_templates_test.rb",
+        "case": "EmailTemplatesTest#test_missing"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/email_templates_test.rb",
+        "case": "EmailTemplatesTest#test_capture"
+      }
+    ]
+  },
+  "@molecule/api-i18n": {
+    "status": "partial",
+    "implementation": ["lib/molecule/i18n.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/email_templates_test.rb",
+        "case": "EmailTemplatesTest#test_translation"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/email_templates_test.rb",
+        "case": "EmailTemplatesTest#test_catalog"
+      }
+    ]
   }
 }

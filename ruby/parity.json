@@ -2949,7 +2949,7 @@
     "version": "1.0.5",
     "sha256": "9ad69a51889dced9d445f1381726b88477dc16b48d380aa44c3407372a2f9900",
     "dependencies": ["@molecule/api-emails", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-emails-inbound": {
     "group": "core",
@@ -3082,7 +3082,7 @@
     "version": "1.0.7",
     "sha256": "35afea42e6a7cb92626bd5addec565e2e6a1b71860533182da6094a455faf3ee",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-image": {
     "group": "core",
