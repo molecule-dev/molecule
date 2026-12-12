@@ -2691,7 +2691,15 @@
       "source": "packages/api/bonds/drug-database/rxnorm",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-drug-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published RxNorm concept groups, NDCs, related data and deprecated interaction statuses",
+          "path": "elixir/apps/molecule_core/test/lookups_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/lookups.ex"]
     },
     "@molecule/api-email-templates": {
       "group": "core",
@@ -5245,7 +5253,15 @@
       "source": "packages/api/bonds/nutrition-database/open-food-facts",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-nutrition-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published Open Food Facts search, servings, barcode lookup and throttling",
+          "path": "elixir/apps/molecule_core/test/lookups_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/lookups.ex"]
     },
     "@molecule/api-oauth": {
       "group": "core",
@@ -7395,15 +7411,29 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "case": "environment and Doppler resolve secrets without changing callers",
           "path": "elixir/apps/molecule_core/test/services_test.exs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "published doppler TTL, cached misses, environment fallback, writes, probes, denial and recovery",
+          "path": "elixir/apps/molecule_core/test/doppler_test.exs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "a denied concurrent probe invalidates in-flight reads and prevents environment fallback",
+          "path": "elixir/apps/molecule_core/test/doppler_test.exs"
         }
       ],
-      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
+      "implementation": [
+        "elixir/apps/molecule_core/lib/services.ex",
+        "elixir/apps/molecule_core/lib/lookups.ex",
+        "elixir/apps/molecule_core/lib/doppler.ex"
+      ]
     },
     "@molecule/api-secrets-env": {
       "group": "bonds",

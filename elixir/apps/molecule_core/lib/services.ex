@@ -44,26 +44,6 @@ defmodule Molecule.Services do
   end
 end
 
-defmodule Molecule.Secrets.Doppler do
-  @behaviour Molecule.Secrets
-  @impl true
-  def get(opts, key) do
-    params = Keyword.take(opts, [:project, :config]) ++ [format: "json"]
-
-    with {:ok, token} <- Molecule.Services.credential(opts, "DOPPLER_TOKEN"),
-         {:ok, values} when is_map(values) <-
-           Molecule.Services.request(opts,
-             url: "https://api.doppler.com/v3/configs/config/secrets/download",
-             auth: {:bearer, token},
-             params: params
-           ) do
-      Map.get(values, key)
-    else
-      _ -> if Keyword.get(opts, :fallback_to_env, true), do: System.get_env(key)
-    end
-  end
-end
-
 defmodule Molecule.Analytics.Mixpanel do
   @behaviour Molecule.Analytics
   @impl true
