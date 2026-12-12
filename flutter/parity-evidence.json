@@ -219,6 +219,61 @@
     ],
     "sourceSha256": "281eb02f99ea27c1902edd309835049427180e80ea81215939a443c8f5803aa5"
   },
+  "@molecule/app-address-display-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "address formats partial localities, optional lines and dial targets"
+      }
+    ],
+    "sourceSha256": "0eb67cbd07d96d31af5868a343a3597a1d141b18e7090107eedc3b34d48364f1"
+  },
+  "@molecule/app-address-display-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "address formats partial localities, optional lines and dial targets"
+      }
+    ],
+    "sourceSha256": "75e2362c132b00720dcdb2641d957940b0d056b4ee4b9375288004a668b1a6d2"
+  },
+  "@molecule/app-address-display-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "address formats partial localities, optional lines and dial targets"
+      }
+    ],
+    "sourceSha256": "d58bfddad55faf2f99a76c64716e3e1ad98a2cc71eab03317940ba5577193646"
+  },
+  "@molecule/app-address-display-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "address formats partial localities, optional lines and dial targets"
+      }
+    ],
+    "sourceSha256": "20e9e3c8b7f07a93aaa5428ccd21d2bca3b67c577008394579be0239bb1a0103"
+  },
+  "@molecule/app-address-display-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "address formats partial localities, optional lines and dial targets"
+      }
+    ],
+    "sourceSha256": "ed1f0757cd61f585316d418124c842b98554aa2cd47ea5d958cc21f57b90f510"
+  },
   "@molecule/app-adjustment-slider-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/values.dart"],
@@ -1887,6 +1942,61 @@
       }
     ],
     "sourceSha256": "506ec657c6426fbf4012fdbb60c41bdf6bcb24eb33e52ddff9ab535daa3f7bbe"
+  },
+  "@molecule/app-contact-display-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "contact card and row separate links, open gesture and nested actions"
+      }
+    ],
+    "sourceSha256": "0c92e9fabf087cc097b23465e01e184ea095b66b66e43ca93f77aa8109da434f"
+  },
+  "@molecule/app-contact-display-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "contact card and row separate links, open gesture and nested actions"
+      }
+    ],
+    "sourceSha256": "44fd74389a766daab55fbdd7976e0fe51772e82b9d50d4ffd5164e21a99e93d7"
+  },
+  "@molecule/app-contact-display-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "contact card and row separate links, open gesture and nested actions"
+      }
+    ],
+    "sourceSha256": "7839a58a102b445e55d48db65460bc40f2c8510c014d66059a42cbdbdced493b"
+  },
+  "@molecule/app-contact-display-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "contact card and row separate links, open gesture and nested actions"
+      }
+    ],
+    "sourceSha256": "9227ece590011bcbd56e8f0c9649a8c55fef5adc6c8625f95880120aad9f74da"
+  },
+  "@molecule/app-contact-display-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "contact card and row separate links, open gesture and nested actions"
+      }
+    ],
+    "sourceSha256": "e3e56a6fc7aa9b015f4d289931b0c09e112abb99d547105c5839c7626343d3c9"
   },
   "@molecule/app-copy-link-field-angular": {
     "status": "verified",
@@ -3989,6 +4099,61 @@
       }
     ],
     "sourceSha256": "6a2388d7e9ea3691fd89f1fc90edeb257115250a7038fb337a55735a854ad85f"
+  },
+  "@molecule/app-info-display-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "definition fields adapt from two columns to one and retain header actions"
+      }
+    ],
+    "sourceSha256": "4574994246c750e7b1dae2e362465e31de63ae56f8ca1f59e34f9aa0cea0a9bf"
+  },
+  "@molecule/app-info-display-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "definition fields adapt from two columns to one and retain header actions"
+      }
+    ],
+    "sourceSha256": "70eefe6eca96746ad5771116ab0bdea5d059f1c61096f5ffdbabb27b54026cbe"
+  },
+  "@molecule/app-info-display-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "definition fields adapt from two columns to one and retain header actions"
+      }
+    ],
+    "sourceSha256": "61031ff0205cbc3522f6a6ab3ff7459054d7eb848105bd6ecd6d61dd5f6a7301"
+  },
+  "@molecule/app-info-display-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "definition fields adapt from two columns to one and retain header actions"
+      }
+    ],
+    "sourceSha256": "a300339ebff2411d2552f80b4b8b189fc18b88a9cd8693cff3ef75799481cbd1"
+  },
+  "@molecule/app-info-display-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/contacts_test.dart",
+        "case": "definition fields adapt from two columns to one and retain header actions"
+      }
+    ],
+    "sourceSha256": "55ea9519d95c7a4f851221bc160d770574e798a0a40edea01961837031c0f3cb"
   },
   "@molecule/app-kanban": {
     "status": "verified",

@@ -36,3 +36,4 @@ export 'src/mini_charts.dart';
 export 'src/social.dart';
 export 'src/messages.dart';
 export 'src/oauth.dart';
+export 'src/contacts.dart';
