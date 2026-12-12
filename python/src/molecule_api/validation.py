@@ -17,7 +17,7 @@ _STRICT_EMAIL = re.compile(
     rf"(?:\[?[0-9]{{1,3}}(?:\.[0-9]{{1,3}}){{3}}\]?|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{{2,}})"
 )
 _UUID = re.compile(
-    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}",
+    r"(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-8][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}|ffffffff-ffff-ffff-ffff-ffffffffffff)",
     re.IGNORECASE | re.ASCII,
 )
 
