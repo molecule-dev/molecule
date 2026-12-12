@@ -2211,6 +2211,26 @@
       },
       {
         "input": "01234567-0123-7000-8000-0123456789ab",
+        "expected": true
+      },
+      {
+        "input": "1ec9414c-232a-6b00-b3c8-9e6bdeced846",
+        "expected": true
+      },
+      {
+        "input": "320c3d4d-cc00-875b-8ec9-32d5f69181c0",
+        "expected": true
+      },
+      {
+        "input": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF",
+        "expected": true
+      },
+      {
+        "input": "550e8400-e29b-91d4-a716-446655440000",
+        "expected": false
+      },
+      {
+        "input": "ffffffff-ffff-ffff-ffff-fffffffffffe",
         "expected": false
       },
       {

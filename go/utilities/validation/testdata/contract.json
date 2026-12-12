@@ -14,6 +14,26 @@
     },
     {
       "value": "00000000-0000-7000-a000-000000000000",
+      "matches": true
+    },
+    {
+      "value": "1ec9414c-232a-6b00-b3c8-9e6bdeced846",
+      "matches": true
+    },
+    {
+      "value": "320c3d4d-cc00-875b-8ec9-32d5f69181c0",
+      "matches": true
+    },
+    {
+      "value": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF",
+      "matches": true
+    },
+    {
+      "value": "550e8400-e29b-91d4-a716-446655440000",
+      "matches": false
+    },
+    {
+      "value": "ffffffff-ffff-ffff-ffff-fffffffffffe",
       "matches": false
     },
     {
@@ -22,7 +42,7 @@
     },
     {
       "value": "ffffffff-ffff-ffff-ffff-ffffffffffff",
-      "matches": false
+      "matches": true
     },
     {
       "value": "go-invalid",
