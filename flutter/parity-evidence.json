@@ -7296,6 +7296,17 @@
       }
     ]
   },
+  "@molecule/app-notification-center-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification panel exposes unread state, retry, actions and empty content"
+      }
+    ],
+    "sourceSha256": "fdf933bf2debeb7ca9b863fad5788ccfbca464f4aaf9d67a30455a2734b75a31"
+  },
   "@molecule/app-notification-center-default": {
     "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/notifications.dart"],
@@ -7314,6 +7325,180 @@
         "case": "notification center recovers from fetch failure, merges pages and realtime, acknowledges reads"
       }
     ]
+  },
+  "@molecule/app-notification-center-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification panel exposes unread state, retry, actions and empty content"
+      }
+    ],
+    "sourceSha256": "fa85693a299b553e552b51bd04e306d9955d72149277f582cf180dcc1c5a6315"
+  },
+  "@molecule/app-notification-center-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification panel exposes unread state, retry, actions and empty content"
+      }
+    ],
+    "sourceSha256": "c5c8ad4aa5b681254ca0f1b7b1dd8fd44a4c1856eed36ec4835c28c2f713c7f7"
+  },
+  "@molecule/app-notification-center-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification panel exposes unread state, retry, actions and empty content"
+      }
+    ],
+    "sourceSha256": "f7f7c98e48ed5b4dad7c2a6518bc3db8d4c867977da23489394af213c4b06081"
+  },
+  "@molecule/app-notification-center-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification panel exposes unread state, retry, actions and empty content"
+      }
+    ],
+    "sourceSha256": "dda2f1039065bee0b064b50120e46e1a0d4ab9ef6c2a60129da6f062f708a8d3"
+  },
+  "@molecule/app-notification-feed-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification feed formats relative times and activates only linked rows"
+      }
+    ],
+    "sourceSha256": "e09306aa787b2acaec2bed19a9766cc58c73436db4a5562b24c390cdc67e7f5e"
+  },
+  "@molecule/app-notification-feed-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification feed formats relative times and activates only linked rows"
+      }
+    ],
+    "sourceSha256": "0570e6f26a2254b6296baf4af5686369669c67a49f5c0a7cf4eea42d422a2c64"
+  },
+  "@molecule/app-notification-feed-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification feed formats relative times and activates only linked rows"
+      }
+    ],
+    "sourceSha256": "25f132faab1c76681d3ded87b83a8400dd73308d30765edd064cb62d0344f54a"
+  },
+  "@molecule/app-notification-feed-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification feed formats relative times and activates only linked rows"
+      }
+    ],
+    "sourceSha256": "96082595f0b9dbeb94a4db40e60408e46b675aeb0c1e7434dff0e75631386a40"
+  },
+  "@molecule/app-notification-feed-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notification feed formats relative times and activates only linked rows"
+      }
+    ],
+    "sourceSha256": "283d8a7215b290d6bad96476d0fee671f9e6c219c8c920693775e13cbe0564bf"
+  },
+  "@molecule/app-notifications-page-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page drops superseded responses, paginates, resets filters and reloads writes"
+      },
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page recovers from malformed payloads and empty responses"
+      }
+    ],
+    "sourceSha256": "c5aebc2a21b4a79189a4899d822fdd5dea8a5d8d4f2e4e29ba42160fdafe2596"
+  },
+  "@molecule/app-notifications-page-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page drops superseded responses, paginates, resets filters and reloads writes"
+      },
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page recovers from malformed payloads and empty responses"
+      }
+    ],
+    "sourceSha256": "db2697847b321e963b13841bbc25db2ca456ab52812cf58934fad21928e0553f"
+  },
+  "@molecule/app-notifications-page-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page drops superseded responses, paginates, resets filters and reloads writes"
+      },
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page recovers from malformed payloads and empty responses"
+      }
+    ],
+    "sourceSha256": "ce727aa5cc13740b18dec02b34edb52a3101e52f116ddf9b9cfedba7eb55205d"
+  },
+  "@molecule/app-notifications-page-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page drops superseded responses, paginates, resets filters and reloads writes"
+      },
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page recovers from malformed payloads and empty responses"
+      }
+    ],
+    "sourceSha256": "a45d791ca90897ce40fb0f8081c957260d841c5d0ed05b86a6daf110494c9ed5"
+  },
+  "@molecule/app-notifications-page-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/notification_views.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page drops superseded responses, paginates, resets filters and reloads writes"
+      },
+      {
+        "path": "packages/molecule_providers/test/notification_views_test.dart",
+        "case": "notifications page recovers from malformed payloads and empty responses"
+      }
+    ],
+    "sourceSha256": "e46c9d20308b81f357129027f9e182fe70a04f12955ab68da4004206c9a59a78"
   },
   "@molecule/app-now-playing-bar-angular": {
     "status": "verified",
