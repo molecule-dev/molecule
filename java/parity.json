@@ -2939,21 +2939,48 @@
       "source": "packages/api/utilities/feed-podcast",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedPodcast",
+          "path": "java/core/src/test/java/dev/molecule/PodcastFeedTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/PodcastFeed.java"]
     },
     "@molecule/api-feed-rss": {
       "group": "utilities",
       "source": "packages/api/utilities/feed-rss",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedFeeds",
+          "path": "java/core/src/test/java/dev/molecule/SyndicationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Syndication.java",
+        "java/core/src/main/java/dev/molecule/PodcastFeed.java"
+      ]
     },
     "@molecule/api-feed-rss-parser": {
       "group": "utilities",
       "source": "packages/api/utilities/feed-rss-parser",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedReader",
+          "path": "java/core/src/test/java/dev/molecule/FeedReaderTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/FeedReader.java"]
     },
     "@molecule/api-flights": {
       "group": "core",

@@ -294,7 +294,10 @@
     "@molecule/api-webhook-capture": "1.0.4",
     "@molecule/api-workflow": "1.0.4",
     "amqplib": "2.2.0",
-    "@molecule/api-streak": "1.0.8"
+    "@molecule/api-streak": "1.0.8",
+    "@molecule/api-feed-podcast": "1.0.4",
+    "@molecule/api-feed-rss": "1.0.4",
+    "@molecule/api-feed-rss-parser": "1.0.6"
   },
   "devDependencies": {
     "typescript": "6.0.3"

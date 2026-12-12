@@ -1538,6 +1538,42 @@
       }
     ]
   },
+  "@molecule/api-feed-podcast": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/PodcastFeed.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPodcast",
+        "path": "java/core/src/test/java/dev/molecule/PodcastFeedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Syndication.java",
+      "java/core/src/main/java/dev/molecule/PodcastFeed.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFeeds",
+        "path": "java/core/src/test/java/dev/molecule/SyndicationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss-parser": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/FeedReader.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedReader",
+        "path": "java/core/src/test/java/dev/molecule/FeedReaderTest.java"
+      }
+    ]
+  },
   "@molecule/api-flights": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Flights.java"],

@@ -207,6 +207,10 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "recurring-schedule" ->
           BeanDefinitionBuilder.genericBeanDefinition(
               Schedule.class, () -> RecurringSchedule::nextOccurrence);
+      case "feed-podcast" ->
+          BeanDefinitionBuilder.genericBeanDefinition(PodcastFeed.class, PodcastFeed::new);
+      case "feed-rss" ->
+          BeanDefinitionBuilder.genericBeanDefinition(Syndication.class, Syndication::new);
       case "slug" ->
           BeanDefinitionBuilder.genericBeanDefinition(Slugifier.class, () -> Slugs::slugify);
       case "spaced-repetition" ->

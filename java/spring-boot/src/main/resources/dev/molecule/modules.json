@@ -46,6 +46,8 @@
   "@molecule/api-esign",
   "@molecule/api-external-auth",
   "@molecule/api-feature-flags",
+  "@molecule/api-feed-podcast",
+  "@molecule/api-feed-rss",
   "@molecule/api-flights",
   "@molecule/api-fx-rates",
   "@molecule/api-geolocation",
