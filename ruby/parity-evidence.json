@@ -4043,5 +4043,80 @@
         "case": "LeaderboardTest#test_leaderboard"
       }
     ]
+  },
+  "@molecule/api-ai-decisions-jev": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/decisions/provider.rb",
+      "lib/molecule/providers/decisions/limits.rb",
+      "lib/molecule/providers/decisions/wire.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/decisions_test.rb",
+        "case": "DecisionsTest#test_jev"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jeff": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/decisions/provider.rb",
+      "lib/molecule/providers/decisions/limits.rb",
+      "lib/molecule/providers/decisions/wire.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/decisions_test.rb",
+        "case": "DecisionsTest#test_jeff"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-kev": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/decisions/provider.rb",
+      "lib/molecule/providers/decisions/limits.rb",
+      "lib/molecule/providers/decisions/wire.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/decisions_test.rb",
+        "case": "DecisionsTest#test_kev"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-laya": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/decisions/provider.rb",
+      "lib/molecule/providers/decisions/limits.rb",
+      "lib/molecule/providers/decisions/wire.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/decisions_test.rb",
+        "case": "DecisionsTest#test_laya"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-intern-decision": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/decisions/provider.rb",
+      "lib/molecule/providers/decisions/limits.rb",
+      "lib/molecule/providers/decisions/wire.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/decisions_test.rb",
+        "case": "DecisionsTest#test_intern_decision"
+      }
+    ]
   }
 }

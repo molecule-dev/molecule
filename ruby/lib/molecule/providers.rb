@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'providers/passwords'
+require_relative 'providers/decisions/provider'
 require_relative 'providers/permissions/custom'
 require_relative 'providers/permissions/casbin'
 require_relative 'providers/oauth/factories'
@@ -55,6 +56,7 @@ module Molecule
       'web-search-brave' => [:'web-search', -> { Brave.new }],
       'web-search-molecule' => [:'web-search', -> { Hosted::WebSearch.new }],
       **Geo::FACTORIES,
+      **Decisions::FACTORIES,
       **OAuth::FACTORIES,
       'payments-capture' => [:payments, -> { PaymentsCapture.new }],
       'two-factor-otplib' => [:'two-factor', lambda {

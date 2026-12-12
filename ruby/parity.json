@@ -260,7 +260,7 @@
     "version": "1.1.3",
     "sha256": "0c67cd2b17e6443e1ee13ccf147136c32a736194b4eb8418b7934340d5275b38",
     "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-jeff": {
     "group": "bonds",
@@ -268,7 +268,7 @@
     "version": "1.1.3",
     "sha256": "24faa78a6b43a76d97a5292947c95c7eb7996136e915125922c6998987f40340",
     "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-jev": {
     "group": "bonds",
@@ -276,7 +276,7 @@
     "version": "1.1.4",
     "sha256": "ac2f946e330ce92cc7db060e65fff04c0b5e3253130820599dc9e05d6a23b6c5",
     "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-kev": {
     "group": "bonds",
@@ -284,7 +284,7 @@
     "version": "1.0.3",
     "sha256": "f07e282fe0a3142ca08a3b037bddc2cfc1b366d84263ab75164846d12c0cd8a1",
     "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-laya": {
     "group": "bonds",
@@ -292,7 +292,7 @@
     "version": "1.1.5",
     "sha256": "4863d4583764ddf6c89923882e81d946da8772629a13014b5eb9817f61ed6852",
     "dependencies": ["@molecule/api-ai-decisions", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-liquid-d1": {
     "group": "bonds",
