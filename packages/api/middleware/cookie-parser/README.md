@@ -172,6 +172,7 @@ function createCookieParserMiddleware(
 | Provider                | Package                                          |
 | ----------------------- | ------------------------------------------------ |
 | Cookie Parser (Express) | `@molecule/api-middleware-cookie-parser-express` |
+| Cookie Parser (Fastify) | `@molecule/api-middleware-cookie-parser-fastify` |
 | Cookie Parser (Hono)    | `@molecule/api-middleware-cookie-parser-hono`    |
 | Cookie Parser (NestJS)  | `@molecule/api-middleware-cookie-parser-nestjs`  |
 
