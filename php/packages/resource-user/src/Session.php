@@ -39,23 +39,31 @@ final class Session
         return str_replace('\\n', "\n", $key);
     }
 
-    private function cookieName(string $name): string
+    public function cookieName(string $name): string
     {
         return app()->isProduction() && $name !== 'mol_auth' ? '__Host-'.$name : $name;
     }
 
-    /** @param array<string,mixed> $user */
-    public function issue(array $user, int $status): JsonResponse
+    public function cookie(string $name, string $value, int $expires): Cookie
+    {
+        $partitioned = env('MOL_CROSS_SITE_COOKIES') === '1';
+
+        return new Cookie($this->cookieName($name), $value, $expires, '/', null, app()->isProduction() || $partitioned, $name !== 'mol_auth', false, $partitioned ? 'none' : 'lax', $partitioned);
+    }
+
+    /** @param array<string,mixed> $user
+     * @param array{oauthServer:string,oauthId:string}|null $oauth */
+    public function issue(array $user, int $status, ?array $oauth = null): JsonResponse
     {
         $id = (string) Str::uuid();
         $now = time();
         $expires = $now + Jwt::expiresTime();
         $device = $this->devices->register($user['id'], mb_substr(request()->userAgent() ?? '', 0, 512), $expires);
-        $payload = ['id' => $id, 'userId' => $user['id'], 'deviceId' => $device, 'iat' => $now];
+        $payload = ['id' => $id, 'userId' => $user['id'], 'deviceId' => $device, 'iat' => $now] + ($oauth ?? []);
         $token = $this->jwt->sign($payload, ['algorithm' => $this->algorithm()], $this->key(true));
-        $response = response()->json(['props' => $user, 'accessToken' => $token, 'user' => $user], $status, ['Authorization' => 'Bearer '.$token]);
+        $response = response()->json($oauth !== null ? ['props' => $user] : ['props' => $user, 'accessToken' => $token, 'user' => $user], $status, ['Authorization' => 'Bearer '.$token]);
         foreach (['token' => $token, 'sessionId' => $id, 'mol_auth' => '1'] as $name => $value) {
-            $response->headers->setCookie(new Cookie($this->cookieName($name), $value, $expires, '/', null, app()->isProduction(), $name !== 'mol_auth', false, 'lax'));
+            $response->headers->setCookie($this->cookie($name, $value, $expires));
         }
 
         return $response;
@@ -97,7 +105,7 @@ final class Session
         }
         $response = response()->json(['success' => true]);
         foreach (['token', 'sessionId', 'mol_auth'] as $name) {
-            $response->headers->clearCookie($this->cookieName($name), '/', null, app()->isProduction(), $name !== 'mol_auth', 'lax');
+            $response->headers->setCookie($this->cookie($name, '', 1));
             if ($name !== $this->cookieName($name)) {
                 $response->headers->clearCookie($name);
             }

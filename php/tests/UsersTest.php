@@ -24,6 +24,7 @@ use Molecule\Providers\JsonWebToken;
 use Molecule\Providers\MemoryRateLimit;
 use Molecule\Providers\Totp;
 use Molecule\Providers\WebCryptoJwt;
+use Molecule\Session;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -417,6 +418,136 @@ JS], __DIR__.'/published');
         $this->send('PATCH', $path.'/password', [], $cookies)->assertStatus(429)->assertHeader('Retry-After')->assertJsonPath('errorKey', 'user.error.tooManyRequests');
         $this->send('PATCH', '/me', ['email' => 'new@example.test'], $cookies)->assertStatus(429);
         $this->send('PATCH', $path, ['name' => 'Allowed'], $cookies)->assertOk();
+    }
+
+    public function test_partitioned_preview_session_cookie_flags(): void
+    {
+        $_SERVER['MOL_CROSS_SITE_COOKIES'] = $_ENV['MOL_CROSS_SITE_COOKIES'] = '1';
+        $session = app(Session::class);
+        foreach (['token', 'sessionId', 'oauth_state', 'oauth_verifier', 'oauth_redirect', 'mol_auth'] as $name) {
+            $cookie = $session->cookie($name, 'example', time() + 60);
+            self::assertSame('none', $cookie->getSameSite());
+            self::assertTrue($cookie->isSecure());
+            self::assertTrue($cookie->isPartitioned());
+            self::assertSame($name !== 'mol_auth', $cookie->isHttpOnly());
+            self::assertNull($cookie->getDomain());
+            self::assertSame('/', $cookie->getPath());
+        }
+    }
+
+    public function test_oauth_pkce_and_errors(): void
+    {
+        $_SERVER['APP_ORIGIN'] = $_ENV['APP_ORIGIN'] = 'https://app.example.test';
+        $node = new Process(['node', __DIR__.'/published/oauth-login.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $ref = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $registry = app(Bonds::class);
+        $registry->bond('oauth', 'fixture', new class
+        {
+            /** @param array<string,string> $params */
+            public function getAuthorizeUrl(array $params): string
+            {
+                return 'https://example.test/start?'.http_build_query($params);
+            }
+
+            public function verify(): null
+            {
+                return null;
+            }
+        });
+        $registry->bond('oauth', 'empty', new class
+        {
+            public function getAuthorizeUrl(): null
+            {
+                return null;
+            }
+        });
+        self::assertCount(5, $ref['rows']);
+        foreach ($ref['rows'] as $row) {
+            $want = $row['response'];
+            $response = $this->send('GET', '/oauth/'.$row['provider'].'?redirect_to='.rawurlencode($row['path']))->assertStatus($want['statusCode']);
+            if (isset($want['body'])) {
+                $response->assertExactJson($want['body']);
+            }
+            foreach ($row['cookies'] as $key => $expected) {
+                $cookie = $response->getCookie($key, false);
+                self::assertNotNull($cookie);
+                $options = $expected['options'];
+                self::assertSame($options['httpOnly'], $cookie->isHttpOnly());
+                self::assertSame($options['secure'], $cookie->isSecure());
+                self::assertSame($options['sameSite'], $cookie->getSameSite());
+                self::assertSame($options['path'], $cookie->getPath());
+                if ($key === 'oauth_redirect') {
+                    self::assertSame($expected['value'], $cookie->getValue() ?? '');
+                }
+                if ($expected['value'] !== '') {
+                    self::assertEqualsWithDelta($options['maxAge'] / 1000, $cookie->getExpiresTime() - time(), 2);
+                }
+            }
+            if (isset($want['headers'])) {
+                $state = $response->getCookie('oauth_state', false)?->getValue();
+                $verifier = $response->getCookie('oauth_verifier', false)?->getValue();
+                self::assertIsString($state);
+                self::assertIsString($verifier);
+                self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/D', $state);
+                self::assertMatchesRegularExpression('/^[a-zA-Z0-9_-]{43}$/D', $verifier);
+                parse_str((string) parse_url($want['headers']['Location'], PHP_URL_QUERY), $expectedParams);
+                $expectedParams['state'] = $state;
+                $expectedParams['codeChallenge'] = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+                parse_str((string) parse_url((string) $response->headers->get('Location'), PHP_URL_QUERY), $actual);
+                self::assertEquals($expectedParams, $actual);
+            }
+        }
+        self::assertCount(6, $ref['errors']);
+        foreach ($ref['errors'] as $row) {
+            $want = $row['response'];
+            $response = $this->send('POST', '/log-in/oauth', $row['body'], ['oauth_state' => 'valid'])->assertStatus($want['statusCode'])->assertExactJson($want['body']);
+            foreach ($row['clear'] as $key) {
+                $response->assertCookieExpired($key);
+            }
+        }
+    }
+
+    public function test_verified_oauth_identity_and_collision(): void
+    {
+        $_SERVER['APP_ORIGIN'] = $_ENV['APP_ORIGIN'] = 'https://app.example.test';
+        $fixture = new class
+        {
+            public bool $verified = false;
+
+            public string $subject = 'identity';
+
+            /** @var list<string|null> */
+            public array $args = [];
+
+            /** @return array<string,mixed> */
+            public function verify(string $code, ?string $verifier, ?string $redirect): array
+            {
+                $this->args = [$code, $verifier, $redirect];
+
+                return ['username' => '--user :)@provider', 'oauthServer' => 'fixture', 'oauthId' => $this->subject, 'email' => 'Owner@example.test', 'emailVerified' => $this->verified, 'oauthData' => ['label' => 'private']];
+            }
+        };
+        app(Bonds::class)->bond('oauth', 'fixture', $fixture);
+        $login = fn () => $this->send('POST', '/log-in/oauth', ['server' => 'fixture', 'code' => 'x', 'state' => 'valid', 'redirect_uri' => 'https://outside.test', 'codeVerifier' => 'untrusted'], ['oauth_state' => 'valid', 'oauth_verifier' => 'expected', 'oauth_redirect' => '//outside.test']);
+        $input = ['email' => 'owner@example.test', 'password' => bin2hex(random_bytes(14))];
+        $old = $this->send('POST', '', $input)->assertCreated();
+        $id = $old->json('user.id');
+        $login()->assertStatus(409)->assertJsonPath('errorKey', 'user.error.oauthEmailCollision');
+        self::assertSame(['x', 'expected', 'https://app.example.test'], $fixture->args);
+        $fixture->verified = true;
+        $success = $login()->assertOk()->assertJsonPath('props.id', $id)->assertJsonPath('props.emailVerified', true)->assertJsonMissingPath('props.oauthData')->assertJsonMissingPath('props.oauthId')->assertJsonMissingPath('accessToken');
+        $this->send('GET', '/me', [], ['token' => $old->json('accessToken')])->assertUnauthorized();
+        $this->send('POST', '/log-in', $input)->assertForbidden();
+        $this->send('GET', '/me', [], ['token' => $success->getCookie('token', false)?->getValue() ?? ''])->assertOk()->assertJsonPath('props.id', $id)->assertJsonMissingPath('props.oauthData');
+        $login()->assertOk()->assertJsonPath('props.id', $id);
+        $fixture->subject = 'another';
+        $login()->assertStatus(409);
+        $fixture->subject = 'identity';
+        DB::table('users')->where('id', $id)->update(['twoFactorSecret' => 'enabled']);
+        $login()->assertForbidden()->assertJsonPath('twoFactorRequired', true);
+        DB::table('users')->where('id', $id)->delete();
+        $created = $login()->assertOk()->assertJsonPath('props.username', 'user')->assertJsonMissingPath('props.passwordHash');
+        self::assertNotSame($id, $created->json('props.id'));
     }
 
     public function test_password_recovery(): void

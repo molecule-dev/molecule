@@ -38,6 +38,13 @@ if (! Schema::hasColumn('users', 'avatar')) {
         $table->boolean('emailVerified')->default(false);
     });
 }
+if (! Schema::hasColumn('users', 'oauthServer')) {
+    Schema::table('users', static function (Blueprint $table): void {
+        $table->string('oauthServer', 128)->nullable();
+        $table->string('oauthId', 512)->nullable();
+        $table->unique(['oauthServer', 'oauthId']);
+    });
+}
 if (! Schema::hasTable('devices')) {
     Schema::create('devices', static function (Blueprint $table): void {
         $table->uuid('id')->primary();
