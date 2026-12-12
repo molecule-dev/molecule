@@ -30,6 +30,8 @@ def scan_packages() -> dict:
         for path in ROOT.glob(f"{pattern}/package.json")
     }
     evidence = load_json(JAVA / "parity-evidence.json")
+    pins = load_json(JAVA / "reference/package.json")["dependencies"]
+    locked = load_json(JAVA / "reference/package-lock.json")["packages"]
     for path in sorted(manifests):
         manifest = load_json(path)
         name = manifest["name"]
@@ -45,6 +47,15 @@ def scan_packages() -> dict:
         port = evidence.get(name)
         if port is not None:
             validate_evidence(name, port)
+            if port["status"] == "verified":
+                published = locked.get("node_modules/" + name, {})
+                if (
+                    pins.get(name) != manifest["version"]
+                    or published.get("version") != manifest["version"]
+                    or not published.get("integrity", "").startswith("sha512-")
+                    or not published.get("resolved", "").startswith("https://registry.npmjs.org/")
+                ):
+                    raise ValueError(f"{name} needs a published reference at {manifest['version']}")
         packages[name] = {
             "group": relative.parts[2],
             "source": relative.as_posix(),

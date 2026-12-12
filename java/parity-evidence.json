@@ -1,4 +1,70 @@
 {
+  "@molecule/api-agent-run": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-vector-store-chroma": {
     "status": "partial",
     "implementation": [
@@ -10,6 +76,17 @@
         "mode": "local-live",
         "case": "vectorSearch",
         "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
       }
     ]
   },
@@ -55,6 +132,17 @@
       }
     ]
   },
+  "@molecule/api-breach-check": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/BreachCheck.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRangeRequests",
+        "path": "java/core/src/test/java/dev/molecule/BreachCheckTest.java"
+      }
+    ]
+  },
   "@molecule/api-cache-memcached": {
     "status": "partial",
     "implementation": [
@@ -80,6 +168,17 @@
         "mode": "local-live",
         "case": "liveCaches",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
       }
     ]
   },
@@ -657,6 +756,28 @@
       }
     ]
   },
+  "@molecule/api-ocr": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-paracrine": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
   "@molecule/api-queue-memory": {
     "status": "partial",
     "implementation": [
@@ -682,6 +803,17 @@
         "mode": "local-live",
         "case": "rabbitRedelivery",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-rank-score": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/RankScore.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "rankAlgorithms",
+        "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
       }
     ]
   },
@@ -724,6 +856,39 @@
         "mode": "contract",
         "case": "providerRequests",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-slug": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Slugs.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "slugCandidates",
+        "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-spaced-repetition": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SpacedRepetition.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "reviewSchedules",
+        "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-search": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
       }
     ]
   }

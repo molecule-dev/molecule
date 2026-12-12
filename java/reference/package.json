@@ -39,6 +39,23 @@
     "@molecule/api-locales-trash": "1.0.2",
     "@molecule/api-locales-uploads": "1.1.1",
     "@molecule/api-locales-user": "1.2.2",
-    "@molecule/api-locales-user-payments": "1.0.6"
+    "@molecule/api-locales-user-payments": "1.0.6",
+    "@molecule/api-breach-check": "1.0.3",
+    "@molecule/api-database": "1.4.0",
+    "@molecule/api-rank-score": "1.0.4",
+    "@molecule/api-slug": "1.0.4",
+    "@molecule/api-spaced-repetition": "1.0.3",
+    "@molecule/api-utilities-validation": "1.0.4",
+    "@molecule/api-agent-run": "1.1.1",
+    "@molecule/api-ai-embeddings": "1.1.1",
+    "@molecule/api-ai-image-generation": "1.1.1",
+    "@molecule/api-ai-speech": "1.1.1",
+    "@molecule/api-ai-translation": "1.1.1",
+    "@molecule/api-ai-vector-store": "1.0.3",
+    "@molecule/api-ai-video-generation": "1.2.1",
+    "@molecule/api-code-sandbox": "1.10.0",
+    "@molecule/api-ocr": "1.1.1",
+    "@molecule/api-paracrine": "1.1.0",
+    "@molecule/api-web-search": "1.1.2"
   }
 }

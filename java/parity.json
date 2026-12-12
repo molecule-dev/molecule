@@ -45,7 +45,15 @@
       "source": "packages/api/core/agent-run",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-agent-runtime-claude-code": {
       "group": "bonds",
@@ -336,7 +344,15 @@
       "source": "packages/api/core/ai-embeddings",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-ai-embeddings-embeddinggemma": {
       "group": "bonds",
@@ -390,7 +406,15 @@
       "source": "packages/api/core/ai-image-generation",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -550,7 +574,15 @@
       "source": "packages/api/core/ai-speech",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-ai-speech-audio8": {
       "group": "bonds",
@@ -641,7 +673,15 @@
       "source": "packages/api/core/ai-translation",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-ai-translation-amazon": {
       "group": "bonds",
@@ -703,7 +743,15 @@
       "source": "packages/api/core/ai-vector-store",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-ai-vector-store-chroma": {
       "group": "bonds",
@@ -749,7 +797,15 @@
       "source": "packages/api/core/ai-video-generation",
       "version": "1.2.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-ai-video-generation-kandinsky": {
       "group": "bonds",
@@ -1068,7 +1124,15 @@
       "source": "packages/api/utilities/breach-check",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRangeRequests",
+          "path": "java/core/src/test/java/dev/molecule/BreachCheckTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/BreachCheck.java"]
     },
     "@molecule/api-cache": {
       "group": "core",
@@ -1219,7 +1283,15 @@
       "source": "packages/api/core/code-sandbox",
       "version": "1.10.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-code-sandbox-docker": {
       "group": "bonds",
@@ -3282,7 +3354,15 @@
       "source": "packages/api/core/ocr",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-ocr-llm": {
       "group": "bonds",
@@ -3344,7 +3424,15 @@
       "source": "packages/api/core/paracrine",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-paracrine-file": {
       "group": "bonds",
@@ -3721,7 +3809,15 @@
       "source": "packages/api/utilities/rank-score",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "rankAlgorithms",
+          "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/RankScore.java"]
     },
     "@molecule/api-rate-limit": {
       "group": "core",
@@ -4675,7 +4771,15 @@
       "source": "packages/api/utilities/slug",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "slugCandidates",
+          "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Slugs.java"]
     },
     "@molecule/api-sms": {
       "group": "core",
@@ -4717,7 +4821,15 @@
       "source": "packages/api/utilities/spaced-repetition",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "reviewSchedules",
+          "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/SpacedRepetition.java"]
     },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",
@@ -5071,7 +5183,15 @@
       "source": "packages/api/core/web-search",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviderAccess",
+          "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
     },
     "@molecule/api-web-search-brave": {
       "group": "bonds",

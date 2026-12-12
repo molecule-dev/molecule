@@ -18,7 +18,7 @@ public class RealtimeConfiguration implements WebSocketConfigurer {
     registry.addHandler(new Rooms(), "/api/realtime");
   }
 
-  private static final class Rooms extends TextWebSocketHandler {
+  static final class Rooms extends TextWebSocketHandler {
     private final Map<String, Set<WebSocketSession>> rooms = new HashMap<>();
     private final ObjectMapper json = new ObjectMapper();
 
@@ -45,17 +45,30 @@ public class RealtimeConfiguration implements WebSocketConfigurer {
     }
 
     private void publish(String room, Set<WebSocketSession> clients) throws IOException {
-      var presence = clients.stream().map(c -> Map.of("id", c.getId())).toList();
-      var update = frame("presence", Map.of("room", room, "presence", presence));
-      for (var client : clients) {
-        if (!client.isOpen()) continue;
-        try {
-          client.sendMessage(update);
-        } catch (IllegalStateException | IOException closed) {
-          // The peer can finish closing between isOpen() and sendMessage().
-          if (client.isOpen()) throw closed;
+      int previous;
+      do {
+        previous = clients.size();
+        var presence = clients.stream().map(c -> Map.of("id", c.getId())).toList();
+        var update = frame("presence", Map.of("room", room, "presence", presence));
+        for (var iterator = clients.iterator(); iterator.hasNext(); ) {
+          var client = iterator.next();
+          if (!client.isOpen()) {
+            iterator.remove();
+            continue;
+          }
+          try {
+            client.sendMessage(update);
+          } catch (IllegalStateException | IOException closed) {
+            // Tomcat can still report OPEN while its remote endpoint is already closed.
+            iterator.remove();
+            System.getLogger(Rooms.class.getName())
+                .log(
+                    System.Logger.Level.DEBUG,
+                    "Presence recipient disconnected during delivery",
+                    closed);
+          }
         }
-      }
+      } while (!clients.isEmpty() && clients.size() != previous);
     }
 
     @Override
