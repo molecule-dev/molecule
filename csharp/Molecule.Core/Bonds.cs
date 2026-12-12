@@ -44,6 +44,40 @@ public sealed class Bonds
   }
 
   public bool Strict { get; set; }
+  private readonly List<string> expected = [];
+  public bool IsBonded(string category, string? name = null)
+  {
+    lock (gate) return providers.ContainsKey(new(category, name));
+  }
+  public void ExpectBond(string category)
+  {
+    lock (gate) if (!expected.Contains(category)) expected.Add(category);
+  }
+  public void UnexpectBond(string category)
+  {
+    lock (gate) expected.Remove(category);
+  }
+  public void Reset()
+  {
+    lock (gate) providers.Clear();
+  }
+  public void ValidateBonds()
+  {
+    lock (gate)
+    {
+      List<string> missing = [], named = [];
+      foreach (var type in expected)
+      {
+        if (IsBonded(type)) continue;
+        if (providers.Keys.Any(k => k.Category == type)) named.Add(type);
+        else missing.Add(type);
+      }
+      List<string> errors = [];
+      if (missing.Count > 0) errors.Add($"Missing required bond providers: {string.Join(", ", missing)}. Wire them in setupBonds() before starting the server.");
+      if (named.Count > 0) errors.Add($"Bond types expected as singletons but bonded ONLY as named providers: {string.Join(", ", named)}. These ARE wired — the bug is the expectBond() call in the core package for each type, which no setupBonds() wiring can satisfy. Either drop that expectBond() (if the category is named and/or optional) or have its setProvider promote a provider to the singleton.");
+      if (errors.Count > 0) throw new InvalidOperationException(string.Join(" ", errors));
+    }
+  }
 
   public void Bond(string category, object? provider, string? name = null)
   {

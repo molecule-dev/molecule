@@ -45,7 +45,15 @@
       "source": "packages/api/core/agent-run",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-agent-runtime-claude-code": {
       "group": "bonds",
@@ -336,7 +344,15 @@
       "source": "packages/api/core/ai-embeddings",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-embeddings-embeddinggemma": {
       "group": "bonds",
@@ -390,7 +406,15 @@
       "source": "packages/api/core/ai-image-generation",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -550,7 +574,15 @@
       "source": "packages/api/core/ai-speech",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-speech-audio8": {
       "group": "bonds",
@@ -641,7 +673,15 @@
       "source": "packages/api/core/ai-translation",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-translation-amazon": {
       "group": "bonds",
@@ -703,7 +743,15 @@
       "source": "packages/api/core/ai-vector-store",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-vector-store-chroma": {
       "group": "bonds",
@@ -738,7 +786,15 @@
       "source": "packages/api/core/ai-video-generation",
       "version": "1.2.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ai-video-generation-kandinsky": {
       "group": "bonds",
@@ -1161,7 +1217,15 @@
       "source": "packages/api/core/code-sandbox",
       "version": "1.10.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-code-sandbox-docker": {
       "group": "bonds",
@@ -3069,7 +3133,15 @@
       "source": "packages/api/core/ocr",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-ocr-llm": {
       "group": "bonds",
@@ -3486,7 +3558,15 @@
       "source": "packages/api/utilities/rank-score",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedScoresCoverAllAlgorithmsAndTimestampConversions",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/RankingTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/Ranking.cs"]
     },
     "@molecule/api-rate-limit": {
       "group": "core",
@@ -4811,7 +4891,15 @@
       "source": "packages/api/core/web-search",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedProviderExportsShareRegistryAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"]
     },
     "@molecule/api-web-search-brave": {
       "group": "bonds",

@@ -1,4 +1,81 @@
 {
+  "@molecule/api-agent-run": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-embeddings": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-image-generation": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-speech": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-vector-store": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-video-generation": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
   "@molecule/api-bond": {
     "checks": [
       {
@@ -9,6 +86,17 @@
     ],
     "implementation": ["csharp/Molecule.Core/Bonds.cs"],
     "status": "partial"
+  },
+  "@molecule/api-code-sandbox": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
   },
   "@molecule/api-locales-ai": {
     "checks": [
@@ -417,6 +505,28 @@
     "implementation": ["csharp/Molecule.Core/Locales.cs"],
     "status": "verified"
   },
+  "@molecule/api-ocr": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-rank-score": {
+    "checks": [
+      {
+        "case": "PublishedScoresCoverAllAlgorithmsAndTimestampConversions",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/RankingTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Utilities/Ranking.cs"],
+    "status": "verified"
+  },
   "@molecule/api-spaced-repetition": {
     "checks": [
       {
@@ -426,6 +536,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Utilities/SpacedRepetition.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-web-search": {
+    "checks": [
+      {
+        "case": "PublishedProviderExportsShareRegistryAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreProviderTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   }
 }
