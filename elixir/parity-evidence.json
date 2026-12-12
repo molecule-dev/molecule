@@ -4968,5 +4968,27 @@
         "path": "elixir/apps/molecule_web/test/streak_test.exs"
       }
     ]
+  },
+  "@molecule/api-recurring-schedule": {
+    "implementation": ["elixir/apps/molecule_core/lib/recurring.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published recurrence validation, UTC offsets, ISO weeks, leap days, negative month dates and bounds",
+        "path": "elixir/apps/molecule_core/test/recurring_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-leaderboard": {
+    "implementation": ["elixir/apps/molecule_core/lib/leaderboard.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published leaderboard aggregations, stable ties, pagination, scope isolation and stored rollups",
+        "path": "elixir/apps/molecule_core/test/leaderboard_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

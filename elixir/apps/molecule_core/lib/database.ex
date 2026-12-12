@@ -192,7 +192,8 @@ defmodule Molecule.Database do
                  {2_026_121_217, Molecule.Database.ModerationMigration},
                  {2_026_121_218, Molecule.Database.PreferencesMigration},
                  {2_026_121_219, Molecule.Database.DeviceMigration},
-                 {2_026_121_220, Molecule.Database.StreakMigration}
+                 {2_026_121_220, Molecule.Database.StreakMigration},
+                 {2_026_121_221, Molecule.Database.LeaderboardMigration}
                ],
                d,
                o
