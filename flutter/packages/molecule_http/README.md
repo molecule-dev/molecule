@@ -38,8 +38,27 @@ By default GET, HEAD, PUT, DELETE and OPTIONS can retry twice after transient
 network errors, timeouts or 502/503/504 responses. POST and PATCH require a
 nonempty `Idempotency-Key` for retries. Only set that header if the endpoint
 deduplicates requests. Use `RetryPolicy.never` to disable retries. Server
-`Retry-After` can extend the backoff.
+`Retry-After` overrides backoff up to the configured maximum.
 
 Interceptors can transform requests and responses. Do not log request
 credentials or bodies. Transport errors expose method, status and failure kind
 without including a URL, response body or headers.
+
+## Typed decoding and browser requests
+
+`decode<T>(config, parse)` converts a JSON payload into an application model.
+`unwrapList<T>` and `unwrapSingle<T>` distinguish pagination envelopes from
+resources with their own data fields. `utf8Stream` decodes multibyte characters
+across byte chunks. `isAuthFailure`, `isAborted`, `isNoResponse` and
+`serverErrorMessage` classify failures implementing the core `RequestFailure`
+interface.
+
+Concurrent calls share the in-flight auth gate. Calls issued by the restore
+itself bypass the gate. If restore fails or exceeds the three-second default
+wait, public requests proceed. Supply `onGateFailure` to report the failure.
+The API remains responsible for authorization.
+
+The default web transport uses Fetch keepalive for same-origin writes of up
+to 8 KiB while their shared in-flight bodies stay within 48 KiB. Override
+`keepalive` per request to explicitly opt in or out. Injected transports manage
+their own browser credentials and keepalive behavior.

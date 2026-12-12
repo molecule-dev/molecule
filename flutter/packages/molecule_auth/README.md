@@ -41,3 +41,25 @@ external browser automatically.
 
 Pass `httpClient` to replace the transport. Dispose the auth client and close
 any caller-owned transport at shutdown.
+
+## Custom profiles and APIs
+
+Use `TypedAuthClient<Profile, Registration, Update>` with an
+`AuthAdapter<Profile, Registration, Update>` to bind a different wire format.
+The adapter supplies a stable identity function, profile reader, registration
+and update encoders, and merge logic for partial responses. The profile type
+need not contain an `id`. Set `requestEnvelope` for uniform nesting or provide
+`requestBody` and `profileBody` to customize each operation. Paths resolve
+under the API base, including paths written with a leading slash.
+
+Subscribe to `state` for loading, errors, availability and typed profiles.
+The `events` stream emits successful exchanges, logout and keyed failures.
+`sessionRevision` changes on account replacement and logout. Listen to the
+client itself to observe profile changes without reacting to loading states.
+
+For token-only APIs choose `CredentialMode.token`. The client accepts
+`setSession` after an app-owned exchange and coalesces concurrent refreshes.
+Use separate secure keys for `tokenStore` and `refreshStore` on native devices.
+Web token mode keeps credentials in memory only. JWT expiration drives renewal
+when a refresh token and endpoint are available. Parsing a JWT is advisory and
+does not authenticate its contents. Use `restore()` for server validation.

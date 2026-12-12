@@ -26,26 +26,17 @@
     "implementation": [
       "packages/molecule_auth/lib/src/browser.dart",
       "packages/molecule_auth/lib/src/client.dart",
+      "packages/molecule_auth/lib/src/contracts.dart",
       "packages/molecule_auth/lib/src/models.dart",
       "packages/molecule_auth/lib/src/native.dart",
-      "packages/molecule_auth/lib/src/provider.dart"
+      "packages/molecule_auth/lib/src/provider.dart",
+      "packages/molecule_auth/lib/src/token.dart",
+      "packages/molecule_auth/lib/src/transport.dart"
     ],
     "evidence": [
       {
         "path": "packages/molecule_auth/test/auth_test.dart",
-        "case": "registration, self patch, password and logout follow the scaffold router"
-      },
-      {
-        "path": "packages/molecule_auth/test/auth_test.dart",
-        "case": "bonded initialization shares one restore and identifies session changes"
-      },
-      {
-        "path": "packages/molecule_auth/test/auth_test.dart",
-        "case": "restores with the server and invalidates on 401"
-      },
-      {
-        "path": "packages/molecule_auth/test/auth_test.dart",
-        "case": "anonymous restoration does not generate an unauthorized HTTP request"
+        "case": "OAuth sends state and PKCE, accepts props and response header"
       },
       {
         "path": "packages/molecule_auth/test/auth_test.dart",
@@ -53,15 +44,11 @@
       },
       {
         "path": "packages/molecule_auth/test/auth_test.dart",
-        "case": "OAuth sends state and PKCE, accepts props and response header"
+        "case": "anonymous restoration does not generate an unauthorized HTTP request"
       },
       {
         "path": "packages/molecule_auth/test/auth_test.dart",
-        "case": "reset tokens are only sent in the confirmation body"
-      },
-      {
-        "path": "packages/molecule_auth/test/auth_test.dart",
-        "case": "rejects stale account writes queued across a session switch"
+        "case": "bonded initialization shares one restore and identifies session changes"
       },
       {
         "path": "packages/molecule_auth/test/auth_test.dart",
@@ -69,15 +56,71 @@
       },
       {
         "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "registration, self patch, password and logout follow the scaffold router"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
         "case": "rejects incomplete or malformed success envelopes"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "rejects stale account writes queued across a session switch"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "reset tokens are only sent in the confirmation body"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "restores with the server and invalidates on 401"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "transport timeout returns a stable key without credentials"
       },
       {
         "path": "packages/molecule_auth/test/auth_test.dart",
         "case": "unauthenticated writes fail locally"
       },
       {
-        "path": "packages/molecule_auth/test/auth_test.dart",
-        "case": "transport timeout returns a stable key without credentials"
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "JWT timing utilities decode UTF-8 claims and treat malformed credentials as expired"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "a rejected refresh signs out and emits a keyed error without server-echoed credentials"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "concurrent refreshes share one exchange and rotate access and refresh credentials"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "cookie validation and renewal do not expose bearer credentials"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "cross-origin endpoint overrides fail before dispatch"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "custom typed account profiles preserve nested registration and profile request envelopes"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "profile and access token pairs adopt only explicit credentials in either order"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "request and response mappers override envelopes and preserve remember preference"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "scheduled refresh renews expiring credentials and stops after logout"
+      },
+      {
+        "path": "packages/molecule_auth/test/generic_test.dart",
+        "case": "temporary validation failures preserve profile while explicit rejections clear it"
       }
     ],
     "sourceSha256": "1df0060c3ba0d075544b25c61bd195038503d708bdcb32a1183bf9ca12eec8f7"
@@ -405,29 +448,29 @@
       "packages/molecule_http/lib/src/browser.dart",
       "packages/molecule_http/lib/src/client.dart",
       "packages/molecule_http/lib/src/contract.dart",
+      "packages/molecule_http/lib/src/envelopes.dart",
+      "packages/molecule_http/lib/src/gate.dart",
+      "packages/molecule_http/lib/src/keepalive.dart",
+      "packages/molecule_http/lib/src/messages.dart",
       "packages/molecule_http/lib/src/native.dart",
       "packages/molecule_http/lib/src/retry.dart"
     ],
     "evidence": [
       {
-        "path": "packages/molecule_http/test/http_test.dart",
-        "case": "bonded client resolves paths, parameters and JSON bodies"
+        "path": "packages/molecule_http/test/envelopes_test.dart",
+        "case": "list unwrapping accepts bare and named pagination but rejects ambiguous resources"
       },
       {
-        "path": "packages/molecule_http/test/http_test.dart",
-        "case": "awaits restoration before resolving credentials and removes interceptors"
+        "path": "packages/molecule_http/test/envelopes_test.dart",
+        "case": "request failure classification distinguishes rejection, abort and outage"
       },
       {
-        "path": "packages/molecule_http/test/http_test.dart",
-        "case": "rejects cross-origin URLs before sending any credentials"
+        "path": "packages/molecule_http/test/envelopes_test.dart",
+        "case": "server messages exclude malformed bodies and echoed credentials"
       },
       {
-        "path": "packages/molecule_http/test/http_test.dart",
-        "case": "retries transient idempotent requests with Retry-After and a bounded budget"
-      },
-      {
-        "path": "packages/molecule_http/test/http_test.dart",
-        "case": "unkeyed mutations and server errors never replay, keyed PATCH replays identical bytes"
+        "path": "packages/molecule_http/test/envelopes_test.dart",
+        "case": "single unwrapping preserves resource fields and handles missing rows"
       },
       {
         "path": "packages/molecule_http/test/http_test.dart",
@@ -439,11 +482,59 @@
       },
       {
         "path": "packages/molecule_http/test/http_test.dart",
+        "case": "awaits restoration before resolving credentials and removes interceptors"
+      },
+      {
+        "path": "packages/molecule_http/test/http_test.dart",
+        "case": "bonded client resolves paths, parameters and JSON bodies"
+      },
+      {
+        "path": "packages/molecule_http/test/http_test.dart",
+        "case": "rejects cross-origin URLs before sending any credentials"
+      },
+      {
+        "path": "packages/molecule_http/test/http_test.dart",
+        "case": "retries transient idempotent requests with Retry-After and a bounded budget"
+      },
+      {
+        "path": "packages/molecule_http/test/http_test.dart",
         "case": "streaming preserves byte sequences and supports binary uploads"
       },
       {
         "path": "packages/molecule_http/test/http_test.dart",
         "case": "timeouts terminate unkeyed writes and invalid JSON has a typed error"
+      },
+      {
+        "path": "packages/molecule_http/test/http_test.dart",
+        "case": "unkeyed mutations and server errors never replay, keyed PATCH replays identical bytes"
+      },
+      {
+        "path": "packages/molecule_http/test/provider_test.dart",
+        "case": "Retry-After takes precedence including zero and never exceeds maxDelay"
+      },
+      {
+        "path": "packages/molecule_http/test/provider_test.dart",
+        "case": "UTF-8 stream decodes across transport byte boundaries"
+      },
+      {
+        "path": "packages/molecule_http/test/provider_test.dart",
+        "case": "a throwing or stalled gate releases public requests and reports the failure"
+      },
+      {
+        "path": "packages/molecule_http/test/provider_test.dart",
+        "case": "concurrent requests share one restore and recursive restore calls bypass the gate"
+      },
+      {
+        "path": "packages/molecule_http/test/provider_test.dart",
+        "case": "credentials can be overridden and the request header takes precedence"
+      },
+      {
+        "path": "packages/molecule_http/test/provider_test.dart",
+        "case": "keepalive reservations bound small same-origin writes and release exactly once"
+      },
+      {
+        "path": "packages/molecule_http/test/provider_test.dart",
+        "case": "typed decoding distinguishes malformed payloads and preserves response metadata"
       }
     ],
     "sourceSha256": "e70a829aa8b3ee856648fd8bb68ddacb8f667b6217210fd4134a806e271b0627"

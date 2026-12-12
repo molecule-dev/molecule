@@ -12,9 +12,15 @@ enum HttpMethod { get, post, put, patch, delete, head, options }
 
 enum HttpFailure { response, network, timeout, aborted, decode }
 
-/// Deliberately excludes URLs, headers, request bodies and server echoes.
-final class HttpError implements Exception {
-  const HttpError(this.kind, this.method, {this.status = 0});
+/// Diagnostics exclude URLs, request bodies and headers.
+final class HttpError implements RequestFailure {
+  const HttpError(this.kind, this.method, {this.status = 0, this.message});
+  @override
+  final String? message;
+  @override
+  bool get aborted => kind == HttpFailure.aborted;
+  @override
+  int get statusCode => status;
   final HttpFailure kind;
   final HttpMethod method;
   final int status;
@@ -39,6 +45,8 @@ final class RequestConfig {
     this.params = const {},
     this.timeout,
     this.skipAuthGate = false,
+    this.withCredentials,
+    this.keepalive,
     this.data,
     this.retry,
     this.cancellation,
@@ -49,6 +57,7 @@ final class RequestConfig {
   final Map<String, Object?> params;
   final Duration? timeout;
   final bool skipAuthGate;
+  final bool? withCredentials, keepalive;
   final Object? data;
   final RetryPolicy? retry;
   final Cancellation? cancellation;
@@ -60,6 +69,8 @@ final class RequestConfig {
     params: params,
     timeout: timeout,
     skipAuthGate: skipAuthGate,
+    withCredentials: withCredentials,
+    keepalive: keepalive,
     data: data,
     retry: retry,
     cancellation: cancellation,
@@ -86,6 +97,12 @@ typedef AuthFailure = ({HttpMethod method, bool sentCredentials});
 typedef Remove = void Function();
 
 abstract interface class HttpProvider {
+  Uri get baseUrl;
+  Map<String, String> get defaultHeaders;
+  String? get authToken;
+  set authToken(String? value);
+  set tokenResolver(String? Function()? resolve);
+  set authGate(Future<void> Function()? gate);
   Future<HttpResponse<Uint8List>> request(RequestConfig request);
   Future<HttpResponse<Stream<List<int>>>> stream(RequestConfig request);
   Remove addRequestInterceptor(RequestInterceptor handler);
@@ -96,6 +113,41 @@ abstract interface class HttpProvider {
 }
 
 extension ResourceRequests on HttpProvider {
+  Future<HttpResponse<T>> decode<T>(
+    RequestConfig config,
+    T Function(Object?) parse,
+  ) async {
+    final response = await json(config);
+    try {
+      return response.map(parse);
+    } on FormatException {
+      throw HttpError(
+        HttpFailure.decode,
+        config.method,
+        status: response.status,
+      );
+    } on TypeError {
+      throw HttpError(
+        HttpFailure.decode,
+        config.method,
+        status: response.status,
+      );
+    }
+  }
+
+  Stream<String> utf8Stream(RequestConfig config) async* {
+    final response = await stream(config);
+    try {
+      yield* response.data.transform(utf8.decoder);
+    } on FormatException {
+      throw HttpError(
+        HttpFailure.decode,
+        config.method,
+        status: response.status,
+      );
+    }
+  }
+
   Future<HttpResponse<Object?>> json(RequestConfig config) async {
     final response = await request(config);
     try {
@@ -137,3 +189,13 @@ extension ResourceRequests on HttpProvider {
   Future<HttpResponse<Object?>> delete(String path, {Object? data}) =>
       json(RequestConfig(HttpMethod.delete, path, data: data));
 }
+
+bool isHttpError(Object? error) => error is RequestFailure;
+bool isAuthFailure(Object? error) =>
+    error is RequestFailure &&
+    (error.statusCode == 401 || error.statusCode == 403);
+bool isNoResponse(Object? error) =>
+    error is RequestFailure && error.statusCode == 0;
+bool isAborted(Object? error) => error is RequestFailure && error.aborted;
+String? serverErrorMessage(Object? error) =>
+    error is RequestFailure ? error.message : null;

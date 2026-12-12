@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'contract.dart';
+import 'gate.dart';
+import 'messages.dart';
 import 'native.dart' if (dart.library.js_interop) 'browser.dart' as platform;
 import 'retry.dart';
 
@@ -18,7 +20,9 @@ final class HttpClient implements HttpProvider {
     this.retry = const RetryPolicy(),
     this.authScheme = 'Bearer',
     this.tokenResolver,
-    this.authGate,
+    Future<void> Function()? authGate,
+    this.gateTimeout = const Duration(seconds: 3),
+    this.onGateFailure,
     this.withCredentials = false,
     http.Client? transport,
     Future<void> Function(Duration)? delay,
@@ -28,6 +32,7 @@ final class HttpClient implements HttpProvider {
        _transport = transport ?? platform.defaultClient(withCredentials),
        _owned = transport == null,
        _delay = delay ?? Future<void>.delayed {
+    this.authGate = authGate;
     if (!{'http', 'https'}.contains(baseUrl.scheme) ||
         baseUrl.host.isEmpty ||
         baseUrl.userInfo.isNotEmpty ||
@@ -46,7 +51,17 @@ final class HttpClient implements HttpProvider {
   final http.Client _transport;
   final bool _owned;
   final Future<void> Function(Duration) _delay;
-  Future<void> Function()? authGate;
+  final Duration gateTimeout;
+  final void Function(Object)? onGateFailure;
+  AuthGate? _gate;
+  @override
+  set authGate(Future<void> Function()? gate) {
+    _gate = gate == null
+        ? null
+        : AuthGate(gate, timeout: gateTimeout, onFailure: onGateFailure);
+  }
+
+  http.Client? _other;
   String? Function()? tokenResolver;
   String? authToken;
   final _requests = <RequestInterceptor>[];
@@ -66,6 +81,7 @@ final class HttpClient implements HttpProvider {
     _errors.clear();
     _failures.clear();
     if (_owned) _transport.close();
+    _other?.close();
   }
 
   Remove _add<T>(List<T> list, T handler) {
@@ -128,14 +144,19 @@ final class HttpClient implements HttpProvider {
     try {
       var config = original;
       _check(config);
-      if (!config.skipAuthGate && authGate != null)
-        await _untilAbort(config, authGate!());
+      if (!config.skipAuthGate && _gate != null) {
+        await _untilAbort(config, _gate!.wait());
+      }
       for (final interceptor in _requests.toList()) {
         config = await interceptor(config);
       }
       final method = config.method;
       final uri = _uri(config);
       final policy = config.retry ?? retry;
+      final credentials = config.withCredentials ?? withCredentials;
+      final transport = _owned && credentials != withCredentials
+          ? (_other ??= platform.defaultClient(credentials))
+          : _transport;
       final headers = <String, String>{
         for (final header in defaultHeaders.entries)
           header.key.toLowerCase(): header.value,
@@ -180,7 +201,14 @@ final class HttpClient implements HttpProvider {
         final repeatable = policy.allows(method, headers, attempt);
         String? retryAfter;
         Future<HttpResponse<T>?> attemptRequest() async {
-          final response = await _transport.send(request);
+          final response = await (_owned
+              ? platform.send(
+                  transport,
+                  request,
+                  withCredentials: credentials,
+                  keepalive: config.keepalive,
+                )
+              : transport.send(request));
           final status = response.statusCode;
           final normalizedHeaders = {
             for (final entry in response.headers.entries)
@@ -195,7 +223,12 @@ final class HttpClient implements HttpProvider {
               response.reasonPhrase ?? '',
             );
           }
-          await response.stream.drain<void>();
+          final message = await readServerMessage(
+            response.stream,
+            uri,
+            headers,
+            config.data,
+          );
           if (abort.isCompleted) _checkTimedOut(method);
           _check(config);
           if (status == 401) {
@@ -203,12 +236,17 @@ final class HttpClient implements HttpProvider {
               handler((
                 method: method,
                 sentCredentials:
-                    headers.containsKey('authorization') || withCredentials,
+                    headers.containsKey('authorization') || credentials,
               ));
             }
           }
           if (!repeatable || !policy.statuses.contains(status))
-            throw HttpError(HttpFailure.response, method, status: status);
+            throw HttpError(
+              HttpFailure.response,
+              method,
+              status: status,
+              message: message,
+            );
           retryAfter = normalizedHeaders['retry-after'];
           return null;
         }
@@ -226,7 +264,7 @@ final class HttpClient implements HttpProvider {
           throw HttpError(HttpFailure.aborted, method);
         } on http.ClientException catch (error) {
           final transient = RegExp(
-            r'connection (reset|refused|closed)|timed? out|failed to fetch|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|network ?error',
+            r'connection (reset|refused|closed)|timed? out|socket hang up|load failed|fetch failed|failed to fetch|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|network ?error',
             caseSensitive: false,
           ).hasMatch(error.message);
           if (!repeatable || !transient)

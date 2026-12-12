@@ -1,0 +1,159 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'contracts.dart';
+import 'models.dart';
+import 'native.dart' if (dart.library.js_interop) 'browser.dart' as platform;
+
+final class AuthTransport {
+  AuthTransport(Uri base, http.Client? client, this.scheme, this.timeout)
+    : base = base.path.endsWith('/')
+          ? base
+          : base.replace(path: '${base.path}/'),
+      _client = client ?? platform.defaultClient(),
+      _owned = client == null {
+    if (!{'https', 'http'}.contains(base.scheme) ||
+        base.host.isEmpty ||
+        base.hasQuery ||
+        base.hasFragment ||
+        base.userInfo.isNotEmpty) {
+      throw ArgumentError('An absolute HTTP(S) apiBase is required.');
+    }
+    if (!RegExp(r'^[A-Za-z0-9._~-]+$').hasMatch(scheme))
+      throw ArgumentError('Invalid authorization scheme.');
+    if (timeout.inMilliseconds <= 0 || timeout.inMilliseconds > 2147483647)
+      throw RangeError('Invalid timeout.');
+  }
+  final Uri base;
+  final Duration timeout;
+  final String scheme;
+  final bool _owned;
+  final http.Client _client;
+  Completer<void>? _abort;
+
+  Uri endpoint(String path) {
+    if (path.startsWith('//') || path.contains('\\'))
+      throw ArgumentError('Invalid endpoint.');
+    final uri = base.resolve(path.startsWith('/') ? path.substring(1) : path);
+    if (!uri.hasAuthority ||
+        uri.userInfo.isNotEmpty ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        uri.origin != base.origin) {
+      throw ArgumentError(
+        'Account requests must stay on the configured origin.',
+      );
+    }
+    return uri;
+  }
+
+  void close() {
+    if (_abort case final abort? when !abort.isCompleted) abort.complete();
+    if (_owned) _client.close();
+  }
+
+  Future<({AuthJson body, String? token})> send(
+    String method,
+    String path, {
+    Object? data,
+    String? credential,
+    bool allowChallenge = false,
+  }) async {
+    final abort = _abort = Completer<void>();
+    final request =
+        http.AbortableRequest(
+            method,
+            endpoint(path),
+            abortTrigger: abort.future,
+          )
+          ..followRedirects = false
+          ..headers['Accept'] = 'application/json';
+    if (credential != null)
+      request.headers['Authorization'] = '$scheme $credential';
+    if (data != null) {
+      request.headers['Content-Type'] = 'application/json; charset=utf-8';
+      request.body = jsonEncode(data);
+    }
+    final http.Response response;
+    try {
+      response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
+    } on TimeoutException {
+      if (!abort.isCompleted) abort.complete();
+      throw const AuthException('auth.error.requestTimedOut');
+    } on http.ClientException {
+      throw const AuthException('auth.error.requestFailed');
+    } finally {
+      _abort = null;
+    }
+    final status = response.statusCode;
+    final Object? decoded;
+    try {
+      decoded = response.bodyBytes.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw AuthException('auth.error.requestFailed', statusCode: status);
+    }
+    if (decoded is! AuthJson)
+      throw AuthException('auth.error.invalidResponse', statusCode: status);
+    if (status < 200 || status >= 300) {
+      // An API may echo the submitted password or token in its error text.
+      // Keep diagnostic and UI messages free of those credentials.
+      final key = decoded['errorKey'];
+      final message = decoded['error'];
+      final sensitive = <String>{?credential};
+      void scan(Object? data) {
+        if (data is Map) {
+          for (final entry in data.entries) {
+            if (entry.value is String &&
+                RegExp(
+                  'password|secret|code|token|key|state',
+                  caseSensitive: false,
+                ).hasMatch(entry.key.toString())) {
+              sensitive.add(entry.value as String);
+            } else {
+              scan(entry.value);
+            }
+          }
+        } else if (data is Iterable) {
+          data.forEach(scan);
+        }
+      }
+
+      scan(data);
+      bool safe(Object? value) =>
+          value is String &&
+          !sensitive.any((part) => part.isNotEmpty && value.contains(part));
+      throw AuthException(
+        safe(key) && RegExp(r'^[\w.-]+$').hasMatch(key)
+            ? key
+            : 'auth.error.requestFailed',
+        statusCode: status,
+        message: safe(message) ? message : null,
+      );
+    }
+    if (status == 206 || decoded['twoFactorRequired'] == true) {
+      if (allowChallenge && decoded['twoFactorRequired'] == true)
+        return (body: decoded, token: null);
+      throw const AuthException('auth.error.invalidResponse');
+    }
+    final header =
+        response.headers.entries
+            .where((e) => e.key.toLowerCase() == 'authorization')
+            .firstOrNull
+            ?.value ??
+        '';
+    final parts = header.split(' ');
+    final token =
+        parts.length == 2 &&
+            parts.first.toLowerCase() == scheme.toLowerCase() &&
+            parts.last.isNotEmpty
+        ? parts.last
+        : null;
+    return (body: decoded, token: token);
+  }
+}

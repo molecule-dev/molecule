@@ -32,7 +32,10 @@ final class RetryPolicy {
 
   static Duration? retryAfter(String? value, {DateTime? now}) {
     if (value == null) return null;
-    final seconds = int.tryParse(value);
+    value = value.trim();
+    final seconds = RegExp(r'^\d+$').hasMatch(value)
+        ? int.tryParse(value)
+        : null;
     if (seconds != null && seconds >= 0) return Duration(seconds: seconds);
     try {
       final difference = parseHttpDate(value).difference(now ?? DateTime.now());
@@ -42,13 +45,14 @@ final class RetryPolicy {
     }
   }
 
-  Duration delay(int attempt, String? header) {
-    final cap = min(
-      maxDelay.inMilliseconds,
-      baseDelay.inMilliseconds * (1 << min(attempt, 20)),
-    );
-    final jitter = Duration(milliseconds: Random().nextInt(cap + 1));
+  Duration delay(int attempt, String? header, {double Function()? random}) {
     final server = retryAfter(header);
-    return server != null && server > jitter ? server : jitter;
+    if (server != null) return server > maxDelay ? maxDelay : server;
+    final base = baseDelay.inMilliseconds;
+    final jitter =
+        (random ?? Random().nextDouble)() * base * (1 << min(attempt, 20));
+    return Duration(
+      milliseconds: min(maxDelay.inMilliseconds, max(base / 2, jitter).round()),
+    );
   }
 }

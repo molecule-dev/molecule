@@ -1,272 +1,449 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'contracts.dart';
 import 'models.dart';
-import 'provider.dart';
 import 'native.dart' if (dart.library.js_interop) 'browser.dart' as platform;
+import 'provider.dart';
+import 'token.dart';
+import 'transport.dart';
 
-typedef _Json = Map<String, dynamic>;
-
-/// Users resource client. Web sessions rely exclusively on the browser's
-/// HttpOnly cookie. Native apps may supply a secure [TokenStore] for restarts.
-/// An injected HTTP client remains owned by the caller.
-class AuthClient extends ChangeNotifier implements AuthProvider {
-  AuthClient({
+/// The same session engine serves custom API profiles and the users resource.
+class TypedAuthClient<P extends Object, R extends Object, U extends Object>
+    extends ChangeNotifier
+    implements TypedAuthProvider<P, R, U> {
+  TypedAuthClient({
+    required this.adapter,
     Uri? apiBase,
     http.Client? httpClient,
     TokenStore? tokenStore,
+    TokenStore? refreshStore,
+    CredentialMode? mode,
     this.timeout = const Duration(seconds: 30),
     bool Function()? hasSessionHint,
-  }) : _base = _apiRoot(apiBase ?? Uri.base.resolve('/api/')),
-       _http = httpClient ?? platform.defaultClient(),
-       _ownsClient = httpClient == null,
+  }) : _transport = AuthTransport(
+         apiBase ?? Uri.base.resolve('/api/'),
+         httpClient,
+         adapter.scheme,
+         timeout,
+       ),
+       _mode = mode ?? (kIsWeb ? CredentialMode.cookie : CredentialMode.token),
        _store = kIsWeb ? null : tokenStore,
-       _hasSessionHint = hasSessionHint ?? platform.hasSessionHint;
-
-  static Uri _apiRoot(Uri uri) {
-    if (!{'https', 'http'}.contains(uri.scheme) ||
-        uri.host.isEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        uri.userInfo.isNotEmpty) {
-      throw ArgumentError('An absolute HTTP(S) apiBase is required.');
-    }
-    return uri.path.endsWith('/') ? uri : uri.replace(path: '${uri.path}/');
+       _refreshStore = kIsWeb ? null : refreshStore,
+       _hasSessionHint = hasSessionHint ?? platform.hasSessionHint {
+    if (adapter.rejectionStatuses.any((s) => s < 400 || s >= 500))
+      throw RangeError('Expected HTTP 4xx rejection statuses.');
+    if (adapter.refreshBuffer.isNegative)
+      throw ArgumentError('Negative refresh buffer.');
+    if (_store != null && identical(_store, _refreshStore))
+      throw ArgumentError('Use separate secure keys for each token.');
   }
 
-  final Uri _base;
-  final http.Client _http;
-  final bool _ownsClient;
-  final TokenStore? _store;
-  final bool Function() _hasSessionHint;
+  final AuthAdapter<P, R, U> adapter;
   final Duration timeout;
-  User? _user;
-  String? _token;
+  final AuthTransport _transport;
+  final TokenStore? _store, _refreshStore;
+  final CredentialMode _mode;
+  final bool Function() _hasSessionHint;
+  final _events = StreamController<AuthEvent<P>>.broadcast();
+  final _state = ValueNotifier<AuthState<P>>(
+    AuthState(status: AuthStatus.loading, loading: true),
+  );
+  P? _user, _pendingUser;
+  String? _token, _refreshToken, _pendingToken;
   int _session = 0;
   bool _closed = false;
   Future<void> _tail = Future.value();
+  Future<void>? _initialization, _refreshing;
+  Timer? _timer;
+  bool get _tokens => _mode == CredentialMode.token;
 
   @override
-  User? get user => _user;
+  P? get user => _user;
   @override
   int get sessionRevision => _session;
   @override
   bool get isAuthenticated => _user != null;
-
-  /// Available on native only. Web callers use the HttpOnly cookie.
   @override
-  String? get accessToken => _user == null ? null : _token;
+  String? get accessToken => _user == null ? _pendingToken : _token;
+  @override
+  String? get refreshToken => _refreshToken;
+  @override
+  ValueListenable<AuthState<P>> get state => _state;
+  @override
+  Stream<AuthEvent<P>> get events => _events.stream;
 
-  Future<void>? _initialization;
-
-  /// Share one initialization request across the router, HTTP gate and UI.
   @override
   Future<void> initialize() => _initialization ??= restore();
 
   @override
   void dispose() {
     _closed = true;
-    if (_ownsClient) _http.close();
+    _timer?.cancel();
+    _transport.close();
+    _state.dispose();
+    unawaited(_events.close());
     super.dispose();
   }
 
-  // Serialize cookie mutations too. Dropping stale Dart results alone would
-  // still let a late Set-Cookie response overwrite a newer browser session.
-  Future<T> _queue<T>(Future<T> Function() action) {
-    final result = _tail.then((_) {
-      if (_closed) throw StateError('AuthClient is disposed');
-      return action();
+  void _checkOpen() {
+    if (_closed) throw StateError('AuthClient is disposed');
+  }
+
+  AuthStatus get _resolved =>
+      isAuthenticated ? AuthStatus.authenticated : AuthStatus.unauthenticated;
+
+  // Serialize cookie mutations too. A late Set-Cookie can overwrite a newer
+  // browser session even if Dart discards the stale response.
+  Future<T> _queue<T>(Future<T> Function() action, {bool validating = false}) {
+    final result = _tail.then((_) async {
+      _checkOpen();
+      _state.value = AuthState(
+        status: _state.value.status,
+        user: _user,
+        loading: true,
+      );
+      try {
+        final value = await action();
+        if (!_closed) _state.value = AuthState(status: _resolved, user: _user);
+        return value;
+      } catch (error) {
+        if (!_closed) {
+          final key = error is AuthException
+              ? error.key
+              : 'auth.error.requestFailed';
+          final rejected =
+              error is AuthException && _rejected(error.statusCode);
+          _state.value = AuthState(
+            status: validating && !rejected
+                ? AuthStatus.unavailable
+                : _resolved,
+            user: _user,
+            error: key,
+          );
+          _events.add(AuthEvent(AuthEventType.error, error: key));
+        }
+        rethrow;
+      }
     });
-    // The returned result carries failures to the caller. Subsequent requests
-    // must proceed even after a failed login or network outage.
+    // The returned result carries failures. The queue stays usable.
     _tail = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
 
-  void _publish(User? user) {
-    _user = user;
-    if (!_closed) notifyListeners();
+  void _publish(P? profile, {AuthEventType? event}) {
+    _checkOpen();
+    _user = profile;
+    _pendingUser = null;
+    _pendingToken = null;
+    if (event != null) _events.add(AuthEvent(event, user: profile));
+    notifyListeners();
   }
 
-  Future<void> _save(String? token) async {
-    if (kIsWeb) return;
+  Future<void> _save(
+    String? token, {
+    String? refresh,
+    bool replace = false,
+  }) async {
+    if (!_tokens) return;
+    if (token != null && (!RegExp(r'^\S+$').hasMatch(token) || token.isEmpty))
+      throw const AuthException('auth.error.invalidResponse');
+    if (replace || refresh != null) {
+      await _refreshStore?.write(refresh);
+      _refreshToken = refresh;
+    }
     await _store?.write(token);
     _token = token;
   }
 
   Future<void> _clear() async {
+    _timer?.cancel();
     _session++;
-    _token = null;
-    _publish(null);
-    await _store?.write(null);
+    _token = _refreshToken = null;
+    _publish(null, event: AuthEventType.logout);
+    if (_tokens)
+      await Future.wait([
+        if (_store != null) _store.write(null),
+        if (_refreshStore != null) _refreshStore.write(null),
+      ]);
   }
 
-  Future<_Json> _request(
+  bool _rejected(int status) =>
+      status == 401 ||
+      status == 403 ||
+      adapter.rejectionStatuses.contains(status);
+
+  Future<AuthJson> _request(
     String method,
     String path, {
-    _Json? data,
+    Object? data,
     bool authenticated = false,
-    bool establish = false,
+    AuthEventType? establish,
   }) async {
-    final abort = Completer<void>();
-    final request =
-        http.AbortableRequest(
-            method,
-            _base.resolve(path),
-            abortTrigger: abort.future,
-          )
-          ..followRedirects = false
-          ..headers['Accept'] = 'application/json';
-    if (authenticated && _token != null) {
-      request.headers['Authorization'] = 'Bearer $_token';
+    final response = await _transport
+        .send(
+          method,
+          path,
+          data: data,
+          credential: authenticated ? _token : null,
+          allowChallenge: establish == AuthEventType.login,
+        )
+        .onError<AuthException>((error, stack) async {
+          if (authenticated && error.statusCode == 401) await _clear();
+          Error.throwWithStackTrace(error, stack);
+        });
+    _checkOpen();
+    final body = response.body;
+    if (body['twoFactorRequired'] == true) return body;
+    if (establish != null) {
+      await _adopt(_decode(body, response.token), event: establish);
+    } else if (authenticated &&
+        response.token != null &&
+        path != adapter.logoutEndpoint) {
+      await _save(response.token);
+      _schedule();
     }
-    if (data != null) {
-      request.headers['Content-Type'] = 'application/json; charset=utf-8';
-      request.body = jsonEncode(data);
-    }
-    final http.Response response;
-    try {
-      response = await _http
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(timeout);
-    } on TimeoutException {
-      abort.complete();
-      throw const AuthException('auth.error.requestTimedOut');
-    } on http.ClientException {
-      throw const AuthException('auth.error.requestFailed');
-    }
-    final status = response.statusCode;
-    if (authenticated && status == 401) await _clear();
-    final Object? decoded;
-    try {
-      decoded = response.bodyBytes.isEmpty
-          ? <String, dynamic>{}
-          : jsonDecode(utf8.decode(response.bodyBytes));
-    } on FormatException {
-      throw AuthException('auth.error.requestFailed', statusCode: status);
-    }
-    if (decoded is! _Json) {
-      throw AuthException('auth.error.invalidResponse', statusCode: status);
-    }
-    if (status < 200 || status >= 300) {
-      throw AuthException(
-        decoded['errorKey'] is String
-            ? decoded['errorKey']
-            : 'auth.error.requestFailed',
-        statusCode: status,
-        message: decoded['error'] is String ? decoded['error'] : null,
-      );
-    }
-    if (status == 206 || decoded['twoFactorRequired'] == true) {
-      if (path == 'users/log-in' && decoded['twoFactorRequired'] == true) {
-        return decoded;
-      }
+    return body;
+  }
+
+  AuthSession<P> _decode(
+    AuthJson body,
+    String? header, {
+    bool renewing = false,
+  }) {
+    final mapped = adapter.readSession?.call(body);
+    final expires = body['expiresAt'];
+    final profile =
+        mapped?.user ??
+        (renewing &&
+                _user != null &&
+                !body.containsKey('user') &&
+                !body.containsKey('props')
+            ? _user!
+            : adapter.readProfile(body));
+    return AuthSession(
+      profile,
+      accessToken:
+          header ??
+          mapped?.accessToken ??
+          (body['accessToken'] is String ? body['accessToken'] : null),
+      refreshToken:
+          mapped?.refreshToken ??
+          (body['refreshToken'] is String ? body['refreshToken'] : null),
+      expiresAt:
+          mapped?.expiresAt ??
+          (expires is int
+              ? DateTime.fromMillisecondsSinceEpoch(expires)
+              : null),
+    );
+  }
+
+  Future<void> _adopt(
+    AuthSession<P> value, {
+    required AuthEventType event,
+  }) async {
+    _checkOpen();
+    final renewing = event == AuthEventType.refresh;
+    if (renewing &&
+        _user != null &&
+        adapter.identity(value.user) != adapter.identity(_user!))
+      throw const AuthException('auth.error.profileSessionChanged');
+    if (_tokens && value.accessToken == null)
       throw const AuthException('auth.error.invalidResponse');
-    }
-    final authorization =
-        response.headers.entries
-            .where((entry) => entry.key.toLowerCase() == 'authorization')
-            .firstOrNull
-            ?.value ??
-        '';
-    // A sliding refresh may echo the *old* token in /me while returning
-    // the replacement in the Authorization response header.
-    final bearer = RegExp(
-      r'^Bearer (\S+)$',
-      caseSensitive: false,
-    ).firstMatch(authorization)?.group(1);
-    if (establish) {
-      final profile = _profile(decoded);
-      final credential = bearer ?? decoded['accessToken'];
-      if (!kIsWeb && (credential is! String || credential.isEmpty)) {
-        throw const AuthException('auth.error.invalidResponse');
+    await _save(
+      value.accessToken,
+      refresh: value.refreshToken,
+      replace: !renewing,
+    );
+    if (!renewing) _session++;
+    _publish(value.user, event: event);
+    _schedule(value.expiresAt);
+  }
+
+  void _schedule([DateTime? expires]) {
+    _timer?.cancel();
+    if (_closed ||
+        !adapter.autoRefresh ||
+        !_tokens ||
+        _token == null ||
+        _refreshToken == null ||
+        adapter.refreshEndpoint == null)
+      return;
+    final expiry = expires ?? tokenExpiration(_token!);
+    if (expiry == null) return;
+    final left = expiry.difference(DateTime.now());
+    final delay = left - adapter.refreshBuffer;
+    // A server issuing short-lived tokens must not create a tight refresh loop.
+    final wait = delay > Duration.zero
+        ? delay
+        : left > const Duration(seconds: 2)
+        ? left ~/ 2
+        : const Duration(seconds: 1);
+    _timer = Timer(wait, _autoRefresh);
+  }
+
+  Future<void> _autoRefresh() async {
+    try {
+      await refresh();
+    } catch (_) {
+      // Errors have already been published to state and events.
+      if (!_closed &&
+          _state.value.status == AuthStatus.unavailable &&
+          _refreshToken != null) {
+        _timer = Timer(const Duration(seconds: 30), _autoRefresh);
       }
-      if (!kIsWeb) await _save(credential as String);
-      _session++;
-      _publish(profile);
-    } else if (authenticated && bearer != null && path != 'users/logout') {
-      await _save(bearer);
     }
-    return decoded;
   }
 
-  User _profile(_Json response) {
-    final data = response['user'] ?? response['props'];
-    if (data is! _Json) throw const AuthException('auth.error.invalidResponse');
-    return User.fromJson({
-      ...data,
-      for (final key in ['twoFactorEnabled', 'hasPendingTwoFactor', 'plan'])
-        if (response.containsKey(key)) key: response[key],
-    });
-  }
-
-  /// Restore via the server, never by trusting a cached profile or cookie hint.
-  @override
-  Future<void> restore() => _queue(() async {
-    _token ??= await _store?.read();
-    if (_token == null && (!_hasSessionHint() || !kIsWeb)) {
-      if (_user != null) await _clear();
+  Future<void> _validate() async {
+    _pendingUser = null;
+    _pendingToken = null;
+    if (_tokens) {
+      _token ??= await _store?.read();
+      _refreshToken ??= await _refreshStore?.read();
+    }
+    if (_tokens &&
+        _refreshToken != null &&
+        adapter.refreshEndpoint != null &&
+        (_token == null ||
+            tokenExpiration(_token!) != null && isTokenExpired(_token!))) {
+      await _renew();
+      return;
+    }
+    if (_tokens ? _token == null : !_hasSessionHint()) {
+      if (isAuthenticated) await _clear();
       return;
     }
     try {
-      final response = await _request('GET', 'users/me', authenticated: true);
-      final profile = _profile(response);
-      if (profile.id != _user?.id) _session++;
+      final response = await _request(
+        'GET',
+        adapter.currentUserEndpoint,
+        authenticated: true,
+      );
+      final profile = adapter.readProfile(response);
+      if (_user == null ||
+          adapter.identity(profile) != adapter.identity(_user!))
+        _session++;
       _publish(profile);
+      _schedule();
     } on AuthException catch (error) {
-      if (error.statusCode != 401) rethrow;
+      if (!_rejected(error.statusCode)) rethrow;
+      if (error.statusCode != 401) await _clear();
     }
+  }
+
+  @override
+  Future<void> restore() => _queue(_validate, validating: true);
+
+  Future<void> _renew() async {
+    final endpoint = adapter.refreshEndpoint;
+    if (endpoint == null || _refreshToken == null) {
+      await _validate();
+      if (_user == null) throw const AuthException('auth.error.noRefreshToken');
+      return;
+    }
+    try {
+      final response = await _transport.send(
+        'POST',
+        endpoint,
+        data: {'refreshToken': _refreshToken},
+      );
+      await _adopt(
+        _decode(response.body, response.token, renewing: true),
+        event: AuthEventType.refresh,
+      );
+    } on AuthException catch (error) {
+      if (_rejected(error.statusCode)) await _clear();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> refresh() =>
+      _refreshing ??= _queue(_renew, validating: true).whenComplete(() {
+        _refreshing = null;
+      });
+
+  @override
+  Future<void> setSession(AuthSession<P> session) =>
+      _queue(() => _adopt(session, event: AuthEventType.login));
+
+  @override
+  Future<void> setAccessToken(String? token) => _queue(() async {
+    if (!_tokens)
+      throw StateError('Cookie sessions do not expose bearer credentials');
+    if (_user != null) {
+      await _save(token);
+      _schedule();
+      return;
+    }
+    _pendingToken = token;
+    if (token != null && _pendingUser != null)
+      await _adopt(
+        AuthSession(_pendingUser!, accessToken: token),
+        event: AuthEventType.login,
+      );
   });
 
   @override
-  Future<void> register({
-    required String username,
-    required String email,
-    required String password,
-    String? name,
-  }) => _queue(() async {
+  Future<void> setUser(P? profile) => _queue(() async {
+    if (profile == null) {
+      await _clear();
+      return;
+    }
+    if (_user != null) {
+      if (adapter.identity(profile) != adapter.identity(_user!))
+        throw const AuthException('auth.error.profileSessionChanged');
+      _publish(profile);
+      return;
+    }
+    _pendingUser = profile;
+    if (_pendingToken != null)
+      await _adopt(
+        AuthSession(profile, accessToken: _pendingToken),
+        event: AuthEventType.login,
+      );
+  });
+
+  @override
+  Future<void> registerAccount(R registration) => _queue(() async {
     await _request(
       'POST',
-      'users',
-      establish: true,
-      data: {
-        'username': username,
-        'email': email,
-        'password': password,
-        'name': ?name,
-      },
+      adapter.registerEndpoint,
+      establish: AuthEventType.register,
+      data: adapter.body(
+        adapter.registration(registration),
+        operation: AuthEventType.register,
+      ),
     );
   });
 
-  /// False means the caller must resubmit with a two-factor token.
   @override
   Future<bool> login({
     required String identifier,
     required String password,
     String? twoFactorToken,
+    bool? remember,
   }) => _queue(() async {
     final result = await _request(
       'POST',
-      'users/log-in',
-      establish: true,
-      data: {
+      adapter.loginEndpoint,
+      establish: AuthEventType.login,
+      data: adapter.body({
         if (identifier.contains('@'))
           'email': identifier
         else
           'username': identifier,
         'password': password,
         'twoFactorToken': ?twoFactorToken,
-      },
+        'remember': ?remember,
+      }, operation: AuthEventType.login),
     );
     return result['twoFactorRequired'] != true;
   });
 
-  /// Open this URL as a top-level browser navigation. Exchange the code using
-  /// the same cookie jar so the server can verify its one-time OAuth state.
   @override
   Uri oauthUri(String provider, {String redirectTo = '/'}) {
     if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(provider) ||
@@ -275,8 +452,8 @@ class AuthClient extends ChangeNotifier implements AuthProvider {
         redirectTo.contains('\\')) {
       throw ArgumentError('Invalid OAuth provider or redirect path.');
     }
-    return _base
-        .resolve('users/oauth/$provider')
+    return _transport
+        .endpoint('${adapter.oauthAuthorizeEndpoint}/$provider')
         .replace(queryParameters: {'redirect_to': redirectTo});
   }
 
@@ -289,8 +466,8 @@ class AuthClient extends ChangeNotifier implements AuthProvider {
   }) => _queue(() async {
     await _request(
       'POST',
-      'users/log-in/oauth',
-      establish: true,
+      adapter.oauthEndpoint,
+      establish: AuthEventType.login,
       data: {
         'server': provider,
         'code': code,
@@ -302,7 +479,11 @@ class AuthClient extends ChangeNotifier implements AuthProvider {
 
   @override
   Future<void> forgotPassword(String email) => _queue(() async {
-    await _request('POST', 'users/forgot-password', data: {'email': email});
+    await _request(
+      'POST',
+      adapter.forgotPasswordEndpoint,
+      data: {'email': email},
+    );
   });
 
   @override
@@ -312,24 +493,121 @@ class AuthClient extends ChangeNotifier implements AuthProvider {
   }) => _queue(() async {
     await _request(
       'POST',
-      'users/reset-password',
+      adapter.resetPasswordEndpoint,
       data: {'token': token, 'password': password},
     );
   });
 
-  Future<T> _self<T>(
-    Future<T> Function(String) action, {
-    String scope = 'profile',
-  }) {
+  Future<T> _self<T>(Future<T> Function(P) action, {String scope = 'profile'}) {
     final session = _session;
     return _queue(() {
       if (_session != session)
         throw AuthException('auth.error.${scope}SessionChanged');
-      final id = user?.id;
-      if (id == null) throw AuthException('auth.error.${scope}RequiresSignIn');
-      return action('users/${Uri.encodeComponent(id)}');
+      final profile = _user;
+      if (profile == null)
+        throw AuthException('auth.error.${scope}RequiresSignIn');
+      return action(profile);
     });
   }
+
+  @override
+  Future<void> saveProfile(U patch) => _self((profile) async {
+    final path = adapter.profileEndpoint?.call(profile) ?? 'auth/profile';
+    final response = await _request(
+      adapter.profileMethod.name.toUpperCase(),
+      path,
+      authenticated: true,
+      data: adapter.body(adapter.update(patch)),
+    );
+    final merged = adapter.merge(profile, patch, response);
+    if (adapter.identity(merged) != adapter.identity(profile))
+      throw const AuthException('auth.error.invalidResponse');
+    _publish(merged);
+  });
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => _self((profile) async {
+    await _request(
+      adapter.passwordMethod.name.toUpperCase(),
+      adapter.passwordEndpoint?.call(profile) ?? 'auth/password/change',
+      authenticated: true,
+      data: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    );
+  }, scope: 'password');
+
+  @override
+  Future<void> logout() => _queue(() async {
+    final path = adapter.logoutEndpoint;
+    if (path != null && path.isNotEmpty) {
+      try {
+        await _request('POST', path, authenticated: true);
+      } on AuthException catch (error) {
+        if (error.statusCode == 401) return;
+        rethrow;
+      }
+    }
+    await _clear();
+  });
+}
+
+String _userPath(User user) => 'users/${Uri.encodeComponent(user.id)}';
+
+final usersAdapter = AuthAdapter<User, AuthJson, AuthJson>(
+  identity: (user) => user.id,
+  readProfile: (response) {
+    final data = response['user'] ?? response['props'];
+    if (data is! AuthJson)
+      throw const AuthException('auth.error.invalidResponse');
+    return User.fromJson({
+      ...data,
+      for (final key in ['twoFactorEnabled', 'hasPendingTwoFactor', 'plan'])
+        if (response.containsKey(key)) key: response[key],
+    });
+  },
+  registration: (data) => data,
+  update: (data) => data,
+  merge: (user, patch, response) {
+    final changed = response['props'];
+    if (changed is! AuthJson)
+      throw const AuthException('auth.error.invalidResponse');
+    return User.fromJson({...user.fields, ...changed});
+  },
+  profileEndpoint: _userPath,
+  passwordEndpoint: (user) => '${_userPath(user)}/password',
+  passwordMethod: AuthWrite.patch,
+  loginEndpoint: 'users/log-in',
+  registerEndpoint: 'users',
+  forgotPasswordEndpoint: 'users/forgot-password',
+  resetPasswordEndpoint: 'users/reset-password',
+  refreshEndpoint: null,
+);
+
+/// Default API bindings. Browser sessions stay in an HttpOnly cookie.
+class AuthClient extends TypedAuthClient<User, AuthJson, AuthJson>
+    implements AuthProvider {
+  AuthClient({
+    super.apiBase,
+    super.httpClient,
+    super.tokenStore,
+    super.timeout,
+    super.hasSessionHint,
+  }) : super(adapter: usersAdapter);
+
+  @override
+  Future<void> register({
+    required String username,
+    required String email,
+    required String password,
+    String? name,
+  }) => registerAccount({
+    'username': username,
+    'email': email,
+    'password': password,
+    'name': ?name,
+  });
 
   @override
   Future<void> updateProfile({
@@ -339,47 +617,20 @@ class AuthClient extends ChangeNotifier implements AuthProvider {
     String? currentPassword,
     String? bio,
     String? avatar,
-  }) => _self((path) async {
-    final response = await _request(
-      'PATCH',
-      path,
-      authenticated: true,
-      data: {
-        'name': ?name,
-        'email': ?email,
-        'username': ?username,
-        'currentPassword': ?currentPassword,
-        'bio': ?bio,
-        'avatar': ?avatar,
-      },
-    );
-    // The API returns a partial patch, not a complete user.
-    final patch = response['props'];
-    if (patch is! _Json ||
-        (patch.containsKey('id') && patch['id'] != user!.id)) {
-      throw const AuthException('auth.error.invalidResponse');
-    }
-    _publish(User.fromJson({...user!.fields, ...patch}));
+  }) => saveProfile({
+    'name': ?name,
+    'email': ?email,
+    'username': ?username,
+    'currentPassword': ?currentPassword,
+    'bio': ?bio,
+    'avatar': ?avatar,
   });
 
   @override
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
-  }) => _self((path) async {
-    await _request(
-      'PATCH',
-      '$path/password',
-      authenticated: true,
-      data: {'currentPassword': currentPassword, 'newPassword': newPassword},
-    );
-  }, scope: 'password');
-
-  @override
-  Future<Map<String, dynamic>> setupTwoFactor() => _self(
-    (path) => _request(
+  Future<AuthJson> setupTwoFactor() => _self(
+    (user) => _request(
       'POST',
-      '$path/verify-two-factor',
+      '${_userPath(user)}/verify-two-factor',
       authenticated: true,
       data: {'action': 'setup'},
     ),
@@ -387,32 +638,21 @@ class AuthClient extends ChangeNotifier implements AuthProvider {
 
   @override
   Future<void> setTwoFactor({required bool enabled, required String token}) =>
-      _self((path) async {
+      _self((user) async {
         final result = await _request(
           'POST',
-          '$path/verify-two-factor',
+          '${_userPath(user)}/verify-two-factor',
           authenticated: true,
           data: {'action': enabled ? 'enable' : 'disable', 'token': token},
         );
         if (result['twoFactorEnabled'] != enabled)
           throw const AuthException('auth.error.invalidResponse');
-        _publish(User.fromJson({...user!.fields, 'twoFactorEnabled': enabled}));
+        _publish(User.fromJson({...user.fields, 'twoFactorEnabled': enabled}));
       });
 
   @override
-  Future<void> deleteAccount() => _self((path) async {
-    await _request('DELETE', path, authenticated: true);
-    await _clear();
-  });
-
-  @override
-  Future<void> logout() => _queue(() async {
-    try {
-      await _request('POST', 'users/logout', authenticated: true);
-    } on AuthException catch (error) {
-      if (error.statusCode == 401) return;
-      rethrow;
-    }
+  Future<void> deleteAccount() => _self((user) async {
+    await _request('DELETE', _userPath(user), authenticated: true);
     await _clear();
   });
 }

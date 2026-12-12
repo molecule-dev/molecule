@@ -1,3 +1,5 @@
+import 'package:molecule_core/molecule_core.dart';
+
 /// Back this with platform secure storage. A null write removes the credential.
 abstract interface class TokenStore {
   Future<String?> read();
@@ -5,11 +7,15 @@ abstract interface class TokenStore {
 }
 
 /// A server-provided translation key and optional fallback.
-final class AuthException implements Exception {
+final class AuthException implements RequestFailure {
   const AuthException(this.key, {this.statusCode = 0, this.message});
 
   final String key;
+  @override
+  bool get aborted => false;
+  @override
   final int statusCode;
+  @override
   final String? message;
 
   @override
