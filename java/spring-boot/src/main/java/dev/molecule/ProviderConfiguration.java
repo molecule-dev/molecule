@@ -10,6 +10,43 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.weather")
+  @ConditionalOnMissingBean(Weather.Provider.class)
+  BondConfiguration.Registration weatherFeed(Environment env) {
+    var feed =
+        switch (env.getRequiredProperty("molecule.weather")) {
+          case "openweather" -> WeatherFeeds.Feed.OPENWEATHER;
+          case "open-meteo" -> WeatherFeeds.Feed.OPEN_METEO;
+          default -> throw new IllegalArgumentException("Unknown weather provider");
+        };
+    return registry ->
+        new Weather(registry)
+            .setProvider(
+                new WeatherFeeds(
+                    registry,
+                    feed,
+                    env.getProperty(
+                        feed == WeatherFeeds.Feed.OPENWEATHER
+                            ? "OPENWEATHER_API_KEY"
+                            : "OPEN_METEO_API_KEY")));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.fx-rates")
+  @ConditionalOnMissingBean(FxRates.Provider.class)
+  BondConfiguration.Registration fxProvider(Environment env) {
+    var feed =
+        switch (env.getRequiredProperty("molecule.fx-rates")) {
+          case "openexchange" -> ExchangeRates.Feed.OPENEXCHANGE;
+          case "ecb" -> ExchangeRates.Feed.ECB;
+          default -> throw new IllegalArgumentException("Unknown FX rates provider");
+        };
+    return registry ->
+        new FxRates(registry)
+            .setProvider(new ExchangeRates(registry, feed, env.getProperty("OPENEXCHANGE_APP_ID")));
+  }
+
+  @Bean
   @ConditionalOnMissingBean(Uploads.Provider.class)
   @ConditionalOnProperty(name = "molecule.uploads", havingValue = "filesystem")
   Uploads.Provider fileUploads(Environment env) throws IOException {

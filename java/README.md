@@ -126,6 +126,10 @@ Treat enrollment responses, database files and backups as sensitive. The JDBC st
 
 The MySQL 8.4 adapter uses a `mysql://` connection URL and enables ANSI identifier quoting per session. Use a dedicated schema and configure verified TLS for remote databases. Store operations bind JDBC `?` parameters. For single-row mutations MySQL reads the row back in the same transaction. The database comparisons run 96 published store cases per engine, plus rollback checks for user accounts, factors, sessions and comments.
 
-Two-factor enrollment stores active and pending credentials in `molecule_factors`. Protect the database and backups accordingly.
-
 `GithubActions` returns independent Jackson trees for standard workflows and reusable steps. Use `workflow("ci")`, `projectCi(true, true)` or `mobileRelease(options)`, then `generateWorkflow(tree)` to emit YAML. Only supply trusted workflow definitions. The CI sync script checks the templates against the TypeScript factories.
+
+## Exchange rates and weather
+
+Select `molecule.fx-rates=ecb` or `openexchange` (requires `OPENEXCHANGE_APP_ID`). Each adapter maintains a local cache and can use the configured cache bond. ECB historical requests use the latest published day on or before the requested day in the 90-day feed.
+
+Select `molecule.weather=open-meteo` or `openweather`. The latter requires `OPENWEATHER_API_KEY`. For offset-free timestamps set the JVM and Node default timezones consistently. Conformance tests exercise deterministic fixtures, including real loopback requests for exchange rates. These tests do not check vendor account access.

@@ -1490,6 +1490,28 @@
       }
     ]
   },
+  "@molecule/api-fx-rates-ecb": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ExchangeRates.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "ecbFeed",
+        "path": "java/core/src/test/java/dev/molecule/ExchangeRatesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ExchangeRates.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "openExchangeFeed",
+        "path": "java/core/src/test/java/dev/molecule/ExchangeRatesTest.java"
+      }
+    ]
+  },
   "@molecule/api-geolocation": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Geolocation.java"],
@@ -3615,6 +3637,34 @@
         "mode": "contract",
         "case": "weather",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-weather-open-meteo": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/WeatherFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "openMeteo",
+        "path": "java/core/src/test/java/dev/molecule/WeatherFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-weather-openweather": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/WeatherFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "openWeather",
+        "path": "java/core/src/test/java/dev/molecule/WeatherFeedsTest.java"
       }
     ]
   },

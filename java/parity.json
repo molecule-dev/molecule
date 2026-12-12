@@ -2949,14 +2949,30 @@
       "source": "packages/api/bonds/fx-rates/ecb",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "ecbFeed",
+          "path": "java/core/src/test/java/dev/molecule/ExchangeRatesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ExchangeRates.java"]
     },
     "@molecule/api-fx-rates-openexchange": {
       "group": "bonds",
       "source": "packages/api/bonds/fx-rates/openexchange",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "openExchangeFeed",
+          "path": "java/core/src/test/java/dev/molecule/ExchangeRatesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ExchangeRates.java"]
     },
     "@molecule/api-geolocation": {
       "group": "core",
@@ -7344,14 +7360,36 @@
       "source": "packages/api/bonds/weather/open-meteo",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-weather"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "openMeteo",
+          "path": "java/core/src/test/java/dev/molecule/WeatherFeedsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/WeatherFeeds.java",
+        "java/core/src/main/java/dev/molecule/MarketHttp.java"
+      ]
     },
     "@molecule/api-weather-openweather": {
       "group": "bonds",
       "source": "packages/api/bonds/weather/openweather",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-weather"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "openWeather",
+          "path": "java/core/src/test/java/dev/molecule/WeatherFeedsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/WeatherFeeds.java",
+        "java/core/src/main/java/dev/molecule/MarketHttp.java"
+      ]
     },
     "@molecule/api-web-content": {
       "group": "core",
