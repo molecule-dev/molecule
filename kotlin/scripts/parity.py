@@ -3,6 +3,8 @@ import xml.etree.ElementTree as ET
 import argparse
 import hashlib
 import json
+import re
+import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
@@ -19,7 +21,7 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def passing_cases(directory):
+def passing_cases(directory, web=False):
     passed = set()
     for report in directory.glob("TEST-*.xml"):
         suite = ET.parse(report).getroot()
@@ -30,7 +32,13 @@ def passing_cases(directory):
             raise ValueError(f"Incomplete run: {report}")
         for case in cases:
             if not any(case.find(tag) is not None for tag in ("skipped", "failure", "error")):
-                passed.add((case.attrib["classname"], case.attrib["name"].removesuffix("[jvm]")))
+                name = case.attrib["name"]
+                if web:
+                    match = re.fullmatch(r"(.+)\[wasmJs, browser, Chrome(?:Headless)?[^\]]+\]", name)
+                    if match:
+                        passed.add((case.attrib["classname"], match[1], "wasmJs"))
+                elif name.endswith("[jvm]") or "[" not in name:
+                    passed.add((case.attrib["classname"], name.removesuffix("[jvm]")))
     if not passed:
         raise ValueError(f"No passing tests in {directory}")
     return passed
@@ -78,6 +86,10 @@ def inventory(passed, check):
                     key = (test["class"], test["case"])
                     if not key[0].startswith("dev.molecule.") or not key[1]:
                         raise ValueError(key)
+                    if "target" in test:
+                        if test["target"] != "wasmJs":
+                            raise ValueError(f"{name}: unknown evidence target")
+                        key += ("wasmJs",)
                     if passed is not None and key not in passed:
                         raise ValueError(f"{name}: no passing result for {key}")
                 entry.update(status=claim["status"], implementation=claim["implementation"],
@@ -92,11 +104,22 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--reports", type=Path)
+    parser.add_argument("--web-reports", type=Path)
     args = parser.parse_args()
     reports = args.reports or (HERE / "build/test-results/jvmTest" if args.check else None)
-    result = inventory(passing_cases(reports) if reports else None, args.check)
+    passed = passing_cases(reports) if reports else None
+    if passed is not None:
+        web = args.web_reports or reports.parent / "wasmJsBrowserTest"
+        if args.web_reports or web.exists():
+            passed.update(passing_cases(web, web=True))
+    result = inventory(passed, args.check)
     path = HERE / "parity.json"
     if args.check:
+        # Run the resource checks from the same inventory gate in CI and locally.
+        for script in sorted((HERE / "scripts").glob("sync-*.mjs")):
+            subprocess.run(["node", str(script), "--check"], cwd=HERE, check=True)
+        if args.reports:
+            subprocess.run(["node", "scripts/check-wasm.mjs", "--check"], cwd=HERE, check=True)
         if result != load(path):
             raise SystemExit("Stale kotlin/parity.json. Run python3 kotlin/scripts/parity.py")
     else:

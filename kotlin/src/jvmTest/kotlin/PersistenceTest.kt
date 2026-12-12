@@ -61,4 +61,29 @@ class PersistenceTest {
       Files.deleteIfExists(path)
     }
   }
+
+  @Test fun desktopBindingsUseDiskOnlyForPersistentDataAndScopeSecretsToTheProcess() {
+    val directory = Files.createTempDirectory("local-store")
+    try {
+      val first = Registry()
+      first.bindDesktopPersistence(directory).use {
+        assertEquals(it, first.getProvider(Persistence.database))
+        first.getProvider(Persistence.blobs).put("one", byteArrayOf(1, 2))
+        first.getProvider(Persistence.secure).put("test", "local")
+        assertEquals("local", first.getProvider(Persistence.secure).get("test"))
+      }
+      val second = Registry()
+      second.bindDesktopPersistence(directory).use {
+        assertContentEquals(byteArrayOf(1, 2), second.getProvider(Persistence.blobs).get("one"))
+        assertNull(second.getProvider(Persistence.secure).get("test"))
+      }
+      val isolated = Registry()
+      isolated.bindDesktopPersistence(null).use {
+        assertNull(isolated.getProvider(Persistence.blobs).get("one"))
+      }
+    } finally {
+      Files.deleteIfExists(directory.resolve("client.sqlite"))
+      Files.deleteIfExists(directory)
+    }
+  }
 }

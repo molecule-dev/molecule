@@ -9,6 +9,7 @@ The shared Compose UI and Ktor client live in `src/commonMain`. The Desktop host
 - With the Android 35 platform and build tools installed, run `./gradlew -p android assembleDebug -PapiBase=https://example.com/api`. Replace the URL with a reachable HTTPS API.
 
 The browser restores a session from the API's HTTP-only cookie when its non-secret presence cookie exists. Desktop keeps the bearer token in memory. Android with the preferences provider persists the token in a separate AES-GCM store backed by Android Keystore. It scopes tokens to the API base and revalidates the user on startup. The memory provider keeps Android sessions in memory. Logout removes the local token even when the network request fails. Desktop and Android preferences hold UI settings.
+Desktop registers SQLite for local records and blobs. The preferences provider keeps these under `~/.molecule/desktop/client.sqlite`. The memory provider uses an in-memory database. The default desktop secure store encrypts values with a per-process AES key and discards them on exit.
 
 The Android host registers battery and power-saving updates, connectivity changes, and vibration patterns through `NativeServices`. Connectivity monitoring and haptic feedback use the normal Android network-state and vibration permissions.
 
@@ -45,6 +46,20 @@ mlcl check
 
 `ScaffoldTest` resolves the selected services through the application registry. It checks navigation, the actual notification request limit, storage isolation, the theme selection and state implementation.
 
+## Native views and resources
+
+Use `registry.getProvider(mapKey).createMap(viewport)` to create an interactive vector map. Add `MapPin` markers and `MapShape` layers, then display `MoleculeMap(controller)`. Fit bounds after layout when the controller has a nonzero size. West longitudes greater than east longitudes select the short interval across the antimeridian. Call `destroy()` when the controller leaves use.
+
+`MoleculeAudioPlayer` accepts a host audio player. It pauses on disposal. The caller retains ownership and must close the player when finished. Parse a caption track with `parseWebVtt` or load a track through `HttpClient.loadWebVtt`. Overlapping cues appear together.
+
+`MoleculeMarkdown` renders headings, lists, quotations, links, emphasis and fenced code in Compose. `ComposeMarkdown.render` also returns a table of contents and escaped HTML. Treat custom element attributes as trusted configuration. The renderer implements a subset of Markdown.
+
+Load the default vector collection once with `registry.setIconSet(moleculeIcons())`. Retrieve a named icon with `registry.getIconSet().getIcon("arrow-left")` and pass it to `MoleculeIcon`. Use `SymbolFace.Material.load()`, `SymbolFace.MaterialFilled.load()` or `SymbolFace.Ionicons.load()` to select the font glyphs used by `MoleculeGlyph`. Each set carries its original license or attribution under `files/glyphs`.
+
+## Route history
+
+The account shell uses its own restricted sign-in routes. For additional screens, obtain a `Navigation` instance with `registry.getProvider(navigationKey)`. Register named routes, subscribe to push, replace and pop events, or observe `location` in composition. A guard may allow, block or redirect navigation. A later navigation supersedes a pending guard. Install authorization guards explicitly when using route metadata, and enforce permissions in the API.
+
 ## Tables and schedules
 
 Use `MoleculeDataTableCard` for keyed rows with a title, optional actions, loading and empty states. Use `dataTableKey` for a typed table model with sorting, filtering, selection and pagination. Selection uses source indices so it survives sorting and page changes.
@@ -67,15 +82,21 @@ Run the following commands from this directory. The live test creates and change
 python3 -B -m unittest discover -s tests
 node scripts/sync-theme.mjs --check
 node scripts/sync-fonts.mjs --check
+node scripts/sync-oauth.mjs --check
+node scripts/sync-icons.mjs --check
+node scripts/sync-glyphs.mjs --check
 node scripts/sync-locales.mjs --check
 MOLECULE_TEST_API=http://127.0.0.1:4124/api ./gradlew check wasmJsBrowserDistribution
-python3 scripts/parity.py --check --reports build/test-results/jvmTest
+node scripts/check-wasm.mjs --check
+python3 scripts/parity.py --check --reports build/test-results/jvmTest --web-reports build/test-results/wasmJsBrowserTest
 ```
 
 With no test URL the live JVM contract test is skipped. CI generates the API from the published CLI with a dedicated SQLite database and supplies the URL. The separate mlcl workflow creates standalone and full-stack applications and runs Playwright.
 
 ## Updating the inventory
 
-Run the sync scripts without `--check` to regenerate the locale, font and theme resources after merging upstream changes. `python3 scripts/parity.py` discovers app workspaces and fingerprints the source tree of each package. Format the resulting JSON with Prettier using the repository settings.
+The parity gate runs every resource sync check. Passing explicit JVM reports also checks the production Wasm distribution for local build paths. Browser-specific claims require Chromium reports from the same build.
+
+Run the sync scripts without `--check` to regenerate the locale, font, glyph, icon, OAuth and theme resources after merging upstream changes. `python3 scripts/parity.py` discovers app workspaces and fingerprints the source tree of each package. Format the resulting JSON with Prettier using the repository settings.
 
 The default status is `unported`. A partial entry describes an implementation with remaining gaps. Only promote an entry after reviewing its upstream contract, recording the matching source digest and implementation files in `parity-evidence.json`, and running the associated tests. The evidence check rejects missing, skipped, failing and outdated claims. Locale tests compare packaged resources with the synced translations and exercise interpolation and fallback separately for each package.

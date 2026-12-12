@@ -70,7 +70,7 @@ fun MoleculeTwoFactorSettings(
       Button(enabled = !busy && code.isNotBlank(), onClick = { request(if (account.twoFactorEnabled)"disable" else "enable") }) {
         Text(if (account.twoFactorEnabled)t("settings.twoFactorDisable", "Disable") else t("settings.twoFactorVerify", "Verify & enable"))
       }
-      TextButton(enabled = !busy, onClick = ::clear) { Text(t("common.cancel", "Cancel")) }
+      TextButton(enabled = !busy, onClick = { clear() }) { Text(t("common.cancel", "Cancel")) }
     } else {
       TextButton(enabled = !busy, onClick = { if (account.twoFactorEnabled)expanded = true else request("setup") }) {
         Text(

@@ -3,15 +3,24 @@ package dev.molecule
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.PI
@@ -48,7 +57,7 @@ data class Viewport(
     require(zoom in 0.0..22.0)
   }
 
-  private val scale get() = 256 * 2.0.pow(zoom)
+  internal val scale get() = 256 * 2.0.pow(zoom)
 
   fun project(point: GeoPoint): Offset {
     val delta = point.x - center.x
@@ -70,14 +79,18 @@ fun MoleculeMap(
   markers: List<Marker>,
   onViewport: (Viewport) -> Unit,
   onMarker: (Marker) -> Unit,
+  modifier: Modifier = Modifier,
+  shapes: List<MapShape> = emptyList(),
+  onMapClick: (GeoPoint) -> Unit = {},
 ) {
   val tokens = LocalTokens.current
   val scheme = MaterialTheme.colorScheme
   val current by rememberUpdatedState(viewport)
   val update by rememberUpdatedState(onViewport)
   val select by rememberUpdatedState(onMarker)
+  val mapClick by rememberUpdatedState(onMapClick)
   Canvas(
-    Modifier
+    modifier
       .fillMaxWidth()
       .height(tokens.control * 4)
       .semantics { contentDescription = markers.joinToString { it.title } }
@@ -93,15 +106,71 @@ fun MoleculeMap(
           val relative = tap - Offset(size.width / 2f, size.height / 2f)
 
           fun distance(marker: Marker) = (current.project(marker.point) - relative).getDistance()
-          markers.minByOrNull(::distance)?.takeIf { distance(it) <= tokens.gap.toPx() }?.let(select)
+          val target = markers.minByOrNull(::distance)?.takeIf { distance(it) <= tokens.gap.toPx() }
+          if (target == null)mapClick(current.unproject(relative)) else select(target)
         }
       },
   ) {
     drawRect(scheme.surfaceVariant)
     val unit = tokens.gap.toPx()
+    for (shape in shapes) {
+      val pixels = shape.points.map { center + viewport.project(it) }
+      when (shape.kind) {
+        DrawingTool.Circle ->
+          drawCircle(
+            scheme.secondary,
+            (pixels.first() - pixels.last()).getDistance(),
+            pixels.first(),
+            style = Stroke(unit / 6),
+          )
+        DrawingTool.Pin -> drawCircle(scheme.primary, unit / 2, pixels.first())
+        DrawingTool.Line, DrawingTool.Polygon -> {
+          val line = Path()
+          line.moveTo(pixels.first().x, pixels.first().y)
+          pixels.drop(1).forEach { line.lineTo(it.x, it.y) }
+          if (shape.kind == DrawingTool.Polygon) {
+            line.close()
+            drawPath(line, scheme.primaryContainer)
+          }
+          drawPath(line, scheme.secondary, style = Stroke(unit / 6))
+        }
+        DrawingTool.Select -> Unit
+      }
+    }
     paths.forEach { path ->
       path.zipWithNext { a, b -> drawLine(scheme.secondary, center + viewport.project(a), center + viewport.project(b), unit / 6) }
     }
     markers.forEach { marker -> drawCircle(scheme.primary, unit / 2, center + viewport.project(marker.point)) }
+  }
+}
+
+@Composable
+fun MoleculeMap(
+  controller: MapController,
+  modifier: Modifier = Modifier,
+) {
+  val pins = controller.markers
+  Column(modifier) {
+    MoleculeMap(
+      controller.viewport,
+      emptyList(),
+      pins.map { it.marker },
+      controller::setViewport,
+      { selected -> controller.select(pins.first { it.marker === selected }.id) },
+      Modifier.onSizeChanged { if (it.width > 0 && it.height > 0) controller.resize(it) },
+      controller.shapes,
+      controller::click,
+    )
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+      for (pin in pins) {
+        TextButton({ controller.select(pin.id) }) { Text(pin.marker.title) }
+      }
+    }
+    controller.popup?.popup?.let {
+      Row {
+        Text(it, Modifier.weight(1f))
+        TextButton(controller::closePopups) { Text(t("maps.closePopup", "Close popup")) }
+      }
+    }
   }
 }

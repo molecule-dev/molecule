@@ -51,4 +51,37 @@ class RegistryTest {
     assertEquals(4, messages.size)
     assertFailsWith<IllegalStateException> { registry.setProvider(key, 5) }
   }
+
+  @Test fun callerSkipsRuntimeAndMoleculeFramesAcrossPlatforms() {
+    val stack = """Error
+ at dev.molecule.Registry.bond(Registry.kt:19)
+ at kotlin.collections.List.get(List.kt:5)
+ at sample.app.Setup.install(Setup.kt:42)
+ at sample.app.Main.start(Main.kt:10)"""
+    assertEquals("Setup.kt:42", firstCallerOutsideMolecule(stack))
+    val browser = """Error
+ at bond (http://localhost/node_modules/@molecule/app-bond/bond.js:33:1)
+ at configure (file:///app/packages/app/core/auth/provider.ts:8:5)
+ at render (http://localhost/@fs/workspace/client/src/App.ts:18:23)"""
+    assertEquals("/workspace/client/src/App.ts:18:23", firstCallerOutsideMolecule(browser))
+    assertNull(firstCallerOutsideMolecule(null))
+    assertNull(firstCallerOutsideMolecule("at dev.molecule.Registry.get(Registry.kt:6)"))
+  }
+
+  @Test fun namedAndSingletonLookupsHaveIndependentLifetimes() {
+    val registry = Registry()
+    val key = Key<String>("display")
+    registry.bond(key, "default")
+    registry.bond(key, "alternate", "compact")
+    val snapshot = registry.getAll(key)
+    registry.bond(key, "changed", "compact")
+    assertEquals("alternate", snapshot.getValue("compact"))
+    assertEquals("changed", registry.getProvider(key, "compact"))
+    registry.unbond(key, "compact")
+    assertEquals("default", registry.getProvider(key))
+    val error = assertFailsWith<IllegalStateException> { registry.getProvider(key, "compact") }
+    assertTrue("display:compact" in error.message.orEmpty())
+    registry.reset()
+    assertFalse(registry.isBonded(key))
+  }
 }

@@ -73,3 +73,20 @@ class EvidenceGateTest(unittest.TestCase):
                     self.check(parity.passing_cases(self.root))
         with self.assertRaises(ValueError):
             self.check(None)
+
+    def test_browser_claim_requires_a_real_browser_result(self):
+        self.claim["evidence"][0]["target"] = "wasmJs"
+        with self.assertRaisesRegex(ValueError, "no passing result"):
+            self.check({self.test})
+        report = self.root / "TEST-Demo.xml"
+        for target in ("jvm", "wasmJs, node", "wasmJs, browser, ChromeHeadless124.0, Linux"):
+            report.write_text(
+                '<testsuite tests="1" errors="0" failures="0">'
+                f'<testcase classname="{self.test[0]}" name="{self.test[1]}[{target}]"/>'
+                '</testsuite>'
+            )
+            if "browser" in target:
+                self.assertEqual(self.check(parity.passing_cases(self.root, web=True)), "verified")
+            else:
+                with self.assertRaisesRegex(ValueError, "No passing tests"):
+                    parity.passing_cases(self.root, web=True)

@@ -18,11 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import kotlin.math.max
 import kotlin.math.min
 
@@ -99,38 +94,6 @@ fun MoleculeKanban(
           }
         }
       }
-    }
-  }
-}
-
-fun inlineMarkdown(source: String) =
-  buildAnnotatedString {
-    var offset = 0
-    Regex("\\*\\*([^*]+)\\*\\*|`([^`]+)`").findAll(source).forEach { match ->
-      append(source.substring(offset, match.range.first))
-      val code = match.value.startsWith('`')
-      withStyle(if (code) SpanStyle(fontFamily = FontFamily.Monospace) else SpanStyle(fontWeight = FontWeight.Bold)) {
-        append(match.groupValues[if (code) 2 else 1])
-      }
-      offset = match.range.last + 1
-    }
-    append(source.substring(offset))
-  }
-
-@Composable
-fun MoleculeMarkdown(source: String) {
-  Column {
-    source.lineSequence().forEach { line ->
-      val heading = line.startsWith("# ")
-      val text =
-        if (heading) {
-          line.drop(2)
-        } else if (line.startsWith("- ")) {
-          "• " + line.drop(2)
-        } else {
-          line
-        }
-      Text(inlineMarkdown(text), style = if (heading) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyMedium)
     }
   }
 }

@@ -258,11 +258,12 @@ fun MoleculeApp(
             }
             if (route == "/login") {
               if (authorize != null && !challenge) {
-                oauthProviders.forEach { provider ->
-                  TextButton(onClick = { authorize(auth.oauthPath(provider, "/oauth/$provider")) }) {
-                    Text(t("auth.oauth.continueWith", "Continue with {{provider}}", mapOf("provider" to provider)))
-                  }
-                }
+                MoleculeOAuthButtons(
+                  providers = oauthProviders.toList(),
+                  onSelect = { provider -> authorize(auth.oauthPath(provider, "/oauth/$provider")) },
+                  layout = OAuthLayout.Vertical,
+                  showLabels = true,
+                )
               }
               TextButton(onClick = { open("/signup") }) { Text(t("auth.login.signUp")) }
               TextButton(onClick = { open("/forgot-password") }) { Text(t("auth.login.forgotPassword")) }

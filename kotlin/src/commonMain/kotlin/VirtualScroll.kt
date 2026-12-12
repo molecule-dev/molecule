@@ -68,7 +68,7 @@ fun interface VirtualScrollProvider {
 }
 
 val virtualScrollKey = Key<VirtualScrollProvider>("virtual-scroll")
-val composeVirtualScroll = VirtualScrollProvider(::Virtualizer)
+val composeVirtualScroll = VirtualScrollProvider { size, options -> Virtualizer(size, options) }
 
 class Virtualizer(
   viewport: Int,

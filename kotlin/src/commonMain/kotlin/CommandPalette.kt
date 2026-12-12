@@ -86,7 +86,7 @@ fun interface CommandPaletteProvider {
 }
 
 val commandPaletteKey = Key<CommandPaletteProvider>("command-palette")
-val composeCommandPalette = CommandPaletteProvider(::DefaultCommandPalette)
+val composeCommandPalette = CommandPaletteProvider { DefaultCommandPalette(it) }
 
 interface CommandPalette {
   val isOpen: Boolean

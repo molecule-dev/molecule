@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
@@ -1301,5 +1302,519 @@ class ComponentsTest {
     compose.onNodeWithText("Reject all").performClick()
     compose.onNodeWithText("Accept all").performClick()
     assertEquals(listOf("save", "dismiss", "reject", "dismiss", "accept", "dismiss"), events)
+  }
+
+  @Test fun mapOffersMarkerSelectionWithoutPointerCoordinates() {
+    val map = composeMaps.createMap(Viewport(GeoPoint(0.0, 0.0), 1.0))
+    val point = GeoPoint(1.0, 2.0)
+    map.addMarker(MapPin("port", Marker(point, "Harbour"), "Ferry terminal"))
+    map.addShape(MapShape("area", DrawingTool.Polygon, listOf(point, GeoPoint(0.0, 2.0), GeoPoint(1.0, 3.0))))
+    screen { MoleculeMap(map) }
+    compose.onNodeWithText("Harbour").performClick()
+    compose.onNodeWithText("Ferry terminal").assertIsDisplayed()
+    compose.onNodeWithText("Close popup").performClick()
+    compose.onNodeWithText("Ferry terminal").assertDoesNotExist()
+    assertEquals(null, map.popup)
+  }
+
+  @Test fun audioPlayerExposesCaptionsSeekingMutePauseAndCompletion() {
+    val calls = mutableListOf<String>()
+    val player =
+      object : AudioPlayer {
+        override var positionMs = 0L
+        override val durationMs = 10000L
+
+        override suspend fun play() {
+          calls.add("play")
+        }
+
+        override fun pause() {
+          calls.add("pause")
+        }
+
+        override fun seek(positionMs: Long) {
+          this.positionMs = positionMs
+        }
+
+        override fun volume(level: Float) {
+          calls.add("volume $level")
+        }
+
+        override fun close() {
+          calls.add("close")
+        }
+      }
+    val cues = listOf(WebVttCue(0.0, 1.0, "Opening"), WebVttCue(5.0, 9.0, "Second verse"))
+    screen { MoleculeAudioPlayer(player, "Track", "Artist", captions = cues, defaultMuted = true, onEnded = { calls.add("ended") }) }
+    compose.onNodeWithText("Opening").assertIsDisplayed()
+    compose.onNodeWithText("Unmute").performClick()
+    compose.onNodeWithContentDescription("Seek").performSemanticsAction(SemanticsActions.SetProgress) { it(6000f) }
+    compose.onNodeWithText("Second verse").assertIsDisplayed()
+    assertEquals(6000L, player.positionMs)
+    compose.onNodeWithText("Play").performClick()
+    compose.onNodeWithText("Pause").performClick()
+    compose.onNodeWithText("Play").performClick()
+    compose.runOnIdle { player.positionMs = player.durationMs }
+    compose.mainClock.advanceTimeBy(250)
+    compose.onNodeWithText("Play").assertIsDisplayed()
+    compose.onNodeWithText("Second verse").assertDoesNotExist()
+    assertEquals(listOf("volume 0.0", "volume 1.0", "play", "pause", "play", "ended"), calls)
+  }
+
+  @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+  @Test
+  fun inlineEditingCancelsRestoresCommittedTextAndRetriesFailures() {
+    var current by mutableStateOf("Initial")
+    val attempts = mutableListOf<String>()
+    screen {
+      MoleculeInlineEdit(current) {
+        attempts.add(it)
+        if (attempts.size == 1)error("Offline")
+        current = it
+      }
+    }
+    compose.onNodeWithText("Initial").performClick()
+    compose.onNodeWithContentDescription("Edit").performTextReplacement("Ignore")
+    compose.onNodeWithContentDescription("Edit").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Escape) }
+    compose.onNodeWithText("Initial").performClick()
+    compose.onNodeWithContentDescription("Edit").performTextReplacement("Revised")
+    compose.onNodeWithContentDescription("Edit").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+    compose.onNodeWithText("Could not save changes").assertIsDisplayed()
+    compose.onNodeWithText("Save").performClick()
+    compose.onNodeWithText("Revised").assertIsDisplayed()
+    compose.onNodeWithText("Save").assertDoesNotExist()
+    assertEquals(listOf("Revised", "Revised"), attempts)
+    assertEquals("Revised", current)
+  }
+
+  @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+  @Test
+  fun tagEntryTrimsDeduplicatesAndRespectsLimitsAndKeyboardRemoval() {
+    var tags by mutableStateOf(emptyList<String>())
+    screen {
+      androidx.compose.foundation.layout
+        .Column { MoleculeTagInput(tags, { tags = it }, placeholder = "Tags", maxTags = 2) }
+    }
+    val field = compose.onNodeWithText("Tags")
+    field.performClick()
+
+    fun add(
+      raw: String,
+      key: androidx.compose.ui.input.key.Key,
+    ) {
+      field.performTextInput(raw)
+      field.performKeyInput { pressKey(key) }
+      compose.waitForIdle()
+    }
+    add("  Tea ", androidx.compose.ui.input.key.Key.Enter)
+    add("Tea", androidx.compose.ui.input.key.Key.Comma)
+    add("Cake", androidx.compose.ui.input.key.Key.Tab)
+    add("Discard", androidx.compose.ui.input.key.Key.Enter)
+    assertEquals(listOf("Tea", "Cake"), tags)
+    field.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Backspace) }
+    compose.onNodeWithContentDescription("Remove Cake").assertDoesNotExist()
+    compose.onNodeWithContentDescription("Remove Tea").performClick()
+    compose.waitForIdle()
+    assertEquals(emptyList(), tags)
+  }
+
+  @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+  @Test
+  fun ratingRequiresCommentAndWrapsKeyboardNavigation() {
+    val submissions = mutableListOf<Pair<Int, String>>()
+    screen { MoleculeRatingForm(requireComment = true, title = "Review") { stars, comment -> submissions.add(stars to comment) } }
+    compose.onNodeWithText("Submit review").assertIsNotEnabled()
+    compose.onNodeWithContentDescription("1 of 5").performClick().assertIsSelected()
+    compose.onNodeWithContentDescription("1 of 5").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionLeft) }
+    compose.onNodeWithContentDescription("5 of 5").assertIsSelected()
+    compose.onNodeWithContentDescription("5 of 5").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionRight) }
+    compose.onNodeWithContentDescription("1 of 5").assertIsSelected()
+    compose.onNodeWithContentDescription("4 of 5").performClick()
+    compose.onNodeWithText("Submit review").assertIsNotEnabled()
+    compose.onNodeWithContentDescription("Comment").performTextInput("  Nice  ")
+    compose.onNodeWithText("Submit review").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(4 to "  Nice  "), submissions)
+  }
+
+  @Test fun typingIndicatorRemovesTheLiveRegionWhenHidden() {
+    var visible by mutableStateOf(false)
+    screen { MoleculeTypingIndicator(visible, ariaLabel = "Ada is typing") }
+    val dots = compose.onNodeWithContentDescription("Ada is typing")
+    dots.assertDoesNotExist()
+    visible = true
+    dots.assertIsDisplayed()
+    compose.mainClock.advanceTimeBy(600)
+    dots.assertIsDisplayed()
+    visible = false
+    dots.assertDoesNotExist()
+  }
+
+  @Test fun surveyRequiresAResponseAndPreservesFalseAsAnAnswer() {
+    var current by mutableStateOf<SurveyAnswer?>(null)
+    var readOnly by mutableStateOf(false)
+    val sent = mutableListOf<SurveyAnswer?>()
+    val question = SurveyQuestion("q", "Ready?", QuestionType.BooleanChoice(), true, "Please choose", "More information")
+    screen { MoleculeSurveyQuestion(question, current, { current = it }, readOnly) { sent.add(it) } }
+    compose.onNodeWithText("Submit").performClick()
+    compose.onNodeWithText("Check your answer").assertIsDisplayed()
+    compose.onNodeWithText("False").performClick()
+    compose.onNodeWithText("Check your answer").assertDoesNotExist()
+    compose.onNodeWithText("Submit").performClick()
+    assertEquals(listOf<SurveyAnswer?>(SurveyAnswer.Truth(false)), sent)
+    readOnly = true
+    compose.onNodeWithText("Submit").assertDoesNotExist()
+    compose.onNodeWithText("True").assertIsNotEnabled()
+  }
+
+  @Test fun surveyChecksFileSizeBeforeAcceptingASelection() {
+    var answer by mutableStateOf<SurveyAnswer?>(null)
+    var size = 9L
+    val upload =
+      QuestionType.Upload(
+        FilePickerProvider { listOf(PickedFile("item.png", size, "image/png") { ByteArray(size.toInt()) }) },
+        FilePickerOptions("image/*", maxSize = 5),
+      )
+    val question = SurveyQuestion("file", "Attach", upload, true)
+    screen { MoleculeSurveyQuestion(question, answer, { answer = it }) }
+    compose.onNodeWithText("Choose files").performClick()
+    compose.onNodeWithText("Check your answer").assertIsDisplayed()
+    assertEquals(null, answer)
+    size = 5
+    compose.onNodeWithText("Choose files").performClick()
+    compose.onNodeWithText("item.png").assertIsDisplayed()
+    assertEquals(true, question.accepts(answer))
+    compose.onNodeWithText("item.png").performClick()
+    assertEquals(false, question.accepts(answer))
+  }
+
+  @Test fun listingKeepsItsActionIndependentOfTheJobLink() {
+    val events = mutableListOf<String>()
+    screen {
+      MoleculeJobListingRow(
+        "Designer",
+        "Studio",
+        "Berlin",
+        "Full-time",
+        "Negotiable",
+        "Monday",
+        { Text("Logo") },
+        { TextButton({ events.add("save") }) { Text("Save") } },
+        { Text("Hybrid") },
+      ) { events.add("open") }
+    }
+    for (label in listOf(
+      "Studio",
+      "Berlin",
+      "Full-time",
+      "Negotiable",
+      "Monday",
+      "Logo",
+      "Hybrid",
+    )) {
+      compose.onNodeWithText(label).assertIsDisplayed()
+    }
+    compose.onNodeWithText("Save").performClick()
+    compose.onNodeWithText("Designer").performClick()
+    assertEquals(listOf("save", "open"), events)
+  }
+
+  @Test fun noteSupportsPinChangesAndSeparateActions() {
+    var pinned by mutableStateOf(false)
+    var opened = false
+    screen {
+      MoleculeNoteCard("Body", "Draft", pinned = pinned, modifiedAt = "9am", actions = {
+        TextButton({ pinned = !pinned }) { Text("Toggle") }
+      }) { opened = true }
+    }
+    compose.onNodeWithText("Pinned").assertDoesNotExist()
+    compose.onNodeWithText("Toggle").performClick()
+    compose.onNodeWithText("Pinned").assertIsDisplayed()
+    compose.onNodeWithText("9am").assertIsDisplayed()
+    assertEquals(false, opened)
+    compose.onNodeWithText("Body").performClick()
+    assertEquals(true, opened)
+  }
+
+  @Test fun medicationRetainsZeroSupplyAndRefills() {
+    var opened = false
+    screen {
+      MoleculeMedicationRow("Record", "Label", "Form", instructions = "Directions", prescriber = "Clinic", supplyDays = 0, refills = 0) {
+        TextButton({ opened = true }) { Text("Details") }
+      }
+    }
+    val labels = listOf("Record", "Label", "Form", "Directions", "Prescribed by Clinic", "0 day supply", "0 refills")
+    for (label in labels)compose.onNodeWithText(label).assertIsDisplayed()
+    compose.onNodeWithText("Details").performClick()
+    assertEquals(true, opened)
+  }
+
+  @Test fun threadShowsCountsAndSeparatesVotingFromNavigation() {
+    var custom by mutableStateOf(false)
+    val events = mutableListOf<String>()
+    screen {
+      val vote: ContentSlot? =
+        if (custom) {
+          { TextButton({ events.add("vote") }) { Text("Vote") } }
+        } else {
+          null
+        }
+      MoleculeForumThreadRow("Topic", "Preview", -1, 0, 42, true, true, "Ada", "Yesterday", { Text("Tag") }, vote) { events.add("open") }
+    }
+    val labels = listOf("Pinned", "Locked", "Preview", "Ada", "Yesterday", "Tag", "-1 votes", "0 replies", "42 views")
+    for (label in labels)compose.onNodeWithText(label).assertIsDisplayed()
+    custom = true
+    compose.onNodeWithText("-1 votes").assertDoesNotExist()
+    compose.onNodeWithText("Vote").performClick()
+    compose.onNodeWithText("Topic").performClick()
+    assertEquals(listOf("vote", "open"), events)
+  }
+
+  @Test fun allProviderLogosHaveVisiblePathsAndMonochromeAlternatives() {
+    val identities = runBlocking { oauthIdentities() }
+    val expected = listOf("GitHub", "GitLab", "Google", "Twitter", "X", "Apple", "Facebook", "Microsoft", "LinkedIn", "Discord", "Slack")
+    assertEquals(expected, identities.values.map { it.label })
+    for ((id, identity) in identities) {
+      assertEquals("oauthButtons.provider." + id, identity.key)
+      check(identity.brand.isNotEmpty() && identity.mono.isNotEmpty())
+      check(identity.mono.all { it.fill == null })
+      for (layer in identity.brand + identity.mono) {
+        check(!layer.path.getBounds().isEmpty)
+        check(layer.opacity > 0f && layer.opacity <= 1f)
+      }
+    }
+    assertEquals(4, identities.getValue("google").brand.size)
+    screen {
+      androidx.compose.foundation.layout.FlowRow {
+        for (identity in identities.values) {
+          MoleculeOAuthLogo(identity)
+          MoleculeOAuthLogo(identity, mono = true, ariaLabel = identity.label + " mono")
+        }
+        MoleculeOAuthLogo(null) { Text("Missing") }
+      }
+    }
+    for (name in expected) {
+      compose.onNodeWithContentDescription(name).assertIsDisplayed()
+      compose.onNodeWithContentDescription(name + " mono").assertIsDisplayed()
+    }
+    compose.onNodeWithText("Missing").assertIsDisplayed()
+  }
+
+  @Test fun oauthButtonsDedupeAndOnlyReportSuccessfulSelections() {
+    val outcomes = mutableListOf<String>()
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeOAuthDivider("Alternative")
+        MoleculeOAuthButtons(
+          listOf("github", "github", "google", "custom"),
+          onSelect = {
+            if (it == "google")error("Declined")
+          },
+          onSuccess = { outcomes.add("ok " + it) },
+          onFailure = { id, _ -> outcomes.add("error " + id) },
+          layout = OAuthLayout.Grid,
+          brandButtons = true,
+          showLabels = true,
+        )
+      }
+    }
+    compose.waitUntil(10000) { compose.onAllNodesWithText("Continue with GitHub").fetchSemanticsNodes().isNotEmpty() }
+    compose.onAllNodesWithText("Continue with GitHub").assertCountEquals(1)
+    compose.onNodeWithText("Alternative").assertIsDisplayed()
+    for (label in listOf("GitHub", "Google", "Custom")) {
+      compose.onNodeWithContentDescription("Continue with " + label).performClick()
+      compose.waitForIdle()
+    }
+    assertEquals(listOf("ok github", "error google", "ok custom"), outcomes)
+  }
+
+  @Test fun bundledIconsRenderAllPathsAndSupportReplacingTheSet() {
+    val set = runBlocking { moleculeIcons() }
+    assertEquals(88, set.entries.size)
+    val registry = Registry()
+    assertEquals(false, registry.hasIconSet())
+    kotlin.test.assertFailsWith<IllegalStateException> { registry.getIconSet() }
+    registry.setIconSet(set)
+    check(registry.hasIconSet())
+    kotlin.test.assertFailsWith<NoSuchElementException> { set.getIcon("missing") }
+    for ((name, icon) in registry.getIconSet().entries) {
+      check(icon.paths.isNotEmpty())
+      check(icon.paths.all { !it.geometry().isEmpty }) { name }
+      val encoded = set.getIconDataUrl(name, "#123456")
+      check(encoded.startsWith("url(\"data:image/svg+xml,"))
+      check("%23123456" in encoded)
+      check("<" !in encoded)
+    }
+    val logo = set.getIcon("logo-mark")
+    assertEquals(7, logo.paths.size)
+    assertEquals(4, set.getIcon("google").paths.size)
+    screen {
+      androidx.compose.foundation.layout.FlowRow {
+        for ((name, data)in set.entries)MoleculeIcon(data, label = name)
+      }
+    }
+    for (name in set.entries.keys)compose.onNodeWithContentDescription(name).assertIsDisplayed()
+    val replacement = IconSet(mapOf("custom" to logo))
+    registry.setIconSet(replacement)
+    assertEquals(logo, registry.getIconSet().getIcon("custom"))
+    kotlin.test.assertFailsWith<NoSuchElementException> { registry.getIconSet().getIcon("logo-mark") }
+  }
+
+  @Test fun brandHeaderSupportsDefaultsAndCustomContent() {
+    val logo = runBlocking { moleculeIcons() }.getIcon("logo-mark")
+    var custom by mutableStateOf(false)
+    screen {
+      if (custom) {
+        MoleculeAuthBrandHeader("Ignored", "Hidden", logo) { Text("My custom brand") }
+      } else {
+        MoleculeAuthBrandHeader("Reader", "Save your place", logo, round = false)
+      }
+    }
+    compose.onNodeWithText("Reader").assertIsDisplayed()
+    compose.onNodeWithText("Save your place").assertIsDisplayed()
+    custom = true
+    compose.onNodeWithText("My custom brand").assertIsDisplayed()
+    compose.onNodeWithText("Ignored").assertDoesNotExist()
+    compose.onNodeWithText("Hidden").assertDoesNotExist()
+  }
+
+  @Test fun switchingGlyphProvidersKeepsLabelsAccessibleAndUnknownIconsUseFallback() {
+    val sets = runBlocking { SymbolFace.entries.map { it.load() } }
+    var selected by mutableStateOf(sets.first())
+    val registry = Registry()
+    screen {
+      androidx.compose.foundation.layout.Row {
+        MoleculeGlyph(selected, "home", selected.face.name)
+        MoleculeGlyph(selected, "unavailable", fallback = { Text("No glyph") })
+      }
+    }
+    for (set in sets) {
+      registry.setProvider(glyphKey, set)
+      selected = registry.getProvider(glyphKey)
+      compose.onNodeWithContentDescription(set.face.name).assertIsDisplayed()
+      compose.onNodeWithText("No glyph").assertIsDisplayed()
+    }
+  }
+
+  @Test fun secretRotationsMaskTheReplacementAndNeverExposeTheOldValue() {
+    var item by mutableStateOf(SecretItem("Example", "alpha", daysUntilRotation = -1))
+    var copied = ""
+    val board =
+      object : Clipboard {
+        override suspend fun write(value: String) {
+          copied = value
+        }
+
+        override suspend fun read() = copied
+      }
+    var deleted = false
+    screen { MoleculeSecretRow(item, board, { item = SecretItem(it.key, "beta", daysUntilRotation = 0) }, { deleted = true }) }
+    compose.onNodeWithText("alpha").assertDoesNotExist()
+    compose.onNodeWithText("••••••••").assertIsDisplayed()
+    compose.onNodeWithText("Expired").assertIsDisplayed()
+    compose.onNodeWithText("Copy").performClick()
+    compose.waitForIdle()
+    assertEquals("alpha", copied)
+    compose.onNodeWithText("Show").performClick()
+    compose.onNodeWithText("alpha").assertIsDisplayed()
+    compose.onNodeWithText("Rotate").performClick()
+    compose.onNodeWithText("alpha").assertDoesNotExist()
+    compose.onNodeWithText("beta").assertDoesNotExist()
+    compose.onNodeWithText("Rotate in 0d").assertIsDisplayed()
+    compose.onNodeWithText("Delete").performClick()
+    assertEquals(true, deleted)
+  }
+
+  @Test fun sharedLinksExposeTheQrCodeAndNotifyProtectionChanges() {
+    var enabled by mutableStateOf(false)
+    var copied = ""
+    val url = "https://example.org/"
+    val board =
+      object : Clipboard {
+        override suspend fun write(value: String) {
+          copied = value
+        }
+
+        override suspend fun read() = copied
+      }
+    screen { MoleculeShareLinkCard(url, board, "Share", "Details", true, passwordProtected = enabled) { enabled = it } }
+    compose.onNodeWithContentDescription("QR code for " + url).assertIsDisplayed()
+    compose.onNodeWithContentDescription("Password protect").performClick()
+    assertEquals(true, enabled)
+    compose.onNodeWithText("Copy").performClick()
+    compose.waitForIdle()
+    assertEquals(url, copied)
+  }
+
+  @Test fun settingsSidebarDrivesControlledSelectionAndSectionContent() {
+    var selected by mutableStateOf("profile")
+    val items = listOf(NavItem("profile", "Profile"), NavItem("display", "Display"))
+    screen {
+      MoleculeSettingsLayout({ MoleculeSettingsSidebar(items, selected, { selected = it }, { Text("Help") }) }, { Text("Account") }) {
+        MoleculeSettingsSection("Options", "Details", { Text("Actions") }) { Text(selected) }
+      }
+    }
+    compose.onNodeWithText("Profile").assertIsSelected()
+    compose.onNodeWithText("Display").performClick().assertIsSelected()
+    compose.onNodeWithText("profile").assertDoesNotExist()
+    for (text in listOf("Account", "Options", "Details", "Actions", "display", "Help"))compose.onNodeWithText(text).assertIsDisplayed()
+  }
+
+  @Test fun shellConstrainsContentBetweenHeaderAndFooter() {
+    screen { MoleculeShellLayout({ Text("Above") }, { Text("Below") }, 200.dp) { Text("Main") } }
+    val top = compose.onNodeWithText("Above").fetchSemanticsNode().boundsInRoot
+    val main = compose.onNodeWithText("Main").fetchSemanticsNode().boundsInRoot
+    val footer = compose.onNodeWithText("Below").fetchSemanticsNode().boundsInRoot
+    check(top.bottom <= main.top && main.bottom <= footer.top)
+    check(main.left > 0)
+  }
+
+  @Test fun detailsStackOnSmallScreensAndMoveTheSidebarOnWideScreens() {
+    var side by mutableStateOf(false)
+    var width by mutableStateOf(280.dp)
+    screen {
+      androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier
+          .size(width, 360.dp),
+      ) {
+        MoleculeDetailPageLayout({ Text("Crumbs") }, { Text("Tools") }, { Text("Aside") }, side, 100.dp) { Text("Article") }
+      }
+    }
+
+    fun bounds(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+    check(bounds("Crumbs").bottom <= bounds("Tools").top)
+    check(bounds("Article").bottom <= bounds("Aside").top)
+    width = 460.dp
+    check(bounds("Article").right < bounds("Aside").left)
+    side = true
+    check(bounds("Aside").right < bounds("Article").left)
+  }
+
+  @Test fun topNavigationMatchesSegmentsCaseInsensitivelyAndSupportsLogoNavigation() {
+    val items = listOf(NavItem("home", "Home", "/"), NavItem("team", "Team", "/team"))
+    var path by mutableStateOf("/TEAM/inbox")
+    screen { MoleculeTopNavLayout("Office", items, path, { path = it }, userMenu = { Text("User") }) { Text("Body") } }
+    compose.onNodeWithText("Team").assertIsSelected()
+    compose.onNodeWithText("Office").performClick()
+    compose.onNodeWithText("Home").assertIsSelected()
+    compose.onNodeWithText("Team").performClick()
+    assertEquals("/team", path)
+    check(!navItemActive("/teams", "/team"))
+    check(!navItemActive("/team", "/"))
+    check(navItemActive("/team/messages", "/team/"))
+  }
+
+  @Test fun sidebarMatchesLongestPathAndReturnsToTopOnRepeatedSelection() {
+    val items = listOf(NavItem("a", "All", "/team"), NavItem("b", "Inbox", "/team/inbox"))
+    val events = mutableListOf<String>()
+    screen {
+      MoleculeSidebarLayout("Team", items, "/team/inbox", {
+        events.add(it)
+      }, userMenu = { Text("User") }, themeToggle = { Text("Theme") }) { Text("Body") }
+    }
+    compose.onNodeWithText("Inbox").assertIsSelected().performClick()
+    compose.onNodeWithText("All").performClick()
+    for (label in listOf("User", "Body", "Theme"))compose.onNodeWithText(label).assertIsDisplayed()
+    assertEquals(listOf("/team/inbox#top", "/team"), events)
   }
 }

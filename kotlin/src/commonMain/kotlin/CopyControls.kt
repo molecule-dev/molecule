@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-private fun CopyAction(
+internal fun CopyAction(
   value: String,
   clipboard: Clipboard,
   prefix: String,

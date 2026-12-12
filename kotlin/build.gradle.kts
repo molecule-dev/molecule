@@ -28,6 +28,7 @@ kotlin {
       implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
       implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
       implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1")
+      implementation("io.github.g0dkar:qrcode-kotlin:4.5.0")
       implementation("io.ktor:ktor-client-core:3.3.2")
       implementation("io.ktor:ktor-client-websockets:3.3.2")
     }
@@ -44,6 +45,7 @@ kotlin {
       implementation(kotlin("test"))
     }
     jvmTest.dependencies {
+      implementation("com.google.zxing:core:3.5.3")
       implementation(compose.desktop.uiTestJUnit4)
       implementation("org.java-websocket:Java-WebSocket:1.6.0")
     }

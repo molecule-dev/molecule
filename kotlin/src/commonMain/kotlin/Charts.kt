@@ -77,7 +77,7 @@ fun interface ChartProvider {
 }
 
 val chartKey = Key<ChartProvider>("charts")
-val composeCharts = ChartProvider(::ChartInstance)
+val composeCharts = ChartProvider { ChartInstance(it) }
 
 class ChartInstance(
   initial: ChartConfig,
