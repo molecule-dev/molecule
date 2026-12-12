@@ -18,3 +18,6 @@ export 'src/commands.dart';
 export 'src/values.dart';
 export 'src/heatmap.dart';
 export 'src/metrics.dart';
+export 'src/activity.dart';
+export 'src/table_card.dart';
+export 'src/disclosure.dart';

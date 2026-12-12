@@ -1,4 +1,169 @@
 {
+  "@molecule/app-achievement-card-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "achievement prioritizes earned date over progress, clamps progress and supports locked labels"
+      }
+    ],
+    "sourceSha256": "7c87c854531ab2e7790b4faad394c3d4d1d38d52c2edcf6d8a7a403bedbf4fcc"
+  },
+  "@molecule/app-achievement-card-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "achievement prioritizes earned date over progress, clamps progress and supports locked labels"
+      }
+    ],
+    "sourceSha256": "50091a0cda30229035cc6703faf2d09e772c00adf96864a83aaaf814871d6e04"
+  },
+  "@molecule/app-achievement-card-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "achievement prioritizes earned date over progress, clamps progress and supports locked labels"
+      }
+    ],
+    "sourceSha256": "9f3f195d25b7233561a6f26c69c6211f46148f7eb8bb487d61e47ef7992790ca"
+  },
+  "@molecule/app-achievement-card-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "achievement prioritizes earned date over progress, clamps progress and supports locked labels"
+      }
+    ],
+    "sourceSha256": "ea08b1602721ba5c9608b2ae09db900ad03a561a73f780d734e92cee5fe471f8"
+  },
+  "@molecule/app-achievement-card-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "achievement prioritizes earned date over progress, clamps progress and supports locked labels"
+      }
+    ],
+    "sourceSha256": "eb2121bb2127ce8166058b2bc3b2cdd4c5cb889a771e60b98f2f62246af5bf5f"
+  },
+  "@molecule/app-activity-feed-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity feed orders actor, verb, target and metadata and handles empty and grouped feeds"
+      }
+    ],
+    "sourceSha256": "b8417e9c88b52ad738db6a307b3c45cc74181ce8beaf14822c7c6e2880482fd6"
+  },
+  "@molecule/app-activity-feed-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity feed orders actor, verb, target and metadata and handles empty and grouped feeds"
+      }
+    ],
+    "sourceSha256": "a30027a9b72cd2250eb6a5586cee3c84035e126e3eb8399bc1641897bb8a6029"
+  },
+  "@molecule/app-activity-feed-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity feed orders actor, verb, target and metadata and handles empty and grouped feeds"
+      }
+    ],
+    "sourceSha256": "b77085cf0e31d4ade5e0fea20171e387b9775e1634f99c06a3f5ea8455998fe1"
+  },
+  "@molecule/app-activity-feed-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity feed orders actor, verb, target and metadata and handles empty and grouped feeds"
+      }
+    ],
+    "sourceSha256": "07141bd658dcc67349eed4bacb823588f0335c2e5eda001e8aeb5bb8bf811e48"
+  },
+  "@molecule/app-activity-feed-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity feed orders actor, verb, target and metadata and handles empty and grouped feeds"
+      }
+    ],
+    "sourceSha256": "12f3b55d4490f01d9f76831f806eb1bc1a73a8edc9209f71a3c2410da37d1ed3"
+  },
+  "@molecule/app-activity-timeline-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity timeline maps custom and default tones and wraps events with metadata and actions"
+      }
+    ],
+    "sourceSha256": "ab67987f3492ff2c91f51264d5eafe78ae0e4c26de02c9be30b9b89c024e2094"
+  },
+  "@molecule/app-activity-timeline-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity timeline maps custom and default tones and wraps events with metadata and actions"
+      }
+    ],
+    "sourceSha256": "6c11237a0d68116bc0c5975b0d3360c3fdb106883bd67983d32d45ee019dee1f"
+  },
+  "@molecule/app-activity-timeline-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity timeline maps custom and default tones and wraps events with metadata and actions"
+      }
+    ],
+    "sourceSha256": "16be2014b7b6ef5188468cf32f49a6b7cbb161fe2f820398eb5f8326f7443e85"
+  },
+  "@molecule/app-activity-timeline-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity timeline maps custom and default tones and wraps events with metadata and actions"
+      }
+    ],
+    "sourceSha256": "20aaa29f3713151418ceb8013d7d1f3e113a54629495105af77de2f0325ec699"
+  },
+  "@molecule/app-activity-timeline-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/activity_test.dart",
+        "case": "activity timeline maps custom and default tones and wraps events with metadata and actions"
+      }
+    ],
+    "sourceSha256": "281eb02f99ea27c1902edd309835049427180e80ea81215939a443c8f5803aa5"
+  },
   "@molecule/app-adjustment-slider-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/values.dart"],
@@ -327,6 +492,61 @@
     ],
     "sourceSha256": "97230db65181510c3c5958771c6f878e57c4ba8f2d57496770326ecc98964d9b"
   },
+  "@molecule/app-bulk-action-toolbar-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "bulk toolbar hides on zero, positions above content and handles disabled, destructive and clear actions"
+      }
+    ],
+    "sourceSha256": "7d3973624024d8ea1b1aaa843fc3a0ae960a7009a6fba56a22dba492a13d9621"
+  },
+  "@molecule/app-bulk-action-toolbar-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "bulk toolbar hides on zero, positions above content and handles disabled, destructive and clear actions"
+      }
+    ],
+    "sourceSha256": "fdff0f4610713fd13cf7a27e9537501a485b0b6346f92f531f1f6cb6006f0b78"
+  },
+  "@molecule/app-bulk-action-toolbar-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "bulk toolbar hides on zero, positions above content and handles disabled, destructive and clear actions"
+      }
+    ],
+    "sourceSha256": "2103bad1e28bc80bea0b3fda1ab4eb49801ef42deafe6a0915b4fc8d2f9744bc"
+  },
+  "@molecule/app-bulk-action-toolbar-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "bulk toolbar hides on zero, positions above content and handles disabled, destructive and clear actions"
+      }
+    ],
+    "sourceSha256": "2059080d533a72506fe35019ce6bcd478e6d14da523635f7aee7c54e4fa67ee9"
+  },
+  "@molecule/app-bulk-action-toolbar-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "bulk toolbar hides on zero, positions above content and handles disabled, destructive and clear actions"
+      }
+    ],
+    "sourceSha256": "21267d474a6e36293f573dd0ff371b2d16f19c4665ff4741542cab0839aee355"
+  },
   "@molecule/app-calendar": {
     "status": "partial",
     "implementation": ["packages/molecule_features/lib/src/content.dart"],
@@ -412,6 +632,61 @@
     "implementation": ["packages/molecule_features/lib/src/content.dart"],
     "evidence": [],
     "sourceSha256": "6a0918105e66a31990aa1a38952ba237ce09aa4a09c6e3a6936ccaa9fbeecf21"
+  },
+  "@molecule/app-collapsible-section-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/disclosure.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "collapsible section distinguishes controlled expansion, actions, badges and show-more limits"
+      }
+    ],
+    "sourceSha256": "ed27852cb605b2288fa67f4309a6e9272d3e262a4ae5911438e2519e65c815ce"
+  },
+  "@molecule/app-collapsible-section-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/disclosure.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "collapsible section distinguishes controlled expansion, actions, badges and show-more limits"
+      }
+    ],
+    "sourceSha256": "fd767f499b897d8b6a0361825a9914fc75479e48d7363c0f55322e97c822cc86"
+  },
+  "@molecule/app-collapsible-section-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/disclosure.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "collapsible section distinguishes controlled expansion, actions, badges and show-more limits"
+      }
+    ],
+    "sourceSha256": "53ed3ea4287d9edb033382024d0127e4e4b53e22bd7ff5a0ae597a327df5d1d6"
+  },
+  "@molecule/app-collapsible-section-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/disclosure.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "collapsible section distinguishes controlled expansion, actions, badges and show-more limits"
+      }
+    ],
+    "sourceSha256": "d8b121b79fcb56cf39062a09f122dc3a154149dd4c8592ec51dfd29bc17cc82f"
+  },
+  "@molecule/app-collapsible-section-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/disclosure.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "collapsible section distinguishes controlled expansion, actions, badges and show-more limits"
+      }
+    ],
+    "sourceSha256": "ae5fba7868c0fd84c5235d96631372104daf0aae34bc9273e8744e1c35ed42a3"
   },
   "@molecule/app-color-picker": {
     "status": "verified",
@@ -722,6 +997,61 @@
       }
     ],
     "sourceSha256": "3bcb5646773a2288b7f3499a53e3d4ff7a1eb6492a038314a2ce70a98fa2867b"
+  },
+  "@molecule/app-data-table-ui-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "table card renders header and cells, loading and empty rows and isolates trailing actions"
+      }
+    ],
+    "sourceSha256": "5827533895acebea56e25c7ef5d15cb944e3df0e3492a1358bb07e5c5741100f"
+  },
+  "@molecule/app-data-table-ui-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "table card renders header and cells, loading and empty rows and isolates trailing actions"
+      }
+    ],
+    "sourceSha256": "c8020a316517a4c0d77e50fd2e204d20916bfedf0ca7e7c56d02b0bc048728e9"
+  },
+  "@molecule/app-data-table-ui-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "table card renders header and cells, loading and empty rows and isolates trailing actions"
+      }
+    ],
+    "sourceSha256": "c3c0c8fc424ff5c4949a5fe56bfb187104a7d23cca1a96988b76797e586bb3e1"
+  },
+  "@molecule/app-data-table-ui-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "table card renders header and cells, loading and empty rows and isolates trailing actions"
+      }
+    ],
+    "sourceSha256": "75aab0c88e566fc721181bdf976ecb89eff4ed24beb02236b85bcaf0aecd124c"
+  },
+  "@molecule/app-data-table-ui-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/table_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/table_card_test.dart",
+        "case": "table card renders header and cells, loading and empty rows and isolates trailing actions"
+      }
+    ],
+    "sourceSha256": "34dd77b8eeac00b7ec44bce145d3e920d502e260fb0cd5e38800e622397e77bf"
   },
   "@molecule/app-date-range-picker": {
     "status": "verified",
