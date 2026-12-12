@@ -1,0 +1,41 @@
+name: NestJS runtime conformance
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: nestjs-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
+jobs:
+  conformance:
+    name: NestJS / Node
+    runs-on: ubuntu-latest
+    env:
+      NESTJS_TEST_POSTGRES: postgresql://postgres@127.0.0.1:5432/postgres
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: npm
+      - run: npm ci
+      - name: Build NestJS adapter, API resources, and unchanged client packages
+        run: >-
+          npm run build --
+          --only=@molecule/api-bonds-default-nestjs,@molecule/api-server-default-nestjs,@molecule/api-middleware-body-parser-nestjs,@molecule/api-middleware-cookie-parser-nestjs,@molecule/api-middleware-cors-nestjs,@molecule/api-encryption-webcrypto,@molecule/api-database-sqlite,@molecule/api-database-postgresql,@molecule/api-realtime,@molecule/api-resource-task,@molecule/app-auth,@molecule/app-http
+      - run: node scripts/test-nestjs-runtime.mjs
