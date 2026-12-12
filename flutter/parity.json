@@ -15935,7 +15935,7 @@
     "@molecule/app-routing-vue-router": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/vue-router",
-      "sourceSha256": "6f4fbdca9224d13b7f17467b174b92cb3d1dc131a48f96d65c4ee6acc46331de",
+      "sourceSha256": "aa53c56431e8e1dc7694ae823fb6125a8eab22fa25be9dc97501a66be94eade5",
       "version": "1.4.1",
       "status": "unported"
     },
@@ -19033,7 +19033,7 @@
     "@molecule/app-vue": {
       "group": "frameworks",
       "source": "packages/app/frameworks/vue",
-      "sourceSha256": "cd1168f3340493d8660f256feaf8839dc9619b976bce1431131d5348433d3c35",
+      "sourceSha256": "c76d6e32397cd0dd82815e30f1e1fc838ec3f6699589c16666be8ed89b46a52e",
       "version": "4.0.2",
       "status": "unported"
     },
