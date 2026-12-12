@@ -143,7 +143,7 @@ public final class AxiomIngester implements AutoCloseable {
     try {
       var doc = new LinkedHashMap<>(stamp);
       doc.putAll(event);
-      doc.putIfAbsent("_time", HttpAnalytics.iso(clock.instant()));
+      doc.putIfAbsent("_time", JsonOutput.iso(clock.instant()));
       Map<String, Object> filtered = beforeSend == null ? doc : beforeSend.apply(doc);
       if (filtered == null) return;
       if (lines.size() >= queueEvents) {

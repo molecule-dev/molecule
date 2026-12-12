@@ -36,7 +36,7 @@ public final class AxiomAnalytics implements Analytics.Sink, AutoCloseable {
         fields(
             null,
             "_time",
-            HttpAnalytics.iso(time == null ? clock.instant() : time),
+            JsonOutput.iso(time == null ? clock.instant() : time),
             "kind",
             kind,
             "event",

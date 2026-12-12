@@ -127,7 +127,7 @@ public final class Tasks {
     row.put("position", data.getOrDefault("position", 0));
     row.put("is_completed", false);
     row.put("completed_at", null);
-    String now = HttpAnalytics.iso(clock.instant());
+    String now = JsonOutput.iso(clock.instant());
     row.put("created_at", now);
     row.put("updated_at", now);
     return toTask(db.create(TABLE, row).data());
@@ -151,7 +151,7 @@ public final class Tasks {
             "is_completed")) if (data.containsKey(key)) patch.put(key, data.get(key));
     if (patch.containsKey("priority")) patch.put("priority", priority(patch.get("priority")));
     if (patch.get("is_completed") instanceof Boolean value && value != existing.get().completed())
-      patch.put("completed_at", value ? HttpAnalytics.iso(clock.instant()) : null);
+      patch.put("completed_at", value ? JsonOutput.iso(clock.instant()) : null);
     if (!patch.isEmpty()) db.updateById(TABLE, id, patch);
     return getTaskForOwner(id, user);
   }

@@ -53,6 +53,11 @@ class SocialTest {
             "--server.address=127.0.0.1",
             "--server.port=0",
             "--SQLITE_PATH=" + temp.resolve("test.db"),
+            "--molecule.journal=true",
+            "--molecule.encryption=aes",
+            "--ENCRYPTION_KEY="
+                + java.util.UUID.randomUUID().toString().replace("-", "")
+                + java.util.UUID.randomUUID().toString().replace("-", ""),
             "--molecule.tasks=true",
             "--molecule.addresses=true",
             "--molecule.reactions=true",
@@ -77,7 +82,7 @@ class SocialTest {
           new String(proc.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
       assertEquals(0, proc.waitFor());
       assertEquals("112", output.strip());
-      compareAddresses(ctx.getBean(Addresses.class), port);
+      compareAddresses(ctx.getBean(Addresses.class), db, port);
       var follows = ctx.getBean(Follows.class);
       assertEquals(1, follows.getFollowerCount("post", "42"));
       assertEquals(1, follows.getFollowerCount("post", "43"));
@@ -113,7 +118,8 @@ class SocialTest {
     }
   }
 
-  private static void compareAddresses(Addresses addresses, int port) throws Exception {
+  private static void compareAddresses(Addresses addresses, Database db, int port)
+      throws Exception {
     var p =
         new ProcessBuilder("node", "../reference/address.mjs", String.valueOf(port))
             .redirectError(ProcessBuilder.Redirect.INHERIT)
@@ -123,6 +129,21 @@ class SocialTest {
     assertEquals(50, receipt.required("tasks").intValue());
     assertEquals(43, receipt.required("total").intValue());
     var user = receipt.required("user").textValue();
+    assertEquals(37, receipt.required("journal").intValue());
+    var rows =
+        db.findMany(
+            "journal_entries",
+            new Database.Options(
+                java.util.List.of(new Database.Where("user_id", "=", user)),
+                null,
+                null,
+                null,
+                null));
+    assertEquals(3, rows.size());
+    for (var row : rows) {
+      assertNull(row.get("body"));
+      assertNotNull(row.get("body_encrypted"));
+    }
     assertEquals(2, addresses.countAddresses(user));
     assertEquals(
         "home", addresses.getDefaultAddress(user, Addresses.Kind.billing).orElseThrow().label());

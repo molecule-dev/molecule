@@ -1,3 +1,4 @@
+import { mountJournal, compareJournal } from './journal.mjs'
 import { mountTasks, compareTasks } from './task.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
@@ -43,6 +44,7 @@ const pool = {
 setPool(pool)
 setStore(createStore(pool))
 await mountTasks(app, db)
+await mountJournal(app, db)
 const server = app.listen(0, '127.0.0.1')
 await once(server, 'listening')
 try {
@@ -168,7 +170,12 @@ try {
   await compare('DELETE', '/@2', 0, 404)
   await compare('GET', '', 0, 200)
   process.stdout.write(
-    JSON.stringify({ total, tasks: await compareTasks(ref, java, users), user: users[0].user.id }),
+    JSON.stringify({
+      total,
+      journal: await compareJournal(ref, java, users),
+      tasks: await compareTasks(ref, java, users),
+      user: users[0].user.id,
+    }),
   )
 } finally {
   server.close()

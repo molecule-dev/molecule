@@ -80,7 +80,7 @@ class AmadeusTest {
                   node.put("price", result.price());
                   node.put("currency", result.currency());
                   node.set("travelerPricings", json.valueToTree(result.travelerPricings()));
-                  node.put("pricedAt", HttpAnalytics.iso(result.pricedAt()));
+                  node.put("pricedAt", JsonOutput.iso(result.pricedAt()));
                   yield node;
                 }
                 default -> throw new AssertionError();

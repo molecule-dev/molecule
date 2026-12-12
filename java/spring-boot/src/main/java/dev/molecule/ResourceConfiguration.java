@@ -24,6 +24,7 @@ import org.springframework.security.crypto.password.*;
   CommentRoutes.class,
   ReactionRoutes.class,
   TaskRoutes.class,
+  JournalRoutes.class,
   AddressRoutes.class,
   BookmarkRoutes.class,
   StreakRoutes.class,

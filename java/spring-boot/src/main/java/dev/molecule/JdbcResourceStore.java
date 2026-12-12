@@ -120,6 +120,8 @@ public final class JdbcResourceStore extends JdbcDatabase
       case "streaks" -> "molecule_streaks";
       case "follows" -> "molecule_follows";
       case "tasks" -> "molecule_tasks";
+      case "journal_entries" -> "molecule_journal_entries";
+      case "mood_entries" -> "molecule_mood_entries";
       case "addresses" -> "molecule_addresses";
       case "bookmarks" -> "molecule_bookmarks";
       case "reactions" -> "molecule_reactions";
@@ -234,6 +236,24 @@ due_date VARCHAR(64),due_time VARCHAR(8),recurrence_rule VARCHAR(255),"position"
 is_completed BOOLEAN NOT NULL DEFAULT FALSE,completed_at VARCHAR(32),created_at VARCHAR(32) NOT NULL,updated_at VARCHAR(32) NOT NULL)
 """
             + (mysql ? " COLLATE=utf8mb4_bin" : ""));
+  }
+
+  void installJournal() {
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_journal_entries (
+id VARCHAR(64) PRIMARY KEY,user_id VARCHAR(64) NOT NULL,written_at VARCHAR(32) NOT NULL,
+title TEXT,body TEXT,body_encrypted TEXT,body_iv TEXT,mood_id VARCHAR(64),prompt_id VARCHAR(64),
+activity_ids TEXT NOT NULL,tags TEXT NOT NULL,word_count INTEGER NOT NULL CHECK(word_count >= 0),
+ai_summary TEXT,ai_themes TEXT,is_private BOOLEAN NOT NULL DEFAULT TRUE,created_at VARCHAR(32) NOT NULL,updated_at VARCHAR(32))
+"""
+            .replace(" TEXT", mysql ? " MEDIUMTEXT" : " TEXT"));
+    db.execute(
+        """
+CREATE TABLE IF NOT EXISTS molecule_mood_entries (
+id VARCHAR(64) PRIMARY KEY,user_id VARCHAR(64) NOT NULL,recorded_at VARCHAR(32) NOT NULL,score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 5),
+energy INTEGER,anxiety INTEGER,label TEXT,activities TEXT NOT NULL,notes TEXT,journal_entry_id VARCHAR(64),created_at VARCHAR(32) NOT NULL)
+""");
   }
 
   void installAddresses() {

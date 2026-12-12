@@ -3804,6 +3804,26 @@
       }
     ]
   },
+  "@molecule/api-resource-journal-entry": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Journal.java",
+      "java/core/src/main/java/dev/molecule/JournalValidation.java",
+      "java/spring-boot/src/main/java/dev/molecule/JournalRoutes.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      }
+    ]
+  },
   "@molecule/api-resource-reaction": {
     "status": "partial",
     "implementation": [

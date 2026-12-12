@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.*;
 import java.net.http.*;
 import java.time.*;
-import java.time.format.DateTimeFormatterBuilder;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -30,15 +29,19 @@ public final class HttpAnalytics implements Analytics.Sink {
     this.clock = clock;
   }
 
-  static String iso(Instant time) {
-    return new DateTimeFormatterBuilder().appendInstant(3).toFormatter().format(time);
-  }
-
   private void emit(String kind, Object event) {
     if (url == null || url.isEmpty()) return;
     try {
       var payload =
-          Map.of("source", source, "kind", kind, "sentAt", iso(clock.instant()), "event", event);
+          Map.of(
+              "source",
+              source,
+              "kind",
+              kind,
+              "sentAt",
+              JsonOutput.iso(clock.instant()),
+              "event",
+              event);
       var request =
           HttpRequest.newBuilder(URI.create(url))
               .timeout(timeout)
@@ -66,7 +69,7 @@ public final class HttpAnalytics implements Analytics.Sink {
     fields.put("properties", event.properties());
     fields.put("userId", event.userId());
     fields.put("anonymousId", event.anonymousId());
-    if (event.timestamp() != null) fields.put("timestamp", iso(event.timestamp()));
+    if (event.timestamp() != null) fields.put("timestamp", JsonOutput.iso(event.timestamp()));
     fields.values().removeIf(Objects::isNull);
     emit("track", fields);
   }
