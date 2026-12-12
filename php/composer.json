@@ -106,6 +106,7 @@
     "molecule/api-permissions": "^0.1",
     "molecule/api-push-capture": "^0.1",
     "molecule/api-queue": "^0.1",
+    "molecule/api-queue-rabbitmq": "^0.1",
     "molecule/api-rate-limit": "^0.1",
     "molecule/api-rate-limit-memory": "^0.1",
     "molecule/api-rate-limit-redis": "^0.1",

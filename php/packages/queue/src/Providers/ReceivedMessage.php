@@ -9,8 +9,8 @@ use DateTimeImmutable;
 
 final readonly class ReceivedMessage
 {
-    /** @param array<string,string|int|float|bool>|null $attributes
-     * @param  Closure(bool): void  $settle
+    /** @param array<string,mixed>|null $attributes
+     * @param  Closure(bool,bool=): void  $settle
      */
     public function __construct(
         public string $id,
@@ -18,7 +18,7 @@ final readonly class ReceivedMessage
         public string $receiptHandle,
         public ?array $attributes,
         public int $receiveCount,
-        public DateTimeImmutable $sentTimestamp,
+        public ?DateTimeImmutable $sentTimestamp,
         private Closure $settle,
     ) {}
 
@@ -27,8 +27,8 @@ final readonly class ReceivedMessage
         ($this->settle)(true);
     }
 
-    public function nack(): void
+    public function nack(bool $requeue = true): void
     {
-        ($this->settle)(false);
+        ($this->settle)(false, $requeue);
     }
 }

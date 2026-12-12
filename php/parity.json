@@ -4597,7 +4597,7 @@
       "implementation": [
         "php/src/Providers/Queue.php",
         "php/src/Providers/QueueProvider.php",
-        "php/src/Providers/ReceivedMessage.php"
+        "php/packages/queue/src/Providers/ReceivedMessage.php"
       ],
       "evidence": [
         {
@@ -4623,7 +4623,19 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/queue-rabbitmq/src/Providers/RabbitProvider.php",
+        "php/packages/queue-rabbitmq/src/Providers/RabbitQueue.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RabbitTest.php",
+          "case": "test_rabbitmq"
+        }
+      ],
+      "composer": "molecule/api-queue-rabbitmq"
     },
     "@molecule/api-queue-redis": {
       "group": "bonds",

@@ -39,6 +39,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $binding = match ($package) {
+                '@molecule/api-queue-rabbitmq' => ['queue', new RabbitProvider],
                 '@molecule/api-jwt-jsonwebtoken' => ['jwt', new JsonWebToken],
                 '@molecule/api-jwt-webcrypto' => ['jwt', new WebCryptoJwt(env('JWT_SECRET', ''), Jwt::expiresTime())],
 

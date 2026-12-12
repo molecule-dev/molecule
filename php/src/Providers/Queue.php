@@ -168,7 +168,8 @@ LUA, [$this->index, $this->data, $id, $payload, sprintf('%.6f', $visible)], 2);
     {
         $data = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
 
-        return new ReceivedMessage($data['id'], $data['body'], $handle, $data['attributes'], $count, DateTimeImmutable::createFromTimestamp($data['time']), function (bool $ack) use ($key, $handle, $payload): void {
+        return new ReceivedMessage($data['id'], $data['body'], $handle, $data['attributes'], $count, DateTimeImmutable::createFromTimestamp($data['time']), function (bool $ack, bool $requeue = true) use ($key, $handle, $payload): void {
+            $ack = $ack || ! $requeue;
             if ($this->redis !== null) {
                 if ($ack) {
                     $this->redis->eval(<<<'LUA'

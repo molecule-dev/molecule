@@ -1188,7 +1188,7 @@
     "implementation": [
       "php/src/Providers/Queue.php",
       "php/src/Providers/QueueProvider.php",
-      "php/src/Providers/ReceivedMessage.php"
+      "php/packages/queue/src/Providers/ReceivedMessage.php"
     ],
     "checks": [
       {
@@ -1200,6 +1200,19 @@
         "mode": "contract",
         "path": "php/tests/ProviderTest.php",
         "case": "test_memory_queue_redelivery_contract"
+      }
+    ]
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "implementation": [
+      "php/packages/queue-rabbitmq/src/Providers/RabbitProvider.php",
+      "php/packages/queue-rabbitmq/src/Providers/RabbitQueue.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RabbitTest.php",
+        "case": "test_rabbitmq"
       }
     ]
   },

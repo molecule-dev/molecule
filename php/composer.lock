@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "969839a4967e6afe368429fada29c24d",
+    "content-hash": "0f8b64a9f0496af8389fab5ea2e9129b",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4688,6 +4688,35 @@
                 "Apache-2.0"
             ],
             "description": "Molecule queue service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-queue-rabbitmq",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/queue-rabbitmq",
+                "reference": "f5985f575116d2fca8f6c2f34ff86130708f4926"
+            },
+            "require": {
+                "molecule/api-queue": "^0.1",
+                "php": "^8.4",
+                "php-amqplib/php-amqplib": "^3.7",
+                "revolt/event-loop": "^1.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "RabbitMQ queue provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

@@ -111,6 +111,7 @@
   "@molecule/api-push-capture",
   "@molecule/api-queue",
   "@molecule/api-queue-memory",
+  "@molecule/api-queue-rabbitmq",
   "@molecule/api-queue-redis",
   "@molecule/api-rate-limit",
   "@molecule/api-rate-limit-memory",
