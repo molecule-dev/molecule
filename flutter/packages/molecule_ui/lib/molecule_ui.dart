@@ -57,3 +57,5 @@ export 'src/diagnostics.dart';
 export 'src/admin.dart';
 export 'src/moderation.dart';
 export 'src/inspectors.dart';
+export 'src/rules.dart';
+export 'src/chrome.dart';

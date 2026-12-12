@@ -14746,35 +14746,90 @@
       "source": "packages/app/features/nav-chrome-angular",
       "sourceSha256": "fed87effe438d417227e6350cce402d96e1bc49bfab63640d1aa981b2b5362fa",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+        }
+      ]
     },
     "@molecule/app-nav-chrome-react": {
       "group": "features",
       "source": "packages/app/features/nav-chrome-react",
       "sourceSha256": "7238969db63652a7a5e4e720931ee5be9c9c3448c901d8ddec8fce205d47e5dd",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+        }
+      ]
     },
     "@molecule/app-nav-chrome-solid": {
       "group": "features",
       "source": "packages/app/features/nav-chrome-solid",
       "sourceSha256": "46314e4817a03a8e3f43c455fdd9766c591c0e434b210bf20ce3c85516ed953f",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+        }
+      ]
     },
     "@molecule/app-nav-chrome-svelte": {
       "group": "features",
       "source": "packages/app/features/nav-chrome-svelte",
       "sourceSha256": "34a00fdad485810ce52dff06f9b41851d84451bf33f9a95af6746390a6e4f97e",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+        }
+      ]
     },
     "@molecule/app-nav-chrome-vue": {
       "group": "features",
       "source": "packages/app/features/nav-chrome-vue",
       "sourceSha256": "7f545c099f794dbc4fade1ad0d5a414580b55622401b4add30e1322c35c78897",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+        }
+      ]
     },
     "@molecule/app-network": {
       "group": "native",
@@ -18278,35 +18333,90 @@
       "source": "packages/app/features/rule-builder-angular",
       "sourceSha256": "d92010c9ccf23168ad9da1712f04f47551557a59992a56541ac7e6a2d966cf0e",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+        },
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+        }
+      ]
     },
     "@molecule/app-rule-builder-react": {
       "group": "features",
       "source": "packages/app/features/rule-builder-react",
       "sourceSha256": "ba9e99a045e1f3f6ff2b8a9a13d704ff6a3e7b73ec1933f414dd110986c3f729",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+        },
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+        }
+      ]
     },
     "@molecule/app-rule-builder-solid": {
       "group": "features",
       "source": "packages/app/features/rule-builder-solid",
       "sourceSha256": "a88eecd567d13f10fe9c0be9fef3a3a6b154f127c6b040e88ed9240000a87bd7",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+        },
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+        }
+      ]
     },
     "@molecule/app-rule-builder-svelte": {
       "group": "features",
       "source": "packages/app/features/rule-builder-svelte",
       "sourceSha256": "65a2ab6b2bbbfcddba8667d1d39636f67a4cfaacb203bbf57c3219b609028418",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+        },
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+        }
+      ]
     },
     "@molecule/app-rule-builder-vue": {
       "group": "features",
       "source": "packages/app/features/rule-builder-vue",
       "sourceSha256": "359ff22f30d38ced3490746fc51fcd36a80e2c87798dc6f4b1354864985e1faa",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+        },
+        {
+          "path": "packages/molecule_ui/test/rules_test.dart",
+          "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+        }
+      ]
     },
     "@molecule/app-safe-link-angular": {
       "group": "features",
@@ -20114,35 +20224,90 @@
       "source": "packages/app/features/storefront-chrome-angular",
       "sourceSha256": "a97dd5d9eb63a705606d75d52ee3bcc90894f328c9f9ca2bd314cb3d679a6890",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront announcement and footer columns route actions and display brand details"
+        }
+      ]
     },
     "@molecule/app-storefront-chrome-react": {
       "group": "features",
       "source": "packages/app/features/storefront-chrome-react",
       "sourceSha256": "1a9f9631f35276ac9ba9054377372bc32cdffc2e09eeb7006d1c8a21a10ab6d9",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront announcement and footer columns route actions and display brand details"
+        }
+      ]
     },
     "@molecule/app-storefront-chrome-solid": {
       "group": "features",
       "source": "packages/app/features/storefront-chrome-solid",
       "sourceSha256": "ed5974e3bc50485e2569a9c822089c6ef67f934557deef7dbc9d26a233f2e62c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront announcement and footer columns route actions and display brand details"
+        }
+      ]
     },
     "@molecule/app-storefront-chrome-svelte": {
       "group": "features",
       "source": "packages/app/features/storefront-chrome-svelte",
       "sourceSha256": "212a4492e5cf29b0c08ef7632ebf24681693c1b3b76ba466019059cba23aa263",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront announcement and footer columns route actions and display brand details"
+        }
+      ]
     },
     "@molecule/app-storefront-chrome-vue": {
       "group": "features",
       "source": "packages/app/features/storefront-chrome-vue",
       "sourceSha256": "8ba7676025e553b951e32db1cd55b069c86d8a981c733a380dc816749e8d2cba",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+        },
+        {
+          "path": "packages/molecule_ui/test/chrome_test.dart",
+          "case": "storefront announcement and footer columns route actions and display brand details"
+        }
+      ]
     },
     "@molecule/app-styling": {
       "group": "core",

@@ -11361,6 +11361,81 @@
     ],
     "sourceSha256": "3dc631ddab7f7ca2703a2b6964595fd2386d1f5d6dd703b8842e823d390d947b"
   },
+  "@molecule/app-nav-chrome-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+      }
+    ],
+    "sourceSha256": "fed87effe438d417227e6350cce402d96e1bc49bfab63640d1aa981b2b5362fa"
+  },
+  "@molecule/app-nav-chrome-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+      }
+    ],
+    "sourceSha256": "7238969db63652a7a5e4e720931ee5be9c9c3448c901d8ddec8fce205d47e5dd"
+  },
+  "@molecule/app-nav-chrome-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+      }
+    ],
+    "sourceSha256": "46314e4817a03a8e3f43c455fdd9766c591c0e434b210bf20ce3c85516ed953f"
+  },
+  "@molecule/app-nav-chrome-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+      }
+    ],
+    "sourceSha256": "34a00fdad485810ce52dff06f9b41851d84451bf33f9a95af6746390a6e4f97e"
+  },
+  "@molecule/app-nav-chrome-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav shells delegate item identity, expose active and disabled state, and render grouped slots"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "nav footer delegates destinations and keeps logo, copyright and right slots"
+      }
+    ],
+    "sourceSha256": "7f545c099f794dbc4fade1ad0d5a414580b55622401b4add30e1322c35c78897"
+  },
   "@molecule/app-network": {
     "status": "verified",
     "implementation": [
@@ -14132,6 +14207,81 @@
     ],
     "sourceSha256": "fb3f7b26bbdf64e15fe3adb9ac6abf2b2d773241f67bc5ab2bf91ccbc41ecc41"
   },
+  "@molecule/app-rule-builder-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+      },
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+      }
+    ],
+    "sourceSha256": "d92010c9ccf23168ad9da1712f04f47551557a59992a56541ac7e6a2d966cf0e"
+  },
+  "@molecule/app-rule-builder-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+      },
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+      }
+    ],
+    "sourceSha256": "ba9e99a045e1f3f6ff2b8a9a13d704ff6a3e7b73ec1933f414dd110986c3f729"
+  },
+  "@molecule/app-rule-builder-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+      },
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+      }
+    ],
+    "sourceSha256": "a88eecd567d13f10fe9c0be9fef3a3a6b154f127c6b040e88ed9240000a87bd7"
+  },
+  "@molecule/app-rule-builder-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+      },
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+      }
+    ],
+    "sourceSha256": "65a2ab6b2bbbfcddba8667d1d39636f67a4cfaacb203bbf57c3219b609028418"
+  },
+  "@molecule/app-rule-builder-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/rules.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules preserve nested group identities and serialize changes without mutating inputs"
+      },
+      {
+        "path": "packages/molecule_ui/test/rules_test.dart",
+        "case": "rules wrap lone leaves, clear stale operands and handle numeric ranges, selects and unary operators"
+      }
+    ],
+    "sourceSha256": "359ff22f30d38ced3490746fc51fcd36a80e2c87798dc6f4b1354864985e1faa"
+  },
   "@molecule/app-safe-link-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
@@ -15456,6 +15606,81 @@
       }
     ],
     "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc"
+  },
+  "@molecule/app-storefront-chrome-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront announcement and footer columns route actions and display brand details"
+      }
+    ],
+    "sourceSha256": "a97dd5d9eb63a705606d75d52ee3bcc90894f328c9f9ca2bd314cb3d679a6890"
+  },
+  "@molecule/app-storefront-chrome-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront announcement and footer columns route actions and display brand details"
+      }
+    ],
+    "sourceSha256": "1a9f9631f35276ac9ba9054377372bc32cdffc2e09eeb7006d1c8a21a10ab6d9"
+  },
+  "@molecule/app-storefront-chrome-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront announcement and footer columns route actions and display brand details"
+      }
+    ],
+    "sourceSha256": "ed5974e3bc50485e2569a9c822089c6ef67f934557deef7dbc9d26a233f2e62c"
+  },
+  "@molecule/app-storefront-chrome-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront announcement and footer columns route actions and display brand details"
+      }
+    ],
+    "sourceSha256": "212a4492e5cf29b0c08ef7632ebf24681693c1b3b76ba466019059cba23aa263"
+  },
+  "@molecule/app-storefront-chrome-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront menu remains reachable without a photo and separates guest, account and sign-out actions"
+      },
+      {
+        "path": "packages/molecule_ui/test/chrome_test.dart",
+        "case": "storefront announcement and footer columns route actions and display brand details"
+      }
+    ],
+    "sourceSha256": "8ba7676025e553b951e32db1cd55b069c86d8a981c733a380dc816749e8d2cba"
   },
   "@molecule/app-subscription-plan-card-angular": {
     "status": "verified",
