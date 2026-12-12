@@ -212,3 +212,52 @@ defmodule Molecule.Vector.Pgvector.Collections do
         do: %{record: record([id, embedding, meta, content]), score: s}
   end
 end
+
+defmodule Molecule.Vector.Pgvector.Repo do
+  use Ecto.Repo, otp_app: :molecule_core, adapter: Ecto.Adapters.Postgres
+end
+
+defmodule Molecule.Vector.Pgvector.Pool do
+  @moduledoc "Provide an independent Postgres pool even when the primary database is SQLite or MySQL."
+  use Agent
+  alias Molecule.Vector.Pgvector.{Collections, Repo}
+  @behaviour Molecule.AiVectorStore
+  def name, do: "pgvector"
+
+  def start_link(opts) do
+    Agent.start_link(
+      fn ->
+        {:ok, pool} =
+          Repo.start_link(
+            url: Keyword.fetch!(opts, :url),
+            pool_size: opts[:pool_size] || 5,
+            log: false,
+            name: nil
+          )
+
+        Repo.put_dynamic_repo(pool)
+        {pool, Collections.new(Repo, opts)}
+      end,
+      Keyword.take(opts, [:name])
+    )
+  end
+
+  defp with_repo(pid, fun) do
+    {pool, config} = Agent.get(pid, & &1)
+    previous = Repo.put_dynamic_repo(pool)
+
+    try do
+      fun.(config)
+    after
+      Repo.put_dynamic_repo(previous)
+    end
+  end
+
+  @impl true
+  def list_collections(pid), do: with_repo(pid, &Collections.list_collections/1)
+
+  for op <- [:create_collection, :delete_collection, :upsert, :fetch, :query, :delete] do
+    @impl true
+    def unquote(op)(pid, input), do: with_repo(pid, &Collections.unquote(op)(&1, input))
+  end
+end

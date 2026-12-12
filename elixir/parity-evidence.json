@@ -281,6 +281,11 @@
         "mode": "local-live",
         "case": "published pgvector exchanges collections, metadata, distances and filters in both directions",
         "path": "elixir/apps/molecule_core/test/vector_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "supervised pgvector pool runs independently from the account database",
+        "path": "elixir/apps/molecule_core/test/vector_test.exs"
       }
     ]
   },

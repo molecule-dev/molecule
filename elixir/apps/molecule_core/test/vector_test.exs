@@ -122,6 +122,25 @@ defmodule Molecule.VectorTest do
     end
   end
 
+  @tag :live
+  test "supervised pgvector pool runs independently from the account database" do
+    alias Molecule.Vector.Pgvector.Pool
+    name = "test_" <> Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
+    pid = start_supervised!({Pool, url: "postgres://postgres:postgres@127.0.0.1:5432/postgres"})
+    assert :ok = Pool.create_collection(pid, %{name: name, dimension: 2})
+
+    try do
+      assert name in Pool.list_collections(pid)
+
+      assert :ok =
+               Pool.upsert(pid, %{collection: name, records: [%{id: "test", embedding: [1, 0]}]})
+
+      assert [%{record: %{id: "test"}}] = Pool.query(pid, %{collection: name, embedding: [1, 0]})
+    after
+      Pool.delete_collection(pid, name)
+    end
+  end
+
   defp exchange(mod, opts, prefix) do
     n = ref(mod.name(), prefix, "create")
     for [value, limit] <- n["limits"] || [], do: assert(mod.clamp_top_k(value) == limit)

@@ -20,12 +20,7 @@ defmodule MoleculeCore.Application do
       Application.get_env(:molecule_core, :bonds, []) ++
         [
           {"password", Application.get_env(:molecule_core, :password, Molecule.Password.Bcrypt)},
-          {"jwt",
-           apply(
-             Molecule.Session,
-             :keys,
-             Application.get_env(:molecule_core, :jwt, ["RS256", nil, nil])
-           )}
+          {"jwt", jwt_provider(Application.get_env(:molecule_core, :jwt, ["RS256", nil, nil]))}
         ]
 
     registry =
@@ -49,4 +44,7 @@ defmodule MoleculeCore.Application do
       name: MoleculeCore.Supervisor
     )
   end
+
+  defp jwt_provider({module, _} = provider) when is_atom(module), do: provider
+  defp jwt_provider(args) when is_list(args), do: apply(Molecule.Session, :keys, args)
 end
