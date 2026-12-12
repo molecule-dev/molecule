@@ -4732,5 +4732,41 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-moderation-pipeline": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/moderation.ex",
+      "elixir/apps/molecule_core/lib/pipelines.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published moderation scoring, threshold ties, degraded policy and audit persistence",
+        "path": "elixir/apps/molecule_core/test/moderation_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-image-generation-pipeline": {
+    "implementation": ["elixir/apps/molecule_core/lib/image_pipeline.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published image pipeline queued state, style, model and prompt enhancement fallbacks",
+        "path": "elixir/apps/molecule_core/test/image_pipeline_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-summarization-llm": {
+    "implementation": ["elixir/apps/molecule_core/lib/summarization.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published summarization prompts, word caps, retries, usage, candidate selection and persisted cache",
+        "path": "elixir/apps/molecule_core/test/summarization_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

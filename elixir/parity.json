@@ -827,7 +827,15 @@
       "source": "packages/api/ai/image-generation-pipeline",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-image-generation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published image pipeline queued state, style, model and prompt enhancement fallbacks",
+          "path": "elixir/apps/molecule_core/test/image_pipeline_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/image_pipeline.ex"]
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",
@@ -878,7 +886,18 @@
         "@molecule/api-logger",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published moderation scoring, threshold ties, degraded policy and audit persistence",
+          "path": "elixir/apps/molecule_core/test/moderation_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/moderation.ex",
+        "elixir/apps/molecule_core/lib/pipelines.ex"
+      ]
     },
     "@molecule/api-ai-moonshot": {
       "group": "bonds",
@@ -1124,7 +1143,15 @@
       "source": "packages/api/bonds/ai-summarization/llm",
       "version": "1.1.4",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published summarization prompts, word caps, retries, usage, candidate selection and persisted cache",
+          "path": "elixir/apps/molecule_core/test/summarization_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/summarization.ex"]
     },
     "@molecule/api-ai-summarization-molecule": {
       "group": "bonds",

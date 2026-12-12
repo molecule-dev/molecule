@@ -5,10 +5,17 @@ import { formatJson } from '../reference/format.mjs'
 const ts = createRequire(new URL('../reference/package.json', import.meta.url))('typescript')
 const prompts = {}
 for (const [pkg, names] of Object.entries({
+  'image-generation-pipeline': ['DEFAULT_ENHANCE_SYSTEM'],
   'email-composer': ['LENGTH_GUIDANCE', 'TONE_GUIDANCE', 'PROMPT_TEMPLATE'],
+  'moderation-pipeline': ['CLASSIFY_PROMPT'],
   'quiz-generation': ['GENERATE_PROMPT', 'GRADE_PROMPT'],
 })) {
-  const path = new URL('../../packages/api/ai/' + pkg + '/src/index.ts', import.meta.url)
+  const path = new URL(
+    '../../packages/api/ai/' +
+      pkg +
+      (pkg === 'moderation-pipeline' ? '/src/pipeline.ts' : '/src/index.ts'),
+    import.meta.url,
+  )
   const src = ts.createSourceFile(
     path.pathname,
     readFileSync(path, 'utf8'),

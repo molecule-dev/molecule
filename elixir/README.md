@@ -94,3 +94,30 @@ Nested work in the same process uses the outer transaction. A spawned task
 has a separate transaction context. The store rejects empty filters on bulk
 updates and deletes. The database-specific entries remain partial while
 migration, connection and dialect differences are under review.
+
+## Release drift and live language checks
+
+A verified package must match its exact workspace version on npm and pass all
+listed ExUnit cases. When a new workspace version is awaiting publication,
+record the workspace and available npm versions under `pendingPublication`
+and mark the package partial. Keep the published comparisons and add tests
+against the changed source. After publication, update the exact npm pin,
+remove the pending metadata and rerun the contracts before restoring verified
+status. The manifest check rejects any verified entry with pending metadata.
+
+Set `MOLECULE_VENDOR=1` and run `mix test apps/molecule_core/test/translations_test.exs`
+with `GOOGLE_TRANSLATE_API_KEY` and `DEEPL_API_KEY` to check the live target
+language lists. Translation requests, generation prompts and AI moderation
+use deterministic fixtures during conformance testing.
+
+## Resource tags
+
+Grant `manage` on `tag` to an administrator through the permissions provider.
+Register an ownership check for each resource type that accepts tag writes.
+Missing or failing resolvers deny access.
+
+```elixir
+Molecule.Tags.register("project", fn %{resourceId: id, userId: user_id} ->
+  MyApp.Projects.owner?(id, user_id)
+end)
+```
