@@ -17,6 +17,8 @@ _DEFAULT = RateLimitOptions()
 @dataclass
 class _Bucket:
     start: int
+    window_ms: int
+    maximum: int
     count: int = 0
 
 
@@ -40,30 +42,53 @@ class MemoryRateLimit:
     def _now(self) -> int:
         return int(self._clock() * 1000)
 
-    def _bucket(self, key: str, now: int, window: int, maximum: int) -> _Bucket:
+    def _bucket(
+        self,
+        key: str,
+        now: int,
+        window_ms: int | None = None,
+        maximum: int | None = None,
+    ) -> _Bucket:
         old = self._buckets.get(key)
-        if old is not None and now < old.start + window:
+        if old is not None and now - old.start < old.window_ms:
             return old
         self._buckets.pop(key, None)
+        effective_window = self._options.window_ms if window_ms is None else window_ms
+        effective_max = self._options.maximum if maximum is None else maximum
         if len(self._buckets) >= self._capacity:
-            oldest_key, oldest = next(iter(self._buckets.items()))
-            if now < oldest.start + window:
-                return _Bucket(oldest.start, count=maximum)
-            del self._buckets[oldest_key]
-        return _Bucket(now)
+            earliest_reset: int | None = None
+            earliest_start = now
+            earliest_window = effective_window
+            reclaimed = False
+            for existing_key, entry in list(self._buckets.items()):
+                if now - entry.start >= entry.window_ms:
+                    del self._buckets[existing_key]
+                    reclaimed = True
+                    break
+                reset = entry.start + entry.window_ms
+                if earliest_reset is None or reset < earliest_reset:
+                    earliest_reset = reset
+                    earliest_start = entry.start
+                    earliest_window = entry.window_ms
+            if not reclaimed:
+                return _Bucket(
+                    earliest_start,
+                    earliest_window,
+                    effective_max,
+                    count=effective_max,
+                )
+        return _Bucket(now, effective_window, effective_max)
 
     async def check(self, key: str) -> RateLimitResult:
         """Read the budget without consuming any tokens."""
         config, now = self._options, self._now()
-        bucket = self._bucket(
-            config.key_prefix + key, now, config.window_ms, config.maximum
-        )
+        bucket = self._bucket(config.key_prefix + key, now)
         return rate_limit_result(
-            bucket.count < config.maximum,
+            bucket.count < bucket.maximum,
             bucket.count,
-            config.maximum,
+            bucket.maximum,
             now,
-            bucket.start + config.window_ms,
+            bucket.start + bucket.window_ms,
         )
 
     async def consume(
@@ -83,14 +108,24 @@ class MemoryRateLimit:
             current.key_prefix,
         )
         now = self._now()
-        key = config.key_prefix + key
-        bucket = self._bucket(key, now, config.window_ms, config.maximum)
-        allowed = bucket.count + cost <= config.maximum
+        full_key = config.key_prefix + key
+        bucket = self._bucket(full_key, now, config.window_ms, config.maximum)
+        effective_window = (
+            bucket.window_ms if window_ms is None else config.window_ms
+        )
+        effective_max = bucket.maximum if maximum is None else config.maximum
+        allowed = bucket.count + cost <= effective_max
         if allowed:
+            bucket.window_ms = effective_window
+            bucket.maximum = effective_max
             bucket.count += cost
-            self._buckets[key] = bucket
+            self._buckets[full_key] = bucket
         return rate_limit_result(
-            allowed, bucket.count, config.maximum, now, bucket.start + config.window_ms
+            allowed,
+            bucket.count,
+            effective_max,
+            now,
+            bucket.start + effective_window,
         )
 
     async def refund(self, key: str, cost: int = 1) -> None:
@@ -98,12 +133,12 @@ class MemoryRateLimit:
         if cost <= 0:
             return
         rate_limit_cost(cost)
-        key = self._options.key_prefix + key
-        bucket = self._buckets.get(key)
-        if bucket is not None and self._now() < bucket.start + self._options.window_ms:
+        full_key = self._options.key_prefix + key
+        bucket = self._buckets.get(full_key)
+        if bucket is not None and self._now() - bucket.start < bucket.window_ms:
             bucket.count = max(0, bucket.count - cost)
             if not bucket.count:
-                del self._buckets[key]
+                del self._buckets[full_key]
 
     async def reset(self, key: str) -> None:
         """Remove a single budget bucket."""
