@@ -19,7 +19,8 @@ class Dictionary
 
     protected bool $simple = false;
 
-    public function __construct(protected string $locale = 'en')
+    /** @param (\Closure(): float)|null $nowMs */
+    public function __construct(protected string $locale = 'en', protected ?\Closure $nowMs = null)
     {
         $this->addLocale(['code' => $locale, 'name' => $locale]);
     }

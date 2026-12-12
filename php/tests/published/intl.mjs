@@ -1,5 +1,7 @@
 import * as api from '@molecule/api-i18n'
 import { createSimpleI18nProvider } from '@molecule/api-i18n-simple'
+// Keep exact day and month boundaries deterministic across processes.
+Date.now = () => 1767225600000
 const results = {}
 const setup = [
   ['hasProvider'],

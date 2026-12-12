@@ -22,13 +22,13 @@ final class IntlTest extends TestCase
             self::assertSame($plural, Dictionary::getPluralForm($n, $locale));
         }
         $this->compare(new I18n(new Bonds), $ref['core']);
-        $this->compare(new Dictionary, $ref['default']);
+        $this->compare(new Dictionary(nowMs: static fn (): float => 1767225600000.0), $ref['default']);
     }
 
     public function test_simple(): void
     {
         $api = new I18n(new Bonds);
-        $api->setProvider(new SimpleI18n);
+        $api->setProvider(new SimpleI18n(nowMs: static fn (): float => 1767225600000.0));
         $this->compare($api->getProvider(), $this->reference()['simple']);
     }
 
@@ -48,7 +48,7 @@ final class IntlTest extends TestCase
             $method = $case['method'];
             $args = $case['args'];
             if ($method === 'formatRelativeTime') {
-                $args[0] += floor(microtime(true) * 1000);
+                $args[0] += 1767225600000;
             }
             try {
                 $value = $provider->$method(...$args);

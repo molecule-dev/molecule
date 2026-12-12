@@ -86,7 +86,7 @@ trait LocaleFormats
         if (! is_finite($time)) {
             return 'Invalid Date';
         }
-        $diff = $time - floor(microtime(true) * 1000);
+        $diff = $time - ($this->nowMs ? ($this->nowMs)() : floor(microtime(true) * 1000));
         $unit = rtrim($options['unit'] ?? '', 's');
         if ($unit === '') {
             if (! $this->simple) {
