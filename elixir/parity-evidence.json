@@ -3807,5 +3807,57 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-webhook-capture": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/webhooks.ex",
+      "elixir/apps/molecule_core/lib/capture.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published webhook capture, forwarding, failure propagation and activity events",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-webhook-http": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/webhooks.ex",
+      "elixir/apps/molecule_core/lib/uptime.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published HTTP webhook registration, private target refusal, delivery log and retry",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "signed webhook retries preserve the delivery key and respect queue concurrency",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-webhook-queue": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/webhooks.ex",
+      "elixir/apps/molecule_core/lib/uptime.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published queued webhook acceptance, completion, pagination and requeue",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "signed webhook retries preserve the delivery key and respect queue concurrency",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

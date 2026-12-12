@@ -7597,21 +7597,64 @@
       "source": "packages/api/bonds/webhook/capture",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-activity", "@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published webhook capture, forwarding, failure propagation and activity events",
+          "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/webhooks.ex",
+        "elixir/apps/molecule_core/lib/capture.ex"
+      ]
     },
     "@molecule/api-webhook-http": {
       "group": "bonds",
       "source": "packages/api/bonds/webhook/http",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-logger", "@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published HTTP webhook registration, private target refusal, delivery log and retry",
+          "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "signed webhook retries preserve the delivery key and respect queue concurrency",
+          "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/webhooks.ex",
+        "elixir/apps/molecule_core/lib/uptime.ex"
+      ]
     },
     "@molecule/api-webhook-queue": {
       "group": "bonds",
       "source": "packages/api/bonds/webhook/queue",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published queued webhook acceptance, completion, pagination and requeue",
+          "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "signed webhook retries preserve the delivery key and respect queue concurrency",
+          "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/webhooks.ex",
+        "elixir/apps/molecule_core/lib/uptime.ex"
+      ]
     },
     "@molecule/api-workflow": {
       "group": "core",
