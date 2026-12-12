@@ -5983,6 +5983,40 @@
         "go/infrastructure/defaultbonds/setup.go"
       ]
     },
+    "@molecule/api-bonds-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-fastify",
+      "sourceSha256": "db4d89398829b0cbac40de0da47d04773b88431daa1dde70b095f80c6801131e",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-fastify",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-fastify",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-fastify"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
+    },
     "@molecule/api-bonds-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-hono",
@@ -17028,6 +17062,21 @@
         "go/middleware/httpmiddleware/body_express.go"
       ]
     },
+    "@molecule/api-middleware-body-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-fastify",
+      "sourceSha256": "bce3d00f76b55b8260c57d587e2d57f40c5e45f9ffbc675303dbada051160b71",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
+    },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
@@ -18079,6 +18128,18 @@
         "go/middleware/httpmiddleware/browser_js.go"
       ]
     },
+    "@molecule/api-middleware-cookie-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-fastify",
+      "sourceSha256": "8a8afb7a2e17940b928a5957285a68ef246d970407fe4374555119a186d7a3d9",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-middleware-cookie-parser"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
+    },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-hono",
@@ -18211,6 +18272,18 @@
         "go/middleware/httpmiddleware/browser_js.go",
         "go/middleware/httpmiddleware/cors_hono.go"
       ]
+    },
+    "@molecule/api-middleware-cors-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-fastify",
+      "sourceSha256": "66ee10990c56b02a6cb09b01d3998ce1a8fdccdab7779b711b91b079a8f6c271",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-middleware-cors"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
@@ -32722,6 +32795,26 @@
         "go/infrastructure/defaulthttp/process.go",
         "go/infrastructure/defaulthttp/development_tls.go"
       ]
+    },
+    "@molecule/api-server-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-fastify",
+      "sourceSha256": "5dc5147a54cca53bcbb0d04e9eb9835df3210b45678a2cfaa0419384a3932d8d",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
+        "@molecule/api-resource"
+      ],
+      "status": "unported",
+      "evidence": [],
+      "implementation": []
     },
     "@molecule/api-server-default-hono": {
       "group": "infrastructure",
