@@ -14767,6 +14767,136 @@
     ],
     "sourceSha256": "cae330790c09bf1931f87f62db51b832753a573d5f88f8621e01a27da60611bd"
   },
+  "@molecule/app-survey-question-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/survey.dart",
+      "packages/molecule_features/lib/src/dropzone.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey choices support single, multiple, false, read-only and optional answers"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey file answer uses the bonded picker and lists accepted files"
+      }
+    ],
+    "sourceSha256": "05e62ec33e992db6d400aaa50a356fe6c9ef5a8e51f9d8704ef80aca00d719f8"
+  },
+  "@molecule/app-survey-question-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/survey.dart",
+      "packages/molecule_features/lib/src/dropzone.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey choices support single, multiple, false, read-only and optional answers"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey file answer uses the bonded picker and lists accepted files"
+      }
+    ],
+    "sourceSha256": "da317561adea955fe593e11d9ea008f72c489a1935d68a0bbb821d615f2a9515"
+  },
+  "@molecule/app-survey-question-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/survey.dart",
+      "packages/molecule_features/lib/src/dropzone.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey choices support single, multiple, false, read-only and optional answers"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey file answer uses the bonded picker and lists accepted files"
+      }
+    ],
+    "sourceSha256": "49e4c45ffcfbff7b9ebb672fc20142c412be5e579a0cf2a7294e8178e7c276d3"
+  },
+  "@molecule/app-survey-question-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/survey.dart",
+      "packages/molecule_features/lib/src/dropzone.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey choices support single, multiple, false, read-only and optional answers"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey file answer uses the bonded picker and lists accepted files"
+      }
+    ],
+    "sourceSha256": "14dc5027013a6c12ad1b2925d59f9db9b4c6f0ca8ba7adf844a50b3d79b155e3"
+  },
+  "@molecule/app-survey-question-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/survey.dart",
+      "packages/molecule_features/lib/src/dropzone.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey choices support single, multiple, false, read-only and optional answers"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/survey_test.dart",
+        "case": "survey file answer uses the bonded picker and lists accepted files"
+      }
+    ],
+    "sourceSha256": "3eafedec8e23a72a7ab3d463dd1399a3e0f2635e75cebda10cc0f18c67e18ee9"
+  },
   "@molecule/app-tab-filter-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/actions.dart"],

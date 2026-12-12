@@ -19688,35 +19688,145 @@
       "source": "packages/app/features/survey-question-angular",
       "sourceSha256": "05e62ec33e992db6d400aaa50a356fe6c9ef5a8e51f9d8704ef80aca00d719f8",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/survey.dart",
+        "packages/molecule_features/lib/src/dropzone.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey choices support single, multiple, false, read-only and optional answers"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey file answer uses the bonded picker and lists accepted files"
+        }
+      ]
     },
     "@molecule/app-survey-question-react": {
       "group": "features",
       "source": "packages/app/features/survey-question-react",
       "sourceSha256": "da317561adea955fe593e11d9ea008f72c489a1935d68a0bbb821d615f2a9515",
       "version": "5.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/survey.dart",
+        "packages/molecule_features/lib/src/dropzone.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey choices support single, multiple, false, read-only and optional answers"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey file answer uses the bonded picker and lists accepted files"
+        }
+      ]
     },
     "@molecule/app-survey-question-solid": {
       "group": "features",
       "source": "packages/app/features/survey-question-solid",
       "sourceSha256": "49e4c45ffcfbff7b9ebb672fc20142c412be5e579a0cf2a7294e8178e7c276d3",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/survey.dart",
+        "packages/molecule_features/lib/src/dropzone.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey choices support single, multiple, false, read-only and optional answers"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey file answer uses the bonded picker and lists accepted files"
+        }
+      ]
     },
     "@molecule/app-survey-question-svelte": {
       "group": "features",
       "source": "packages/app/features/survey-question-svelte",
       "sourceSha256": "14dc5027013a6c12ad1b2925d59f9db9b4c6f0ca8ba7adf844a50b3d79b155e3",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/survey.dart",
+        "packages/molecule_features/lib/src/dropzone.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey choices support single, multiple, false, read-only and optional answers"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey file answer uses the bonded picker and lists accepted files"
+        }
+      ]
     },
     "@molecule/app-survey-question-vue": {
       "group": "features",
       "source": "packages/app/features/survey-question-vue",
       "sourceSha256": "3eafedec8e23a72a7ab3d463dd1399a3e0f2635e75cebda10cc0f18c67e18ee9",
       "version": "2.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/survey.dart",
+        "packages/molecule_features/lib/src/dropzone.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey choices support single, multiple, false, read-only and optional answers"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey text is editable and validates required, numeric bounds and steps on submit"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey scores include zero, matrix selections retain prior rows, dates respect bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/survey_test.dart",
+          "case": "survey file answer uses the bonded picker and lists accepted files"
+        }
+      ]
     },
     "@molecule/app-svelte": {
       "group": "frameworks",

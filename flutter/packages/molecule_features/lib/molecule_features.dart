@@ -32,3 +32,4 @@ export 'src/piano.dart';
 export 'src/calls.dart';
 export 'src/qr_code.dart';
 export 'src/barcode_scanner.dart';
+export 'src/survey.dart';
