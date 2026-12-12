@@ -14,6 +14,8 @@ defmodule MoleculeWeb.Router do
   scope "/api", MoleculeWeb do
     pipe_through(:api)
     post("/users", AccountController, :register)
+    post("/users/forgot-password", AccountController, :forgot)
+    post("/users/reset-password", AccountController, :reset)
     post("/users/log-in", AccountController, :login)
   end
 

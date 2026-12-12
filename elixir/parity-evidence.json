@@ -2227,7 +2227,8 @@
       "elixir/apps/molecule_web/lib/accounts.ex",
       "elixir/apps/molecule_web/lib/router.ex",
       "elixir/apps/molecule_core/lib/factors.ex",
-      "elixir/apps/molecule_core/lib/database.ex"
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/recovery.ex"
     ],
     "checks": [
       {
@@ -2239,6 +2240,11 @@
         "mode": "contract",
         "case": "published two-factor actions, single-use login, concurrent replay and disable",
         "path": "elixir/apps/molecule_web/test/account_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "recovery messages, validation, one-time consumption and revocation match npm",
+        "path": "elixir/apps/molecule_web/test/recovery_test.exs"
       }
     ]
   }

@@ -2,6 +2,19 @@ defmodule Molecule.Password do
   @moduledoc "Password hashing and verification via the current application bond."
   alias Molecule.Bond
   @callback hash(String.t(), number()) :: String.t()
+  @callback max_bytes() :: pos_integer()
+  @optional_callbacks max_bytes: 0
+  def check_size(password) do
+    module = provider!()
+
+    if Code.ensure_loaded?(module) and function_exported?(module, :max_bytes, 0) and
+         byte_size(password) > module.max_bytes() do
+      {:error, {400, "passwordTooLong", %{"max" => to_string(module.max_bytes())}}}
+    else
+      :ok
+    end
+  end
+
   @callback compare(String.t(), String.t()) :: boolean()
   def set_provider(module), do: Bond.bond("password", module)
   def has_provider?, do: Bond.bonded?("password")
@@ -22,6 +35,9 @@ end
 
 defmodule Molecule.Password.Bcrypt do
   @behaviour Molecule.Password
+  @impl true
+  def max_bytes, do: 72
+
   def hash(password) do
     cost = Molecule.Password.rounds()
     hash(password, if(is_integer(cost), do: cost, else: 12))

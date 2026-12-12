@@ -7,6 +7,8 @@ defmodule Molecule.Accounts.User do
     field(:pending_factor, :string, redact: true)
     field(:active_factor, :string, redact: true)
     field(:last_factor_step, :integer, redact: true)
+    field(:reset_digest, :string, redact: true)
+    field(:reset_at, :utc_datetime_usec, redact: true)
     field(:password_hash, :string, redact: true)
     timestamps(type: :utc_datetime_usec)
   end
@@ -36,8 +38,12 @@ defmodule Molecule.Accounts do
       updatedAt: user.updated_at
     }
 
+  defp acceptable(password, key) do
+    with :ok <- validate(password, key), do: Password.check_size(password)
+  end
+
   def register(attrs) do
-    with :ok <- validate(attrs["password"], "passwordRequired"),
+    with :ok <- acceptable(attrs["password"], "passwordRequired"),
          email when is_binary(email) <- attrs["email"],
          email = email |> String.trim() |> String.downcase(),
          true <-
@@ -147,7 +153,7 @@ defmodule Molecule.Accounts do
   end
 
   def change_password(user, device, attrs) do
-    with :ok <- validate(attrs["newPassword"], "newPasswordRequired") do
+    with :ok <- acceptable(attrs["newPassword"], "newPasswordRequired") do
       cond do
         attrs["currentPassword"] in [nil, ""] ->
           {:error, {400, "currentPasswordRequired"}}
@@ -178,13 +184,15 @@ defmodule Molecule.Accounts do
     end
   end
 
-  defp validate(password, key) when not is_binary(password) or password == "",
+  def validate(password, key) when not is_binary(password) or password == "",
     do: {:error, {400, key}}
 
-  defp validate(password, _) do
+  def validate(password, _) do
+    units = div(byte_size(:unicode.characters_to_binary(password, :utf8, :utf16)), 2)
+
     cond do
-      byte_size(password) > 72 -> {:error, {400, "passwordTooLong"}}
-      String.length(password) < 8 -> {:error, {400, "passwordTooShort"}}
+      units > 1024 -> {:error, {400, "passwordTooLong", %{"max" => "1024"}}}
+      units < 8 -> {:error, {400, "passwordTooShort"}}
       true -> :ok
     end
   end

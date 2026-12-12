@@ -116,13 +116,25 @@ defmodule MoleculeWeb.AccountController do
   alias Molecule.Accounts
   alias MoleculeWeb.Security
 
-  plug(:auth_limit when action in [:register, :login])
+  plug(:auth_limit when action in [:register, :login, :forgot, :reset])
 
   defp auth_limit(conn, _) do
     remaining = MoleculeWeb.Limits.take({:auth, conn.remote_ip}, 20)
     conn = put_resp_header(conn, "ratelimit-remaining", to_string(max(remaining, 0)))
     if remaining < 0, do: conn |> send_resp(429, "") |> halt(), else: conn
   end
+
+  def forgot(conn, _), do: recovery(conn, Accounts.Recovery.request(conn.body_params["email"]))
+
+  def reset(conn, _),
+    do:
+      recovery(
+        conn,
+        Accounts.Recovery.reset(conn.body_params["token"], conn.body_params["password"])
+      )
+
+  defp recovery(conn, {:ok, result}), do: json(conn, result)
+  defp recovery(conn, {:error, reason}), do: error(conn, reason)
 
   def register(conn, _), do: respond(conn, Accounts.register(conn.body_params), 201)
   def login(conn, _), do: respond(conn, Accounts.login(conn.body_params), 200)
@@ -215,7 +227,7 @@ defmodule MoleculeWeb.AccountController do
       Molecule.Locales.messages!("user", "en")
       |> Map.fetch!(key)
       |> String.replace("{{min}}", "8")
-      |> String.replace("{{max}}", "72")
+      |> String.replace("{{max}}", params["max"] || "1024")
 
     message =
       Enum.reduce(params, message, fn {name, value}, acc ->

@@ -65,7 +65,8 @@ defmodule Molecule.Database do
                r,
                [
                  {2_026_121_201, Molecule.Database.AccountsMigration},
-                 {2_026_121_202, Molecule.Database.FactorMigration}
+                 {2_026_121_202, Molecule.Database.FactorMigration},
+                 {2_026_121_203, Molecule.Database.RecoveryMigration}
                ],
                d,
                o
