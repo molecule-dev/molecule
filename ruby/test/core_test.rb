@@ -24,7 +24,7 @@ class CoreTest < Minitest::Test
   end
 
   ALIASES = {
-    'getAllStatuses' => 'all_statuses',
+    'setUser' => 'scope_user', 'getAllStatuses' => 'all_statuses',
     'setTenant' => 'select_tenant', 'getTenant' => 'tenant', 'getTenantMiddleware' => 'tenant_middleware',
     'setFlag' => 'save_flag', 'getAllFlags' => 'all_flags'
   }.freeze

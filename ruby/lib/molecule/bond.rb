@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'bond/proxies'
+
 module Molecule
   # A single registry is shared by Rails initializers, Rack and background jobs.
   module Bond
@@ -11,6 +13,8 @@ module Molecule
     @config = { strict: false, verbose: false }
 
     class << self
+      def config = @lock.synchronize { @config.dup }
+
       def configure(**options)
         @lock.synchronize { @config.merge!(options) }
       end
@@ -75,6 +79,17 @@ module Molecule
       def reset
         @lock.synchronize { @providers.clear }
       end
+
+      alias bond_singleton bond
+      alias bond_named bond
+      alias get_singleton get
+      alias get_named get
+      alias get_all_named get_all
+      alias require_singleton require
+      alias require_named require
+      alias unbond_singleton unbond
+      alias unbond_named unbond
+      alias clear_providers unbond_all
 
       def expect_bond(type)
         @lock.synchronize { @expected.add(type.to_s) }

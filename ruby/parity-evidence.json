@@ -407,13 +407,18 @@
     ]
   },
   "@molecule/api-bond": {
-    "status": "partial",
-    "implementation": ["lib/molecule/bond.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/bond.rb", "lib/molecule/bond/proxies.rb"],
     "checks": [
       {
         "mode": "published-npm",
         "path": "test/bond_test.rb",
         "case": "BondTest#test_registry"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/diagnostics_test.rb",
+        "case": "DiagnosticsTest#test_proxies"
       }
     ]
   },
@@ -1732,6 +1737,37 @@
         "mode": "published-npm",
         "path": "test/interfaces_test.rb",
         "case": "InterfacesTest#test_model_hosting"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/core.rb",
+      "lib/molecule/core/error_tracking.rb",
+      "lib/molecule/bond/proxies.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_error_tracking"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/diagnostics_test.rb",
+        "case": "DiagnosticsTest#test_errors"
+      }
+    ]
+  },
+  "@molecule/api-notifications": {
+    "status": "verified",
+    "implementation": ["lib/molecule/notifications.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/diagnostics_test.rb",
+        "case": "DiagnosticsTest#test_notifications"
       }
     ]
   }

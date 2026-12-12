@@ -3002,7 +3002,7 @@
     "version": "1.0.4",
     "sha256": "b89b76aed1668e93fb36b226372f14984079102e98a67c6ee9625b71f5ff37d9",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-esign": {
     "group": "core",
@@ -3186,7 +3186,7 @@
     "version": "1.0.3",
     "sha256": "08c1f0ad3d5fc1decc3fd43a4288477384aeb3ebf6ec75ff315dad48f7dcc77f",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-nutrition-database": {
     "group": "core",
@@ -3510,7 +3510,7 @@
     "version": "1.0.5",
     "sha256": "c4d08ff056b5b2c03ccece6c291324099ffd5928f7d8ddfb1ecb57c5439ec933",
     "dependencies": [],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-bonds-default-express": {
     "group": "infrastructure",
