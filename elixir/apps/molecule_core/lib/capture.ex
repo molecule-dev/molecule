@@ -185,3 +185,28 @@ defmodule Molecule.Channel.Capture do
         }
       )
 end
+
+defmodule Molecule.Activity.Capture do
+  @moduledoc "Attach HTTP activity recording to existing providers, optionally forwarding to them."
+  alias Molecule.{Activity, Bond}
+
+  @providers [
+    {"email", Molecule.Email.Capture},
+    {"sms", Molecule.Sms.Capture},
+    {"push-notifications", Molecule.Push.Capture},
+    {"webhook", Molecule.Webhook.Capture},
+    {"channel", Molecule.Channel.Capture}
+  ]
+  def setup_activity_capture do
+    if System.get_env("MOLECULE_ACTIVITY_URL") not in [nil, ""] do
+      Activity.set_sink({Activity.HTTP, []})
+      tee = System.get_env("MOLECULE_ACTIVITY_MODE") == "tee"
+
+      for {category, module} <- @providers, real = Bond.get(category) do
+        Bond.bond(category, {module, if(tee, do: [real: real], else: [])})
+      end
+    end
+
+    :ok
+  end
+end

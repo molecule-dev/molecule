@@ -4128,5 +4128,51 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-embeddings-openai": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/openai_services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published OpenAI embeddings request shaping, result validation, ordering and refusal handling",
+        "path": "elixir/apps/molecule_core/test/openai_services_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-content-moderation-openai": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/openai_services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published OpenAI moderation request shaping, result validation, ordering and refusal handling",
+        "path": "elixir/apps/molecule_core/test/openai_services_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-activity-capture": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/capture.ex",
+      "elixir/apps/molecule_core/lib/webhooks.ex",
+      "elixir/apps/molecule_core/lib/push.ex",
+      "elixir/apps/molecule_core/lib/http.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published activity setup wraps only existing providers and distinguishes capture, tee and disabled modes",
+        "path": "elixir/apps/molecule_core/test/activity_setup_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

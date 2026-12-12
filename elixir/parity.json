@@ -32,7 +32,20 @@
         "@molecule/api-sms-capture",
         "@molecule/api-webhook-capture"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published activity setup wraps only existing providers and distinguishes capture, tee and disabled modes",
+          "path": "elixir/apps/molecule_core/test/activity_setup_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/capture.ex",
+        "elixir/apps/molecule_core/lib/webhooks.ex",
+        "elixir/apps/molecule_core/lib/push.ex",
+        "elixir/apps/molecule_core/lib/http.ex"
+      ]
     },
     "@molecule/api-activity-console": {
       "group": "bonds",
@@ -705,7 +718,19 @@
       "source": "packages/api/bonds/ai-embeddings/openai",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published OpenAI embeddings request shaping, result validation, ordering and refusal handling",
+          "path": "elixir/apps/molecule_core/test/openai_services_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/openai_services.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex",
+        "elixir/apps/molecule_core/lib/services.ex"
+      ]
     },
     "@molecule/api-ai-google": {
       "group": "bonds",
@@ -2100,7 +2125,19 @@
       "source": "packages/api/bonds/moderation/openai",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published OpenAI moderation request shaping, result validation, ordering and refusal handling",
+          "path": "elixir/apps/molecule_core/test/openai_services_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/openai_services.ex",
+        "elixir/apps/molecule_core/lib/hosted_ai.ex",
+        "elixir/apps/molecule_core/lib/services.ex"
+      ]
     },
     "@molecule/api-cron": {
       "group": "core",

@@ -72,7 +72,7 @@ defmodule Molecule.Hosted.AI do
     _ -> nil
   end
 
-  defp stream({:data, chunk}, {req, resp}) do
+  def stream({:data, chunk}, {req, resp}) do
     max = if resp.status in 200..299, do: req.private[:limit], else: 8192
 
     case resp.body do
@@ -87,8 +87,8 @@ defmodule Molecule.Hosted.AI do
     end
   end
 
-  defp decode({_, parts}), do: Jason.decode(Enum.reverse(parts))
-  defp decode(_), do: :error
+  def decode({_, parts}), do: Jason.decode(Enum.reverse(parts))
+  def decode(_), do: :error
 
   def post({url, key, opts, service}, op, body, max) do
     fallback = fn code -> "The hosted #{service} service returned HTTP #{code}." end
