@@ -98,7 +98,12 @@ public final class Billing {
     String createPortalSession(String userId, String returnUrl) throws Exception;
   }
 
-  public record Provider(Checkout checkout, Cancel cancel, Portal portal) {}
+  public record Provider(
+      Checkout checkout, Cancel cancel, Portal portal, Payments.Receipts receipts) {
+    public Provider(Checkout checkout, Cancel cancel, Portal portal) {
+      this(checkout, cancel, portal, null);
+    }
+  }
 
   public interface Users {
     Membership findById(String table, String id) throws Exception;

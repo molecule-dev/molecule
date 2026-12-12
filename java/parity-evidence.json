@@ -2950,6 +2950,27 @@
       }
     ]
   },
+  "@molecule/api-payments-apple": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ApplePurchases.java",
+      "java/core/src/main/java/dev/molecule/AppleNotifications.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAppStore",
+        "path": "java/core/src/test/java/dev/molecule/ApplePurchasesTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "signedNotifications",
+        "path": "java/core/src/test/java/dev/molecule/AppleNotificationsTest.java"
+      }
+    ]
+  },
   "@molecule/api-payments-capture": {
     "status": "partial",
     "implementation": [
@@ -2972,6 +2993,21 @@
         "mode": "contract",
         "case": "captureBilling",
         "path": "java/spring-boot/src/test/java/dev/molecule/PaymentRegistrationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-payments-revenuecat": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/RevenueCat.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedReceipts",
+        "path": "java/core/src/test/java/dev/molecule/RevenueCatTest.java"
       }
     ]
   },

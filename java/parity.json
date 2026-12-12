@@ -5223,7 +5223,25 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedAppStore",
+          "path": "java/core/src/test/java/dev/molecule/ApplePurchasesTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "signedNotifications",
+          "path": "java/core/src/test/java/dev/molecule/AppleNotificationsTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/ApplePurchases.java",
+        "java/core/src/main/java/dev/molecule/AppleNotifications.java",
+        "java/core/src/main/java/dev/molecule/Payments.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-payments-capture": {
       "group": "bonds",
@@ -5283,7 +5301,19 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedReceipts",
+          "path": "java/core/src/test/java/dev/molecule/RevenueCatTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/RevenueCat.java",
+        "java/core/src/main/java/dev/molecule/Payments.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-payments-stripe": {
       "group": "bonds",

@@ -300,7 +300,12 @@
     "@molecule/api-feed-rss-parser": "1.0.6",
     "@molecule/api-semantic-search": "1.0.3",
     "@molecule/api-staging-state": "1.0.3",
-    "@molecule/api-realtime-rooms": "1.0.5"
+    "@molecule/api-realtime-rooms": "1.0.5",
+    "@molecule/api-payments-revenuecat": "1.0.7",
+    "@molecule/api-payments-apple": "1.0.9",
+    "@molecule/api-payments-stripe": "1.2.15",
+    "@molecule/api-payments-paypal": "1.0.11",
+    "@molecule/api-payments-google": "2.0.2"
   },
   "devDependencies": {
     "typescript": "6.0.3"

@@ -12,6 +12,35 @@ public final class Payments {
   public record Redirect(
       String successUrl, String cancelUrl, String appOrigin, boolean usingFallbackOrigin) {}
 
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  public record VerifiedReceipt(
+      String productId,
+      String priceId,
+      String transactionId,
+      String expiresAt,
+      boolean autoRenews,
+      Map<String, Object> data) {}
+
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  public record ParsedNotification(
+      String transactionId, String productId, String type, String expiresAt, Boolean autoRenews) {}
+
+  public interface Notifications {
+    ParsedNotification parseNotification(com.fasterxml.jackson.databind.JsonNode body);
+  }
+
+  public interface Receipts {
+    VerifiedReceipt verifyReceipt(String receipt, String productId);
+  }
+
+  public interface Webhooks {
+    PaymentEvents.Event handleWebhookEvent(byte[] raw, Map<String, ?> headers);
+  }
+
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
   public record Subscription(
       String provider,
       String subscriptionId,
@@ -86,7 +115,7 @@ public final class Payments {
     return value.isEmpty() || value.startsWith("/") ? value : "/" + value;
   }
 
-  private static String component(String raw) {
+  static String component(String raw) {
     return URLEncoder.encode(raw, StandardCharsets.UTF_8)
         .replace("+", "%20")
         .replace("%21", "!")

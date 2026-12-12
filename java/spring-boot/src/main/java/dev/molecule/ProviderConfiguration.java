@@ -10,6 +10,46 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.payments", havingValue = "apple")
+  BondConfiguration.Registration appStore(Environment env) {
+    var settings = new java.util.LinkedHashMap<String, String>();
+    for (var k :
+        java.util.List.of(
+            "APPLE_SHARED_SECRET", "APPLE_IAP_BUNDLE_ID", "APPLE_ALLOW_SANDBOX_RECEIPTS"))
+      if (env.containsProperty(k)) settings.put(k, env.getProperty(k));
+    return registry ->
+        registry.bond(
+            "payments",
+            "apple",
+            new Billing.Provider(
+                null,
+                null,
+                null,
+                new ApplePurchases(registry, settings, java.time.Clock.systemUTC())));
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.payments", havingValue = "revenuecat")
+  BondConfiguration.Registration revenueCat(Environment env) {
+    var settings = new java.util.LinkedHashMap<String, String>();
+    for (var k :
+        java.util.List.of(
+            "REVENUECAT_SECRET_API_KEY",
+            "REVENUECAT_BASE_URL",
+            "REVENUECAT_WEBHOOK_AUTHORIZATION",
+            "REVENUECAT_WEBHOOK_SIGNING_SECRET",
+            "REVENUECAT_WEBHOOK_TOLERANCE_SECONDS",
+            "REVENUECAT_ALLOW_SANDBOX"))
+      if (env.containsProperty(k)) settings.put(k, env.getProperty(k));
+    return registry ->
+        registry.bond(
+            "payments",
+            "revenuecat",
+            new Billing.Provider(
+                null, null, null, new RevenueCat(registry, settings, java.time.Clock.systemUTC())));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.payments", havingValue = "capture")
   @ConditionalOnMissingBean(PaymentCapture.class)
   PaymentCapture capturedBilling(Environment env) {
