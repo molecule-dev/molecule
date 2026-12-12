@@ -1,0 +1,19 @@
+{
+  "name": "molecule/api-password-scrypt",
+  "description": "Portable scrypt password hashes with bcrypt verification for existing accounts.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-password": "^0.1",
+    "vinsaj9/scrypt": "^1.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  },
+  "suggest": {
+    "ext-scrypt": "Accelerate the fixed scrypt profile for production workloads."
+  }
+}

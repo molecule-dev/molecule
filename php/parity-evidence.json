@@ -524,6 +524,16 @@
       }
     ]
   },
+  "@molecule/api-ai-translation-amazon": {
+    "implementation": ["php/packages/ai-translation-amazon/src/Providers/AmazonTranslate.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AwsClientsTest.php",
+        "case": "test_translate"
+      }
+    ]
+  },
   "@molecule/api-ai-translation-deepl": {
     "implementation": [
       "php/packages/ai-translation-deepl/src/Providers/DeepLTranslation.php",
@@ -1143,6 +1153,19 @@
         "mode": "contract",
         "path": "php/tests/EmailDeliveryTest.php",
         "case": "test_sendgrid"
+      }
+    ]
+  },
+  "@molecule/api-emails-ses": {
+    "implementation": [
+      "php/packages/emails-ses/src/Providers/SesConfigurationError.php",
+      "php/packages/emails-ses/src/Providers/SesMail.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AwsClientsTest.php",
+        "case": "test_ses"
       }
     ]
   },
@@ -2463,6 +2486,16 @@
       }
     ]
   },
+  "@molecule/api-ocr-textract": {
+    "implementation": ["php/packages/ocr-textract/src/Providers/TextractOcr.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AwsClientsTest.php",
+        "case": "test_ocr"
+      }
+    ]
+  },
   "@molecule/api-paracrine": {
     "implementation": ["php/packages/paracrine/src/Core/Paracrine.php"],
     "checks": [
@@ -2496,6 +2529,16 @@
         "mode": "contract",
         "path": "php/tests/PasswordTest.php",
         "case": "test_bcrypt_interoperability_and_boundaries"
+      }
+    ]
+  },
+  "@molecule/api-password-scrypt": {
+    "implementation": ["php/packages/password-scrypt/src/Providers/Scrypt.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ScryptTest.php",
+        "case": "test_cross_verification"
       }
     ]
   },

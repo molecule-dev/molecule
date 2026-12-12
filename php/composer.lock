@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "662e38109eda5fdd83df62bf8ef13a12",
+    "content-hash": "32401e566743cc57e317b4d6acebbc0e",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3656,6 +3656,34 @@
             }
         },
         {
+            "name": "molecule/api-ai-translation-amazon",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-translation-amazon",
+                "reference": "7172c91def645b710b6638d15a2068256e03898b"
+            },
+            "require": {
+                "aws/aws-sdk-php": "^3.350",
+                "molecule/api-ai-translation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Amazon Translate provider for molecule.dev — text translation via AWS Translate",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-translation-deepl",
             "version": "0.1.0",
             "dist": {
@@ -5121,6 +5149,36 @@
                 "Apache-2.0"
             ],
             "description": "SendGrid email provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails-ses",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails-ses",
+                "reference": "b517e653cc3af0041b12427f1273bd30a3c2158c"
+            },
+            "require": {
+                "aws/aws-sdk-php": "^3.350",
+                "egulias/email-validator": "^4.0",
+                "molecule/api-emails": "^0.1",
+                "php": "^8.4",
+                "symfony/mime": "^7.4 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AWS SES email provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8076,6 +8134,34 @@
             }
         },
         {
+            "name": "molecule/api-ocr-textract",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ocr-textract",
+                "reference": "a3650cf19dcd61c647b3734417b31d7cdbe6691e"
+            },
+            "require": {
+                "aws/aws-sdk-php": "^3.350",
+                "molecule/api-ocr": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AWS Textract OCR provider for molecule.dev — text extraction from images through Amazon Textract's DetectDocumentText",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-paracrine",
             "version": "0.1.0",
             "dist": {
@@ -8152,6 +8238,37 @@
                 "Apache-2.0"
             ],
             "description": "Password provider using bcryptjs with optional native bcrypt acceleration for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-password-scrypt",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/password-scrypt",
+                "reference": "575245b7bea9cdf081bd580e21ebc51c24104ef5"
+            },
+            "require": {
+                "molecule/api-password": "^0.1",
+                "php": "^8.4",
+                "vinsaj9/scrypt": "^1.4"
+            },
+            "suggest": {
+                "ext-scrypt": "Accelerate the fixed scrypt profile for production workloads."
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Portable scrypt password hashes with bcrypt verification for existing accounts.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -15215,6 +15332,46 @@
             },
             "time": "2025-12-02T11:56:42+00:00",
             "published-time": "2025-12-11T21:29:16+00:00"
+        },
+        {
+            "name": "vinsaj9/scrypt",
+            "version": "v1.4",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/vinsaj9/scrypt.git",
+                "reference": "b1a7ccdb5e67dae22a84e70c04271a293eda1ee6"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/vinsaj9/scrypt/zipball/b1a7ccdb5e67dae22a84e70c04271a293eda1ee6",
+                "reference": "b1a7ccdb5e67dae22a84e70c04271a293eda1ee6",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^9"
+            },
+            "type": "library",
+            "autoload": {
+                "files": [
+                    "src/functions.php"
+                ],
+                "classmap": [
+                    "src/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Fork of https://github.com/windlace/scrypt to support PHP 8.1. Scrypt, pure PHP based on https://github.com/MPOS/php-mpos/blob/236cccd5d3178e99504bf2665db8bddfed6aa176/include/lib/scrypt.php",
+            "support": {
+                "source": "https://github.com/vinsaj9/scrypt/tree/v1.4"
+            },
+            "time": "2022-08-23T07:59:31+00:00",
+            "published-time": "2022-08-23T08:12:52+00:00"
         },
         {
             "name": "vlucas/phpdotenv",

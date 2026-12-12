@@ -1215,7 +1215,16 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-translation-amazon/src/Providers/AmazonTranslate.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AwsClientsTest.php",
+          "case": "test_translate"
+        }
+      ],
+      "composer": "molecule/api-ai-translation-amazon"
     },
     "@molecule/api-ai-translation-bergamot": {
       "group": "bonds",
@@ -2879,7 +2888,19 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/emails-ses/src/Providers/SesConfigurationError.php",
+        "php/packages/emails-ses/src/Providers/SesMail.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AwsClientsTest.php",
+          "case": "test_ses"
+        }
+      ],
+      "composer": "molecule/api-emails-ses"
     },
     "@molecule/api-encryption": {
       "group": "core",
@@ -5529,7 +5550,16 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ocr-textract/src/Providers/TextractOcr.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AwsClientsTest.php",
+          "case": "test_ocr"
+        }
+      ],
+      "composer": "molecule/api-ocr-textract"
     },
     "@molecule/api-oembed": {
       "group": "utilities",
@@ -5618,7 +5648,16 @@
       "version": "1.0.0",
       "digest": "905190fa730e2fe51c664a0f1862f2f27312320884a164040bf66d608b8d9387",
       "dependencies": ["@molecule/api-password"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/password-scrypt/src/Providers/Scrypt.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ScryptTest.php",
+          "case": "test_cross_verification"
+        }
+      ],
+      "composer": "molecule/api-password-scrypt"
     },
     "@molecule/api-payments": {
       "group": "core",
