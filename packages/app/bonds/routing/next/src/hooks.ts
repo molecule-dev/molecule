@@ -47,7 +47,7 @@ const useBeforePaintEffect = typeof window === 'undefined' ? useEffect : useLayo
  *   useMoleculeRouter({
  *     navigation: useRouter(),
  *     pathname: usePathname(),
- *     searchParams: Object.fromEntries(useSearchParams()),
+ *     searchParams: useSearchParams(),
  *     params: useParams(),
  *   })
  *

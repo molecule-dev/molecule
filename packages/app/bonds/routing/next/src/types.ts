@@ -44,10 +44,11 @@ export interface NextNavigation {
 }
 
 /**
- * Next Params interface.
+ * Next Params interface. Matches Next.js 15/16 `useParams()` values, where optional
+ * catch-all segments may be `undefined`.
  */
 export interface NextParams {
-  [key: string]: string | string[]
+  [key: string]: string | string[] | undefined
 }
 
 /**
@@ -74,19 +75,21 @@ export interface NextRouterConfig {
   navigation?: NextNavigation
 
   /**
-   * Current pathname (from usePathname).
+   * Current pathname (from usePathname). Accepts `null` during Next.js fallback renders.
    */
-  pathname?: string
+  pathname?: string | null
 
   /**
-   * Current search params (from useSearchParams).
+   * Current search params (from useSearchParams). Accepts either a plain
+   * {@link NextSearchParams} object or a `URLSearchParams` / `ReadonlyURLSearchParams`
+   * instance (or `null` during fallback renders).
    */
-  searchParams?: NextSearchParams
+  searchParams?: NextSearchParams | { entries(): Iterable<[string, string]> } | null
 
   /**
    * Current dynamic params (from useParams).
    */
-  params?: NextParams
+  params?: NextParams | null
 
   /**
    * Route definitions.
