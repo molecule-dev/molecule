@@ -2470,6 +2470,11 @@
         "case": "PublishedAuthorization",
         "mode": "contract",
         "path": "csharp/Molecule.Tests/OAuthTests.cs"
+      },
+      {
+        "case": "PublishedCallbacks",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/LoginOAuthTests.cs"
       }
     ],
     "implementation": [
@@ -2481,7 +2486,8 @@
       "csharp/Molecule.Api/AuthLimits.cs",
       "csharp/Molecule.Api/BillingPortal.cs",
       "csharp/Molecule.Api/TwoFactor.cs",
-      "csharp/Molecule.Api/OAuth.cs"
+      "csharp/Molecule.Api/OAuth.cs",
+      "csharp/Molecule.Api/LoginOAuth.cs"
     ],
     "status": "partial"
   },

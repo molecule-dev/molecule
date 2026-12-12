@@ -14,7 +14,8 @@ public sealed class Account
   public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
   public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
   public bool? TwoFactorEnabled { get; set; }
-  public object Profile() => TwoFactorEnabled.HasValue ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled } : new { Id, Username, Email, Name, CreatedAt, UpdatedAt };
+  public OAuthIdentity? Identity { get; set; }
+  public object Profile() => Identity != null ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled, oauthServer = Identity.Server, Identity.EmailVerified, Identity.Bio } : TwoFactorEnabled.HasValue ? new { Id, Username, Email, Name, CreatedAt, UpdatedAt, TwoFactorEnabled } : new { Id, Username, Email, Name, CreatedAt, UpdatedAt };
 }
 
 public sealed class Session
@@ -48,6 +49,7 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
     await EnsureLinks();
     await EnsureRecovery();
     await EnsureFactors();
+    await EnsureIdentities();
     if (!comments) return;
     // Projects scaffolded before numbering already have a Comments table.
     if (Database.IsSqlite())
@@ -67,7 +69,9 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
   }
   protected override void OnModelCreating(ModelBuilder builder)
   {
-    builder.Entity<AccountFactor>().HasOne<Account>().WithOne().HasForeignKey<AccountFactor>(f => f.AccountId).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<Account>().HasOne(a => a.Identity).WithOne().HasForeignKey<OAuthIdentity>(i => i.AccountId).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<Account>().Navigation(a => a.Identity).AutoInclude();
+    builder.Entity<OAuthIdentity>().HasIndex(i => new { i.Server, i.Subject }).IsUnique();
     builder.Entity<Recovery>().HasOne<Account>().WithOne().HasForeignKey<Recovery>(r => r.AccountId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<AccountFactor>().HasOne<Account>().WithOne().HasForeignKey<AccountFactor>(f => f.AccountId).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<Recovery>().HasIndex(r => r.Digest).IsUnique();

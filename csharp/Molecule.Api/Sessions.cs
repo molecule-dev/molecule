@@ -20,7 +20,7 @@ public sealed class Sessions(Store store, SessionPolicy policy, TimeProvider clo
     return await store.Sessions.Include(s => s.User).SingleOrDefaultAsync(s => s.Id == claims.DeviceId && s.User.Id == claims.UserId && s.Digest == digest && s.Expires > now);
   }
 
-  public async Task<IResult> Start(HttpContext context, Account account, int status)
+  public async Task<IResult> Start(HttpContext context, Account account, int status, bool oauthOnly = false)
   {
     var issued = clock.GetUtcNow();
     var seconds = config.GetValue("JWT_EXPIRES_TIME", 604800);
@@ -32,6 +32,7 @@ public sealed class Sessions(Store store, SessionPolicy policy, TimeProvider clo
     await store.SaveChangesAsync();
     policy.Write(context.Response, accessToken, claims.Id.ToString());
     var user = account.Profile();
+    if (oauthOnly) return Results.Ok(new { props = user });
     return Results.Json(new { props = user, user, accessToken }, statusCode: status);
   }
 

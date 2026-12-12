@@ -16,6 +16,7 @@ public static partial class Users
     var errorKey = "user.error." + code;
     var error = Locales.Load("@molecule/api-locales-user")["en"].Messages.GetValueOrDefault(errorKey, errorKey)
         .Replace("{{min}}", "8").Replace("{{max}}", maximum);
+    if (code == "twoFactorRequiresPassword") return Results.Json(new { errorKey, error, twoFactorRequired = true }, statusCode: status);
     return Results.Json(new { errorKey, error }, statusCode: status);
   }
 
@@ -39,7 +40,10 @@ public static partial class Users
       catch (PasswordLengthException) { return Error("passwordTooLong", maximum: "72"); }
     });
     if (app.Services.GetRequiredService<Bonds>().GetAll<IOAuthAuthorization>("oauth").Count > 0)
+    {
       users.MapGet("/oauth/{provider}", AuthorizeOAuth).AddEndpointFilter(Throttle);
+      users.MapPost("/log-in/oauth", LoginOAuth).AddEndpointFilter(Throttle);
+    }
     users.MapPost("", Signup).AddEndpointFilter(Throttle);
     users.MapPost("/log-in", Login).AddEndpointFilter(Throttle);
     users.MapPost("/forgot-password", ForgotPassword).AddEndpointFilter(Throttle);
@@ -95,9 +99,15 @@ public static partial class Users
     }
   }
 
+  private static async Task<bool> RejectPasswordless(Passwords hasher)
+  {
+    await hasher.HashAsync("timing-placeholder");
+    return false;
+  }
   private static Task<bool> Verify(Passwords hasher, Account account, string password)
   {
     // Existing Identity accounts can move to the configured bond on password change.
+    if (account.PasswordHash == "") return RejectPasswordless(hasher);
     if (!account.PasswordHash.StartsWith('$'))
       return Task.FromResult(new PasswordHasher<Account>().VerifyHashedPassword(account, account.PasswordHash, password) != PasswordVerificationResult.Failed);
     return hasher.CompareAsync(password, account.PasswordHash);
