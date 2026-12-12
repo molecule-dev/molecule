@@ -152,6 +152,7 @@
     "@molecule/api-text-provenance": "1.0.3",
     "@molecule/api-travel": "1.0.4",
     "@molecule/api-two-factor": "1.0.2",
+    "@molecule/api-two-factor-otplib": "1.0.6",
     "@molecule/api-uploads-s3": "1.3.3",
     "@molecule/api-video-meetings": "1.0.4",
     "@molecule/api-video-rooms": "1.0.4",
@@ -162,6 +163,9 @@
     "@molecule/api-web-search": "1.1.2",
     "@molecule/api-webhook": "1.0.4",
     "@molecule/api-workflow": "1.0.4",
+    "jsqr": "1.4.0",
+    "otplib": "13.5.0",
+    "pngjs": "7.0.0",
     "typescript": "6.0.3"
   },
   "devDependencies": {

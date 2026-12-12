@@ -5901,7 +5901,15 @@
       "source": "packages/api/bonds/two-factor/otplib",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-two-factor"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published otplib enrollment, QR decoding, tolerance, format and replay contracts",
+          "path": "elixir/apps/molecule_core/test/totp_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/totp.ex"]
     },
     "@molecule/api-uploads": {
       "group": "core",

@@ -2208,5 +2208,16 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-two-factor-otplib": {
+    "implementation": ["elixir/apps/molecule_core/lib/totp.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published otplib enrollment, QR decoding, tolerance, format and replay contracts",
+        "path": "elixir/apps/molecule_core/test/totp_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
