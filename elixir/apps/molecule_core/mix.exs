@@ -25,6 +25,15 @@ defmodule MoleculeCore.MixProject do
 
   # Run "mix help deps" to learn about dependencies.
   defp deps do
-    [{:jason, "~> 1.4"}, {:castore, "~> 1.0"}, {:redix, "~> 1.5"}]
+    [
+      {:ecto_sql, "~> 3.15"},
+      {:ecto_sqlite3, "~> 0.27.0"},
+      {:postgrex, "~> 0.21"},
+      {:bcrypt_elixir, "~> 3.3"},
+      {:jose, "~> 1.11"},
+      {:jason, "~> 1.4"},
+      {:castore, "~> 1.0"},
+      {:redix, "~> 1.5"}
+    ]
   end
 end

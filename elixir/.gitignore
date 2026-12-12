@@ -19,3 +19,4 @@ erl_crash.dump
 # Temporary files, for example, from tests.
 /tmp/
 /reference/node_modules/
+*.sqlite3*

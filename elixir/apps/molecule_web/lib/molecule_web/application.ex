@@ -3,7 +3,13 @@ defmodule MoleculeWeb.Application do
 
   @impl true
   def start(_type, _args) do
-    Supervisor.start_link([{Phoenix.PubSub, name: MoleculeWeb.PubSub}, MoleculeWeb.Endpoint],
+    Supervisor.start_link(
+      [
+        MoleculeWeb.Limits,
+        {Registry, keys: :duplicate, name: MoleculeWeb.Rooms},
+        {Phoenix.PubSub, name: MoleculeWeb.PubSub},
+        MoleculeWeb.Endpoint
+      ],
       strategy: :one_for_one,
       name: MoleculeWeb.Supervisor
     )

@@ -571,5 +571,16 @@
         "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
       }
     ]
+  },
+  "@molecule/api-password-bcrypt": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/session.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "bcrypt hashes interchange with the published provider",
+        "path": "elixir/apps/molecule_core/test/session_test.exs"
+      }
+    ]
   }
 }

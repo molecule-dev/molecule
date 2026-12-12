@@ -5,7 +5,8 @@ defmodule Molecule.BondTest do
   setup do
     on_exit(fn ->
       Bond.configure(strict: false)
-      Bond.reset()
+      Bond.unbond_all("cache")
+      Bond.unbond_all("queue")
     end)
   end
 

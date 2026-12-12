@@ -1,9 +1,35 @@
 defmodule MoleculeWeb.Router do
   use Phoenix.Router
+  import MoleculeWeb.Security, only: [auth: 2, origin: 2]
 
   pipeline :api do
     plug(:accepts, ["json"])
     plug(:put_secure_browser_headers)
+    plug(:origin)
+  end
+
+  pipeline :authenticated do
+    plug(:auth)
+  end
+
+  scope "/api", MoleculeWeb do
+    pipe_through(:api)
+    post("/users", AccountController, :register)
+    post("/users/log-in", AccountController, :login)
+  end
+
+  scope "/api", MoleculeWeb do
+    pipe_through([:api, :authenticated])
+    get("/realtime", RealtimeController, :open)
+    post("/project/:target/comments", CommentController, :create)
+    get("/project/:target/comments/count", CommentController, :count)
+    get("/comments/:id", CommentController, :show)
+    put("/comments/:id", CommentController, :edit)
+    delete("/comments/:id", CommentController, :remove)
+    get("/users/me", AccountController, :me)
+    post("/users/logout", AccountController, :logout)
+    patch("/users/:id", AccountController, :update)
+    patch("/users/:id/password", AccountController, :password)
   end
 
   scope "/" do

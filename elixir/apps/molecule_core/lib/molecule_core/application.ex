@@ -10,9 +10,25 @@ defmodule MoleculeCore.Application do
         Supervisor.child_spec({module, opts}, id: type)
       end)
 
-    registry = {Molecule.Bond, providers: providers}
+    db =
+      case Application.get_env(:molecule_core, :database) do
+        {repo, _} -> [{"database", repo, [name: repo]}]
+        nil -> []
+      end
 
-    Supervisor.start_link(children ++ [registry],
+    singletons = [
+      {"password", Application.get_env(:molecule_core, :password, Molecule.Password.Bcrypt)},
+      {"jwt",
+       apply(
+         Molecule.Session,
+         :keys,
+         Application.get_env(:molecule_core, :jwt, ["RS256", nil, nil])
+       )}
+    ]
+
+    registry = {Molecule.Bond, providers: db ++ providers, singletons: singletons}
+
+    Supervisor.start_link(Molecule.Database.children() ++ children ++ [registry],
       strategy: :one_for_one,
       name: MoleculeCore.Supervisor
     )

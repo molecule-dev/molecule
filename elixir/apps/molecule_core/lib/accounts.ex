@@ -1,0 +1,151 @@
+defmodule Molecule.Accounts.User do
+  use Ecto.Schema
+  @primary_key {:id, :string, autogenerate: false}
+  schema "molecule_users" do
+    field(:email, :string)
+    field(:name, :string)
+    field(:password_hash, :string, redact: true)
+    timestamps(type: :utc_datetime_usec)
+  end
+end
+
+defmodule Molecule.Accounts.Device do
+  use Ecto.Schema
+  @primary_key {:id, :string, autogenerate: false}
+  schema "molecule_devices" do
+    field(:user_id, :string)
+  end
+end
+
+defmodule Molecule.Accounts do
+  @moduledoc "Database-backed accounts and revocable device sessions."
+  import Ecto.Query
+  import Molecule.Database, only: [repo: 0]
+  alias Molecule.Accounts.{User, Device}
+  alias Molecule.{Password, Session}
+
+  def public(user),
+    do: %{
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      createdAt: user.inserted_at,
+      updatedAt: user.updated_at
+    }
+
+  def register(attrs) do
+    with :ok <- validate(attrs["password"], "passwordRequired"),
+         email when is_binary(email) <- attrs["email"],
+         email = email |> String.trim() |> String.downcase(),
+         true <-
+           String.length(email) <= 255 and Regex.match?(~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/, email) do
+      name = if is_binary(attrs["name"]), do: String.slice(attrs["name"], 0, 255)
+
+      changeset =
+        %User{
+          id: Ecto.UUID.generate(),
+          email: email,
+          name: name,
+          password_hash: Password.hash(attrs["password"])
+        }
+        |> Ecto.Changeset.change()
+        |> Ecto.Changeset.unique_constraint(:email)
+
+      repo().transaction(fn ->
+        case repo().insert(changeset) do
+          {:ok, user} -> open(user)
+          {:error, _} -> repo().rollback({403, "emailAlreadyRegistered"})
+        end
+      end)
+    else
+      {:error, _} = error -> error
+      _ -> {:error, {400, "emailInvalid"}}
+    end
+  end
+
+  def login(attrs) do
+    email = attrs["email"] || attrs["username"]
+
+    user =
+      if is_binary(email), do: repo().get_by(User, email: String.downcase(String.trim(email)))
+
+    cond do
+      is_nil(user) ->
+        Password.hash("invalid-login")
+        {:error, {403, "invalidCredentials"}}
+
+      Password.compare(attrs["password"], user.password_hash) ->
+        {:ok, open(user)}
+
+      true ->
+        {:error, {403, "invalidCredentials"}}
+    end
+  end
+
+  defp open(user) do
+    device = repo().insert!(%Device{id: Ecto.UUID.generate(), user_id: user.id})
+    {public(user), Session.issue(user.id, device.id)}
+  end
+
+  def authenticate(token) do
+    with {:ok, uid, did, iat} <- Session.verify(token),
+         %Device{} = device <- repo().get_by(Device, id: did, user_id: uid),
+         %User{} = user <- repo().get(User, uid) do
+      {:ok, user, device, iat}
+    else
+      _ -> :error
+    end
+  end
+
+  def logout(device), do: repo().delete_all(from(d in Device, where: d.id == ^device.id))
+
+  def update(user, %{"name" => name}) when is_binary(name) do
+    user
+    |> Ecto.Changeset.change(name: String.slice(name, 0, 255))
+    |> repo().update!()
+    |> public()
+  end
+
+  def change_password(user, device, attrs) do
+    with :ok <- validate(attrs["newPassword"], "newPasswordRequired") do
+      cond do
+        attrs["currentPassword"] in [nil, ""] ->
+          {:error, {400, "currentPasswordRequired"}}
+
+        not Password.compare(attrs["currentPassword"], user.password_hash) ->
+          {:error, {403, "currentPasswordIncorrect"}}
+
+        true ->
+          hash = Password.hash(attrs["newPassword"])
+
+          repo().transaction(fn ->
+            query =
+              from(u in User, where: u.id == ^user.id and u.password_hash == ^user.password_hash)
+
+            case repo().update_all(query,
+                   set: [password_hash: hash, updated_at: DateTime.utc_now()]
+                 ) do
+              {1, _} ->
+                repo().delete_all(
+                  from(d in Device, where: d.user_id == ^user.id and d.id != ^device.id)
+                )
+
+              _ ->
+                repo().rollback({403, "currentPasswordIncorrect"})
+            end
+          end)
+      end
+    end
+  end
+
+  defp validate(password, key) when not is_binary(password) or password == "",
+    do: {:error, {400, key}}
+
+  defp validate(password, _) do
+    cond do
+      byte_size(password) > 72 -> {:error, {400, "passwordTooLong"}}
+      String.length(password) < 8 -> {:error, {400, "passwordTooShort"}}
+      true -> :ok
+    end
+  end
+end

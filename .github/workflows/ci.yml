@@ -45,7 +45,16 @@ jobs:
   elixir-parity:
     env:
       MOLECULE_LIVE: '1'
+      SALT_ROUNDS: '10'
     services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 12
       redis:
         image: redis:7-alpine
         ports: ['6379:6379']
@@ -69,6 +78,11 @@ jobs:
       - run: mix deps.get --check-locked
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
+      - name: Exercise Phoenix sessions on PostgreSQL
+        run: mix test apps/molecule_web/test/account_test.exs
+        env:
+          MOLECULE_DATABASE: postgresql
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
       - name: Check generated data and run ExUnit with published npm contracts
         run: |
           for script in scripts/*.mjs; do
