@@ -17850,35 +17850,110 @@
       "source": "packages/app/features/root-error-boundary-angular",
       "sourceSha256": "1d6fbf46527923b4e794c26a43a8a21ef616f3d8713fdbf742edb4b5b9246845",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/error_boundary.dart",
+        "packages/molecule_providers/lib/src/telemetry.dart",
+        "packages/molecule_providers/lib/src/logging.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+        },
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+        }
+      ]
     },
     "@molecule/app-root-error-boundary-react": {
       "group": "features",
       "source": "packages/app/features/root-error-boundary-react",
       "sourceSha256": "9c90723485970e354a82b0583e31597df2d16008e411626abeb392ae3e0fac07",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/error_boundary.dart",
+        "packages/molecule_providers/lib/src/telemetry.dart",
+        "packages/molecule_providers/lib/src/logging.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+        },
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+        }
+      ]
     },
     "@molecule/app-root-error-boundary-solid": {
       "group": "features",
       "source": "packages/app/features/root-error-boundary-solid",
       "sourceSha256": "bd5dab1446150a400aaa6c9492574ad638de3acfe26b84cad1fe4b64965bee2f",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/error_boundary.dart",
+        "packages/molecule_providers/lib/src/telemetry.dart",
+        "packages/molecule_providers/lib/src/logging.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+        },
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+        }
+      ]
     },
     "@molecule/app-root-error-boundary-svelte": {
       "group": "features",
       "source": "packages/app/features/root-error-boundary-svelte",
       "sourceSha256": "7b2d5f28a3703cbcb9cd68fe2bf71074b282e007bf928908c87b722e03080743",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/error_boundary.dart",
+        "packages/molecule_providers/lib/src/telemetry.dart",
+        "packages/molecule_providers/lib/src/logging.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+        },
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+        }
+      ]
     },
     "@molecule/app-root-error-boundary-vue": {
       "group": "features",
       "source": "packages/app/features/root-error-boundary-vue",
       "sourceSha256": "71fa7262a783c1a100406370144b1695caee05dbc9bb03bd0d3e2df619e9f347",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/error_boundary.dart",
+        "packages/molecule_providers/lib/src/telemetry.dart",
+        "packages/molecule_providers/lib/src/logging.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+        },
+        {
+          "path": "packages/molecule_providers/test/error_boundary_test.dart",
+          "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+        }
+      ]
     },
     "@molecule/app-routing": {
       "group": "core",

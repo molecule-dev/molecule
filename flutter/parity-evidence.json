@@ -13691,6 +13691,101 @@
     ],
     "sourceSha256": "38a1b547d33b3ea0db85e3aa331942b5bd7b6c05a6132ed5d4f84d9abbfe7914"
   },
+  "@molecule/app-root-error-boundary-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/error_boundary.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart",
+      "packages/molecule_providers/lib/src/logging.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+      },
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+      }
+    ],
+    "sourceSha256": "1d6fbf46527923b4e794c26a43a8a21ef616f3d8713fdbf742edb4b5b9246845"
+  },
+  "@molecule/app-root-error-boundary-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/error_boundary.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart",
+      "packages/molecule_providers/lib/src/logging.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+      },
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+      }
+    ],
+    "sourceSha256": "9c90723485970e354a82b0583e31597df2d16008e411626abeb392ae3e0fac07"
+  },
+  "@molecule/app-root-error-boundary-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/error_boundary.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart",
+      "packages/molecule_providers/lib/src/logging.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+      },
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+      }
+    ],
+    "sourceSha256": "bd5dab1446150a400aaa6c9492574ad638de3acfe26b84cad1fe4b64965bee2f"
+  },
+  "@molecule/app-root-error-boundary-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/error_boundary.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart",
+      "packages/molecule_providers/lib/src/logging.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+      },
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+      }
+    ],
+    "sourceSha256": "7b2d5f28a3703cbcb9cd68fe2bf71074b282e007bf928908c87b722e03080743"
+  },
+  "@molecule/app-root-error-boundary-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/error_boundary.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart",
+      "packages/molecule_providers/lib/src/logging.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary logs descendant render errors, localizes the alert and restores the previous handler"
+      },
+      {
+        "path": "packages/molecule_providers/test/error_boundary_test.dart",
+        "case": "root boundary delegates errors outside guarded subtrees to the existing builder"
+      }
+    ],
+    "sourceSha256": "71fa7262a783c1a100406370144b1695caee05dbc9bb03bd0d3e2df619e9f347"
+  },
   "@molecule/app-routing": {
     "status": "verified",
     "implementation": [
