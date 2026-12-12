@@ -139,7 +139,7 @@ function OwnedRouter(props: MoleculeRouterProviderProps): ReactNode {
  *     <MoleculeRouterProvider
  *       navigation={useRouter()}
  *       pathname={usePathname()}
- *       searchParams={Object.fromEntries(useSearchParams())}
+ *       searchParams={useSearchParams()}
  *       params={useParams()}
  *     >
  *       {children}
