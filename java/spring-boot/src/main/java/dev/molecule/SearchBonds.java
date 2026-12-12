@@ -18,8 +18,16 @@ public final class SearchBonds {
   }
 
   public static Search meili(URI url, String key) {
-    var service = new JsonService(url, Map.of("Authorization", "Bearer " + key));
-    return new SearchEngine(service, true) {
+    return meili(url, key, 30000L);
+  }
+
+  public static Search meili(URI url, String key, long taskTimeoutMs) {
+    var headers =
+        key == null || key.isEmpty()
+            ? Map.<String, String>of()
+            : Map.of("Authorization", "Bearer " + key);
+    var service = new JsonService(url, headers);
+    return new SearchEngine(service, true, taskTimeoutMs) {
       public void createIndex(String name, List<String> fields) throws IOException {
         submit("POST", "indexes", Map.of("uid", name, "primaryKey", "id"));
       }

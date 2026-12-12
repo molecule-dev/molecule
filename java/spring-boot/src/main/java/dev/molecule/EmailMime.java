@@ -40,12 +40,16 @@ record EmailMime(String from, List<String> recipients, byte[] content, String me
   }
 
   static EmailMime compose(Emails.Message m) throws IOException {
+    return compose(m, "Sendmail");
+  }
+
+  static EmailMime compose(Emails.Message m, String provider) throws IOException {
     var accepted = new LinkedHashSet<String>();
     var from = display(m.from());
     var to = recipients(m.to(), accepted);
     var cc = recipients(m.cc(), accepted);
     recipients(m.bcc(), accepted);
-    if (accepted.isEmpty()) throw new IOException("Sendmail requires valid envelope addresses.");
+    if (accepted.isEmpty()) throw new IOException(provider + " requires valid envelope addresses.");
     var files = new ArrayList<Smtp.Attachment>();
     if (m.attachments() != null)
       for (var item : m.attachments())
@@ -54,7 +58,8 @@ record EmailMime(String from, List<String> recipients, byte[] content, String me
                 checked(item.filename()),
                 item.content().readAllBytes(),
                 null,
-                item.contentType() == null ? null : checked(item.contentType())));
+                item.contentType() == null ? null : checked(item.contentType()),
+                item.cid() == null ? null : checked(item.cid())));
     var headers = new LinkedHashMap<String, List<String>>();
     if (m.headers() != null)
       for (var entry : m.headers().entrySet()) {
@@ -82,7 +87,7 @@ record EmailMime(String from, List<String> recipients, byte[] content, String me
       mime.writeTo(bytes);
       id = mime.getMessageID();
     } catch (MessagingException e) {
-      throw new IOException("Sendmail could not queue the message.");
+      throw new IOException(provider + " could not queue the message.");
     }
     return new EmailMime(from, List.copyOf(accepted), bytes.toByteArray(), id);
   }

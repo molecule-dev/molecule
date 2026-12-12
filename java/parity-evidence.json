@@ -11,7 +11,7 @@
     ]
   },
   "@molecule/api-activity-capture": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/ActivityCapture.java"],
     "checks": [
       {
@@ -33,7 +33,7 @@
     ]
   },
   "@molecule/api-activity-http": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/ActivitySinks.java"],
     "checks": [
       {
@@ -303,7 +303,7 @@
     ]
   },
   "@molecule/api-ai-decisions-intern-decision": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
     "checks": [
       {
@@ -314,7 +314,7 @@
     ]
   },
   "@molecule/api-ai-decisions-jeff": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
     "checks": [
       {
@@ -325,7 +325,7 @@
     ]
   },
   "@molecule/api-ai-decisions-jev": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
     "checks": [
       {
@@ -336,7 +336,7 @@
     ]
   },
   "@molecule/api-ai-decisions-kev": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
     "checks": [
       {
@@ -347,7 +347,7 @@
     ]
   },
   "@molecule/api-ai-decisions-laya": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
     "checks": [
       {
@@ -358,7 +358,7 @@
     ]
   },
   "@molecule/api-ai-decisions-liquid-d1": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
     "checks": [
       {
@@ -395,7 +395,7 @@
     ]
   },
   "@molecule/api-ai-decisions-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Broker.java"],
     "checks": [
       {
@@ -465,7 +465,7 @@
     ]
   },
   "@molecule/api-ai-embeddings-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerEmbeddings.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -506,7 +506,7 @@
     ]
   },
   "@molecule/api-ai-image-generation-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerImages.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -674,7 +674,7 @@
     ]
   },
   "@molecule/api-ai-speech-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerSpeech.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -721,7 +721,7 @@
     ]
   },
   "@molecule/api-ai-summarization-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerSummarization.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -865,7 +865,7 @@
     ]
   },
   "@molecule/api-ai-workflow-engine": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/WorkflowEngine.java",
       "java/core/src/main/java/dev/molecule/WorkflowCondition.java"
@@ -930,7 +930,7 @@
     ]
   },
   "@molecule/api-analytics-axiom": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/AxiomAnalytics.java",
       "java/core/src/main/java/dev/molecule/AxiomIngester.java"
@@ -1018,7 +1018,7 @@
     ]
   },
   "@molecule/api-billing-routes": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Billing.java",
       "java/spring-boot/src/main/java/dev/molecule/BillingRoutes.java"
@@ -1037,7 +1037,7 @@
     ]
   },
   "@molecule/api-bond": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BondRegistry.java",
       "java/spring-boot/src/main/java/dev/molecule/BondConfiguration.java"
@@ -1056,7 +1056,7 @@
     ]
   },
   "@molecule/api-breach-check": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/BreachCheck.java"],
     "checks": [
       {
@@ -1169,7 +1169,7 @@
     ]
   },
   "@molecule/api-channel-discord": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/DiscordChannel.java"],
     "checks": [
       {
@@ -1180,7 +1180,7 @@
     ]
   },
   "@molecule/api-channel-messenger": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/MessengerChannel.java"],
     "checks": [
       {
@@ -1191,7 +1191,7 @@
     ]
   },
   "@molecule/api-channel-slack": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/SlackChannel.java"],
     "checks": [
       {
@@ -1202,7 +1202,7 @@
     ]
   },
   "@molecule/api-channel-telegram": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/TelegramChannel.java"],
     "checks": [
       {
@@ -1213,7 +1213,7 @@
     ]
   },
   "@molecule/api-channel-whatsapp": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/WhatsAppChannel.java"],
     "checks": [
       {
@@ -1268,7 +1268,7 @@
     ]
   },
   "@molecule/api-config-env": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/EnvConfig.java"],
     "checks": [
       {
@@ -1290,7 +1290,7 @@
     ]
   },
   "@molecule/api-content-markdown": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/MarkdownContent.java"],
     "checks": [
       {
@@ -1312,7 +1312,7 @@
     ]
   },
   "@molecule/api-content-moderation-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/ContentClassifier.java"],
     "checks": [
       {
@@ -1508,7 +1508,7 @@
     ]
   },
   "@molecule/api-document-text-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerDocuments.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -1580,7 +1580,7 @@
     ]
   },
   "@molecule/api-emails-inbound-agentmail": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/AgentMailInbound.java"],
     "checks": [
       {
@@ -1591,7 +1591,7 @@
     ]
   },
   "@molecule/api-emails-inbound-mailgun": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/MailgunInbound.java"],
     "checks": [
       {
@@ -1602,7 +1602,7 @@
     ]
   },
   "@molecule/api-emails-inbound-ses": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/SesInbound.java"],
     "checks": [
       {
@@ -1613,7 +1613,7 @@
     ]
   },
   "@molecule/api-emails-mailgun": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/Mailgun.java",
       "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
@@ -1627,7 +1627,7 @@
     ]
   },
   "@molecule/api-emails-resend": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
       "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
@@ -1647,7 +1647,7 @@
     ]
   },
   "@molecule/api-emails-sendgrid": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
       "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
@@ -1667,7 +1667,7 @@
     ]
   },
   "@molecule/api-emails-sendmail": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/Sendmail.java",
       "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
@@ -1682,7 +1682,7 @@
     ]
   },
   "@molecule/api-emails-ses": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/SesEmail.java",
       "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
@@ -1708,7 +1708,7 @@
     ]
   },
   "@molecule/api-encryption-aes": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/AesEncryption.java",
       "java/core/src/main/java/dev/molecule/WebCrypto.java"
@@ -1901,7 +1901,7 @@
     ]
   },
   "@molecule/api-feed-rss-parser": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/FeedReader.java"],
     "checks": [
       {
@@ -2016,7 +2016,7 @@
     ]
   },
   "@molecule/api-geolocation-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Broker.java"],
     "checks": [
       {
@@ -2101,7 +2101,7 @@
     ]
   },
   "@molecule/api-http": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Http.java"],
     "checks": [
       {
@@ -2148,7 +2148,7 @@
     ]
   },
   "@molecule/api-image-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerTransform.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -2187,7 +2187,7 @@
     ]
   },
   "@molecule/api-instance-leadership-postgresql": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/PostgresLeadership.java"],
     "checks": [
       {
@@ -2273,7 +2273,7 @@
     ]
   },
   "@molecule/api-link-preview": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/LinkPreview.java",
       "java/core/src/main/java/dev/molecule/PageFetch.java"
@@ -2816,7 +2816,7 @@
     ]
   },
   "@molecule/api-logger-axiom": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/AxiomLogger.java",
       "java/core/src/main/java/dev/molecule/AxiomIngester.java"
@@ -2942,7 +2942,7 @@
     ]
   },
   "@molecule/api-middleware-cors-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/ExpressCors.java"],
     "checks": [
       {
@@ -3135,7 +3135,7 @@
     ]
   },
   "@molecule/api-oauth-apple": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/AppleOAuth.java"
@@ -3165,7 +3165,7 @@
     ]
   },
   "@molecule/api-oauth-discord": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3184,7 +3184,7 @@
     ]
   },
   "@molecule/api-oauth-facebook": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3203,7 +3203,7 @@
     ]
   },
   "@molecule/api-oauth-github": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3222,7 +3222,7 @@
     ]
   },
   "@molecule/api-oauth-gitlab": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3241,7 +3241,7 @@
     ]
   },
   "@molecule/api-oauth-google": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3260,7 +3260,7 @@
     ]
   },
   "@molecule/api-oauth-linkedin": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3279,7 +3279,7 @@
     ]
   },
   "@molecule/api-oauth-microsoft": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3298,7 +3298,7 @@
     ]
   },
   "@molecule/api-oauth-slack": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3317,7 +3317,7 @@
     ]
   },
   "@molecule/api-oauth-twitter": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
       "java/core/src/main/java/dev/molecule/OAuthExchange.java"
@@ -3376,7 +3376,7 @@
     ]
   },
   "@molecule/api-ocr-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerDocuments.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -3390,7 +3390,7 @@
     ]
   },
   "@molecule/api-oembed": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/OEmbed.java",
       "java/core/src/main/java/dev/molecule/PageFetch.java"
@@ -3429,7 +3429,7 @@
     ]
   },
   "@molecule/api-password-bcrypt": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Passwords.java",
       "java/spring-boot/src/main/java/dev/molecule/PasswordBonds.java"
@@ -3489,7 +3489,7 @@
     ]
   },
   "@molecule/api-payments-capture": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/PaymentCapture.java",
       "java/core/src/main/java/dev/molecule/PaymentEvents.java",
@@ -3570,7 +3570,7 @@
     ]
   },
   "@molecule/api-payments-stripe": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/StripePayments.java",
       "java/core/src/main/java/dev/molecule/Payments.java",
@@ -3608,7 +3608,7 @@
     ]
   },
   "@molecule/api-pdf-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerPdf.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -3660,7 +3660,7 @@
     ]
   },
   "@molecule/api-process-lifecycle-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/LifecycleService.java",
       "java/spring-boot/src/main/java/dev/molecule/LifecycleRoutes.java"
@@ -3707,7 +3707,7 @@
     ]
   },
   "@molecule/api-push-notifications-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Broker.java",
       "java/core/src/main/java/dev/molecule/BrokerPush.java"
@@ -3721,7 +3721,7 @@
     ]
   },
   "@molecule/api-qr-code": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/QrCode.java"],
     "checks": [
       {
@@ -3778,7 +3778,7 @@
     ]
   },
   "@molecule/api-queue-sqs": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/SqsQueues.java"],
     "checks": [
       {
@@ -3879,7 +3879,7 @@
     ]
   },
   "@molecule/api-realtime-ws": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/RealtimeConfiguration.java"],
     "checks": [
       {
@@ -3920,13 +3920,18 @@
     ]
   },
   "@molecule/api-reputation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Reputation.java",
       "java/spring-boot/src/main/java/dev/molecule/ReputationRoutes.java",
       "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteReputation",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ReputationTest.java"
+      },
       {
         "mode": "local-live",
         "case": "publishedReputation",
@@ -3946,7 +3951,7 @@
     ]
   },
   "@molecule/api-resource-address": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Addresses.java",
       "java/spring-boot/src/main/java/dev/molecule/AddressRoutes.java"
@@ -3965,7 +3970,7 @@
     ]
   },
   "@molecule/api-resource-bookmark": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Bookmarks.java",
       "java/core/src/main/java/dev/molecule/ResourceFields.java",
@@ -3994,11 +3999,12 @@
     ]
   },
   "@molecule/api-resource-comment": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java",
       "java/core/src/main/java/dev/molecule/Comments.java",
-      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+      "java/core/src/main/java/dev/molecule/ResourceAccessPolicies.java"
     ],
     "checks": [
       {
@@ -4022,7 +4028,7 @@
     ]
   },
   "@molecule/api-resource-follow": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Follows.java",
       "java/core/src/main/java/dev/molecule/ResourceFields.java",
@@ -4043,7 +4049,7 @@
     ]
   },
   "@molecule/api-resource-journal-entry": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Journal.java",
       "java/core/src/main/java/dev/molecule/JournalValidation.java",
@@ -4063,12 +4069,13 @@
     ]
   },
   "@molecule/api-resource-reaction": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Reactions.java",
       "java/core/src/main/java/dev/molecule/ResourceFields.java",
       "java/spring-boot/src/main/java/dev/molecule/ReactionRoutes.java",
-      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+      "java/core/src/main/java/dev/molecule/ResourceAccessPolicies.java"
     ],
     "checks": [
       {
@@ -4092,10 +4099,11 @@
     ]
   },
   "@molecule/api-resource-task": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Tasks.java",
-      "java/spring-boot/src/main/java/dev/molecule/TaskRoutes.java"
+      "java/spring-boot/src/main/java/dev/molecule/TaskRoutes.java",
+      "java/core/src/main/java/dev/molecule/TaskValidation.java"
     ],
     "checks": [
       {
@@ -4185,7 +4193,7 @@
     ]
   },
   "@molecule/api-screenshots-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerScreenshots.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -4210,7 +4218,7 @@
     ]
   },
   "@molecule/api-search-meilisearch": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
       "java/spring-boot/src/main/java/dev/molecule/Search.java",
@@ -4252,7 +4260,7 @@
     ]
   },
   "@molecule/api-search-typesense": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
       "java/spring-boot/src/main/java/dev/molecule/Search.java",
@@ -4385,7 +4393,7 @@
     ]
   },
   "@molecule/api-sms-twilio": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/SmsBonds.java"],
     "checks": [
       {
@@ -4396,7 +4404,7 @@
     ]
   },
   "@molecule/api-sms-vonage": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/SmsBonds.java"],
     "checks": [
       {
@@ -4407,7 +4415,7 @@
     ]
   },
   "@molecule/api-smtp": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/spring-boot/src/main/java/dev/molecule/Smtp.java"],
     "checks": [
       {
@@ -4416,7 +4424,7 @@
         "path": "java/spring-boot/src/test/java/dev/molecule/SmtpTest.java"
       },
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "java/spring-boot/src/test/java/dev/molecule/SmtpTest.java",
         "case": "liveMailpit"
       }
@@ -4557,7 +4565,7 @@
     ]
   },
   "@molecule/api-two-factor-otplib": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Totp.java"],
     "checks": [
       {
@@ -4587,7 +4595,7 @@
     ]
   },
   "@molecule/api-uploads-filesystem": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/FileUploads.java",
       "java/core/src/main/java/dev/molecule/StreamingUploads.java"
@@ -4648,7 +4656,7 @@
     ]
   },
   "@molecule/api-uptime-fetch": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/UptimeFetch.java"],
     "checks": [
       {
@@ -4659,7 +4667,7 @@
     ]
   },
   "@molecule/api-uptime-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerUptime.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -4772,7 +4780,7 @@
     ]
   },
   "@molecule/api-web-content-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/BrokerContent.java",
       "java/core/src/main/java/dev/molecule/Broker.java"
@@ -4800,7 +4808,7 @@
     ]
   },
   "@molecule/api-web-search-brave": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/BraveSearch.java"],
     "checks": [
       {
@@ -4811,7 +4819,7 @@
     ]
   },
   "@molecule/api-web-search-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "java/core/src/main/java/dev/molecule/Broker.java",
       "java/core/src/main/java/dev/molecule/WebSearch.java"
@@ -4847,7 +4855,7 @@
     ]
   },
   "@molecule/api-webhook-http": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/WebhookDeliveryService.java"],
     "checks": [
       {
@@ -4858,7 +4866,7 @@
     ]
   },
   "@molecule/api-webhook-queue": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/WebhookDeliveryService.java"],
     "checks": [
       {

@@ -46,11 +46,17 @@ public final class Reactions {
   private final Database db;
   private final Clock clock;
   private static final String TABLE = "reactions";
+  private final ResourceAccessPolicies sharedPolicies;
   private final Map<String, Policy> policies = new ConcurrentHashMap<>();
 
   public Reactions(Database db, Clock clock) {
+    this(db, clock, new ResourceAccessPolicies());
+  }
+
+  public Reactions(Database db, Clock clock, ResourceAccessPolicies sharedPolicies) {
     this.db = db;
     this.clock = clock;
+    this.sharedPolicies = sharedPolicies == null ? new ResourceAccessPolicies() : sharedPolicies;
   }
 
   public static String validate(Object input, boolean optional) {
@@ -64,29 +70,42 @@ public final class Reactions {
 
   public void registerReactionResourceAccessPolicy(String kind, Policy value) {
     policies.put(kind, value);
+    sharedPolicies.register(
+        kind,
+        req ->
+            value.allows(
+                new Access(req.resourceType(), req.resourceId(), req.action(), req.viewerId())));
   }
 
   public void unregisterReactionResourceAccessPolicy(String kind) {
     policies.remove(kind);
+    sharedPolicies.unregister(kind);
   }
 
   public void clearReactionResourceAccessPolicies() {
     policies.clear();
+    sharedPolicies.clear();
   }
 
   public boolean hasReactionResourceAccessPolicies() {
-    return !policies.isEmpty();
+    return sharedPolicies.hasAny();
   }
 
   public Optional<Policy> getReactionResourceAccessPolicy(String kind) {
-    return Optional.ofNullable(policies.getOrDefault(kind, policies.get("*")));
+    var local = policies.getOrDefault(kind, policies.get("*"));
+    if (local != null) return Optional.of(local);
+    return sharedPolicies
+        .get(kind)
+        .map(
+            p ->
+                req ->
+                    p.allow(
+                        new ResourceAccessPolicies.Access(
+                            req.resourceType(), req.resourceId(), req.action(), req.viewerId())));
   }
 
   public boolean canAccessReactionResource(String kind, String target, String action, String user) {
-    if (policies.isEmpty()) return true;
-    return getReactionResourceAccessPolicy(kind)
-        .map(policy -> policy.allows(new Access(kind, target, action, user)))
-        .orElse(false);
+    return sharedPolicies.canAccess(kind, target, action, user);
   }
 
   private static List<Where> where(String kind, String target, String user, String type) {

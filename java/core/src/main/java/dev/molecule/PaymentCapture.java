@@ -53,6 +53,20 @@ public final class PaymentCapture {
       boolean canceledSubscription,
       long createdAt) {}
 
+  public record WebhookEventRecord(
+      String id, String type, long created, Map<String, Object> data) {}
+
+  public record WebhookDeliveryRecord(
+      String id, String eventId, String type, boolean verified, String error, long receivedAt) {}
+
+  public record OperationRecord(String operation, Map<String, Object> detail, long timestamp) {}
+
+  public record SignedWebhookRequest(
+      String rawBody,
+      Map<String, Object> body,
+      Map<String, String> headers,
+      WebhookEventRecord event) {}
+
   public record Snapshot(
       List<Customer> customers,
       List<Session> checkoutSessions,
@@ -61,6 +75,18 @@ public final class PaymentCapture {
       List<Portal> portalSessions,
       List<SetupIntent> setupIntents,
       List<Method> paymentMethods) {}
+
+  public synchronized List<WebhookEventRecord> webhookEvents() {
+    return List.copyOf(webhookEvents);
+  }
+
+  public synchronized List<WebhookDeliveryRecord> webhookDeliveries() {
+    return List.copyOf(webhookDeliveries);
+  }
+
+  public synchronized List<OperationRecord> operations() {
+    return List.copyOf(operations);
+  }
 
   public record Verified(
       String productId,
@@ -78,7 +104,7 @@ public final class PaymentCapture {
     CaptureError(String code, String message) {
       super(message);
       errorKey = "payments.capture." + code;
-      statusCode = code.equals("notFound") ? 404 : 409;
+      statusCode = code.equals("notFound") ? 404 : code.equals("unsupported") ? 501 : 409;
     }
   }
 
@@ -90,6 +116,11 @@ public final class PaymentCapture {
   private final Map<String, Session> sessions = new LinkedHashMap<>();
   private final List<Refund> refunds = new ArrayList<>();
   private final List<Portal> portals = new ArrayList<>();
+  private final List<WebhookEventRecord> webhookEvents = new ArrayList<>();
+  private final List<WebhookDeliveryRecord> webhookDeliveries = new ArrayList<>();
+  private final List<OperationRecord> operations = new ArrayList<>();
+  private final String webhookSecret;
+  private final long webhookToleranceSeconds;
   private final Map<String, Price> catalog;
   private final Clock clock;
   private final String provider;
@@ -103,12 +134,37 @@ public final class PaymentCapture {
       Payments payments,
       boolean autoComplete,
       boolean strictCatalog) {
+    this(
+        catalog,
+        clock,
+        provider,
+        payments,
+        autoComplete,
+        strictCatalog,
+        "whsec_capture_dev_secret",
+        300);
+  }
+
+  public PaymentCapture(
+      Map<String, Price> catalog,
+      Clock clock,
+      String provider,
+      Payments payments,
+      boolean autoComplete,
+      boolean strictCatalog,
+      String webhookSecret,
+      long webhookToleranceSeconds) {
     this.catalog = Map.copyOf(catalog);
     this.clock = clock;
     this.provider = provider;
     this.payments = payments;
     auto = autoComplete;
     strict = strictCatalog;
+    this.webhookSecret =
+        webhookSecret == null || webhookSecret.isEmpty()
+            ? "whsec_capture_dev_secret"
+            : webhookSecret;
+    this.webhookToleranceSeconds = webhookToleranceSeconds <= 0 ? 300 : webhookToleranceSeconds;
   }
 
   public Billing.Provider billing() {
@@ -137,6 +193,9 @@ public final class PaymentCapture {
     sessions.clear();
     refunds.clear();
     portals.clear();
+    webhookEvents.clear();
+    webhookDeliveries.clear();
+    operations.clear();
     counters.clear();
   }
 
@@ -505,5 +564,75 @@ public final class PaymentCapture {
         id,
         new Method(id, null, pm.brand(), pm.last4(), pm.expMonth(), pm.expYear(), pm.createdAt()));
     return true;
+  }
+
+  public synchronized SignedWebhookRequest buildWebhookRequest(
+      String type, String subscriptionId, String checkoutSessionId, Map<String, Object> object)
+      throws java.io.IOException {
+    var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+    Map<String, Object> obj;
+    if (object != null) obj = new LinkedHashMap<>(object);
+    else if (subscriptionId != null && subscriptions.containsKey(subscriptionId))
+      obj =
+          mapper.convertValue(
+              subscriptions.get(subscriptionId),
+              new com.fasterxml.jackson.core.type.TypeReference<>() {});
+    else if (checkoutSessionId != null && sessions.containsKey(checkoutSessionId))
+      obj =
+          mapper.convertValue(
+              sessions.get(checkoutSessionId),
+              new com.fasterxml.jackson.core.type.TypeReference<>() {});
+    else obj = Map.of();
+    String id = next("evt");
+    long created = now();
+    var data = Map.<String, Object>of("object", obj);
+    var body = new LinkedHashMap<String, Object>();
+    body.put("id", id);
+    body.put("type", type);
+    body.put("created", created);
+    body.put("data", data);
+    String rawBody = mapper.writeValueAsString(body);
+    String sig = PaymentEvents.signCaptureWebhookPayload(rawBody, webhookSecret, created);
+    var event = new WebhookEventRecord(id, type, created, data);
+    webhookEvents.add(event);
+    operations.add(
+        new OperationRecord("buildWebhookRequest", Map.of("id", id, "type", type), clock.millis()));
+    return new SignedWebhookRequest(
+        rawBody, body, Map.of(PaymentEvents.CAPTURE_SIGNATURE_HEADER, sig), event);
+  }
+
+  public synchronized Optional<PaymentEvents.Event> handleWebhookEvent(
+      String rawBody, String signature, boolean production) {
+    if (production && "whsec_capture_dev_secret".equals(webhookSecret))
+      throw new CaptureError(
+          "unsupported", "Capture webhook default secret cannot be used in production.");
+    var outcome =
+        PaymentEvents.handleWebhookEvent(
+            rawBody, signature, webhookSecret, clock, webhookToleranceSeconds);
+    boolean ok = outcome.isPresent();
+    webhookDeliveries.add(
+        new WebhookDeliveryRecord(
+            next("whd"),
+            null,
+            ok ? outcome.get().type() : null,
+            ok,
+            ok ? null : "Invalid signature or payload",
+            clock.millis()));
+    return outcome;
+  }
+
+  public Object verifyReceipt(Object receipt) {
+    throw new CaptureError(
+        "unsupported", "verifyReceipt is not supported by the capture payments provider.");
+  }
+
+  public Object verifyPurchase(Object purchase) {
+    throw new CaptureError(
+        "unsupported", "verifyPurchase is not supported by the capture payments provider.");
+  }
+
+  public Object parseNotification(Object payload) {
+    throw new CaptureError(
+        "unsupported", "parseNotification is not supported by the capture payments provider.");
   }
 }

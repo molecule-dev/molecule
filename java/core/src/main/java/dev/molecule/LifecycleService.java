@@ -8,9 +8,43 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.*;
 
 public final class LifecycleService implements ProcessLifecycle.Provider {
+  public static final long DEFAULT_WARMUP_TIMEOUT_MS = 45000L;
+  public static final int DEFAULT_CONSECUTIVE_READY_PASSES = 2;
+  public static final long DEFAULT_SHUTDOWN_TIMEOUT_MS = 25000L;
+
+  public static long derivedFlipWaitMs(long intervalMs, long timeoutMs) {
+    return 3L * intervalMs + timeoutMs + 2000L;
+  }
+
+  public static long resolveFlipWaitMs(
+      Long explicitMs, Long intervalMs, Long timeoutMs, boolean production) {
+    if (explicitMs != null && explicitMs >= 0) return explicitMs;
+    if (intervalMs != null && timeoutMs != null && intervalMs > 0 && timeoutMs > 0)
+      return derivedFlipWaitMs(intervalMs, timeoutMs);
+    return production ? 5000L : 0L;
+  }
+
+  public static Optional<String> checkHealthcheckConsistency(
+      long flipWaitMs, Long intervalMs, Long timeoutMs) {
+    if (intervalMs == null || timeoutMs == null || intervalMs <= 0 || timeoutMs <= 0)
+      return Optional.empty();
+    long minimum = 2L * intervalMs + timeoutMs;
+    if (flipWaitMs < minimum)
+      return Optional.of(
+          "SHUTDOWN_LB_FLIP_WAIT_MS ("
+              + flipWaitMs
+              + "ms) is shorter than 2*interval + timeout ("
+              + minimum
+              + "ms)");
+    return Optional.empty();
+  }
+
   private final Clock clock;
   private final long started;
   private final int requiredPasses;
+  private final long defaultCheckTimeoutMs;
+  private final long defaultHookTimeoutMs;
+  private final long defaultWarmupStepTimeoutMs;
   private int streak, inFlight;
   private volatile State state = State.starting;
   private String reason;
@@ -25,13 +59,31 @@ public final class LifecycleService implements ProcessLifecycle.Provider {
   private final Map<String, ShutdownHook> stops = new LinkedHashMap<>();
 
   public LifecycleService() {
-    this(Clock.systemUTC(), 2);
+    this(
+        Clock.systemUTC(),
+        DEFAULT_CONSECUTIVE_READY_PASSES,
+        2000L,
+        10000L,
+        DEFAULT_WARMUP_TIMEOUT_MS);
   }
 
   public LifecycleService(Clock clock, int requiredPasses) {
+    this(clock, requiredPasses, 2000L, 10000L, DEFAULT_WARMUP_TIMEOUT_MS);
+  }
+
+  public LifecycleService(
+      Clock clock,
+      int requiredPasses,
+      long defaultCheckTimeoutMs,
+      long defaultHookTimeoutMs,
+      long defaultWarmupStepTimeoutMs) {
     this.clock = clock;
     this.started = clock.millis();
     this.requiredPasses = Math.max(1, requiredPasses);
+    this.defaultCheckTimeoutMs = defaultCheckTimeoutMs > 0 ? defaultCheckTimeoutMs : 2000L;
+    this.defaultHookTimeoutMs = defaultHookTimeoutMs > 0 ? defaultHookTimeoutMs : 10000L;
+    this.defaultWarmupStepTimeoutMs =
+        defaultWarmupStepTimeoutMs > 0 ? defaultWarmupStepTimeoutMs : DEFAULT_WARMUP_TIMEOUT_MS;
   }
 
   public State state() {
@@ -122,7 +174,8 @@ public final class LifecycleService implements ProcessLifecycle.Provider {
   }
 
   private CheckReport check(Check check) {
-    long start = clock.millis(), limit = check.timeoutMs() == null ? 2000 : check.timeoutMs();
+    long start = clock.millis(),
+        limit = check.timeoutMs() == null ? defaultCheckTimeoutMs : check.timeoutMs();
     boolean critical = !Boolean.FALSE.equals(check.critical());
     var task = new FutureTask<>(check.check());
     Thread.startVirtualThread(task);
@@ -182,7 +235,9 @@ public final class LifecycleService implements ProcessLifecycle.Provider {
           async(
               () -> {
                 var results =
-                    parallel(tasks, t -> execute(t.name(), t.run(), t.timeoutMs(), 45000));
+                    parallel(
+                        tasks,
+                        t -> execute(t.name(), t.run(), t.timeoutMs(), defaultWarmupStepTimeoutMs));
                 warm = true;
                 return new WarmupReport(
                     results.stream().allMatch(Report::ok), clock.millis() - start, results);
@@ -233,7 +288,12 @@ public final class LifecycleService implements ProcessLifecycle.Provider {
                         .sorted(
                             Comparator.comparingInt(h -> Objects.requireNonNullElse(h.order(), 0)))
                         .map(
-                            h -> execute(h.name(), () -> h.run().run(reason), h.timeoutMs(), 10000))
+                            h ->
+                                execute(
+                                    h.name(),
+                                    () -> h.run().run(reason),
+                                    h.timeoutMs(),
+                                    defaultHookTimeoutMs))
                         .toList());
       }
       task = draining;
@@ -257,7 +317,7 @@ public final class LifecycleService implements ProcessLifecycle.Provider {
                           .sorted(
                               Comparator.comparingInt(
                                   h -> Objects.requireNonNullElse(h.order(), 0)))
-                          .map(h -> execute(h.name(), h.run(), h.timeoutMs(), 10000))
+                          .map(h -> execute(h.name(), h.run(), h.timeoutMs(), defaultHookTimeoutMs))
                           .toList();
                   synchronized (this) {
                     state = State.stopped;

@@ -17,7 +17,16 @@ public class ReactionRoutes extends ResourceRoutes {
   static Reactions reactions(BondRegistry registry) {
     if (registry.require("datastore", Database.Store.class) instanceof JdbcResourceStore jdbc)
       jdbc.installReactions();
-    return new Reactions(new Database(registry), java.time.Clock.systemUTC());
+    var shared =
+        registry
+            .get("resource-access-policies", ResourceAccessPolicies.class)
+            .orElseGet(
+                () -> {
+                  var created = new ResourceAccessPolicies();
+                  registry.bond("resource-access-policies", created);
+                  return created;
+                });
+    return new Reactions(new Database(registry), java.time.Clock.systemUTC(), shared);
   }
 
   public ReactionRoutes(UserRoutes auth, Reactions reactions) {

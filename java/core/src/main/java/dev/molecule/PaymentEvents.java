@@ -12,6 +12,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 public final class PaymentEvents {
+  public static final String CAPTURE_SIGNATURE_HEADER = "stripe-signature";
+
   private PaymentEvents() {}
 
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -158,7 +160,12 @@ public final class PaymentEvents {
 
   public static Optional<Event> handleWebhookEvent(
       String body, String signature, String secret, Clock clock) {
-    if (!verifyCaptureWebhookSignature(body, signature, secret, clock.millis(), 300))
+    return handleWebhookEvent(body, signature, secret, clock, 300);
+  }
+
+  public static Optional<Event> handleWebhookEvent(
+      String body, String signature, String secret, Clock clock, long toleranceSeconds) {
+    if (!verifyCaptureWebhookSignature(body, signature, secret, clock.millis(), toleranceSeconds))
       return Optional.empty();
     try {
       var event = JSON.readTree(body);

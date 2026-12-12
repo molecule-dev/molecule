@@ -20,18 +20,137 @@ public final class Http {
     public final transient Request request;
     public final transient Response response;
     public final boolean isTimeout;
+    public final boolean isAborted;
+    public final String code;
 
-    private Failure(String message, Request request, Response response, boolean timeout) {
+    Failure(String message, Request request, Response response, boolean timeout) {
+      this(message, request, response, timeout, false, null);
+    }
+
+    private Failure(
+        String message,
+        Request request,
+        Response response,
+        boolean timeout,
+        boolean aborted,
+        String code) {
       super(message);
       this.request = request;
       this.response = response;
       this.isTimeout = timeout;
+      this.isAborted = aborted;
+      this.code = code;
     }
   }
 
   public interface Client {
     Response request(String url, Map<String, Object> options)
         throws IOException, InterruptedException;
+
+    default Response get(String url, Map<String, Object> options)
+        throws IOException, InterruptedException {
+      var copy = new LinkedHashMap<String, Object>(options == null ? Map.of() : options);
+      copy.put("method", "GET");
+      return request(url, copy);
+    }
+
+    default Response post(String url, Object body, Map<String, Object> options)
+        throws IOException, InterruptedException {
+      var copy = new LinkedHashMap<String, Object>(options == null ? Map.of() : options);
+      copy.put("method", "POST");
+      if (body != null) copy.put("body", body);
+      return request(url, copy);
+    }
+
+    default Response put(String url, Object body, Map<String, Object> options)
+        throws IOException, InterruptedException {
+      var copy = new LinkedHashMap<String, Object>(options == null ? Map.of() : options);
+      copy.put("method", "PUT");
+      if (body != null) copy.put("body", body);
+      return request(url, copy);
+    }
+
+    default Response patch(String url, Object body, Map<String, Object> options)
+        throws IOException, InterruptedException {
+      var copy = new LinkedHashMap<String, Object>(options == null ? Map.of() : options);
+      copy.put("method", "PATCH");
+      if (body != null) copy.put("body", body);
+      return request(url, copy);
+    }
+
+    default Response delete(String url, Map<String, Object> options)
+        throws IOException, InterruptedException {
+      var copy = new LinkedHashMap<String, Object>(options == null ? Map.of() : options);
+      copy.put("method", "DELETE");
+      return request(url, copy);
+    }
+  }
+
+  @FunctionalInterface
+  public interface RequestInterceptor {
+    Map<String, Object> apply(String url, Map<String, Object> options) throws IOException;
+  }
+
+  @FunctionalInterface
+  public interface ResponseInterceptor {
+    Response apply(Response response) throws IOException;
+  }
+
+  @FunctionalInterface
+  public interface ErrorInterceptor {
+    Response apply(Failure error) throws IOException;
+  }
+
+  public static final class ConfigurableClient implements Client {
+    private final Client delegate;
+    private final Map<String, Object> defaults;
+    private final List<RequestInterceptor> requestInterceptors = new ArrayList<>();
+    private final List<ResponseInterceptor> responseInterceptors = new ArrayList<>();
+    private final List<ErrorInterceptor> errorInterceptors = new ArrayList<>();
+
+    public ConfigurableClient(Client delegate, Map<String, Object> defaults) {
+      this.delegate = delegate == null ? DEFAULT : delegate;
+      this.defaults = defaults == null ? Map.of() : Map.copyOf(defaults);
+    }
+
+    public Runnable addRequestInterceptor(RequestInterceptor interceptor) {
+      requestInterceptors.add(interceptor);
+      return () -> requestInterceptors.remove(interceptor);
+    }
+
+    public Runnable addResponseInterceptor(ResponseInterceptor interceptor) {
+      responseInterceptors.add(interceptor);
+      return () -> responseInterceptors.remove(interceptor);
+    }
+
+    public Runnable addErrorInterceptor(ErrorInterceptor interceptor) {
+      errorInterceptors.add(interceptor);
+      return () -> errorInterceptors.remove(interceptor);
+    }
+
+    @Override
+    public Response request(String url, Map<String, Object> options)
+        throws IOException, InterruptedException {
+      var merged = new LinkedHashMap<String, Object>(defaults);
+      if (options != null) merged.putAll(options);
+      for (var interceptor : List.copyOf(requestInterceptors))
+        merged = new LinkedHashMap<>(interceptor.apply(url, merged));
+      try {
+        var res = delegate.request(url, merged);
+        for (var interceptor : List.copyOf(responseInterceptors)) res = interceptor.apply(res);
+        return res;
+      } catch (Failure failure) {
+        for (var interceptor : List.copyOf(errorInterceptors)) {
+          var recovered = interceptor.apply(failure);
+          if (recovered != null) return recovered;
+        }
+        throw failure;
+      }
+    }
+  }
+
+  public static ConfigurableClient create(Map<String, Object> defaults) {
+    return new ConfigurableClient(DEFAULT, defaults);
   }
 
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -112,8 +231,11 @@ public final class Http {
     if (options.get("params") instanceof Map<?, ?> params && !params.isEmpty()) {
       var query = new StringJoiner("&");
       params.forEach(
-          (key, value) -> query.add(encode(key.toString()) + "=" + encode(String.valueOf(value))));
-      target += (target.contains("?") ? "&" : "?") + query;
+          (key, value) -> {
+            if (value != null)
+              query.add(encode(key.toString()) + "=" + encode(String.valueOf(value)));
+          });
+      if (query.length() > 0) target += (target.contains("?") ? "&" : "?") + query;
     }
     var request = new Request(target);
     var builder = new okhttp3.Request.Builder().url(target);

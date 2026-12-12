@@ -101,10 +101,24 @@ public final class Journal {
     return (int) Arrays.stream(body.split("(?U)[\\s\\uFEFF]+")).filter(s -> !s.isEmpty()).count();
   }
 
-  private String decrypt(Map<String, Object> row) {
+  public String decryptIfNeeded(Map<String, Object> row) {
     var encrypted = (String) row.get("body_encrypted");
     if (encrypted == null || encrypted.isEmpty()) return Objects.toString(row.get("body"), "");
-    return encryption.decrypt(encrypted, (String) row.get("user_id"));
+    if (!encryption.hasProvider()) return Objects.toString(row.get("body"), "");
+    try {
+      return encryption.decrypt(encrypted, (String) row.get("user_id"));
+    } catch (RuntimeException ex) {
+      if (row.get("body") != null) return Objects.toString(row.get("body"), "");
+      throw ex;
+    }
+  }
+
+  public Entry shapeEntry(Map<String, Object> row) throws SQLException {
+    return shape(row);
+  }
+
+  private String decrypt(Map<String, Object> row) {
+    return decryptIfNeeded(row);
   }
 
   private Entry shape(Map<String, Object> row) throws SQLException {

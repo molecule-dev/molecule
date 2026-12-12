@@ -26,6 +26,18 @@ public class RealtimeConfiguration implements WebSocketConfigurer {
     this.rooms = rooms;
   }
 
+  public static final int DEFAULT_MAX_FRAME_BYTES = 1_048_576;
+
+  @Bean
+  static org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean
+      realtimeWebSocketContainer() {
+    var container =
+        new org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean();
+    container.setMaxTextMessageBufferSize(DEFAULT_MAX_FRAME_BYTES);
+    container.setMaxBinaryMessageBufferSize(DEFAULT_MAX_FRAME_BYTES);
+    return container;
+  }
+
   @Bean
   static Rooms realtimeRooms() {
     return new Rooms();

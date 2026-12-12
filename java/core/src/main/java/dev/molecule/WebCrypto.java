@@ -13,7 +13,7 @@ public sealed class WebCrypto implements Encryption.Provider permits AesEncrypti
   static final SecureRandom RANDOM = new SecureRandom();
   private static final HexFormat HEX = HexFormat.of();
   private static final Pattern CIPHERTEXT =
-      Pattern.compile("v([0-9]{1,5}):([a-f0-9]{24}):([a-f0-9]{32}):([a-f0-9]*)");
+      Pattern.compile("v([0-9]+):([a-fA-F0-9]{24}):([a-fA-F0-9]{32}):([a-fA-F0-9]*)");
   private final Map<Integer, byte[]> keys = new LinkedHashMap<>();
   private final boolean web;
   private int version;
@@ -37,17 +37,20 @@ public sealed class WebCrypto implements Encryption.Provider permits AesEncrypti
     this.version = version;
     priorKeys.forEach(
         (v, k) -> {
-          if (web) validate(v, true);
-          if (v == version)
-            throw new IllegalArgumentException(
-                web
-                    ? "Duplicate AES key version."
-                    : "priorKeys[v"
-                        + v
-                        + "] names the current keyVersion; prior versions must differ.");
-          var bytes = decode(k, "priorKeys[v" + v + "]");
-          if (!web) validate(v, true);
-          keys.put(v, bytes);
+          if (web) {
+            validate(v, true);
+            if (v == version) throw new IllegalArgumentException("Duplicate AES key version.");
+            keys.put(v, decode(k, "priorKeys[v" + v + "]"));
+          } else {
+            var bytes = decode(k, "priorKeys[v" + v + "]");
+            validate(v, true);
+            if (v == version)
+              throw new IllegalArgumentException(
+                  "priorKeys[v"
+                      + v
+                      + "] names the current keyVersion; prior versions must differ.");
+            keys.put(v, bytes);
+          }
         });
     keys.put(version, current);
   }
@@ -135,15 +138,36 @@ public sealed class WebCrypto implements Encryption.Provider permits AesEncrypti
   }
 
   public String decrypt(String ciphertext, String context) {
+    if (ciphertext == null)
+      throw new IllegalArgumentException(
+          web ? "Invalid AES ciphertext format." : "Invalid ciphertext format");
+    if (!web) {
+      String[] parts = ciphertext.split(":", -1);
+      if (parts.length != 4) throw new IllegalArgumentException("Invalid ciphertext format");
+      if (!parts[0].matches("v[0-9]+"))
+        throw new IllegalArgumentException(
+            "Invalid ciphertext format: missing or malformed key version prefix");
+    }
     var match = CIPHERTEXT.matcher(ciphertext);
     if (!match.matches() || match.group(4).length() % 2 != 0)
       throw new IllegalArgumentException(
           web ? "Invalid AES ciphertext format." : "Invalid ciphertext format");
-    int v = Integer.parseInt(match.group(1));
-    var key = lookup(v);
+    int v;
+    try {
+      v = Integer.parseInt(match.group(1));
+    } catch (NumberFormatException overflow) {
+      v = -1;
+    }
+    var key = v >= 0 ? lookup(v) : null;
     if (key == null)
       throw new IllegalArgumentException(
-          web ? "The ciphertext key version is unavailable." : missing(v));
+          web
+              ? "The ciphertext key version is unavailable."
+              : v >= 0
+                  ? missing(v)
+                  : "No encryption key available for key version "
+                      + match.group(1)
+                      + "; seed it via priorKeys or do not prune it before re-encrypting its ciphertext");
     try {
       return new String(
           crypt(
@@ -176,7 +200,8 @@ public sealed class WebCrypto implements Encryption.Provider permits AesEncrypti
 
   public synchronized void rotateKey(String oldKey, String newKey) {
     var nextKey = web ? null : decode(newKey, "newKey");
-    if (!web && !oldKey.matches("[a-fA-F0-9]{64}")
+    if (!web && (oldKey == null || !oldKey.matches("[a-fA-F0-9]{64}"))
+        || oldKey == null
         || !MessageDigest.isEqual(keys.get(version), decode(oldKey, "oldKey")))
       throw new IllegalArgumentException(
           web

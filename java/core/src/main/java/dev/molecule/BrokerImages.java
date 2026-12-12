@@ -25,6 +25,10 @@ public final class BrokerImages implements ImagePipeline.Generator {
 
   public record Response(List<Generated> images, String model) {}
 
+  public String name() {
+    return "molecule";
+  }
+
   public List<ImagePipeline.Image> generate(ImagePipeline.Parameters params) {
     return generate(
             new Request(

@@ -123,6 +123,144 @@ public final class AppleOAuth implements Verifier {
     return cache;
   }
 
+  public synchronized void resetJwksCache() {
+    cache = Map.of();
+    expires = 0;
+  }
+
+  public Map<String, Map<?, ?>> getAppleJwks(boolean forceRefresh) throws IOException {
+    try {
+      return Map.copyOf(keys(forceRefresh));
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Apple JWKS fetch interrupted");
+    }
+  }
+
+  public static String jwkToPem(Map<?, ?> jwk) throws IOException {
+    try {
+      var modulus = new BigInteger(1, decode((String) jwk.get("n")));
+      var exponent = new BigInteger(1, decode((String) jwk.get("e")));
+      var key =
+          KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(modulus, exponent));
+      String b64 = Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(key.getEncoded());
+      return "-----BEGIN PUBLIC KEY-----\n" + b64 + "\n-----END PUBLIC KEY-----\n";
+    } catch (GeneralSecurityException | RuntimeException ex) {
+      throw new IOException("Invalid RSA JWK", ex);
+    }
+  }
+
+  public String getAuthorizationUrl(String state, String redirectUri, String scope, String nonce) {
+    var params = new StringJoiner("&");
+    params.add("client_id=" + encode(Objects.requireNonNullElse(client, "")));
+    params.add(
+        "redirect_uri="
+            + encode(redirectUri == null || redirectUri.isEmpty() ? origin : redirectUri));
+    params.add("response_type=code");
+    params.add("response_mode=form_post");
+    params.add("scope=" + encode(scope == null || scope.isEmpty() ? "name email" : scope));
+    if (state != null && !state.isEmpty()) params.add("state=" + encode(state));
+    if (nonce != null && !nonce.isEmpty()) params.add("nonce=" + encode(nonce));
+    return ISSUER + "/auth/authorize?" + params;
+  }
+
+  public Map<String, Object> exchangeCodeForTokens(String code, String redirectUri)
+      throws IOException {
+    String secret = createAppleClientSecret(300);
+    String form =
+        "client_id="
+            + encode(client)
+            + "&client_secret="
+            + encode(secret)
+            + "&code="
+            + encode(code)
+            + "&grant_type=authorization_code&redirect_uri="
+            + encode(redirectUri == null || redirectUri.isEmpty() ? origin : redirectUri);
+    try {
+      Object data =
+          http.post(
+                  ISSUER + "/auth/token",
+                  form,
+                  Map.of(
+                      "headers",
+                      Map.of(
+                          "accept",
+                          "application/json",
+                          "content-type",
+                          "application/x-www-form-urlencoded"),
+                      "redirect",
+                      "error",
+                      "timeout",
+                      15000))
+              .data();
+      if (!(data instanceof Map<?, ?> map)) throw new IOException("Malformed Apple token response");
+      var out = new LinkedHashMap<String, Object>();
+      map.forEach((k, v) -> out.put(k.toString(), v));
+      return out;
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Apple token request interrupted");
+    }
+  }
+
+  public Map<String, Object> refreshAccessToken(String refreshToken) throws IOException {
+    String secret = createAppleClientSecret(300);
+    String form =
+        "client_id="
+            + encode(client)
+            + "&client_secret="
+            + encode(secret)
+            + "&refresh_token="
+            + encode(refreshToken)
+            + "&grant_type=refresh_token";
+    try {
+      Object data =
+          http.post(
+                  ISSUER + "/auth/token",
+                  form,
+                  Map.of(
+                      "headers",
+                      Map.of(
+                          "accept",
+                          "application/json",
+                          "content-type",
+                          "application/x-www-form-urlencoded"),
+                      "redirect",
+                      "error",
+                      "timeout",
+                      15000))
+              .data();
+      if (!(data instanceof Map<?, ?> map))
+        throw new IOException("Malformed Apple refresh response");
+      var out = new LinkedHashMap<String, Object>();
+      map.forEach((k, v) -> out.put(k.toString(), v));
+      return out;
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Apple refresh request interrupted");
+    }
+  }
+
+  public UserProps getUserInfo(String idToken) throws IOException {
+    var claims = verifyIdToken(idToken);
+    String id = (String) claims.get("sub");
+    String email = claims.get("email") instanceof String value ? value : null;
+    boolean verified =
+        email != null
+            && (Boolean.TRUE.equals(claims.get("email_verified"))
+                || "true".equals(claims.get("email_verified")));
+    return new UserProps(
+        (email == null || email.isEmpty() ? id : email) + "@apple",
+        null,
+        null,
+        null,
+        email,
+        verified,
+        "apple",
+        id,
+        claims);
+  }
+
   public Map<String, Object> verifyIdToken(String token) throws IOException {
     if (client == null || client.isEmpty())
       throw new IOException("OAUTH_APPLE_CLIENT_ID is not configured.");

@@ -15,10 +15,17 @@ abstract class SearchEngine implements Search {
   private static final ObjectMapper JSON = new ObjectMapper();
   final JsonService service;
   final boolean meili;
+  final long taskTimeoutMs;
 
   SearchEngine(JsonService service, boolean meili) {
+    this(service, meili, 30000L);
+  }
+
+  SearchEngine(JsonService service, boolean meili, long taskTimeoutMs) {
+    if (taskTimeoutMs < 0) throw new IllegalArgumentException("taskTimeoutMs must be non-negative");
     this.service = service;
     this.meili = meili;
+    this.taskTimeoutMs = taskTimeoutMs;
   }
 
   private String base(String name) {
@@ -27,7 +34,8 @@ abstract class SearchEngine implements Search {
 
   void submit(String method, String path, Object body) throws IOException {
     var task = service.request(method, path, body).required("taskUid").asLong();
-    for (int i = 0; i < 300; i++) {
+    long deadline = System.nanoTime() + taskTimeoutMs * 1_000_000L;
+    while (true) {
       var response = service.request("GET", "tasks/" + task, null);
       var status = response.required("status").asText();
       if (status.equals("succeeded")) return;
@@ -36,6 +44,7 @@ abstract class SearchEngine implements Search {
           && response.at("/error/code").asText().equals("index_already_exists")) return;
       if (status.equals("failed") || status.equals("canceled"))
         throw new IOException("Meilisearch did not complete its task.");
+      if (System.nanoTime() >= deadline) break;
       try {
         Thread.sleep(100);
       } catch (InterruptedException e) {

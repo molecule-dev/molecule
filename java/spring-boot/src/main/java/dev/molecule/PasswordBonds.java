@@ -13,7 +13,18 @@ public final class PasswordBonds implements PasswordEncoder, Passwords.Provider 
   private static final Pattern SCRYPT =
       Pattern.compile("^\\$scrypt\\$32768\\$8\\$3\\$([a-f0-9]{32})\\$([a-f0-9]{64})$");
   private static final Pattern BCRYPT =
-      Pattern.compile("^\\$2[aby]\\$(?:0[4-9]|1[0-6])\\$[./A-Za-z0-9]{53}$");
+      Pattern.compile("^\\$2[abxy]\\$(?:0[4-9]|[12][0-9]|3[01])\\$[./A-Za-z0-9]{53}$");
+
+  public static final class PasswordTooLongException extends IllegalArgumentException {
+    @java.io.Serial private static final long serialVersionUID = 1L;
+    public final int statusCode = 400;
+    public final String errorKey = "user.error.passwordTooLong";
+
+    PasswordTooLongException() {
+      super("bcrypt passwords must be at most 72 UTF-8 bytes.");
+    }
+  }
+
   private static final HexFormat HEX = HexFormat.of();
   private static final SecureRandom RANDOM = new SecureRandom();
   private final boolean scrypt;
@@ -51,8 +62,7 @@ public final class PasswordBonds implements PasswordEncoder, Passwords.Provider 
     }
     if (password == null)
       throw new IllegalArgumentException("hash() needs the password as a string, received null.");
-    if (password.getBytes(StandardCharsets.UTF_8).length > 72)
-      throw new IllegalArgumentException("bcrypt passwords must be at most 72 UTF-8 bytes.");
+    if (password.getBytes(StandardCharsets.UTF_8).length > 72) throw new PasswordTooLongException();
     if (rounds < 4 || rounds > 16)
       throw new IllegalArgumentException("Explicit bcrypt cost must be an integer from 4 to 16.");
     return new BCryptPasswordEncoder(BCryptPasswordEncoder.BCryptVersion.$2B, rounds)

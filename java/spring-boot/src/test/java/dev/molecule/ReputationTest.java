@@ -39,6 +39,51 @@ class ReputationTest {
     }
   }
 
+  @org.junit.jupiter.api.io.TempDir java.nio.file.Path temp;
+
+  @Test
+  void sqliteReputation() throws Exception {
+    try (var ctx =
+        SpringApplication.run(
+            BootTest.App.class,
+            "--server.address=127.0.0.1",
+            "--server.port=0",
+            "--molecule.reputation=true",
+            "--molecule.database=sqlite",
+            "--SQLITE_PATH=" + temp.resolve("rep.db"))) {
+      var api = ctx.getBean(Reputation.class);
+      var port = ((WebServerApplicationContext) ctx).getWebServer().getPort();
+      assertEquals(0, Reputation.computeLevel(0));
+      assertEquals(1, Reputation.computeLevel(100));
+      assertEquals(2, Reputation.computeLevel(500));
+      String id = "u-" + UUID.randomUUID();
+      String path = "http://127.0.0.1:" + port + "/api/users/" + id;
+      assertEquals(0, read(path + "/reputation").get("score").asInt());
+      assertEquals(0, read(path + "/badges").size());
+      var recorded =
+          api.recordEvent(
+              id,
+              "helpful",
+              514,
+              new Reputation.Source("post", json.getNodeFactory().textNode("p1")));
+      assertEquals(514, recorded.score());
+      assertEquals(2, recorded.level());
+      assertEquals(514, read(path + "/reputation").get("score").asInt());
+      var badge = api.awardBadge(id, "first");
+      assertEquals(badge, api.awardBadge(id, "first"));
+      api.awardBadge(id, "writer");
+      assertEquals(2, read(path + "/badges").size());
+      assertTrue(api.revokeBadge(id, "writer"));
+      assertFalse(api.revokeBadge(id, "writer"));
+      assertEquals(List.of(badge), api.listBadges(id));
+      var updated = api.recordEvent(id, "correction", -20, null);
+      assertEquals(494, updated.score());
+      assertEquals(1, updated.level());
+      assertEquals(updated, api.getScore(id));
+      assertEquals(1, api.getEvents(id, 1).size());
+    }
+  }
+
   @Test
   @EnabledIfEnvironmentVariable(named = "MOLECULE_JAVA_POSTGRES", matches = "true")
   void publishedReputation() throws Exception {

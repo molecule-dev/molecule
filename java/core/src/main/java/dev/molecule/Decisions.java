@@ -412,17 +412,18 @@ public final class Decisions {
             images.addObject().put("type", image.mimeType).put("data", image.data);
           else images.add("data:" + image.mimeType + ";base64," + image.data);
       }
-      var headers = new LinkedHashMap<String, String>();
-      headers.put("content-type", "application/json");
-      if (present(config.apiKey)) headers.put("authorization", "Bearer " + config.apiKey);
+      var baseHeaders = new LinkedHashMap<String, String>();
+      baseHeaders.put("content-type", "application/json");
+      if (present(config.apiKey)) baseHeaders.put("authorization", "Bearer " + config.apiKey);
       if (config.headers != null && service != Service.liquid_d1)
-        headers.putAll(config.headers.get());
-      var options = new HashMap<String, Object>();
-      options.put("headers", headers);
-      options.put("responseType", "text");
-      if (service == Service.kev)
-        options.put("timeout", Objects.requireNonNullElse(config.timeoutMs, 120000));
+        baseHeaders.putAll(config.headers.get());
       for (int attempt = 0; ; attempt++) {
+        var headers = new LinkedHashMap<>(baseHeaders);
+        var options = new HashMap<String, Object>();
+        options.put("headers", headers);
+        options.put("responseType", "text");
+        if (service == Service.kev)
+          options.put("timeout", Objects.requireNonNullElse(config.timeoutMs, 120000));
         if (service == Service.liquid_d1) {
           if (config.headers != null) headers.putAll(config.headers.get());
           options.put("timeout", Objects.requireNonNullElse(config.timeoutMs, 30000));
@@ -437,8 +438,23 @@ public final class Decisions {
         int status = response.status();
         String text =
             response.data() instanceof String raw ? raw : JSON.writeValueAsString(response.data());
-        if (status >= 200 && status < 300)
-          return fromWireResponse(input.questions, JSON.readTree(text), input.minConfidence);
+        if (status >= 200 && status < 300) {
+          JsonNode parsed;
+          try {
+            parsed = JSON.readTree(text);
+          } catch (IOException malformed) {
+            if (service == Service.liquid_d1)
+              throw new Failure(
+                  service.label
+                      + " decision request failed (502): 2xx response with a non-JSON body (HTTP "
+                      + status
+                      + "): "
+                      + Objects.requireNonNullElse(malformed.getMessage(), "invalid JSON"),
+                  502);
+            throw malformed;
+          }
+          return fromWireResponse(input.questions, parsed, input.minConfidence);
+        }
         if (!RETRYABLE.contains(status) || attempt >= 3)
           throw new Failure(
               service.label

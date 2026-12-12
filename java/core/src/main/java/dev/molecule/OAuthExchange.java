@@ -149,8 +149,14 @@ public final class OAuthExchange implements Verifier {
             "Basic "
                 + Base64.getEncoder()
                     .encodeToString((client + ":" + secret).getBytes(StandardCharsets.UTF_8)));
-      var response =
-          object(http.post(tokenUrl, form(code, proof, redirect), options(headers)).data());
+      Http.Response tokenResp;
+      try {
+        tokenResp = http.post(tokenUrl, form(code, proof, redirect), options(headers));
+      } catch (Http.Failure failure) {
+        if (isGrantRejection(failure)) return Optional.empty();
+        throw failure;
+      }
+      var response = object(tokenResp.data());
       String token = text(response, "access_token");
       if (server == Server.microsoft && (token == null || token.isEmpty() || token.contains(" ")))
         throw new IOException("Missing token");
@@ -158,7 +164,7 @@ public final class OAuthExchange implements Verifier {
           || token.isBlank()
           || server == Server.slack && Boolean.FALSE.equals(response.get("ok")))
         return Optional.empty();
-      if (token.chars().anyMatch(c -> c < 32 || c > 126)) throw new IOException("Invalid token");
+      if (token.chars().anyMatch(c -> c < 33 || c > 126)) throw new IOException("Invalid token");
       var opts = options(Map.of("accept", "application/json", "authorization", "Bearer " + token));
       String url = userUrl;
       if (server == Server.twitter && !url.contains("user.fields="))
@@ -174,6 +180,100 @@ public final class OAuthExchange implements Verifier {
     } catch (IOException | RuntimeException failure) {
       throw new IOException("OAuth verification failed for " + server.name());
     }
+  }
+
+  private boolean isGrantRejection(Http.Failure failure) {
+    if (failure.response == null || failure.response.status() != 400) return false;
+    if (!(failure.response.data() instanceof Map<?, ?> body)) return false;
+    Object err = body.get("error");
+    if ("invalid_grant".equals(err)) return true;
+    if (server == Server.slack && ("invalid_code".equals(err) || "code_already_used".equals(err)))
+      return true;
+    if (server == Server.twitter
+        && "invalid_request".equals(err)
+        && body.get("error_description") instanceof String desc
+        && desc.toLowerCase(Locale.ROOT).contains("authorization code")) return true;
+    if (server == Server.facebook && err instanceof Map<?, ?> fb) {
+      Object type = fb.get("type");
+      Object codeObj = fb.get("code");
+      Object subObj = fb.get("error_subcode");
+      if ("OAuthException".equals(type)
+          && codeObj instanceof Number n
+          && n.intValue() == 100
+          && subObj instanceof Number sub
+          && Set.of(36007, 36008, 36009).contains(sub.intValue())) return true;
+    }
+    return false;
+  }
+
+  public Map<String, Object> exchangeCodeForTokens(String code, String proof, String redirect)
+      throws IOException {
+    if (first(client) == null || first(secret) == null)
+      throw new IOException("The OAuth client ID and secret are required");
+    try {
+      var headers = new LinkedHashMap<String, String>();
+      headers.put("accept", "application/json");
+      headers.put("content-type", "application/x-www-form-urlencoded");
+      if (server == Server.twitter)
+        headers.put(
+            "Authorization",
+            "Basic "
+                + Base64.getEncoder()
+                    .encodeToString((client + ":" + secret).getBytes(StandardCharsets.UTF_8)));
+      return object(http.post(tokenUrl, form(code, proof, redirect), options(headers)).data());
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IOException("OAuth token exchange interrupted");
+    }
+  }
+
+  public Map<String, Object> refreshAccessToken(String refreshToken) throws IOException {
+    if (first(client) == null || first(secret) == null)
+      throw new IOException("The OAuth client ID and secret are required");
+    var body = new StringJoiner("&");
+    add(body, "grant_type", "refresh_token");
+    add(body, "refresh_token", refreshToken);
+    add(body, "client_id", client);
+    if (server != Server.twitter) add(body, "client_secret", secret);
+    try {
+      var headers = new LinkedHashMap<String, String>();
+      headers.put("accept", "application/json");
+      headers.put("content-type", "application/x-www-form-urlencoded");
+      return object(http.post(tokenUrl, body.toString(), options(headers)).data());
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IOException("OAuth refresh interrupted");
+    }
+  }
+
+  public UserProps getUserInfo(String accessToken) throws IOException {
+    if (accessToken == null || accessToken.chars().anyMatch(c -> c < 33 || c > 126))
+      throw new IOException("Invalid token");
+    try {
+      var opts =
+          options(Map.of("accept", "application/json", "authorization", "Bearer " + accessToken));
+      String url = userUrl;
+      if (server == Server.twitter && !url.contains("user.fields="))
+        url += (url.contains("?") ? "&" : "?") + "user.fields=description%2Cprofile_image_url";
+      var profile = object(http.get(url, opts).data());
+      if (server == Server.twitter) profile = object(profile.get("data"));
+      return map(profile, opts);
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IOException("OAuth userinfo interrupted");
+    }
+  }
+
+  public static String microsoftJwksUrl(String tenantId) {
+    String tenant = first(tenantId, "common");
+    return "https://login.microsoftonline.com/" + path(tenant) + "/discovery/v2.0/keys";
+  }
+
+  public static List<String> microsoftAllowedIssuers(String tenantId) {
+    String tenant = first(tenantId, "common");
+    return List.of(
+        "https://login.microsoftonline.com/" + tenant + "/v2.0",
+        "https://sts.windows.net/" + tenant + "/");
   }
 
   private static boolean confirmed(String value) {

@@ -193,6 +193,16 @@ public final class StripePayments
 
   public record Link(String id, String url) {}
 
+  public Link createCustomerPortalSession(String customerId, String returnUrl)
+      throws IOException, InterruptedException {
+    var res =
+        post(
+            "billing_portal/sessions",
+            fields("customer", customerId, "return_url", returnUrl),
+            null);
+    return new Link(res.path("id").textValue(), res.path("url").textValue());
+  }
+
   public Link createCheckoutSession(CheckoutOptions o) throws IOException, InterruptedException {
     var body =
         fields(

@@ -71,9 +71,32 @@ public final class Billing {
     return new Tiers(items);
   }
 
-  public record Price(String period, String price, String stripePriceId) {}
+  public record Price(
+      String period,
+      String price,
+      String stripePriceId,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String savings) {
+    public Price(String period, String price, String stripePriceId) {
+      this(period, price, stripePriceId, null);
+    }
+  }
 
-  public record Entry(String key, String name, List<Price> prices, Map<String, Object> limits) {}
+  public record Entry(
+      String key,
+      String name,
+      List<Price> prices,
+      Map<String, Object> limits,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          Boolean perSeat) {
+    public Entry(String key, String name, List<Price> prices, Map<String, Object> limits) {
+      this(key, name, prices, limits, null);
+    }
+  }
+
+  public record PortalSession(String id, String url) {}
 
   public record Status(
       String planKey, String category, String name, Map<String, Object> limits, boolean isFree) {}

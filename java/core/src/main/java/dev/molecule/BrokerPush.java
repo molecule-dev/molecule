@@ -31,8 +31,8 @@ public final class BrokerPush implements PushNotifications.Provider {
                   ? ": the subscription is gone; delete it."
                   : "."));
       statusCode = r.statusCode();
-      headers = r.headers();
-      body = r.body();
+      headers = r.headers() == null ? Map.of() : r.headers();
+      body = r.body() == null ? "" : r.body();
     }
   }
 

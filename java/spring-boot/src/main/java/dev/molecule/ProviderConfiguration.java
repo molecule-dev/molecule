@@ -795,17 +795,23 @@ public class ProviderConfiguration {
   @ConditionalOnMissingBean(SearchService.Provider.class)
   Search meiliSearch(Environment env) {
     return SearchBonds.meili(
-        URI.create(env.getRequiredProperty("MEILISEARCH_URL")),
-        env.getRequiredProperty("MEILISEARCH_API_KEY"));
+        URI.create(env.getProperty("MEILISEARCH_URL", "http://localhost:7700")),
+        env.getProperty("MEILISEARCH_API_KEY", ""),
+        env.getProperty("molecule.search.task-timeout-ms", Long.class, 30000L));
   }
 
   @Bean
   @ConditionalOnProperty(name = "molecule.search", havingValue = "typesense")
   @ConditionalOnMissingBean(SearchService.Provider.class)
   Search typesenseSearch(Environment env) {
-    return SearchBonds.typesense(
-        URI.create(env.getRequiredProperty("TYPESENSE_URL")),
-        env.getRequiredProperty("TYPESENSE_API_KEY"));
+    String url = env.getProperty("TYPESENSE_URL");
+    if (url == null || url.isBlank()) {
+      String protocol = env.getProperty("TYPESENSE_PROTOCOL", "http");
+      String host = env.getProperty("TYPESENSE_HOST", "localhost");
+      String port = env.getProperty("TYPESENSE_PORT", "8108");
+      url = protocol + "://" + host + ":" + port;
+    }
+    return SearchBonds.typesense(URI.create(url), env.getProperty("TYPESENSE_API_KEY", ""));
   }
 
   @Bean

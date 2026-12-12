@@ -8,6 +8,11 @@ public final class Cors extends Middleware.Binding<Cors.Factory> {
   public static final List<String> CAPACITOR_ORIGINS =
       List.of("capacitor://localhost", "https://localhost", "capacitor-electron://-");
 
+  @FunctionalInterface
+  public interface OriginPredicate {
+    boolean allow(String origin);
+  }
+
   public record Options(
       List<Object> origin,
       boolean credentials,
@@ -16,9 +21,85 @@ public final class Cors extends Middleware.Binding<Cors.Factory> {
       List<String> allowedHeaders,
       Integer maxAge,
       Boolean preflightContinue,
-      Integer optionsSuccessStatus) {
+      Integer optionsSuccessStatus,
+      Object originSpec) {
+    public Options(
+        List<Object> origin,
+        boolean credentials,
+        String exposedHeaders,
+        List<String> methods,
+        List<String> allowedHeaders,
+        Integer maxAge,
+        Boolean preflightContinue,
+        Integer optionsSuccessStatus) {
+      this(
+          origin,
+          credentials,
+          exposedHeaders,
+          methods,
+          allowedHeaders,
+          maxAge,
+          preflightContinue,
+          optionsSuccessStatus,
+          null);
+    }
+
+    public static Options withOrigin(
+        Object originSpec,
+        boolean credentials,
+        Object exposedHeaders,
+        Object methods,
+        Object allowedHeaders,
+        Integer maxAge,
+        Boolean preflightContinue,
+        Integer optionsSuccessStatus) {
+      String exposed =
+          exposedHeaders instanceof List<?> l
+              ? String.join(",", l.stream().map(Object::toString).toList())
+              : exposedHeaders == null ? null : exposedHeaders.toString();
+      List<String> methodList =
+          methods instanceof String s
+              ? Arrays.stream(s.split(",")).map(String::strip).filter(v -> !v.isEmpty()).toList()
+              : methods instanceof List<?> l ? l.stream().map(Object::toString).toList() : null;
+      List<String> headerList =
+          allowedHeaders instanceof String s
+              ? Arrays.stream(s.split(",")).map(String::strip).filter(v -> !v.isEmpty()).toList()
+              : allowedHeaders instanceof List<?> l
+                  ? l.stream().map(Object::toString).toList()
+                  : null;
+      List<Object> list = originSpec instanceof List<?> l ? List.copyOf(l) : List.of();
+      return new Options(
+          list,
+          credentials,
+          exposed,
+          methodList,
+          headerList,
+          maxAge,
+          preflightContinue,
+          optionsSuccessStatus,
+          originSpec);
+    }
+
+    public boolean isWildcard() {
+      if (originSpec == null) return origin == null;
+      return "*".equals(originSpec);
+    }
+
+    public boolean isDisabled() {
+      return Boolean.FALSE.equals(originSpec);
+    }
+
     public boolean allows(String originValue) {
-      if (originValue == null) return false;
+      if (originSpec != null) {
+        if (Boolean.FALSE.equals(originSpec)) return false;
+        if (Boolean.TRUE.equals(originSpec)) return originValue != null;
+        if ("*".equals(originSpec)) return true;
+        if (originSpec instanceof String s) return s.equals(originValue);
+        if (originSpec instanceof Pattern p)
+          return originValue != null && p.matcher(originValue).matches();
+        if (originSpec instanceof OriginPredicate fn) return fn.allow(originValue);
+      }
+      if (originValue == null || origin == null) return false;
       return origin.stream()
           .anyMatch(
               x ->

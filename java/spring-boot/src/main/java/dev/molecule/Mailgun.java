@@ -118,10 +118,21 @@ public final class Mailgun implements Emails.Transport {
             .retryOnConnectionFailure(false)
             .build();
     try (var response = client.newCall(request).execute()) {
-      if (!response.isSuccessful())
+      byte[] rawBody =
+          response.body() == null ? new byte[0] : response.body().byteStream().readNBytes(1048576);
+      if (!response.isSuccessful()) {
+        String details = new String(rawBody, java.nio.charset.StandardCharsets.UTF_8);
+        if (sandbox
+            && response.code() == 403
+            && details.toLowerCase(Locale.ROOT).contains("sandbox"))
+          return new Result(
+              List.copyOf(envelope),
+              List.of(),
+              "<sandbox-" + UUID.randomUUID() + "@" + domain + ">",
+              "sandbox-test-mode");
         throw new IOException("Mailgun returned HTTP " + response.code());
-      var data =
-          JSON.readTree(Objects.requireNonNull(response.body()).byteStream().readNBytes(1048576));
+      }
+      var data = JSON.readTree(rawBody);
       return new Result(
           List.copyOf(envelope),
           List.of(),

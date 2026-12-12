@@ -36,6 +36,24 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
     boolean isEmail(String value);
   }
 
+  public interface BreachChecker {
+    BreachCheck.Split sha1Split(String password);
+  }
+
+  public interface ActivityCaptureWiring {
+    void setup(
+        BondRegistry registry,
+        String url,
+        String mode,
+        String token,
+        String appId,
+        String vapidKey);
+  }
+
+  public interface TierDefiner {
+    Billing.Tiers defineTiers(List<Billing.Tier> tiers);
+  }
+
   private Environment env;
 
   public void setEnvironment(Environment environment) {
@@ -230,6 +248,24 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "utilities-validation" ->
           BeanDefinitionBuilder.genericBeanDefinition(
               EmailValidator.class, () -> Validation::isEmail);
+      case "breach-check" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              BreachChecker.class, () -> BreachCheck::sha1Split);
+      case "qr-code" -> BeanDefinitionBuilder.genericBeanDefinition(QrCode.class, QrCode::new);
+      case "activity-capture" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              ActivityCaptureWiring.class, () -> ActivityCapture::setup);
+      case "smtp" -> BeanDefinitionBuilder.genericBeanDefinition(Smtp.class, Smtp::new);
+      case "feed-rss-parser" ->
+          BeanDefinitionBuilder.genericBeanDefinition(FeedReader.class, FeedReader::new);
+      case "link-preview" ->
+          BeanDefinitionBuilder.genericBeanDefinition(LinkPreview.class, LinkPreview::new);
+      case "oembed" -> BeanDefinitionBuilder.genericBeanDefinition(OEmbed.class, OEmbed::new);
+      case "ai-workflow-engine" -> bound(WorkflowEngine.class);
+      case "billing-routes" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              TierDefiner.class, () -> Billing::defineTiers);
+      case "http" -> bound(Http.class);
       default -> category(key);
     };
   }

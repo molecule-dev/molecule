@@ -9,6 +9,20 @@ import java.util.*;
 import java.util.function.Function;
 
 public final class EmailHttp implements RemoteBonds.Emails {
+  public static final class ResendApiError extends IOException {
+    @Serial private static final long serialVersionUID = 1L;
+    public final int status;
+    public final String code;
+    public final transient Object body;
+
+    public ResendApiError(String message, int status, String code, Object body) {
+      super(message);
+      this.status = status;
+      this.code = code;
+      this.body = body;
+    }
+  }
+
   private static final ObjectMapper JSON = new ObjectMapper();
   private final boolean resend;
   private final Function<String, String> setting;
@@ -153,8 +167,18 @@ public final class EmailHttp implements RemoteBonds.Emails {
       Thread.currentThread().interrupt();
       throw new IOException("Email request interrupted");
     }
-    if (response.status() < 200 || response.status() > 299)
+    if (response.status() < 200 || response.status() > 299) {
+      if (resend) {
+        JsonNode err = JSON.valueToTree(response.data());
+        String msg =
+            err.path("message").isTextual()
+                ? err.path("message").asText()
+                : "Provider returned HTTP " + response.status();
+        String code = err.path("name").isTextual() ? err.path("name").asText() : null;
+        throw new ResendApiError(msg, response.status(), code, response.data());
+      }
       throw new IOException("Provider returned HTTP " + response.status());
+    }
     JsonNode data = JSON.valueToTree(response.data());
     var id =
         resend

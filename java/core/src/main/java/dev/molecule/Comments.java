@@ -46,8 +46,39 @@ public final class Comments {
 
   public static final class Denied extends RuntimeException {
     private static final long serialVersionUID = 1L;
+    private final String resourceType, resourceId;
+
+    public Denied() {
+      this(null, null);
+    }
+
+    public Denied(String resourceType, String resourceId) {
+      super(
+          resourceType == null
+              ? "Resource not accessible for comments"
+              : "Resource not accessible for comments: " + resourceType + "/" + resourceId);
+      this.resourceType = resourceType;
+      this.resourceId = resourceId;
+    }
+
+    public int statusCode() {
+      return 404;
+    }
+
+    public String errorKey() {
+      return "resource.error.notFound";
+    }
+
+    public String resourceType() {
+      return resourceType;
+    }
+
+    public String resourceId() {
+      return resourceId;
+    }
   }
 
+  private final ResourceAccessPolicies sharedPolicies;
   private final Map<String, Policy> policies = new ConcurrentHashMap<>();
   private final Database db;
   private final Clock clock;
@@ -55,37 +86,56 @@ public final class Comments {
   private static final String TABLE = "comments", NUMBERS = "comment_numbers";
 
   public Comments(Database db, Clock clock, Profiles profiles) {
+    this(db, clock, profiles, new ResourceAccessPolicies());
+  }
+
+  public Comments(
+      Database db, Clock clock, Profiles profiles, ResourceAccessPolicies sharedPolicies) {
     this.db = db;
     this.clock = clock;
     this.profiles = profiles;
+    this.sharedPolicies = sharedPolicies == null ? new ResourceAccessPolicies() : sharedPolicies;
   }
 
   public void registerResourceAccessPolicy(String kind, Policy value) {
     policies.put(kind, value);
+    sharedPolicies.register(
+        kind,
+        req ->
+            value.allow(
+                new Access(req.resourceType(), req.resourceId(), req.action(), req.viewerId())));
   }
 
   public void unregisterResourceAccessPolicy(String kind) {
     policies.remove(kind);
+    sharedPolicies.unregister(kind);
   }
 
   public void clearResourceAccessPolicies() {
     policies.clear();
+    sharedPolicies.clear();
   }
 
   public boolean hasResourceAccessPolicies() {
-    return !policies.isEmpty();
+    return sharedPolicies.hasAny();
   }
 
   public Optional<Policy> getResourceAccessPolicy(String kind) {
-    return Optional.ofNullable(policies.getOrDefault(kind, policies.get("*")));
+    var local = policies.getOrDefault(kind, policies.get("*"));
+    if (local != null) return Optional.of(local);
+    return sharedPolicies
+        .get(kind)
+        .map(
+            p ->
+                req ->
+                    p.allow(
+                        new ResourceAccessPolicies.Access(
+                            req.resourceType(), req.resourceId(), req.action(), req.viewerId())));
   }
 
   public boolean canAccessCommentResource(
       String kind, String target, String action, String viewer) {
-    return policies.isEmpty()
-        || getResourceAccessPolicy(kind)
-            .map(p -> p.allow(new Access(kind, target, action, viewer)))
-            .orElse(false);
+    return sharedPolicies.canAccess(kind, target, action, viewer);
   }
 
   private static Where eq(String field, Object value) {

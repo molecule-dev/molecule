@@ -23,10 +23,18 @@ public final class ExpressCors implements Cors.Factory {
   public Middleware create(Cors.Options options) {
     return (req, res, next) -> {
       var headers = (Headers) res;
+      if (options.isDisabled()) {
+        next.proceed();
+        return;
+      }
       String origin = req.header("origin");
       boolean preflight = "OPTIONS".equalsIgnoreCase(req.method());
-      if (options.allows(origin)) headers.set("Access-Control-Allow-Origin", origin);
-      vary(headers, "Origin");
+      if (options.isWildcard()) {
+        headers.set("Access-Control-Allow-Origin", "*");
+      } else {
+        if (options.allows(origin)) headers.set("Access-Control-Allow-Origin", origin);
+        vary(headers, "Origin");
+      }
       if (options.credentials()) headers.set("Access-Control-Allow-Credentials", "true");
       if (preflight) {
         var methods =

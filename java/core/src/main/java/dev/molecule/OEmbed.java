@@ -149,10 +149,13 @@ public final class OEmbed {
       if (endpoint == null)
         throw new Failure("no-oembed-endpoint", "No oEmbed discovery link found on page", url);
       if (width != null || height != null) {
-        var builder = HttpUrl.get(endpoint).newBuilder();
-        if (width != null) builder.setQueryParameter("maxwidth", width.toString());
-        if (height != null) builder.setQueryParameter("maxheight", height.toString());
-        endpoint = builder.build().toString();
+        var parsed = HttpUrl.parse(endpoint);
+        if (parsed != null) {
+          var builder = parsed.newBuilder();
+          if (width != null) builder.setQueryParameter("maxwidth", width.toString());
+          if (height != null) builder.setQueryParameter("maxheight", height.toString());
+          endpoint = builder.build().toString();
+        }
       }
     }
     var page =

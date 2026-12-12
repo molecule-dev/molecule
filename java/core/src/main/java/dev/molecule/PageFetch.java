@@ -55,6 +55,48 @@ public final class PageFetch {
         url.toString());
   }
 
+  public static boolean isIpLiteral(String host) {
+    if (host == null || host.isEmpty()) return false;
+    String h =
+        host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+    return h.contains(":") || h.matches("[0-9]+(\\.[0-9]+){3}");
+  }
+
+  public static boolean isPrivateIPv4(String ip) {
+    return ip != null && ip.matches("[0-9]+(\\.[0-9]+){3}") && !Uptime.isPublicIpv4(ip);
+  }
+
+  public static boolean isPrivateIPv6(String ip) {
+    if (ip == null) return false;
+    String bare = ip.startsWith("[") && ip.endsWith("]") ? ip.substring(1, ip.length() - 1) : ip;
+    return bare.contains(":") && !Uptime.isPublicIpv6(bare);
+  }
+
+  public static boolean isPrivateAddress(String ip) {
+    return isPrivateIPv4(ip) || isPrivateIPv6(ip);
+  }
+
+  public static boolean isPrivateHost(String host) {
+    if (host == null || host.isEmpty()) return true;
+    String h = host.toLowerCase(Locale.ROOT).replaceFirst("\\.$", "");
+    return h.equals("localhost")
+        || h.equals("broadcasthost")
+        || h.matches(".*\\.(localhost|intranet|internal|local)")
+        || isPrivateAddress(h);
+  }
+
+  public static boolean hostResolvesToPrivate(String host) {
+    try {
+      return Uptime.resolvePublicAddress(host).isEmpty();
+    } catch (UnknownHostException ex) {
+      return true;
+    }
+  }
+
+  public static boolean isHostBlocked(String host) {
+    return isPrivateHost(host) || hostResolvesToPrivate(host);
+  }
+
   public static HttpUrl validateUrl(String raw, boolean allowPrivate) throws Failure {
     var scheme =
         java.util.regex.Pattern.compile("^([a-zA-Z][a-zA-Z0-9+.-]*:)").matcher(raw.strip());

@@ -28,7 +28,11 @@ public final class BrokerUptime implements Uptime.Provider {
   }
 
   public Result probeOptions(Map<String, Object> spec) {
-    return decode(call("probe", validated(spec)), Result.class);
+    var result = call("probe", validated(spec));
+    if (!result.path("status").isTextual() || !result.path("checkedAt").isTextual())
+      throw new Failure(
+          "molecule.dev returned no probe verdict.", 502, "hostedServices.error.upstreamFailed");
+    return decode(result, Result.class);
   }
 
   public JsonNode scheduleMonitor(Map<String, Object> input) {

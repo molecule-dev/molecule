@@ -34,7 +34,12 @@ public final class Smtp {
       Integer socketTimeoutMs,
       Integer greetingTimeoutMs) {}
 
-  public record Attachment(String filename, byte[] content, Path path, String contentType) {}
+  public record Attachment(
+      String filename, byte[] content, Path path, String contentType, String cid) {
+    public Attachment(String filename, byte[] content, Path path, String contentType) {
+      this(filename, content, path, contentType, null);
+    }
+  }
 
   public record Message(
       String from,
@@ -271,7 +276,10 @@ public final class Smtp {
           else if (a.path() != null) part.attachFile(a.path().toFile());
           else throw new Error("send-failed", "Missing attachment content", null);
           part.setFileName(checked(a.filename()));
-          part.setDisposition(Part.ATTACHMENT);
+          if (a.cid() != null && !a.cid().isEmpty()) {
+            part.setContentID("<" + checked(a.cid()) + ">");
+            part.setDisposition(Part.INLINE);
+          } else part.setDisposition(Part.ATTACHMENT);
           multi.addBodyPart(part);
         }
         m.setContent(multi);

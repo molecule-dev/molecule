@@ -60,9 +60,35 @@ public final class WorkflowEngine {
   public record Run(boolean ok, Map<String, Object> context, List<Trace> trace) {}
 
   private final BondRegistry registry;
+  private final Map<String, Action> defaultTriggers;
+  private final Map<String, Action> defaultActions;
+  private final BiPredicate<String, Map<String, Object>> defaultEvaluator;
 
   public WorkflowEngine(BondRegistry registry) {
+    this(registry, Map.of(), Map.of(), WorkflowCondition::evaluate);
+  }
+
+  public WorkflowEngine(
+      BondRegistry registry,
+      Map<String, Action> triggers,
+      Map<String, Action> actions,
+      BiPredicate<String, Map<String, Object>> evaluator) {
     this.registry = registry;
+    this.defaultTriggers = triggers == null ? Map.of() : Map.copyOf(triggers);
+    this.defaultActions = actions == null ? Map.of() : Map.copyOf(actions);
+    this.defaultEvaluator = evaluator == null ? WorkflowCondition::evaluate : evaluator;
+  }
+
+  public static WorkflowEngine createWorkflowEngine(
+      BondRegistry registry,
+      Map<String, Action> triggers,
+      Map<String, Action> actions,
+      BiPredicate<String, Map<String, Object>> evaluator) {
+    return new WorkflowEngine(registry, triggers, actions, evaluator);
+  }
+
+  public Run execute(Definition def) {
+    return execute(def, defaultTriggers, defaultActions, defaultEvaluator);
   }
 
   private static final Pattern TEMPLATE = Pattern.compile("\\$\\{\\$\\.([^}]+)}");

@@ -23,8 +23,17 @@ public class CommentRoutes {
   static Comments commentService(BondRegistry registry, ObjectProvider<Profiles> profiles) {
     if (registry.require("datastore", Database.Store.class) instanceof JdbcResourceStore store)
       store.installComments();
+    var shared =
+        registry
+            .get("resource-access-policies", ResourceAccessPolicies.class)
+            .orElseGet(
+                () -> {
+                  var created = new ResourceAccessPolicies();
+                  registry.bond("resource-access-policies", created);
+                  return created;
+                });
     return new Comments(
-        new Database(registry), java.time.Clock.systemUTC(), profiles.getIfAvailable());
+        new Database(registry), java.time.Clock.systemUTC(), profiles.getIfAvailable(), shared);
   }
 
   public CommentRoutes(Comments comments, UserRoutes auth, BondRegistry registry) {

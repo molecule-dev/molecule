@@ -62,6 +62,14 @@ public final class FileUploads extends StreamingUploads {
     }
   }
 
+  public InputStream getFileStream(String id) throws IOException {
+    if (id == null || !id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
+      throw new IllegalArgumentException("Invalid file ID");
+    var path = entry(id);
+    if (path.isEmpty()) throw new NoSuchFileException(id);
+    return Files.newInputStream(path.get(), NOFOLLOW_LINKS);
+  }
+
   @Override
   public void deleteFile(String id) {
     try {

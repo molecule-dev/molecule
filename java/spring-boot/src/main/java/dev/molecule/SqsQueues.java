@@ -36,8 +36,7 @@ public final class SqsQueues implements QueueService.Provider, MessageQueue {
           || u.getQuery() != null
           || u.getFragment() != null
           || !("https".equals(u.getScheme())
-              || "http".equals(u.getScheme())
-                  && Set.of("127.0.0.1", "[::1]").contains(u.getHost())))
+              || "http".equals(u.getScheme()) && PageFetch.isPrivateHost(u.getHost())))
         throw new IllegalArgumentException("Invalid SQS endpoint");
       builder.endpointOverride(u);
     }

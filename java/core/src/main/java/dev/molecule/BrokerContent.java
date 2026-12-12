@@ -14,6 +14,10 @@ public final class BrokerContent implements WebContent.Provider {
     this.broker = broker;
   }
 
+  public String name() {
+    return "molecule";
+  }
+
   public WebContentResult fetch(WebContentSource source, WebContentOptions options) {
     return call(source, options, true);
   }
@@ -66,8 +70,10 @@ public final class BrokerContent implements WebContent.Provider {
       body.put("options", o);
     }
     if (fetch != (s.url() != null)) throw invalid(message);
-    return Broker.decode(
-        broker.post(NAME, fetch ? "web-content/fetch" : "web-content/extract", body, 60000),
-        WebContentResult.class);
+    var res = broker.post(NAME, fetch ? "web-content/fetch" : "web-content/extract", body, 60000);
+    if (!res.path("content").isTextual())
+      throw new Failure(
+          "molecule.dev returned no content.", 502, "hostedServices.error.upstreamFailed");
+    return Broker.decode(res, WebContentResult.class);
   }
 }

@@ -103,6 +103,8 @@ public final class PostgresLeadership implements Leader, AutoCloseable {
       session = null;
       try {
         if (stale != null) stale.release();
+      } catch (RuntimeException releaseError) {
+        LOG.log(System.Logger.Level.DEBUG, "Stale leadership session release failed", releaseError);
       } finally {
         schedule();
       }

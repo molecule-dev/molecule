@@ -16,16 +16,28 @@ import okhttp3.*;
 public final class UptimeFetch implements Uptime.Provider {
   private static final String AGENT = "molecule-uptime-probe/1.0 (@molecule/api-uptime-fetch)";
   private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
+
+  @FunctionalInterface
+  public interface Resolver {
+    Optional<InetAddress> resolve(String host) throws UnknownHostException;
+  }
+
   private final boolean allowPrivate;
   private final String agent;
+  private final Resolver resolver;
 
   public UptimeFetch() {
-    this(false, AGENT);
+    this(false, AGENT, null);
   }
 
   public UptimeFetch(boolean allowPrivate, String userAgent) {
+    this(allowPrivate, userAgent, null);
+  }
+
+  public UptimeFetch(boolean allowPrivate, String userAgent, Resolver resolver) {
     this.allowPrivate = allowPrivate;
     agent = Objects.requireNonNullElse(userAgent, AGENT);
+    this.resolver = resolver;
   }
 
   private static String timestamp(Instant now) {
@@ -91,8 +103,16 @@ public final class UptimeFetch implements Uptime.Provider {
       InetAddress ip = null;
       if (!allowPrivate) {
         try {
-          var address = Uptime.resolvePublicAddress(host);
-          if (address.isPresent()) ip = InetAddress.getByName(address.get().address());
+          if (resolver != null) {
+            var resolved = resolver.resolve(host);
+            if (resolved.isPresent()) {
+              String addr = resolved.get().getHostAddress();
+              if (!PageFetch.isPrivateAddress(addr)) ip = resolved.get();
+            }
+          } else {
+            var address = Uptime.resolvePublicAddress(host);
+            if (address.isPresent()) ip = InetAddress.getByName(address.get().address());
+          }
         } catch (UnknownHostException ignored) {
           ip = null;
         }
@@ -162,10 +182,23 @@ public final class UptimeFetch implements Uptime.Provider {
           current = target;
           continue;
         }
-        byte[] bytes =
-            response.body() == null
-                ? new byte[0]
-                : response.body().byteStream().readNBytes(1000000);
+        byte[] bytes;
+        try {
+          bytes =
+              response.body() == null
+                  ? new byte[0]
+                  : response.body().byteStream().readNBytes(1000000);
+        } catch (IOException bodyError) {
+          if (bodyError instanceof InterruptedIOException)
+            return failed(spec, method, current, redirects, timedOut);
+          return failed(
+              spec,
+              method,
+              current,
+              redirects,
+              "Response body failed to read: "
+                  + Objects.requireNonNullElse(bodyError.getMessage(), "IO error"));
+        }
         long latency = Duration.ofNanos(System.nanoTime() - start).toMillis();
         var headers = new TreeMap<String, String>();
         for (String key : List.of("content-type", "server", "content-length", "location"))

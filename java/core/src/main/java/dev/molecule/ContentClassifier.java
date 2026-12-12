@@ -24,6 +24,42 @@ public interface ContentClassifier {
         .requireClassifier();
   }
 
+  static String resolveServicesUrl(String raw) {
+    String trimmed = Objects.requireNonNullElse(raw, Broker.DEFAULT_URL).replaceFirst("/+$", "");
+    URI uri;
+    try {
+      uri = URI.create(trimmed);
+      if (uri.getScheme() == null || uri.getHost() == null) throw new IllegalArgumentException();
+    } catch (IllegalArgumentException ex) {
+      throw new IllegalArgumentException(
+          "Invalid MOLECULE_SERVICES_URL. It must be an absolute https URL (default "
+              + Broker.DEFAULT_URL
+              + ").");
+    }
+    if (uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null)
+      throw new IllegalArgumentException(
+          "MOLECULE_SERVICES_URL cannot include credentials, a query, or a fragment.");
+    String host = uri.getHost().toLowerCase(Locale.ROOT);
+    boolean privateHttp =
+        "http".equalsIgnoreCase(uri.getScheme())
+            && (host.equals("localhost")
+                || host.equals("[::1]")
+                || host.equals("::1")
+                || host.equals("host.docker.internal")
+                || host.endsWith(".docker.internal")
+                || PageFetch.isPrivateIPv4(host));
+    if (!"https".equalsIgnoreCase(uri.getScheme()) && !privateHttp)
+      throw new IllegalArgumentException(
+          "MOLECULE_SERVICES_URL must use https: the project API key is sent as a Bearer token on every request and must not cross the public internet in cleartext. Point it at "
+              + Broker.DEFAULT_URL
+              + " or a private https endpoint; only loopback and private-network (RFC 1918 / *.docker.internal) http is allowed, for a local services instance or an in-sandbox app reaching its own platform.");
+    return trimmed;
+  }
+
+  static ContentClassifier hosted(Http http, String apiKey, String servicesUrl) {
+    return hosted(new Broker(http, apiKey, resolveServicesUrl(servicesUrl), null));
+  }
+
   static ContentClassifier hosted(Broker broker) {
     return new ContentClassifier() {
       public String name() {

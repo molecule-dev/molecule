@@ -35,8 +35,7 @@ public final class SesEmail implements Emails.Transport, AutoCloseable {
           || uri.getQuery() != null
           || uri.getFragment() != null
           || !("https".equals(uri.getScheme())
-              || "http".equals(uri.getScheme())
-                  && Set.of("127.0.0.1", "[::1]").contains(uri.getHost())))
+              || "http".equals(uri.getScheme()) && PageFetch.isPrivateHost(uri.getHost())))
         throw new IllegalArgumentException("Invalid AWS SES endpoint");
       builder.endpointOverride(uri);
     }
@@ -50,7 +49,7 @@ public final class SesEmail implements Emails.Transport, AutoCloseable {
 
   @Override
   public Emails.Result sendMail(Emails.Message message) throws IOException {
-    var mime = EmailMime.compose(message);
+    var mime = EmailMime.compose(message, "AWS SES");
     try {
       var result =
           client.sendEmail(
