@@ -1,0 +1,19 @@
+{
+  "compliance": "Compliance",
+  "crypto-prices": "CryptoPrices",
+  "drug-database": "DrugDatabase",
+  "equity-prices": "EquityPrices",
+  "feature-flags": "FeatureFlags",
+  "flights": "Flights",
+  "fx-rates": "FxRates",
+  "hotels": "Hotels",
+  "import-export": "ImportExport",
+  "media-streaming": "MediaStreaming",
+  "nutrition-database": "NutritionDatabase",
+  "oauth-client": "OAuthClient",
+  "permissions": "Permissions",
+  "screenshots": "Screenshots",
+  "travel": "Travel",
+  "weather": "Weather",
+  "workflow": "Workflow"
+}

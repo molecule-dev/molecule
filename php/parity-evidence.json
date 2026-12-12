@@ -9,6 +9,36 @@
       }
     ]
   },
+  "@molecule/api-compliance": {
+    "implementation": ["php/src/Core/Compliance.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-compliance\""
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices": {
+    "implementation": ["php/src/Core/CryptoPrices.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-crypto-prices\""
+      }
+    ]
+  },
+  "@molecule/api-drug-database": {
+    "implementation": ["php/src/Core/DrugDatabase.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-drug-database\""
+      }
+    ]
+  },
   "@molecule/api-email-templates": {
     "implementation": ["php/src/Catalogs/EmailTemplates.php", "php/src/Catalogs/TemplateValue.php"],
     "checks": [
@@ -36,6 +66,66 @@
         "mode": "contract",
         "path": "php/tests/EmailContractTest.php",
         "case": "test_published_transport_and_template_delivery"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices": {
+    "implementation": ["php/src/Core/EquityPrices.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-equity-prices\""
+      }
+    ]
+  },
+  "@molecule/api-feature-flags": {
+    "implementation": ["php/src/Core/FeatureFlags.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-feature-flags\""
+      }
+    ]
+  },
+  "@molecule/api-flights": {
+    "implementation": ["php/src/Core/Flights.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-flights\""
+      }
+    ]
+  },
+  "@molecule/api-fx-rates": {
+    "implementation": ["php/src/Core/FxRates.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-fx-rates\""
+      }
+    ]
+  },
+  "@molecule/api-hotels": {
+    "implementation": ["php/src/Core/Hotels.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-hotels\""
+      }
+    ]
+  },
+  "@molecule/api-import-export": {
+    "implementation": ["php/src/Core/ImportExport.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-import-export\""
       }
     ]
   },
@@ -409,6 +499,36 @@
       }
     ]
   },
+  "@molecule/api-media-streaming": {
+    "implementation": ["php/src/Core/MediaStreaming.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-media-streaming\""
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database": {
+    "implementation": ["php/src/Core/NutritionDatabase.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-nutrition-database\""
+      }
+    ]
+  },
+  "@molecule/api-oauth-client": {
+    "implementation": ["php/src/Core/OAuthClient.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-oauth-client\""
+      }
+    ]
+  },
   "@molecule/api-payroll-tax-us": {
     "implementation": ["php/src/Utilities/PayrollTaxUs.php"],
     "checks": [
@@ -416,6 +536,16 @@
         "mode": "contract",
         "path": "php/tests/UtilityContractTest.php",
         "case": "test_payroll_tax_us"
+      }
+    ]
+  },
+  "@molecule/api-permissions": {
+    "implementation": ["php/src/Core/Permissions.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-permissions\""
       }
     ]
   },
@@ -483,6 +613,16 @@
       }
     ]
   },
+  "@molecule/api-screenshots": {
+    "implementation": ["php/src/Core/Screenshots.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-screenshots\""
+      }
+    ]
+  },
   "@molecule/api-slug": {
     "implementation": ["php/src/Utilities/Slug.php"],
     "checks": [
@@ -503,6 +643,16 @@
       }
     ]
   },
+  "@molecule/api-travel": {
+    "implementation": ["php/src/Core/Travel.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-travel\""
+      }
+    ]
+  },
   "@molecule/api-utilities-validation": {
     "implementation": ["php/src/Utilities/Validation.php"],
     "checks": [
@@ -510,6 +660,26 @@
         "mode": "contract",
         "path": "php/tests/UtilityContractTest.php",
         "case": "test_utilities_validation"
+      }
+    ]
+  },
+  "@molecule/api-weather": {
+    "implementation": ["php/src/Core/Weather.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-weather\""
+      }
+    ]
+  },
+  "@molecule/api-workflow": {
+    "implementation": ["php/src/Core/Workflow.php", "php/src/Core/Service.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CoreTest.php",
+        "case": "test_published_service with data set \"@molecule/api-workflow\""
       }
     ]
   }

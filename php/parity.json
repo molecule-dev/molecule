@@ -1333,7 +1333,15 @@
       "version": "1.0.3",
       "digest": "3a8775b2a726eee246924b5369e834b5a45a17cab61d1859dfe936c77ccf7643",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Compliance.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-compliance\""
+        }
+      ]
     },
     "@molecule/api-compliance-gdpr": {
       "group": "bonds",
@@ -1429,7 +1437,15 @@
       "version": "1.0.5",
       "digest": "9072e2b171054817f9f24f1c419fda85390f9b3b72ac012b90469e85390012be",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/CryptoPrices.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-crypto-prices\""
+        }
+      ]
     },
     "@molecule/api-crypto-prices-coingecko": {
       "group": "bonds",
@@ -1631,7 +1647,15 @@
       "version": "1.0.5",
       "digest": "3659005a8eb8c6dbe3270282223aa8ef0564b280c1c9593843112f2536fc1b9a",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/DrugDatabase.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-drug-database\""
+        }
+      ]
     },
     "@molecule/api-drug-database-rxnorm": {
       "group": "bonds",
@@ -1838,7 +1862,15 @@
       "version": "1.0.4",
       "digest": "b15ea79549ad34567f7c2077f9b0e307217cf587d5275f3adc5998e5e5c276b6",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/EquityPrices.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-equity-prices\""
+        }
+      ]
     },
     "@molecule/api-equity-prices-alpha-vantage": {
       "group": "bonds",
@@ -1938,7 +1970,15 @@
       "version": "1.0.4",
       "digest": "e919393965beab004c6f5445289b2817fc8085847b06b4efe498d851dfe80597",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/FeatureFlags.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-feature-flags\""
+        }
+      ]
     },
     "@molecule/api-feature-flags-database": {
       "group": "bonds",
@@ -1978,7 +2018,15 @@
       "version": "1.0.5",
       "digest": "ab5e972f303d88a3009e487ea5ab34643fa3b08a54fdf04c473a51b4606a6491",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Flights.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-flights\""
+        }
+      ]
     },
     "@molecule/api-flights-amadeus": {
       "group": "bonds",
@@ -2002,7 +2050,15 @@
       "version": "1.0.4",
       "digest": "596bea75daceb0f77d3cc89df56fac5579b96ed44a67be20950b01cf220b1e9e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/FxRates.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-fx-rates\""
+        }
+      ]
     },
     "@molecule/api-fx-rates-ecb": {
       "group": "bonds",
@@ -2122,7 +2178,15 @@
       "version": "1.0.5",
       "digest": "4e03070f8f4c159757805e1c131b318b7baff0daf269f1c8428395004af4c335",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Hotels.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-hotels\""
+        }
+      ]
     },
     "@molecule/api-hotels-amadeus": {
       "group": "bonds",
@@ -2239,7 +2303,15 @@
       "version": "1.0.5",
       "digest": "59593da9ffcf76cbfa597af4eb944a0599bd40c1867c9ffd6d6c8edcb47f6331",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/ImportExport.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-import-export\""
+        }
+      ]
     },
     "@molecule/api-import-export-csv": {
       "group": "bonds",
@@ -2967,7 +3039,15 @@
       "version": "1.0.5",
       "digest": "1c4db2b8ff886d4d94f9b291a01aaf7acf1dc82c55d1bccd5bfd92f621da8749",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/MediaStreaming.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-media-streaming\""
+        }
+      ]
     },
     "@molecule/api-media-streaming-hls": {
       "group": "bonds",
@@ -3250,7 +3330,15 @@
       "version": "1.0.5",
       "digest": "874ff3093665ffa5cbf6b2694b43a7f43ea7a7c6100fee01eb035a0ffd377f72",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/NutritionDatabase.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-nutrition-database\""
+        }
+      ]
     },
     "@molecule/api-nutrition-database-open-food-facts": {
       "group": "bonds",
@@ -3288,7 +3376,15 @@
       "version": "1.0.4",
       "digest": "881a1c6510d6e47a0c87ce864a6c84cae7326dec7914adee639f3ab072ac9d7e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/OAuthClient.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-oauth-client\""
+        }
+      ]
     },
     "@molecule/api-oauth-client-generic": {
       "group": "bonds",
@@ -3668,7 +3764,15 @@
       "version": "1.0.4",
       "digest": "f4e2bd7325d5e5cb63b5f79e08cfcf93f6f0f80762ed92431299e3440ea8b977",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Permissions.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-permissions\""
+        }
+      ]
     },
     "@molecule/api-permissions-casbin": {
       "group": "bonds",
@@ -4776,7 +4880,15 @@
       "version": "1.1.3",
       "digest": "3164a9e03aa89dcff5dd0a17e5adbd4803e241a582fd85e556812fe0441f82fb",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Screenshots.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-screenshots\""
+        }
+      ]
     },
     "@molecule/api-screenshots-molecule": {
       "group": "bonds",
@@ -5160,7 +5272,15 @@
       "version": "1.0.4",
       "digest": "c5695d0453baf32a98d0a0753bf75df1a5fb2a0dc45cb95cdb9448f8fce3139c",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Travel.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-travel\""
+        }
+      ]
     },
     "@molecule/api-travel-amadeus": {
       "group": "bonds",
@@ -5393,7 +5513,15 @@
       "version": "1.0.5",
       "digest": "362ab0220a02a8ab98ed5e1ac35924cd5011c01e5736536642c1ff14c3ec2f78",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Weather.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-weather\""
+        }
+      ]
     },
     "@molecule/api-weather-open-meteo": {
       "group": "bonds",
@@ -5497,7 +5625,15 @@
       "version": "1.0.4",
       "digest": "11b1cd52456d815dd11d0a196495f6be78db160e84bc171ac12aa720ff5f191c",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Workflow.php", "php/src/Core/Service.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/CoreTest.php",
+          "case": "test_published_service with data set \"@molecule/api-workflow\""
+        }
+      ]
     },
     "@molecule/api-workflow-database": {
       "group": "bonds",
