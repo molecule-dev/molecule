@@ -1,5 +1,11 @@
 # @molecule/app-routing-sveltekit
 
+## 3.0.2
+
+### Patch Changes
+
+- Guard browser-only OAuth callback detection, global router bonding, and HTTP 401 redirect registration during SvelteKit SSR.
+
 ## 3.0.1
 
 ### Patch Changes
