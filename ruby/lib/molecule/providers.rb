@@ -2,6 +2,7 @@
 
 require_relative 'providers/passwords'
 require_relative 'providers/http_fetch'
+require_relative 'providers/http_axios'
 require_relative 'providers/payments_capture'
 require_relative 'providers/git'
 require_relative 'registries/git_provider'
@@ -31,7 +32,12 @@ module Molecule
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
       'payments-capture' => [:payments, -> { PaymentsCapture.new }],
+      'two-factor-otplib' => [:'two-factor', lambda {
+        require_relative 'providers/totp'
+        Totp.new
+      }],
       'http-fetch' => [:'http-client', -> { HttpFetch.new }],
+      'http-axios' => [:'http-client', -> { HttpAxios.new }],
       'git-provider-github' => [:'git-provider', -> { Git::GitHub.new }],
       'git-provider-gitea' => [:'git-provider', -> { Git::Gitea.new }],
       'git-provider-gitlab' => [:'git-provider', -> { Git::GitLab.new }],

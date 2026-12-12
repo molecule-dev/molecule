@@ -1409,7 +1409,7 @@
     "version": "1.0.6",
     "sha256": "80766ddc506563f969157b5569ec64ba4aca2b8733ec7cbe18ccd5c01e04908b",
     "dependencies": ["@molecule/api-http"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-http-fetch": {
     "group": "bonds",
@@ -2503,7 +2503,7 @@
     "version": "1.0.6",
     "sha256": "7c702e1b63a9f986ccbc5ad20029a349c5df45aeb0d2a2ae6ec90b46e9d9150a",
     "dependencies": ["@molecule/api-two-factor"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-uploads-encrypted": {
     "group": "bonds",

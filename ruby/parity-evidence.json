@@ -3115,5 +3115,31 @@
         "case": "HttpTest#test_abort"
       }
     ]
+  },
+  "@molecule/api-http-axios": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/http.rb",
+      "lib/molecule/http_signal.rb",
+      "lib/molecule/providers/http_axios.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/axios_test.rb",
+        "case": "AxiosTest#test_interceptors"
+      }
+    ]
+  },
+  "@molecule/api-two-factor-otplib": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/totp.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/totp_test.rb",
+        "case": "TotpTest#test_authenticator"
+      }
+    ]
   }
 }
