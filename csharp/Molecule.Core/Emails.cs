@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Molecule.Core;
 
 public sealed record EmailAddress(string Address, string? Name = null)
@@ -22,29 +20,9 @@ public sealed class Emails(Bonds bonds)
 
 public sealed class EmailCapture(Activity activity, Bonds bonds, IEmailTransport? transport = null, TimeProvider? clock = null) : IEmailTransport
 {
-  private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bonds, Dictionary<string, DateTimeOffset>> throttle = new();
-  private readonly Dictionary<string, DateTimeOffset> failures = throttle.GetOrCreateValue(bonds);
-  private async Task Track(string operation, string errorName)
-  {
-    try
-    {
-      if (bonds.Get<IAnalytics>("analytics") is not { } analytics) return;
-      var now = (clock ?? TimeProvider.System).GetUtcNow();
-      lock (failures)
-      {
-        if (failures.TryGetValue(operation, out var last) && now - last < TimeSpan.FromSeconds(30)) return;
-        failures[operation] = now;
-      }
-      await analytics.TrackAsync("bond.failure", "", new Dictionary<string, object>
-      {
-        ["bond"] = "emails-capture",
-        ["operation"] = operation,
-        ["errorName"] = errorName,
-        ["message"] = JsonSerializer.Serialize(new { name = errorName })
-      });
-    }
-    catch (Exception) { /* Telemetry is best effort. Never forward transport exceptions or payloads. */ }
-  }
+  private readonly AnalyticsApi analytics = new(bonds, clock);
+  private Task Track(string operation, string errorName) =>
+    analytics.TrackBondFailure("emails-capture", operation, new { name = errorName });
 
   public async Task SendAsync(Mail mail, CancellationToken cancel = default)
   {

@@ -10,6 +10,28 @@
     "implementation": ["csharp/Molecule.Core/Activity.cs"],
     "status": "verified"
   },
+  "@molecule/api-activity-console": {
+    "checks": [
+      {
+        "case": "PublishedLoggerLevelsAndActivityRedaction",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Logging.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-activity-http": {
+    "checks": [
+      {
+        "case": "PublishedActivityPost",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Activity.cs"],
+    "status": "partial"
+  },
   "@molecule/api-agent-run": {
     "checks": [
       {
@@ -255,6 +277,28 @@
     "implementation": ["csharp/Molecule.Api/ChatCompletions.cs", "csharp/Molecule.Core/Chat.cs"],
     "status": "partial"
   },
+  "@molecule/api-analytics": {
+    "checks": [
+      {
+        "case": "PublishedAnalyticsRoutingAndThrottle",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Core/Providers.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-analytics-http": {
+    "checks": [
+      {
+        "case": "PublishedAnalyticsRoutingAndThrottle",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Core/Providers.cs"],
+    "status": "verified"
+  },
   "@molecule/api-audit": {
     "checks": [
       {
@@ -275,9 +319,28 @@
         "case": "NamedAndSingletonLifecycleMatchesPublishedPackage",
         "mode": "contract",
         "path": "csharp/Molecule.Tests/BondTests.cs"
+      },
+      {
+        "case": "PublishedStrictValidationAndReset",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/BondTests.cs"
+      },
+      {
+        "case": "PublishedLoggerLevelsAndActivityRedaction",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+      },
+      {
+        "case": "PublishedAnalyticsRoutingAndThrottle",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
       }
     ],
-    "implementation": ["csharp/Molecule.Core/Bonds.cs"],
+    "implementation": [
+      "csharp/Molecule.Core/Bonds.cs",
+      "csharp/Molecule.Core/Logging.cs",
+      "csharp/Molecule.Core/Analytics.cs"
+    ],
     "status": "partial"
   },
   "@molecule/api-cache": {
@@ -1060,6 +1123,28 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-logger": {
+    "checks": [
+      {
+        "case": "PublishedLoggerLevelsAndActivityRedaction",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Logging.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-logger-console": {
+    "checks": [
+      {
+        "case": "PublishedLoggerLevelsAndActivityRedaction",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Logging.cs"],
     "status": "verified"
   },
   "@molecule/api-media-streaming": {

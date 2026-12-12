@@ -42,7 +42,15 @@
       "version": "1.0.3",
       "sourceSha256": "aef541f27d844df9949b8076b241925e840f363315412aae1adc61542d8f80e9",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLoggerLevelsAndActivityRedaction",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Logging.cs"]
     },
     "@molecule/api-activity-http": {
       "group": "bonds",
@@ -50,7 +58,15 @@
       "version": "1.0.2",
       "sourceSha256": "dc88d81dc42c44c6114d0a592696b9b88d1e72e95622b20f851a390c35f57957",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedActivityPost",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Activity.cs"]
     },
     "@molecule/api-agent-run": {
       "group": "core",
@@ -1081,7 +1097,15 @@
       "version": "1.1.2",
       "sourceSha256": "cad38cccafd14cc65a945ee48026f4f014bb631b1d3709c835be8012825c4724",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedAnalyticsRoutingAndThrottle",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Core/Providers.cs"]
     },
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
@@ -1097,7 +1121,15 @@
       "version": "1.0.6",
       "sourceSha256": "5f18d308f9b855150f83c1622ae06c124a6fd5a336ab21d6d16aee98f56f05f5",
       "dependencies": ["@molecule/api-analytics"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedAnalyticsRoutingAndThrottle",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Core/Providers.cs"]
     },
     "@molecule/api-analytics-mixpanel": {
       "group": "bonds",
@@ -1191,9 +1223,28 @@
           "case": "NamedAndSingletonLifecycleMatchesPublishedPackage",
           "mode": "contract",
           "path": "csharp/Molecule.Tests/BondTests.cs"
+        },
+        {
+          "case": "PublishedStrictValidationAndReset",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/BondTests.cs"
+        },
+        {
+          "case": "PublishedLoggerLevelsAndActivityRedaction",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+        },
+        {
+          "case": "PublishedAnalyticsRoutingAndThrottle",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
         }
       ],
-      "implementation": ["csharp/Molecule.Core/Bonds.cs"]
+      "implementation": [
+        "csharp/Molecule.Core/Bonds.cs",
+        "csharp/Molecule.Core/Logging.cs",
+        "csharp/Molecule.Core/Analytics.cs"
+      ]
     },
     "@molecule/api-bonds-default-express": {
       "group": "infrastructure",
@@ -3373,7 +3424,15 @@
       "version": "1.0.3",
       "sourceSha256": "a0c1e4d93031aab54678389489274d77a8dc3a8d93cd0b7e19ffb767b5463a9a",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLoggerLevelsAndActivityRedaction",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Logging.cs"]
     },
     "@molecule/api-logger-axiom": {
       "group": "bonds",
@@ -3389,7 +3448,15 @@
       "version": "1.0.2",
       "sourceSha256": "20afbed85b7fd196c33fc8e0c8a1713c22bb7fd6733464460a655183263cc747",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedLoggerLevelsAndActivityRedaction",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ObservabilityTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Logging.cs"]
     },
     "@molecule/api-logger-loglevel": {
       "group": "bonds",

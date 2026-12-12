@@ -41,6 +41,8 @@ public static class BondServices
     services.AddSingleton(typeof(Staging<>));
     services.AddSingleton(typeof(Paracrine<>));
     services.AddSingleton<Activity>();
+    services.AddSingleton<MoleculeLogger>();
+    services.AddSingleton<AnalyticsApi>();
     services.AddSingleton<Emails>();
     services.AddSingleton<Cache>();
     services.AddSingleton<QueueApi>();
@@ -58,9 +60,9 @@ public static class BondServices
 
 internal sealed record BondFactory(Func<object> Resolve);
 
-public sealed class Bonds
+public sealed partial class Bonds
 {
-  private readonly Dictionary<BondKey, object> providers = [];
+  private readonly Dictionary<BondKey, object?> providers = [];
   private readonly Lock gate = new();
 
   public Bonds(IEnumerable<(BondKey Key, object Provider)> registrations)
@@ -70,6 +72,15 @@ public sealed class Bonds
   }
 
   public bool Strict { get; set; }
+  public bool Verbose { get; set; }
+  public void Configure(bool? strict = null, bool? verbose = null)
+  {
+    lock (gate)
+    {
+      if (strict.HasValue) Strict = strict.Value;
+      if (verbose.HasValue) Verbose = verbose.Value;
+    }
+  }
   private readonly List<string> expected = [];
   public bool IsBonded(string category, string? name = null)
   {
@@ -115,7 +126,7 @@ public sealed class Bonds
     BondKey key = new(category, name);
     lock (gate)
     {
-      if (provider is null)
+      if (provider is null && name is null)
       {
         providers.Remove(key);
         return;
@@ -142,14 +153,19 @@ public sealed class Bonds
     return value is BondFactory factory ? factory.Resolve() : value;
   }
 
-  public T Require<T>(string category, string? name = null) where T : class =>
-      Get<T>(category, name) ?? throw new InvalidOperationException(name is null
-          ? $"No '{category}' provider bonded. Bond one first using bond('{category}', provider)."
-          : $"No '{category}:{name}' provider bonded. Bond one first using bond('{category}', '{name}', provider).");
+  public T Require<T>(string category, string? name = null) where T : class
+  {
+    var provider = Get<T>(category, name);
+    if (provider is not (null or "" or false or 0 or 0L or 0d or double.NaN or 0f or float.NaN)) return provider;
+    throw new InvalidOperationException(name is null
+        ? $"No '{category}' provider bonded. Bond one first using bond('{category}', provider)."
+        : $"No '{category}:{name}' provider bonded. Bond one first using bond('{category}', '{name}', provider).");
+
+  }
 
   public IReadOnlyDictionary<string, T> GetAll<T>(string category) where T : class
   {
-    KeyValuePair<BondKey, object>[] snapshot;
+    KeyValuePair<BondKey, object?>[] snapshot;
     lock (gate)
       snapshot = providers.Where(p => p.Key.Category == category && p.Key.Name != null).ToArray();
     return snapshot.ToDictionary(p => p.Key.Name!, p => (T)Resolve(p.Value)!);

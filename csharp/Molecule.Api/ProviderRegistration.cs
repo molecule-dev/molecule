@@ -35,6 +35,18 @@ public static class ProviderRegistration
         case "@molecule/api-secrets-doppler":
           services.AddBondFactory<ISecrets>("secrets", sp => ActivatorUtilities.CreateInstance<Doppler>(sp));
           break;
+        case "@molecule/api-logger-console":
+          services.AddBond<ILogSink>("logger", new ConsoleLogger());
+          break;
+        case "@molecule/api-activity-console":
+          services.AddBondFactory<IActivitySink>("activity-sink", sp => new ConsoleActivity(sp.GetRequiredService<MoleculeLogger>()));
+          break;
+        case "@molecule/api-activity-http":
+          services.AddBondFactory<IActivitySink>("activity-sink", sp => new HttpActivity(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<MoleculeLogger>(), key => config[key]));
+          break;
+        case "@molecule/api-analytics-http":
+          services.AddBondFactory<IAnalytics>("analytics", sp => new HttpAnalytics(sp.GetRequiredService<HttpClient>(), config["MOLECULE_ANALYTICS_URL"]));
+          break;
         case "@molecule/api-analytics-posthog":
           services.AddBondFactory<IAnalytics>("analytics", sp => ActivatorUtilities.CreateInstance<PostHog>(sp));
           break;

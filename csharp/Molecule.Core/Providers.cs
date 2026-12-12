@@ -30,8 +30,14 @@ public interface IEmailTransport
     return new([message.To[0].Address], []);
   }
 }
-public interface IAnalytics
+public interface IAnalytics : IAnalyticsEvents
 {
+  Task IAnalyticsEvents.Track(AnalyticsEvent item) => TrackAsync(item.Name, item.UserId ?? item.AnonymousId ?? "", item.Properties ?? new Dictionary<string, object>());
+  Task IAnalyticsEvents.Identify(AnalyticsUser user) => TrackAsync("$identify", user.UserId, new Dictionary<string, object> { { "user", user } });
+  Task IAnalyticsEvents.Page(AnalyticsPage page) => TrackAsync("$pageview", page.UserId ?? page.AnonymousId ?? "", new Dictionary<string, object> { { "page", page } });
+  Task Group(string groupId, IReadOnlyDictionary<string, object>? traits = null) => Task.FromException(new InvalidOperationException("Analytics provider does not support group()."));
+  Task Reset() => Task.CompletedTask;
+  Task Flush() => Task.CompletedTask;
   Task TrackAsync(string name, string userId, IReadOnlyDictionary<string, object> properties, CancellationToken cancel = default);
 }
 public interface ISecrets

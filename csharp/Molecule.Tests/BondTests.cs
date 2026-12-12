@@ -53,4 +53,44 @@ public class BondTests
       Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     }));
   }
+
+  [Fact]
+  public async Task PublishedStrictValidationAndReset()
+  {
+    var registry = new Bonds([]);
+    List<object?> output = [];
+    void Capture(Func<object?> call)
+    {
+      try { output.Add(call()); } catch (InvalidOperationException failure) { output.Add(failure.Message); }
+    }
+    void Validate() => Capture(() => { registry.ValidateBonds(); return null; });
+    registry.Configure(strict: true, verbose: true);
+    registry.ExpectBond("a"); registry.ExpectBond("b"); registry.ExpectBond("a");
+    registry.Bond("b", "v", "named");
+    Validate();
+    Capture(() => { registry.Bond("b", "v2", "named"); return null; });
+    registry.Bond("a", "first");
+    Capture(() => { registry.Bond("a", "second"); return null; });
+    Validate();
+    registry.Bond("b", "ready");
+    Validate();
+    registry.Bond("a", null);
+    output.AddRange([registry.IsBonded("a"), registry.IsBonded("b", "named")]);
+    registry.Bond("b", null, "empty");
+    output.AddRange([registry.IsBonded("b", "empty"), registry.GetAll<object>("b").Select(p => new object[] { p.Key, p.Value }).ToArray()]);
+    Capture(() => registry.Require<object>("b", "empty"));
+    registry.Reset();
+    output.AddRange([registry.Strict, registry.Verbose, registry.GetAll<object>("b").Count]);
+    Validate();
+    registry.UnexpectBond("b"); registry.UnexpectBond("a");
+    Validate();
+    registry.Configure(strict: false);
+    registry.Bond("a", "");
+    Capture(() => registry.Require<object>("a"));
+    registry.Bond("a", "final");
+    Capture(() => registry.Require<object>("a"));
+    var expected = System.Text.Json.Nodes.JsonNode.Parse(await Published.Run("registry.mjs"));
+    var observed = JsonSerializer.SerializeToNode(output);
+    Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, observed), $"expected {expected}, got {observed}");
+  }
 }
