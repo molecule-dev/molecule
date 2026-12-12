@@ -19,9 +19,9 @@ module Molecule
     def database = Bond.require(:database)
     def tokens = Bond.require(:jwt)
 
-    def fail_with(key, status = 400)
+    def fail_with(key, status = 400, maximum: 1024)
       code = "user.error.#{key}"
-      message = MESSAGES.fetch(code).gsub('{{min}}', '8').gsub('{{max}}', '1024')
+      message = MESSAGES.fetch(code).gsub('{{min}}', '8').gsub('{{max}}', maximum.to_s)
       render json: { error: message, errorKey: code }, status:
     end
 

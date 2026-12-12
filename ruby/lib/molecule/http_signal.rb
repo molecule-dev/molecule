@@ -27,7 +27,7 @@ module Molecule
       def aborted? = @lock.synchronize { @aborted }
 
       def run(&block)
-        queue = Queue.new
+        queue = Thread::Queue.new
         register(queue)
         worker = Thread.new { execute(queue, block) }
         kind, value = queue.pop

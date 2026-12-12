@@ -45,6 +45,7 @@ module Molecule
     def prepare
       Record.connection_pool.with_connection do |db|
         create_users(db) unless db.table_exists?(User.table_name)
+        prepare_recovery(db)
         create_devices(db) unless db.table_exists?(Device.table_name)
         create_comments(db) unless db.table_exists?(Comment.table_name)
       end
@@ -55,6 +56,14 @@ module Molecule
     def comments = Comment
 
     private
+
+    def prepare_recovery(db)
+      table = User.table_name
+      db.add_column(table, :reset_digest, :string) unless db.column_exists?(table, :reset_digest)
+      db.add_column(table, :reset_sent_at, :datetime) unless db.column_exists?(table, :reset_sent_at)
+      db.add_index(table, :reset_digest, unique: true) unless db.index_exists?(table, :reset_digest)
+      User.reset_column_information
+    end
 
     def create_users(db)
       db.create_table(User.table_name, id: :string) do |table|

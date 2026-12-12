@@ -22,9 +22,11 @@ module Molecule
 
     def validate_password(value, required)
       return fail_with(required) unless value.is_a?(String) && !value.empty?
-      return fail_with('passwordTooShort') if value.length < 8
 
-      fail_with('passwordTooLong') if value.length > 1024
+      length = value.encode('UTF-16LE').bytesize.div(2)
+      return fail_with('passwordTooShort') if length < 8
+
+      fail_with('passwordTooLong') if length > 1024
     end
   end
 end

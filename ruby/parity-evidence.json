@@ -427,7 +427,10 @@
     "implementation": [
       "lib/molecule/rails/users_controller.rb",
       "lib/molecule/rails/session_cookies.rb",
-      "lib/molecule/rails/account_validation.rb"
+      "lib/molecule/rails/account_validation.rb",
+      "lib/molecule/rails/recovery_controller.rb",
+      "lib/molecule/rails/recovery_email.rb",
+      "lib/molecule/rails/database.rb"
     ],
     "checks": [
       {
@@ -449,6 +452,16 @@
         "mode": "contract",
         "path": "test/rails_test.rb",
         "case": "RailsTest#test_renew_cookie"
+      },
+      {
+        "mode": "published-npm",
+        "case": "RailsTest#test_recovery",
+        "path": "test/recovery_test.rb"
+      },
+      {
+        "mode": "contract",
+        "case": "RailsTest#test_expired_recovery",
+        "path": "test/recovery_test.rb"
       }
     ]
   },

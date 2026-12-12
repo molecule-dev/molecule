@@ -9,7 +9,7 @@ module Molecule
     include AccountValidation
 
     rescue_from Passwords::TooLong do
-      fail_with('passwordTooLong')
+      fail_with('passwordTooLong', maximum: 72)
     end
 
     skip_before_action :authenticate, only: %i[create login]
@@ -105,7 +105,8 @@ module Molecule
     end
 
     def save_password
-      @user.update!(password_digest: passwords.hash_password(params[:newPassword]))
+      @user.update!(password_digest: passwords.hash_password(params[:newPassword]), reset_digest: nil,
+                    reset_sent_at: nil)
       database.devices.where(user_id: @user.id).where.not(id: @device.id).delete_all
       render json: { success: true }
     end

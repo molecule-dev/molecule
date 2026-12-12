@@ -8,12 +8,15 @@ require_relative 'rails/tokens'
 require_relative 'rails/presence'
 require_relative 'rails/base_controller'
 require_relative 'rails/users_controller'
+require_relative 'rails/recovery_controller'
 require_relative 'rails/comments_controller'
 
 Molecule::Engine.routes.append do
   get '/realtime', to: ->(env) { Molecule::Bond.require(:realtime).call(env) }
   post '/users', to: 'molecule/users#create'
   post '/users/log-in', to: 'molecule/users#login'
+  post '/users/forgot-password', to: 'molecule/recovery#forgot'
+  post '/users/reset-password', to: 'molecule/recovery#reset'
   post '/users/logout', to: 'molecule/users#logout'
   get '/users/:id', to: 'molecule/users#show'
   patch '/users/:id', to: 'molecule/users#update'
