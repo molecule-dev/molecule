@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6f3b7d8a941597f5671db70e7bd76d45",
+    "content-hash": "1fd1a05feba34f7bb704eece8cc96568",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5841,6 +5841,36 @@
             }
         },
         {
+            "name": "molecule/api-queue-memory",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/queue-memory",
+                "reference": "38b1ade8e5cc69c8b9bbfb951cfa330f52f5dc31"
+            },
+            "require": {
+                "illuminate/support": "^13.0",
+                "molecule/api-queue": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7",
+                "revolt/event-loop": "^1.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "In-memory queue provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-queue-rabbitmq",
             "version": "0.1.0",
             "dist": {
@@ -5864,6 +5894,36 @@
                 "Apache-2.0"
             ],
             "description": "RabbitMQ queue provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-queue-redis",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/queue-redis",
+                "reference": "788708e494aef6b7565375de8831c623cae0a3dc"
+            },
+            "require": {
+                "ext-redis": "*",
+                "molecule/api-queue": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7",
+                "revolt/event-loop": "^1.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Redis/BullMQ queue provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

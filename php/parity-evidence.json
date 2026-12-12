@@ -1632,8 +1632,8 @@
   },
   "@molecule/api-queue-memory": {
     "implementation": [
-      "php/src/Providers/Queue.php",
-      "php/src/Providers/QueueProvider.php",
+      "php/packages/queue-memory/src/Providers/Queue.php",
+      "php/packages/queue-memory/src/Providers/QueueProvider.php",
       "php/packages/queue/src/Providers/ReceivedMessage.php"
     ],
     "checks": [
@@ -1659,6 +1659,19 @@
         "mode": "contract",
         "path": "php/tests/RabbitTest.php",
         "case": "test_rabbitmq"
+      }
+    ]
+  },
+  "@molecule/api-queue-redis": {
+    "implementation": [
+      "php/packages/queue-redis/src/Providers/RedisQueue.php",
+      "php/packages/queue-redis/src/Providers/RedisQueueProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RedisQueueTest.php",
+        "case": "test_interop"
       }
     ]
   },

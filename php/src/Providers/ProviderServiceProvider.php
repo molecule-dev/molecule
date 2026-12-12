@@ -104,7 +104,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-cache-memcached' => ['cache', new Cache(Connections::memcached(...))],
                 '@molecule/api-cache-redis' => ['cache', new Cache(Connections::redis(...))],
                 '@molecule/api-queue-memory' => ['queue', new QueueProvider],
-                '@molecule/api-queue-redis' => ['queue', new QueueProvider(Connections::redis(...))],
+                '@molecule/api-queue-redis' => ['queue', new RedisQueueProvider(Connections::redis(...))],
                 '@molecule/api-analytics-axiom' => ['analytics', new Axiom($http)],
                 '@molecule/api-analytics-mixpanel' => ['analytics', new Mixpanel($http)],
                 '@molecule/api-emails-mailgun' => ['email', new Mailgun($http)],

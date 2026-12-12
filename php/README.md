@@ -54,3 +54,9 @@ $items = $store->findMany('items', [
 ```
 
 For parameterized SQL, resolve `Molecule\Core\Database`. Its `query` method accepts PDO placeholders. A `transaction` callback receives the same database object. Store operations on its connection participate in the transaction.
+
+## Redis queue interoperability
+
+The Redis provider uses the published BullMQ queue prefix and message envelope. Pull reads peek at waiting jobs. Call `ack()` to remove a job. A pull `nack()` leaves the job waiting. A subscriber acknowledges on return and retries rejected work up to three attempts with exponential backoff. Keep handlers idempotent and shorter than the 30-second worker lock. The PHP worker does not renew locks during long callbacks.
+
+Use unique, nonnumeric job IDs without colons. Queue bookkeeping names such as `delayed` and `wait` are reserved. Queues created by the earlier PHP draft used a different Redis namespace. Drain those queues with the older worker before switching.

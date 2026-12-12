@@ -5006,8 +5006,8 @@
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue"],
       "status": "verified",
       "implementation": [
-        "php/src/Providers/Queue.php",
-        "php/src/Providers/QueueProvider.php",
+        "php/packages/queue-memory/src/Providers/Queue.php",
+        "php/packages/queue-memory/src/Providers/QueueProvider.php",
         "php/packages/queue/src/Providers/ReceivedMessage.php"
       ],
       "evidence": [
@@ -5021,7 +5021,8 @@
           "path": "php/tests/ProviderTest.php",
           "case": "test_memory_queue_redelivery_contract"
         }
-      ]
+      ],
+      "composer": "molecule/api-queue-memory"
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
@@ -5054,7 +5055,19 @@
       "version": "1.1.4",
       "digest": "7797e1c1f8f126d160a5304756c4f7be07c75a470c1cfb0e5ac1e9d5aa76a061",
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/queue-redis/src/Providers/RedisQueue.php",
+        "php/packages/queue-redis/src/Providers/RedisQueueProvider.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RedisQueueTest.php",
+          "case": "test_interop"
+        }
+      ],
+      "composer": "molecule/api-queue-redis"
     },
     "@molecule/api-queue-sqs": {
       "group": "bonds",

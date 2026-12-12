@@ -20,6 +20,7 @@ use Molecule\Providers\Mailgun;
 use Molecule\Providers\Mixpanel;
 use Molecule\Providers\ProviderServiceProvider;
 use Molecule\Providers\QueueProvider;
+use Molecule\Providers\RedisQueueProvider;
 use Molecule\Providers\SendGrid;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -39,7 +40,7 @@ final class ProviderTest extends TestCase
     {
         foreach ([
             ['cache-memcached' => ['cache', Cache::class], 'queue-memory' => ['queue', QueueProvider::class], 'secrets-env' => ['secrets', Environment::class], 'analytics-axiom' => ['analytics', Axiom::class], 'emails-mailgun' => ['email', Mailgun::class]],
-            ['cache-redis' => ['cache', Cache::class], 'queue-redis' => ['queue', QueueProvider::class], 'secrets-doppler' => ['secrets', Doppler::class], 'analytics-mixpanel' => ['analytics', Mixpanel::class], 'emails-sendgrid' => ['email', SendGrid::class]],
+            ['cache-redis' => ['cache', Cache::class], 'queue-redis' => ['queue', RedisQueueProvider::class], 'secrets-doppler' => ['secrets', Doppler::class], 'analytics-mixpanel' => ['analytics', Mixpanel::class], 'emails-sendgrid' => ['email', SendGrid::class]],
         ] as $selection) {
             $app = new Application(dirname(__DIR__));
             $packages = array_map(static fn (string $name) => '@molecule/api-'.$name, array_keys($selection));
@@ -89,7 +90,7 @@ final class ProviderTest extends TestCase
         if (! getenv('REDIS_URL')) {
             self::markTestSkipped('Set REDIS_URL for the live queue contract.');
         }
-        $provider = new QueueProvider(Connections::redis(...));
+        $provider = new RedisQueueProvider(Connections::redis(...));
         $queue = $provider->queue('php-'.bin2hex(random_bytes(12)));
         try {
             $message = ['id' => 'test', 'body' => ['text' => 'payload'], 'attributes' => ['ok' => true]];

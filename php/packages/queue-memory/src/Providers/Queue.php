@@ -7,7 +7,6 @@ namespace Molecule\Providers;
 use DateTimeImmutable;
 use Illuminate\Support\Str;
 use Molecule\Core\QueueHandle;
-use Redis;
 use Revolt\EventLoop;
 use Throwable;
 
@@ -16,10 +15,6 @@ final class Queue implements QueueHandle
     /** @var array<string,array{payload:string,visible:float,count:int,handle:string}> */
     private array $messages = [];
 
-    private readonly string $index;
-
-    private readonly string $data;
-
     private bool $closed = false;
 
     /** @var array<string,array{expires:float,id:string}> */
@@ -27,11 +22,7 @@ final class Queue implements QueueHandle
 
     /** @param array{fifo?:bool,messageRetentionSeconds?:int,visibilityTimeout?:int,deadLetterQueue?:array{name:string,maxReceiveCount?:int},visibilityTimeoutSeconds?:int,maxReceiveCount?:int,redeliveryDelaySeconds?:int,handlerFailureRedeliveryDelaySeconds?:int} $config
      * @param (\Closure(string):Queue)|null $resolve */
-    public function __construct(public readonly string $name, private readonly ?Redis $redis = null, private readonly array $config = [], private readonly ?\Closure $resolve = null)
-    {
-        $this->index = 'mlcl:queue:{'.hash('sha256', $name).'}';
-        $this->data = $this->index.':payloads';
-    }
+    public function __construct(public readonly string $name, private readonly array $config = [], private readonly ?\Closure $resolve = null) {}
 
     /** @param array{body:mixed,id?:string,delaySeconds?:int,attributes?:array<string,mixed>,deduplicationId?:string,groupId?:string} $message */
     public function send(array $message): string
@@ -45,23 +36,14 @@ final class Queue implements QueueHandle
                 return $this->dedup[$dedup]['id'];
             }
         }
-        $id = $message['id'] ?? ($this->redis ? ($message['deduplicationId'] ?? null) : null) ?? (string) Str::uuid();
+        $id = $message['id'] ?? (string) Str::uuid();
         $now = microtime(true);
         if ($dedup !== '') {
             $this->dedup[$dedup] = ['id' => $id, 'expires' => $now + 300];
         }
         $visible = $now + ($message['delaySeconds'] ?? 0);
         $payload = json_encode(['id' => $id, 'body' => $message['body'], 'attributes' => $message['attributes'] ?? null, 'time' => $now, 'groupId' => $message['groupId'] ?? ''], JSON_THROW_ON_ERROR);
-        if ($this->redis !== null) {
-            $this->redis->eval(<<<'LUA'
-if redis.call("HSETNX",KEYS[2],ARGV[1],ARGV[2]) == 1 then
-    redis.call("ZADD",KEYS[1],ARGV[3],ARGV[1])
-end
-return 1
-LUA, [$this->index, $this->data, $id, $payload, sprintf('%.6f', $visible)], 2);
-        } else {
-            $this->messages[(string) Str::uuid()] = ['payload' => $payload, 'visible' => $visible, 'count' => 0, 'handle' => ''];
-        }
+        $this->messages[(string) Str::uuid()] = ['payload' => $payload, 'visible' => $visible, 'count' => 0, 'handle' => ''];
 
         return $id;
     }
@@ -101,18 +83,6 @@ LUA, [$this->index, $this->data, $id, $payload, sprintf('%.6f', $visible)], 2);
     {
         $result = [];
         $now = microtime(true);
-        // The TS Redis pull API peeks. It only removes a waiting job on explicit ack.
-        if ($this->redis !== null) {
-            $ids = $this->redis->zRangeByScore($this->index, '-inf', sprintf('%.6f', $now), ['limit' => [0, $limit]]);
-            foreach ($ids as $id) {
-                $payload = $this->redis->hGet($this->data, $id);
-                if (is_string($payload)) {
-                    $result[] = $this->message($id, $id, $payload, 1);
-                }
-            }
-
-            return $result;
-        }
         $blocked = [];
         $fifo = $this->config['fifo'] ?? false;
         if ($fifo) {
@@ -168,21 +138,8 @@ LUA, [$this->index, $this->data, $id, $payload, sprintf('%.6f', $visible)], 2);
     {
         $data = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
 
-        return new ReceivedMessage($data['id'], $data['body'], $handle, $data['attributes'], $count, DateTimeImmutable::createFromTimestamp($data['time']), function (bool $ack, bool $requeue = true) use ($key, $handle, $payload): void {
+        return new ReceivedMessage($data['id'], $data['body'], $handle, $data['attributes'], $count, DateTimeImmutable::createFromTimestamp($data['time']), function (bool $ack, bool $requeue = true) use ($key, $handle): void {
             $ack = $ack || ! $requeue;
-            if ($this->redis !== null) {
-                if ($ack) {
-                    $this->redis->eval(<<<'LUA'
-if redis.call("HGET",KEYS[2],ARGV[1]) == ARGV[2] then
-    redis.call("HDEL",KEYS[2],ARGV[1])
-    redis.call("ZREM",KEYS[1],ARGV[1])
-end
-return 1
-LUA, [$this->index, $this->data, $key, $payload], 2);
-                }
-
-                return;
-            }
             if (($this->messages[$key]['handle'] ?? null) !== $handle) {
                 return;
             }
@@ -253,12 +210,12 @@ LUA, [$this->index, $this->data, $key, $payload], 2);
 
     public function size(): int
     {
-        return $this->redis ? (int) $this->redis->zCard($this->index) : count($this->messages);
+        return count($this->messages);
     }
 
     public function purge(): void
     {
-        $this->redis?->del($this->index, $this->data);
+
         $this->messages = [];
     }
 }

@@ -4,19 +4,13 @@ declare(strict_types=1);
 
 namespace Molecule\Providers;
 
-use Closure;
-use Redis;
-
 final class QueueProvider
 {
     /** @var array<string,Queue> */
     private array $queues = [];
 
-    private ?Redis $client = null;
-
-    /** @param (Closure(): Redis)|null $connect
-     * @param array{visibilityTimeoutSeconds?:int,maxReceiveCount?:int,redeliveryDelaySeconds?:int,handlerFailureRedeliveryDelaySeconds?:int} $options */
-    public function __construct(private readonly ?Closure $connect = null, private readonly array $options = []) {}
+    /** @param array{visibilityTimeoutSeconds?:int,maxReceiveCount?:int,redeliveryDelaySeconds?:int,handlerFailureRedeliveryDelaySeconds?:int} $options */
+    public function __construct(private readonly array $options = []) {}
 
     public function queue(string $name): Queue
     {
@@ -26,11 +20,7 @@ final class QueueProvider
     /** @param array{fifo?:bool,messageRetentionSeconds?:int,visibilityTimeout?:int,deadLetterQueue?:array{name:string,maxReceiveCount?:int}} $options */
     public function createQueue(string $name, array $options = []): Queue
     {
-        if ($this->connect !== null) {
-            $this->client ??= ($this->connect)();
-        }
-
-        return $this->queues[$name] ??= new Queue($name, $this->client, $options + $this->options, $this->queue(...));
+        return $this->queues[$name] ??= new Queue($name, $options + $this->options, $this->queue(...));
     }
 
     /** @return list<string> */
@@ -54,8 +44,7 @@ final class QueueProvider
         foreach ($this->queues as $queue) {
             $queue->stop();
         }
-        $this->client?->close();
-        $this->client = null;
+
         $this->queues = [];
     }
 }
