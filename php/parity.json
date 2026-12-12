@@ -599,7 +599,19 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-document-extraction/src/AI/DocumentExtraction.php",
+        "php/packages/ai/src/Core/StructuredChat.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/StructuredTest.php",
+          "case": "test_documents"
+        }
+      ],
+      "composer": "molecule/api-ai-document-extraction"
     },
     "@molecule/api-ai-email-composer": {
       "group": "ai",
@@ -612,7 +624,19 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-email-composer/src/AI/EmailComposer.php",
+        "php/packages/ai/src/Core/StructuredChat.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/StructuredTest.php",
+          "case": "test_email"
+        }
+      ],
+      "composer": "molecule/api-ai-email-composer"
     },
     "@molecule/api-ai-embeddings": {
       "group": "core",
@@ -781,7 +805,16 @@
       "version": "1.0.3",
       "digest": "2d43a08dcd297789c4d8a81adfa7fff81ffae4de074fbd8efeb8d1451d9f5ee7",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-image-generation"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-image-generation-pipeline/src/AI/ImagePipeline.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ImagePipelineTest.php",
+          "case": "test_pipeline"
+        }
+      ],
+      "composer": "molecule/api-ai-image-generation-pipeline"
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",
@@ -871,7 +904,19 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-quiz-generation/src/AI/QuizGeneration.php",
+        "php/packages/ai/src/Core/StructuredChat.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/StructuredTest.php",
+          "case": "test_quiz"
+        }
+      ],
+      "composer": "molecule/api-ai-quiz-generation"
     },
     "@molecule/api-ai-rag": {
       "group": "core",
@@ -4359,7 +4404,18 @@
       "version": "1.0.0",
       "digest": "8616bd347caa4365b43c2b963aa36ae3b3ec5d779946c8f1ccd3b53705b9de69",
       "dependencies": ["@molecule/api-i18n", "@molecule/api-middleware-body-parser"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/middleware-body-parser-hono/src/Middleware/HonoBodyParser.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HonoBodyTest.php",
+          "case": "test_hono"
+        }
+      ],
+      "composer": "molecule/api-middleware-body-parser-hono"
     },
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",

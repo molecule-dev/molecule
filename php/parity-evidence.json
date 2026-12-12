@@ -264,6 +264,32 @@
       }
     ]
   },
+  "@molecule/api-ai-document-extraction": {
+    "implementation": [
+      "php/packages/ai-document-extraction/src/AI/DocumentExtraction.php",
+      "php/packages/ai/src/Core/StructuredChat.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/StructuredTest.php",
+        "case": "test_documents"
+      }
+    ]
+  },
+  "@molecule/api-ai-email-composer": {
+    "implementation": [
+      "php/packages/ai-email-composer/src/AI/EmailComposer.php",
+      "php/packages/ai/src/Core/StructuredChat.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/StructuredTest.php",
+        "case": "test_email"
+      }
+    ]
+  },
   "@molecule/api-ai-embeddings": {
     "implementation": [
       "php/packages/ai-embeddings/src/Core/AIEmbeddings.php",
@@ -330,6 +356,29 @@
         "mode": "contract",
         "path": "php/tests/OptionalTest.php",
         "case": "test_optional_provider with data set \"@molecule/api-ai-image-generation\""
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-pipeline": {
+    "implementation": ["php/packages/ai-image-generation-pipeline/src/AI/ImagePipeline.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ImagePipelineTest.php",
+        "case": "test_pipeline"
+      }
+    ]
+  },
+  "@molecule/api-ai-quiz-generation": {
+    "implementation": [
+      "php/packages/ai-quiz-generation/src/AI/QuizGeneration.php",
+      "php/packages/ai/src/Core/StructuredChat.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/StructuredTest.php",
+        "case": "test_quiz"
       }
     ]
   },
@@ -1798,6 +1847,18 @@
         "mode": "contract",
         "path": "php/tests/MiddlewareTest.php",
         "case": "test_body"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-hono": {
+    "implementation": [
+      "php/packages/middleware-body-parser-hono/src/Middleware/HonoBodyParser.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HonoBodyTest.php",
+        "case": "test_hono"
       }
     ]
   },

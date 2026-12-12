@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "280f257b304345090d8901fe013ae909",
+    "content-hash": "242e95827c666753c44385f27d2be2ab",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2977,6 +2977,60 @@
             }
         },
         {
+            "name": "molecule/api-ai-document-extraction",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-document-extraction",
+                "reference": "9830ff6a438bda56612c438ef8b87e53915a23e9"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Structured field extraction from text",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-email-composer",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-email-composer",
+                "reference": "108ed9368074ca6b409276257c9ec918ad5d8d4c"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Tone/length/audience-controlled AI email drafting",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-embeddings",
             "version": "0.1.0",
             "dist": {
@@ -3109,6 +3163,61 @@
                 "Apache-2.0"
             ],
             "description": "AI image-generation core interface — generate images from text prompts, with optional edit/image-to-image/upscale, via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-image-generation-pipeline",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-image-generation-pipeline",
+                "reference": "5736ede9dbc1fac0b10bc128cd86dda4cda1eb63"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-image-generation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Style + variations + prompt enhancement pipeline",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-quiz-generation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-quiz-generation",
+                "reference": "50b0b01dcbd13162d3a96b4d2fffbf2e88c0d869"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Generate quizzes + AI grade responses",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6452,6 +6561,34 @@
                 "Apache-2.0"
             ],
             "description": "Body parser middleware interface (JSON and multipart)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-body-parser-hono",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-body-parser-hono",
+                "reference": "fa5d1b2e2391764195bfb5295bfb74922b67761e"
+            },
+            "require": {
+                "molecule/api-middleware-body-parser": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Bounded Fetch body parsing for the Hono server.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
