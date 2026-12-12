@@ -17,3 +17,5 @@ export 'src/search.dart';
 export 'src/search_query.dart';
 export 'src/shortcuts.dart';
 export 'src/theme_controller.dart';
+export 'src/routes.dart';
+export 'src/list_route.dart';

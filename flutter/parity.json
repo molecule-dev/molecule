@@ -11860,9 +11860,49 @@
       "source": "packages/app/core/routing",
       "sourceSha256": "fb3f7b26bbdf64e15fe3adb9ac6abf2b2d773241f67bc5ab2bf91ccbc41ecc41",
       "version": "1.5.3",
-      "status": "partial",
-      "implementation": ["packages/molecule_providers/lib/src/presentation.dart"],
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_providers/lib/src/presentation.dart",
+        "packages/molecule_providers/lib/src/routes.dart",
+        "packages/molecule_providers/lib/src/list_route.dart"
+      ],
       "evidence": [
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "list routes select the most specific query and preserve navigation state, unrelated filters and anchors"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "protected lists defer until settled, redirect once with return URL, and validate page offsets"
+        },
+        {
+          "path": "packages/molecule_providers/test/list_route_test.dart",
+          "case": "links preserve external handling for modifiers and replace duplicate destinations"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "route matching handles optional segments, exact boundaries, escaped values and splats"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "nested names, history actions, repeated query values, preservation and truncation"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "navigation guards reject stale work and cycles while respecting replace redirects"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "consumed parameters restore entry-local values without keeping secrets in links"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "signed out rejection waits for session, avoids stale redirects and detaches"
+        },
+        {
+          "path": "packages/molecule_providers/test/routes_test.dart",
+          "case": "bonded go router synchronizes programmatic and external navigation"
+        },
         {
           "path": "packages/molecule_providers/test/providers_test.dart",
           "case": "routing redirect reevaluates when authentication changes"
