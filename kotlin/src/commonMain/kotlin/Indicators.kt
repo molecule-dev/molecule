@@ -1,12 +1,15 @@
 package dev.molecule
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -60,7 +63,11 @@ private fun toneColor(tone: Tone) = LocalTokens.current.color(tone.key)
 private fun contrast(background: Color): Color {
   val tokens = LocalTokens.current
   val choices = listOf(tokens.color("text"), tokens.color("textInverse"))
-  return choices.maxBy { abs(it.luminance() - background.luminance()) }
+  return choices.maxBy {
+    val light = maxOf(it.luminance(), background.luminance())
+    val dark = minOf(it.luminance(), background.luminance())
+    (light + 0.05f) / (dark + 0.05f)
+  }
 }
 
 @Composable
@@ -96,9 +103,10 @@ fun MoleculeStatusPill(
   label: String,
   kind: Tone = Tone.Neutral,
   dot: Boolean = true,
+  modifier: Modifier = Modifier,
 ) {
   val gap = LocalTokens.current.gap
-  Row(Modifier.padding(horizontal = gap, vertical = gap / 4), Arrangement.spacedBy(gap / 4), Alignment.CenterVertically) {
+  Row(modifier.padding(horizontal = gap, vertical = gap / 4), Arrangement.spacedBy(gap / 4), Alignment.CenterVertically) {
     MoleculeNotificationDot(dot, kind)
     Text(label, style = MaterialTheme.typography.labelSmall)
   }
@@ -109,6 +117,7 @@ fun MoleculeNotificationBadge(
   count: Int,
   hideOnZero: Boolean = true,
   max: Int = 99,
+  modifier: Modifier = Modifier,
   variant: Tone = Tone.Error,
 ) {
   if (!hideOnZero || count > 0) {
@@ -121,7 +130,7 @@ fun MoleculeNotificationBadge(
         count.toString()
       },
       variant,
-      modifier = Modifier.semantics { contentDescription = count.toString() },
+      modifier = modifier.semantics { contentDescription = count.toString() },
     )
   }
 }
@@ -132,18 +141,33 @@ fun MoleculeNotificationWrapper(
   hideOnZero: Boolean = true,
   variant: Tone = Tone.Error,
   placement: Alignment = Alignment.TopEnd,
+  modifier: Modifier = Modifier,
   content: @Composable () -> Unit,
 ) {
-  Box {
+  val overhang = LocalTokens.current.gap / 4
+  val x = if (placement == Alignment.TopStart || placement == Alignment.BottomStart) -overhang else overhang
+  val y = if (placement == Alignment.TopStart || placement == Alignment.TopEnd) -overhang else overhang
+  Box(modifier) {
     content()
-    Box(Modifier.align(placement)) { MoleculeNotificationBadge(count, hideOnZero, variant = variant) }
+    Box(Modifier.align(placement).offset(x, y)) { MoleculeNotificationBadge(count, hideOnZero, variant = variant) }
   }
+}
+
+@Composable
+fun BoxScope.MoleculeCornerDot(
+  visible: Boolean = true,
+  variant: Tone = Tone.Error,
+  size: Dp = LocalTokens.current.gap / 2,
+  modifier: Modifier = Modifier,
+) {
+  val inset = LocalTokens.current.gap / 8
+  MoleculeNotificationDot(visible, variant, size, modifier.align(Alignment.TopEnd).offset(-inset, inset))
 }
 
 @Composable
 fun MoleculePresenceDot(
   status: Presence,
-  size: Dp = LocalTokens.current.gap / 2,
+  size: Dp = LocalTokens.current.gap * 0.625f,
   label: String? = null,
   modifier: Modifier = Modifier,
 ) {
@@ -157,12 +181,16 @@ fun MoleculePresenceDot(
 fun MoleculeAvatarWithPresence(
   status: Presence? = null,
   corner: Alignment = Alignment.BottomEnd,
-  size: Dp = LocalTokens.current.gap / 2,
+  size: Dp = LocalTokens.current.gap * 0.625f,
+  modifier: Modifier = Modifier,
   content: @Composable () -> Unit,
 ) {
-  Box {
+  Box(modifier) {
     content()
-    if (status != null) MoleculePresenceDot(status, size, modifier = Modifier.align(corner))
+    if (status != null) {
+      val stroke = LocalTokens.current.gap / 8
+      MoleculePresenceDot(status, size, modifier = Modifier.align(corner).border(stroke, LocalTokens.current.color("surface"), CircleShape))
+    }
   }
 }
 
@@ -174,6 +202,7 @@ fun MoleculeTrendChip(
   suffix: String = "%",
   pill: Boolean = false,
   label: String? = null,
+  style: Modifier = Modifier,
 ) {
   val trend =
     direction ?: when {
@@ -183,7 +212,7 @@ fun MoleculeTrendChip(
     }
   val number = abs(delta).toString().removeSuffix(".0")
   val text = "$prefix${trend.arrow} $number$suffix"
-  val modifier = Modifier.semantics { contentDescription = label ?: text }
+  val modifier = style.semantics { contentDescription = label ?: text }
   if (pill) MoleculeStatusBadge(text, trend.tone, modifier = modifier) else Text(text, modifier, color = toneColor(trend.tone))
 }
 

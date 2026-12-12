@@ -1,17 +1,23 @@
 package dev.molecule
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -61,6 +67,10 @@ class IndicatorsTest {
   @Test
   fun notificationsHideNonPositiveCountsAndAnnounceUncappedCount() {
     screen {
+      Box {
+        MoleculeCornerDot(modifier = Modifier.testTag("visible"))
+        MoleculeCornerDot(false, modifier = Modifier.testTag("hidden"))
+      }
       MoleculeNotificationBadge(0)
       MoleculeNotificationBadge(-1)
       MoleculeNotificationBadge(0, hideOnZero = false)
@@ -69,6 +79,8 @@ class IndicatorsTest {
       MoleculeNotificationWrapper(99) { Text("Messages") }
     }
     listOf("0", "99+", "9+", "99", "Messages").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+    compose.onNodeWithTag("visible").assertIsDisplayed()
+    compose.onNodeWithTag("hidden").assertDoesNotExist()
     compose.onNodeWithText("-1").assertDoesNotExist()
     compose.onNodeWithContentDescription("100").assertIsDisplayed()
   }
@@ -110,8 +122,10 @@ class IndicatorsTest {
       Presence.entries.forEach { MoleculePresenceDot(it) }
       MoleculePresenceDot(Presence.Away, label = "In transit")
       MoleculeAvatarWithPresence { Text("Profile") }
+      MoleculeAvatarWithPresence(Presence.Online) { Text("Active") }
     }
-    listOf("online", "away", "busy", "offline").forEach {
+    compose.onAllNodesWithContentDescription("Presence: online").assertCountEquals(2)
+    listOf("away", "busy", "offline").forEach {
       compose.onNodeWithContentDescription("Presence: $it").assertIsDisplayed()
     }
     compose.onNodeWithContentDescription("In transit").assertIsDisplayed()

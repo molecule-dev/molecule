@@ -2492,7 +2492,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "c8f2ec3ddd84a1ee79728ccb0d99a496eb6eda52c7857709f76ec0833fb23ee0",
+    "status": "verified"
   },
   "@molecule/app-notification-badge-react": {
     "evidence": [
@@ -2502,7 +2503,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "bfde167a3cecfd281762d346149542394c32d01bd58bb36027d932d5af108f3b",
+    "status": "verified"
   },
   "@molecule/app-notification-badge-solid": {
     "evidence": [
@@ -2512,7 +2514,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "da4aad1af6edff01572dd84b56a80b877f2f06599607d64833cb4419a3e61aec",
+    "status": "verified"
   },
   "@molecule/app-notification-badge-svelte": {
     "evidence": [
@@ -2522,7 +2525,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "69c1611f5a33dd82b986c9e413351b41f418578f74bb5ce66add4af9bf662b5c",
+    "status": "verified"
   },
   "@molecule/app-notification-badge-vue": {
     "evidence": [
@@ -2532,7 +2536,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "b8d27ad71fb6f2c9500bc932a7ad60dacbd5a8ca7bae590178dbb00cfc29fbca",
+    "status": "verified"
   },
   "@molecule/app-notification-center": {
     "evidence": [
@@ -2635,7 +2640,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "7506bf6b3bc35f8f0500460ef7988d7d3879ac478258a1b271ab42c4dc839b37",
+    "status": "verified"
   },
   "@molecule/app-presence-indicator-react": {
     "evidence": [
@@ -2645,7 +2651,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "db5d44c90c2a93ee5f35b672f493fe6142dc6ba8208b8dfa071ab41e6c083f3c",
+    "status": "verified"
   },
   "@molecule/app-presence-indicator-solid": {
     "evidence": [
@@ -2655,7 +2662,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "d3c08ba8ce32173c17cdd3b63adc50b7295baaae35f1defa2744c4613b1c91a4",
+    "status": "verified"
   },
   "@molecule/app-presence-indicator-svelte": {
     "evidence": [
@@ -2665,7 +2673,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "730c8eab81b463cc150362426ad1281a1f038a5a71092b6f4a189836d44e1a4f",
+    "status": "verified"
   },
   "@molecule/app-presence-indicator-vue": {
     "evidence": [
@@ -2675,7 +2684,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "0bd0bbeb4f048d141b2b14adb55a0f75fcd5fe62d429486cafe840325079ccdc",
+    "status": "verified"
   },
   "@molecule/app-progress-bar-angular": {
     "evidence": [
@@ -3007,7 +3017,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "c7d224203b40a2af2ec1dd1d4d4e71dc1d89605d18d209703d622d7f301c0cab",
+    "status": "verified"
   },
   "@molecule/app-status-badge-react": {
     "evidence": [
@@ -3017,7 +3028,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "3b3fa1276f7fc4c1f7081e67f1f6670745a5652496f5d72d55703f154c8a189c",
+    "status": "verified"
   },
   "@molecule/app-status-badge-solid": {
     "evidence": [
@@ -3027,7 +3039,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "4d78ddbb5d8ae1991c6e9a6e1eb707ed09a8df76127134aabb5c152336547605",
+    "status": "verified"
   },
   "@molecule/app-status-badge-svelte": {
     "evidence": [
@@ -3037,7 +3050,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "4c74ffa73442c0840df4c3728f89be0b08f407d9ea5113b7a0cb23167e72877b",
+    "status": "verified"
   },
   "@molecule/app-status-badge-vue": {
     "evidence": [
@@ -3047,7 +3061,8 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "status": "partial"
+    "sourceSha256": "dcef7f82c3f03fc293472ec9c2a56667e26d848842a0f9dc1f0c17a1445929ec",
+    "status": "verified"
   },
   "@molecule/app-stepper": {
     "evidence": [
