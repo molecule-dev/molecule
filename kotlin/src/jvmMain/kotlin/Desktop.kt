@@ -1,0 +1,74 @@
+package dev.molecule
+
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.prefs.Preferences
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+private object DesktopStorage : Storage {
+  private val prefs = Preferences.userRoot().node("dev/molecule")
+
+  override fun keys() = prefs.keys().toList()
+
+  override fun get(key: String): String? = prefs.get(key, null)
+
+  override fun put(
+    key: String,
+    value: String,
+  ) = prefs.put(key, value)
+
+  override fun remove(key: String) = prefs.remove(key)
+}
+
+internal fun Registry.bindDesktopPersistence(
+  directory: Path?,
+  secureBacking: Storage = MemoryStorage(),
+  key: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(),
+): SqliteDatabase {
+  val path = directory?.let { Files.createDirectories(it).resolve("client.sqlite").toString() } ?: ":memory:"
+  val database = SqliteDatabase(path)
+  try {
+    val blobs = DatabaseBlobs(database)
+    val vault = SecureStorage(secureBacking, key)
+    bond(Persistence.database, database)
+    bond(Persistence.blobs, blobs)
+    bond(Persistence.secure, vault)
+    return database
+  } catch (failure: Throwable) {
+    database.close()
+    throw failure
+  }
+}
+
+fun main() {
+  val client = moleculeHttpClient()
+  val base = System.getenv("MOLECULE_API_URL") ?: "http://localhost:4000/api"
+  val services = appRegistry(DesktopStorage, client, base, false)
+  val directory =
+    if (services.getProvider(Services.storage) === DesktopStorage) {
+      Path.of(System.getProperty("user.home"), ".molecule", "desktop")
+    } else {
+      null
+    }
+  val database = services.bindDesktopPersistence(directory)
+  services.bond(
+    platformKey,
+    PlatformInfo(desktopPlatform(System.getProperty("os.name")), appVersion = PlatformInfo::class.java.`package`.implementationVersion),
+  )
+  services.bond(filePickerKey, DesktopPicker)
+  services.bond(Device.audio, DesktopAudio)
+  services.bond(Device.clipboard, DesktopClipboard)
+  val router = Router("/login") {}
+  application {
+    Window(onCloseRequest = {
+      database.close()
+      client.close()
+      exitApplication()
+    }, title = "Molecule") {
+      MoleculeApp(services, router, false)
+    }
+  }
+}
