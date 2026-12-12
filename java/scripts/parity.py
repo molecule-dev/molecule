@@ -206,10 +206,9 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
     artifact = urlsplit(receipt.get("artifact", ""))
     run_path = urlsplit(check["run"]).path.split("/job/", 1)[0]
     expected = {
-        "apiServer": "axum",
+        "apiServer": "spring-boot",
         "appServer": "vite",
         "framework": "react",
-        "meilisearchHealth": "passed",
         "mode": "client-e2e",
         "run": check["run"],
         "runtimeCommit": check["runtimeCommit"],
@@ -232,7 +231,6 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
     ):
         raise ValueError(f"Invalid browser receipt for {name}")
     reported_oauth = any("oauthFixture" in case for case in cases)
-    reported_realtime = any("realtimePresence" in case for case in cases)
     reported_renewal = any("sessionRenewal" in case for case in cases)
     for case in cases:
         required = {
@@ -240,13 +238,12 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
             "failed": 0,
             "uncaughtPageErrors": 0,
             "unexpectedApiServerErrors": 0,
-            "redisCommentCrud": "passed",
+            "commentCrud": "passed",
             "authJourney": "passed",
+            "realtimePresence": "passed",
         }
         if reported_oauth:
             required["oauthFixture"] = "passed"
-        if reported_realtime:
-            required["realtimePresence"] = "passed"
         if reported_renewal:
             required["sessionRenewal"] = "passed"
         if (

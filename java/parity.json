@@ -186,7 +186,15 @@
       "source": "packages/api/core/ai",
       "version": "1.6.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSelection",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Ai.java"]
     },
     "@molecule/api-ai-agents": {
       "group": "core",
@@ -224,7 +232,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChat",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ai-classification": {
       "group": "core",
@@ -516,7 +535,18 @@
       "source": "packages/api/bonds/ai/openai",
       "version": "1.5.5",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedChat",
+          "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Ai.java",
+        "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+      ]
     },
     "@molecule/api-ai-quiz-generation": {
       "group": "ai",
@@ -5054,7 +5084,15 @@
       "source": "packages/api/utilities/validation",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedValidation",
+          "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Validation.java"]
     },
     "@molecule/api-video-meetings": {
       "group": "core",

@@ -132,4 +132,43 @@ class UtilitiesTest {
                 options));
     assertEquals(15, calls.get());
   }
+
+  @Test
+  void publishedValidation() {
+    var v = reference.required("validation");
+    var rows = v.required("validators");
+    assertEquals(270, rows.size());
+    for (var row : rows) {
+      var x = row.required("value").asText();
+      assertEquals(row.required("uuid").booleanValue(), Validation.isUuid(x), x);
+      assertEquals(row.required("loose").booleanValue(), Validation.isEmail(x), x);
+      assertEquals(row.required("strict").booleanValue(), Validation.isEmail(x, true), x);
+    }
+    var error =
+        new Validation.ValidationException(
+            List.of(
+                new Validation.Issue(List.of("names", "0"), "required"),
+                new Validation.Issue(List.of("age"), "too young")));
+    record Form(List<String> names, int age) {}
+    Validation.Schema<String> schema =
+        data -> {
+          var form = (Form) data;
+          if (form.names().getFirst().isEmpty() && form.age() < 18) throw error;
+          return form.names().getFirst();
+        };
+    var good = new Form(List.of("Ada"), 23);
+    var bad = new Form(List.of(""), 13);
+    assertEquals(v.required("parsed").asText(), Validation.validate(schema, good));
+    assertEquals(v.required("props").asText(), Validation.getValidProps("User", schema, good));
+    assertEquals(v.required("safe").booleanValue(), Validation.safeParse(schema, bad).success());
+    assertSame(error, Validation.safeParse(schema, bad).error());
+    assertSame(
+        error,
+        assertThrows(Validation.ValidationException.class, () -> Validation.validate(schema, bad)));
+    assertEquals(
+        v.required("message").textValue(),
+        assertThrows(
+                IllegalArgumentException.class, () -> Validation.getValidProps("User", schema, bad))
+            .getMessage());
+  }
 }

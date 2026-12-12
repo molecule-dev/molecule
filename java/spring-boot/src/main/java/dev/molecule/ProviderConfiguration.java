@@ -69,7 +69,11 @@ public class ProviderConfiguration {
       cache.ifAvailable(value -> registry.bond("cache", value));
       queue.ifAvailable(value -> registry.bond("queue", value));
       analytics.ifAvailable(value -> registry.bond("analytics", value));
-      emails.ifAvailable(value -> registry.bond("emails", value));
+      emails.ifAvailable(
+          value -> {
+            registry.bond("email", value);
+            registry.bond("emails", value);
+          });
       registry.bond("secrets", secrets);
     };
   }
@@ -95,5 +99,24 @@ public class ProviderConfiguration {
   @ConditionalOnProperty(name = "molecule.search")
   BondConfiguration.Registration searchBond(Search search) {
     return registry -> registry.bond("search", search);
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.ai")
+  @ConditionalOnMissingBean
+  Ai.Provider aiProvider(Environment env) {
+    return new AiBonds(env.getRequiredProperty("molecule.ai"), env, AiBonds.http());
+  }
+
+  @Bean
+  BondConfiguration.Registration aiProviders(ObjectProvider<Ai.Provider> providers) {
+    return registry -> {
+      var list = providers.orderedStream().toList();
+      if (!list.isEmpty()) {
+        var ai = new Ai(registry);
+        list.forEach(provider -> ai.setProvider(provider.name(), provider));
+        registry.bond("ai-registry", ai);
+      }
+    };
   }
 }

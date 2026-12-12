@@ -147,8 +147,7 @@ public class UserRoutes {
     if (!username.isEmpty() && !username.matches("[a-zA-Z0-9._-]+"))
       return error(400, "usernameInvalid");
     if (email.isEmpty() && username.isEmpty()) return error(400, "usernameRequired");
-    if (!email.isEmpty() && !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
-      return error(400, "emailInvalid");
+    if (!email.isEmpty() && !Validation.isEmail(email)) return error(400, "emailInvalid");
     var profile =
         new Profile(
             UUID.randomUUID().toString(),

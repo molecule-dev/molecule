@@ -81,4 +81,55 @@ setStore({
 const table = await Promise.all(
   ['one', 'two'].map((excludeId) => uniqueSlugInTable('posts', 'slug', 'Hello', { excludeId })),
 )
-console.log(JSON.stringify({ reviews, ranks, slugs, table }))
+import {
+  getValidProps,
+  isUuid,
+  isEmail,
+  validate,
+  safeParse,
+} from '@molecule/api-utilities-validation'
+import { z } from 'zod'
+const strings = [
+  '',
+  'a@b.c',
+  'a+b@host.com',
+  'a..b@host.com',
+  '"a b"@host.com',
+  'abc@[999.1.1.1]',
+  'a@host.co\n',
+  'a\u00a0b@example.com',
+  'a\ufeffb@example.com',
+  'user@例子.中国',
+  'a@-foo.com',
+  '@x.x',
+  'x@x',
+  'x@@y.com',
+]
+for (const v of '0123456789abcdef')
+  for (const variant of '0123456789ABCDEF')
+    strings.push(`01234567-abcd-${v}abc-${variant}000-123456789abc`)
+const validators = strings.map((value) => ({
+  value,
+  uuid: isUuid(value),
+  loose: isEmail(value),
+  strict: isEmail(value, true),
+}))
+const schema = z
+  .object({ names: z.array(z.string().min(1, 'required')), age: z.number().min(18, 'too young') })
+  .transform((x) => x.names[0])
+const bad = { names: [''], age: 13 }
+const good = { names: ['Ada'], age: 23 }
+let message
+try {
+  getValidProps({ name: 'User', schema, props: bad })
+} catch (error) {
+  message = error.message
+}
+const validation = {
+  validators,
+  message,
+  parsed: validate(schema, good),
+  safe: safeParse(schema, bad).success,
+  props: getValidProps({ name: 'User', schema, props: good }),
+}
+console.log(JSON.stringify({ reviews, ranks, slugs, table, validation }))
