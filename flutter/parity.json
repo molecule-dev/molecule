@@ -15970,7 +15970,31 @@
       "source": "packages/app/bonds/maps/leaflet",
       "sourceSha256": "8d204107795d093238d133a62aacc0c8a832b2835420bff9bd3e38ebc7c4ddf1",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_features/test/leaflet_chrome.dart",
+          "case": "Leaflet projects coordinates and renders local tiles, markers, paths and text popups"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_features/lib/src/maps.dart",
+        "packages/molecule_features/lib/web_leaflet.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/maps_test.dart",
+          "case": "maps measure spherical distance, centers and inclusive bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/maps_test.dart",
+          "case": "maps project, zoom, fit and animate with cancellable movement events"
+        },
+        {
+          "path": "packages/molecule_features/test/maps_test.dart",
+          "case": "maps display vector shapes, editable marker, popup and PNG capture"
+        }
+      ]
     },
     "@molecule/app-margin-notes-angular": {
       "group": "features",

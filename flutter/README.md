@@ -59,6 +59,9 @@ browser_reports="$(mktemp -d)"
   footnote=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies['marked-footnote']")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "marked@$marked" "marked-footnote@$footnote"
   node test/marked.mjs "$tmp/node_modules" "$browser_reports/marked.jsonl"
+  leaflet=$(node -p "require('../../../packages/app/bonds/maps/leaflet/package.json').dependencies.leaflet")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "leaflet@$leaflet"
+  node test/leaflet.mjs "$tmp/node_modules" "$browser_reports/leaflet.jsonl"
 )
 (
   cd packages/molecule_providers
@@ -409,3 +412,10 @@ To use the browser search engine, load MiniSearch's UMD bundle and bond
 `MiniSearchProvider` from `molecule_providers/web_minisearch.dart` to
 `clientSearchBond`. It shares the query grammar and facet filters with
 `MemorySearch`. Only searchable text and document IDs go to MiniSearch.
+
+For Leaflet on Flutter Web, load Leaflet's JavaScript and stylesheet
+(including the marker images) in the host, then use `LeafletMap` from
+`molecule_features/web_leaflet.dart`. Its `onReady` callback receives the
+controller. The widget handles resize and disposal. Set `MapConfig.style`
+to use your own tile server and attribution. Without a style the provider
+requests OpenStreetMap tiles. The browser test uses a loopback tile server.
