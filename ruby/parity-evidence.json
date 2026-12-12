@@ -4532,5 +4532,33 @@
         "case": "FxTest#test_open"
       }
     ]
+  },
+  "@molecule/api-crypto-prices-coingecko": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/markets/crypto.rb",
+      "lib/molecule/providers/markets/coin_gecko.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/crypto_prices_test.rb",
+        "case": "CryptoPricesTest#test_gecko"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices-coinmarketcap": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/markets/crypto.rb",
+      "lib/molecule/providers/markets/coin_market_cap.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/crypto_prices_test.rb",
+        "case": "CryptoPricesTest#test_cap"
+      }
+    ]
   }
 }

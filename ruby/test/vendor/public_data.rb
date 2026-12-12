@@ -47,7 +47,22 @@ class PublicDataTest < Minitest::Test
     check('OPENEXCHANGE_APP_ID') { rates(Providers::Markets::OpenExchange.new) }
   end
 
+  def test_coin_gecko
+    check { quote(Providers::Markets::CoinGecko.from_env, 'bitcoin') }
+  end
+
+  def test_coin_market_cap
+    check('COINMARKETCAP_API_KEY') { quote(Providers::Markets::CoinMarketCap.from_env, '1') }
+  end
+
   private
+
+  def quote(adapter, id)
+    result = adapter.get_price(id)
+    assert_equal 'usd', result[:vsCurrency]
+    assert_operator result[:price], :>, 0
+    assert_instance_of Time, Time.iso8601(result[:asOf])
+  end
 
   def rates(adapter)
     daily = adapter.get_daily_rates

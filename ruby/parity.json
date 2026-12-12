@@ -962,7 +962,7 @@
     "version": "1.0.3",
     "sha256": "a0738ad68d448e3311cb9532a838233ba714ec9a910efe4e93ffd3aa9ba8cd89",
     "dependencies": ["@molecule/api-crypto-prices"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-crypto-prices-coinmarketcap": {
     "group": "bonds",
@@ -970,7 +970,7 @@
     "version": "1.0.4",
     "sha256": "4eb7c7cc4c393317e68884356bc88634ced01ee5c9bf349a9d0507bbe34bf37d",
     "dependencies": ["@molecule/api-crypto-prices", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-database-d1": {
     "group": "bonds",
