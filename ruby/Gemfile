@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+source 'https://rubygems.org'
+gemspec
+
+gem 'minitest', '~> 5.25'
+gem 'puma', '~> 7.0'
+gem 'rails', '~> 8.1.0'
+gem 'rubocop', '~> 1.80', require: false

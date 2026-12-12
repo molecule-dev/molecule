@@ -1,0 +1,420 @@
+{
+  "@molecule/api-locales-ai-anthropic": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_ai_anthropic"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-conversation": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_ai_conversation"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_ai"
+      }
+    ]
+  },
+  "@molecule/api-locales-analytics": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_analytics"
+      }
+    ]
+  },
+  "@molecule/api-locales-body-parser": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_body_parser"
+      }
+    ]
+  },
+  "@molecule/api-locales-cache": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_cache"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox-docker": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_code_sandbox_docker"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_code_sandbox"
+      }
+    ]
+  },
+  "@molecule/api-locales-config": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_config"
+      }
+    ]
+  },
+  "@molecule/api-locales-database": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_database"
+      }
+    ]
+  },
+  "@molecule/api-locales-device": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_device"
+      }
+    ]
+  },
+  "@molecule/api-locales-emails": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_emails"
+      }
+    ]
+  },
+  "@molecule/api-locales-monitoring": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_monitoring"
+      }
+    ]
+  },
+  "@molecule/api-locales-notifications": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_notifications"
+      }
+    ]
+  },
+  "@molecule/api-locales-payment": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_payment"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-google": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_payments_google"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-stripe": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_payments_stripe"
+      }
+    ]
+  },
+  "@molecule/api-locales-product": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_product"
+      }
+    ]
+  },
+  "@molecule/api-locales-project": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_project"
+      }
+    ]
+  },
+  "@molecule/api-locales-property": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_property"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue-rabbitmq": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_queue_rabbitmq"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_queue"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-api-key": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_resource_api_key"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-course": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_resource_course"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-grade": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_resource_grade"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-message": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_resource_message"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-version-history": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_resource_version_history"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_resource"
+      }
+    ]
+  },
+  "@molecule/api-locales-scheduler": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_scheduler"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets-doppler": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_secrets_doppler"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_secrets"
+      }
+    ]
+  },
+  "@molecule/api-locales-status-page": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_status_page"
+      }
+    ]
+  },
+  "@molecule/api-locales-tag": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_tag"
+      }
+    ]
+  },
+  "@molecule/api-locales-trash": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_trash"
+      }
+    ]
+  },
+  "@molecule/api-locales-uploads": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_uploads"
+      }
+    ]
+  },
+  "@molecule/api-locales-user-payments": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_user_payments"
+      }
+    ]
+  },
+  "@molecule/api-locales-user": {
+    "status": "verified",
+    "implementation": ["lib/molecule/locales.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/locales_test.rb",
+        "case": "LocalesTest#test_user"
+      }
+    ]
+  },
+  "@molecule/api-bond": {
+    "status": "partial",
+    "implementation": ["lib/molecule/bond.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/bond_test.rb",
+        "case": "BondTest#test_registry"
+      }
+    ]
+  }
+}

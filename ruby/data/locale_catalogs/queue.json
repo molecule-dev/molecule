@@ -1,0 +1,476 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "queue.error.noProvider": "Tou-verskaffer is nie gekonfigureer nie. Roep eers setProvider() aan."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "queue.error.noProvider": "የወረፋ አቅራቢ አልተዋቀረም። መጀመሪያ setProvider() ይደውሉ።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "queue.error.noProvider": "لم يتم تكوين مزود قائمة الانتظار. قم باستدعاء setProvider() أولاً."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "queue.error.noProvider": "Növbə provayderi konfiqurasiya edilməyib. Əvvəlcə setProvider() çağırın."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "queue.error.noProvider": "Правайдар чаргі не наладжаны. Спачатку выклічце setProvider()."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "queue.error.noProvider": "Доставчикът на опашката не е конфигуриран. Първо извикайте setProvider()."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "queue.error.noProvider": "কিউ প্রোভাইডার কনফিগার করা হয়নি। প্রথমে setProvider() কল করুন।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "queue.error.noProvider": "Provajder reda nije konfigurisan. Prvo pozovite setProvider()."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "queue.error.noProvider": "El proveïdor de cua no està configurat. Crideu setProvider() primer."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "queue.error.noProvider": "Poskytovatel fronty není nakonfigurován. Nejprve zavolejte setProvider()."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "queue.error.noProvider": "Nid yw darparwr ciw wedi'i ffurfweddu. Galwch setProvider() yn gyntaf."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "queue.error.noProvider": "Kø-udbyder er ikke konfigureret. Kald setProvider() først."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "queue.error.noProvider": "Warteschlangen-Anbieter nicht konfiguriert. Rufen Sie zuerst setProvider() auf."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "queue.error.noProvider": "Ο πάροχος ουράς δεν έχει ρυθμιστεί. Καλέστε πρώτα setProvider()."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "queue.error.noProvider": "Queue provider not configured. Call setProvider() first."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "queue.error.noProvider": "El proveedor de cola no está configurado. Llame primero a setProvider()."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "queue.error.noProvider": "Järjekorra pakkuja pole seadistatud. Kutsuge esmalt setProvider()."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "queue.error.noProvider": "Ilara-hornitzailea ez dago konfiguratuta. Lehenik setProvider() deitu."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "queue.error.noProvider": "ارائه‌دهنده صف پیکربندی نشده است. ابتدا setProvider() را فراخوانی کنید."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "queue.error.noProvider": "Jonopalveluntarjoajaa ei ole määritetty. Kutsu ensin setProvider()."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "queue.error.noProvider": "Hindi naka-configure ang queue provider. Tumawag muna ng setProvider()."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "queue.error.noProvider": "Le fournisseur de file d'attente n'est pas configuré. Appelez d'abord setProvider()."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "queue.error.noProvider": "Níl soláthraí ciú cumraithe. Glaoigh ar setProvider() ar dtús."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "queue.error.noProvider": "O provedor de cola non está configurado. Chame primeiro a setProvider()."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "queue.error.noProvider": "ક્યુ પ્રોવાઈડર ગોઠવાયેલ નથી. પહેલા setProvider() કૉલ કરો."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "queue.error.noProvider": "Ba a saita mai ba da layin jira ba. Fara da kiran setProvider()."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "queue.error.noProvider": "ספק התור לא הוגדר. קרא ל-setProvider() תחילה."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "queue.error.noProvider": "कतार प्रदाता कॉन्फ़िगर नहीं है। पहले setProvider() कॉल करें।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "queue.error.noProvider": "Pružatelj reda čekanja nije konfiguriran. Najprije pozovite setProvider()."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "queue.error.noProvider": "A sor szolgáltató nincs konfigurálva. Először hívja meg a setProvider()-t."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "queue.error.noProvider": "Հերթի մատակարարը կազմաձևված չէ: Նախ կանչեք setProvider()."
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "queue.error.noProvider": "Penyedia antrean belum dikonfigurasi. Panggil setProvider() terlebih dahulu."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "queue.error.noProvider": "Ahazighị onye na-enye ọrụ kwụ n'ahịrị. Kpọọ setProvider() na mbụ."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "queue.error.noProvider": "Biðraðarveita er ekki stillt. Kallaðu á setProvider() fyrst."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "queue.error.noProvider": "Il provider della coda non è configurato. Chiama prima setProvider()."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "queue.error.noProvider": "キュープロバイダーが設定されていません。先にsetProvider()を呼び出してください。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "queue.error.noProvider": "Rigis provaideri ar aris konpigurirebuli. Jer gamoidzakhet setProvider()."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "queue.error.noProvider": "Кезек провайдері конфигурацияланбаған. Алдымен setProvider() шақырыңыз."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "queue.error.noProvider": "អ្នកផ្តល់សេវាជួរមិនបានកំណត់រចនាសម្ព័ន្ធ។ សូមហៅ setProvider() ជាមុនសិន។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "queue.error.noProvider": "ಕ್ಯೂ ಪೂರೈಕೆದಾರ ಕಾನ್ಫಿಗರ್ ಆಗಿಲ್ಲ. ಮೊದಲು setProvider() ಅನ್ನು ಕರೆ ಮಾಡಿ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "queue.error.noProvider": "큐 제공자가 구성되지 않았습니다. 먼저 setProvider()를 호출하세요."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "queue.error.noProvider": "Кезек провайдери конфигурацияланган эмес. Адегенде setProvider() чакырыңыз."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "queue.error.noProvider": "ຜູ້ໃຫ້ບໍລິການຄິວບໍ່ໄດ້ຕັ້ງຄ່າ. ເອີ້ນ setProvider() ກ່ອນ."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "queue.error.noProvider": "Eilės teikėjas nesukonfigūruotas. Pirmiausia iškvieskite setProvider()."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "queue.error.noProvider": "Rindas nodrošinātājs nav konfigurēts. Vispirms izsauciet setProvider()."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "queue.error.noProvider": "Провајдерот за редица не е конфигуриран. Прво повикајте setProvider()."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "queue.error.noProvider": "ക്യൂ പ്രൊവൈഡര്‍ കോണ്‍ഫിഗര്‍ ചെയ്തിട്ടില്ല. ആദ്യം setProvider() വിളിക്കുക."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "queue.error.noProvider": "Дарааллын нийлүүлэгч тохируулагдаагүй байна. Эхлээд setProvider() дуудна уу."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "queue.error.noProvider": "रांग प्रदाता कॉन्फिगर केलेला नाही. आधी setProvider() कॉल करा."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "queue.error.noProvider": "Pembekal baris gilir tidak dikonfigurasi. Panggil setProvider() dahulu."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "queue.error.noProvider": "Il-fornitur tal-queue mhux ikkonfigurat. Sejjah setProvider() l-ewwel."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "queue.error.noProvider": "တန်းစီ ပံ့ပိုးသူကို စီစဉ်မထားပါ။ အရင် setProvider() ကို ခေါ်ပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "queue.error.noProvider": "Køleverandør er ikke konfigurert. Kall setProvider() først."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "queue.error.noProvider": "लाइन प्रदायक कन्फिगर गरिएको छैन। पहिले setProvider() कल गर्नुहोस्।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "queue.error.noProvider": "Wachtrijprovider is niet geconfigureerd. Roep eerst setProvider() aan."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "queue.error.noProvider": "ਕਤਾਰ ਪ੍ਰਦਾਤਾ ਸੰਰਚਿਤ ਨਹੀਂ ਹੈ। ਪਹਿਲਾਂ setProvider() ਕਾਲ ਕਰੋ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "queue.error.noProvider": "Dostawca kolejki nie jest skonfigurowany. Najpierw wywołaj setProvider()."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "queue.error.noProvider": "O provedor de fila não está configurado. Chame setProvider() primeiro."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "queue.error.noProvider": "Furnizorul de coadă nu este configurat. Apelați mai întâi setProvider()."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "queue.error.noProvider": "Провайдер очереди не настроен. Сначала вызовите setProvider()."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "queue.error.noProvider": "පෝලිම් සපයන්නා වින්‍යාස කර නැත. පළමුව setProvider() අමතන්න."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "queue.error.noProvider": "Poskytovateľ frontu nie je nakonfigurovaný. Najprv zavolajte setProvider()."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "queue.error.noProvider": "Ponudnik čakalne vrste ni konfiguriran. Najprej pokličite setProvider()."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "queue.error.noProvider": "Ofruesi i radhës nuk është konfiguruar. Thirrisni setProvider() së pari."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "queue.error.noProvider": "Провајдер реда чекања није конфигурисан. Прво позовите setProvider()."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "queue.error.noProvider": "Köleverantör är inte konfigurerad. Anropa setProvider() först."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "queue.error.noProvider": "Mtoa huduma wa foleni haijasanidiwa. Piga setProvider() kwanza."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "queue.error.noProvider": "வரிசை வழங்குநர் கட்டமைக்கப்படவில்லை. முதலில் setProvider() ஐ அழைக்கவும்."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "queue.error.noProvider": "క్యూ ప్రొవైడర్ కాన్ఫిగర్ చేయబడలేదు. ముందుగా setProvider() కాల్ చేయండి."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "queue.error.noProvider": "ผู้ให้บริการคิวยังไม่ได้กำหนดค่า กรุณาเรียก setProvider() ก่อน"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "queue.error.noProvider": "Kuyruk sağlayıcısı yapılandırılmamış. Önce setProvider() çağrısı yapın."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "queue.error.noProvider": "Провайдер черги не налаштований. Спочатку викличте setProvider()."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "queue.error.noProvider": "قطار فراہم کنندہ ترتیب نہیں دیا گیا۔ پہلے setProvider() کال کریں۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "queue.error.noProvider": "Navbat provayderi sozlanmagan. Avval setProvider() ni chaqiring."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "queue.error.noProvider": "Nhà cung cấp hàng đợi chưa được cấu hình. Gọi setProvider() trước."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "queue.error.noProvider": "Olupese ilapo ko ti ṣeto. Pe setProvider() ni akọkọ."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "queue.error.noProvider": "队列提供者未配置。请先调用 setProvider()。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "queue.error.noProvider": "佇列提供者未設定。請先呼叫 setProvider()。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "queue.error.noProvider": "Umhlinzeki womugqa awulungiselelwanga. Shayela setProvider() kuqala."
+    }
+  }
+}

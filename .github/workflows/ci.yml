@@ -42,6 +42,26 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  ruby-parity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ruby
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          working-directory: ruby
+          bundler-cache: true
+      - run: npm ci --ignore-scripts
+      - run: for script in scripts/*.mjs; do node "$script" --check; done
+      - run: bundle exec rubocop
+      - run: bundle exec ruby test/run.rb
+
   changes:
     runs-on: ubuntu-latest
     outputs:
