@@ -1,0 +1,14 @@
+{
+  "name": "molecule/api-spaced-repetition",
+  "description": "SM-2 algorithm + opinionated.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e8348c6eccac3c8b7236cd2d2e93e547",
+    "content-hash": "8e61507edb166412d2bfc8eb507f1738",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3531,6 +3531,34 @@
             }
         },
         {
+            "name": "molecule/api-breach-check",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/breach-check",
+                "reference": "6c8a1c23e9fd9e2172738e811e58c692df46a071"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "HIBP k-anonymity API wrapper — password breach check.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-cache",
             "version": "0.1.0",
             "dist": {
@@ -4211,6 +4239,33 @@
                 "Apache-2.0"
             ],
             "description": "Drug catalog + interactions core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-email-templates",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/email-templates",
+                "reference": "b2f487837204c7b9d527332b841b38b556e0d03f"
+            },
+            "require": {
+                "molecule/api-emails": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Transactional email templates: i18n-driven subject/text/html templates with variable interpolation, sent via the bonded email transport",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7086,6 +7141,32 @@
             }
         },
         {
+            "name": "molecule/api-payroll-tax-us",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/payroll-tax-us",
+                "reference": "b5bdbdf66850fa6206732d007529fe2d5b32bf03"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Federal + state US payroll tax calculator (FICA, Medicare, federal income tax withholding via IRS Pub 15-T 2024/2025 brackets, state withholding registry).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-pdf",
             "version": "0.1.0",
             "dist": {
@@ -7310,6 +7391,32 @@
             }
         },
         {
+            "name": "molecule/api-rank-score",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/rank-score",
+                "reference": "117e80d12e7a1b4a2ca64a475493e69991e0ada5"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pure-function ranking algorithms (HN decay, Reddit hot/best/controversial, recency, score).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-rate-limit",
             "version": "0.1.0",
             "dist": {
@@ -7470,6 +7577,36 @@
                 "Apache-2.0"
             ],
             "description": "Aggregate reporting core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-ai-models",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-ai-models",
+                "reference": "6ebf48491dc1a41865300c8464c7977e2bde1660"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-locales-resource": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Server-side AI model catalog plus GET /ai/models endpoint",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7900,6 +8037,35 @@
             }
         },
         {
+            "name": "molecule/api-slug",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/slug",
+                "reference": "191897ca50fb40defe10ad8f0c2d981998263f64"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "illuminate/database": "^13.0",
+                "php": "^8.4",
+                "symfony/polyfill-intl-normalizer": "^1.33"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "URL slugs from titles and names: accent-folding slugify, and unique slugs checked against your store (a table column or any lookup).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-sms",
             "version": "0.1.0",
             "dist": {
@@ -8004,6 +8170,32 @@
                 "Apache-2.0"
             ],
             "description": "Vonage SMS provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-spaced-repetition",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/spaced-repetition",
+                "reference": "43df628b244d7970bb5d1360a90d18faeb4397ff"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "SM-2 algorithm + opinionated.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8364,6 +8556,32 @@
                 "Apache-2.0"
             ],
             "description": "Upstream-balancer core interface for molecule.dev: choose which instance of a multi-instance deployment one request goes to — health-aware round-robin, failure cooldown, retry elsewhere, drain-aware.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-utilities-validation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/utilities-validation",
+                "reference": "0ae61aa4279bd5b4e3faf6ca5c5395dffc7b171a"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Standalone data-validation helpers (schema/shape checks) for API code — distinct from @molecule/api-middleware-validation, the request-validating middleware",
             "transport-options": {
                 "symlink": true,
                 "relative": true

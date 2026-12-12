@@ -515,7 +515,10 @@
     ]
   },
   "@molecule/api-breach-check": {
-    "implementation": ["php/src/Utilities/BreachCheck.php"],
+    "implementation": [
+      "php/packages/breach-check/src/Utilities/BreachCheck.php",
+      "php/packages/breach-check/src/Contracts/PasswordRangeCache.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -810,7 +813,10 @@
     ]
   },
   "@molecule/api-email-templates": {
-    "implementation": ["php/src/Catalogs/EmailTemplates.php", "php/src/Catalogs/TemplateValue.php"],
+    "implementation": [
+      "php/packages/email-templates/src/Catalogs/EmailTemplates.php",
+      "php/packages/email-templates/src/Catalogs/TemplateValue.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2100,7 +2106,7 @@
     ]
   },
   "@molecule/api-payroll-tax-us": {
-    "implementation": ["php/src/Utilities/PayrollTaxUs.php"],
+    "implementation": ["php/packages/payroll-tax-us/src/Utilities/PayrollTaxUs.php"],
     "checks": [
       {
         "mode": "contract",
@@ -2208,7 +2214,7 @@
     ]
   },
   "@molecule/api-rank-score": {
-    "implementation": ["php/src/Utilities/RankScore.php"],
+    "implementation": ["php/packages/rank-score/src/Utilities/RankScore.php"],
     "checks": [
       {
         "mode": "contract",
@@ -2295,9 +2301,9 @@
   },
   "@molecule/api-resource-ai-models": {
     "implementation": [
-      "php/src/Catalogs/Models.php",
-      "php/src/Catalogs/ModelPricing.php",
-      "php/src/Catalogs/ModelController.php"
+      "php/packages/resource-ai-models/src/Catalogs/Models.php",
+      "php/packages/resource-ai-models/src/Catalogs/ModelPricing.php",
+      "php/packages/resource-ai-models/src/Catalogs/ModelController.php"
     ],
     "checks": [
       {
@@ -2485,7 +2491,7 @@
     ]
   },
   "@molecule/api-slug": {
-    "implementation": ["php/src/Utilities/Slug.php"],
+    "implementation": ["php/packages/slug/src/Utilities/Slug.php"],
     "checks": [
       {
         "mode": "contract",
@@ -2544,7 +2550,7 @@
     ]
   },
   "@molecule/api-spaced-repetition": {
-    "implementation": ["php/src/Utilities/SpacedRepetition.php"],
+    "implementation": ["php/packages/spaced-repetition/src/Utilities/SpacedRepetition.php"],
     "checks": [
       {
         "mode": "contract",
@@ -2702,7 +2708,10 @@
     ]
   },
   "@molecule/api-utilities-validation": {
-    "implementation": ["php/src/Utilities/Validation.php"],
+    "implementation": [
+      "php/packages/utilities-validation/src/Utilities/Validation.php",
+      "php/packages/utilities-validation/src/Contracts/ValidationSchema.php"
+    ],
     "checks": [
       {
         "mode": "contract",

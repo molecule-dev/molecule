@@ -147,6 +147,7 @@
     "@molecule/api-locales-uploads": "1.1.1",
     "@molecule/api-locales-user": "1.2.2",
     "@molecule/api-locales-user-payments": "1.0.6",
+    "@molecule/api-logger": "1.0.3",
     "@molecule/api-logger-console": "1.0.2",
     "@molecule/api-logger-loglevel": "1.0.3",
     "@molecule/api-media-streaming": "1.0.5",

@@ -57,6 +57,14 @@ def main():
     args = parser.parse_args()
     packages = inventory()
     evidence = load(PHP / "parity-evidence.json")
+    references = [load(PHP / group / "published/package-lock.json")["packages"]
+                  for group in ("tests", "integration")]
+    for name in evidence:
+        version = packages[name]["version"]
+        if not any(lock[""]["dependencies"].get(name) == version
+                   and lock.get("node_modules/" + name, {}).get("version") == version
+                   for lock in references):
+            raise ValueError(f"Missing exact npm reference for {name}@{version}")
     passed = passed_cases() if evidence else set()
     for name, port in evidence.items():
         if not port["implementation"] or not port["checks"]:

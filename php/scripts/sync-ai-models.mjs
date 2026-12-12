@@ -105,7 +105,7 @@ const translationLanguages = hostedCodes.map((language) => ({
   name: display.of(language) ?? language,
 }))
 
-await sync('ai-models.json', MODELS)
+await sync('../packages/resource-ai-models/data/ai-models.json', MODELS)
 await sync('ai-pricing-contract.json', { model, pricing, successors })
 await sync('model-translation-languages.json', translationLanguages)
 console.log(`Checked ${MODELS.length} AI model definitions.`)

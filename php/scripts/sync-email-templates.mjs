@@ -6,5 +6,8 @@ import {
 
 import { sync } from './lib/catalog.mjs'
 
-await sync('email-templates.json', { keys: TEMPLATE_KEYS, templates: defaultTemplates })
+await sync('../packages/email-templates/data/email-templates.json', {
+  keys: TEMPLATE_KEYS,
+  templates: defaultTemplates,
+})
 console.log(`Checked ${Object.keys(defaultTemplates).length} transactional email templates.`)

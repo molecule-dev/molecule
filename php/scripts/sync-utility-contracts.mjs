@@ -33,7 +33,7 @@ try {
     new URL('federal.ts', payroll)
   )
   const { ADDITIONAL_MEDICARE_FILING_THRESHOLD_CENTS } = await import(new URL('fica.ts', payroll))
-  await sync('payroll-tables.json', {
+  await sync('../packages/payroll-tax-us/data/payroll-tables.json', {
     FEDERAL_BRACKETS,
     FEDERAL_STANDARD_DEDUCTION,
     PERIODS_PER_YEAR,
