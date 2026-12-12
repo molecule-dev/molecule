@@ -30,3 +30,4 @@ export 'src/billing.dart';
 export 'src/error_boundary.dart';
 export 'src/shell.dart';
 export 'src/push.dart';
+export 'src/ai.dart';

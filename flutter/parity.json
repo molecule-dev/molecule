@@ -531,14 +531,36 @@
       "source": "packages/app/core/ai-assistant",
       "sourceSha256": "c15a92666033f402b68c29eedaec5d0c8126b71b8f803c3bf853d2fe1ef7da13",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "assistant sends context, separates thinking, updates suggestions and resets server history"
+        },
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "assistant finalizes truncated replies, tracks failures and aborts in-flight messages"
+        }
+      ]
     },
     "@molecule/app-ai-assistant-default": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-assistant/default",
       "sourceSha256": "a983b2ac237e05095334fe2bea42a27edf924ed0621f74e0fd189dc874e1ad1a",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "assistant sends context, separates thinking, updates suggestions and resets server history"
+        },
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "assistant finalizes truncated replies, tracks failures and aborts in-flight messages"
+        }
+      ]
     },
     "@molecule/app-ai-chat": {
       "group": "core",
@@ -559,28 +581,72 @@
       "source": "packages/app/core/ai-copilot",
       "sourceSha256": "3dae0a310262fbcbde6b67e340b4d5044755a5bd1e51ed7be015a64d018d495d",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "copilot streams fragmented suggestions, skips malformed lines and sends distinct feedback"
+        },
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "copilot aborts superseded requests and surfaces HTTP errors without stale events"
+        }
+      ]
     },
     "@molecule/app-ai-copilot-default": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-copilot/default",
       "sourceSha256": "503c3ff965bd6ab25335096889c5c03988460c83c14eef722774eede59a1e70c",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "copilot streams fragmented suggestions, skips malformed lines and sends distinct feedback"
+        },
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "copilot aborts superseded requests and surfaces HTTP errors without stale events"
+        }
+      ]
     },
     "@molecule/app-ai-image-generator": {
       "group": "core",
       "source": "packages/app/core/ai-image-generator",
       "sourceSha256": "5ee29d0d2419a76b0f54e76ef94a881c32cf4b651f7f9e38cea83455336bde99",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "image generator normalizes batch dimensions, history and encoded deletion paths"
+        },
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "image generator collects SSE images and handles errors, abort and missing history"
+        }
+      ]
     },
     "@molecule/app-ai-image-generator-default": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-image-generator/default",
       "sourceSha256": "2cd1af650b817b921789c2a6d28a5cd6146ba354e76e40ea57b64aba4a221701",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "image generator normalizes batch dimensions, history and encoded deletion paths"
+        },
+        {
+          "path": "packages/molecule_providers/test/ai_test.dart",
+          "case": "image generator collects SSE images and handles errors, abort and missing history"
+        }
+      ]
     },
     "@molecule/app-ai-models": {
       "group": "core",

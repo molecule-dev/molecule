@@ -419,6 +419,96 @@
     ],
     "sourceSha256": "121260e85d1521ce6b77cc3c9c552c5737a137bb069ccafed2a135be2cd4db43"
   },
+  "@molecule/app-ai-assistant": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "assistant sends context, separates thinking, updates suggestions and resets server history"
+      },
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "assistant finalizes truncated replies, tracks failures and aborts in-flight messages"
+      }
+    ],
+    "sourceSha256": "c15a92666033f402b68c29eedaec5d0c8126b71b8f803c3bf853d2fe1ef7da13"
+  },
+  "@molecule/app-ai-assistant-default": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "assistant sends context, separates thinking, updates suggestions and resets server history"
+      },
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "assistant finalizes truncated replies, tracks failures and aborts in-flight messages"
+      }
+    ],
+    "sourceSha256": "a983b2ac237e05095334fe2bea42a27edf924ed0621f74e0fd189dc874e1ad1a"
+  },
+  "@molecule/app-ai-copilot": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "copilot streams fragmented suggestions, skips malformed lines and sends distinct feedback"
+      },
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "copilot aborts superseded requests and surfaces HTTP errors without stale events"
+      }
+    ],
+    "sourceSha256": "3dae0a310262fbcbde6b67e340b4d5044755a5bd1e51ed7be015a64d018d495d"
+  },
+  "@molecule/app-ai-copilot-default": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "copilot streams fragmented suggestions, skips malformed lines and sends distinct feedback"
+      },
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "copilot aborts superseded requests and surfaces HTTP errors without stale events"
+      }
+    ],
+    "sourceSha256": "503c3ff965bd6ab25335096889c5c03988460c83c14eef722774eede59a1e70c"
+  },
+  "@molecule/app-ai-image-generator": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "image generator normalizes batch dimensions, history and encoded deletion paths"
+      },
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "image generator collects SSE images and handles errors, abort and missing history"
+      }
+    ],
+    "sourceSha256": "5ee29d0d2419a76b0f54e76ef94a881c32cf4b651f7f9e38cea83455336bde99"
+  },
+  "@molecule/app-ai-image-generator-default": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/ai.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "image generator normalizes batch dimensions, history and encoded deletion paths"
+      },
+      {
+        "path": "packages/molecule_providers/test/ai_test.dart",
+        "case": "image generator collects SSE images and handles errors, abort and missing history"
+      }
+    ],
+    "sourceSha256": "2cd1af650b817b921789c2a6d28a5cd6146ba354e76e40ea57b64aba4a221701"
+  },
   "@molecule/app-amount-input-angular": {
     "status": "verified",
     "implementation": [
