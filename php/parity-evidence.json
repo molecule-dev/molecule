@@ -366,6 +366,45 @@
       }
     ]
   },
+  "@molecule/api-encryption": {
+    "implementation": [
+      "php/packages/encryption/src/Core/Encryption.php",
+      "php/packages/encryption/src/Core/EncryptionStreamError.php",
+      "php/packages/encryption/src/Core/Gcm.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EncryptionTest.php",
+        "case": "test_interop"
+      }
+    ]
+  },
+  "@molecule/api-encryption-aes": {
+    "implementation": ["php/packages/encryption-aes/src/Providers/Aes.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EncryptionTest.php",
+        "case": "test_interop"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/EncryptionTest.php",
+        "case": "test_reject_stream_corruption"
+      }
+    ]
+  },
+  "@molecule/api-encryption-webcrypto": {
+    "implementation": ["php/packages/encryption-webcrypto/src/Providers/WebCrypto.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EncryptionTest.php",
+        "case": "test_interop"
+      }
+    ]
+  },
   "@molecule/api-equity-prices": {
     "implementation": [
       "php/packages/equity-prices/src/Core/EquityPrices.php",

@@ -2098,7 +2098,20 @@
       "version": "1.1.4",
       "digest": "0bde7696a312e872d57d7f18777cb32bf75ea4952bcb69092dc1380b58864416",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/encryption/src/Core/Encryption.php",
+        "php/packages/encryption/src/Core/EncryptionStreamError.php",
+        "php/packages/encryption/src/Core/Gcm.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EncryptionTest.php",
+          "case": "test_interop"
+        }
+      ],
+      "composer": "molecule/api-encryption"
     },
     "@molecule/api-encryption-aes": {
       "group": "bonds",
@@ -2106,7 +2119,21 @@
       "version": "1.1.3",
       "digest": "c7857f802953195d40d31c932f22eb9bd121536391e7d96eece5033885a8272c",
       "dependencies": ["@molecule/api-encryption", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/encryption-aes/src/Providers/Aes.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EncryptionTest.php",
+          "case": "test_interop"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/EncryptionTest.php",
+          "case": "test_reject_stream_corruption"
+        }
+      ],
+      "composer": "molecule/api-encryption-aes"
     },
     "@molecule/api-encryption-webcrypto": {
       "group": "bonds",
@@ -2114,7 +2141,16 @@
       "version": "1.0.0",
       "digest": "1b57409d72a2104c6d0ab7181256964fe4cceb81d0f778fdce7d79271104c719",
       "dependencies": ["@molecule/api-encryption"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/encryption-webcrypto/src/Providers/WebCrypto.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EncryptionTest.php",
+          "case": "test_interop"
+        }
+      ],
+      "composer": "molecule/api-encryption-webcrypto"
     },
     "@molecule/api-entitlements": {
       "group": "core",

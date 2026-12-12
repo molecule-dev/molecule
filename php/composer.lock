@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "79933a50b15c977377b77ada19ff9e1b",
+    "content-hash": "9937be00c53888b149df5dae3d78c899",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2873,6 +2873,88 @@
                 "Apache-2.0"
             ],
             "description": "Drug catalog + interactions core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-encryption",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/encryption",
+                "reference": "915fb11650c170054c73ebbab952baad6af4126b"
+            },
+            "require": {
+                "ext-openssl": "*",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Field-level encryption core interface for molecule.dev — encrypt, decrypt, hash, verify, and rotate keys",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-encryption-aes",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/encryption-aes",
+                "reference": "aca5385e014df152fb1ef731f647729fa1569ab3"
+            },
+            "require": {
+                "molecule/api-encryption": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AES-256-GCM encryption provider for molecule.dev — authenticated encryption, SHA-256 hashing, and key rotation",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-encryption-webcrypto",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/encryption-webcrypto",
+                "reference": "1ebd0d9c81a2883da113ff22a59f7aafa80784d4"
+            },
+            "require": {
+                "molecule/api-encryption": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AES-256-GCM field encryption through Web Crypto.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
