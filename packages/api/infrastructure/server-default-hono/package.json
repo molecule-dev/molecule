@@ -44,7 +44,7 @@
     "@molecule/api-middleware-cookie-parser": "1.0.3",
     "@molecule/api-middleware-cookie-parser-hono": "1.0.0",
     "@molecule/api-middleware-cors": "1.2.0",
-    "@molecule/api-resource": "1.6.0",
+    "@molecule/api-resource": "1.7.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3"
   },
