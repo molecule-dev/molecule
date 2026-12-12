@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'providers/passwords'
 require_relative 'providers/cache'
 require_relative 'providers/memory_cache'
 require_relative 'providers/anthropic'
@@ -15,6 +16,8 @@ module Molecule
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
       'ai-anthropic' => [:ai, -> { Anthropic.new }],
+      'password-bcrypt' => [:password, -> { Passwords.new }],
+      'password-scrypt' => [:password, -> { Scrypt.new }],
       'cache-memory' => [:cache, -> { MemoryCache.new }],
       'cache-redis' => [:cache, -> { RedisCache.connect }],
       'cache-memcached' => [:cache, -> { MemcachedCache.connect }],

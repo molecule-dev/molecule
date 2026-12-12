@@ -35,7 +35,14 @@ class CoreTest < Minitest::Test
     error = assert_raises(Molecule::Bond::ConfigurationError) { core.provider }
     assert_equal trace.fetch('error'), error.message
     assert_nil core.get_optional_provider if trace.key?('optional')
+    check_idle(core, trace)
     check_expectations(name, trace)
+  end
+
+  def check_idle(core, trace)
+    return unless trace.key?('idle')
+
+    assert_equal trace.fetch('idle'), [core.leader?, core.leadership_state, core.release_leadership]
   end
 
   def check_expectations(name, trace)
@@ -79,6 +86,7 @@ class CoreTest < Minitest::Test
   def ruby_method(key, provider: false)
     return ALIASES.fetch(key) if !provider && ALIASES.key?(key)
     return 'enabled?' if key == 'isEnabled'
+    return 'leader?' if key == 'isLeader'
 
     key.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
   end

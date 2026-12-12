@@ -1447,5 +1447,38 @@
         "case": "PasswordsTest#test_scrypt"
       }
     ]
+  },
+  "@molecule/api-deploy-rollout": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/deploy_rollout.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_deploy_rollout"
+      }
+    ]
+  },
+  "@molecule/api-instance-leadership": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/instance_leadership.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_instance_leadership"
+      }
+    ]
+  },
+  "@molecule/api-upstream-balancer": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/upstream_balancer.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_upstream_balancer"
+      }
+    ]
   }
 }

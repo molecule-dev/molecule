@@ -2917,7 +2917,7 @@
     "version": "1.1.2",
     "sha256": "cdd7a34236d6b110b5d86f479c49d58cd927d6426983ea49a6fc1b794c63c285",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-deploy-target": {
     "group": "core",
@@ -3106,7 +3106,7 @@
     "version": "1.1.1",
     "sha256": "f53cf59f6e1fa9d9d1b0184860ee99b3e6bdc01524efc19e0e87197c41981f50",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-jwt": {
     "group": "core",
@@ -3430,7 +3430,7 @@
     "version": "1.1.2",
     "sha256": "f1b4031f1ccbae117346eb7a2b6eb9207c55a83d7d361654604a154ee40b6fba",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-uptime": {
     "group": "core",

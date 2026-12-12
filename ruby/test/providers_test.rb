@@ -26,6 +26,16 @@ class ProvidersTest < Minitest::Test
     Molecule::Bond.reset
   end
 
+  def test_password_migration
+    P.install(%w[@molecule/api-password-bcrypt])
+    digest = Molecule::Bond.require(:password).hash_password('migration', 4)
+    P.install(%w[@molecule/api-password-scrypt])
+    adapter = Molecule::Bond.require(:password)
+    assert_instance_of Molecule::Scrypt, adapter
+    assert adapter.matches?(digest, 'migration')
+    refute adapter.matches?(digest, 'wrong')
+  end
+
   def test_memory_cache
     P.install(%w[@molecule/api-cache-memory])
     cache = Molecule::Bond.require(:cache)

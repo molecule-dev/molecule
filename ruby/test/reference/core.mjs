@@ -12,6 +12,9 @@ for (const file of await readdir(new URL('../../lib/molecule/core/', import.meta
   } catch (error) {
     trace.error = error.message
   }
+  if (name === 'instance-leadership') {
+    trace.idle = [core.isLeader(), core.leadershipState(), await core.releaseLeadership()]
+  }
   trace.required = false
   try {
     bond.validateBonds()
