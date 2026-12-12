@@ -13,7 +13,7 @@ module Molecule
 
     def create
       body = request.request_parameters
-      error = issue(body)
+      error = string_issue(body, 'type', 50)
       return invalid(error) if error
 
       row = database.reactions.add(*target, @user.id, body['type'])
@@ -35,27 +35,6 @@ module Molecule
 
     def authorize_read
       not_found unless ResourceAccess.allowed?(*target, :read, @user&.id)
-    end
-
-    def issue(body)
-      value = body['type']
-      return "Invalid input: expected string, received #{received(body)}" unless value.is_a?(String)
-      return 'Too small: expected string to have >=1 characters' if value.empty?
-      return 'Too big: expected string to have <=50 characters' if value.encode('UTF-16LE').bytesize > 100
-
-      nil
-    end
-
-    def received(body)
-      return 'undefined' unless body.key?('type')
-
-      case body['type']
-      when nil then 'null'
-      when Numeric then 'number'
-      when Array then 'array'
-      when Hash then 'object'
-      else 'boolean'
-      end
     end
 
     def invalid(error)

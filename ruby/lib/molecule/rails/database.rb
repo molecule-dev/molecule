@@ -55,9 +55,7 @@ module Molecule
         prepare_recovery(db)
         prepare_factors(db)
         prepare_devices(db)
-        Follow.prepare(db)
-        Reaction.prepare(db)
-        Article.prepare(db)
+        [Follow, Bookmark, Reaction, Article].each { |model| model.prepare(db) }
         create_comments(db) unless db.table_exists?(Comment.table_name)
       end
     end
@@ -132,3 +130,4 @@ end
 require_relative 'follow'
 require_relative 'reaction'
 require_relative 'article'
+require_relative 'bookmark'

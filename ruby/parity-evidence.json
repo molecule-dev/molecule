@@ -3674,5 +3674,21 @@
         "case": "RailsTest#test_article_access"
       }
     ]
+  },
+  "@molecule/api-resource-bookmark": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/rails.rb",
+      "lib/molecule/rails/bookmark.rb",
+      "lib/molecule/rails/bookmarks_controller.rb",
+      "lib/molecule/rails/resource_controller.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/bookmarks_test.rb",
+        "case": "RailsTest#test_bookmarks"
+      }
+    ]
   }
 }

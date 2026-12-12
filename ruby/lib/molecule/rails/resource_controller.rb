@@ -28,6 +28,27 @@ module Molecule
       size.zero? ? 20 : size.clamp(1, 500)
     end
 
+    def string_issue(body, key, max)
+      value = body[key]
+      return "Invalid input: expected string, received #{received(body, key)}" unless value.is_a?(String)
+      return 'Too small: expected string to have >=1 characters' if value.empty?
+      return "Too big: expected string to have <=#{max} characters" if value.encode('UTF-16LE').bytesize > max * 2
+
+      nil
+    end
+
+    def received(body, key)
+      return 'undefined' unless body.key?(key)
+
+      case body[key]
+      when nil then 'null'
+      when Numeric then 'number'
+      when Array then 'array'
+      when Hash then 'object'
+      else 'boolean'
+      end
+    end
+
     def pagination = { limit: page_size, offset: params[:offset].to_s.to_i }
   end
 end

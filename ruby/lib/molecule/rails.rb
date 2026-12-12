@@ -15,6 +15,7 @@ require_relative 'rails/comments_controller'
 require_relative 'rails/devices_controller'
 require_relative 'rails/follows_controller'
 require_relative 'rails/articles_controller'
+require_relative 'rails/bookmarks_controller'
 require_relative 'rails/reactions_controller'
 
 Molecule::Engine.routes.append do
@@ -65,4 +66,12 @@ Molecule::Engine.routes.append do
   post '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#create'
   get '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#index'
   delete '/:resource_type/:resource_id/reactions', to: 'molecule/reactions#destroy'
+end
+
+Molecule::Engine.routes.append do
+  post '/bookmarks', to: 'molecule/bookmarks#create'
+  get '/bookmarks', to: 'molecule/bookmarks#index'
+  get '/bookmarks/folders', to: 'molecule/bookmarks#folders'
+  get '/bookmarks/check/:resource_type/:resource_id', to: 'molecule/bookmarks#check'
+  delete '/bookmarks/:resource_type/:resource_id', to: 'molecule/bookmarks#destroy'
 end
