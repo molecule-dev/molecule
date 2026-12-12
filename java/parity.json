@@ -2036,14 +2036,30 @@
       "source": "packages/api/core/deploy-rollout",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRollout",
+          "path": "java/core/src/test/java/dev/molecule/RolloutTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/DeployRollout.java"]
     },
     "@molecule/api-deploy-rollout-default": {
       "group": "bonds",
       "source": "packages/api/bonds/deploy-rollout/default",
       "version": "1.1.4",
       "dependencies": ["@molecule/api-deploy-rollout"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRollout",
+          "path": "java/core/src/test/java/dev/molecule/RolloutTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/DefaultRollout.java"]
     },
     "@molecule/api-deploy-rollout-fly": {
       "group": "bonds",

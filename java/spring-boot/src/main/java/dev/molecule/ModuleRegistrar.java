@@ -100,6 +100,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
           BeanDefinitionBuilder.genericBeanDefinition(ValidationMiddleware.class);
       case "search" -> bound(SearchService.class);
       case "content" -> bound(Content.class);
+      case "deploy-rollout" -> bound(DeployRollout.class);
       case "upstream-balancer" -> bound(UpstreamBalancer.class);
       case "middleware-cors" -> bound(Cors.class);
       case "middleware-cookie-parser" -> bound(CookieParser.class);

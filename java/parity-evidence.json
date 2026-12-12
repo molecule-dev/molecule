@@ -823,6 +823,28 @@
       }
     ]
   },
+  "@molecule/api-deploy-rollout": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DeployRollout.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRollout",
+        "path": "java/core/src/test/java/dev/molecule/RolloutTest.java"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout-default": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DefaultRollout.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRollout",
+        "path": "java/core/src/test/java/dev/molecule/RolloutTest.java"
+      }
+    ]
+  },
   "@molecule/api-deploy-target": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/DeployTargets.java"],

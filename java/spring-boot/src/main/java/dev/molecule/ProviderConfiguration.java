@@ -10,6 +10,20 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.deploy-rollout", havingValue = "default")
+  @ConditionalOnMissingBean(DeployRollout.Provider.class)
+  DefaultRollout defaultRollout() {
+    return new DefaultRollout();
+  }
+
+  @Bean
+  BondConfiguration.Registration rolloutRegistration(
+      ObjectProvider<DeployRollout.Provider> provider) {
+    return registry ->
+        provider.ifAvailable(value -> new DeployRollout(registry).setProvider(value));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.content", havingValue = "markdown")
   @ConditionalOnMissingBean(Content.Provider.class)
   MarkdownContent markdown() {
