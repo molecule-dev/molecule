@@ -80,6 +80,7 @@
     "@molecule/api-oauth-client": "1.0.4",
     "@molecule/api-password-bcrypt": "1.1.3",
     "@molecule/api-permissions": "1.0.4",
+    "@molecule/api-permissions-custom": "1.0.5",
     "@molecule/api-queue": "1.1.2",
     "@molecule/api-queue-memory": "1.0.6",
     "@molecule/api-queue-rabbitmq": "1.1.4",
@@ -101,6 +102,8 @@
     "@molecule/api-travel": "1.0.4",
     "@molecule/api-uploads-s3": "1.3.3",
     "@molecule/api-weather": "1.0.5",
+    "@molecule/api-weather-open-meteo": "1.0.3",
+    "@molecule/api-weather-openweather": "1.0.3",
     "@molecule/api-web-content": "1.1.1",
     "@molecule/api-workflow": "1.0.4",
     "typescript": "6.0.3"

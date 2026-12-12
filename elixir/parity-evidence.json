@@ -1356,5 +1356,38 @@
         "path": "elixir/apps/molecule_core/test/providers_test.exs"
       }
     ]
+  },
+  "@molecule/api-permissions-custom": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/permissions_custom.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "scoped grants, conditions, wildcards, revocation and cleanup match npm",
+        "path": "elixir/apps/molecule_core/test/permissions_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-weather-open-meteo": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/weather.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published open-meteo requests, WMO codes, forecasts and errors",
+        "path": "elixir/apps/molecule_core/test/weather_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-weather-openweather": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/weather.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published openweather requests, WMO codes, forecasts and errors",
+        "path": "elixir/apps/molecule_core/test/weather_test.exs"
+      }
+    ]
   }
 }

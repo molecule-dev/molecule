@@ -3804,7 +3804,15 @@
       "source": "packages/api/bonds/permissions/custom",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-permissions"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "scoped grants, conditions, wildcards, revocation and cleanup match npm",
+          "path": "elixir/apps/molecule_core/test/permissions_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/permissions_custom.ex"]
     },
     "@molecule/api-process-lifecycle": {
       "group": "core",
@@ -5495,14 +5503,30 @@
       "source": "packages/api/bonds/weather/open-meteo",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-weather"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published open-meteo requests, WMO codes, forecasts and errors",
+          "path": "elixir/apps/molecule_core/test/weather_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/weather.ex"]
     },
     "@molecule/api-weather-openweather": {
       "group": "bonds",
       "source": "packages/api/bonds/weather/openweather",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-weather"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published openweather requests, WMO codes, forecasts and errors",
+          "path": "elixir/apps/molecule_core/test/weather_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/weather.ex"]
     },
     "@molecule/api-web-content": {
       "group": "core",
