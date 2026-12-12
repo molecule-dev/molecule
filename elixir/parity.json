@@ -1143,14 +1143,30 @@
       "source": "packages/api/bonds/ai-translation/deepl",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published deepl translation, batching, protected terms, language discovery, usage and retries",
+          "path": "elixir/apps/molecule_core/test/translations_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/translation.ex"]
     },
     "@molecule/api-ai-translation-google": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/google",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published google translation, batching, protected terms, language discovery, usage and retries",
+          "path": "elixir/apps/molecule_core/test/translations_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/translation.ex"]
     },
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",

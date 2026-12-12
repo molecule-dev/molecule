@@ -4638,5 +4638,27 @@
         "path": "elixir/apps/molecule_web/test/tag_test.exs"
       }
     ]
+  },
+  "@molecule/api-ai-translation-google": {
+    "implementation": ["elixir/apps/molecule_core/lib/translation.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published google translation, batching, protected terms, language discovery, usage and retries",
+        "path": "elixir/apps/molecule_core/test/translations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation-deepl": {
+    "implementation": ["elixir/apps/molecule_core/lib/translation.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published deepl translation, batching, protected terms, language discovery, usage and retries",
+        "path": "elixir/apps/molecule_core/test/translations_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

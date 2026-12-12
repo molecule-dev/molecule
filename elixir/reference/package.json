@@ -48,6 +48,8 @@
     "@molecule/api-ai-summarization": "1.1.2",
     "@molecule/api-ai-summarization-molecule": "1.1.2",
     "@molecule/api-ai-translation": "1.1.1",
+    "@molecule/api-ai-translation-deepl": "1.1.2",
+    "@molecule/api-ai-translation-google": "1.0.3",
     "@molecule/api-ai-translation-molecule": "1.1.3",
     "@molecule/api-ai-vector-store": "1.0.3",
     "@molecule/api-ai-vector-store-chroma": "1.0.3",
