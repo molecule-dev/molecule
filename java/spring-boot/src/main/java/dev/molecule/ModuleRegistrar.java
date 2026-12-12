@@ -84,6 +84,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "scheduler" -> bound(Scheduler.class);
       case "cron" -> bound(Cron.class);
       case "import-export" -> bound(ImportExport.class);
+      case "web-search" -> bound(WebSearch.class);
       case "geolocation" -> bound(Geolocation.class);
       case "esign" -> bound(Esign.class);
       case "webhook" -> bound(Webhook.class);

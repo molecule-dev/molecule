@@ -349,6 +349,17 @@
       }
     ]
   },
+  "@molecule/api-ai-decisions-molecule": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Broker.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-deepseek": {
     "status": "partial",
     "implementation": [
@@ -1379,6 +1390,17 @@
         "mode": "contract",
         "case": "contractGeolocation",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-molecule": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Broker.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
       }
     ]
   },
@@ -2723,6 +2745,20 @@
       }
     ]
   },
+  "@molecule/api-push-notifications-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Broker.java",
+      "java/core/src/main/java/dev/molecule/BrokerPush.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/QueueService.java"],
@@ -3381,12 +3417,29 @@
   },
   "@molecule/api-web-search": {
     "status": "verified",
-    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Provider.java",
+      "java/core/src/main/java/dev/molecule/WebSearch.java"
+    ],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedProviderAccess",
         "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-search-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Broker.java",
+      "java/core/src/main/java/dev/molecule/WebSearch.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
       }
     ]
   },

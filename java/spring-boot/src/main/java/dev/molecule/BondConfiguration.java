@@ -14,6 +14,24 @@ public class BondConfiguration {
       beans
           .getBeanProvider(Uploads.Provider.class)
           .ifAvailable(provider -> new Uploads(registry).setProvider(provider));
+      java.util.function.Supplier<Broker> broker =
+          () ->
+              new Broker(
+                  new Http(registry),
+                  env.getProperty("MOLECULE_API_KEY"),
+                  env.getProperty("MOLECULE_SERVICES_URL"),
+                  null);
+      if ("molecule".equals(env.getProperty("molecule.web-search")))
+        new WebSearch(registry).setProvider(broker.get().webSearch());
+      beans
+          .getBeanProvider(WebSearch.Provider.class)
+          .ifAvailable(provider -> new WebSearch(registry).setProvider(provider));
+      if ("molecule".equals(env.getProperty("molecule.geolocation")))
+        registry.bond("geolocation", broker.get().geolocation());
+      if ("molecule".equals(env.getProperty("molecule.push-notifications")))
+        new PushNotifications(registry).setProvider(new BrokerPush(broker.get()));
+      if (env.getProperty("molecule.ai-decisions.molecule", Boolean.class, false))
+        Decisions.providers(registry).setProvider("molecule", broker.get().decisions());
       var i18n = beans.getBeanProvider(I18n.Provider.class).getIfAvailable();
       if (i18n == null && "simple".equals(env.getProperty("molecule.i18n")))
         i18n = new SimpleI18n(env.getProperty("molecule.locale", "en"), true);
