@@ -9107,10 +9107,24 @@
   "@molecule/app-ide-panel-logic": {
     "status": "partial",
     "implementation": [
+      "packages/molecule_providers/lib/src/chat_history.dart",
+      "packages/molecule_providers/lib/src/chat_timeline.dart",
       "packages/molecule_providers/lib/src/ide_picker.dart",
       "packages/molecule_providers/lib/src/preferences.dart"
     ],
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/chat_timeline_test.dart",
+        "case": "IDE timeline orders stable ties, removes persisted commit duplicates and separates the queue"
+      },
+      {
+        "path": "packages/molecule_providers/test/chat_timeline_test.dart",
+        "case": "IDE timeline suppresses only matching live limits and restores stale anonymous notices"
+      },
+      {
+        "path": "packages/molecule_providers/test/chat_timeline_test.dart",
+        "case": "IDE work tray responds to overlays and the most recent request for user input"
+      },
       {
         "path": "packages/molecule_providers/test/ide_picker_test.dart",
         "case": "Explorer keeps local edits across hydration and shares folder changes until disposal"

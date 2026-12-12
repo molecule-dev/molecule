@@ -46,6 +46,7 @@ export 'src/ide_picker.dart';
 export 'src/voice.dart';
 export 'src/chat.dart';
 export 'src/chat_history.dart';
+export 'src/chat_timeline.dart';
 export 'src/inline_style.dart';
 export 'src/overlay_geometry.dart';
 export 'src/pointer_samples.dart';
