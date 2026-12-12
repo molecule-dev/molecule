@@ -2453,5 +2453,35 @@
         "case": "SqliteTest#test_rows"
       }
     ]
+  },
+  "@molecule/api-search-postgres": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/search/base.rb",
+      "lib/molecule/providers/search/postgres.rb",
+      "lib/molecule/providers/search/postgres_query.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/search_test.rb",
+        "case": "SearchTest#test_postgres"
+      }
+    ]
+  },
+  "@molecule/api-search-sqlite": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/search/base.rb",
+      "lib/molecule/providers/search/sqlite.rb",
+      "lib/molecule/providers/search/sqlite_query.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/search_test.rb",
+        "case": "SearchTest#test_sqlite"
+      }
+    ]
   }
 }

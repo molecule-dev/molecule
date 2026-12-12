@@ -1,7 +1,20 @@
 import { createProvider as meili } from '@molecule/api-search-meilisearch'
 import { createProvider as typesense } from '@molecule/api-search-typesense'
+import { createProvider as postgres } from '@molecule/api-search-postgres'
+import { createProvider as sqlite } from '@molecule/api-search-sqlite'
+import { createPool as sqlitePool } from '@molecule/api-database-sqlite'
+import * as db from '@molecule/api-database'
+import { createPool } from '@molecule/api-database-postgresql'
 const [name, index] = process.argv.slice(2)
-const p = (name === 'meilisearch' ? meili : typesense)()
+if (name === 'postgres')
+  db.setPool(createPool({ connectionString: process.env.MOLECULE_TEST_POSTGRESQL_URL, ssl: false }))
+if (name === 'sqlite') db.setPool(sqlitePool({ path: ':memory:' }))
+const p =
+  name === 'sqlite'
+    ? sqlite()
+    : name === 'postgres'
+      ? postgres({ tablePrefix: index + '_' })
+      : (name === 'meilisearch' ? meili : typesense)()
 const schema = {
   fields: { title: 'keyword', category: 'keyword', price: 'number' },
   searchableFields: ['title'],
@@ -52,7 +65,7 @@ try {
       results.push(row)
     } catch (e) {
       if (
-        !/^(Invalid search page or perPage|Invalid (Meilisearch|Typesense) filter field)$/.test(
+        !/^(page must be a safe integer of at least 1|Invalid search page or perPage|Invalid (Meilisearch|Typesense) filter field)$/.test(
           e.message,
         )
       )
@@ -63,4 +76,10 @@ try {
   console.log(JSON.stringify({ seq, results }))
 } finally {
   await p.deleteIndex(index)
+  if (name === 'sqlite') await db.end()
+  if (name === 'postgres') {
+    if (!/^npmruby[a-f0-9]+$/.test(index)) throw new Error('Bad test index')
+    await db.query('DROP TABLE "' + index + '_schema_meta"')
+    await db.end()
+  }
 }

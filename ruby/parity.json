@@ -2336,7 +2336,7 @@
     "version": "1.0.5",
     "sha256": "d8acdd1241f1d2f384b018ecf9123ccda7d4f255b01e8dbdd01b7a367ef5bcf2",
     "dependencies": ["@molecule/api-database", "@molecule/api-search"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-search-sqlite": {
     "group": "bonds",
@@ -2344,7 +2344,7 @@
     "version": "1.0.2",
     "sha256": "5700a2c95c7ea3ebbf35a7d0bdb577828839a756bb84d11a24ad08d784f427db",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-database", "@molecule/api-search"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-search-typesense": {
     "group": "bonds",

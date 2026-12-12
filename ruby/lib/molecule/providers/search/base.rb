@@ -7,24 +7,8 @@ require 'securerandom'
 module Molecule
   module Providers
     module Search
-      # Search transport does not follow redirects or expose API keys in exceptions.
-      class Base
-        # Preserve status and service error code without logging the response body.
-        class RequestError < StandardError
-          attr_reader :status, :code
-
-          def initialize(response)
-            @status = response.code.to_i
-            @code = JSON.parse(response.body)['code'] if response.body&.start_with?('{')
-            super("Search service returned HTTP #{@status}")
-          end
-        end
-
-        def initialize(url, headers)
-          @url = url.chomp('/')
-          @headers = headers
-        end
-
+      # Shared validation, timing and safe rendering for search adapters.
+      module Results
         def search(index, query)
           page = query.fetch(:page, 1)
           size = query.fetch(:perPage, 20)
@@ -45,6 +29,34 @@ module Molecule
           raise RangeError, 'Invalid search page or perPage'
         end
 
+        def highlight(text, marker)
+          text.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
+              .gsub("#{marker}[", '<em>').gsub("#{marker}]", '</em>')
+        end
+      end
+
+      # Search transport does not follow redirects or expose API keys in exceptions.
+      class Base
+        include Results
+
+        # Preserve status and service error code without logging the response body.
+        class RequestError < StandardError
+          attr_reader :status, :code
+
+          def initialize(response)
+            @status = response.code.to_i
+            @code = JSON.parse(response.body)['code'] if response.body&.start_with?('{')
+            super("Search service returned HTTP #{@status}")
+          end
+        end
+
+        def initialize(url, headers)
+          @url = url.chomp('/')
+          @headers = headers
+        end
+
+        private
+
         def filters(query, service)
           query.fetch(:filters, {}).map do |field, value|
             raise ArgumentError, "Invalid #{service} filter field" unless /\A[\p{L}\p{N}_.-]+\z/.match?(field.to_s)
@@ -55,11 +67,6 @@ module Molecule
 
         def sort(query) = Array(query[:sort]).map { |item| "#{item[:field]}:#{item[:direction]}" }
         def escape(value) = URI.encode_www_form_component(value).gsub('+', '%20')
-
-        def highlight(text, marker)
-          text.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
-              .gsub("#{marker}[", '<em>').gsub("#{marker}]", '</em>')
-        end
 
         def request(method, path, body = nil)
           url = URI(@url + path)

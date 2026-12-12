@@ -8,6 +8,30 @@ require_relative '../../lib/molecule/providers/search/typesense'
 class SearchTest < Minitest::Test
   Search = Molecule::Providers::Search
 
+  def test_sqlite
+    require_relative '../../lib/molecule/providers/search/sqlite'
+    require_relative '../../lib/molecule/providers/sql/pool'
+    pool = Molecule::Providers::Sql::Pool.new(:sqlite, ':memory:')
+    Molecule::Database.pool = pool
+    exercise('sqlite', Search::Sqlite.new)
+  ensure
+    pool&.close
+    %i[database datastore].each { |slot| Molecule::Bond.unexpect_bond(slot) }
+    Molecule::Bond.reset
+  end
+
+  def test_postgres
+    pool = postgres_pool
+    Molecule::Database.pool = pool
+    prefix = "ref#{SecureRandom.hex(5)}_"
+    exercise('postgres', Search::Postgres.new(prefix:))
+  ensure
+    pool&.query("DROP TABLE IF EXISTS #{prefix}schema_meta")
+    pool&.close
+    %i[database datastore].each { |slot| Molecule::Bond.unexpect_bond(slot) }
+    Molecule::Bond.reset
+  end
+
   def test_meilisearch
     exercise('meilisearch', Search::Meilisearch.new)
   end
@@ -17,6 +41,12 @@ class SearchTest < Minitest::Test
   end
 
   private
+
+  def postgres_pool
+    require_relative '../../lib/molecule/providers/search/postgres'
+    require_relative '../../lib/molecule/providers/sql/pool'
+    Molecule::Providers::Sql::Pool.new(:postgresql, ENV.fetch('MOLECULE_TEST_POSTGRESQL_URL'))
+  end
 
   def exercise(name, provider)
     index = "ruby#{SecureRandom.hex(8)}"
