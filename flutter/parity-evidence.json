@@ -11764,6 +11764,116 @@
     ],
     "sourceSha256": "15160e63549312f25c2f8a12434f93302477731784e7fdee33fd507c47e2ef49"
   },
+  "@molecule/app-mind-map-canvas-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/mind.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map immutable edits share untouched paths and reveal added children"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map sectors, centered tree axes, origin, custom spacing and hidden edges"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map supports selection, edit once, escape, collapse, expansion and add"
+      }
+    ],
+    "sourceSha256": "03e989543f069b07596b87ae7b9c553e53854d3407aadc38ef7a877faeb54ed9"
+  },
+  "@molecule/app-mind-map-canvas-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/mind.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map immutable edits share untouched paths and reveal added children"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map sectors, centered tree axes, origin, custom spacing and hidden edges"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map supports selection, edit once, escape, collapse, expansion and add"
+      }
+    ],
+    "sourceSha256": "cb62e4acecbecbd17ea7d98fb9d6ee9420e3af7acf6506fd7830450cf343efe1"
+  },
+  "@molecule/app-mind-map-canvas-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/mind.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map immutable edits share untouched paths and reveal added children"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map sectors, centered tree axes, origin, custom spacing and hidden edges"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map supports selection, edit once, escape, collapse, expansion and add"
+      }
+    ],
+    "sourceSha256": "153d7e86b3207411618739eaeba6ef1d573412ac963b44294595a27f0ea45a2b"
+  },
+  "@molecule/app-mind-map-canvas-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/mind.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map immutable edits share untouched paths and reveal added children"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map sectors, centered tree axes, origin, custom spacing and hidden edges"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map supports selection, edit once, escape, collapse, expansion and add"
+      }
+    ],
+    "sourceSha256": "30d0892ea58a9549cf0538ca97377c9d403b4bbfdfb45c7fcbe9d7cb6b757cb6"
+  },
+  "@molecule/app-mind-map-canvas-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/mind.dart",
+      "packages/molecule_features/lib/src/viewport.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map immutable edits share untouched paths and reveal added children"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map sectors, centered tree axes, origin, custom spacing and hidden edges"
+      },
+      {
+        "path": "packages/molecule_features/test/mind_test.dart",
+        "case": "mind map supports selection, edit once, escape, collapse, expansion and add"
+      }
+    ],
+    "sourceSha256": "5097a0ad179407eb0bc5e2558482ca87c3644934cac323d7e9f5fcc9ce689b79"
+  },
   "@molecule/app-mini-calendar-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/calendar.dart"],
