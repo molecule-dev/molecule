@@ -491,6 +491,17 @@
       }
     ]
   },
+  "@molecule/api-content-moderation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentModeration.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
   "@molecule/api-database-postgresql": {
     "status": "partial",
     "implementation": [
@@ -640,6 +651,17 @@
         "mode": "local-live",
         "case": "publishedPostgres",
         "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+      }
+    ]
+  },
+  "@molecule/api-git-provider": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/GitProviders.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
       }
     ]
   },
@@ -1316,6 +1338,28 @@
       }
     ]
   },
+  "@molecule/api-payments": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Payments.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ProjectArchive.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/QueueService.java"],
@@ -1621,6 +1665,17 @@
       }
     ]
   },
+  "@molecule/api-staging": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Staging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
   "@molecule/api-text-provenance": {
     "status": "verified",
     "implementation": [
@@ -1657,6 +1712,17 @@
         "mode": "contract",
         "case": "publishedValidation",
         "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-wearable": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Wearables.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
       }
     ]
   },

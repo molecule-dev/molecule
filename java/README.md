@@ -51,3 +51,9 @@ Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Jav
 | `molecule.comments`, `molecule.realtime` | `true` to enable                                                                      |
 
 AI adapters currently support non-streaming text chat. The wire tests intercept the published clients' requests and compare URLs, authentication headers, JSON bodies, text events and token usage with the JVM adapters. No language model grades the responses.
+
+## Injecting API modules
+
+The generated `spring-boot/src/main/resources/dev/molecule/modules.json` catalog lists verified core, utility and locale packages in this revision. Set `molecule.modules` to a comma-separated list of those package names. Each entry registers a Spring bean under its full npm name. For example, with `molecule.modules=@molecule/api-cache,@molecule/api-locales-cache` and `molecule.cache=memory`, inject `CacheService` and use `@Qualifier("@molecule/api-locales-cache")` to select its `LocaleCatalog`. Provider categories still require a configured bond to perform operations. Utility classes keep their static APIs and expose a primary operation as a functional interface in `ModuleRegistrar`.
+
+The PostgreSQL leadership bond holds a dedicated database session. Call `acquireLeadership` to start contending and `releaseLeadership` to stop. The feature flag provider creates the `feature_flags` table if absent. Email and SMS capture providers record activity locally unless a delivery provider is supplied to `Capture`. Use a test activity sink to inspect captured messages.

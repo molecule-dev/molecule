@@ -1616,7 +1616,15 @@
       "source": "packages/api/core/moderation",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRegistries",
+          "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ContentModeration.java"]
     },
     "@molecule/api-content-moderation-molecule": {
       "group": "bonds",
@@ -2325,7 +2333,15 @@
       "source": "packages/api/core/git-provider",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRegistries",
+          "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/GitProviders.java"]
     },
     "@molecule/api-git-provider-gitea": {
       "group": "bonds",
@@ -3888,7 +3904,15 @@
       "source": "packages/api/core/payments",
       "version": "1.2.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRegistries",
+          "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Payments.java"]
     },
     "@molecule/api-payments-apple": {
       "group": "bonds",
@@ -4031,7 +4055,15 @@
       "source": "packages/api/core/project-archive",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRegistries",
+          "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ProjectArchive.java"]
     },
     "@molecule/api-project-archive-external-state-d1": {
       "group": "bonds",
@@ -5421,7 +5453,15 @@
       "source": "packages/api/core/staging",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRegistries",
+          "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Staging.java"]
     },
     "@molecule/api-staging-docker-compose": {
       "group": "staging",
@@ -5718,7 +5758,15 @@
       "source": "packages/api/core/wearable",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRegistries",
+          "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Wearables.java"]
     },
     "@molecule/api-wearable-fitbit": {
       "group": "bonds",

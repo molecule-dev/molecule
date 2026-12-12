@@ -407,12 +407,22 @@ def main() -> None:
                 class_name = case["path"].split("/src/test/java/")[-1][:-5].replace("/", ".")
                 if (class_name, case["case"]) not in passed:
                     parser.error(f"{name} has no passing result for {class_name}.{case['case']}")
+    # The CLI consumes this list from the exact reactor revision it checks out.
+    modules = [
+        name for name, entry in packages.items()
+        if entry["status"] == "verified" and entry["group"] in {"core", "locales", "utilities"}
+    ]
+    catalog = JAVA / "spring-boot/src/main/resources/dev/molecule/modules.json"
     outputs = {
         JAVA / "parity.json": subprocess.run(["node_modules/.bin/prettier", "--parser", "json"], cwd=ROOT, text=True, capture_output=True, check=True, input=json.dumps(
             {"schemaVersion": 1, "packages": packages}, indent=2
         )
         ).stdout,
         JAVA / "PARITY.md": scorecard(packages),
+        catalog: subprocess.run(
+            ["node_modules/.bin/prettier", "--parser", "json"], cwd=ROOT, text=True,
+            capture_output=True, check=True, input=json.dumps(modules)
+        ).stdout,
     }
     if args.check:
         stale = [

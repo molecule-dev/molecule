@@ -1,0 +1,142 @@
+package dev.molecule;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.*;
+import org.springframework.beans.factory.support.*;
+import org.springframework.context.EnvironmentAware;
+import org.springframework.context.annotation.ImportBeanDefinitionRegistrar;
+import org.springframework.core.env.Environment;
+import org.springframework.core.type.AnnotationMetadata;
+
+/** Opt-in Spring beans named by npm package for cross-language configuration. */
+public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, EnvironmentAware {
+  public interface Slugifier {
+    String slugify(String value);
+  }
+
+  public interface Scorer {
+    double pureScore(RankScore.Item item);
+  }
+
+  public interface Schedule {
+    Optional<String> nextOccurrence(RecurringSchedule.Rule rule);
+  }
+
+  public interface Review {
+    SpacedRepetition.State reviewSm2(SpacedRepetition.State state, int grade);
+  }
+
+  public interface Fingerprint {
+    String fingerprintError(StackFingerprint.Input input, StackFingerprint.Options options);
+  }
+
+  public interface EmailValidator {
+    boolean isEmail(String value);
+  }
+
+  private Environment env;
+
+  public void setEnvironment(Environment environment) {
+    env = environment;
+  }
+
+  static List<String> catalog() {
+    try (var input = ModuleRegistrar.class.getResourceAsStream("modules.json")) {
+      return List.of(new ObjectMapper().readValue(Objects.requireNonNull(input), String[].class));
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
+    }
+  }
+
+  private static BeanDefinitionBuilder bound(Class<?> service, Object... arguments) {
+    var builder =
+        BeanDefinitionBuilder.genericBeanDefinition(service)
+            .addConstructorArgReference("bondRegistry");
+    for (var arg : arguments) builder.addConstructorArgValue(arg);
+    return builder;
+  }
+
+  private static BeanDefinitionBuilder locale(String key) {
+    return BeanDefinitionBuilder.genericBeanDefinition(
+        LocaleCatalog.class,
+        () -> {
+          try {
+            return LocaleCatalog.load(key);
+          } catch (IOException error) {
+            throw new UncheckedIOException(error);
+          }
+        });
+  }
+
+  private static BeanDefinitionBuilder category(String key) {
+    var name = key.toUpperCase(Locale.ROOT).replace('-', '_');
+    for (var kind : NamedProviders.Category.values())
+      if (kind.name().equals(name)) return bound(NamedProviders.class, kind, Object.class);
+    return bound(Provider.class, Provider.Category.valueOf(name), Object.class);
+  }
+
+  private BeanDefinitionBuilder definition(String key) {
+    if (key.startsWith("locales-")) return locale(key.substring("locales-".length()));
+    return switch (key) {
+      case "activity" -> bound(Activity.class);
+      case "agent-transcript" -> bound(AgentTranscript.class);
+      case "analytics" -> bound(Analytics.class);
+      case "cache" -> bound(CacheService.class);
+      case "config" -> bound(Config.class);
+      case "content-moderation" -> bound(ContentModeration.class, Object.class, Object.class);
+      case "deploy-target" -> bound(DeployTargets.class, Object.class);
+      case "document-text" -> bound(DocumentText.class);
+      case "emails" -> bound(Emails.class);
+      case "external-auth" -> bound(ExternalAuth.class);
+      case "feature-flags" -> bound(FeatureFlags.class);
+      case "git-provider" -> BeanDefinitionBuilder.genericBeanDefinition(GitProviders.class);
+      case "instance-leadership" -> bound(InstanceLeadership.class);
+      case "logger" -> bound(Logging.class);
+      case "password" -> bound(Passwords.class, env.getProperty("SALT_ROUNDS", "12"));
+      case "payments" -> BeanDefinitionBuilder.genericBeanDefinition(Payments.class, Payments::new);
+      case "project-archive" ->
+          bound(ProjectArchive.class, Object.class, ProjectArchive.ExternalState.class);
+      case "queue" -> bound(QueueService.class);
+      case "rate-limit" -> bound(RateLimit.class);
+      case "screenshots" -> bound(Screenshots.class);
+      case "sms" -> bound(Sms.class);
+      case "staging" -> bound(Staging.class, Object.class);
+      case "text-provenance" -> bound(TextProvenance.class);
+      case "two-factor" -> bound(TwoFactor.class);
+      case "wearable" -> bound(Wearables.class, Object.class);
+      case "rank-score" ->
+          BeanDefinitionBuilder.genericBeanDefinition(Scorer.class, () -> RankScore::pureScore);
+      case "recurring-schedule" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Schedule.class, () -> RecurringSchedule::nextOccurrence);
+      case "slug" ->
+          BeanDefinitionBuilder.genericBeanDefinition(Slugifier.class, () -> Slugs::slugify);
+      case "spaced-repetition" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Review.class, () -> SpacedRepetition::reviewSm2);
+      case "stack-fingerprint" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              Fingerprint.class, () -> StackFingerprint::fingerprintError);
+      case "utilities-validation" ->
+          BeanDefinitionBuilder.genericBeanDefinition(
+              EmailValidator.class, () -> Validation::isEmail);
+      default -> category(key);
+    };
+  }
+
+  @Override
+  public void registerBeanDefinitions(
+      AnnotationMetadata metadata, BeanDefinitionRegistry registry) {
+    var selected = env.getProperty("molecule.modules", "");
+    if (selected.isBlank()) return;
+    var supported = Set.copyOf(catalog());
+    for (String name : selected.split(",")) {
+      if (!supported.contains(name))
+        throw new IllegalArgumentException("Unknown Java API module: " + name);
+      registry.registerBeanDefinition(
+          name, definition(name.substring("@molecule/api-".length())).getBeanDefinition());
+    }
+  }
+}

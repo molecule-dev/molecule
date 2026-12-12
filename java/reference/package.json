@@ -114,6 +114,12 @@
     "@molecule/api-sms-capture": "1.0.4",
     "@molecule/api-emails-capture": "1.0.5",
     "@molecule/api-sms-vonage": "1.0.3",
-    "@molecule/api-sms-twilio": "1.0.3"
+    "@molecule/api-sms-twilio": "1.0.3",
+    "@molecule/api-staging": "1.0.3",
+    "@molecule/api-git-provider": "1.0.7",
+    "@molecule/api-project-archive": "1.0.3",
+    "@molecule/api-wearable": "1.0.4",
+    "@molecule/api-content-moderation": "1.1.1",
+    "@molecule/api-payments": "1.2.4"
   }
 }
