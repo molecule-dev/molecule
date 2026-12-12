@@ -91,7 +91,7 @@ class KanbanBoard<T>(
 
   private fun snapshot(item: KanbanCard<T>) = item.copy(data = options.copyData(item.data))
 
-  fun getColumns() = boardState.columns.map { col -> col.copy(cards = col.cards.map(::snapshot)) }
+  fun getColumns() = boardState.columns.map { col -> col.copy(cards = col.cards.map { snapshot(it) }) }
 
   fun getState() = boardState.copy(columns = getColumns())
 
@@ -223,6 +223,90 @@ class KanbanBoard<T>(
 }
 
 @Composable
+fun <T> MoleculeKanbanColumnHeader(
+  column: KanbanColumn<T>,
+  headerActions: (@Composable (KanbanColumn<T>) -> Unit)? = null,
+) {
+  val tokens = LocalTokens.current
+  Row(
+    Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(tokens.gap),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      column.title,
+      Modifier.weight(1f).semantics { heading() },
+      style = MaterialTheme.typography.titleMedium,
+      color = column.tone?.let { tokens.color(it.key) } ?: MaterialTheme.colorScheme.onSurface,
+    )
+    Text(column.cards.size.toString())
+    headerActions?.invoke(column)
+  }
+}
+
+@Composable
+fun <T> MoleculeKanbanCard(
+  card: KanbanCard<T>,
+  title: (T) -> String,
+  modifier: Modifier = Modifier,
+  onClick: (() -> Unit)? = null,
+  body: (@Composable (T) -> Unit)? = null,
+  cardFooter: (@Composable (T) -> Unit)? = null,
+) {
+  val clickableModifier = if (onClick == null) modifier else modifier.clickable { onClick() }
+  Box(clickableModifier.fillMaxWidth()) {
+    MoleculeCard {
+      Text(title(card.data), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
+      body?.invoke(card.data)
+      cardFooter?.invoke(card.data)
+    }
+  }
+}
+
+@Composable
+fun <T> MoleculeKanbanBoard(
+  columns: List<KanbanColumn<T>>,
+  title: (T) -> String,
+  modifier: Modifier = Modifier,
+  onCardClick: ((KanbanCard<T>, KanbanColumn<T>) -> Unit)? = null,
+  headerActions: (@Composable (KanbanColumn<T>) -> Unit)? = null,
+  footer: (@Composable (KanbanColumn<T>) -> Unit)? = null,
+  body: (@Composable (T) -> Unit)? = null,
+  cardFooter: (@Composable (T) -> Unit)? = null,
+) {
+  val tokens = LocalTokens.current
+  val gap = tokens.gap
+  Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
+    columns.forEach { col ->
+      key(col.id) {
+        Column(
+          Modifier
+            .width(tokens.width * 0.7f)
+            .heightIn(min = tokens.control * 3)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .padding(gap),
+          verticalArrangement = Arrangement.spacedBy(gap),
+        ) {
+          MoleculeKanbanColumnHeader(col, headerActions)
+          col.cards.forEach { card ->
+            key(card.id) {
+              MoleculeKanbanCard(
+                card = card,
+                title = title,
+                onClick = onCardClick?.let { cb -> { cb(card, col) } },
+                body = body,
+                cardFooter = cardFooter,
+              )
+            }
+          }
+          footer?.invoke(col)
+        }
+      }
+    }
+  }
+}
+
+@Composable
 fun <T> MoleculeKanbanBoard(
   board: KanbanBoard<T>,
   title: (T) -> String,
@@ -231,6 +315,7 @@ fun <T> MoleculeKanbanBoard(
   footer: (@Composable (KanbanColumn<T>) -> Unit)? = null,
   body: (@Composable (T) -> Unit)? = null,
   cardFooter: (@Composable (T) -> Unit)? = null,
+  modifier: Modifier = Modifier,
 ) {
   val boardState = board.getState()
   val bounds = remember(board) { mutableMapOf<String, Rect>() }
@@ -252,7 +337,7 @@ fun <T> MoleculeKanbanBoard(
     board.setActiveCard(null)
     board.setActiveColumn(null)
   }
-  Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
+  Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
     boardState.columns.forEach { col ->
       key(col.id) {
         val targeted = boardState.activeColumnId == col.id

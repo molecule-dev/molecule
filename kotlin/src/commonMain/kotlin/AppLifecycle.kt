@@ -39,6 +39,10 @@ interface LifecycleProvider : AutoCloseable {
   fun onUrlOpen(listener: (String) -> Unit): () -> Unit
 
   fun onMemoryWarning(listener: () -> Unit): () -> Unit
+
+  fun networkOrDefault(): NetworkStatus = network ?: NetworkStatus(true, ConnectionType.Unknown)
+
+  fun destroy() = close()
 }
 
 val lifecycleKey = Key<LifecycleProvider>("lifecycle")

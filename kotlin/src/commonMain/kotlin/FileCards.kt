@@ -167,6 +167,8 @@ fun MoleculeFileDropzone(
   onRejected: (List<PickedFile>) -> Unit = {},
   disabled: Boolean = false,
   drops: Flow<List<PickedFile>>? = null,
+  modifier: Modifier = Modifier,
+  onPickError: (Exception) -> Unit = {},
   content: ContentSlot? = null,
 ) {
   val scope = rememberCoroutineScope()
@@ -182,7 +184,21 @@ fun MoleculeFileDropzone(
   }
   val receive by androidx.compose.runtime.rememberUpdatedState<(List<PickedFile>) -> Unit>({ files -> if (!disabled) accept(files) })
   LaunchedEffect(drops) { drops?.collect { receive(it) } }
-  Button(enabled = !disabled, onClick = { scope.launch { receive(picker.pickFiles(options.copy(includeRejected = true))) } }) {
+  Button(
+    modifier = modifier,
+    enabled = !disabled,
+    onClick = {
+      scope.launch {
+        try {
+          receive(picker.pickFiles(options.copy(includeRejected = true)))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+          throw cancelled
+        } catch (ex: Exception) {
+          onPickError(ex)
+        }
+      }
+    },
+  ) {
     if (content != null) {
       content()
     } else {
@@ -193,7 +209,7 @@ fun MoleculeFileDropzone(
           ) {
             t("ui.fileField.browse", "Browse files")
           } else {
-            t("fileDropzone.prompt", "Drop files here or click to browse")
+            t("fileDropzone.dropHere", "Drop files here or click to browse")
           },
         )
         if (options.accept != "*") Text(t("fileDropzone.accepts", "Accepts: {{accept}}", mapOf("accept" to options.accept)))

@@ -192,32 +192,37 @@ private class LocalTable<T>(
     clamp()
   }
 
+  private var disposed = false
+
   private fun clamp() {
     offset = offset.coerceIn(0, (count(filteredRows.size) - 1).coerceAtLeast(0))
   }
 
   private fun changed(resetPage: Boolean = false) {
+    if (disposed) return
     if (resetPage) offset = 0
     clamp()
     notify?.invoke(this)
   }
 
   override fun page(index: Int) {
+    if (disposed) return
     offset = index
     changed()
   }
 
   override fun resize(size: Int) {
+    if (disposed) return
     require(size > 0)
-    offset = offset * (this.size ?: 1) / size
     this.size = size
-    changed()
+    changed(resetPage = true)
   }
 
   override fun sort(
     column: String,
     descending: Boolean,
   ) {
+    if (disposed) return
     require(columns.any { it.id == column && it.sortable })
     val next = TableSort(column, descending)
     sorting = if (multiSort) sorting.filterNot { it.column == column } + next else listOf(next)
@@ -225,6 +230,7 @@ private class LocalTable<T>(
   }
 
   override fun clearSort() {
+    if (disposed) return
     sorting = emptyList()
     changed()
   }
@@ -233,28 +239,33 @@ private class LocalTable<T>(
     column: String,
     value: String,
   ) {
+    if (disposed) return
     require(columns.any { it.id == column && it.filterable })
     filters = filters + (column to value)
     changed(true)
   }
 
   override fun removeFilter(column: String) {
+    if (disposed) return
     filters = filters - column
     changed(true)
   }
 
   override fun clearFilters() {
+    if (disposed) return
     filters = emptyMap()
     changed(true)
   }
 
   override fun select(index: Int) {
+    if (disposed) return
     require(index in data.indices)
     selectedIndices = if (multiple) selectedIndices + index else setOf(index)
     changed()
   }
 
   override fun deselect(index: Int) {
+    if (disposed) return
     selectedIndices = selectedIndices - index
     changed()
   }
@@ -291,6 +302,7 @@ private class LocalTable<T>(
   }
 
   override fun destroy() {
+    disposed = true
     notify = null
     activate = null
     data = emptyList()
@@ -301,6 +313,14 @@ private class LocalTable<T>(
     offset = 0
   }
 }
+
+fun Registry.setDataTableProvider(provider: DataTableProvider) = bond(dataTableKey, provider)
+
+fun Registry.hasDataTableProvider(): Boolean = isBonded(dataTableKey)
+
+fun Registry.getDataTableProvider(): DataTableProvider = getProvider(dataTableKey)
+
+fun <T> Registry.createDataTable(options: TableOptions<T>): DataTable<T> = getDataTableProvider().createTable(options)
 
 @Composable
 fun <T> MoleculeDataTable(

@@ -41,6 +41,8 @@ data class TourOptions(
   val showProgress: Boolean = true,
   val showButtons: Boolean = true,
   val overlay: Boolean = true,
+  val overlayOverride: Boolean? = null,
+  val showButtonsOverride: Boolean? = null,
 )
 
 interface Tour {
@@ -49,6 +51,10 @@ interface Tour {
   val index: Int
   val preparing: Boolean
   val step get() = if (active) options.steps.getOrNull(index) else null
+
+  fun hasOverlay(): Boolean = options.overlayOverride ?: options.overlay
+
+  fun hasButtons(): Boolean = options.showButtonsOverride ?: options.showButtons
 
   suspend fun start()
 
@@ -68,6 +74,14 @@ interface TourProvider {
 }
 
 val tourKey = Key<TourProvider>("tour")
+
+fun Registry.setTourProvider(provider: TourProvider) = bond(tourKey, provider)
+
+fun Registry.getTourProvider(): TourProvider? = get(tourKey)
+
+fun Registry.hasTourProvider(): Boolean = isBonded(tourKey)
+
+fun Registry.requireTourProvider(): TourProvider = get(tourKey) ?: error("Tour provider not configured. Bond a tour provider first.")
 
 object ComposeTours : TourProvider {
   override val name = "compose"

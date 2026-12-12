@@ -57,6 +57,8 @@ data class ShareAttachment(
 interface ShareProvider {
   val capabilities: ShareCapabilities
 
+  fun canShare(): Boolean = capabilities.supported
+
   fun canShareContent(options: ShareOptions): Boolean
 
   suspend fun share(options: ShareOptions): ShareResult
@@ -78,6 +80,25 @@ interface ShareProvider {
 }
 
 val shareKey = Key<ShareProvider>("share")
+
+fun Registry.canShare(): Boolean = get(shareKey)?.canShare() == true
+
+fun Registry.canShareContent(options: ShareOptions): Boolean = get(shareKey)?.canShareContent(options) == true
+
+suspend fun FilesystemProvider.shareFile(
+  location: FileLocation,
+  name: String? = null,
+  mimeType: String? = null,
+): PickedFile {
+  val info = stat(location)
+  val fileName = name ?: info.name
+  return PickedFile(
+    name = fileName,
+    size = info.size,
+    type = mimeType ?: info.mimeType ?: fileMimeType(fileName),
+    read = { readFileAsBlob(location) },
+  )
+}
 
 class NativeShare(
   override val capabilities: ShareCapabilities,

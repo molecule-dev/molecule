@@ -28,15 +28,19 @@ class AndroidFilePicker(
       check(waiting == null)
       val result = CompletableDeferred<List<Uri>>()
       waiting = result
-      val types = options.accept.split(',').map(String::trim)
-      val mime = if (types.all { '/' in it } && !options.includeRejected) types.toTypedArray() else arrayOf("*/*")
-      try {
-        if (options.multiple) multiple.launch(mime) else single.launch(mime)
-      } catch (failure: Exception) {
-        waiting = null
-        throw failure
-      }
-      val files = result.await()
+      val types =
+        options.accept
+          .split(',')
+          .map(String::trim)
+          .filter { it.isNotEmpty() }
+      val mime = if (types.isNotEmpty() && types.all { '/' in it }) types.toTypedArray() else arrayOf("*/*")
+      val files =
+        try {
+          if (options.multiple) multiple.launch(mime) else single.launch(mime)
+          result.await()
+        } finally {
+          if (waiting === result) waiting = null
+        }
       withContext(Dispatchers.IO) { options.select(files.mapNotNull { resolver.pickedFile(it) }) }
     }
 }

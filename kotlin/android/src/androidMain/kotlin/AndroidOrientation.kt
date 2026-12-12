@@ -19,6 +19,7 @@ class AndroidOrientation(
   private val orientations =
     mapOf(
       ScreenLock.Any to ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR,
+      ScreenLock.Natural to ActivityInfo.SCREEN_ORIENTATION_NOSENSOR,
       ScreenLock.Portrait to ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
       ScreenLock.Landscape to ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
       ScreenLock.PortraitPrimary to ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,

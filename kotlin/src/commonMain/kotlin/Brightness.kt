@@ -28,9 +28,13 @@ data class BrightnessCapabilities(
   val maxBrightness: Float = 1f,
 )
 
+fun clampBrightness(value: Float): Float = value.coerceIn(0f, 1f)
+
 fun brightnessPercentage(value: Float) = (value * 100).roundToInt()
 
 fun brightnessFromPercentage(value: Int) = value / 100f
+
+fun brightnessFromPercentage(value: Double): Float = (value / 100.0).toFloat()
 
 interface BrightnessProvider {
   suspend fun getState(): BrightnessState

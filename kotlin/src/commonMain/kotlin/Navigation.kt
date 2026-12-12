@@ -34,11 +34,16 @@ fun stringifyQuery(query: RouteQuery): String {
   return if (values.isEmpty())"" else values.joinToString("&", "?")
 }
 
+private var nextLocationKeyCounter = 0L
+
+internal fun generateLocationKey(): String = "loc-${++nextLocationKeyCounter}"
+
 data class RouteLocation(
   val pathname: String,
   val search: String = "",
   val hash: String = "",
   val state: Any? = null,
+  val key: String = generateLocationKey(),
 ) {
   val url get() = pathname + search + hash
   val query get() = parseQuery(search)
@@ -47,10 +52,20 @@ data class RouteLocation(
 fun parseLocation(
   path: String,
   state: Any? = null,
+  basePathname: String? = null,
 ): RouteLocation {
-  val base = path.substringBefore('#')
+  val trimmed = path
+  if (trimmed.startsWith("?")) {
+    val base = trimmed.substringBefore('#')
+    val hash = trimmed.drop(base.length)
+    return RouteLocation(basePathname ?: "/", base, hash, state)
+  }
+  if (trimmed.startsWith("#")) {
+    return RouteLocation(basePathname ?: "/", "", trimmed, state)
+  }
+  val base = trimmed.substringBefore('#')
   val pathname = base.substringBefore('?')
-  return RouteLocation(pathname.ifEmpty { "/" }, base.drop(pathname.length), path.drop(base.length), state)
+  return RouteLocation(pathname.ifEmpty { basePathname ?: "/" }, base.drop(pathname.length), trimmed.drop(base.length), state)
 }
 
 data class RouteDefinition(
@@ -60,12 +75,14 @@ data class RouteDefinition(
   val requiresAuth: Boolean = false,
   val roles: Set<String> = emptySet(),
   val children: List<RouteDefinition> = emptyList(),
+  val meta: Map<String, Any?> = emptyMap(),
 )
 
 data class RouteMatch(
   val pathname: String,
   val params: Map<String, String>,
   val exact: Boolean,
+  val path: String = pathname,
 )
 
 private val namedPart = Regex("""^:([A-Za-z0-9_-]+)(\?)?(.*)$""")
@@ -117,7 +134,7 @@ fun matchRoute(
     val value = match.groupValues[i + 1]
     if (value.isNotEmpty() || key == "*")params[key] = decodeRoute(value)
   }
-  return RouteMatch(match.value, params, match.value == pathname)
+  return RouteMatch(match.value, params, match.value == pathname, pattern)
 }
 
 enum class NavigationAction { Push, Replace, Pop }
@@ -142,6 +159,57 @@ data class NavigateOptions(
   val preserveHash: Boolean = false,
 )
 
+interface AppRouter {
+  val location: kotlinx.coroutines.flow.StateFlow<RouteLocation>
+
+  fun getLocation(): RouteLocation
+
+  fun getParams(): Map<String, String>
+
+  fun getQuery(): RouteQuery
+
+  fun getQueryParam(key: String): String?
+
+  fun getHash(): String
+
+  fun isActive(
+    path: String,
+    exact: Boolean = false,
+  ): Boolean
+
+  fun createHref(path: String): String
+
+  fun generatePath(
+    name: String,
+    params: Map<String, String> = emptyMap(),
+    query: RouteQuery = emptyMap(),
+  ): String
+
+  suspend fun navigate(
+    path: String,
+    options: NavigateOptions = NavigateOptions(),
+  ): Boolean
+
+  suspend fun navigateTo(
+    name: String,
+    params: Map<String, String> = emptyMap(),
+    query: RouteQuery = emptyMap(),
+    options: NavigateOptions = NavigateOptions(),
+  ): Boolean
+
+  fun go(delta: Int)
+
+  fun back()
+
+  fun forward()
+
+  fun subscribe(listener: RouteListener): () -> Unit
+
+  fun addGuard(guard: RouteGuard): () -> Unit
+
+  fun destroy()
+}
+
 val navigationKey = Key<Navigation>("routing")
 
 class Navigation(
@@ -149,11 +217,11 @@ class Navigation(
   routes: List<RouteDefinition> = emptyList(),
   private val basePath: String = "",
   private val hashMode: Boolean = false,
-) {
+) : AppRouter {
   private val history = entries.ifEmpty { listOf("/") }.map { parseLocation(it) }.toMutableList()
   private var index = history.lastIndex
   private val current = MutableStateFlow(history[index])
-  val location = current.asStateFlow()
+  override val location = current.asStateFlow()
   private val definitions = mutableListOf<RouteDefinition>()
   private val guards = mutableSetOf<RouteGuard>()
   private val listeners = mutableSetOf<RouteListener>()
@@ -163,6 +231,12 @@ class Navigation(
   init {
     registerRoutes(routes)
   }
+
+  override fun getLocation(): RouteLocation = current.value
+
+  override fun getQuery(): RouteQuery = current.value.query
+
+  override fun getHash(): String = current.value.hash
 
   fun registerRoutes(routes: List<RouteDefinition>) {
     check(!disposed)
@@ -182,28 +256,36 @@ class Navigation(
 
   fun getRoutes() = definitions.toList()
 
-  fun getParams(): Map<String, String> {
+  override fun getParams(): Map<String, String> {
     val path = current.value.pathname
     for (definition in definitions) {
       val match = matchRoute(definition.path, path, definition.exact)
-      if (match != null && match.exact)return match.params
+      if (match != null && (!definition.exact || match.exact)) return match.params
     }
     return emptyMap()
   }
 
-  fun getQueryParam(key: String) = current.value.query[key]?.firstOrNull()
+  override fun getQueryParam(key: String) = current.value.query[key]?.firstOrNull()
 
-  fun isActive(
+  override fun isActive(
     path: String,
-    exact: Boolean = false,
+    exact: Boolean,
   ) = matchRoute(path, current.value.pathname, exact) != null
 
-  fun createHref(path: String) = (if (hashMode)"#" else basePath.trimEnd('/')) + "/" + path.trimStart('/')
+  override fun createHref(path: String): String {
+    val resolved =
+      when {
+        path.startsWith("?") -> current.value.pathname + path
+        path.startsWith("#") -> current.value.pathname + path
+        else -> "/" + path.trimStart('/')
+      }
+    return (if (hashMode) "#" else basePath.trimEnd('/')) + resolved
+  }
 
-  fun generatePath(
+  override fun generatePath(
     name: String,
-    params: Map<String, String> = emptyMap(),
-    query: RouteQuery = emptyMap(),
+    params: Map<String, String>,
+    query: RouteQuery,
   ): String {
     val route = definitions.first { it.name == name }
     val parts =
@@ -223,13 +305,13 @@ class Navigation(
     return parts.joinToString("/", "/") + stringifyQuery(query)
   }
 
-  fun subscribe(listener: RouteListener): () -> Unit {
+  override fun subscribe(listener: RouteListener): () -> Unit {
     check(!disposed)
     listeners.add(listener)
     return { listeners.remove(listener) }
   }
 
-  fun addGuard(guard: RouteGuard): () -> Unit {
+  override fun addGuard(guard: RouteGuard): () -> Unit {
     check(!disposed)
     guards.add(guard)
     return { guards.remove(guard) }
@@ -241,7 +323,7 @@ class Navigation(
     listeners.toList().forEach { it(target, action) }
   }
 
-  fun go(delta: Int) {
+  override fun go(delta: Int) {
     check(!disposed)
     val next = index.toLong() + delta
     if (next < 0 || next >= history.size || delta == 0)return
@@ -250,22 +332,28 @@ class Navigation(
     publish(NavigationAction.Pop)
   }
 
-  fun back() = go(-1)
+  override fun back() = go(-1)
 
-  fun forward() = go(1)
+  override fun forward() = go(1)
 
-  suspend fun navigate(
+  override suspend fun navigate(
     path: String,
-    options: NavigateOptions = NavigateOptions(),
+    options: NavigateOptions,
   ): Boolean {
     check(!disposed)
     val ticket = ++generation
     val origin = current.value
-    val parsed = parseLocation(path, options.state)
+    val parsed = parseLocation(path, options.state, basePathname = origin.pathname)
+    val isHashOnly = path.startsWith("#")
     var target =
       parsed.copy(
-        search = parsed.search.ifEmpty { if (options.preserveQuery)origin.search else "" },
-        hash = parsed.hash.ifEmpty { if (options.preserveHash)origin.hash else "" },
+        search =
+          if (isHashOnly) {
+            ""
+          } else {
+            parsed.search.ifEmpty { if (options.preserveQuery) origin.search else "" }
+          },
+        hash = parsed.hash.ifEmpty { if (options.preserveHash) origin.hash else "" },
       )
     var replace = options.replace
     val visited = mutableSetOf<String>()
@@ -277,7 +365,7 @@ class Navigation(
           GuardDecision.Allow -> Unit
           GuardDecision.Block -> return false
           is GuardDecision.Redirect -> {
-            target = parseLocation(result.path)
+            target = parseLocation(result.path, basePathname = origin.pathname)
             replace = result.replace ?: replace
             continue@redirect
           }
@@ -297,11 +385,11 @@ class Navigation(
     return false
   }
 
-  suspend fun navigateTo(
+  override suspend fun navigateTo(
     name: String,
-    params: Map<String, String> = emptyMap(),
-    query: RouteQuery = emptyMap(),
-    options: NavigateOptions = NavigateOptions(),
+    params: Map<String, String>,
+    query: RouteQuery,
+    options: NavigateOptions,
   ) = navigate(generatePath(name, params, query), options)
 
   suspend fun setQuery(
@@ -324,10 +412,21 @@ class Navigation(
     options: NavigateOptions = NavigateOptions(),
   ) = navigate(current.value.copy(hash = if (hash.isEmpty())"" else "#" + hash.removePrefix("#")).url, options)
 
-  fun destroy() {
+  override fun destroy() {
     disposed = true
     generation++
     listeners.clear()
     guards.clear()
   }
 }
+
+fun createMemoryRouter(
+  entries: List<String> = listOf("/"),
+  routes: List<RouteDefinition> = emptyList(),
+  basePath: String = "",
+  hashMode: Boolean = false,
+): Navigation = Navigation(entries, routes, basePath, hashMode)
+
+fun Registry.setRouter(router: Navigation) = bond(navigationKey, router)
+
+fun Registry.getRouter(): Navigation = get(navigationKey) ?: createMemoryRouter().also { bond(navigationKey, it) }

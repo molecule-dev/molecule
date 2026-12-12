@@ -33,7 +33,7 @@ class Strings(
     key: String,
     fallback: String = key,
     values: Map<String, String> = emptyMap(),
-  ): String = Regex("\\{\\{(.*?)}}").replace(entries[key] ?: fallback) { values[it.groupValues[1]] ?: it.value }
+  ): String = interpolateI18n(entries[key] ?: fallback, values)
 }
 
 class Tokens(

@@ -25,12 +25,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-private const val AUTH_DRAFT = "molecule.auth.form-state"
+const val DEFAULT_AUTH_FORM_STATE_KEY = "molecule.auth.form-state"
 
 /** Store public form fields only. Passwords and challenge codes belong to the active form. */
 class AuthFormState(
   private val storage: Storage = MemoryStorage(),
-  private val key: String = AUTH_DRAFT,
+  private val key: String = DEFAULT_AUTH_FORM_STATE_KEY,
   initial: Map<String, String> = emptyMap(),
   private val onError: (Exception) -> Unit = {},
 ) {
@@ -127,6 +127,29 @@ fun MoleculeAuthShell(
           content()
         }
         footer?.invoke()
+      }
+    }
+  }
+}
+
+@Composable
+fun MoleculeAuthShellSplit(
+  panel: @Composable () -> Unit,
+  content: @Composable () -> Unit,
+  modifier: Modifier = Modifier,
+  form: AuthFormState = androidx.compose.runtime.remember { AuthFormState() },
+) {
+  val tokens = LocalTokens.current
+  CompositionLocalProvider(LocalAuthForm provides form) {
+    androidx.compose.foundation.layout.Row(
+      modifier.fillMaxSize().padding(tokens.gap),
+      horizontalArrangement = Arrangement.spacedBy(tokens.gap),
+    ) {
+      Box(Modifier.weight(1f)) { panel() }
+      Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = tokens.width).verticalScroll(rememberScrollState())) {
+          MoleculeCard { content() }
+        }
       }
     }
   }

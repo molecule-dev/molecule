@@ -197,6 +197,54 @@ class MapDrawing(
   }
 }
 
+interface MapDrawingBackend {
+  fun project(point: GeoPoint): Offset
+
+  fun unproject(pixel: Offset): GeoPoint
+
+  fun distanceMeters(
+    a: GeoPoint,
+    b: GeoPoint,
+  ): Double = dev.molecule.distanceMeters(a, b)
+}
+
+object IdentityMapDrawingBackend : MapDrawingBackend {
+  override fun project(point: GeoPoint): Offset = Offset(point.longitude.toFloat(), point.latitude.toFloat())
+
+  override fun unproject(pixel: Offset): GeoPoint =
+    GeoPoint(pixel.y.toDouble().coerceIn(-90.0, 90.0), pixel.x.toDouble().coerceIn(-180.0, 180.0))
+}
+
+fun pointInRect(
+  point: Offset,
+  a: Offset,
+  b: Offset,
+): Boolean {
+  val minX = minOf(a.x, b.x)
+  val maxX = maxOf(a.x, b.x)
+  val minY = minOf(a.y, b.y)
+  val maxY = maxOf(a.y, b.y)
+  return point.x in minX..maxX && point.y in minY..maxY
+}
+
+@Composable
+fun MoleculeMapDrawingToolbar(
+  drawing: MapDrawing,
+  tools: List<DrawingTool> = DrawingTool.entries,
+  modifier: Modifier = Modifier,
+) {
+  Row(modifier.horizontalScroll(rememberScrollState())) {
+    for (tool in (listOf(DrawingTool.Select) + tools).distinct()) {
+      FilterChip(drawing.tool == tool, { drawing.activate(tool) }, { Text(t("mapDrawing." + tool.name.lowercase(), tool.name)) })
+    }
+    if (drawing.draft.isNotEmpty()) {
+      TextButton({ drawing.finish() }) { Text(t("mapDrawing.finish", "Finish")) }
+      TextButton({ drawing.cancel() }) { Text(t("mapDrawing.cancel", "Cancel")) }
+    }
+    if (drawing.selection.isNotEmpty()) TextButton({ drawing.deleteSelected() }) { Text(t("mapDrawing.delete", "Delete selected")) }
+  }
+}
+
 @Composable
 fun MoleculeMapDrawing(
   drawing: MapDrawing,
@@ -209,16 +257,7 @@ fun MoleculeMapDrawing(
   val colors = MaterialTheme.colorScheme
   val title = t("mapDrawing.label", "Map drawing")
   Column(modifier) {
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-      for (tool in (listOf(DrawingTool.Select) + tools).distinct()) {
-        FilterChip(drawing.tool == tool, { drawing.activate(tool) }, { Text(t("mapDrawing." + tool.name.lowercase(), tool.name)) })
-      }
-      if (drawing.draft.isNotEmpty()) {
-        TextButton({ drawing.finish() }) { Text(t("mapDrawing.finish", "Finish")) }
-        TextButton(drawing::cancel) { Text(t("mapDrawing.cancel", "Cancel")) }
-      }
-      if (drawing.selection.isNotEmpty()) TextButton(drawing::deleteSelected) { Text(t("mapDrawing.delete", "Delete selected")) }
-    }
+    MoleculeMapDrawingToolbar(drawing, tools)
     Box(Modifier.fillMaxWidth().height(tokens.control * 5)) {
       background()
       Canvas(

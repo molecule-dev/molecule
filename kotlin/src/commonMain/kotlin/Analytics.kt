@@ -23,7 +23,7 @@ data class AnalyticsEvent(
 )
 
 data class AnalyticsPage(
-  val path: String,
+  val path: String = "",
   val url: String? = null,
   val name: String? = null,
   val category: String? = null,
@@ -40,12 +40,262 @@ interface AnalyticsProvider {
 
   suspend fun group(
     id: String,
-    traits: JsonObject,
+    traits: JsonObject = JsonObject(emptyMap()),
+  ) {}
+
+  suspend fun reset() {}
+
+  suspend fun flush() {}
+}
+
+object NoopAnalyticsProvider : AnalyticsProvider {
+  override suspend fun identify(user: AnalyticsUser) = Unit
+
+  override suspend fun track(event: AnalyticsEvent) = Unit
+
+  override suspend fun page(view: AnalyticsPage) = Unit
+}
+
+private fun sanitizeUser(user: AnalyticsUser): AnalyticsUser =
+  user.copy(
+    userId = redactLogText(user.userId),
+    email = user.email?.let { redactLogText(it) },
+    name = user.name?.let { redactLogText(it) },
+    traits = redactLogData(user.traits) as JsonObject,
   )
 
-  suspend fun reset()
+private fun sanitizeEvent(event: AnalyticsEvent): AnalyticsEvent =
+  event.copy(
+    name = redactLogText(event.name),
+    properties = redactLogData(event.properties) as JsonObject,
+    userId = event.userId?.let { redactLogText(it) },
+    anonymousId = event.anonymousId?.let { redactLogText(it) },
+  )
 
-  suspend fun flush()
+private fun sanitizePage(view: AnalyticsPage): AnalyticsPage =
+  view.copy(
+    path = redactLogText(view.path),
+    url = view.url?.let { redactLogText(it) },
+    name = view.name?.let { redactLogText(it) },
+    category = view.category?.let { redactLogText(it) },
+    referrer = view.referrer?.let { redactLogText(it) },
+    properties = redactLogData(view.properties) as JsonObject,
+  )
+
+fun credentialSafeAnalyticsProvider(delegate: AnalyticsProvider): AnalyticsProvider =
+  object : AnalyticsProvider {
+    override suspend fun identify(user: AnalyticsUser) = delegate.identify(sanitizeUser(user))
+
+    override suspend fun track(event: AnalyticsEvent) = delegate.track(sanitizeEvent(event))
+
+    override suspend fun page(view: AnalyticsPage) = delegate.page(sanitizePage(view))
+
+    override suspend fun group(
+      id: String,
+      traits: JsonObject,
+    ) = delegate.group(redactLogText(id), redactLogData(traits) as JsonObject)
+
+    override suspend fun reset() = delegate.reset()
+
+    override suspend fun flush() = delegate.flush()
+  }
+
+val SDK_SESSION_ENTRY_PROPERTIES: Set<String> =
+  setOf(
+    "\$session_id",
+    "\$session_entry_url",
+    "\$session_entry_host",
+    "\$session_entry_pathname",
+    "\$session_entry_referrer",
+    "\$session_entry_referring_domain",
+    "\$initial_referrer",
+    "\$initial_referring_domain",
+    "\$referrer",
+    "\$referring_domain",
+    "\$current_url",
+    "token",
+    "\$token",
+    "distinct_id",
+    "\$distinct_id",
+  )
+
+private val referringDomainKeys =
+  setOf(
+    "\$referring_domain",
+    "\$initial_referring_domain",
+    "\$session_entry_referring_domain",
+  )
+
+private val rootSdkIdentifierKeys =
+  setOf("token", "\$token", "distinct_id", "\$distinct_id", "\$session_id", "api_key", "\$group_key", "\$group_id", "group_key", "group_id")
+
+private val authorityUserinfoPattern = Regex("""^([^/@\s:]+:[^/@\s]*)@(.+)$""")
+
+fun snapshotAnalyticsSdkUrls(
+  payload: JsonObject,
+  isRoot: Boolean = true,
+): JsonObject {
+  fun scrubElement(
+    key: String?,
+    element: kotlinx.serialization.json.JsonElement,
+    rootLevel: Boolean,
+  ): kotlinx.serialization.json.JsonElement =
+    when (element) {
+      is JsonObject -> snapshotAnalyticsSdkUrls(element, isRoot = false)
+      is kotlinx.serialization.json.JsonArray ->
+        kotlinx.serialization.json.JsonArray(element.map { scrubElement(null, it, false) })
+      is kotlinx.serialization.json.JsonPrimitive -> {
+        if (!element.isString) {
+          element
+        } else {
+          val text = element.content
+          when {
+            key != null && rootLevel && key in rootSdkIdentifierKeys -> element
+            key != null && key in referringDomainKeys -> {
+              val m = authorityUserinfoPattern.matchEntire(text)
+              if (m != null) {
+                kotlinx.serialization.json.JsonPrimitive("[REDACTED]@${m.groupValues[2]}")
+              } else {
+                kotlinx.serialization.json.JsonPrimitive(redactLogText(text))
+              }
+            }
+            key != null && key in SDK_SESSION_ENTRY_PROPERTIES ->
+              kotlinx.serialization.json.JsonPrimitive(redactLogText(text))
+            key != null && sensitive(key) ->
+              kotlinx.serialization.json.JsonPrimitive("[REDACTED]")
+            else -> kotlinx.serialization.json.JsonPrimitive(redactLogText(text))
+          }
+        }
+      }
+    }
+  return JsonObject(
+    payload.mapValues { (k, v) ->
+      if (isRoot && k in rootSdkIdentifierKeys && v is kotlinx.serialization.json.JsonPrimitive) {
+        v
+      } else if (!isRoot && k !in SDK_SESSION_ENTRY_PROPERTIES && sensitive(k)) {
+        kotlinx.serialization.json.JsonPrimitive("[REDACTED]")
+      } else {
+        scrubElement(k, v, isRoot)
+      }
+    },
+  )
+}
+
+fun Registry.setAnalyticsProvider(provider: AnalyticsProvider) = bond(Services.analytics, provider)
+
+fun Registry.hasAnalyticsProvider(): Boolean = isBonded(Services.analytics)
+
+fun Registry.getAnalyticsProvider(): AnalyticsProvider =
+  get(Services.analytics)?.let { credentialSafeAnalyticsProvider(it) } ?: NoopAnalyticsProvider
+
+suspend fun Registry.analyticsIdentify(user: AnalyticsUser) {
+  try {
+    getAnalyticsProvider().identify(user)
+  } catch (c: CancellationException) {
+    throw c
+  } catch (_: Throwable) {
+    // Best-effort analytics facade swallows provider errors.
+  }
+}
+
+suspend fun Registry.analyticsTrack(event: AnalyticsEvent) {
+  try {
+    getAnalyticsProvider().track(event)
+  } catch (c: CancellationException) {
+    throw c
+  } catch (_: Throwable) {
+    // Best-effort analytics facade swallows provider errors.
+  }
+}
+
+suspend fun Registry.analyticsPage(view: AnalyticsPage) {
+  try {
+    getAnalyticsProvider().page(view)
+  } catch (c: CancellationException) {
+    throw c
+  } catch (_: Throwable) {
+    // Best-effort analytics facade swallows provider errors.
+  }
+}
+
+suspend fun Registry.analyticsGroup(
+  id: String,
+  traits: JsonObject = JsonObject(emptyMap()),
+) {
+  try {
+    getAnalyticsProvider().group(id, traits)
+  } catch (c: CancellationException) {
+    throw c
+  } catch (_: Throwable) {
+    // Best-effort analytics facade swallows provider errors.
+  }
+}
+
+suspend fun Registry.analyticsReset() {
+  try {
+    getAnalyticsProvider().reset()
+  } catch (c: CancellationException) {
+    throw c
+  } catch (_: Throwable) {
+    // Best-effort analytics facade swallows provider errors.
+  }
+}
+
+suspend fun Registry.analyticsFlush() {
+  try {
+    getAnalyticsProvider().flush()
+  } catch (c: CancellationException) {
+    throw c
+  } catch (_: Throwable) {
+    // Best-effort analytics facade swallows provider errors.
+  }
+}
+
+data class AutoTrackingOptions<TUser>(
+  val authClient: ConfigurableAuthClient<TUser>? = null,
+  val router: Navigation? = null,
+  val identifyUser: (TUser) -> AnalyticsUser? = { null },
+)
+
+fun <TUser> Registry.setupAutoTracking(
+  scope: CoroutineScope,
+  options: AutoTrackingOptions<TUser>,
+): () -> Unit {
+  val unsubs = mutableListOf<() -> Unit>()
+  options.authClient?.let { auth ->
+    var prevUser: TUser? = auth.getUser()
+    unsubs +=
+      auth.subscribe { st ->
+        val next = st.user
+        if (next != null && next != prevUser) {
+          val id = options.identifyUser(next)
+          scope.launch {
+            if (id != null) analyticsIdentify(id)
+            analyticsTrack(
+              AnalyticsEvent(
+                "auth.login",
+                buildJsonObject { if (id != null) put("userId", id.userId) },
+              ),
+            )
+          }
+        } else if (next == null && prevUser != null) {
+          scope.launch {
+            analyticsTrack(AnalyticsEvent("auth.logout"))
+            analyticsReset()
+          }
+        }
+        prevUser = next
+      }
+  }
+  options.router?.let { router ->
+    unsubs +=
+      router.subscribe { loc, _ ->
+        scope.launch {
+          analyticsPage(AnalyticsPage(path = loc.pathname, url = loc.url))
+        }
+      }
+  }
+  return { unsubs.forEach { it() } }
 }
 
 /** Optional tracking is installed explicitly by hosts after consent. */

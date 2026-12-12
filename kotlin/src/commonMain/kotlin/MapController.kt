@@ -189,6 +189,22 @@ class MapController(
     popup = null
   }
 
+  fun flyTo(
+    target: GeoPoint,
+    zoom: Double = viewport.zoom,
+  ) {
+    setViewport(Viewport(target, zoom))
+  }
+
+  fun openPopup(
+    id: String,
+    point: GeoPoint,
+    content: String,
+  ) {
+    check(!destroyed)
+    popup = MapPin(id, Marker(point, content), content)
+  }
+
   fun destroy() {
     destroyed = true
     clearMarkers()
@@ -196,3 +212,37 @@ class MapController(
     listeners.clear()
   }
 }
+
+fun calculateGeoCenter(points: List<GeoPoint>): GeoPoint {
+  require(points.isNotEmpty()) { "Cannot compute center of empty coordinate list" }
+  return GeoPoint(
+    latitude = points.map { it.latitude }.average(),
+    longitude = points.map { it.longitude }.average(),
+  )
+}
+
+fun calculateGeoBounds(points: List<GeoPoint>): GeoBounds {
+  require(points.isNotEmpty()) { "Cannot compute bounds of empty coordinate list" }
+  val minLat = points.minOf { it.latitude }
+  val maxLat = points.maxOf { it.latitude }
+  val minLon = points.minOf { it.longitude }
+  val maxLon = points.maxOf { it.longitude }
+  return GeoBounds(GeoPoint(minLat, minLon), GeoPoint(maxLat, maxLon))
+}
+
+fun isWithinGeoBounds(
+  point: GeoPoint,
+  bounds: GeoBounds,
+): Boolean = bounds.contains(point)
+
+val defaultMapStyles: Map<String, String> =
+  mapOf(
+    "streets" to "mapbox://styles/mapbox/streets-v12",
+    "outdoors" to "mapbox://styles/mapbox/outdoors-v12",
+    "light" to "mapbox://styles/mapbox/light-v11",
+    "dark" to "mapbox://styles/mapbox/dark-v11",
+    "satellite" to "mapbox://styles/mapbox/satellite-v9",
+    "satelliteStreets" to "mapbox://styles/mapbox/satellite-streets-v12",
+    "navigationDay" to "mapbox://styles/mapbox/navigation-day-v1",
+    "navigationNight" to "mapbox://styles/mapbox/navigation-night-v1",
+  )

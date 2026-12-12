@@ -24,9 +24,40 @@ import kotlinx.coroutines.launch
 
 enum class AuthMode { Login, Signup }
 
+val DEFAULT_AUTH_PATHS: Map<String, AuthMode> = mapOf("/login" to AuthMode.Login, "/signup" to AuthMode.Signup)
+val DEFAULT_UPGRADE_PATHS: Set<String> = setOf("/pricing", "/billing")
+
+fun authModeForHref(
+  href: String?,
+  authPaths: Map<String, AuthMode> = DEFAULT_AUTH_PATHS,
+): AuthMode? {
+  if (href.isNullOrBlank()) return null
+  val path =
+    if (href.startsWith('/')) {
+      href.substringBefore('?').substringBefore('#')
+    } else {
+      runCatching { Url(href).encodedPath }.getOrNull() ?: return null
+    }
+  return authPaths[path]
+}
+
+fun upgradePathForHref(
+  href: String?,
+  upgrades: Set<String> = DEFAULT_UPGRADE_PATHS,
+): String? {
+  if (href.isNullOrBlank()) return null
+  val path =
+    if (href.startsWith('/')) {
+      href.substringBefore('?').substringBefore('#')
+    } else {
+      runCatching { Url(href).encodedPath }.getOrNull() ?: return null
+    }
+  return path.takeIf { it in upgrades }
+}
+
 class AuthInterception(
-  private val authPaths: Map<String, AuthMode> = mapOf("/login" to AuthMode.Login, "/signup" to AuthMode.Signup),
-  private val upgrades: Set<String> = setOf("/pricing", "/billing"),
+  private val authPaths: Map<String, AuthMode> = DEFAULT_AUTH_PATHS,
+  private val upgrades: Set<String> = DEFAULT_UPGRADE_PATHS,
 ) {
   var mode by mutableStateOf<AuthMode?>(null)
     private set

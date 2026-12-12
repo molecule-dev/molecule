@@ -194,6 +194,8 @@ data class BulkAction(
   val icon: (@Composable () -> Unit)? = null,
 )
 
+enum class BulkToolbarPosition { StickyBottom, StickyTop, Inline }
+
 /** Use in a Scaffold topBar or bottomBar for sticky placement, or inline above the table. */
 @Composable
 fun MoleculeBulkActionToolbar(
@@ -201,6 +203,7 @@ fun MoleculeBulkActionToolbar(
   actions: List<BulkAction>,
   modifier: Modifier = Modifier,
   onClearSelection: (() -> Unit)? = null,
+  position: BulkToolbarPosition = BulkToolbarPosition.StickyBottom,
 ) {
   if (count <= 0) return
   val title = t("bulkActions.aria.toolbar", "Bulk actions")
@@ -212,18 +215,21 @@ fun MoleculeBulkActionToolbar(
   ) {
     Text(t("bulkActions.selected", "{{count}} selected", mapOf("count" to count.toString())))
     actions.forEach { action ->
-      val colors =
-        if (action.destructive) {
+      if (action.destructive) {
+        val colors =
           ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError,
           )
-        } else {
-          ButtonDefaults.buttonColors()
+        Button(action.onClick, enabled = !action.disabled, colors = colors) {
+          action.icon?.invoke()
+          if (action.label.isNotEmpty()) Text(action.label)
         }
-      Button(action.onClick, enabled = !action.disabled, colors = colors) {
-        action.icon?.invoke()
-        Text(action.label)
+      } else {
+        TextButton(action.onClick, enabled = !action.disabled) {
+          action.icon?.invoke()
+          if (action.label.isNotEmpty()) Text(action.label)
+        }
       }
     }
     if (onClearSelection != null) TextButton(onClearSelection) { Text(t("bulkActions.clear", "Clear")) }

@@ -44,11 +44,13 @@ data class IconPath(
   val x: Float = 0f,
   val y: Float = 0f,
   val width: Float = 0f,
+  val clipRule: String? = null,
 ) {
   init {
     require(opacity in 0f..1f && width >= 0 && scale > 0)
     require(d.all { it.isLetterOrDigit() || it.isWhitespace() || it in ".,+-" })
-    require(fill == null || fill == "currentColor" || fill.matches(Regex("#[0-9A-Fa-f]{6}")))
+    require(fill == null || fill == "currentColor" || fill == "none" || fill.matches(Regex("#[0-9A-Fa-f]{3,8}")))
+    require(clipRule == null || clipRule in setOf("evenodd", "nonzero"))
   }
 
   fun geometry(): Path =
@@ -57,36 +59,63 @@ data class IconPath(
     }
 }
 
+private val iconColorPattern =
+  Regex(
+    """^(#[A-Fa-f0-9]{3,8}|[a-zA-Z]+|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(\s*,\s*[0-9.]+)?\s*\)|hsla?\(\s*\d+\s*,\s*\d+%\s*,\s*\d+%(\s*,\s*[0-9.]+)?\s*\))$""",
+  )
+
 data class IconData(
   val paths: List<IconPath>,
   val viewBox: String = "0 0 20 20",
+  val fill: String? = null,
+  val stroke: String? = null,
+  val strokeWidth: Float? = null,
+  val strokeLinecap: String? = null,
+  val strokeLinejoin: String? = null,
+  val svg: String? = null,
 ) {
   val bounds = viewBox.split(' ').map { it.toFloat() }
 
   init {
     require(bounds.size == 4 && bounds.all { it.isFinite() } && bounds[2] > 0 && bounds[3] > 0)
+    require(strokeLinecap == null || strokeLinecap in setOf("round", "butt", "square"))
+    require(strokeLinejoin == null || strokeLinejoin in setOf("round", "miter", "bevel"))
   }
 
-  fun dataUrl(color: String): String {
-    require(color.matches(Regex("#[A-Fa-f0-9]{3,8}|[a-zA-Z]+")))
-    val svg =
+  fun dataUrl(color: String = "#6b7280"): String {
+    require(iconColorPattern.matches(color.trim())) { "Invalid icon color: '$color'" }
+    val cleanColor = color.trim()
+    val svgDoc =
       buildString {
-        append("<svg xmlns='http://www.w3.org/2000/svg' viewBox='$viewBox' color='$color'>")
-        for (layer in paths) {
-          val transform = "translate(${layer.x} ${layer.y}) scale(${layer.scale})"
-          val fill = layer.fill ?: "currentColor"
-          append("<path d='${layer.d}' transform='$transform' opacity='${layer.opacity}'")
-          if (layer.width > 0) {
-            append(" fill='none' stroke='$fill' stroke-width='${layer.width}' stroke-linecap='round'")
-          } else {
-            append(" fill='$fill'")
+        append("<svg xmlns='http://www.w3.org/2000/svg' viewBox='$viewBox' color='$cleanColor'")
+        if (fill != null) append(" fill='$fill'")
+        if (stroke != null) append(" stroke='$stroke'")
+        if (strokeWidth != null) append(" stroke-width='$strokeWidth'")
+        if (strokeLinecap != null) append(" stroke-linecap='$strokeLinecap'")
+        if (strokeLinejoin != null) append(" stroke-linejoin='$strokeLinejoin'")
+        append(">")
+        if (svg != null) {
+          append(svg)
+        } else {
+          for (layer in paths) {
+            val transform = "translate(${layer.x} ${layer.y}) scale(${layer.scale})"
+            val layerFill = layer.fill ?: fill ?: "currentColor"
+            append("<path d='${layer.d}' transform='$transform' opacity='${layer.opacity}'")
+            if (layer.width > 0) {
+              val cap = strokeLinecap ?: "round"
+              append(" fill='none' stroke='$layerFill' stroke-width='${layer.width}' stroke-linecap='$cap'")
+              if (strokeLinejoin != null) append(" stroke-linejoin='$strokeLinejoin'")
+            } else {
+              append(" fill='$layerFill'")
+            }
+            if (layer.evenOdd) append(" fill-rule='evenodd'")
+            if (layer.clipRule != null) append(" clip-rule='${layer.clipRule}'")
+            append("/>")
           }
-          if (layer.evenOdd)append(" fill-rule='evenodd'")
-          append("/>")
         }
         append("</svg>")
       }
-    return "url(\"data:image/svg+xml," + svg.encodeURLParameter() + "\")"
+    return "url(\"data:image/svg+xml," + svgDoc.encodeURLParameter() + "\")"
   }
 }
 
@@ -95,11 +124,11 @@ class IconSet(
 ) {
   val entries = icons.toMap()
 
-  fun getIcon(name: String) = entries.getValue(name)
+  fun getIcon(name: String): IconData = entries[name] ?: throw NoSuchElementException("Icon \"$name\" not found in the current icon set.")
 
   fun getIconDataUrl(
     name: String,
-    color: String,
+    color: String = "#6b7280",
   ) = getIcon(name).dataUrl(color)
 }
 
@@ -107,9 +136,16 @@ val iconsKey = Key<IconSet>("icon-set")
 
 fun Registry.setIconSet(set: IconSet) = setProvider(iconsKey, set)
 
-fun Registry.getIconSet() = getProvider(iconsKey)
+fun Registry.getIconSet(): IconSet = get(iconsKey) ?: error("Icon set not configured. Call setIconSet() before reading icons.")
 
 fun Registry.hasIconSet() = get(iconsKey) != null
+
+fun Registry.getIcon(name: String): IconData = getIconSet().getIcon(name)
+
+fun Registry.getIconDataUrl(
+  name: String,
+  color: String = "#6b7280",
+): String = getIconSet().getIconDataUrl(name, color)
 
 suspend fun moleculeIcons(): IconSet {
   val catalog = Json.parseToJsonElement(Res.readBytes("files/icons.json").decodeToString()).jsonObject

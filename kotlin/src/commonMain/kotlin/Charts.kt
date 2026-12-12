@@ -39,7 +39,38 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class ChartType { Line, Bar, Area, Scatter, Bubble, Pie, Doughnut, Radar, Polar }
+enum class ChartType { Line, Bar, Area, Scatter, Bubble, Pie, Doughnut, Radar, Polar, Heatmap, Treemap, Funnel, Gauge, Candlestick }
+
+object ChartColorPalettes {
+  val default = listOf("#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#f97316")
+  val pastel = listOf("#93c5fd", "#fca5a5", "#6ee7b7", "#fcd34d", "#c4b5fd", "#f9a8d4", "#67e8f9", "#fdba74")
+  val vivid = listOf("#2563eb", "#dc2626", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#ea580c")
+  val cool = listOf("#1d4ed8", "#0284c7", "#0891b2", "#0d9488", "#059669", "#4f46e5", "#6366f1", "#3b82f6")
+  val warm = listOf("#dc2626", "#ea580c", "#d97706", "#ca8a04", "#e11d48", "#f97316", "#f59e0b", "#ef4444")
+  val monochrome = listOf("#111827", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6")
+  val all: Map<String, List<String>> =
+    mapOf(
+      "default" to default,
+      "pastel" to pastel,
+      "vivid" to vivid,
+      "cool" to cool,
+      "warm" to warm,
+      "monochrome" to monochrome,
+    )
+}
+
+fun chartColor(
+  index: Int,
+  palette: String = "default",
+): String {
+  val list = ChartColorPalettes.all[palette] ?: ChartColorPalettes.default
+  return list[index.mod(list.size)]
+}
+
+fun generateChartColors(
+  count: Int,
+  palette: String = "default",
+): List<String> = List(count.coerceAtLeast(0)) { chartColor(it, palette) }
 
 data class ChartPoint(
   val x: Double,
@@ -78,6 +109,48 @@ fun interface ChartProvider {
 
 val chartKey = Key<ChartProvider>("charts")
 val composeCharts = ChartProvider { ChartInstance(it) }
+
+fun ChartProvider.createLineChart(
+  title: String,
+  datasets: List<ChartSeries>,
+  labels: List<String> = emptyList(),
+) = createChart(ChartConfig(ChartType.Line, title, datasets, labels))
+
+fun ChartProvider.createBarChart(
+  title: String,
+  datasets: List<ChartSeries>,
+  labels: List<String> = emptyList(),
+) = createChart(ChartConfig(ChartType.Bar, title, datasets, labels))
+
+fun ChartProvider.createPieChart(
+  title: String,
+  datasets: List<ChartSeries>,
+  labels: List<String> = emptyList(),
+) = createChart(ChartConfig(ChartType.Pie, title, datasets, labels))
+
+fun ChartProvider.createDoughnutChart(
+  title: String,
+  datasets: List<ChartSeries>,
+  labels: List<String> = emptyList(),
+) = createChart(ChartConfig(ChartType.Doughnut, title, datasets, labels))
+
+fun ChartProvider.createAreaChart(
+  title: String,
+  datasets: List<ChartSeries>,
+  labels: List<String> = emptyList(),
+) = createChart(ChartConfig(ChartType.Area, title, datasets, labels))
+
+fun ChartProvider.createScatterChart(
+  title: String,
+  datasets: List<ChartSeries>,
+  labels: List<String> = emptyList(),
+) = createChart(ChartConfig(ChartType.Scatter, title, datasets, labels))
+
+fun ChartProvider.createRadarChart(
+  title: String,
+  datasets: List<ChartSeries>,
+  labels: List<String> = emptyList(),
+) = createChart(ChartConfig(ChartType.Radar, title, datasets, labels))
 
 class ChartInstance(
   initial: ChartConfig,
@@ -264,7 +337,7 @@ fun MoleculeChart(
         fun position(p: ChartPoint) = Offset(line + scale(p.x, minX, maxX) * (size.width - 2 * line), y(p.y))
         val radius = size.minDimension / 2 - line
         if (radius <= 0)return@Canvas
-        val circular = config.type in listOf(ChartType.Pie, ChartType.Doughnut, ChartType.Radar, ChartType.Polar)
+        val circular = config.type in listOf(ChartType.Pie, ChartType.Doughnut, ChartType.Radar, ChartType.Polar, ChartType.Gauge)
         if (!circular)drawLine(axis, Offset(0f, y(0.0)), Offset(size.width, y(0.0)), line)
         val maxCount = visible.maxOf { config.datasets[it].points.size }
         val amplitude = points.maxOf { abs(it.y) }.takeIf { it > 0 } ?: 1.0
@@ -289,7 +362,7 @@ fun MoleculeChart(
                 drawPath(path, color.copy(alpha = 0.25f))
               }
             }
-            ChartType.Bar -> {
+            ChartType.Bar, ChartType.Heatmap, ChartType.Treemap, ChartType.Funnel, ChartType.Candlestick -> {
               val slot = size.width / maxCount
               val bar = slot / (visible.size + 1)
               data.forEachIndexed { i, p ->

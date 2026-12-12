@@ -70,6 +70,50 @@ data class CalendarOptions(
   }
 }
 
+interface CalendarInstance {
+  val options: CalendarOptions
+  val date: LocalDate
+  val view: CalendarView
+  val events: List<ScheduledEvent>
+
+  fun moveTo(value: LocalDate)
+
+  fun switchView(value: CalendarView)
+
+  fun today()
+
+  fun previous()
+
+  fun next()
+
+  fun choose(day: LocalDate)
+
+  fun open(id: String)
+
+  fun days(): List<LocalDate>
+
+  fun on(day: LocalDate): List<ScheduledEvent>
+
+  fun replaceEvents(value: List<ScheduledEvent>)
+
+  fun add(event: ScheduledEvent)
+
+  fun remove(id: String)
+
+  fun update(
+    id: String,
+    change: (ScheduledEvent) -> ScheduledEvent,
+  )
+
+  fun resizeEvent(
+    id: String,
+    newStart: Instant,
+    newEnd: Instant,
+  )
+
+  fun destroy()
+}
+
 fun interface CalendarProvider {
   fun create(options: CalendarOptions): Agenda
 }
@@ -77,14 +121,23 @@ fun interface CalendarProvider {
 val calendarKey = Key<CalendarProvider>("calendar")
 val composeCalendar = CalendarProvider { Agenda(it) }
 
+fun Registry.setCalendarProvider(provider: CalendarProvider) = bond(calendarKey, provider)
+
+fun Registry.hasCalendarProvider(): Boolean = isBonded(calendarKey)
+
+fun Registry.getCalendarProvider(): CalendarProvider = getProvider(calendarKey)
+
+fun Registry.createCalendar(options: CalendarOptions = CalendarOptions(events = emptyList())): Agenda =
+  getCalendarProvider().create(options)
+
 class Agenda(
-  val options: CalendarOptions,
-) {
-  var date by mutableStateOf(options.date)
+  override val options: CalendarOptions,
+) : CalendarInstance {
+  override var date by mutableStateOf(options.date)
     private set
-  var view by mutableStateOf(options.view)
+  override var view by mutableStateOf(options.view)
     private set
-  var events by mutableStateOf<List<ScheduledEvent>>(emptyList())
+  override var events by mutableStateOf<List<ScheduledEvent>>(emptyList())
     private set
   private var disposed = false
 
@@ -92,17 +145,17 @@ class Agenda(
     replaceEvents(options.events)
   }
 
-  fun moveTo(value: LocalDate) {
+  override fun moveTo(value: LocalDate) {
     check(!disposed)
     date = value
   }
 
-  fun switchView(value: CalendarView) {
+  override fun switchView(value: CalendarView) {
     check(!disposed)
     view = value
   }
 
-  fun today() {
+  override fun today() {
     moveTo(Clock.System.todayIn(options.zone))
   }
 
@@ -115,21 +168,21 @@ class Agenda(
       },
     )
 
-  fun previous() = step(-1)
+  override fun previous() = step(-1)
 
-  fun next() = step(1)
+  override fun next() = step(1)
 
-  fun choose(day: LocalDate) {
+  override fun choose(day: LocalDate) {
     moveTo(day)
     options.onDate(day)
   }
 
-  fun open(id: String) {
+  override fun open(id: String) {
     check(!disposed)
     options.onEvent(events.first { it.id == id })
   }
 
-  fun days(): List<LocalDate> {
+  override fun days(): List<LocalDate> {
     val start = options.firstDay.takeIf { it > 0 } ?: 7
     val offset = (date.dayOfWeek.isoDayNumber - start + 7) % 7
     return when (view) {
@@ -140,27 +193,39 @@ class Agenda(
     }
   }
 
-  fun on(day: LocalDate): List<ScheduledEvent> {
+  override fun on(day: LocalDate): List<ScheduledEvent> {
     val start = day.atStartOfDayIn(options.zone)
     val end = day.plus(1, DateTimeUnit.DAY).atStartOfDayIn(options.zone)
     return events.filter { it.start < end && (it.end > start || it.start == start) }.sortedBy { it.start }
   }
 
-  fun replaceEvents(value: List<ScheduledEvent>) {
+  override fun replaceEvents(value: List<ScheduledEvent>) {
     check(!disposed)
     require(value.distinctBy { it.id }.size == value.size)
     events = value.toList()
   }
 
-  fun add(event: ScheduledEvent) = replaceEvents(events + event)
+  override fun add(event: ScheduledEvent) = replaceEvents(events + event)
 
-  fun remove(id: String) = replaceEvents(events.filterNot { it.id == id })
+  override fun remove(id: String) = replaceEvents(events.filterNot { it.id == id })
 
-  fun update(
+  override fun update(
     id: String,
     change: (ScheduledEvent) -> ScheduledEvent,
   ) {
     replaceEvents(events.map { item -> if (item.id == id) change(item).also { require(it.id == id) } else item })
+  }
+
+  override fun resizeEvent(
+    id: String,
+    newStart: Instant,
+    newEnd: Instant,
+  ) {
+    check(!disposed)
+    if (!options.editable || newEnd < newStart) return
+    val event = events.firstOrNull { it.id == id } ?: return
+    update(id) { it.copy(start = newStart, end = newEnd) }
+    options.onResize(CalendarChange(event, newStart, newEnd))
   }
 
   fun edit(
@@ -168,6 +233,7 @@ class Agenda(
     delta: Duration,
     resize: Boolean = false,
   ) {
+    check(!disposed)
     if (!options.editable || delta == Duration.ZERO) return
     val event = events.firstOrNull { it.id == id } ?: return
     val start = if (resize) event.start else event.start + delta
@@ -178,7 +244,7 @@ class Agenda(
     if (resize) options.onResize(payload) else options.onDrop(payload)
   }
 
-  fun destroy() {
+  override fun destroy() {
     events = emptyList()
     disposed = true
   }

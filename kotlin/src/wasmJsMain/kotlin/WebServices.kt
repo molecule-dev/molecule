@@ -22,6 +22,12 @@ private external fun downlink(): Double
 @JsFun("() => navigator.connection?.saveData === true")
 private external fun saveData(): Boolean
 
+@JsFun("() => navigator.connection?.effectiveType || ''")
+private external fun effectiveType(): String
+
+@JsFun("() => navigator.connection?.rtt ?? -1")
+private external fun rtt(): Int
+
 private fun <T> observeBrowserEvents(
   events: List<Pair<EventTarget, String>>,
   read: () -> T,
@@ -33,22 +39,48 @@ private fun <T> observeBrowserEvents(
 }.distinctUntilChanged()
 
 object WebNetwork : NetworkProvider {
+  override val capabilities: NetworkCapabilities
+    get() =
+      NetworkCapabilities(
+        supported = true,
+        canDetectConnectionType = connection() != null,
+        canDetectCellularGeneration = connection() != null,
+        canEstimateSpeed = connection() != null,
+        canDetectMetered = connection() != null,
+      )
   override val status: NetworkStatus
     get() {
       val online = window.navigator.onLine
+      val effective = effectiveType().lowercase()
       val type =
         if (!online) {
           ConnectionType.None
         } else {
           ConnectionType.entries.firstOrNull {
             it.name.equals(networkType(), true)
-          } ?: ConnectionType.Unknown
+          } ?: when (effective) {
+            "4g" -> ConnectionType.Wifi
+            "3g", "2g", "slow-2g" -> ConnectionType.Cellular
+            else -> ConnectionType.Unknown
+          }
         }
+      val gen =
+        when (effective) {
+          "2g", "slow-2g" -> CellularGeneration.G2
+          "3g" -> CellularGeneration.G3
+          "4g" -> CellularGeneration.G4
+          "5g" -> CellularGeneration.G5
+          else -> null
+        }
+      val metered = if (effective == "3g" || effective == "2g" || effective == "slow-2g") true else null
       return NetworkStatus(
         online,
         type,
+        metered = metered,
         downlinkKbps = downlink().takeIf { it >= 0 }?.let { (it * 1000).toInt() },
-        saveData = if (connection() != null)saveData() else null,
+        saveData = if (connection() != null) saveData() else null,
+        cellularGeneration = gen,
+        rttMs = rtt().takeIf { it >= 0 },
       )
     }
   override val readings get() =
@@ -79,6 +111,14 @@ private external fun dischargingTime(battery: EventTarget): Double
 class WebBattery private constructor(
   private val battery: EventTarget,
 ) : BatteryProvider {
+  override val capabilities =
+    BatteryCapabilities(
+      supported = true,
+      hasChargingTime = true,
+      hasDischargingTime = true,
+      hasLowPowerMode = false,
+      hasChargingState = true,
+    )
   override val status: BatteryStatus get() {
     val level = batteryLevel(battery).coerceIn(0.0, 1.0)
     val mode =

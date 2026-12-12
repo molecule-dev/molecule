@@ -1,5 +1,8 @@
 package dev.molecule
 
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+
 enum class ScreenLock {
   Any,
   Natural,
@@ -78,6 +81,12 @@ interface ScreenOrientationProvider {
 
   suspend fun unlock()
 
+  suspend fun lockPortrait() = lock(ScreenLock.Portrait)
+
+  suspend fun lockLandscape() = lock(ScreenLock.Landscape)
+
+  suspend fun lockCurrent() = lock(if (position.type.isPortrait) ScreenLock.Portrait else ScreenLock.Landscape)
+
   fun onChange(listener: (ScreenPosition, ScreenPosition) -> Unit): () -> Unit
 }
 
@@ -92,7 +101,9 @@ suspend fun <T> ScreenOrientationProvider.withOrientation(
     lock(type)
     return block()
   } finally {
-    if (previous == null) unlock() else lock(previous)
+    withContext(NonCancellable) {
+      if (previous == null) unlock() else lock(previous)
+    }
   }
 }
 

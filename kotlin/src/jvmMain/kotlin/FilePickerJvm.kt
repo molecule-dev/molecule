@@ -29,6 +29,18 @@ object DesktopPicker : FilePickerProvider {
             try {
               val chooser = JFileChooser()
               chooser.isMultiSelectionEnabled = options.multiple
+              if (options.accept.isNotBlank() && options.accept.trim() != "*") {
+                chooser.fileFilter =
+                  object : javax.swing.filechooser.FileFilter() {
+                    override fun accept(f: java.io.File): Boolean {
+                      if (f.isDirectory) return true
+                      val probeType = runCatching { Files.probeContentType(f.toPath()).orEmpty() }.getOrDefault("")
+                      return options.accepts(PickedFile(f.name, f.length(), probeType) { ByteArray(0) })
+                    }
+
+                    override fun getDescription(): String = options.accept
+                  }
+              }
               callback.invokeOnCancellation { SwingUtilities.invokeLater { chooser.cancelSelection() } }
               val selected =
                 when {

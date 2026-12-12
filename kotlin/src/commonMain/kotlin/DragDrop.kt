@@ -118,6 +118,7 @@ class DragSource internal constructor(
   val id: String,
   var data: Any?,
   disabled: Boolean,
+  val type: String? = null,
 ) : AutoCloseable {
   val dragging get() = owner.active === this
   var disabled by mutableStateOf(disabled)
@@ -149,12 +150,23 @@ class DropZone internal constructor(
     if (value && over) owner.move(null)
   }
 
-  internal fun accepts(source: DragSource) = !disabled && (accept == null || source.id in accept)
+  internal fun accepts(source: DragSource): Boolean {
+    if (disabled) return false
+    if (accept == null) return true
+    val sourceType = source.type ?: (source.data as? Map<*, *>)?.get("type")?.toString()
+    return (sourceType != null && sourceType in accept) || source.id in accept
+  }
 
   override fun close() = owner.remove(this)
 }
 
 val dragDropKey = Key<DragDropProvider>("drag-drop")
+
+fun Registry.setDragDropProvider(provider: DragDropProvider) = bond(dragDropKey, provider)
+
+fun Registry.hasDragDropProvider(): Boolean = isBonded(dragDropKey)
+
+fun Registry.getDragDropProvider(): DragDropProvider = getProvider(dragDropKey)
 
 class DragContext(
   private val callbacks: DragCallbacks = DragCallbacks(),
@@ -188,6 +200,17 @@ class DragContext(
     check(!closed)
     require(id.isNotBlank() && id !in sources)
     return DragSource(this, id, data, disabled).also { sources[id] = it }
+  }
+
+  fun createTypedDraggable(
+    id: String,
+    type: String,
+    data: Any? = null,
+    disabled: Boolean = false,
+  ): DragSource {
+    check(!closed)
+    require(id.isNotBlank() && id !in sources)
+    return DragSource(this, id, data, disabled, type = type).also { sources[id] = it }
   }
 
   override fun createDroppable(

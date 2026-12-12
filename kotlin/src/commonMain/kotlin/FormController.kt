@@ -193,20 +193,32 @@ class FormController(
     name: String,
     value: JsonElement,
     validate: Boolean = false,
-  ) = setValues(mapOf(name to value), validate)
+    shouldDirty: Boolean = true,
+    shouldTouch: Boolean = false,
+  ) {
+    setValues(mapOf(name to value), validate, shouldDirty = shouldDirty, shouldTouch = shouldTouch)
+  }
 
   fun setValues(
     values: Map<String, JsonElement>,
     validate: Boolean = false,
+    shouldDirty: Boolean = true,
+    shouldTouch: Boolean = false,
   ) {
     check(!disposed)
     revision++
     val next = snapshot(JsonObject(form.values + values))
-    val dirty = (next.keys + baseline.keys).filterTo(mutableSetOf()) { next[it] != baseline[it] }
+    val dirty =
+      if (shouldDirty) {
+        (next.keys + baseline.keys).filterTo(mutableSetOf()) { next[it] != baseline[it] }
+      } else {
+        form.dirty
+      }
+    val nextTouched = if (shouldTouch) form.touched + values.keys else form.touched
     val pending = form.validating
     jobs.values.toList().forEach { it.cancel() }
     jobs.clear()
-    publish(form.copy(values = next, dirty = dirty, validating = emptySet()))
+    publish(form.copy(values = next, dirty = dirty, touched = nextTouched, validating = emptySet()))
     if (validate) {
       val related = fields.values.filter { f -> f.name in values || f.dependencies.any { it in values } }.map { it.name }
       (pending + related).forEach { schedule(it) }
@@ -226,9 +238,20 @@ class FormController(
     publish(form.copy(errors = errors))
   }
 
+  fun clearError(name: String) = setError(name, null)
+
   fun clearErrors() {
-    publish(form.copy(errors = emptyMap()))
+    publish(form.copy(errors = emptyMap(), submitError = null))
   }
+
+  fun getFieldState(name: String): FieldState =
+    FieldState(
+      value = form.values[name],
+      error = form.errors[name],
+      touched = name in form.touched,
+      dirty = name in form.dirty,
+      validating = name in form.validating,
+    )
 
   suspend fun validateField(name: String): Boolean {
     val field = fields[name] ?: return true
@@ -250,38 +273,75 @@ class FormController(
   suspend fun validate(): Boolean {
     val generation = revision
     val data = values()
-    val errors = mutableMapOf<String, String>()
-    for (field in fields.values.toList()) {
-      field.rules.error(data[field.name], data, options.strings)?.let { errors[field.name] = it }
+    val fieldList = fields.values.toList()
+    val names = fieldList.map { it.name }.toSet()
+    if (names.isNotEmpty()) {
+      publish(form.copy(validating = form.validating + names))
     }
-    errors.putAll(options.validate(data))
-    if (generation != revision || disposed) return false
-    publish(form.copy(errors = errors))
-    return errors.isEmpty()
+    val errors = mutableMapOf<String, String>()
+    try {
+      for (field in fieldList) {
+        field.rules.error(data[field.name], data, options.strings)?.let { errors[field.name] = it }
+      }
+      errors.putAll(options.validate(data))
+      if (generation != revision || disposed) return false
+      publish(form.copy(errors = errors, validating = form.validating - names))
+      return errors.isEmpty()
+    } finally {
+      if (generation == revision && !disposed && names.any { it in form.validating }) {
+        publish(form.copy(validating = form.validating - names))
+      }
+    }
   }
 
-  fun reset(values: JsonObject = baseline) = update(values)
+  fun reset(values: JsonObject = baseline) {
+    check(!disposed)
+    revision++
+    jobs.values.toList().forEach { it.cancel() }
+    jobs.clear()
+    val merged = if (values === baseline) baseline else snapshot(JsonObject(baseline + values))
+    baseline = merged
+    publish(FormSnapshot(merged, dirty = emptySet()))
+  }
 
   fun update(
     values: JsonObject,
     keepDirty: Boolean = false,
     keepOmitted: Boolean = false,
   ) {
+    check(!disposed)
+    val prevId = baseline["id"]
+    val nextId = values["id"]
+    val recordChanged = prevId != null && nextId != null && prevId != nextId
+    val effectiveKeepDirty = if (recordChanged) false else keepDirty
+    val effectiveKeepOmitted = if (recordChanged) false else keepOmitted
+    val incoming = snapshot(JsonObject(if (effectiveKeepOmitted) baseline + values else values))
+    if (!recordChanged && incoming == baseline && form.values == baseline) return
     revision++
     jobs.values.toList().forEach { it.cancel() }
     jobs.clear()
-    val incoming = if (keepOmitted) baseline + values else values
-    baseline = snapshot(JsonObject(incoming))
-    val keep = form.values.filterKeys { keepDirty && it in form.dirty || keepOmitted && it !in values }
+    baseline = incoming
+    val keep = form.values.filterKeys { effectiveKeepDirty && it in form.dirty || effectiveKeepOmitted && it !in values }
     val data = snapshot(JsonObject(baseline + keep))
-    publish(FormSnapshot(data, dirty = data.keys.filterTo(mutableSetOf()) { data[it] != baseline[it] }))
+    val dirty = (data.keys + baseline.keys).filterTo(mutableSetOf()) { data[it] != baseline[it] }
+    if (recordChanged) {
+      publish(FormSnapshot(data, dirty = dirty))
+    } else {
+      publish(form.copy(values = data, dirty = dirty, validating = emptySet()))
+    }
   }
 
-  suspend fun submit(action: suspend (JsonObject) -> Unit): Boolean {
+  suspend fun submit(action: suspend (JsonObject) -> Unit): Boolean = submit(action = action, onError = null)
+
+  suspend fun submit(
+    action: suspend (JsonObject) -> Unit,
+    onError: ((Map<String, String>) -> Unit)?,
+  ): Boolean {
     if (disposed || form.submitting) return false
     publish(form.copy(submitting = true, submitCount = form.submitCount + 1, submitError = null, touched = fields.keys.toSet()))
     try {
       if (!validate()) {
+        onError?.invoke(form.errors)
         if (options.focusError) fields.keys.firstOrNull { it in form.errors }?.let { focus(it) }
         return false
       }
@@ -308,3 +368,22 @@ class FormController(
     fields.clear()
   }
 }
+
+data class FieldState(
+  val value: JsonElement?,
+  val error: String?,
+  val touched: Boolean,
+  val dirty: Boolean,
+  val validating: Boolean,
+)
+
+fun Registry.setFormProvider(provider: FormProvider) = bond(formKey, provider)
+
+fun Registry.hasFormProvider(): Boolean = isBonded(formKey)
+
+fun Registry.getFormProvider(): FormProvider = get(formKey) ?: NativeForms.also { bond(formKey, it) }
+
+fun Registry.createForm(
+  scope: CoroutineScope,
+  options: FormOptions = FormOptions(),
+): FormController = getFormProvider().create(scope, options)

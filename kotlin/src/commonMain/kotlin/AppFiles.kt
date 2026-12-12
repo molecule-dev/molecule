@@ -132,7 +132,8 @@ interface FilesystemProvider {
     file: FileLocation,
     value: String,
     encoding: FileEncoding = FileEncoding.Utf8,
-  ) = writeFile(file, value, encoding, append = true)
+    recursive: Boolean = false,
+  ) = writeFile(file, value, encoding, recursive = recursive, append = true)
 
   suspend fun deleteFile(file: FileLocation)
 

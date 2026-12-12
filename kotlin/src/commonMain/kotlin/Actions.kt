@@ -47,7 +47,12 @@ data class MenuAction(
 private fun MenuAction.invoke(openUri: (String) -> Unit) {
   if (disabled) return
   if (href != null) {
-    require(href.startsWith("https://", true) || href.startsWith("http://", true) || href.startsWith("mailto:", true))
+    require(
+      href.startsWith("/") ||
+        href.startsWith("https://", true) ||
+        href.startsWith("http://", true) ||
+        href.startsWith("mailto:", true),
+    )
     openUri(href)
   } else {
     onClick?.invoke()
@@ -67,22 +72,32 @@ fun MoleculeActionMenu(
   var expanded by remember { mutableStateOf(false) }
   Box(modifier.fillMaxWidth(), contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart) {
     Box {
-      TextButton({ expanded = true }, Modifier.semantics { contentDescription = label }) {
+      TextButton({ expanded = !expanded }, Modifier.semantics { contentDescription = label }) {
         if (trigger == null) Text(label) else trigger()
       }
       DropdownMenu(expanded, { expanded = false }) {
         for (action in items) {
-          if (action.divider) HorizontalDivider()
           DropdownMenuItem(text = {
             Text(action.label, color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
           }, onClick = {
             expanded = false
-            action.invoke(handler::openUri)
+            action.invoke { handler.openUri(it) }
           }, enabled = !action.disabled, leadingIcon = action.icon)
+          if (action.divider) HorizontalDivider()
         }
       }
     }
   }
+}
+
+enum class AnnouncementKind(
+  val tokenKey: String,
+) {
+  Info("info"),
+  Success("success"),
+  Warning("warning"),
+  Error("error"),
+  Promo("primary"),
 }
 
 @Composable
@@ -92,6 +107,7 @@ fun MoleculeAnnouncementBar(
   icon: (@Composable () -> Unit)? = null,
   action: MenuAction? = null,
   kind: Tone = Tone.Info,
+  announcementKind: AnnouncementKind? = null,
   dismissible: Boolean = true,
   visible: Boolean? = null,
   onDismiss: () -> Unit = {},
@@ -100,18 +116,18 @@ fun MoleculeAnnouncementBar(
   if (!(visible ?: internal)) return
   val handler = LocalUriHandler.current
   val gap = LocalTokens.current.gap
+  val resolvedColor =
+    if (announcementKind == AnnouncementKind.Promo) {
+      MaterialTheme.colorScheme.primaryContainer
+    } else {
+      LocalTokens.current.color((announcementKind?.tokenKey ?: kind.key) + "Light")
+    }
+  val isAssertive = announcementKind == AnnouncementKind.Error || (announcementKind == null && kind == Tone.Error)
   Surface(
     modifier.semantics {
-      liveRegion =
-        if (kind ==
-          Tone.Error
-        ) {
-          LiveRegionMode.Assertive
-        } else {
-          LiveRegionMode.Polite
-        }
+      liveRegion = if (isAssertive) LiveRegionMode.Assertive else LiveRegionMode.Polite
     },
-    color = LocalTokens.current.color(kind.key + "Light"),
+    color = resolvedColor,
   ) {
     Row(
       Modifier.fillMaxWidth().padding(gap),
@@ -120,7 +136,7 @@ fun MoleculeAnnouncementBar(
     ) {
       icon?.invoke()
       Text(message, Modifier.weight(1f))
-      if (action != null) TextButton({ action.invoke(handler::openUri) }, enabled = !action.disabled) { Text(action.label) }
+      if (action != null) TextButton({ action.invoke { handler.openUri(it) } }, enabled = !action.disabled) { Text(action.label) }
       if (dismissible) {
         TextButton({
           if (visible == null) internal = false
@@ -200,20 +216,26 @@ fun MoleculeSettingsActionsBar(
   now: Long = Clock.System.now().toEpochMilliseconds(),
   failure: String? = null,
   leading: (@Composable () -> Unit)? = null,
+  sticky: Boolean = true,
 ) {
-  Row(
-    modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(LocalTokens.current.gap),
-  ) {
-    Column(Modifier.weight(1f)) {
-      leading?.invoke()
-      if (savedAt != null) Text(t("settingsActions.saved", "Saved {{at}}", mapOf("at" to relativeSaveTime((now - savedAt) / 1000))))
-      if (failure != null) Text(failure, Modifier.semantics { error(failure) }, color = MaterialTheme.colorScheme.error)
-    }
-    if (onCancel != null) TextButton(onCancel, enabled = !loading) { Text(t("settingsActions.cancel", "Cancel")) }
-    Button(onSave, enabled = !loading && !disabled) {
-      Text(if (loading) t("settingsActions.saving", "Saving…") else t("settingsActions.save", "Save changes"))
+  Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+    Column(Modifier.fillMaxWidth()) {
+      if (sticky) HorizontalDivider()
+      Row(
+        Modifier.fillMaxWidth().padding(LocalTokens.current.gap),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LocalTokens.current.gap),
+      ) {
+        Column(Modifier.weight(1f)) {
+          leading?.invoke()
+          if (savedAt != null) Text(t("settingsActions.saved", "Saved {{at}}", mapOf("at" to relativeSaveTime((now - savedAt) / 1000))))
+          if (failure != null) Text(failure, Modifier.semantics { error(failure) }, color = MaterialTheme.colorScheme.error)
+        }
+        if (onCancel != null) TextButton(onCancel, enabled = !loading) { Text(t("settingsActions.cancel", "Cancel")) }
+        Button(onSave, enabled = !loading && !disabled) {
+          Text(if (loading) t("settingsActions.saving", "Saving…") else t("settingsActions.save", "Save changes"))
+        }
+      }
     }
   }
 }

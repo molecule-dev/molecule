@@ -13,7 +13,8 @@ enum class LocationFailure { PermissionDenied, PositionUnavailable, Timeout, Unk
 
 class PositionException(
   val code: LocationFailure,
-) : Exception(code.name)
+  override val message: String = code.name,
+) : Exception(message)
 
 data class Position(
   val point: GeoPoint,
@@ -39,6 +40,8 @@ data class PositionOptions(
     require(maximumAge >= 0 && timeout >= 0 && distanceFilter.isFinite() && distanceFilter >= 0)
   }
 }
+
+fun toRadians(degrees: Double): Double = degrees * (kotlin.math.PI / 180.0)
 
 fun haversineDistance(
   first: GeoPoint,

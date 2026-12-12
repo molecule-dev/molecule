@@ -147,10 +147,18 @@ class Virtualizer(
   suspend fun scrollToOffset(
     target: Int,
     behavior: ScrollBehavior = ScrollBehavior.Auto,
+    align: ScrollAlignment = ScrollAlignment.Start,
   ) {
     if (destroyed || !configuration.enabled) return
     val token = ++generation
-    val to = target.coerceIn(0, maxOffset)
+    val adjusted =
+      when (align) {
+        ScrollAlignment.Start -> target
+        ScrollAlignment.Center -> target - viewportSize / 2
+        ScrollAlignment.End -> target - viewportSize
+        ScrollAlignment.Auto -> target
+      }
+    val to = adjusted.coerceIn(0, maxOffset)
     isScrolling = true
     try {
       if (behavior == ScrollBehavior.Auto) {
@@ -181,8 +189,13 @@ class Virtualizer(
             else -> return
           }
       }
-    scrollToOffset(target, behavior)
+    scrollToOffset(target, behavior, ScrollAlignment.Start)
   }
+
+  fun measureElement(
+    index: Int,
+    measuredSize: Int,
+  ) = resizeItem(index, measuredSize)
 
   fun setViewport(size: Int) {
     require(size >= 0)
@@ -213,6 +226,26 @@ class Virtualizer(
 
   fun setCount(count: Int) = setOptions(configuration.copy(count = count))
 
+  fun updateOptions(
+    count: Int = configuration.count,
+    overscan: Int = configuration.overscan,
+    gap: Int = configuration.gap,
+    lanes: Int = configuration.lanes,
+    enabled: Boolean = configuration.enabled,
+    axis: ScrollAxis = configuration.axis,
+    isRtl: Boolean = configuration.isRtl,
+  ) = setOptions(
+    configuration.copy(
+      count = count,
+      overscan = overscan,
+      gap = gap,
+      lanes = lanes,
+      enabled = enabled,
+      axis = axis,
+      isRtl = isRtl,
+    ),
+  )
+
   fun setOptions(value: VirtualScrollOptions) {
     if (destroyed) return
     configuration = value
@@ -231,6 +264,12 @@ class Virtualizer(
     offset = 0
   }
 }
+
+fun Registry.setVirtualScrollProvider(provider: VirtualScrollProvider) = bond(virtualScrollKey, provider)
+
+fun Registry.hasVirtualScrollProvider(): Boolean = isBonded(virtualScrollKey)
+
+fun Registry.getVirtualScrollProvider(): VirtualScrollProvider = getProvider(virtualScrollKey)
 
 @Composable
 fun MoleculeVirtualList(

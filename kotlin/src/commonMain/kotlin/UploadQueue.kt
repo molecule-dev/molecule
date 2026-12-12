@@ -331,9 +331,24 @@ class UploadQueue(
 
   fun destroy() {
     disposed = true
-    clear()
+    waiting.clear()
+    active.values.toList().forEach { it.cancel() }
+    active.clear()
+    started = false
+    files = emptyList()
   }
 }
+
+fun Registry.setUploadProvider(provider: UploadProvider) = bond(uploadProviderKey, provider)
+
+fun Registry.hasUploadProvider(): Boolean = isBonded(uploadProviderKey)
+
+fun Registry.getUploadProvider(): UploadProvider = getProvider(uploadProviderKey)
+
+fun Registry.createUploader(
+  scope: CoroutineScope,
+  options: UploadOptions,
+): UploadQueue = getUploadProvider().create(scope, options)
 
 @Composable
 fun MoleculeUploadQueue(queue: UploadQueue) {

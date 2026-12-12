@@ -36,6 +36,14 @@ class AndroidBattery(
     return BatteryStatus(level.toDouble() / scale, state, power.isPowerSaveMode)
   }
 
+  override val capabilities =
+    BatteryCapabilities(
+      supported = true,
+      hasChargingTime = false,
+      hasDischargingTime = false,
+      hasLowPowerMode = true,
+      hasChargingState = true,
+    )
   override val status get() = read(checkNotNull(context.registerReceiver(null, filter)))
   override val readings =
     callbackFlow {
@@ -57,6 +65,14 @@ class AndroidNetwork(
   context: Context,
 ) : NetworkProvider {
   private val manager = requireNotNull(context.getSystemService(ConnectivityManager::class.java))
+  override val capabilities =
+    dev.molecule.NetworkCapabilities(
+      supported = true,
+      canDetectConnectionType = true,
+      canDetectCellularGeneration = false,
+      canEstimateSpeed = true,
+      canDetectMetered = true,
+    )
   override val status: NetworkStatus
     get() {
       val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return NetworkStatus(false, ConnectionType.None)
@@ -107,10 +123,11 @@ class AndroidHaptics(
 
   override fun playPattern(pattern: List<Haptic>) {
     val vibrator = motor ?: return
-    if (!supported || pattern.none { it is Haptic.Impact }) return
-    require(pattern.all { it.durationMillis > 0 })
-    val times = pattern.map { it.durationMillis }.toLongArray()
-    val amplitudes = pattern.map { if (it is Haptic.Impact) it.style.amplitude else 0 }.toIntArray()
+    val active = pattern.filter { it.durationMillis > 0 }
+    if (!supported || active.none { it is Haptic.Impact }) return
+    require(pattern.all { it.durationMillis >= 0 })
+    val times = active.map { it.durationMillis }.toLongArray()
+    val amplitudes = active.map { if (it is Haptic.Impact) it.style.amplitude else 0 }.toIntArray()
     vibrator.vibrate(VibrationEffect.createWaveform(times, amplitudes, -1))
   }
 }

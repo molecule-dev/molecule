@@ -107,6 +107,37 @@ fun MoleculeFeatureFlagRow(
   }
 }
 
+fun defaultResetValue(
+  min: Double,
+  bipolar: Boolean,
+): Double = if (bipolar) 0.0 else min
+
+fun defaultFormatter(unit: String = ""): (Double) -> String =
+  { raw ->
+    val clean = if (raw == 0.0) 0.0 else raw
+    clean.toString().removeSuffix(".0") + unit
+  }
+
+fun keyboardNudge(
+  step: Double,
+  shift: Boolean,
+): Double = step * if (shift) 10.0 else 1.0
+
+private fun stepDecimalPlaces(step: Double): Int {
+  val text = step.toString().lowercase()
+  if ('e' in text) {
+    val parts = text.split('e')
+    val mantissaDecimals = parts[0].removeSuffix(".0").substringAfter('.', "").length
+    val exp = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    return (mantissaDecimals - exp).coerceIn(0, 12)
+  }
+  return text
+    .removeSuffix(".0")
+    .substringAfter('.', "")
+    .length
+    .coerceAtMost(12)
+}
+
 fun clampStep(
   value: Double,
   min: Double,
@@ -118,15 +149,10 @@ fun clampStep(
   val clamped = value.coerceIn(min, max)
   if (!step.isFinite() || step <= 0) return clamped
   val snapped = (min + floor((clamped - min) / step + 0.5) * step).coerceIn(min, max)
-  val decimals =
-    step
-      .toString()
-      .removeSuffix(".0")
-      .substringAfter('.', "")
-      .length
-      .coerceAtMost(12)
+  val decimals = stepDecimalPlaces(step)
   val factor = 10.0.pow(decimals)
-  return (round(snapped * factor) / factor).coerceIn(min, max)
+  val rounded = (round(snapped * factor) / factor).coerceIn(min, max)
+  return if (rounded == 0.0) 0.0 else rounded
 }
 
 @Composable
@@ -151,10 +177,11 @@ fun MoleculeAdjustmentSlider(
   }
 
   fun reset() {
-    if (onReset != null) onReset() else emit(if (bipolar) 0.0 else min)
+    if (onReset != null) onReset() else emit(defaultResetValue(min, bipolar))
   }
   val resetLabel = t("adjustmentSlider.reset.aria", "Reset {{label}}", mapOf("label" to label))
   val sliderLabel = t("adjustmentSlider.aria", "{{label}}", mapOf("label" to label))
+  val formatted = format?.invoke(value) ?: defaultFormatter(unit)(value)
   Column(modifier) {
     Row(
       Modifier.fillMaxWidth(),
@@ -162,8 +189,8 @@ fun MoleculeAdjustmentSlider(
       horizontalArrangement = Arrangement.spacedBy(LocalTokens.current.gap),
     ) {
       Text(label, Modifier.weight(1f))
-      Text(format?.invoke(value) ?: value.toString().removeSuffix(".0") + unit)
-      TextButton(::reset) { Text(resetLabel) }
+      Text(formatted)
+      TextButton({ reset() }) { Text(resetLabel) }
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
       if (bipolar && min < 0 && max > 0) {
@@ -182,7 +209,7 @@ fun MoleculeAdjustmentSlider(
           .semantics { contentDescription = sliderLabel }
           .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            val delta = step * if (event.isShiftPressed) 10 else 1
+            val delta = keyboardNudge(step, event.isShiftPressed)
             when (event.key) {
               ComposeKey.DirectionUp, ComposeKey.DirectionRight -> emit(value + delta)
               ComposeKey.DirectionDown, ComposeKey.DirectionLeft -> emit(value - delta)

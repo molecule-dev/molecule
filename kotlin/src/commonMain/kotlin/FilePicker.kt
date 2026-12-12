@@ -11,6 +11,13 @@ import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+data class MultipartFormField(
+  val fieldName: String,
+  val fileName: String,
+  val contentType: String,
+  val bytes: ByteArray,
+)
+
 data class PickedFile(
   val name: String,
   val size: Long,
@@ -23,7 +30,23 @@ data class PickedFile(
     require(data.size.toLong() == size)
     return data
   }
+
+  suspend fun appendTo(
+    form: MutableList<MultipartFormField>,
+    fieldName: String,
+    maxBytes: Int = Int.MAX_VALUE,
+  ): MultipartFormField {
+    val content = bytes(maxBytes)
+    val part = MultipartFormField(fieldName, name, type.ifBlank { "application/octet-stream" }, content)
+    form += part
+    return part
+  }
 }
+
+data class PickedFilePartition(
+  val accepted: List<PickedFile>,
+  val rejected: List<PickedFile>,
+)
 
 data class FilePickerOptions(
   val accept: String = "*",
@@ -37,7 +60,8 @@ data class FilePickerOptions(
       accept.split(',').any { value ->
         val part = value.trim().lowercase()
         when {
-          part == "*" || part == "*/*" -> true
+          part == "*" -> true
+          part == "*/*" -> '/' in file.type
           part.startsWith('.') -> file.name.endsWith(part, true)
           part.endsWith("/*") -> file.type.startsWith(part.dropLast(1), true)
           else -> part.isNotBlank() && part.equals(file.type, true)
@@ -45,8 +69,18 @@ data class FilePickerOptions(
       }
   }
 
+  fun partition(files: List<PickedFile>): PickedFilePartition {
+    val valid = mutableListOf<PickedFile>()
+    val rejected = mutableListOf<PickedFile>()
+    for (file in files) {
+      if (accepts(file)) valid.add(file) else rejected.add(file)
+    }
+    val accepted = if (multiple) valid else valid.take(1)
+    return PickedFilePartition(accepted, rejected)
+  }
+
   fun select(files: List<PickedFile>): List<PickedFile> {
-    val selected = if (includeRejected) files else files.filter(::accepts)
+    val selected = if (includeRejected) files else files.filter { accepts(it) }
     return if (multiple) selected else selected.take(1)
   }
 }
@@ -56,6 +90,12 @@ fun interface FilePickerProvider {
 }
 
 val filePickerKey = Key<FilePickerProvider>("file-picker")
+
+fun Registry.setFilePickerProvider(provider: FilePickerProvider) = bond(filePickerKey, provider)
+
+fun Registry.getFilePickerProvider(): FilePickerProvider? = get(filePickerKey)
+
+fun Registry.hasFilePickerProvider(): Boolean = isBonded(filePickerKey)
 
 @Composable
 fun MoleculeFileUpload(

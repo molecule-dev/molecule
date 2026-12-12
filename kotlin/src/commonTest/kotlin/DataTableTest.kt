@@ -39,7 +39,7 @@ class DataTableTest {
     assertEquals(TablePage(1, 2, 2, 4), table.pagination)
     assertEquals(listOf(1, 3), table.rows.map { it.index })
     table.resize(1)
-    assertEquals(2, table.pagination.page)
+    assertEquals(0, table.pagination.page)
     table.filter("name", "EE")
     assertEquals(0, table.pagination.page)
     assertEquals(2, table.pagination.totalRows)

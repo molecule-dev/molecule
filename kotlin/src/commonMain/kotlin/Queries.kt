@@ -36,6 +36,7 @@ data class QueryState<T>(
   val error: Throwable? = null,
   val fetching: Boolean = false,
   val updatedAt: Long? = null,
+  val isPreviousData: Boolean = false,
 )
 
 data class QueryOptions<T>(
@@ -46,13 +47,23 @@ data class QueryOptions<T>(
   val enabled: Boolean = true,
   val principal: String? = null,
   val keepPreviousData: Boolean = false,
+  val staleTime: Long? = null,
+  val gcTime: Long? = null,
   val load: suspend () -> T,
-)
+) {
+  val effectiveStaleMs: Long? get() = staleMs ?: staleTime
+  val effectiveGcMs: Long? get() = gcMs ?: gcTime
+}
 
 data class QueryConfig(
   val staleMs: Long = 300000,
   val gcMs: Long = 1800000,
-)
+  val staleTime: Long? = null,
+  val gcTime: Long? = null,
+) {
+  val effectiveStaleMs: Long get() = if (staleMs != 300000L || staleTime == null) staleMs else staleTime
+  val effectiveGcMs: Long get() = if (gcMs != 1800000L || gcTime == null) gcMs else gcTime
+}
 
 interface QueryClient {
   fun <T> state(key: QueryKey<T>): QueryState<T>
@@ -127,6 +138,7 @@ class MemoryQueryClient(
 
   private val entries = mutableMapOf<String, Entry<*>>()
   private val detached = mutableSetOf<Job>()
+  private val lastByPrincipal = mutableMapOf<String, Pair<String, Any?>>()
 
   @Suppress("UNCHECKED_CAST")
   private fun <T> lookup(key: QueryKey<T>) = entries[key.hash] as Entry<T>?
@@ -134,15 +146,31 @@ class MemoryQueryClient(
   private fun <T> entry(
     key: QueryKey<T>,
     gc: Long? = null,
-  ) = lookup(key) ?: Entry(key, gc ?: config.gcMs).also { entries[key.hash] = it }
+  ) = lookup(key) ?: Entry(key, gc ?: config.effectiveGcMs).also { entries[key.hash] = it }
 
   private fun <T> configure(options: QueryOptions<T>): Entry<T> {
-    val item = entry(options.key, options.gcMs)
+    if (options.keepPreviousData) {
+      require(!options.principal.isNullOrBlank()) { "keepPreviousData requires a non-blank principal" }
+    }
+    val item = entry(options.key, options.effectiveGcMs)
     options.normalize?.let { normalize ->
       item.normalize = normalize
       item.state.data?.let { previous ->
         val value = normalize(previous)
         if (value !== previous) item.emit(item.state.copy(data = value))
+      }
+    }
+    if (options.keepPreviousData && item.state.updatedAt == null && item.state.data == null) {
+      val principal = options.principal
+      if (principal != null) {
+        val prev = lastByPrincipal[principal]
+        if (prev != null && prev.first != options.key.hash) {
+          @Suppress("UNCHECKED_CAST")
+          val prevData = prev.second as? T
+          if (prevData != null) {
+            item.state = item.state.copy(data = prevData, isPreviousData = true)
+          }
+        }
       }
     }
     return item
@@ -178,14 +206,18 @@ class MemoryQueryClient(
           if (item.active === request) {
             item.active = null
             item.stale = false
-            item.emit(QueryState(data, QueryStatus.Success, updatedAt = now()))
+            options.principal?.let { p -> lastByPrincipal[p] = options.key.hash to data }
+            item.emit(QueryState(data, QueryStatus.Success, updatedAt = now(), isPreviousData = false))
             collect(item)
           }
           request.result.complete(data)
         } catch (error: Throwable) {
           if (item.active === request) {
             item.active = null
-            item.emit(item.state.copy(fetching = false, error = error, status = QueryStatus.Error))
+            val clearedData = if (item.state.isPreviousData) null else item.state.data
+            item.emit(
+              item.state.copy(data = clearedData, fetching = false, error = error, status = QueryStatus.Error, isPreviousData = false),
+            )
             collect(item)
           }
           request.result.completeExceptionally(error)
@@ -205,7 +237,7 @@ class MemoryQueryClient(
     options: QueryOptions<T>,
   ): Boolean {
     val time = item.state.updatedAt ?: return false
-    return !item.stale && now() - time < (options.staleMs ?: config.staleMs)
+    return !item.stale && now() - time < (options.effectiveStaleMs ?: config.effectiveStaleMs)
   }
 
   override fun <T> state(key: QueryKey<T>) = lookup(key)?.state ?: QueryState()
@@ -292,3 +324,57 @@ fun shouldPrefetch(
   saveData: Boolean,
   effectiveType: String?,
 ) = !saveData && effectiveType != "2g" && effectiveType?.endsWith("-2g") != true
+
+fun whenIdle(
+  scope: CoroutineScope,
+  timeoutMs: Long = 2_000L,
+  delayMs: Long = 0L,
+  fn: () -> Unit,
+): () -> Unit {
+  val effectiveDelay = delayMs.coerceIn(0L, timeoutMs.coerceAtLeast(0L))
+  val job =
+    scope.launch {
+      if (effectiveDelay > 0L) delay(effectiveDelay)
+      fn()
+    }
+  return { job.cancel() }
+}
+
+private val queryClientSingletonKey = Key<QueryClient>("query-client-singleton")
+private val queryClientConfigKey = Key<QueryConfig>("query-client-config")
+
+fun Registry.setQueryProvider(provider: QueryProvider) {
+  bond(Services.query, provider)
+  resetQueryClient()
+}
+
+fun Registry.hasQueryProvider(): Boolean = isBonded(Services.query)
+
+fun Registry.getQueryProvider(): QueryProvider = getProvider(Services.query)
+
+fun Registry.configureQueryClient(config: QueryConfig) {
+  bond(queryClientConfigKey, config)
+  resetQueryClient()
+}
+
+fun Registry.getQueryClient(scope: CoroutineScope): QueryClient =
+  get(queryClientSingletonKey)
+    ?: getQueryProvider()
+      .createClient(scope, get(queryClientConfigKey) ?: QueryConfig())
+      .also { bond(queryClientSingletonKey, it) }
+
+fun Registry.resetQueryClient() {
+  get(queryClientSingletonKey)?.clear()
+  unbond(queryClientSingletonKey)
+}
+
+fun <T> Registry.prefetchQuery(
+  scope: CoroutineScope,
+  options: QueryOptions<T>,
+  saveData: Boolean = false,
+  effectiveType: String? = null,
+): Boolean {
+  if (!shouldPrefetch(saveData, effectiveType)) return false
+  getQueryClient(scope).prefetch(options)
+  return true
+}

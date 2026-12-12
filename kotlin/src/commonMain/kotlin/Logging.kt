@@ -42,7 +42,7 @@ private val acronym = Regex("([A-Z]+)([A-Z][a-z])")
 private val separators = Regex("[^a-z0-9]+")
 
 internal fun sensitive(field: String): Boolean {
-  val decoded = runCatching { field.decodeURLPart() }.getOrDefault(field)
+  val decoded = runCatching { field.replace('+', ' ').decodeURLPart() }.getOrDefault(field)
   val compact = decoded.lowercase().replace(separators, "")
   if (compact in allowedFields) return false
   if (compact in compactNames) return true
@@ -55,9 +55,9 @@ internal fun sensitive(field: String): Boolean {
 }
 
 private val userInfo = Regex("""//[^/?#\s]*@""")
-private val parameters = Regex("""(^|[?#&;\s])([^=?#&;\s]+)=([^&#;\s]*)""")
-private val headersPattern = Regex("""(^|\n)([ \t]*)([\w-]+):[ \t]*([^\r\n]*)""")
-private val bearer = Regex("""\bBearer\s+[^\s,;]+""", RegexOption.IGNORE_CASE)
+private val parameters = Regex("""(^|[?#&;\s])([^=?#&;\s"']+)=([^&#;\s"']*)""")
+private val headersPattern = Regex("""(^|\r?\n)([ \t]*)([\w-]+):[ \t]*([^\r\n]*)""")
+private val authSchemePattern = Regex("""\b(Bearer|Basic|Token|Digest|ApiKey)\s+[^\s,;]+""", RegexOption.IGNORE_CASE)
 
 fun redactLogText(value: String): String {
   val text =
@@ -69,7 +69,7 @@ fun redactLogText(value: String): String {
     .replace(parameters) {
       val (_, start, key) = it.groupValues
       if (sensitive(key)) "$start$key=$MASKED" else it.value
-    }.replace(bearer, "Bearer $MASKED")
+    }.replace(authSchemePattern) { "${it.groupValues[1]} $MASKED" }
 }
 
 fun redactLogData(value: JsonElement): JsonElement =
@@ -221,8 +221,253 @@ class Logger internal constructor(
     vararg args: JsonElement,
   ) = log(LogLevel.Error, message, *args)
 
-  fun error(error: Throwable) = error(error.message ?: error::class.simpleName.orEmpty(), JsonPrimitive(error.stackTraceToString()))
+  fun error(
+    error: Throwable,
+    vararg extraArgs: JsonElement,
+  ) = error(
+    error.message ?: error::class.simpleName.orEmpty(),
+    JsonPrimitive(error.stackTraceToString()),
+    *extraArgs,
+  )
 }
+
+val LOG_LEVEL_PRIORITY: Map<LogLevel, Int> =
+  mapOf(
+    LogLevel.Trace to 0,
+    LogLevel.Debug to 1,
+    LogLevel.Info to 2,
+    LogLevel.Warn to 3,
+    LogLevel.Error to 4,
+    LogLevel.Silent to 5,
+  )
+
+fun defaultLogFormat(entry: LogEntry): String = entry.format()
+
+interface MoleculeLogger {
+  val name: String?
+
+  fun setLevel(level: LogLevel)
+
+  fun getLevel(): LogLevel
+
+  fun trace(
+    message: String,
+    vararg args: JsonElement,
+  )
+
+  fun debug(
+    message: String,
+    vararg args: JsonElement,
+  )
+
+  fun info(
+    message: String,
+    vararg args: JsonElement,
+  )
+
+  fun warn(
+    message: String,
+    vararg args: JsonElement,
+  )
+
+  fun error(
+    message: String,
+    vararg args: JsonElement,
+  )
+
+  fun child(
+    label: String,
+    fields: JsonObject = JsonObject(emptyMap()),
+  ): MoleculeLogger
+
+  fun withContext(fields: JsonObject): MoleculeLogger
+}
+
+interface LoggerProvider {
+  fun getLogger(name: String? = null): MoleculeLogger
+
+  fun createLogger(
+    name: String? = null,
+    context: JsonObject = JsonObject(emptyMap()),
+  ): MoleculeLogger
+
+  fun setLevel(level: LogLevel)
+
+  fun getLevel(): LogLevel
+
+  fun enable()
+
+  fun disable()
+
+  fun isEnabled(): Boolean
+
+  fun addTransport(sink: LogTransport): () -> Unit
+}
+
+class ConsoleLoggerProvider(
+  initialLevel: LogLevel = LogLevel.Info,
+  private val output: (String) -> Unit = { println(it) },
+) : LoggerProvider {
+  private var currentLevel: LogLevel = initialLevel
+  private var enabledFlag: Boolean = true
+  private val transports = mutableSetOf<LogTransport>()
+  private val created = linkedMapOf<String, ManagedLogger>()
+  private val rootLogger = ManagedLogger(name = null, context = JsonObject(emptyMap()))
+
+  private inner class ManagedLogger(
+    override val name: String?,
+    private val context: JsonObject,
+  ) : MoleculeLogger {
+    private var localLevel: LogLevel? = null
+
+    override fun setLevel(level: LogLevel) {
+      localLevel = level
+    }
+
+    override fun getLevel(): LogLevel = localLevel ?: currentLevel
+
+    private fun emit(
+      severity: LogLevel,
+      message: String,
+      args: Array<out JsonElement>,
+    ) {
+      if (!enabledFlag || severity == LogLevel.Silent) return
+      val effective = localLevel ?: currentLevel
+      if (LOG_LEVEL_PRIORITY.getValue(severity) < LOG_LEVEL_PRIORITY.getValue(effective)) return
+      val entry = LogEntry(severity, message, name, context, args.toList()).snapshot()
+      output(defaultLogFormat(entry))
+      for (sink in transports.toList()) {
+        try {
+          sink.write(entry)
+        } catch (_: Exception) {
+          // Transport errors never suppress other sinks.
+        }
+      }
+    }
+
+    override fun trace(
+      message: String,
+      vararg args: JsonElement,
+    ) = emit(LogLevel.Trace, message, args)
+
+    override fun debug(
+      message: String,
+      vararg args: JsonElement,
+    ) = emit(LogLevel.Debug, message, args)
+
+    override fun info(
+      message: String,
+      vararg args: JsonElement,
+    ) = emit(LogLevel.Info, message, args)
+
+    override fun warn(
+      message: String,
+      vararg args: JsonElement,
+    ) = emit(LogLevel.Warn, message, args)
+
+    override fun error(
+      message: String,
+      vararg args: JsonElement,
+    ) = emit(LogLevel.Error, message, args)
+
+    override fun child(
+      label: String,
+      fields: JsonObject,
+    ): MoleculeLogger = ManagedLogger(listOfNotNull(name, label).joinToString(":"), JsonObject(context + fields))
+
+    override fun withContext(fields: JsonObject): MoleculeLogger = ManagedLogger(name, JsonObject(context + fields))
+  }
+
+  override fun getLogger(name: String?): MoleculeLogger = if (name == null) rootLogger else created[name] ?: rootLogger
+
+  override fun createLogger(
+    name: String?,
+    context: JsonObject,
+  ): MoleculeLogger {
+    if (name == null) return rootLogger
+    return created.getOrPut(name) { ManagedLogger(name, context) }
+  }
+
+  override fun setLevel(level: LogLevel) {
+    currentLevel = level
+    rootLogger.setLevel(level)
+    created.values.forEach { it.setLevel(level) }
+  }
+
+  override fun getLevel(): LogLevel = currentLevel
+
+  override fun enable() {
+    enabledFlag = true
+  }
+
+  override fun disable() {
+    enabledFlag = false
+  }
+
+  override fun isEnabled(): Boolean = enabledFlag
+
+  override fun addTransport(sink: LogTransport): () -> Unit {
+    transports += sink
+    return { transports.remove(sink) }
+  }
+}
+
+fun snapshotErrorCredentials(error: Throwable): JsonObject =
+  buildJsonObject {
+    put("name", JsonPrimitive(error::class.simpleName ?: "Throwable"))
+    put("message", JsonPrimitive(redactLogText(error.message.orEmpty())))
+    if (error is HttpError && error.errorKey != null) put("errorKey", JsonPrimitive(error.errorKey))
+    if (error is I18nError) put("i18nKey", JsonPrimitive(error.i18nKey))
+  }
+
+val loggerProviderKey = Key<LoggerProvider>("logger-provider")
+
+fun Registry.setLoggerProvider(provider: LoggerProvider) = bond(loggerProviderKey, provider)
+
+fun Registry.getLoggerProvider(): LoggerProvider = get(loggerProviderKey) ?: ConsoleLoggerProvider().also { bond(loggerProviderKey, it) }
+
+fun Registry.forwardingLogger(name: String? = null): MoleculeLogger =
+  object : MoleculeLogger {
+    override val name: String? get() = name
+
+    private fun target(): MoleculeLogger = getLoggerProvider().getLogger(name)
+
+    override fun setLevel(level: LogLevel) = target().setLevel(level)
+
+    override fun getLevel(): LogLevel = target().getLevel()
+
+    override fun trace(
+      message: String,
+      vararg args: JsonElement,
+    ) = target().trace(message, *args)
+
+    override fun debug(
+      message: String,
+      vararg args: JsonElement,
+    ) = target().debug(message, *args)
+
+    override fun info(
+      message: String,
+      vararg args: JsonElement,
+    ) = target().info(message, *args)
+
+    override fun warn(
+      message: String,
+      vararg args: JsonElement,
+    ) = target().warn(message, *args)
+
+    override fun error(
+      message: String,
+      vararg args: JsonElement,
+    ) = target().error(message, *args)
+
+    override fun child(
+      label: String,
+      fields: JsonObject,
+    ): MoleculeLogger = target().child(label, fields)
+
+    override fun withContext(fields: JsonObject): MoleculeLogger = target().withContext(fields)
+  }
 
 class BufferedLogTransport(
   private val scope: CoroutineScope,
