@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "42bb48213458129d2990d0a6d18a31e9",
+    "content-hash": "79af0dc763475e139167c2b87a84197a",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4553,6 +4553,34 @@
                 "Apache-2.0"
             ],
             "description": "OAuth 2.0 client core interface for molecule.dev — consume external OAuth APIs with authorization, token exchange, refresh, and revocation",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-client-generic",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-client-generic",
+                "reference": "078f69081af4932d3c691ae8d310e960b7392301"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-oauth-client": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Generic OAuth 2.0 client provider for molecule.dev — standard authorization code flow with PKCE support",
             "transport-options": {
                 "symlink": true,
                 "relative": true

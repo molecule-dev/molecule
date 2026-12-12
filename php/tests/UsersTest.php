@@ -8,8 +8,11 @@ use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
 use Molecule\Bonds;
+use Molecule\Core\Jwt;
 use Molecule\Devices;
 use Molecule\DeviceService;
+use Molecule\Providers\JsonWebToken;
+use Molecule\Providers\WebCryptoJwt;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -92,8 +95,15 @@ final class UsersTest extends TestCase
         $this->send('GET', '/me', [], $second)->assertUnauthorized();
     }
 
+    public function test_webcrypto_session(): void
+    {
+        app(Jwt::class)->setProvider(new WebCryptoJwt($_ENV['JWT_SECRET']));
+        $this->test_session_and_revocation();
+    }
+
     public function test_rsa_session_accepted_by_published_jwt(): void
     {
+        app(Jwt::class)->setProvider(new JsonWebToken);
         $pair = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         self::assertNotFalse($pair);
         openssl_pkey_export($pair, $private);

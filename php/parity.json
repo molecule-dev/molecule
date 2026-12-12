@@ -4000,7 +4000,16 @@
       "version": "1.0.4",
       "digest": "e0455fee9b831014beac09987a91a2da23c5aaec38cebefc6b1494f8609366f0",
       "dependencies": ["@molecule/api-oauth-client"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-client-generic/src/Providers/GenericOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/GenericOAuthTest.php",
+          "case": "test_generic"
+        }
+      ],
+      "composer": "molecule/api-oauth-client-generic"
     },
     "@molecule/api-oauth-discord": {
       "group": "bonds",

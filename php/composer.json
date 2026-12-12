@@ -101,6 +101,7 @@
     "molecule/api-nutrition-database": "^0.1",
     "molecule/api-oauth": "^0.1",
     "molecule/api-oauth-client": "^0.1",
+    "molecule/api-oauth-client-generic": "^0.1",
     "molecule/api-oauth-discord": "^0.1",
     "molecule/api-oauth-facebook": "^0.1",
     "molecule/api-oauth-google": "^0.1",

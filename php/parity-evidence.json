@@ -1137,6 +1137,16 @@
       }
     ]
   },
+  "@molecule/api-oauth-client-generic": {
+    "implementation": ["php/packages/oauth-client-generic/src/Providers/GenericOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/GenericOAuthTest.php",
+        "case": "test_generic"
+      }
+    ]
+  },
   "@molecule/api-oauth-discord": {
     "implementation": ["php/packages/oauth-discord/src/Providers/DiscordOAuth.php"],
     "checks": [
