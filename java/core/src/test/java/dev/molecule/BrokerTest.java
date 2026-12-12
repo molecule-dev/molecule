@@ -20,7 +20,7 @@ class BrokerTest {
             .start();
     var lines = process.inputReader().lines().toList();
     assertEquals(0, process.waitFor());
-    assertEquals(251, lines.size());
+    assertEquals(404, lines.size());
     int i = 0;
     for (var line : lines) {
       var row = JSON.readTree(line);
@@ -41,7 +41,13 @@ class BrokerTest {
                         options.get("body"))));
             assertEquals("manual", options.get("redirect"));
             assertEquals(
-                "decide".equals(row.get("id").asText()) ? 30000 : 15000, options.get("timeout"));
+                switch (row.get("id").asText()) {
+                  case "decide" -> 30000;
+                  case "speech", "images" -> 120000;
+                  case "content" -> 60000;
+                  default -> 15000;
+                },
+                options.get("timeout"));
             return new Http.Response(
                 row.get("status").asInt(),
                 "",
@@ -84,6 +90,23 @@ class BrokerTest {
                           args.get(2).asText());
               case "decide" ->
                   broker.decisions().decide(JSON.treeToValue(a, Decisions.Input.class));
+              case "synthesize" ->
+                  new BrokerSpeech(broker, null, null)
+                      .synthesize(JSON.treeToValue(a, Speech.Synthesis.class));
+              case "transcribe" ->
+                  new BrokerSpeech(broker, null, null)
+                      .transcribe(JSON.treeToValue(a, Speech.Recording.class));
+              case "generate" ->
+                  new BrokerImages(broker)
+                      .generate(JSON.treeToValue(a, BrokerImages.Request.class));
+              case "fetch", "extract" -> {
+                var content = new BrokerContent(broker);
+                var src = JSON.treeToValue(a, WebContent.WebContentSource.class);
+                var options = JSON.treeToValue(args.get(1), WebContent.WebContentOptions.class);
+                yield "fetch".equals(row.get("method").asText())
+                    ? content.fetch(src, options)
+                    : content.extract(src, options);
+              }
               case "search" -> {
                 var service = new WebSearch(registry);
                 service.setProvider(broker.webSearch());
@@ -112,7 +135,7 @@ class BrokerTest {
       var expected = row.get("result");
       if (result instanceof Double value) assertEquals(expected.asDouble(), value, 1e-9, message);
       else {
-        JsonNode actual = JSON.valueToTree(result);
+        JsonNode actual = JSON.readTree(JSON.writeValueAsBytes(result));
         assertTrue(
             equal(expected, actual),
             () -> message + " expected " + expected + " received " + actual);

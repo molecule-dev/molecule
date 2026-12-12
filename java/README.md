@@ -101,3 +101,15 @@ Select `molecule.uploads=filesystem` with a private `FILE_UPLOAD_PATH` or `molec
 The default translator uses the core fallback behavior. Choose `molecule.i18n=simple` to resolve plural suffixes. A registered `LocaleCatalog` supplies the strings for each available language. Prefer an explicit locale on `I18n.Options` for request-specific translations since the provider's default locale belongs to the whole application.
 
 Set `molecule.agent-transcript=autodetect` to choose the first matching reader. The Java readers parse supplied text locally. No client or model credentials are required. The `uptime` fetch provider is opt-in via `molecule.uptime=fetch` and rejects private network destinations by default.
+
+## Delivery capture
+
+For a local app, select `capture` for `molecule.channel`, `molecule.push-notifications`, `molecule.webhook`, `molecule.emails` or `molecule.sms`. The provider records deliveries through the activity sink. For example, set `molecule.activity=console` for local inspection with synthetic data.
+
+To intercept existing providers after registration, set `molecule.activity-capture=true` and supply a trusted `MOLECULE_ACTIVITY_URL`. Without a URL the existing providers stay in place. Set `MOLECULE_ACTIVITY_MODE=tee` only when the underlying providers should also deliver the messages. Activity events can contain message bodies, recipients and push subscription data. Restrict access to the sink.
+
+## Hosted services
+
+Set `molecule.web-content=molecule`, `molecule.ai-speech=molecule`, `molecule.ai-image-generation=molecule`, `molecule.geolocation=molecule`, `molecule.web-search=molecule`, `molecule.push-notifications=molecule` or `molecule.ai-decisions.molecule=true` to use a hosted service. Configure `MOLECULE_API_KEY` through the environment. The default endpoint is `https://api.molecule.dev/api/v1/services`. The broker sends the project key as a bearer token. Only override `MOLECULE_SERVICES_URL` with an endpoint you trust. Redirects are disabled. HTTP is limited to loopback addresses, private IPv4 addresses and local Docker hosts.
+
+The broker contracts compare requests, validation failures and controlled responses to published npm providers. They do not establish live service availability. Run `node java/scripts/sync-broker.mjs --check` from the repository root to verify limits and guidance against the TypeScript source.

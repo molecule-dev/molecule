@@ -441,6 +441,20 @@
       }
     ]
   },
+  "@molecule/api-ai-image-generation-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerImages.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation-pipeline": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/ImagePipeline.java"],
@@ -564,12 +578,29 @@
   },
   "@molecule/api-ai-speech": {
     "status": "verified",
-    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Provider.java",
+      "java/core/src/main/java/dev/molecule/Speech.java"
+    ],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedProviderAccess",
         "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerSpeech.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
       }
     ]
   },
@@ -3412,6 +3443,20 @@
         "mode": "contract",
         "case": "webContent",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-content-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerContent.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
       }
     ]
   },

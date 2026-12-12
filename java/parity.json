@@ -739,7 +739,18 @@
       "source": "packages/api/bonds/ai-image-generation/molecule",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerImages.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-ai-image-generation-openai": {
       "group": "bonds",
@@ -986,7 +997,10 @@
           "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
         }
       ],
-      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Provider.java",
+        "java/core/src/main/java/dev/molecule/Speech.java"
+      ]
     },
     "@molecule/api-ai-speech-audio8": {
       "group": "bonds",
@@ -1021,7 +1035,18 @@
       "source": "packages/api/bonds/ai-speech/molecule",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerSpeech.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-ai-speech-nemo-speech": {
       "group": "bonds",
@@ -7201,7 +7226,18 @@
       "source": "packages/api/bonds/web-content/molecule",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-web-content"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerContent.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-web-content-readability": {
       "group": "bonds",

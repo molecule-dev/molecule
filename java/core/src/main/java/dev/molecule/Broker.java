@@ -93,6 +93,14 @@ public final class Broker {
     return SPECS.path(name).path("hints").path("" + status).asText("");
   }
 
+  static <T> T decode(JsonNode value, Class<T> target) {
+    return JSON.convertValue(value, target);
+  }
+
+  static List<String> choices(String name, String field) {
+    return List.of(decode(SPECS.required(name).required("limits").required(field), String[].class));
+  }
+
   static int limit(String name, String field) {
     return SPECS.required(name).required("limits").required(field).intValue();
   }

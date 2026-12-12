@@ -2,7 +2,10 @@ import { createProvider as geo } from '@molecule/api-geolocation-molecule'
 import { createProvider as decide } from '@molecule/api-ai-decisions-molecule'
 import { createProvider as search } from '@molecule/api-web-search-molecule'
 import { createProvider as push } from '@molecule/api-push-notifications-molecule'
-const factories = { geo, decide, search, push }
+import { createProvider as content } from '@molecule/api-web-content-molecule'
+import { createProvider as images } from '@molecule/api-ai-image-generation-molecule'
+import { createProvider as speech } from '@molecule/api-ai-speech-molecule'
+const factories = { speech, content, images, geo, decide, search, push }
 const sub = { endpoint: 'https://example.invalid/send', keys: { auth: 'a', p256dh: 'key' } }
 const input = {
   state: 'sample',
@@ -12,6 +15,43 @@ const input = {
   images: [],
 }
 const cases = {
+  speech: [
+    'synthesize',
+    [{ input: 'Hello', instructions: 'ignored' }],
+    { audio: 'AQID', contentType: 'audio/wav' },
+  ],
+  content: [
+    'fetch',
+    [
+      { url: 'https://example.invalid' },
+      { format: 'text', mode: 'browser', includeLinks: false, settleMs: 0 },
+    ],
+    {
+      content: 'hello',
+      title: 'test',
+      links: [{ url: 'url', text: 'Hi' }],
+      statusCode: 200,
+      truncated: false,
+    },
+  ],
+  images: [
+    'generate',
+    [
+      {
+        prompt: 'Test',
+        quality: 'low',
+        model: 'gpt-image-1',
+        size: '1024x1024',
+        n: 1,
+        style: 'unused',
+        responseFormat: 'url',
+      },
+    ],
+    {
+      model: 'gpt-image-1',
+      images: [{ url: 'remove', base64: 'AQID', revisedPrompt: 'Example', seed: 0 }],
+    },
+  ],
   geo: ['geocode', ['Río'], [{ lat: 1.5, lng: -2.75, formattedAddress: 'Location' }]],
   decide: [
     'decide',
@@ -65,7 +105,15 @@ async function run(
         provider.getPublicKey(),
       ]
     else if (method === 'url') result = true
-    else result = await provider[method](...args)
+    else if (method === 'transcribe')
+      result = await provider.transcribe({
+        ...args[0],
+        audio: Buffer.from(args[0].audio, 'base64'),
+      })
+    else if (method === 'synthesize') {
+      const r = await provider.synthesize(...args)
+      result = { ...r, audio: Buffer.from(r.audio).toString('base64') }
+    } else result = await provider[method](...args)
   } catch (e) {
     result = {
       message: e.message,
@@ -144,3 +192,56 @@ for (const value of [
 for (const title of ['', 'x'.repeat(3072)]) await run('push', 'send', [sub, { title }], {})
 await run('push', 'generateVapidKeys', [], {})
 await run('push', 'key', [], { publicKey: 'test-key' })
+
+for (const args of [
+  [{}],
+  [{ html: 'x', url: 'https://example.invalid' }],
+  [{ html: '' }],
+  [{ html: 'x', baseUrl: 'ftp://example.invalid' }],
+  [{ url: 'https://example.invalid' }],
+  [
+    { html: '<h1>Hi</h1>', baseUrl: 'https://example.invalid' },
+    { includeLinks: true, format: 'markdown', mode: 'raw' },
+  ],
+])
+  await run('content', 'extract', args, { content: 'Hi' })
+for (const o of [
+  { format: 'html' },
+  { mode: 'local' },
+  { settleMs: 1.5 },
+  { settleMs: -1 },
+  { settleMs: 1e6 },
+  {},
+])
+  await run('content', 'fetch', [{ url: 'https://example.invalid' }, o], { content: 'Hi' })
+for (const url of ['', 'not-a-url', 'ftp://example.invalid', 'a'.repeat(2049)])
+  await run('content', 'fetch', [{ url }], {})
+for (const opt of [
+  { prompt: '' },
+  { prompt: 'x'.repeat(2001) },
+  { size: 'invalid' },
+  { model: 'unserved' },
+  { quality: 'auto' },
+  { n: 0 },
+  { n: 1.5 },
+  { n: 5 },
+  { n: 4 },
+])
+  await run('images', 'generate', [{ prompt: 'x', ...opt }], {})
+
+for (const speed of [0, 0.5, 2])
+  await run(
+    'speech',
+    'synthesize',
+    [{ input: 'hello', speed, voice: 'echo', model: 'custom', responseFormat: 'wav' }],
+    { audio: 'AQID', contentType: 'audio/wav' },
+  )
+for (const extra of [
+  {},
+  { filename: 'test.wav', model: 'custom', language: 'en', prompt: 'sample' },
+])
+  await run('speech', 'transcribe', [{ audio: 'AAH+/w==', ...extra }], {
+    text: 'test',
+    duration: 1.75,
+    words: [{ word: 'test', start: 0, end: 1.7 }],
+  })

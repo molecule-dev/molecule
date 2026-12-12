@@ -32,6 +32,18 @@ public class BondConfiguration {
         new PushNotifications(registry).setProvider(new BrokerPush(broker.get()));
       if (env.getProperty("molecule.ai-decisions.molecule", Boolean.class, false))
         Decisions.providers(registry).setProvider("molecule", broker.get().decisions());
+      if ("molecule".equals(env.getProperty("molecule.web-content")))
+        registry.bond("web-content", new BrokerContent(broker.get()));
+      if ("molecule".equals(env.getProperty("molecule.ai-image-generation")))
+        registry.bond("ai-image-generation", new BrokerImages(broker.get()));
+      beans
+          .getBeanProvider(ImagePipeline.Generator.class)
+          .ifAvailable(provider -> registry.bond("ai-image-generation", provider));
+      if ("molecule".equals(env.getProperty("molecule.ai-speech")))
+        Speech.providers(registry).setProvider(new BrokerSpeech(broker.get(), null, null));
+      beans
+          .getBeanProvider(Speech.Provider.class)
+          .ifAvailable(provider -> Speech.providers(registry).setProvider(provider));
       var i18n = beans.getBeanProvider(I18n.Provider.class).getIfAvailable();
       if (i18n == null && "simple".equals(env.getProperty("molecule.i18n")))
         i18n = new SimpleI18n(env.getProperty("molecule.locale", "en"), true);
