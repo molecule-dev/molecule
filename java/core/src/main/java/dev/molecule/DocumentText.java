@@ -5,7 +5,12 @@ import java.util.List;
 public final class DocumentText extends RequiredBond<DocumentText.Extractor> {
   public record Options(Integer maxPages, Boolean includePages) {}
 
-  public record Input(byte[] data, String password) {}
+  public record Input(byte[] data, String password) {
+    @Override
+    public String toString() {
+      return "Input[redacted]";
+    }
+  }
 
   public record Page(int pageNumber, String text) {}
 

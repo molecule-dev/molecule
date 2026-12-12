@@ -20,7 +20,7 @@ class BrokerTest {
             .start();
     var lines = process.inputReader().lines().toList();
     assertEquals(0, process.waitFor());
-    assertEquals(522, lines.size());
+    assertEquals(849, lines.size());
     int i = 0;
     for (var line : lines) {
       var row = JSON.readTree(line);
@@ -44,7 +44,9 @@ class BrokerTest {
                 switch (row.get("id").asText()) {
                   case "decide" -> 30000;
                   case "speech", "images" -> 120000;
-                  case "summary", "embed", "content" -> 60000;
+                  case "transform" -> 30000;
+                  case "uptime" -> 45000;
+                  case "screen", "render", "ocr", "pdf", "summary", "embed", "content" -> 60000;
                   default -> 15000;
                 },
                 options.get("timeout"));
@@ -61,12 +63,15 @@ class BrokerTest {
       var b = args.path(1);
       try {
         var broker =
-            Set.of("summary", "embed").contains(row.get("id").asText())
+            Set.of("ocr", "pdf", "summary", "embed").contains(row.get("id").asText())
                 ? Broker.restricted(
                     http, row.path("apiKey").asText(), row.path("servicesUrl").asText(), null)
                 : new Broker(
                     http, row.path("apiKey").asText(), row.path("servicesUrl").asText(), null);
         var push = new BrokerPush(broker);
+        var pdf = new BrokerPdf(broker);
+        var transform = new BrokerTransform(broker);
+        byte[] image = row.get("id").asText().equals("transform") ? a.binaryValue() : null;
         result =
             switch (row.path("method").asText()) {
               case "url" -> true;
@@ -106,6 +111,62 @@ class BrokerTest {
               case "summarize" ->
                   new BrokerSummarization(broker)
                       .summarize(JSON.treeToValue(a, Summarization.Input.class));
+              case "recognize" ->
+                  new BrokerDocuments(broker)
+                      .recognize(
+                          JSON.treeToValue(a, Ocr.Input.class),
+                          JSON.treeToValue(args.get(1), Ocr.Options.class));
+              case "extractPdf" ->
+                  new BrokerDocuments(broker)
+                      .extract(
+                          JSON.treeToValue(a, DocumentText.Input.class),
+                          JSON.treeToValue(args.get(1), DocumentText.Options.class));
+              case "render" ->
+                  pdf.render(a.asText(), JSON.treeToValue(args.get(1), Pdf.PDFOptions.class));
+              case "fromHTML" -> pdf.fromHTML(a.asText(), null);
+              case "fromTemplate" -> pdf.fromTemplate(a.asText(), Map.of(), null);
+              case "merge" -> pdf.merge(Arrays.asList(JSON.treeToValue(a, byte[][].class)));
+              case "addWatermark" ->
+                  pdf.addWatermark(
+                      a.binaryValue(),
+                      b.asText(),
+                      JSON.treeToValue(args.get(2), Pdf.WatermarkOptions.class));
+              case "transform" ->
+                  transform.transform(
+                      image,
+                      JSON.convertValue(
+                          b,
+                          new com.fasterxml.jackson.core.type.TypeReference<
+                              List<Map<String, Object>>>() {}));
+              case "resize" ->
+                  transform.resize(image, JSON.treeToValue(b, Images.ResizeOptions.class));
+              case "crop" -> transform.crop(image, JSON.treeToValue(b, Images.CropOptions.class));
+              case "rotate" ->
+                  transform.rotate(image, JSON.treeToValue(b, Images.RotateOptions.class));
+              case "flip" -> transform.flip(image);
+              case "flop" -> transform.flop(image);
+              case "getMetadata" -> transform.getMetadata(image);
+              case "thumbnail" -> transform.thumbnail(image, b.asDouble());
+              case "convert" ->
+                  transform.convert(image, b.asText(), args.has(2) ? args.get(2).asDouble() : null);
+              case "optimize" ->
+                  transform.optimize(
+                      image, JSON.treeToValue(args.get(1), Images.OptimizeOptions.class));
+              case "capture", "captureWithMeta" -> {
+                var screen = new BrokerScreenshots(broker);
+                var src = JSON.treeToValue(a, Screenshots.Source.class);
+                var options = JSON.treeToValue(args.get(1), Screenshots.Options.class);
+                yield "capture".equals(row.get("method").asText())
+                    ? screen.capture(src, options)
+                    : screen.captureWithMeta(src, options);
+              }
+              case "probe" -> new BrokerUptime(broker).probeOptions(Broker.fields(a));
+              case "scheduleMonitor" -> new BrokerUptime(broker).scheduleMonitor(Broker.fields(a));
+              case "listMonitors" -> new BrokerUptime(broker).listMonitors();
+              case "monitorHistory" ->
+                  new BrokerUptime(broker)
+                      .monitorHistory(a.asText(), args.has(1) ? b.asDouble() : null);
+              case "removeMonitor" -> new BrokerUptime(broker).removeMonitor(a.asText());
               case "generate" ->
                   new BrokerImages(broker)
                       .generate(JSON.treeToValue(a, BrokerImages.Request.class));

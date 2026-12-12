@@ -66,6 +66,19 @@ public class BondConfiguration {
                 restricted.get(),
                 env.getProperty("molecule.ai-embeddings.model"),
                 env.getProperty("molecule.ai-embeddings.dimensions", Integer.class)));
+      if ("molecule".equals(env.getProperty("molecule.ocr")))
+        Ocr.providers(registry).setProvider(new BrokerDocuments(restricted.get()));
+      beans
+          .getBeanProvider(Ocr.Provider.class)
+          .ifAvailable(provider -> Ocr.providers(registry).setProvider(provider));
+      if ("molecule".equals(env.getProperty("molecule.document-text")))
+        new DocumentText(registry).setProvider(new BrokerDocuments(restricted.get()));
+      if ("molecule".equals(env.getProperty("molecule.pdf")))
+        registry.bond("pdf", new BrokerPdf(broker.get()));
+      if ("molecule".equals(env.getProperty("molecule.image")))
+        registry.bond("image", new BrokerTransform(broker.get()));
+      if ("molecule".equals(env.getProperty("molecule.screenshots")))
+        new Screenshots(registry).setProvider(new BrokerScreenshots(broker.get()));
       var i18n = beans.getBeanProvider(I18n.Provider.class).getIfAvailable();
       if (i18n == null && "simple".equals(env.getProperty("molecule.i18n")))
         i18n = new SimpleI18n(env.getProperty("molecule.locale", "en"), true);
@@ -79,6 +92,8 @@ public class BondConfiguration {
           .getBeanProvider(Entitlements.TierRegistry.class)
           .ifAvailable(tiers -> new Entitlements(registry).setProvider(tiers));
       var uptime = beans.getBeanProvider(Uptime.Provider.class).getIfAvailable();
+      if (uptime == null && "molecule".equals(env.getProperty("molecule.uptime")))
+        uptime = new BrokerUptime(broker.get());
       if (uptime == null && "fetch".equals(env.getProperty("molecule.uptime")))
         uptime = new UptimeFetch();
       if (uptime != null) new Uptime(registry).setProvider(uptime);

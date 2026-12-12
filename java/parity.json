@@ -2407,7 +2407,18 @@
       "source": "packages/api/bonds/document-text/molecule",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-document-text", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerDocuments.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-document-text-pdfjs": {
       "group": "bonds",
@@ -3164,7 +3175,18 @@
       "source": "packages/api/bonds/image/molecule",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-image", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerTransform.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-image-sharp": {
       "group": "bonds",
@@ -4886,7 +4908,10 @@
           "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
         }
       ],
-      "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"]
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/Provider.java",
+        "java/core/src/main/java/dev/molecule/Ocr.java"
+      ]
     },
     "@molecule/api-ocr-llm": {
       "group": "bonds",
@@ -4900,7 +4925,18 @@
       "source": "packages/api/bonds/ocr/molecule",
       "version": "1.1.4",
       "dependencies": ["@molecule/api-ocr", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerDocuments.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-ocr-teleocr": {
       "group": "bonds",
@@ -5127,7 +5163,23 @@
       "source": "packages/api/bonds/pdf/molecule",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-pdf", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "localMetadata",
+          "path": "java/core/src/test/java/dev/molecule/PdfMetadataTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerPdf.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-pdf-pdfkit": {
       "group": "bonds",
@@ -6385,7 +6437,18 @@
       "source": "packages/api/bonds/screenshots/molecule",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-screenshots", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerScreenshots.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-screenshots-puppeteer": {
       "group": "bonds",
@@ -7086,7 +7149,18 @@
       "source": "packages/api/bonds/uptime/molecule",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-uptime"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerUptime.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-utilities-validation": {
       "group": "utilities",

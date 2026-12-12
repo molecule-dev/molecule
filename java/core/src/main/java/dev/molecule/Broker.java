@@ -115,6 +115,11 @@ public final class Broker {
     return SPECS.path(name).path("hints").path("" + status).asText("");
   }
 
+  static Map<String, Object> fields(Object input) {
+    return JSON.convertValue(
+        input, new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+  }
+
   static <T> T decode(JsonNode value, Class<T> target) {
     return JSON.convertValue(value, target);
   }
@@ -137,7 +142,8 @@ public final class Broker {
           "MOLECULE_API_KEY is not set. Create a project API key on molecule.dev (or with `mlcl apikey create`) and put it in the API .env.",
           401,
           "hostedServices.error.tokenInvalid");
-    boolean bounded = name.equals("ai-embeddings") || name.equals("ai-summarization");
+    boolean bounded =
+        Set.of("ocr", "document-text", "ai-embeddings", "ai-summarization").contains(name);
     Http.Response response;
     try {
       response =
@@ -323,7 +329,7 @@ public final class Broker {
       String value = data.path(prop).asText("");
       if (KEYS.contains(value)
           || value.equals(
-              name.equals("ai-embeddings")
+              !name.equals("ai-summarization")
                   ? "broker.error.capacityPaused"
                   : "hostedServices.error.allowance")) {
         key = value;
@@ -332,7 +338,11 @@ public final class Broker {
     }
     return new Failure(
         hint.isEmpty()
-            ? "The hosted " + name.substring(3) + " service returned HTTP " + status + "."
+            ? "The hosted "
+                + (name.equals("document-text") ? "pdf" : name.replaceFirst("^ai-", ""))
+                + " service returned HTTP "
+                + status
+                + "."
             : hint,
         status,
         key,

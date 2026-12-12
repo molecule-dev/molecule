@@ -1204,6 +1204,20 @@
       }
     ]
   },
+  "@molecule/api-document-text-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerDocuments.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
   "@molecule/api-drug-database": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/DrugDatabase.java"],
@@ -1537,6 +1551,20 @@
         "mode": "contract",
         "case": "contractImages",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-image-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerTransform.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
       }
     ]
   },
@@ -2648,12 +2676,29 @@
   },
   "@molecule/api-ocr": {
     "status": "verified",
-    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Provider.java",
+      "java/core/src/main/java/dev/molecule/Ocr.java"
+    ],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedProviderAccess",
         "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ocr-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerDocuments.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
       }
     ]
   },
@@ -2729,6 +2774,25 @@
         "mode": "contract",
         "case": "contractPdf",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-pdf-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerPdf.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "localMetadata",
+        "path": "java/core/src/test/java/dev/molecule/PdfMetadataTest.java"
       }
     ]
   },
@@ -3075,6 +3139,20 @@
       }
     ]
   },
+  "@molecule/api-screenshots-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerScreenshots.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
   "@molecule/api-search": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/SearchService.java"],
@@ -3413,6 +3491,20 @@
         "mode": "contract",
         "case": "loopback",
         "path": "java/core/src/test/java/dev/molecule/UptimeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uptime-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerUptime.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
       }
     ]
   },

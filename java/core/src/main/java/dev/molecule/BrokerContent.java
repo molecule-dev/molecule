@@ -22,7 +22,7 @@ public final class BrokerContent implements WebContent.Provider {
     return call(source, options, false);
   }
 
-  private static void url(String key, String value) {
+  static void url(String key, String value) {
     try {
       var uri = URI.create(value);
       if (uri.getHost() == null

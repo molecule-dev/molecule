@@ -7,7 +7,29 @@ import { createProvider as images } from '@molecule/api-ai-image-generation-mole
 import { createProvider as speech } from '@molecule/api-ai-speech-molecule'
 import { createProvider as embed } from '@molecule/api-ai-embeddings-molecule'
 import { createProvider as summary } from '@molecule/api-ai-summarization-molecule'
-const factories = { summary, embed, speech, content, images, geo, decide, search, push }
+import { createProvider as ocr } from '@molecule/api-ocr-molecule'
+import { createProvider as pdf } from '@molecule/api-document-text-molecule'
+import { createProvider as render } from '@molecule/api-pdf-molecule'
+import { createProvider as transform } from '@molecule/api-image-molecule'
+import { createProvider as screen } from '@molecule/api-screenshots-molecule'
+import { createProvider as uptime } from '@molecule/api-uptime-molecule'
+const factories = {
+  uptime,
+  screen,
+  render,
+  transform,
+  ocr,
+  pdf,
+  summary,
+  embed,
+  speech,
+  content,
+  images,
+  geo,
+  decide,
+  search,
+  push,
+}
 const sub = { endpoint: 'https://example.invalid/send', keys: { auth: 'a', p256dh: 'key' } }
 const input = {
   state: 'sample',
@@ -17,6 +39,56 @@ const input = {
   images: [],
 }
 const cases = {
+  uptime: [
+    'probe',
+    [{ url: 'https://example.invalid', expectStatus: 201, method: 'HEAD' }],
+    {
+      status: 'operational',
+      checkedAt: 'now',
+      url: 'https://example.invalid',
+      method: 'HEAD',
+      httpStatus: 201,
+      latencyMs: 12,
+    },
+  ],
+  screen: [
+    'captureWithMeta',
+    [
+      { url: 'https://example.invalid' },
+      { width: 1024, height: 768, format: 'jpeg', quality: 90, delayMs: 100, scale: 1.5 },
+    ],
+    { data: 'BAUG', mimeType: 'image/jpeg', width: 1536, height: 1152, bytes: 3 },
+  ],
+  render: [
+    'render',
+    ['<h1>Title</h1>', { format: 'A4', margin: { left: '1cm' }, landscape: true }],
+    { data: 'BAUG', mimeType: 'application/pdf', pageCount: 1, bytes: 3 },
+  ],
+  transform: [
+    'transform',
+    ['AQID', [{ op: 'flip' }, { op: 'rotate', angle: 90 }]],
+    { data: 'BAUG', mimeType: 'image/png', width: 10, height: 20, format: 'png', bytes: 3 },
+  ],
+  ocr: [
+    'recognize',
+    [{ data: 'AQID', mimeType: 'image/png' }, { language: 'en' }],
+    { text: 'one', pages: [{ pageNumber: 1, text: 'one', confidence: 0.91 }] },
+  ],
+  pdf: [
+    'extractPdf',
+    [
+      { data: 'AQID', password: 'example' },
+      { maxPages: 3, includePages: false },
+    ],
+    {
+      text: 'OK',
+      pages: [{ pageNumber: 1, text: 'OK' }],
+      truncated: false,
+      pagesOmitted: 0,
+      pageCount: 1,
+      info: { title: 'Title' },
+    },
+  ],
   summary: [
     'summarize',
     [{ text: 'hello', maxWords: 9, format: 'bullets', provider: 'unused', model: 'unused' }],
@@ -124,7 +196,23 @@ async function run(
         provider.getPublicKey(),
       ]
     else if (method === 'url') result = true
-    else if (method === 'transcribe')
+    else if (method === 'capture') result = (await provider.capture(...args)).toString('base64')
+    else if (method === 'extractPdf' || method === 'recognize')
+      result = await provider[method === 'extractPdf' ? 'extract' : method](
+        { ...args[0], data: Buffer.from(args[0].data, 'base64') },
+        args[1],
+      )
+    else if (id === 'transform' || id === 'render') {
+      const bytes = (v) => Buffer.from(v, 'base64')
+      const params =
+        method === 'merge'
+          ? [args[0].map(bytes)]
+          : id === 'transform' || method === 'addWatermark'
+            ? [bytes(args[0]), ...args.slice(1)]
+            : args
+      const value = await provider[method](...params)
+      result = Buffer.isBuffer(value) ? value.toString('base64') : value
+    } else if (method === 'transcribe')
       result = await provider.transcribe({
         ...args[0],
         audio: Buffer.from(args[0].audio, 'base64'),
@@ -293,3 +381,96 @@ for (const extra of [
   await run('summary', 'summarize', [{ text: 'test', ...extra }], { summary: 'short' })
 for (const data of [null, {}, 'invalid', []])
   await run('summary', 'summarize', [{ text: 'example' }], data)
+
+for (const args of [
+  [{ data: '' }],
+  [{ data: 'AQID', password: '' }],
+  [{ data: 'AQID', password: 'a'.repeat(257) }],
+  [{ data: 'AQID' }, { maxPages: 0 }],
+  [{ data: 'AQID' }, { maxPages: 501 }],
+  [{ data: 'AQID' }, {}],
+  [{ data: 'AQID' }, { includePages: true }],
+])
+  await run('pdf', 'extractPdf', args, cases.pdf[2])
+for (const id of ['pdf', 'ocr'])
+  for (const data of [null, [], {}, 'invalid', { text: 'ok' }])
+    await run(id, cases[id][0], cases[id][1], data)
+
+for (const [method, ...args] of [
+  ['resize', { width: 10, withoutEnlargement: false }],
+  ['crop', { left: 2, top: 2, width: 10, height: 20 }],
+  ['convert', 'png', 0],
+  ['convert', 'webp'],
+  ['rotate', { angle: 90 }],
+  ['flip'],
+  ['flop'],
+  ['optimize'],
+  ['optimize', { stripMetadata: true }],
+  ['thumbnail', 120],
+  ['getMetadata'],
+  ['transform', []],
+  ['transform', Array(7).fill({ op: 'flip' })],
+])
+  await run('transform', method, ['AQID', ...args], cases.transform[2])
+await run('transform', 'flip', [''], {})
+for (const [method, ...args] of [
+  ['fromHTML', '<p>Text</p>'],
+  ['render', ''],
+  ['fromTemplate', 'test'],
+  ['merge', ['AQID', 'BAUG']],
+  ['merge', []],
+  ['merge', ['']],
+  ['merge', Array(21).fill('AQID')],
+  ['addWatermark', 'AQID', 'Hello', { fontSize: 12, opacity: 0.2 }],
+  ['addWatermark', 'AQID', '  '],
+  ['addWatermark', '', 'test'],
+  ['addWatermark', 'AQID', 'x'.repeat(201)],
+])
+  await run('render', method, args, cases.render[2])
+
+for (const source of [
+  {},
+  { url: 'url', html: 'hi' },
+  { url: 'bad' },
+  { url: '' },
+  { url: 'x'.repeat(2049) },
+  { html: '' },
+  { html: 'hi' },
+])
+  await run('screen', 'capture', [source], cases.screen[2])
+for (const options of [
+  { width: 15 },
+  { height: 3841 },
+  { fullPage: true },
+  { width: 1250, fullPage: true },
+  { scale: 4 },
+  { scale: 0.9 },
+  { width: 3840, height: 3840, scale: 2 },
+  { quality: 0 },
+  { quality: 101 },
+  { delayMs: 5001 },
+  { delayMs: -1 },
+  { format: 'png' },
+])
+  await run('screen', 'capture', [{ html: 'hello' }, options], cases.screen[2])
+
+for (const intervalSeconds of [0, 59, 60, 65.4, 86400, 86401])
+  await run(
+    'uptime',
+    'scheduleMonitor',
+    [{ id: 'm', url: 'https://example.invalid', intervalSeconds, alertPush: null, paused: false }],
+    { monitor: { id: 'm' } },
+  )
+await run(
+  'uptime',
+  'scheduleMonitor',
+  [{ url: 'https://example.invalid', intervalSeconds: 120 }],
+  {},
+)
+for (const opt of [{}, { url: 'bad' }, { url: 'https://example.invalid', method: 'DELETE' }])
+  await run('uptime', 'probe', [opt], {})
+for (const args of [[''], ['m'], ['m', 0], ['m', 500], ['m', 501], ['m', 2.5]])
+  await run('uptime', 'monitorHistory', args, { monitor: { id: 'm' }, checks: [] })
+for (const data of [{}, { monitors: [{ id: 'one' }, { id: 'two' }] }])
+  await run('uptime', 'listMonitors', [], data)
+for (const id of ['', 'one']) await run('uptime', 'removeMonitor', [id], { id, removed: true })
