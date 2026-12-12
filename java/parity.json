@@ -32,7 +32,15 @@
         "@molecule/api-sms-capture",
         "@molecule/api-webhook-capture"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "channelRouting",
+          "path": "java/core/src/test/java/dev/molecule/ActivityCaptureTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ActivityCapture.java"]
     },
     "@molecule/api-activity-console": {
       "group": "bonds",
@@ -1819,14 +1827,25 @@
           "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
         }
       ],
-      "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"]
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/NamedProviders.java",
+        "java/core/src/main/java/dev/molecule/MessagingChannel.java"
+      ]
     },
     "@molecule/api-channel-capture": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/capture",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-activity", "@molecule/api-channel"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "channelRouting",
+          "path": "java/core/src/test/java/dev/molecule/ActivityCaptureTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"]
     },
     "@molecule/api-channel-discord": {
       "group": "bonds",
@@ -5210,7 +5229,15 @@
       "source": "packages/api/bonds/push-notifications/capture",
       "version": "1.2.1",
       "dependencies": ["@molecule/api-activity", "@molecule/api-push-notifications"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelivery",
+          "path": "java/core/src/test/java/dev/molecule/DeliveryTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"]
     },
     "@molecule/api-push-notifications": {
       "group": "core",
@@ -7205,7 +7232,15 @@
       "source": "packages/api/bonds/webhook/capture",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-activity", "@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedDelivery",
+          "path": "java/core/src/test/java/dev/molecule/DeliveryTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"]
     },
     "@molecule/api-webhook-http": {
       "group": "bonds",

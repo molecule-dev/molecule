@@ -10,6 +10,17 @@
       }
     ]
   },
+  "@molecule/api-activity-capture": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/ActivityCapture.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "channelRouting",
+        "path": "java/core/src/test/java/dev/molecule/ActivityCaptureTest.java"
+      }
+    ]
+  },
   "@molecule/api-activity-console": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/ActivitySinks.java"],
@@ -885,12 +896,26 @@
   },
   "@molecule/api-channel": {
     "status": "verified",
-    "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"],
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NamedProviders.java",
+      "java/core/src/main/java/dev/molecule/MessagingChannel.java"
+    ],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedNamedProviders",
         "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-channel-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "channelRouting",
+        "path": "java/core/src/test/java/dev/molecule/ActivityCaptureTest.java"
       }
     ]
   },
@@ -2676,6 +2701,17 @@
       }
     ]
   },
+  "@molecule/api-push-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/DeliveryTest.java"
+      }
+    ]
+  },
   "@molecule/api-push-notifications": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/PushNotifications.java"],
@@ -3362,6 +3398,17 @@
         "mode": "contract",
         "case": "contractWebhook",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-webhook-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/DeliveryTest.java"
       }
     ]
   },

@@ -116,6 +116,16 @@ public class BondConfiguration {
           .getBeanProvider(ProcessLifecycle.Provider.class)
           .ifAvailable(provider -> new ProcessLifecycle(registry).setProvider(provider));
       var push = new PushNotifications(registry);
+      var delivery = new CaptureDelivery(registry);
+      if ("capture".equals(env.getProperty("molecule.channel")))
+        registry.bond("channel", delivery.channel(null));
+      beans
+          .getBeanProvider(MessagingChannel.Provider.class)
+          .ifAvailable(provider -> registry.bond("channel", provider));
+      if ("capture".equals(env.getProperty("molecule.push-notifications")))
+        push.setProvider(delivery.push(null, env.getProperty("VAPID_PUBLIC_KEY")));
+      if ("capture".equals(env.getProperty("molecule.webhook")))
+        registry.bond("webhook", delivery.webhook(null));
       beans.getBeanProvider(PushNotifications.Provider.class).ifAvailable(push::setProvider);
       beans
           .getBeanProvider(PushNotifications.NativeProvider.class)
@@ -235,9 +245,18 @@ public class BondConfiguration {
   }
 
   @Bean
-  public BondRegistry bondRegistry(ObjectProvider<Registration> registrations) {
+  public BondRegistry bondRegistry(
+      ObjectProvider<Registration> registrations, org.springframework.core.env.Environment env) {
     var registry = new BondRegistry();
     registrations.orderedStream().forEach(registration -> registration.register(registry));
+    if (env.getProperty("molecule.activity-capture", Boolean.class, false))
+      ActivityCapture.setup(
+          registry,
+          env.getProperty("MOLECULE_ACTIVITY_URL"),
+          env.getProperty("MOLECULE_ACTIVITY_MODE"),
+          env.getProperty("MOLECULE_VAULT_TOKEN"),
+          env.getProperty("MOLECULE_APP_ID"),
+          env.getProperty("VAPID_PUBLIC_KEY"));
     registry.validateBonds();
     return registry;
   }
