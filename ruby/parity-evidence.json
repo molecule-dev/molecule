@@ -3358,5 +3358,69 @@
         "case": "TranscriptsTest#test_opencode"
       }
     ]
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/cline.rb",
+      "lib/molecule/providers/transcripts/opencode.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_cline"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-codex": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/codex.rb",
+      "lib/molecule/providers/transcripts/opencode.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_codex"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/claude.rb",
+      "lib/molecule/providers/transcripts/terminal.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_claude"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-autodetect": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/transcripts/reader.rb",
+      "lib/molecule/providers/transcripts/autodetect.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_autodetect"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/transcripts_test.rb",
+        "case": "TranscriptsTest#test_factories"
+      }
+    ]
   }
 }

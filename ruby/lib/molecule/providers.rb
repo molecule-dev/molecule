@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'providers/passwords'
+require_relative 'providers/transcripts/autodetect'
 require_relative 'providers/http_fetch'
 require_relative 'providers/config_env'
 require_relative 'providers/text_overlap'
@@ -96,7 +97,11 @@ module Molecule
       'emails-mailgun' => [:email, -> { Mailgun.new }],
       'secrets-env' => [:secrets, -> { Environment.new }],
       'secrets-doppler' => [:secrets, -> { Doppler.new }]
-    }.merge(Chat::VENDORS.keys.to_h { |name| ["ai-#{name}", [:ai, -> { Chat.new(name) }]] }).freeze
+    }.merge(Transcripts::FACTORIES).merge(Chat::VENDORS.keys.to_h do |name|
+                                            ["ai-#{name}", [:ai, lambda {
+                                              Chat.new(name)
+                                            }]]
+                                          end).freeze
 
     def self.encryption_provider(type)
       require_relative 'providers/encryption/aes'

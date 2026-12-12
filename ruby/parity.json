@@ -156,7 +156,7 @@
       "@molecule/api-agent-transcript-opencode",
       "@molecule/api-agent-transcript-pi"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-claude-code": {
     "group": "bonds",
@@ -164,7 +164,7 @@
     "version": "1.0.2",
     "sha256": "86e02aafd01d595d7e5871d12f5effbec3efcd864e916f7e703bb3d6b9fb5754",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-cline": {
     "group": "bonds",
@@ -172,7 +172,7 @@
     "version": "1.0.3",
     "sha256": "35aec87553dc7221197373e5090007c5f21f838f5c62331aa9f76e5d1b490b4c",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-codex": {
     "group": "bonds",
@@ -180,7 +180,7 @@
     "version": "1.0.2",
     "sha256": "b0ce3f105c59b57d89ec96f74248591016a4504215539e1577dedb34a314d3c7",
     "dependencies": ["@molecule/api-agent-transcript"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-copilot-chat": {
     "group": "bonds",

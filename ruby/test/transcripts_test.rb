@@ -5,6 +5,10 @@ require 'json'
 require 'open3'
 require_relative '../lib/molecule/providers/transcripts/markdown'
 require_relative '../lib/molecule/providers/transcripts/conversation'
+require_relative '../lib/molecule/providers/transcripts/autodetect'
+require_relative '../lib/molecule/providers/transcripts/claude'
+require_relative '../lib/molecule/providers/transcripts/codex'
+require_relative '../lib/molecule/providers/transcripts/cline'
 require_relative '../lib/molecule/providers/transcripts/opencode'
 require_relative '../lib/molecule/providers/transcripts/copilot'
 require_relative '../lib/molecule/providers/transcripts/aider'
@@ -21,6 +25,19 @@ class TranscriptsTest < Minitest::Test
   def test_markdown = compare(Readers::MarkdownChat.new)
   def test_cursor = compare(Readers::Cursor.new)
   def test_conversation = compare(Readers::Conversation.new)
+  def test_autodetect = compare(Readers::Autodetect.new)
+
+  def test_factories
+    REF.each_key do |name|
+      slot, factory = Readers::FACTORIES.fetch("agent-transcript-#{name}")
+      assert_equal :'agent-transcript', slot
+      assert_equal name.to_s, factory.call.format
+    end
+  end
+
+  def test_claude = compare(Readers::Claude.new)
+  def test_codex = compare(Readers::Codex.new)
+  def test_cline = compare(Readers::Cline.new)
   def test_opencode = compare(Readers::OpenCode.new)
   def test_copilot = compare(Readers::Copilot.new)
   def test_aider = compare(Readers::Aider.new)

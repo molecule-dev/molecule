@@ -228,6 +228,107 @@ inputs.opencode = [
   { ...oc, messages: [user] },
   { info: { id: 's' }, messages: [] },
 ]
+const say = (say, text) => ({ ts: 1, type: 'say', say, text })
+const ask = (ask, value) => ({ ts: 2, type: 'ask', ask, text: JSON.stringify(value) })
+const changes = {
+  path: 'a',
+  tool: 'appliedDiff',
+  diff: '------- SEARCH\n:start_line:12\n-------\nhello\n=======\nhi\n+++++++ REPLACE',
+}
+const cline = [
+  say('task', 'prompt'),
+  say('text', 'ok'),
+  ask('followup', { question: 'more?' }),
+  say('user_feedback', 'yes'),
+  ask('tool', changes),
+  say('tool', JSON.stringify(changes)),
+  ask('tool', { ...changes, diff: patchText }),
+  say('text', 'Done'),
+  say('completion_result', 'Done'),
+]
+inputs.cline = [
+  cline,
+  cline.slice(1),
+  [
+    say('task', 'task'),
+    { ...say('text', 'part'), partial: true },
+    ask('tool', { tool: 'newFileCreated', path: 'x', content: 'foo' }),
+    ask('tool', { ...changes, diff: 'broken' }),
+  ],
+  [ask('plan_mode_respond', { response: 'hi' })],
+  [],
+  [user],
+]
+const codexHeader = { type: 'session_meta', payload: { cli_version: '1', timestamp: 'then' } }
+const event = (payload) => ({ type: 'response_item', timestamp: 'now', payload })
+const codexEvents = [
+  codexHeader,
+  { type: 'turn_context', payload: { model: 'sample' } },
+  event({
+    type: 'message',
+    role: 'user',
+    content: [
+      { type: 'input_text', text: '<context>skip</context>' },
+      { type: 'input_text', text: 'hi' },
+    ],
+  }),
+  event({ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Hello' }] }),
+]
+const md =
+  '# Codex conversation\n## User\nhello\n## Assistant\nHi\n## Activity\n    Add: file\n    new file\n    Update {123}: f\n    +++ b\n    +line\n    Delete: other\n## Assistant\nDone'
+inputs.codex = [
+  md,
+  md.replace('Codex', 'Other'),
+  codexHeader,
+  jsonl([
+    ...codexEvents,
+    event({ type: 'function_call', arguments: JSON.stringify({ input: patchText }) }),
+  ]),
+  jsonl([
+    ...codexEvents,
+    event({ type: 'custom_tool_call', input: patchText }),
+    { type: 'turn_context', payload: { model: 'another' } },
+  ]) + '\n{',
+  jsonl(codexEvents.slice(1)),
+]
+const localPrompt = {
+  type: 'user',
+  uuid: '1',
+  version: '1',
+  timestamp: 'then',
+  message: { content: 'hi' },
+}
+const localResponse = {
+  type: 'assistant',
+  uuid: '2',
+  message: {
+    model: 'synthetic',
+    content: [
+      { type: 'text', text: 'Hi' },
+      { type: 'tool_use', name: 'Write', input: { file_path: 'x', content: 'foo' } },
+      {
+        type: 'tool_use',
+        name: 'MultiEdit',
+        input: { path: 'one', edits: [{ new_string: 'two' }] },
+      },
+    ],
+  },
+}
+inputs['claude-code'] = [
+  jsonl([
+    localPrompt,
+    localResponse,
+    { ...localPrompt, isMeta: true },
+    { ...localPrompt, isSidechain: true },
+    localResponse,
+  ]),
+  jsonl([{ ...localPrompt, message: { content: '<system-reminder>skip' } }, localResponse]),
+  'Claude Code v2.1\nsample · test\n❯ some\n  words\n\n  summary\n● response\n  - item\n    continued\n● Write(file)\n  1 hello\n  2 world\n  … +3 lines\n✻ finished',
+  '> Hello\n⏺ Edit(x)\n  1 -old\n  2 +new',
+  '> Hi',
+  { type: 'user', message: { content: 'test' } },
+]
+inputs.autodetect = Object.values(inputs).flat()
 const output = {}
 for (const [id, examples] of Object.entries(inputs)) {
   const { provider: p } = await import('@molecule/api-agent-transcript-' + id)
