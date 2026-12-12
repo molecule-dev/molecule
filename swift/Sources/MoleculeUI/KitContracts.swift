@@ -1,6 +1,10 @@
 import Foundation
 import MoleculeCore
 
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#endif
+
 /// The renderer and its styling rules are independent, per-application bonds.
 public struct KitProvider: Sendable, Equatable {
   public static let bond = Bond<KitProvider>("ui")

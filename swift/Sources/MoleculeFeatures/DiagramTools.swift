@@ -1,6 +1,10 @@
 import Foundation
 import MoleculeCore
 
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#endif
+
 public struct FlowDiagram: Sendable {
   public struct Node: Identifiable, Sendable, Equatable {
     public let id: String

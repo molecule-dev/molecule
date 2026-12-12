@@ -4,7 +4,7 @@ import MoleculeCore
 /// Protocol v2 of @molecule/app-e2e-fixtures-default/runtime, installed by the preview plugin
 /// or by the Playwright host. Arguments remain JSON data, including selectors and user input.
 public struct E2EText: Sendable {
-  fileprivate let argument: SocketValue
+  let argument: SocketValue
   public init(_ value: String, exact: Bool = false, ignoreCase: Bool = false) {
     argument = .object([
       "s": .string(value), "exact": .bool(exact), "ignoreCase": .bool(ignoreCase),
@@ -15,7 +15,7 @@ public struct E2EText: Sendable {
   }
 }
 
-private struct FixtureReply: Decodable, Sendable {
+struct FixtureReply: Decodable, Sendable {
   let ok, retry, strict, pass: Bool?
   let count: Int?
   let error: String?
@@ -27,13 +27,28 @@ private struct FixtureReply: Decodable, Sendable {
 }
 
 extension E2EPage {
-  fileprivate func runtime(
+  func runtime(
     _ fn: String, _ args: [SocketValue], subject: String, timeout: Int? = nil, negated: Bool = false
   ) async throws -> FixtureReply {
     let source = """
-      query => {
-        const runtime = globalThis.__molE2E;
-        if (!runtime || runtime.version !== 2) throw Error('Install @molecule/app-e2e-fixtures-default/runtime v2 for this document');
+      async query => {
+        if(globalThis.__molE2E?.version!==2){
+          if(typeof globalThis.__molInstallFixtures==='function')globalThis.__molInstallFixtures();
+          else{
+            const script=[...document.scripts].find(s=>s.src&&new URL(s.src).origin===location.origin&&new URL(s.src).pathname.endsWith('/__mol/e2e-runtime.js'));
+            if(script)await new Promise((resolve,reject)=>{
+              const tag=document.createElement('script');
+              tag.src=script.src;
+              tag.nonce=script.nonce;
+              tag.integrity=script.integrity;
+              tag.onload=resolve;
+              tag.onerror=()=>reject(Error('Failed to reinstall preview runtime'));
+              document.head.appendChild(tag);
+            })
+          }
+        }
+        const runtime=globalThis.__molE2E;
+        if (runtime?.version!==2) throw Error('Install @molecule/app-e2e-fixtures-default/runtime v2 for this document');
         return runtime.call(query);
       }
       """
@@ -46,7 +61,9 @@ extension E2EPage {
       let result = try await evaluate(source, as: FixtureReply.self, argument: payload)
       if result.strict == true { throw E2EFailure.strictMode(subject, result.count ?? 0) }
       if result.retry != true {
-        if result.ok == false { throw E2EFailure.remote(result.error ?? subject) }
+        if result.ok == false || result.error != nil {
+          throw E2EFailure.remote(result.error ?? subject)
+        }
         if fn != "probe" { return result }
         guard let passed = result.pass else { throw E2EFailure.invalidResponse }
         if passed != negated { return result }
@@ -87,8 +104,15 @@ extension E2EPage {
   }
   public func waitForURL(_ value: String, timeout: Int? = nil) async throws {
     try await waitForFunction(
-      "url => location.href === new URL(url, location.href).href",
-      argument: JSONEncoder().encode(value), timeout: timeout)
+      """
+      value=>{
+        const target=new URL(value,location.href);
+        const trim=s=>s.endsWith('/')?s.slice(0,-1):s;
+        return trim(location.href)===trim(target.href) ||
+          (!target.search&&!target.hash&&location.origin===target.origin&&trim(location.pathname)===trim(target.pathname));
+      }
+      """,
+      argument: JSONEncoder().encode(value), timeout: timeout ?? navigationTimeout)
   }
   public enum KeyAction: String, Sendable { case press, type, insertText, down, up }
   public enum PointerAction: String, Sendable { case click, dblclick, move, down, up, wheel }
@@ -130,8 +154,8 @@ extension E2EPage {
 }
 
 public struct E2ELocator: Sendable {
-  private let page: E2EPage
-  private let steps: [SocketValue]
+  let page: E2EPage
+  let steps: [SocketValue]
   public init(_ page: E2EPage) {
     self.page = page
     steps = []
@@ -140,7 +164,7 @@ public struct E2ELocator: Sendable {
     self.page = page
     self.steps = steps
   }
-  private func append(_ step: [String: SocketValue]) -> Self {
+  func append(_ step: [String: SocketValue]) -> Self {
     .init(page, steps + [.object(step)])
   }
   public func locator(_ selector: String) -> Self {
@@ -213,7 +237,7 @@ public struct E2ELocator: Sendable {
   }
   public enum Read: String, Sendable {
     case textContent, innerText, innerHTML, inputValue, getAttribute, isVisible, isHidden,
-      isEnabled, isDisabled, isEditable, isChecked, boundingBox
+      isEnabled, isDisabled, isEditable, isChecked, boundingBox, ariaSnapshot
   }
   public func read<T: Decodable & Sendable>(_ what: Read, as type: T.Type, args: [SocketValue] = [])
     async throws -> T

@@ -85,6 +85,7 @@ public protocol Store<Value>: Sendable {
 public actor StateStore<Value: Sendable>: Store {
   private var value: Value
   private var listeners: [UUID: AsyncStream<Value>.Continuation] = [:]
+  package var observerCount: Int { listeners.count }
   private var history: [Value] = []
   public typealias Middleware = @Sendable (Value, Value) -> Value
   private let middleware: [Middleware]

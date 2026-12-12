@@ -59,6 +59,7 @@ public actor LocaleController {
   private let loaders: [Loader]
   private var generation: UInt64 = 0
   private var listeners = [UUID: AsyncStream<String>.Continuation]()
+  package var observerCount: Int { listeners.count }
   private var overrides = [String: [String: String]]()
   private var loaded = [String: [String: String]]()
 

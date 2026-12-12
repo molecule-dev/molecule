@@ -1,6 +1,10 @@
 import Foundation
 import Observation
 
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#endif
+
 /// FullCalendar's internal drop/resize callbacks consume accepted gestures. The
 /// editable flag controls the native editor; callers may also replay accepted edits.
 @MainActor public final class FullCalendarSession {

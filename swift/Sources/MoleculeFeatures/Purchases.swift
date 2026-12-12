@@ -259,6 +259,12 @@ public actor PurchaseCenter: IAPProvider {
     defer { starting = false }
     let epoch = generation
     try await store.initialize()
+    guard generation == epoch else { throw CancellationError() }
+    if let source = store as? any CustomerInfoStore {
+      try await source.observeCustomerInfo { [weak self] account in
+        await self?.receiveAccount(account, epoch: epoch)
+      }
+    }
     let stream = await store.updates()
     guard generation == epoch else { throw CancellationError() }
     started = true
@@ -292,6 +298,10 @@ public actor PurchaseCenter: IAPProvider {
   public func get(_ key: String) -> IAPProduct? { products[aliases[key] ?? key] }
   public func getAll() -> [IAPProduct] { ids.compactMap { products[$0] } }
   public func canPurchase(_ key: String) -> Bool { get(key)?.canPurchase ?? false }
+  private func receiveAccount(_ account: PurchaseAccount, epoch: UUID) {
+    guard generation == epoch else { return }
+    apply(account)
+  }
   private func apply(_ account: PurchaseAccount) {
     managementURL = account.managementURL
     for id in ids {
@@ -458,6 +468,9 @@ public actor PurchaseCenter: IAPProvider {
     return owned
   }
   public func manageSubscriptions(open: @MainActor @Sendable (URL) -> Void) async throws {
+    if let source = store as? any CustomerInfoStore, try await source.showManageSubscriptions() {
+      return
+    }
     guard let url = managementURL, url.scheme?.lowercased() == "https", url.host != nil,
       url.user == nil, url.password == nil
     else { throw IAPError("E_NOT_AVAILABLE") }

@@ -16,6 +16,7 @@ public actor AuthViewModel: AuthProvider {
   }
   public private(set) var revision: UInt64 = 0
   private var listeners = [UUID: AsyncStream<Snapshot>.Continuation]()
+  package var observerCount: Int { listeners.count }
   public var snapshot: Snapshot { Snapshot(user: user, revision: revision) }
   public private(set) var user: User? {
     didSet {

@@ -1,6 +1,10 @@
 import Foundation
 import MoleculeCore
 
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#endif
+
 extension CGPoint {
   fileprivate func plus(_ other: Self) -> Self { .init(x: x + other.x, y: y + other.y) }
   fileprivate func minus(_ other: Self) -> Self { .init(x: x - other.x, y: y - other.y) }

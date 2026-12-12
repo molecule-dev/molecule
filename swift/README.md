@@ -25,6 +25,8 @@ node scripts/sync-locales.mjs --check
 node scripts/sync-theme.mjs --check
 node scripts/sync-icons.mjs --check
 node scripts/sync-class-map.mjs --check
+node scripts/sync-tailwind.mjs --check
+node scripts/sync-conformance.mjs --check
 python3 scripts/sync-fonts.py --check
 ```
 

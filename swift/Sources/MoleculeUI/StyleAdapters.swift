@@ -223,22 +223,7 @@ public enum TailwindStyles {
     })
   /// Resolve conflicting utilities within a modifier scope. A later directional
   /// declaration only supersedes earlier declarations if it covers every edge.
-  public static func merge(_ classes: String) -> String {
-    var used = [String: [Set<String>]]()
-    var output = [String]()
-    for raw in classes.split(whereSeparator: \.isWhitespace).reversed() {
-      let utility = Utility(String(raw))
-      let effects = utility.effects
-      if !effects.isEmpty {
-        if used[utility.scope, default: []].contains(where: { effects.isSubset(of: $0) }) {
-          continue
-        }
-        used[utility.scope, default: []].append(effects)
-      }
-      output.append(String(raw))
-    }
-    return output.reversed().joined(separator: " ")
-  }
+  public static func merge(_ classes: String) -> String { TailwindMerge.merge(classes) }
   public static func show(_ breakpoint: String) -> String { "hidden \(breakpoint):block" }
   public static func hide(_ breakpoint: String) -> String { "block \(breakpoint):hidden" }
   public static func responsive(_ classes: StyleRules.ClassValue...) -> String {

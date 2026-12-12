@@ -20,6 +20,7 @@ import Observation
   private let storage: (any Storage)?
   private let key: String
   private var listeners = [UUID: AsyncStream<Variant>.Continuation]()
+  package var observerCount: Int { listeners.count }
   private var generation: UInt64 = 0
   public init(
     themes: [Variant] = ThemeProvider.standard, preferred: String = "light",

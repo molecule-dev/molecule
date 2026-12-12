@@ -2,6 +2,10 @@ import Foundation
 import MoleculeCore
 import Observation
 
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#endif
+
 #if canImport(FoundationNetworking)
   import FoundationNetworking
 #endif

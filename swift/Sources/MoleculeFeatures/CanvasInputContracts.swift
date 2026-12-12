@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#endif
+
 private func svgNumber(_ number: CGFloat) -> String {
   if let integer = Int(exactly: number) { return String(integer) }
   return String(Double(number))
