@@ -6,13 +6,30 @@ defmodule Molecule.Cache.Memcached do
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
 
+  alias Molecule.Cache.Ketama
+
+  def servers(opts) do
+    explicit = Keyword.has_key?(opts, :host) or Keyword.has_key?(opts, :port)
+
+    case opts[:servers] || if(!explicit, do: System.get_env("MEMCACHED_SERVERS")) do
+      nil ->
+        host = opts[:host] || System.get_env("MEMCACHED_HOST", "localhost")
+        port = opts[:port] || System.get_env("MEMCACHED_PORT", "11211")
+        ["#{host}:#{port}"]
+
+      list when is_list(list) ->
+        list
+
+      text ->
+        String.split(text, ",") |> Enum.map(&String.trim/1)
+    end
+  end
+
   @impl true
   def init(opts),
     do:
       {:ok,
-       {String.to_charlist(Keyword.get(opts, :host, "127.0.0.1")),
-        Keyword.get(opts, :port, 11211),
-        validate!(Keyword.get(opts, :key_prefix, "molecule:"), 128)}}
+       {Ketama.new(servers(opts)), validate!(Keyword.get(opts, :key_prefix, "molecule:"), 128)}}
 
   @impl true
   def get(server, key) do
@@ -30,9 +47,15 @@ defmodule Molecule.Cache.Memcached do
     RuntimeError -> false
   end
 
-  def invalidate_tag(server, tag), do: call(server, tag, :invalidate)
+  def invalidate_tag(server, tag) do
+    call(server, tag, :invalidate)
+  rescue
+    RuntimeError -> :ok
+  end
+
   def ping(server), do: call(server, "ping", :ping)
   def clear(server), do: call(server, "clear", :clear)
+  def close(:default), do: close_default_provider()
   def close(server), do: GenServer.stop(server)
 
   @impl true
@@ -54,57 +77,87 @@ defmodule Molecule.Cache.Memcached do
   defp call(server, key, op) do
     validate!(key, 218)
 
-    case GenServer.call(server, {key, op}, 15_000) do
+    case GenServer.call(resolve(server), {key, op}, 15_000) do
       {:error, reason} -> raise "memcached: #{inspect(reason)}"
       result -> result
     end
   end
 
   @impl true
-  def handle_call({key, op}, _, {host, port, namespace} = state) do
+  def handle_call({key, op}, _, {ring, namespace} = state) do
+    version_key = namespace <> "__version__"
+
     result =
-      with {:ok, socket} <-
-             :gen_tcp.connect(
-               host,
-               port,
-               [:binary, active: false, packet: :line, send_timeout: @timeout],
-               @timeout
-             ) do
-        try do
-          version_key = namespace <> "__version__"
-
-          version =
-            case read(socket, version_key) do
-              :miss ->
-                :ok = :gen_tcp.send(socket, "add #{version_key} 0 0 1\r\n1\r\n")
-                {:ok, reply} = :gen_tcp.recv(socket, 0, @timeout)
-                true = reply in ["STORED\r\n", "NOT_STORED\r\n"]
-                {:ok, n} = read(socket, version_key)
-                String.to_integer(n)
-
-              {:ok, n} ->
-                String.to_integer(n)
-            end
-
-          perform(socket, namespace <> "v#{version}:", key, op, version_key)
-        rescue
-          _ -> {:error, :protocol_error}
-        after
-          :gen_tcp.close(socket)
+      try do
+        if op == :ping do
+          read(ring, "__molecule_readiness_probe__")
+          :ok
+        else
+          version = version(ring, version_key)
+          perform(ring, namespace <> "v#{version}:", key, op, {version_key, version})
         end
+      rescue
+        _ -> {:error, :protocol_error}
+      after
+        for {_, fd} <- Process.delete(:cache_sockets) || %{}, do: :gen_tcp.close(fd)
       end
 
     {:reply, result, state}
   end
 
-  defp perform(socket, _, _, :clear, version_key) do
-    :ok = :gen_tcp.send(socket, ["incr ", version_key, " 1\r\n"])
-    {:ok, reply} = :gen_tcp.recv(socket, 0, @timeout)
-    true = String.to_integer(String.trim(reply)) > 0
-    :ok
+  defp socket(ring, key) do
+    {host, port} = node = Ketama.select(ring, key)
+    sockets = Process.get(:cache_sockets, %{})
+
+    sockets[node] ||
+      case :gen_tcp.connect(
+             String.to_charlist(host),
+             port,
+             [:binary, active: false, packet: :line, send_timeout: @timeout],
+             @timeout
+           ) do
+        {:ok, fd} ->
+          Process.put(:cache_sockets, Map.put(sockets, node, fd))
+          fd
+
+        {:error, reason} ->
+          raise "Memcached unavailable: #{reason}"
+      end
   end
 
-  defp perform(_, _, _, :ping, _), do: :ok
+  defp version(ring, key) do
+    case read(ring, key) do
+      :miss ->
+        if store(ring, "add", key, "1", 0) do
+          1
+        else
+          {:ok, n} = read(ring, key)
+          version_number(n)
+        end
+
+      {:ok, n} ->
+        version_number(n)
+    end
+  end
+
+  defp version_number(n) do
+    case Integer.parse(n) do
+      {v, _} when v > 0 -> v
+      _ -> 1
+    end
+  end
+
+  defp perform(ring, _, _, :clear, {version_key, version}) do
+    socket = socket(ring, version_key)
+    :ok = :gen_tcp.send(socket, ["incr ", version_key, " 1\r\n"])
+
+    case :gen_tcp.recv(socket, 0, @timeout) do
+      {:ok, "NOT_FOUND\r\n"} -> store(ring, "add", version_key, Integer.to_string(version + 1), 0)
+      {:ok, reply} -> true = String.to_integer(String.trim(reply)) > 0
+    end
+
+    :ok
+  end
 
   defp perform(socket, prefix, tag, :invalidate, _) do
     log = prefix <> "_tag:" <> tag
@@ -168,7 +221,8 @@ defmodule Molecule.Cache.Memcached do
     end
   end
 
-  defp store(socket, command, key, value, ttl) do
+  defp store(ring, command, key, value, ttl) do
+    socket = socket(ring, key)
     value = String.replace(value, "\n", <<92, 10>>)
     validate!(key, 250)
 
@@ -181,7 +235,8 @@ defmodule Molecule.Cache.Memcached do
     end
   end
 
-  defp read(socket, key) do
+  defp read(ring, key) do
+    socket = socket(ring, key)
     validate!(key, 250)
     :ok = :gen_tcp.send(socket, ["get ", key, "\r\n"])
 
@@ -210,7 +265,8 @@ defmodule Molecule.Cache.Memcached do
     end
   end
 
-  defp request(socket, key, :delete) do
+  defp request(ring, key, :delete) do
+    socket = socket(ring, key)
     validate!(key, 250)
     :ok = :gen_tcp.send(socket, ["delete ", key, "\r\n"])
 

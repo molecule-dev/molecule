@@ -1661,11 +1661,28 @@
           "mode": "local-live",
           "case": "live memcached exchanges tags, overwrite indexes, batches and scoped clears with npm",
           "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "live memcached lazy connection, readiness and shutdown agree with npm",
+          "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "live Redis and Memcached TTL and cache misses during an outage",
+          "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "two live Memcached nodes share version, tags and key routing with npm",
+          "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
         }
       ],
       "implementation": [
         "elixir/apps/molecule_core/lib/cache/memcached.ex",
-        "elixir/apps/molecule_core/lib/cache/remote.ex"
+        "elixir/apps/molecule_core/lib/cache/remote.ex",
+        "elixir/apps/molecule_core/lib/molecule_core/application.ex",
+        "elixir/apps/molecule_core/lib/cache/ketama.ex"
       ]
     },
     "@molecule/api-cache-memory": {
@@ -1688,7 +1705,7 @@
       "source": "packages/api/bonds/cache/redis",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-cache", "@molecule/api-secrets"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -1699,11 +1716,22 @@
           "mode": "local-live",
           "case": "live redis exchanges tags, overwrite indexes, batches and scoped clears with npm",
           "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "live redis lazy connection, readiness and shutdown agree with npm",
+          "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "live Redis and Memcached TTL and cache misses during an outage",
+          "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
         }
       ],
       "implementation": [
         "elixir/apps/molecule_core/lib/cache/redis.ex",
-        "elixir/apps/molecule_core/lib/cache/remote.ex"
+        "elixir/apps/molecule_core/lib/cache/remote.ex",
+        "elixir/apps/molecule_core/lib/molecule_core/application.ex"
       ]
     },
     "@molecule/api-calendar": {

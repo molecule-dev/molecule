@@ -49,3 +49,27 @@ Molecule.Weather.get_forecast(location, 3)
 The implementation module declares `@behaviour Molecule.Weather` and accepts
 the registration options before the operation arguments. The core interface and
 each adapter have separate manifest entries and test evidence.
+
+## Network caches
+
+Set the cache registration in the application configuration. A supervised Redis
+provider can use the environment, or explicit connection options can select a
+different target.
+
+```elixir
+config :molecule_core, providers: [
+  {"cache", Molecule.Cache.Redis, [name: MyApp.Cache, key_prefix: "myapp:"]}
+]
+```
+
+For Memcached, change the module to `Molecule.Cache.Memcached` and configure
+`MEMCACHED_SERVERS` with a comma-separated list. The live conformance suite
+uses two local Memcached nodes on ports 11211 and 11212. Every operation
+checks the namespace version, so an external clear takes effect immediately.
+The npm provider can cache that version for up to 30 seconds.
+
+For a lazy connection, use the module's `default_provider/0` tuple as the
+`"cache"` entry in `:bonds`. Both registration forms attach a noncritical
+readiness check and a shutdown hook. Shutdown leaves an unused connection
+unopened. Redis retries commands refused before dispatch and avoids replaying
+writes after an in-flight disconnect.

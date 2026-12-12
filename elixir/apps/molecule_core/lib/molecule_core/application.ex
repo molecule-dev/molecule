@@ -29,27 +29,38 @@ defmodule MoleculeCore.Application do
        singletons: singletons,
        named: Application.get_env(:molecule_core, :named, [])}
 
-    Supervisor.start_link(
-      Molecule.Database.children() ++
-        children ++
-        [
-          registry,
-          Molecule.Realtime,
-          Molecule.EmailTemplates,
-          Molecule.Entitlements,
-          %{
-            id: Molecule.RealtimeRooms,
-            start: {Agent, :start_link, [fn -> nil end, [name: Molecule.RealtimeRooms]]}
-          },
-          {Molecule.Secrets, packages: Application.get_env(:molecule_core, :packages, [])},
-          {Task.Supervisor, name: Molecule.Analytics.Tasks},
-          Molecule.Analytics,
-          Molecule.Logger.Loglevel,
-          Molecule.Lifecycle
-        ],
-      strategy: :one_for_one,
-      name: MoleculeCore.Supervisor
-    )
+    result =
+      Supervisor.start_link(
+        Molecule.Database.children() ++
+          children ++
+          [
+            registry,
+            {DynamicSupervisor, strategy: :one_for_one, name: Molecule.Cache.Defaults},
+            Molecule.Realtime,
+            Molecule.EmailTemplates,
+            Molecule.Entitlements,
+            %{
+              id: Molecule.RealtimeRooms,
+              start: {Agent, :start_link, [fn -> nil end, [name: Molecule.RealtimeRooms]]}
+            },
+            {Molecule.Secrets, packages: Application.get_env(:molecule_core, :packages, [])},
+            {Task.Supervisor, name: Molecule.Analytics.Tasks},
+            Molecule.Analytics,
+            Molecule.Logger.Loglevel,
+            Molecule.Lifecycle
+          ],
+        strategy: :one_for_one,
+        name: MoleculeCore.Supervisor
+      )
+
+    with {:ok, _} <- result,
+         {module, server} <- Molecule.Bond.get("cache"),
+         true <-
+           Code.ensure_loaded?(module) and function_exported?(module, :register_lifecycle, 1) do
+      module.register_lifecycle(server)
+    end
+
+    result
   end
 
   defp jwt_provider({module, _} = provider) when is_atom(module), do: provider

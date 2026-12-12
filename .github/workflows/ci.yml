@@ -101,6 +101,9 @@ jobs:
       memcached:
         image: memcached:1.6-alpine
         ports: ['11211:11211']
+      memcached-secondary:
+        image: memcached:1.6-alpine
+        ports: ['11212:11211']
     runs-on: ubuntu-latest
     defaults:
       run:
