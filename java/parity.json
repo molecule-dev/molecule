@@ -5230,7 +5230,29 @@
       "source": "packages/api/bonds/payments/capture",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-payments"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "checkoutLifecycle",
+          "path": "java/core/src/test/java/dev/molecule/PaymentCaptureTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "signedEvents",
+          "path": "java/core/src/test/java/dev/molecule/PaymentEventsTest.java"
+        },
+        {
+          "mode": "contract",
+          "case": "captureBilling",
+          "path": "java/spring-boot/src/test/java/dev/molecule/PaymentRegistrationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/PaymentCapture.java",
+        "java/core/src/main/java/dev/molecule/PaymentEvents.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-payments-google": {
       "group": "bonds",

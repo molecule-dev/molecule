@@ -10,6 +10,40 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.payments", havingValue = "capture")
+  @ConditionalOnMissingBean(PaymentCapture.class)
+  PaymentCapture capturedBilling(Environment env) {
+    if (env.matchesProfiles("prod", "production")
+        || "production".equals(env.getProperty("NODE_ENV")))
+      throw new IllegalStateException("Payment capture is disabled in production");
+    var settings = new java.util.LinkedHashMap<String, String>();
+    for (var k :
+        java.util.List.of(
+            "APP_ORIGIN",
+            "ORIGIN",
+            "PORT",
+            "PAYMENTS_PLAN_UPDATED_PATH",
+            "PAYMENTS_CHECKOUT_CANCEL_PATH",
+            "PAYMENTS_BILLING_RETURN_PATH"))
+      if (env.containsProperty(k)) settings.put(k, env.getProperty(k));
+    return new PaymentCapture(
+        java.util.Map.of(),
+        java.time.Clock.systemUTC(),
+        env.getProperty("molecule.payments.name", "stripe"),
+        new Payments(settings),
+        env.getProperty("molecule.payments.auto-complete", Boolean.class, true),
+        false);
+  }
+
+  @Bean
+  @ConditionalOnProperty(name = "molecule.payments", havingValue = "capture")
+  BondConfiguration.Registration captureRegistration(PaymentCapture provider, Environment env) {
+    return registry ->
+        registry.bond(
+            "payments", env.getProperty("molecule.payments.name", "stripe"), provider.billing());
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.crypto-prices")
   @ConditionalOnMissingBean(CryptoPrices.Provider.class)
   BondConfiguration.Registration cryptoFeed(Environment env) {
