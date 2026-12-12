@@ -25,7 +25,7 @@ public sealed class RabbitQueue(ConnectionFactory factory) : IMessageQueue, IAsy
       if (channel?.IsOpen != true)
       {
         if (channel != null) await channel.DisposeAsync();
-        channel = await connection.CreateChannelAsync(cancellationToken: cancel);
+        channel = await connection.CreateChannelAsync(new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: false), cancel);
       }
       return await action(channel);
     }
@@ -133,7 +133,46 @@ public sealed class RabbitChannel(RabbitQueue provider, string name) : IManagedQ
         ["x-dead-letter-routing-key"] = name
       });
     }
-    await ch.BasicPublishAsync("", target, true, props, bytes, cancel);
+    // RabbitQueue.Run serializes writers. Automatic confirm tracking adds a
+    // transport header that leaks into the public message attributes.
+    var tag = await ch.GetNextPublishSequenceNumberAsync(cancel);
+    var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    Task Confirm(object sender, BasicAckEventArgs ack)
+    {
+      if (ack.DeliveryTag == tag || ack.Multiple && ack.DeliveryTag >= tag) completion.TrySetResult();
+      return Task.CompletedTask;
+    }
+    Task Reject(object sender, BasicNackEventArgs nack)
+    {
+      if (nack.DeliveryTag == tag || nack.Multiple && nack.DeliveryTag >= tag) completion.TrySetException(new IOException("RabbitMQ rejected the publish."));
+      return Task.CompletedTask;
+    }
+    Task Returned(object sender, BasicReturnEventArgs args)
+    {
+      if (args.BasicProperties.MessageId == id) completion.TrySetException(new IOException("RabbitMQ returned an unroutable message."));
+      return Task.CompletedTask;
+    }
+    Task Closed(object sender, ShutdownEventArgs args)
+    {
+      completion.TrySetException(new IOException("RabbitMQ closed the channel before confirming the publish."));
+      return Task.CompletedTask;
+    }
+    ch.BasicAcksAsync += Confirm;
+    ch.BasicNacksAsync += Reject;
+    ch.BasicReturnAsync += Returned;
+    ch.ChannelShutdownAsync += Closed;
+    try
+    {
+      await ch.BasicPublishAsync("", target, true, props, bytes, cancel);
+      await completion.Task.WaitAsync(TimeSpan.FromSeconds(30), cancel);
+    }
+    finally
+    {
+      ch.BasicAcksAsync -= Confirm;
+      ch.BasicNacksAsync -= Reject;
+      ch.BasicReturnAsync -= Returned;
+      ch.ChannelShutdownAsync -= Closed;
+    }
     return id;
   }, cancel);
   public async Task<string[]> SendBatchAsync(IEnumerable<JsonObject> batch)

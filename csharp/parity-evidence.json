@@ -10,6 +10,22 @@
     "implementation": ["csharp/Molecule.Core/Activity.cs"],
     "status": "verified"
   },
+  "@molecule/api-activity-capture": {
+    "checks": [
+      {
+        "case": "PublishedActivitySetup",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CaptureTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Activity.cs",
+      "csharp/Molecule.Core/Captures.cs",
+      "csharp/Molecule.Core/Push.cs",
+      "csharp/Molecule.Core/Emails.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-activity-console": {
     "checks": [
       {
@@ -545,6 +561,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-channel-capture": {
+    "checks": [
+      {
+        "case": "PublishedCaptureProviders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CaptureTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Captures.cs"],
     "status": "verified"
   },
   "@molecule/api-code-sandbox": {
@@ -1830,6 +1857,28 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-push-capture": {
+    "checks": [
+      {
+        "case": "PublishedCaptureProviders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CaptureTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Captures.cs", "csharp/Molecule.Core/Push.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-push-notifications": {
+    "checks": [
+      {
+        "case": "PublishedCaptureProviders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CaptureTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Captures.cs", "csharp/Molecule.Core/Push.cs"],
+    "status": "verified"
+  },
   "@molecule/api-queue": {
     "checks": [
       {
@@ -1858,10 +1907,26 @@
         "case": "PublishedBidirectionalDeliveries",
         "mode": "local-live",
         "path": "csharp/Molecule.Tests/RabbitTests.cs"
+      },
+      {
+        "case": "BatchCompletionConfirmsBrokerAcceptance",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RabbitTests.cs"
       }
     ],
     "implementation": ["csharp/Molecule.Core/Queue.cs", "csharp/Molecule.Api/Queues.cs"],
     "status": "partial"
+  },
+  "@molecule/api-quiz-grading": {
+    "checks": [
+      {
+        "case": "PublishedQuestions",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/QuizTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Utilities/Quiz.cs"],
+    "status": "verified"
   },
   "@molecule/api-rank-score": {
     "checks": [
@@ -2197,6 +2262,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-sms-capture": {
+    "checks": [
+      {
+        "case": "PublishedCaptureProviders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CaptureTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Captures.cs"],
+    "status": "verified"
+  },
   "@molecule/api-smtp": {
     "checks": [
       {
@@ -2432,6 +2508,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-webhook-capture": {
+    "checks": [
+      {
+        "case": "PublishedCaptureProviders",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CaptureTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Captures.cs"],
     "status": "verified"
   },
   "@molecule/api-workflow": {

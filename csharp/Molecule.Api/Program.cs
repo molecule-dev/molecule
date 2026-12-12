@@ -24,6 +24,7 @@ var app = builder.Build();
 if (installLifecycle) app.InstallLifecycle(app.Services.GetRequiredService<ProcessLifecycle>().GetProvider(), wireProvider: false);
 _ = app.Services.GetRequiredKeyedService<ISessionTokens>(new BondKey("jwt"));
 var injected = builder.Configuration.GetSection("injected").Get<string[]>() ?? [];
+if (injected.Contains("@molecule/api-activity-capture")) app.Services.GetRequiredService<ActivityCapture>().Setup(key => app.Configuration[key]);
 app.UseCors();
 using (var scope = app.Services.CreateScope())
   await scope.ServiceProvider.GetRequiredService<Store>().InitializeAsync(injected.Contains("@molecule/api-resource-comment"));

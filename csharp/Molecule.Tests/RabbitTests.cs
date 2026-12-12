@@ -53,4 +53,24 @@ public class RabbitTests
     }
     finally { await provider.DeleteQueueAsync(name); }
   }
+  [Fact]
+  public async Task BatchCompletionConfirmsBrokerAcceptance()
+  {
+    var name = "cs-test-" + Guid.NewGuid().ToString("N");
+    var factory = new ConnectionFactory { Uri = new Uri(Environment.GetEnvironmentVariable("MOLECULE_TEST_RABBITMQ") ?? "amqp://127.0.0.1:5672") };
+    await using var producer = new RabbitQueue(factory);
+    await using var observer = new RabbitQueue(factory);
+    var queue = await producer.CreateQueueAsync(name);
+    var monitor = await observer.CreateQueueAsync(name);
+    try
+    {
+      for (int batch = 0; batch < 32; batch++)
+      {
+        var sent = await queue.SendBatchAsync([new JsonObject { ["body"] = batch * 2 }, new JsonObject { ["body"] = batch * 2 + 1 }]);
+        Assert.Equal(2, sent.Length);
+        Assert.Equal(2 * (batch + 1), await monitor.SizeAsync());
+      }
+    }
+    finally { await producer.DeleteQueueAsync(name); }
+  }
 }

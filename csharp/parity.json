@@ -34,7 +34,20 @@
         "@molecule/api-sms-capture",
         "@molecule/api-webhook-capture"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedActivitySetup",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CaptureTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Activity.cs",
+        "csharp/Molecule.Core/Captures.cs",
+        "csharp/Molecule.Core/Push.cs",
+        "csharp/Molecule.Core/Emails.cs"
+      ]
     },
     "@molecule/api-activity-console": {
       "group": "bonds",
@@ -1634,7 +1647,15 @@
       "version": "1.0.4",
       "sourceSha256": "21371c98fa0fdbf55b991bfe900d99ee47228d2690727d8f434bfed2cad29283",
       "dependencies": ["@molecule/api-activity", "@molecule/api-channel"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureProviders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CaptureTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Captures.cs"]
     },
     "@molecule/api-channel-discord": {
       "group": "bonds",
@@ -4838,7 +4859,15 @@
       "version": "1.2.1",
       "sourceSha256": "1a7922fd018457f9230495066d6b2ad020fea3ecf98c042f661e0330255b32eb",
       "dependencies": ["@molecule/api-activity", "@molecule/api-push-notifications"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureProviders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CaptureTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Captures.cs", "csharp/Molecule.Core/Push.cs"]
     },
     "@molecule/api-push-notifications": {
       "group": "core",
@@ -4846,7 +4875,15 @@
       "version": "1.3.0",
       "sourceSha256": "d5e803098fe5cc2e9fc75e57daab7c4f7a250164ee6edfdbe60a8a752dd198cf",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureProviders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CaptureTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Captures.cs", "csharp/Molecule.Core/Push.cs"]
     },
     "@molecule/api-push-notifications-fcm": {
       "group": "bonds",
@@ -4938,6 +4975,11 @@
           "case": "PublishedBidirectionalDeliveries",
           "mode": "local-live",
           "path": "csharp/Molecule.Tests/RabbitTests.cs"
+        },
+        {
+          "case": "BatchCompletionConfirmsBrokerAcceptance",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RabbitTests.cs"
         }
       ],
       "implementation": ["csharp/Molecule.Core/Queue.cs", "csharp/Molecule.Api/Queues.cs"]
@@ -4969,7 +5011,15 @@
       "version": "1.0.4",
       "sourceSha256": "75e86f598d0a9c3ba228c97dddc17484e5c3e28356e9930dba2ecf2a44a459bc",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedQuestions",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/QuizTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Utilities/Quiz.cs"]
     },
     "@molecule/api-rank-score": {
       "group": "utilities",
@@ -6266,7 +6316,15 @@
       "version": "1.0.4",
       "sourceSha256": "c087e68d4001f6b2892799c2071c2eef2788399f3e808618bc4750d80bf66905",
       "dependencies": ["@molecule/api-activity", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureProviders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CaptureTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Captures.cs"]
     },
     "@molecule/api-sms-twilio": {
       "group": "bonds",
@@ -6908,7 +6966,15 @@
       "version": "1.0.4",
       "sourceSha256": "971030eac612d1eadda844a1360d5cf2349862e2373d889fd735a17c8b09e849",
       "dependencies": ["@molecule/api-activity", "@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureProviders",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CaptureTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Captures.cs"]
     },
     "@molecule/api-webhook-http": {
       "group": "bonds",

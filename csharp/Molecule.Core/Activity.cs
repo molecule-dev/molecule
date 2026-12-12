@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Molecule.Core;
 
-public sealed record ActivityEvent(string Id, string Type, string Status, string Timestamp, string? Recipient = null, string? Summary = null, object? Payload = null, object? Result = null);
+public sealed record ActivityEvent(string Id, string Type, string Status, string Timestamp, object? Recipient = null, string? Summary = null, object? Payload = null, object? Result = null);
 public interface IActivitySink
 {
   Task RecordAsync(ActivityEvent activity);

@@ -95,6 +95,14 @@ public static class ProviderRegistration
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
           break;
+        case "@molecule/api-channel-capture":
+          services.AddBondFactory<IChannelProvider>("channel", sp => new ChannelCapture(sp.GetRequiredService<Activity>())); break;
+        case "@molecule/api-sms-capture":
+          services.AddBondFactory<Molecule.Core.Delegates.ISmsProvider>("sms", sp => new SmsCapture(sp.GetRequiredService<Activity>())); break;
+        case "@molecule/api-push-capture":
+          services.AddBondFactory<IWebPush>("push-notifications", sp => new PushCapture(sp.GetRequiredService<Activity>())); break;
+        case "@molecule/api-webhook-capture":
+          services.AddBondFactory<Molecule.Core.Delegates.IWebhookProvider>("webhook", sp => new WebhookCapture(sp.GetRequiredService<Activity>())); break;
         case "@molecule/api-payments-capture":
           services.AddBondFactory<IPaymentProvider>("payments", sp => new CapturePayments(new Payments(config), sp.GetService<TimeProvider>() ?? TimeProvider.System), "stripe");
           break;
