@@ -211,6 +211,7 @@ const CAPACITOR_ORIGINS: readonly [
 | Provider       | Package                                 |
 | -------------- | --------------------------------------- |
 | CORS (Express) | `@molecule/api-middleware-cors-express` |
+| CORS (Fastify) | `@molecule/api-middleware-cors-fastify` |
 | CORS (Hono)    | `@molecule/api-middleware-cors-hono`    |
 | CORS (NestJS)  | `@molecule/api-middleware-cors-nestjs`  |
 
