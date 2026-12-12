@@ -30,6 +30,7 @@ public static class BondServices
     services.AddSingleton(typeof(ClassificationProviders<>));
     services.AddSingleton(typeof(SummarizationProviders<>));
     services.AddSingleton<InboundEmails>();
+    services.AddSingleton<ContentModeration>();
     services.AddSingleton(typeof(AgentProviders<>));
     services.AddSingleton(typeof(HostingProviders<>));
     services.AddSingleton(typeof(RagProviders<>));

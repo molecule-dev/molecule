@@ -127,6 +127,10 @@ public static class ProviderRegistration
           services.AddBondFactory<Molecule.Core.Delegates.IOauthClientProvider>("oauth-client", sp => new OAuthClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), sp.GetService<TimeProvider>() ?? TimeProvider.System)); break;
         case "@molecule/api-two-factor-otplib":
           services.AddBondFactory<Molecule.Core.Delegates.ITwoFactorProvider>("two-factor", sp => new Totp(sp.GetService<TimeProvider>() ?? TimeProvider.System)); break;
+        case "@molecule/api-content-moderation-molecule":
+          services.AddBondFactory<IContentClassifier>("content-classifier", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-content-moderation-openai":
+          services.AddBondFactory<IContentClassifier>("content-classifier", sp => new OpenAiClassifier(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), config)); break;
         case "@molecule/api-ocr-molecule":
           services.AddBondFactory<IOcr>("ocr", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-document-text-molecule":

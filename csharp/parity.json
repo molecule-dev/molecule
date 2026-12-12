@@ -1943,7 +1943,19 @@
       "version": "1.1.1",
       "sourceSha256": "602d0ab9c9dc4246a2cf00119ca0e0742f884ebcf0ae68a56e9ae324760ce533",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedClassifiers",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ContentModerationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/ContentModeration.cs",
+        "csharp/Molecule.Core/Hosted.cs",
+        "csharp/Molecule.Core/HostedText.cs"
+      ]
     },
     "@molecule/api-content-moderation-molecule": {
       "group": "bonds",
@@ -1951,7 +1963,19 @@
       "version": "1.1.4",
       "sourceSha256": "87166f6872574f76a80de83e891eae3182327e1e81a92b0e5d949829beeaae20",
       "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedClassifiers",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ContentModerationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/ContentModeration.cs",
+        "csharp/Molecule.Core/Hosted.cs",
+        "csharp/Molecule.Core/HostedText.cs"
+      ]
     },
     "@molecule/api-content-moderation-openai": {
       "group": "bonds",
@@ -1959,7 +1983,19 @@
       "version": "1.1.3",
       "sourceSha256": "695af6c79d92c6d355020397369e0caecf1b8f1f9fd7089416c759f4a1905f87",
       "dependencies": ["@molecule/api-content-moderation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedClassifiers",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ContentModerationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/ContentModeration.cs",
+        "csharp/Molecule.Core/Hosted.cs",
+        "csharp/Molecule.Core/HostedText.cs"
+      ]
     },
     "@molecule/api-cron": {
       "group": "core",

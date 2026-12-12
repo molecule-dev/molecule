@@ -764,6 +764,51 @@
     "implementation": ["csharp/Molecule.Core/Content.cs"],
     "status": "partial"
   },
+  "@molecule/api-content-moderation": {
+    "checks": [
+      {
+        "case": "PublishedClassifiers",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ContentModerationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/ContentModeration.cs",
+      "csharp/Molecule.Core/Hosted.cs",
+      "csharp/Molecule.Core/HostedText.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-content-moderation-molecule": {
+    "checks": [
+      {
+        "case": "PublishedClassifiers",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ContentModerationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/ContentModeration.cs",
+      "csharp/Molecule.Core/Hosted.cs",
+      "csharp/Molecule.Core/HostedText.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-content-moderation-openai": {
+    "checks": [
+      {
+        "case": "PublishedClassifiers",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ContentModerationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/ContentModeration.cs",
+      "csharp/Molecule.Core/Hosted.cs",
+      "csharp/Molecule.Core/HostedText.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-cron": {
     "checks": [
       {

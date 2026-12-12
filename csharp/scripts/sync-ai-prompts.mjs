@@ -54,9 +54,13 @@ for (const service of [
   'ocr',
   'ai-embeddings',
   'ai-summarization',
+  'moderation',
 ]) {
   const path = new URL(
-    '../../packages/api/bonds/' + service + '/molecule/src/provider.ts',
+    '../../packages/api/bonds/' +
+      service +
+      '/molecule/src/' +
+      (service === 'moderation' ? 'classifier.ts' : 'provider.ts'),
     import.meta.url,
   )
   const content = readFileSync(path, 'utf8')

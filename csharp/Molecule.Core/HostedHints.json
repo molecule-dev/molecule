@@ -82,5 +82,12 @@
     "413": "Summarization input exceeds the 100,000 character limit.",
     "429": "The project is making too many requests. Retry after the rate limit.",
     "503": "The summarization service is temporarily unavailable."
+  },
+  "moderation": {
+    "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:moderation\" scope, and not revoked.",
+    "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another classifier.",
+    "413": "Text is limited to 100,000 characters and images to 4 MB per check.",
+    "429": "Too many requests for this project right now. Slow down and retry.",
+    "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
   }
 }
