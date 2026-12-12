@@ -9292,7 +9292,7 @@
       "source": "packages/app/core/i18n",
       "sourceSha256": "a68d1fc7e95bbc289c0d5c95f7c07acce9b2b2d79738f029e709c10952417be4",
       "version": "1.4.1",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeCore/TranslationProvider.swift",
         "Sources/MoleculeCore/PluralCategory.swift",
@@ -9331,6 +9331,11 @@
           "case": "testLocaleFormatting",
           "path": "Tests/MoleculeTests/LocaleFormattingTests.swift",
           "suite": "LocaleFormattingTests"
+        },
+        {
+          "case": "testApplicationCatalog",
+          "path": "Tests/MoleculeTests/TranslationProviderTests.swift",
+          "suite": "TranslationProviderTests"
         }
       ]
     },
@@ -9374,7 +9379,8 @@
         "Sources/MoleculeCore/TranslationProvider.swift",
         "Sources/MoleculeCore/RichMessages.swift",
         "Sources/MoleculeCore/PluralCategory.swift",
-        "Sources/MoleculeCore/LocaleFormatting.swift"
+        "Sources/MoleculeCore/LocaleFormatting.swift",
+        "Sources/MoleculeCore/Theme.swift"
       ],
       "evidence": [
         {
@@ -9396,6 +9402,11 @@
           "case": "testLocaleFormatting",
           "path": "Tests/MoleculeTests/LocaleFormattingTests.swift",
           "suite": "LocaleFormattingTests"
+        },
+        {
+          "case": "testApplicationCatalog",
+          "path": "Tests/MoleculeTests/TranslationProviderTests.swift",
+          "suite": "TranslationProviderTests"
         }
       ]
     },
@@ -9409,7 +9420,8 @@
         "Sources/MoleculeCore/TranslationProvider.swift",
         "Sources/MoleculeCore/RichMessages.swift",
         "Sources/MoleculeCore/PluralCategory.swift",
-        "Sources/MoleculeCore/LocaleFormatting.swift"
+        "Sources/MoleculeCore/LocaleFormatting.swift",
+        "Sources/MoleculeCore/Theme.swift"
       ],
       "evidence": [
         {
@@ -9431,6 +9443,11 @@
           "case": "testLocaleFormatting",
           "path": "Tests/MoleculeTests/LocaleFormattingTests.swift",
           "suite": "LocaleFormattingTests"
+        },
+        {
+          "case": "testApplicationCatalog",
+          "path": "Tests/MoleculeTests/TranslationProviderTests.swift",
+          "suite": "TranslationProviderTests"
         }
       ]
     },

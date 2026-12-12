@@ -7591,6 +7591,11 @@
         "case": "testLocaleFormatting",
         "path": "Tests/MoleculeTests/LocaleFormattingTests.swift",
         "suite": "LocaleFormattingTests"
+      },
+      {
+        "case": "testApplicationCatalog",
+        "path": "Tests/MoleculeTests/TranslationProviderTests.swift",
+        "suite": "TranslationProviderTests"
       }
     ],
     "implementation": [
@@ -7602,7 +7607,7 @@
       "Sources/MoleculeCore/LocaleFormatting.swift"
     ],
     "sourceSha256": "a68d1fc7e95bbc289c0d5c95f7c07acce9b2b2d79738f029e709c10952417be4",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-i18n-default": {
     "evidence": [
@@ -7649,13 +7654,19 @@
         "case": "testLocaleFormatting",
         "path": "Tests/MoleculeTests/LocaleFormattingTests.swift",
         "suite": "LocaleFormattingTests"
+      },
+      {
+        "case": "testApplicationCatalog",
+        "path": "Tests/MoleculeTests/TranslationProviderTests.swift",
+        "suite": "TranslationProviderTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeCore/TranslationProvider.swift",
       "Sources/MoleculeCore/RichMessages.swift",
       "Sources/MoleculeCore/PluralCategory.swift",
-      "Sources/MoleculeCore/LocaleFormatting.swift"
+      "Sources/MoleculeCore/LocaleFormatting.swift",
+      "Sources/MoleculeCore/Theme.swift"
     ],
     "sourceSha256": "a80d17e32aa5bdd1afd62d9e9acffa4b32621eb36b6f088ef9fcae6c4f3d8d01",
     "status": "partial"
@@ -7681,13 +7692,19 @@
         "case": "testLocaleFormatting",
         "path": "Tests/MoleculeTests/LocaleFormattingTests.swift",
         "suite": "LocaleFormattingTests"
+      },
+      {
+        "case": "testApplicationCatalog",
+        "path": "Tests/MoleculeTests/TranslationProviderTests.swift",
+        "suite": "TranslationProviderTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeCore/TranslationProvider.swift",
       "Sources/MoleculeCore/RichMessages.swift",
       "Sources/MoleculeCore/PluralCategory.swift",
-      "Sources/MoleculeCore/LocaleFormatting.swift"
+      "Sources/MoleculeCore/LocaleFormatting.swift",
+      "Sources/MoleculeCore/Theme.swift"
     ],
     "sourceSha256": "948ce982b9314991b8434f6e4c4f086aba918d6952bb6b8312ff71081ed8f14a",
     "status": "partial"

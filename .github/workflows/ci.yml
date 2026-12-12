@@ -3040,9 +3040,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: '6.4.3'
+      - name: Verify the Swift toolchain supplied by ubuntu-latest
+        run: |
+          swift --version
+          swift package --version
+          swift format --version
+          swift --version | grep -Eq 'Swift version ([6-9]|[1-9][0-9]+)\.'
+          pkg-config --exists sqlite3 libcrypto
       - uses: actions/checkout@v7
         with:
           repository: molecule-dev/mlcl

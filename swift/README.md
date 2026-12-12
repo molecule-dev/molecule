@@ -7,6 +7,8 @@ SwiftPM exposes four libraries on Swift 6, macOS 14 and iOS 17. Linux builds the
 - `MoleculeUI` includes the SwiftUI account flow and controls. Use the `moleculeTheme` environment value to override the system light and dark defaults.
 - `MoleculeFeatures` includes data views, editors, media, upload and device services. Apple hosts must supply the relevant usage descriptions for microphone, calendar and Face ID access, and configure their audio session on iOS.
 
+To change the app language, call `activate()` on the application’s `TranslationProvider` at startup and apply `.moleculeTranslations(provider)` to the SwiftUI root. Use `try await provider.select(code)` to load a registered language. Views reading `t()` observe the published catalog. Providers stay isolated until activated.
+
 Store credentials in Keychain on Apple or wrap Linux storage in `SecureStorage` with an externally supplied random 32-byte key. Plain file and defaults providers are for preferences. Use HTTPS away from loopback.
 
 ## Verification

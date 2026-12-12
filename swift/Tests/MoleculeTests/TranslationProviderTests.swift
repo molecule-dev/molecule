@@ -58,3 +58,39 @@ final class TranslationProviderTests: XCTestCase {
     XCTAssertEqual(provider.code, "ar")
   }
 }
+
+extension TranslationProviderTests {
+  @MainActor func testApplicationCatalog() async throws {
+    let store = try TranslationProvider()
+    let bonds = BondRegistry()
+    await bonds.bond(TranslationProvider.bond, store)
+    let installed = try await bonds.require(TranslationProvider.bond)
+    try installed.addLocale(
+      "ar", messages: ["screen.title": "مرحبا"], name: "Arabic", direction: .ltr)
+    installed.registerContent("account") { locale in ["account.hello": locale] }
+    installed.registerContent("account") { _ in ["account.hello": "duplicate"] }
+    installed.activate()
+    defer { installed.deactivate() }
+    let previous = t("screen.title", defaultValue: "Home")
+    XCTAssertEqual(previous, "Home")
+    try await installed.select("ar")
+    XCTAssertTrue(installed.exists("account.hello"))
+    XCTAssertEqual(installed.direction, .ltr)
+    XCTAssertEqual(installed.languages.first { $0.code == "ar" }?.name, "Arabic")
+    XCTAssertEqual(t("account.hello"), "ar")
+    let background = await Task.detached { t("screen.title") }.value
+    XCTAssertEqual(background, "مرحبا")
+    let other = try TranslationProvider()
+    try other.addTranslations(["screen.title": "Inbox"], locale: "en")
+    XCTAssertEqual(t("screen.title"), "مرحبا")
+    other.activate()
+    defer { other.deactivate() }
+    try await installed.select("en")
+    installed.deactivate()
+    XCTAssertEqual(t("screen.title"), "Inbox")
+    try other.addTranslations(["screen.title": "Archive"], locale: "en")
+    XCTAssertEqual(t("screen.title"), "Archive")
+    other.deactivate()
+    XCTAssertEqual(t("screen.title", defaultValue: "Home"), previous)
+  }
+}

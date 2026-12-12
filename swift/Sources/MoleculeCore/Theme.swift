@@ -71,14 +71,15 @@ public struct Translations: Sendable {
   public let isRightToLeft: Bool
   public let packs: Pack
   private let messages: [String: String]
-  public init(locale: String, overrides: [String: String] = [:]) throws {
+  public init(locale: String, overrides: [String: String] = [:], rightToLeft: Bool? = nil) throws {
     let tag = locale.replacingOccurrences(of: "_", with: "-")
     let language = String(tag.prefix(while: { $0 != "-" }))
     guard !language.isEmpty, tag.allSatisfy({ $0.isLetter || $0 == "-" || $0.isNumber }) else {
       throw CocoaError(.fileReadInvalidFileName)
     }
     self.locale = Locale(identifier: tag)
-    isRightToLeft = Self.languages.first { $0.code == language }?.direction == "rtl"
+    isRightToLeft =
+      rightToLeft ?? (Self.languages.first { $0.code == language }?.direction == "rtl")
     let english = try resource("locales/en", as: Pack.self)
     var loaded = english
     let scriptFallback = tag.hasPrefix("zh-Hant") ? "zh-TW" : language
@@ -104,8 +105,9 @@ public struct Translations: Sendable {
     }
   }
 }
-private let current = try? Translations(locale: Locale.preferredLanguages.first ?? "en")
+
 public func t(_ key: String, values: [String: String] = [:], defaultValue: String? = nil) -> String
 {
-  current?.t(key, values: values, defaultValue: defaultValue) ?? defaultValue ?? key
+  AppTranslations.shared.snapshot?.t(key, values: values, defaultValue: defaultValue)
+    ?? defaultValue ?? key
 }
