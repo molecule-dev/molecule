@@ -38,6 +38,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-activity-http' => ['activity-sink', new HttpActivity($http, $this->app->make(Logger::class))],
                 '@molecule/api-analytics-http' => ['analytics', new HttpAnalytics($http)],
                 '@molecule/api-config-env' => ['config', new EnvConfig(getenv())],
+                '@molecule/api-rate-limit-memory' => ['rate-limit', new MemoryRateLimit],
+                '@molecule/api-rate-limit-redis' => ['rate-limit', new RedisRateLimit(Connections::redis(...), failMode: env('REDIS_RATE_LIMIT_FAIL_MODE', 'closed'))],
                 '@molecule/api-sitemap-xml' => ['sitemap', new XmlSitemap],
                 '@molecule/api-cache-memory' => ['cache', new MemoryCache],
                 '@molecule/api-cache-memcached' => ['cache', new Cache(Connections::memcached(...))],

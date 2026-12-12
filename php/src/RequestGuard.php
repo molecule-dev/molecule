@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class RequestGuard
 {
-    public function __construct(private RateLimiter $limits) {}
+    public function __construct(private RateLimiter $limits, private Bonds $bonds) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
@@ -26,12 +26,19 @@ final readonly class RequestGuard
                 return response()->json(['error' => 'Unsupported media type.'], 415);
             }
         }
-        $key = 'api:'.hash('sha256', $request->ip().'|'.$request->path());
-        $limit = 100;
-        $count = $this->limits->hit($key, 60);
-        $response = $count > $limit ? response()->json(['error' => 'Too many requests.'], 429) : $next($request);
-        $response->headers->set('RateLimit-Limit', (string) $limit);
-        $response->headers->set('RateLimit-Remaining', (string) max(0, $limit - $count));
+        if ($this->bonds->isBonded('rate-limit')) {
+            $middleware = (new Core\RateLimit($this->bonds))->createRateLimitMiddleware();
+            $response = $middleware($request, $next);
+        } else {
+            $key = 'api:'.hash('sha256', $request->ip() ?? 'unknown');
+            $limit = 100;
+            $count = $this->limits->hit($key, 60);
+            $retry = max(1, $this->limits->availableIn($key));
+            $response = $count > $limit ? response()->json(['error' => 'Too many requests. Please try again later.'], 429, ['Retry-After' => (string) $retry]) : $next($request);
+            $response->headers->set('RateLimit-Limit', (string) $limit);
+            $response->headers->set('RateLimit-Remaining', (string) max(0, $limit - $count));
+            $response->headers->set('RateLimit-Reset', (string) (time() + $retry));
+        }
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Cache-Control', 'no-store');
 

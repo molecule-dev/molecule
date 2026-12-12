@@ -4490,7 +4490,19 @@
       "version": "1.1.1",
       "digest": "f1a25d9b58e89106f025602639ec01fe60334b3a9a26e6bb402ebc39550dc25e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/rate-limit/src/Core/RateLimit.php",
+        "php/packages/rate-limit/src/Core/WindowLimiter.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/LimitsTest.php",
+          "case": "test_memory"
+        }
+      ],
+      "composer": "molecule/api-rate-limit"
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
@@ -4498,7 +4510,16 @@
       "version": "1.1.1",
       "digest": "5f81def56924d000786d48414f03df323bf8370acfaeb719788e44867fcfd5d5",
       "dependencies": ["@molecule/api-rate-limit"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/rate-limit-memory/src/Providers/MemoryRateLimit.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/LimitsTest.php",
+          "case": "test_memory"
+        }
+      ],
+      "composer": "molecule/api-rate-limit-memory"
     },
     "@molecule/api-rate-limit-redis": {
       "group": "bonds",
@@ -4506,7 +4527,16 @@
       "version": "1.1.0",
       "digest": "a910243eb4bdcbacf7cbaf3786bb157c5726b3c67fadddb9b6874145a47a93bd",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-rate-limit"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/rate-limit-redis/src/Providers/RedisRateLimit.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/LimitsTest.php",
+          "case": "test_redis"
+        }
+      ],
+      "composer": "molecule/api-rate-limit-redis"
     },
     "@molecule/api-realtime": {
       "group": "core",

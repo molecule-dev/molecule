@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "981135db5b41c107d90a7972fc19e8d2",
+    "content-hash": "79933a50b15c977377b77ada19ff9e1b",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4165,6 +4165,89 @@
                 "Apache-2.0"
             ],
             "description": "Molecule queue service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-rate-limit",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/rate-limit",
+                "reference": "1ec296403475c7fc66be6e8cd6a90ae929702400"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Rate-limit core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-rate-limit-memory",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/rate-limit-memory",
+                "reference": "d25d7e4327c71006800df35d4546f02103bf5036"
+            },
+            "require": {
+                "molecule/api-rate-limit": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "In-memory rate-limit provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-rate-limit-redis",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/rate-limit-redis",
+                "reference": "8ed411b1915137bbd93a3a78bd468244006a2eba"
+            },
+            "require": {
+                "ext-redis": "*",
+                "molecule/api-rate-limit": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Redis sliding-window rate-limit provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

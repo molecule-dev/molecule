@@ -1010,6 +1010,39 @@
       }
     ]
   },
+  "@molecule/api-rate-limit": {
+    "implementation": [
+      "php/packages/rate-limit/src/Core/RateLimit.php",
+      "php/packages/rate-limit/src/Core/WindowLimiter.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LimitsTest.php",
+        "case": "test_memory"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-memory": {
+    "implementation": ["php/packages/rate-limit-memory/src/Providers/MemoryRateLimit.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LimitsTest.php",
+        "case": "test_memory"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-redis": {
+    "implementation": ["php/packages/rate-limit-redis/src/Providers/RedisRateLimit.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LimitsTest.php",
+        "case": "test_redis"
+      }
+    ]
+  },
   "@molecule/api-realtime": {
     "implementation": ["php/packages/realtime/src/Realtime/Realtime.php"],
     "checks": [
