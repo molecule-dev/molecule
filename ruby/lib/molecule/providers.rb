@@ -9,6 +9,9 @@ require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/secrets'
 require_relative 'providers/email'
+require_relative 'providers/console'
+require_relative 'providers/notifications'
+require_relative 'secrets'
 
 module Molecule
   # Select native adapters from a generated application manifest.
@@ -26,6 +29,14 @@ module Molecule
       'queue-memory' => [:queue, -> { MemoryQueue.new }],
       'queue-redis' => [:queue, -> { RedisQueue.new }],
       'queue-rabbitmq' => [:queue, -> { RabbitQueue.new }],
+      'activity-console' => [:'activity-sink', -> { ConsoleActivity.new }],
+      'activity-http' => [:'activity-sink', -> { HttpActivity.new }],
+      'logger-console' => [:logger, -> { Logger::Console }],
+      'logger-loglevel' => [:logger, -> { LogLevel.new }],
+      'error-tracking-console' => [:'error-tracking', -> { ConsoleErrors.new }],
+      'notifications-slack' => [:notifications, -> { SlackNotifications.new }],
+      'notifications-webhook' => [:notifications, -> { WebhookNotifications.new }],
+      'analytics-http' => [:analytics, -> { HttpAnalytics.new }],
       'analytics-mixpanel' => [:analytics, -> { Mixpanel.new }],
       'analytics-posthog' => [:analytics, -> { PostHog.new }],
       'analytics-axiom' => [:analytics, -> { Axiom.new }],
@@ -44,8 +55,17 @@ module Molecule
     def self.install(packages)
       packages.each do |package|
         slot, factory = FACTORIES[package.delete_prefix('@molecule/api-')]
-        Bond.bond(slot, factory.call) if factory
+        next unless factory
+
+        Secrets.register_package(package)
+        install_instance(slot, factory.call)
       end
+    end
+
+    def self.install_instance(slot, instance)
+      return Bond.bond(slot, instance.name, instance) if slot == :notifications
+
+      Bond.bond(slot, instance)
     end
   end
 end

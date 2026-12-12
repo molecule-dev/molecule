@@ -95,7 +95,7 @@
     "version": "1.0.3",
     "sha256": "0ccc14b9cb388a30e994a4ea4c80bcf64ba8ccb9ae5c1b3ea55ab42e1518d263",
     "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-activity-http": {
     "group": "bonds",
@@ -103,7 +103,7 @@
     "version": "1.0.2",
     "sha256": "85006f023bd2f53d079e93a30cec8f742c7af6df5f7910790589cd0e15ecaedb",
     "dependencies": ["@molecule/api-activity", "@molecule/api-logger", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-agent-runtime-claude-code": {
     "group": "bonds",
@@ -747,7 +747,7 @@
     "version": "1.0.6",
     "sha256": "fe56452e2eb00387b8fc452c437bbe50e9c0081498fc015c7c58945209357804",
     "dependencies": ["@molecule/api-analytics"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-analytics-mixpanel": {
     "group": "bonds",
@@ -1265,7 +1265,7 @@
     "version": "1.0.3",
     "sha256": "292a252669541f654453f193389b0be09b43a9195bb3165e4095858d7007de7f",
     "dependencies": ["@molecule/api-bond", "@molecule/api-error-tracking"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-error-tracking-sentry": {
     "group": "bonds",
@@ -1513,7 +1513,7 @@
     "version": "1.0.2",
     "sha256": "d4a6ad007a15ec88296109c919aafa07a2ca54022a7093cf7897bd694f9a5d0d",
     "dependencies": ["@molecule/api-logger"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-logger-loglevel": {
     "group": "bonds",
@@ -1521,7 +1521,7 @@
     "version": "1.0.3",
     "sha256": "92d4b138f24c3825cd4e9d0268e667b1aa4012f9fc56c48a2e64c3378d0bd957",
     "dependencies": ["@molecule/api-logger"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-logger-pino": {
     "group": "bonds",
@@ -1711,7 +1711,7 @@
     "version": "1.0.3",
     "sha256": "68084540cd3fc8ae4abf71f2195018f8deabbb94979844e48765a59607384ba7",
     "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-notifications-webhook": {
     "group": "bonds",
@@ -1719,7 +1719,7 @@
     "version": "1.0.3",
     "sha256": "fabc54f213639f7e627293364daa00adb60a5bbdb5e1fe378346a38e1116b4ca",
     "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-nutrition-database-open-food-facts": {
     "group": "bonds",
@@ -2373,7 +2373,7 @@
     "version": "1.0.4",
     "sha256": "654de7c61d2e0d8a46cd272f54c4e6526803a3958afe9b97332f759ce310c8e5",
     "dependencies": ["@molecule/api-secrets"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-secrets-molecule": {
     "group": "bonds",
@@ -3346,7 +3346,7 @@
     "version": "1.0.2",
     "sha256": "707bfcf2447dd5ebf04a8814990f229532228be16f1279ed66ba44c4ddc22036",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-shipping": {
     "group": "core",

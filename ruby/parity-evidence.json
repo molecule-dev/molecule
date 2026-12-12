@@ -573,13 +573,23 @@
     ]
   },
   "@molecule/api-secrets-env": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/secrets.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/environment.rb"],
     "checks": [
       {
-        "mode": "contract",
-        "path": "test/providers_test.rb",
-        "case": "ProvidersTest#test_injection"
+        "mode": "published-npm",
+        "path": "test/secrets_test.rb",
+        "case": "SecretsTest#test_layers"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/secrets_test.rb",
+        "case": "SecretsTest#test_writes"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/secrets_test.rb",
+        "case": "SecretsTest#test_invalid"
       }
     ]
   },
@@ -1909,6 +1919,131 @@
         "mode": "published-npm",
         "path": "test/jwt_test.rb",
         "case": "JwtTest#test_invalid_options"
+      }
+    ]
+  },
+  "@molecule/api-logger-console": {
+    "status": "verified",
+    "implementation": ["lib/molecule/logger.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/console_test.rb",
+        "case": "ConsoleTest#test_console"
+      }
+    ]
+  },
+  "@molecule/api-logger-loglevel": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/console.rb", "lib/molecule/logger.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/console_test.rb",
+        "case": "ConsoleTest#test_levels"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking-console": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/console.rb", "lib/molecule/logger.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/console_test.rb",
+        "case": "ConsoleTest#test_errors"
+      }
+    ]
+  },
+  "@molecule/api-activity-console": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/console.rb", "lib/molecule/logger.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/console_test.rb",
+        "case": "ConsoleTest#test_activity"
+      }
+    ]
+  },
+  "@molecule/api-notifications-webhook": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/event_http.rb",
+      "lib/molecule/providers/notifications.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/event_http_test.rb",
+        "case": "EventHttpTest#test_exchange"
+      }
+    ]
+  },
+  "@molecule/api-notifications-slack": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/event_http.rb",
+      "lib/molecule/providers/notifications.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/event_http_test.rb",
+        "case": "EventHttpTest#test_exchange"
+      }
+    ]
+  },
+  "@molecule/api-analytics-http": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/event_http.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/event_http_test.rb",
+        "case": "EventHttpTest#test_exchange"
+      }
+    ]
+  },
+  "@molecule/api-activity-http": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/event_http.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/event_http_test.rb",
+        "case": "EventHttpTest#test_exchange"
+      }
+    ]
+  },
+  "@molecule/api-secrets": {
+    "status": "verified",
+    "implementation": ["lib/molecule/secrets.rb", "lib/molecule/secrets/report.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/secrets_test.rb",
+        "case": "SecretsTest#test_registry"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/secrets_test.rb",
+        "case": "SecretsTest#test_validation"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/secrets_test.rb",
+        "case": "SecretsTest#test_report"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/secrets_test.rb",
+        "case": "SecretsTest#test_problem"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/secrets_test.rb",
+        "case": "SecretsTest#test_layers"
       }
     ]
   }

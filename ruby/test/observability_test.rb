@@ -29,6 +29,8 @@ class ObservabilityTest < Minitest::Test
   end
 
   def test_logger
+    previous = LOG.instance_variable_get(:@level)
+    LOG.instance_variable_set(:@level, nil)
     trace = [LOG.level.to_s, LOG.logger?]
     output = []
     LOG::LEVELS.each { |level| exercise_level(level, trace, output) }
@@ -36,7 +38,7 @@ class ObservabilityTest < Minitest::Test
     assert_equal REFERENCE.fetch('logging'), trace << LOG.logger?
     assert_equal REFERENCE.fetch('output'), output
   ensure
-    LOG.level = :info
+    LOG.instance_variable_set(:@level, previous)
   end
 
   def test_console

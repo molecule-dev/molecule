@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'tmpdir'
 require_relative '../lib/molecule'
 require_relative '../lib/molecule/providers'
 
@@ -78,6 +79,12 @@ class ProvidersTest < Minitest::Test
   end
 
   def test_injection
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) { check_injection }
+    end
+  end
+
+  def check_injection
     P.install(%w[@molecule/api-emails-capture @molecule/api-secrets-env])
     capture = Molecule::Bond.require(:email)
     assert_equal deliver(capture).fetch(:messageId), capture.messages.pop(true).fetch(:id)

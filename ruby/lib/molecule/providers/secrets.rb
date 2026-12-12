@@ -1,17 +1,10 @@
 # frozen_string_literal: true
 
 require_relative 'http'
+require_relative 'environment'
 
 module Molecule
   module Providers
-    # Read values at the point of use so injected credentials can be rotated.
-    class Environment
-      def get(key) = ENV.fetch(key, nil)
-      def get_many(keys) = keys.to_h { |key| [key, get(key)] }
-      def set(key, value) = ENV[key] = value
-      def delete(key) = ENV.delete(key)
-    end
-
     # Doppler service tokens select the project and config.
     class Doppler
       ENDPOINT = 'https://api.doppler.com/v3/configs/config/secrets/download?format=json'
