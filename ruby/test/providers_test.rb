@@ -97,10 +97,10 @@ class ProvidersTest < Minitest::Test
 
   def test_analytics
     %w[MIXPANEL_TOKEN POSTHOG_API_KEY AXIOM_TOKEN AXIOM_DATASET].each { |key| ENV[key] = SecureRandom.hex }
-    [P::Mixpanel, P::PostHog, P::Axiom].each do |provider|
-      provider.new(http: @http).track(name: 'clicked', user_id: 'sample')
-    end
-    check_analytics
+    [P::Mixpanel, P::Axiom].each { |klass| klass.new(http: @http).track(name: 'clicked', user_id: 'sample') }
+    client = P::PostHog.create_client(test_mode: true)
+    P::PostHog.new(client:).track(name: 'clicked', user_id: 'sample')
+    check_analytics(client.dequeue_last_message)
   end
 
   private
@@ -110,10 +110,10 @@ class ProvidersTest < Minitest::Test
     ENV['MAILGUN_API_KEY'] = ENV['SENDGRID_API_KEY'] = SecureRandom.hex
   end
 
-  def check_analytics
+  def check_analytics(event)
     assert_equal 'sample', @requests[0].last.dig(:json, 0, :properties, :distinct_id)
-    assert_equal 'clicked', @requests[1].last.dig(:json, :event)
-    assert_equal 'clicked', @requests[2].last.dig(:json, 0, :name)
+    assert_equal 'clicked', event.fetch(:event)
+    assert_equal 'clicked', @requests[1].last.dig(:json, 0, :name)
   end
 
   def deliver(transport)

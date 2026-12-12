@@ -755,7 +755,7 @@
     "version": "1.0.5",
     "sha256": "f31b11124479ba3f2f8d2094b4b1cc6e0d8d07937ce47953764c1bc90784b046",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-analytics-posthog": {
     "group": "bonds",
@@ -763,7 +763,7 @@
     "version": "1.0.4",
     "sha256": "de932f04026e66cecac1b5bffe9fa25bcde1a83bb63040d1039d9abfb3d4abb9",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-audit-database": {
     "group": "bonds",

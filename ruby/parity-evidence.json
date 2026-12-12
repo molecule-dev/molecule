@@ -614,9 +614,14 @@
     ]
   },
   "@molecule/api-analytics-mixpanel": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/analytics.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/mixpanel.rb"],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/mixpanel_test.rb",
+        "case": "MixpanelTest#test_projection"
+      },
       {
         "mode": "contract",
         "path": "test/providers_test.rb",
@@ -625,9 +630,14 @@
     ]
   },
   "@molecule/api-analytics-posthog": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/analytics.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/posthog.rb"],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/posthog_test.rb",
+        "case": "PosthogTest#test_projection"
+      },
       {
         "mode": "contract",
         "path": "test/providers_test.rb",
