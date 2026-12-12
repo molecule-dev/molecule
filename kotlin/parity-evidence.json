@@ -47,6 +47,16 @@
     ],
     "status": "partial"
   },
+  "@molecule/app-battery": {
+    "evidence": [
+      {
+        "case": "batteryThresholdsOnlyEmitWhenCrossed",
+        "class": "dev.molecule.NativeServicesTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/NativeServices.kt"],
+    "status": "partial"
+  },
   "@molecule/app-bond": {
     "evidence": [
       {
@@ -258,6 +268,16 @@
     "implementation": ["src/commonMain/kotlin/Gallery.kt", "src/commonMain/kotlin/Registry.kt"],
     "sourceSha256": "3681ef43561babda2ff6466a6a5ca9f031fbc052115fd9a8e584c888f10243a8",
     "status": "verified"
+  },
+  "@molecule/app-haptics": {
+    "evidence": [
+      {
+        "case": "feedbackSeparatesPulsesAndRespectsDuration",
+        "class": "dev.molecule.NativeServicesTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/NativeServices.kt"],
+    "status": "partial"
   },
   "@molecule/app-http": {
     "evidence": [
@@ -2482,6 +2502,16 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Features.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-network": {
+    "evidence": [
+      {
+        "case": "networkChangesIgnoreTransportSwitchesWhileOnline",
+        "class": "dev.molecule.NativeServicesTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/NativeServices.kt"],
     "status": "partial"
   },
   "@molecule/app-notification-badge-angular": {

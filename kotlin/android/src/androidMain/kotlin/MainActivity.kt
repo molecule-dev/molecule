@@ -42,6 +42,9 @@ class SessionModel(
       val encrypted = AndroidStorage(application.getSharedPreferences("molecule.secure", Context.MODE_PRIVATE))
       bond(Persistence.secure, AndroidSecureStorage(encrypted))
       bond(Device.audio, AndroidAudio)
+      bond(NativeServices.battery, AndroidBattery(application))
+      bond(NativeServices.network, AndroidNetwork(application))
+      bond(NativeServices.haptics, AndroidHaptics(application))
       bond(Device.clipboard, AndroidClipboard(application))
     }
   val router = Router("/login") {}

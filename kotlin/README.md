@@ -10,6 +10,8 @@ The shared Compose UI and Ktor client live in `src/commonMain`. The Desktop host
 
 The browser restores a session from the API's HTTP-only cookie when its non-secret presence cookie exists. Native clients keep the bearer token in memory. Desktop and Android preferences hold UI settings. Hosts that need encrypted storage can supply a platform key to the JVM AES-GCM adapter.
 
+The Android host registers battery and power-saving updates, connectivity changes, and vibration patterns through `NativeServices`. Connectivity monitoring and haptic feedback use the normal Android network-state and vibration permissions.
+
 ## Browser account links
 
 Serve the app shell at `/reset-password` and `/oauth/:provider` as well as `/`. Keep the `/api` proxy ahead of this fallback. The web host removes the query string with `history.replaceState` before rendering the form. Password recovery links populate the token field. Reset tokens and OAuth codes stay out of preferences.

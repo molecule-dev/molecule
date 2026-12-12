@@ -935,7 +935,14 @@
       "source": "packages/app/native/battery",
       "sourceSha256": "196599267a5fbbf8bfffe3a8c98f8d94b74df4b1daf44062fe7831e6cbc2a960",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/NativeServices.kt"],
+      "evidence": [
+        {
+          "case": "batteryThresholdsOnlyEmitWhenCrossed",
+          "class": "dev.molecule.NativeServicesTest"
+        }
+      ]
     },
     "@molecule/app-bias-indicator-angular": {
       "group": "features",
@@ -3953,7 +3960,14 @@
       "source": "packages/app/native/haptics",
       "sourceSha256": "6a1fd427ecf3d8c356ae2c792802814b9b4c06edfb51dd47b8ad54db1b3f2af5",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/NativeServices.kt"],
+      "evidence": [
+        {
+          "case": "feedbackSeparatesPulsesAndRespectsDuration",
+          "class": "dev.molecule.NativeServicesTest"
+        }
+      ]
     },
     "@molecule/app-haptics-capacitor": {
       "group": "bonds",
@@ -8301,7 +8315,14 @@
       "source": "packages/app/native/network",
       "sourceSha256": "51960721e379825ea19c9500b9617cfa27b637bcc6e70b1d51eec62fe8f9b255",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/NativeServices.kt"],
+      "evidence": [
+        {
+          "case": "networkChangesIgnoreTransportSwitchesWhileOnline",
+          "class": "dev.molecule.NativeServicesTest"
+        }
+      ]
     },
     "@molecule/app-network-react-native": {
       "group": "bonds",
