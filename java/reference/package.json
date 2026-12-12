@@ -160,7 +160,12 @@
     "@molecule/api-ai-document-extraction": "1.0.5",
     "@molecule/api-ai-email-composer": "1.0.4",
     "@molecule/api-ai-moderation-pipeline": "1.0.7",
-    "@molecule/api-ai-quiz-generation": "1.0.5"
+    "@molecule/api-ai-quiz-generation": "1.0.5",
+    "@molecule/api-ai-rag-qa": "1.0.4",
+    "@molecule/api-ai-vector-store-memory": "1.0.4",
+    "@molecule/api-ai-vector-store-chroma": "1.0.3",
+    "@molecule/api-ai-vector-store-pgvector": "1.0.5",
+    "@molecule/api-ai-embeddings-openai": "1.0.7"
   },
   "devDependencies": {
     "typescript": "6.0.3"

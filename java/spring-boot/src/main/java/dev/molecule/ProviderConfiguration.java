@@ -10,6 +10,39 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.ai-vector-store")
+  @ConditionalOnMissingBean
+  VectorStore vectorStore(Environment env, javax.sql.DataSource source) {
+    return switch (env.getRequiredProperty("molecule.ai-vector-store")) {
+      case "memory" -> new MemoryVectors();
+      case "pgvector" ->
+          new PgVectors(
+              source,
+              env.getProperty("PGVECTOR_SCHEMA", "public"),
+              env.getProperty("PGVECTOR_TABLE_PREFIX", "mol_vectors_"),
+              VectorStore.Metric.cosine);
+      case "chroma" ->
+          new Chroma(
+              URI.create(env.getProperty("CHROMA_URL", "http://localhost:8000")),
+              env.getProperty("CHROMA_TENANT", "default_tenant"),
+              env.getProperty("CHROMA_DATABASE", "default_database"),
+              env.getProperty("CHROMA_COLLECTION_PREFIX", "mol_"),
+              VectorStore.Metric.cosine,
+              env.getProperty("CHROMA_API_KEY"));
+      default -> throw new IllegalArgumentException("Unknown vector store");
+    };
+  }
+
+  @Bean
+  BondConfiguration.Registration vectorProviders(
+      ObjectProvider<VectorStore> store, ObjectProvider<Embeddings> embeddings) {
+    return registry -> {
+      store.ifAvailable(value -> registry.bond("ai-vector-store", value));
+      embeddings.ifAvailable(value -> registry.bond("ai-embeddings", value));
+    };
+  }
+
+  @Bean
   BondConfiguration.Registration moderationStore(
       ObjectProvider<ModerationPipeline.AuditStore> store) {
     return registry -> store.ifAvailable(value -> registry.bond("moderation-audit", value));

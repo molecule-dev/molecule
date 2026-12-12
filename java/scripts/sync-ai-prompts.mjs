@@ -9,6 +9,7 @@ for (const [file, names] of [
   ['email-composer/src/index.ts', ['LENGTH_GUIDANCE', 'TONE_GUIDANCE', 'PROMPT_TEMPLATE']],
   ['quiz-generation/src/index.ts', ['GENERATE_PROMPT', 'GRADE_PROMPT']],
   ['moderation-pipeline/src/pipeline.ts', ['CLASSIFY_PROMPT']],
+  ['rag-qa/src/pipeline.ts', ['DEFAULT_GROUND_PROMPT']],
 ]) {
   const text = await readFile(new URL('../../packages/api/ai/' + file, import.meta.url), 'utf8')
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest)

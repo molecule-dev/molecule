@@ -12,6 +12,7 @@
   "@molecule/api-ai-moderation-pipeline",
   "@molecule/api-ai-quiz-generation",
   "@molecule/api-ai-rag",
+  "@molecule/api-ai-rag-qa",
   "@molecule/api-ai-speech",
   "@molecule/api-ai-summarization",
   "@molecule/api-ai-translation",

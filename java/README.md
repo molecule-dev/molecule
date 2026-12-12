@@ -69,3 +69,7 @@ The AES provider reads and writes `mol-aead-chunked-v2`. It verifies each chunk 
 Inject `@molecule/api-secrets` to load the common definitions and metadata for selected adapters. `java/scripts/sync-secret-definitions.mjs` reads static TypeScript literals only. The generated catalog contains public descriptions and examples. Runtime values never belong in the catalog or in reports. `EnvSecrets` reads layers in order and writes only the final layer by atomic replacement. Java uses an application-local environment map for `syncToEnv` and `resolveAll` because the JVM does not support modifying process environment variables.
 
 To use the Web Crypto session provider, set `molecule.jwt=webcrypto` and supply a random `JWT_SECRET` of at least 32 bytes. Keep `molecule.jwt=jsonwebtoken` for the default RSA provider. Switching algorithms invalidates existing tokens. The Java provider exposes synchronous operations and represents failed verification with `Optional.empty()`.
+
+## Vector search
+
+Set `molecule.ai-vector-store` to `memory`, `pgvector` or `chroma`. The pgvector bond uses the PostgreSQL data source and the `vector` extension. The Chroma bond uses `CHROMA_URL`, optional `CHROMA_API_KEY`, and optional tenant, database and collection prefix settings. Inject `@molecule/api-ai-rag-qa` and register an `Embeddings` implementation and a chat provider for grounded answers. The integration tests create isolated collections, exchange records with published npm clients, compare all three distance metrics, then remove the test collections.

@@ -787,7 +787,15 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedRag",
+          "path": "java/core/src/test/java/dev/molecule/VectorTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/RagQa.java"]
     },
     "@molecule/api-ai-speech": {
       "group": "core",
@@ -986,17 +994,23 @@
       "source": "packages/api/bonds/ai-vector-store/chroma",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
           "case": "vectorSearch",
           "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "publishedChroma",
+          "path": "java/spring-boot/src/test/java/dev/molecule/VectorServicesTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/Chroma.java",
-        "java/spring-boot/src/main/java/dev/molecule/JsonService.java"
+        "java/spring-boot/src/main/java/dev/molecule/JsonService.java",
+        "java/core/src/main/java/dev/molecule/VectorStore.java"
       ]
     },
     "@molecule/api-ai-vector-store-memory": {
@@ -1004,14 +1018,33 @@
       "source": "packages/api/bonds/ai-vector-store/memory",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedMemory",
+          "path": "java/core/src/test/java/dev/molecule/VectorTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/MemoryVectors.java"]
     },
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-vector-store/pgvector",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "publishedPgvector",
+          "path": "java/spring-boot/src/test/java/dev/molecule/VectorServicesTest.java"
+        }
+      ],
+      "implementation": [
+        "java/spring-boot/src/main/java/dev/molecule/PgVectors.java",
+        "java/core/src/main/java/dev/molecule/VectorStore.java"
+      ]
     },
     "@molecule/api-ai-vector-store-pinecone": {
       "group": "bonds",
