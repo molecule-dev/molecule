@@ -5,6 +5,20 @@ require 'tmpdir'
 require_relative '../lib/molecule'
 require_relative '../lib/molecule/providers'
 
+module CaptureAxiom
+  def self.capture_axiom
+    capture = lambda do |_url, body, *_args|
+      @axiom = JSON.parse(body)
+      Struct.new(:code, :body).new('200', '{}')
+    end
+    adapter = Molecule::Providers::Axiom.new(transport: capture)
+    adapter.track(name: 'clicked', user_id: 'sample')
+    adapter.flush
+    adapter.shutdown
+    @axiom
+  end
+end
+
 class ProvidersTest < Minitest::Test
   P = Molecule::Providers
   Response = Struct.new(:body) do
@@ -97,7 +111,8 @@ class ProvidersTest < Minitest::Test
 
   def test_analytics
     %w[MIXPANEL_TOKEN POSTHOG_API_KEY AXIOM_TOKEN AXIOM_DATASET].each { |key| ENV[key] = SecureRandom.hex }
-    [P::Mixpanel, P::Axiom].each { |klass| klass.new(http: @http).track(name: 'clicked', user_id: 'sample') }
+    P::Mixpanel.new(http: @http).track(name: 'clicked', user_id: 'sample')
+    @axiom = CaptureAxiom.capture_axiom
     client = P::PostHog.create_client(test_mode: true)
     P::PostHog.new(client:).track(name: 'clicked', user_id: 'sample')
     check_analytics(client.dequeue_last_message)
@@ -113,7 +128,7 @@ class ProvidersTest < Minitest::Test
   def check_analytics(event)
     assert_equal 'sample', @requests[0].last.dig(:json, 0, :properties, :distinct_id)
     assert_equal 'clicked', event.fetch(:event)
-    assert_equal 'clicked', @requests[1].last.dig(:json, 0, :name)
+    assert_equal 'clicked', @axiom.fetch('event')
   end
 
   def deliver(transport)

@@ -34,6 +34,7 @@ require_relative 'providers/vector/pgvector'
 require_relative 'providers/vector/chroma'
 require_relative 'providers/queue'
 require_relative 'providers/analytics'
+require_relative 'providers/axiom/logger'
 require_relative 'providers/secrets'
 require_relative 'providers/vault'
 require_relative 'providers/hooks/queued'
@@ -102,6 +103,7 @@ module Molecule
       'activity-console' => [:'activity-sink', -> { ConsoleActivity.new }],
       'activity-http' => [:'activity-sink', -> { HttpActivity.new }],
       'logger-console' => [:logger, -> { Logger::Console }],
+      'logger-axiom' => [:logger, -> { Axiom::Logger.new }],
       'logger-loglevel' => [:logger, -> { LogLevel.new }],
       'error-tracking-console' => [:'error-tracking', -> { ConsoleErrors.new }],
       'notifications-slack' => [:notifications, -> { SlackNotifications.new }],

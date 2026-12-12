@@ -739,7 +739,7 @@
     "version": "1.0.5",
     "sha256": "fb81ce69ba5aa0691cc90d1f15f48f0cb633cd5b302b7c755aeacb67d7d1bead",
     "dependencies": ["@molecule/api-analytics"],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-analytics-http": {
     "group": "bonds",
@@ -1505,7 +1505,7 @@
     "version": "1.0.6",
     "sha256": "32de0f6a24db63b085bde2df2d050625658cb829a311958e81e57e5bdba39cd9",
     "dependencies": ["@molecule/api-analytics-axiom", "@molecule/api-logger"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-logger-console": {
     "group": "bonds",

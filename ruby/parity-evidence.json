@@ -603,13 +603,24 @@
     ]
   },
   "@molecule/api-analytics-axiom": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/analytics.rb"],
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/analytics.rb",
+      "lib/molecule/providers/axiom/buffer.rb",
+      "lib/molecule/providers/axiom/delivery.rb",
+      "lib/molecule/providers/axiom/ingester.rb",
+      "lib/molecule/providers/axiom/serializer.rb"
+    ],
     "checks": [
       {
-        "mode": "contract",
-        "path": "test/providers_test.rb",
-        "case": "ProvidersTest#test_analytics"
+        "mode": "published-npm",
+        "path": "test/axiom_test.rb",
+        "case": "AxiomTest#test_ingest"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/axiom_test.rb",
+        "case": "AxiomTest#test_utilities"
       }
     ]
   },
@@ -4473,6 +4484,24 @@
         "mode": "published-npm",
         "path": "test/feed_parser_test.rb",
         "case": "FeedParserTest#test_sanitize"
+      }
+    ]
+  },
+  "@molecule/api-logger-axiom": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/analytics.rb",
+      "lib/molecule/providers/axiom/buffer.rb",
+      "lib/molecule/providers/axiom/delivery.rb",
+      "lib/molecule/providers/axiom/ingester.rb",
+      "lib/molecule/providers/axiom/serializer.rb",
+      "lib/molecule/providers/axiom/logger.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/axiom_test.rb",
+        "case": "AxiomTest#test_logs"
       }
     ]
   }
