@@ -1480,5 +1480,88 @@
         "case": "CoreTest#test_upstream_balancer"
       }
     ]
+  },
+  "@molecule/api-wearable": {
+    "status": "verified",
+    "implementation": ["lib/molecule/registries/wearable.rb", "lib/molecule/registries/named.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/registries_test.rb",
+        "case": "RegistriesTest#test_wearable"
+      }
+    ]
+  },
+  "@molecule/api-deploy-target": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/registries/deploy_target.rb",
+      "lib/molecule/registries/named.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/registries_test.rb",
+        "case": "RegistriesTest#test_deploy_target"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/registries/code_sandbox.rb",
+      "lib/molecule/registries/named.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/registries_test.rb",
+        "case": "RegistriesTest#test_code_sandbox"
+      }
+    ]
+  },
+  "@molecule/api-git-provider": {
+    "status": "verified",
+    "implementation": ["lib/molecule/registries/git_provider.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/registries_test.rb",
+        "case": "RegistriesTest#test_git_provider"
+      }
+    ]
+  },
+  "@molecule/api-staging": {
+    "status": "verified",
+    "implementation": ["lib/molecule/registries/staging.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/registries_test.rb",
+        "case": "RegistriesTest#test_staging"
+      }
+    ]
+  },
+  "@molecule/api-paracrine": {
+    "status": "verified",
+    "implementation": ["lib/molecule/registries/paracrine.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/registries_test.rb",
+        "case": "RegistriesTest#test_paracrine"
+      }
+    ]
+  },
+  "@molecule/api-project-archive": {
+    "status": "verified",
+    "implementation": ["lib/molecule/registries/project_archive.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/registries_test.rb",
+        "case": "RegistriesTest#test_project_archive"
+      }
+    ]
   }
 }
