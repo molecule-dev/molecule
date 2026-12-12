@@ -1,6 +1,6 @@
 # Molecule for Swift
 
-SwiftPM exposes four libraries on Swift 6, macOS 14 and iOS 17. Linux builds the same models, providers and HTTP client. Install the OpenSSL development headers on Linux for encrypted storage.
+SwiftPM exposes four libraries on Swift 6, macOS 14 and iOS 17. Linux builds the same models, providers and HTTP client. On Linux, install the OpenSSL and SQLite development headers (`libssl-dev` and `libsqlite3-dev` on Debian or Ubuntu).
 
 - `MoleculeCore` provides typed provider keys, state and storage actors, themes, catalogs, validation, navigation, query caching and event sinks.
 - `MoleculeAuth` implements the user resource client. Pass a URL ending in `/api` and an application-owned storage provider to `AuthViewModel`. The client isolates its cookies from shared browser state.

@@ -8,7 +8,61 @@ import MoleculeCore
 /// One model per signed-in account. Pass the API root including /api, and a
 /// credential store appropriate to the device (Keychain on Apple platforms).
 public actor AuthViewModel: AuthProvider {
-  public private(set) var user: User?
+  /// Subscriber values intentionally exclude credentials and OAuth cookies.
+  public struct Snapshot: Sendable, Equatable {
+    public let user: User?
+    public let revision: UInt64
+    public var authenticated: Bool { user != nil }
+  }
+  public private(set) var revision: UInt64 = 0
+  private var listeners = [UUID: AsyncStream<Snapshot>.Continuation]()
+  public var snapshot: Snapshot { Snapshot(user: user, revision: revision) }
+  public private(set) var user: User? {
+    didSet {
+      revision &+= 1
+      for subscriber in listeners.values { subscriber.yield(snapshot) }
+    }
+  }
+  public func subscribe() -> AsyncStream<Snapshot> {
+    let id = UUID()
+    let (stream, listener) = AsyncStream<Snapshot>.makeStream()
+    listeners[id] = listener
+    listener.onTermination = { [weak self] _ in Task { await self?.unsubscribe(id) } }
+    listener.yield(snapshot)
+    return stream
+  }
+  private func unsubscribe(_ id: UUID) { listeners[id] = nil }
+
+  /// Disconnect observers when a scene or account is discarded. Persistent
+  /// credentials remain available until explicit sign-out or revocation.
+  public func destroy() async {
+    await acquire()
+    defer { release() }
+    credential = nil
+    oauth = nil
+    user = nil
+    for listener in listeners.values { listener.finish() }
+    listeners.removeAll()
+  }
+  public func accessToken() -> String? {
+    guard mode == .bearer, let credential, user != nil else { return nil }
+    return String(credential.header.dropFirst(7))
+  }
+  /// Redeem a bearer token in an authenticated /me request before persistence.
+  public func resume(bearer token: String) async throws -> User {
+    guard mode == .bearer, !token.isEmpty, token.utf8.allSatisfy({ $0 > 32 && $0 < 127 }) else {
+      throw AuthError.invalidResponse
+    }
+    await acquire()
+    defer { release() }
+    let incoming = Credential(header: "Bearer " + token, expires: nil)
+    let reply = try await request("GET", "/me", seed: incoming)
+    let member = try account(JSONDecoder().decode(Envelope.self, from: reply.data))
+    try await save(try receive(reply) ?? incoming)
+    oauth = nil
+    user = member
+    return member
+  }
   public private(set) var serverErrors = 0
   private let baseURL: URL
   private let storage: any Storage
@@ -81,7 +135,7 @@ public actor AuthViewModel: AuthProvider {
   private func request(
     _ method: String, _ path: String, _ body: [String: String]? = nil,
     authenticated: Bool = false, oauthCookies: String? = nil,
-    redirect: Bool = false
+    redirect: Bool = false, seed: Credential? = nil
   ) async throws -> HTTPResult {
     guard baseURL.host != nil, ["https", "http"].contains(baseURL.scheme),
       baseURL.user == nil, baseURL.password == nil, baseURL.query == nil,
@@ -98,6 +152,8 @@ public actor AuthViewModel: AuthProvider {
     if authenticated {
       guard let credential else { throw AuthError.notSignedIn }
       request.setValue(credential.header, forHTTPHeaderField: header)
+    } else if let seed {
+      request.setValue(seed.header, forHTTPHeaderField: header)
     } else if let oauthCookies {
       request.setValue(oauthCookies, forHTTPHeaderField: "Cookie")
     }
@@ -164,11 +220,22 @@ public actor AuthViewModel: AuthProvider {
       credential = nil
       return nil
     }
-    let saved = try JSONDecoder().decode(Credential.self, from: bytes)
+    let saved: Credential
+    do { saved = try JSONDecoder().decode(Credential.self, from: bytes) } catch {
+      try await clear()
+      throw AuthError.invalidResponse
+    }
+    guard !saved.header.isEmpty, !saved.header.contains(where: { $0.isNewline }),
+      mode != .bearer || (saved.header.lowercased().hasPrefix("bearer ") && saved.header.count > 7)
+    else {
+      try await clear()
+      throw AuthError.invalidResponse
+    }
     if let date = saved.expires, date <= Date() {
       try await clear()
       return nil
     }
+    let previous = credential
     credential = saved
     do {
       let response = try await request("GET", "/me", authenticated: true)
@@ -178,6 +245,9 @@ public actor AuthViewModel: AuthProvider {
     } catch AuthError.rejected(let status, _) where status == 401 || status == 403 {
       if status == 403 { try await clear() }
       return nil
+    } catch {
+      if credential?.header == saved.header { credential = previous }
+      throw error
     }
   }
 

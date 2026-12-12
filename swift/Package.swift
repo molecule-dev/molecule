@@ -7,10 +7,11 @@ let package = Package(
   platforms: [.macOS(.v14), .iOS(.v17)],
   products: modules.map { .library(name: $0, targets: [$0]) },
   targets: [
+    .systemLibrary(name: "CSQLite", pkgConfig: "sqlite3", providers: [.apt(["libsqlite3-dev"])]),
     .systemLibrary(name: "COpenSSL", pkgConfig: "libcrypto", providers: [.apt(["libssl-dev"])]),
     .target(
       name: "MoleculeCore",
-      dependencies: [.target(name: "COpenSSL", condition: .when(platforms: [.linux]))],
+      dependencies: ["CSQLite", .target(name: "COpenSSL", condition: .when(platforms: [.linux]))],
       resources: [.copy("Resources")]),
     .target(name: "MoleculeAuth", dependencies: ["MoleculeCore"]),
     .target(name: "MoleculeUI", dependencies: ["MoleculeCore", "MoleculeAuth"]),

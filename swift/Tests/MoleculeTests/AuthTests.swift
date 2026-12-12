@@ -27,6 +27,45 @@ final class AuthTests: XCTestCase {
     HTTPResult(status: status, data: Data(data.utf8), headers: headers)
   }
 
+  func testValidatedSessionSeedAndObservers() async throws {
+    let store = MemoryStorage()
+    let transport = ScriptedTransport([
+      answer(200, #"{"props":{"id":"a"}}"#, ["Authorization": "Bearer rotated"]),
+      answer(403, "{}"),
+      answer(200, #"{"props":{"id":"a"}}"#),
+    ])
+    let client = AuthViewModel(baseURL: root, storage: store, mode: .bearer, transport: transport)
+    var events = await client.subscribe().makeAsyncIterator()
+    let initial = await events.next()
+    XCTAssertEqual(initial?.authenticated, false)
+    do {
+      _ = try await client.resume(bearer: "bad\nheader")
+      XCTFail("Invalid seed")
+    } catch AuthError.invalidResponse {}
+    let seed = try await client.resume(bearer: "example")
+    XCTAssertEqual(seed.id, "a")
+    let signedIn = await events.next()
+    XCTAssertEqual(signedIn?.revision, 1)
+    XCTAssertEqual(signedIn?.user?.id, "a")
+    do {
+      _ = try await client.resume(bearer: "rejected")
+      XCTFail("Rejected seed")
+    } catch AuthError.rejected(status: 403, key: nil) {}
+    let retained = await client.accessToken()
+    XCTAssertEqual(retained, "rotated")
+    await client.destroy()
+    let disconnected = await events.next()
+    XCTAssertEqual(disconnected?.authenticated, false)
+    let end = await events.next()
+    XCTAssertNil(end)
+    let restarted = AuthViewModel(
+      baseURL: root, storage: store, mode: .bearer, transport: transport)
+    let restored = try await restarted.restore()
+    XCTAssertEqual(restored?.id, "a")
+    let headers = await transport.requests.map { $0.value(forHTTPHeaderField: "Authorization") }
+    XCTAssertEqual(headers, ["Bearer example", "Bearer rejected", "Bearer rotated"])
+  }
+
   func testCookieRotationAndRevocation() async throws {
     let session = MemoryStorage()
     let transport = ScriptedTransport([

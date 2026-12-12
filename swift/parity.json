@@ -531,77 +531,165 @@
       "source": "packages/app/core/ai-assistant",
       "sourceSha256": "c15a92666033f402b68c29eedaec5d0c8126b71b8f803c3bf853d2fe1ef7da13",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testAssistant",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-assistant-default": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-assistant/default",
       "sourceSha256": "a983b2ac237e05095334fe2bea42a27edf924ed0621f74e0fd189dc874e1ad1a",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testAssistantHTTP",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-chat": {
       "group": "core",
       "source": "packages/app/core/ai-chat",
       "sourceSha256": "5f591dad2e4b6666852435c4d1a35bb1f6ddb4b7be583efeccd72d0995e66217",
       "version": "1.8.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testChat",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-chat-http": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-chat/http",
       "sourceSha256": "e87234c9207c61b21cc5c18f0d510c4f75307de30f30c7f50478decec7fe6447",
       "version": "1.5.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testChatHTTP",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-copilot": {
       "group": "core",
       "source": "packages/app/core/ai-copilot",
       "sourceSha256": "3dae0a310262fbcbde6b67e340b4d5044755a5bd1e51ed7be015a64d018d495d",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testCopilot",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-copilot-default": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-copilot/default",
       "sourceSha256": "503c3ff965bd6ab25335096889c5c03988460c83c14eef722774eede59a1e70c",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testCopilotHTTP",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-image-generator": {
       "group": "core",
       "source": "packages/app/core/ai-image-generator",
       "sourceSha256": "5ee29d0d2419a76b0f54e76ef94a881c32cf4b651f7f9e38cea83455336bde99",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testImageGenerator",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-image-generator-default": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-image-generator/default",
       "sourceSha256": "2cd1af650b817b921789c2a6d28a5cd6146ba354e76e40ea57b64aba4a221701",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testImageHTTP",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-models": {
       "group": "core",
       "source": "packages/app/core/ai-models",
       "sourceSha256": "8d32d64d81aff3a95c4cde9fa45d1bc1b747637105d84bec1666d26355821faa",
       "version": "1.4.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testModels",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-voice": {
       "group": "core",
       "source": "packages/app/core/ai-voice",
       "sourceSha256": "ce5a6c4bdb408ec1c2976ee7441adffb9145c0554b27d5cdea308015bfb92e58",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testVoice",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-voice-default": {
       "group": "bonds",
       "source": "packages/app/bonds/ai-voice/default",
       "sourceSha256": "6168b97cce0a7ef41fc933d919c5f9ab90825e483917a3e951ed6ddc8b52122f",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "evidence": [
+        {
+          "case": "testVoiceDefault",
+          "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
+          "suite": "AssistantServiceTests"
+        }
+      ]
     },
     "@molecule/app-ai-voice-parakeet": {
       "group": "bonds",
@@ -704,13 +792,16 @@
       "source": "packages/app/core/analytics",
       "sourceSha256": "7ac601a3701a1b8698dfe5aa06d84c530561b86b0ad9b585618e7043e8a6178f",
       "version": "1.1.4",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeCore/Events.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeCore/Events.swift",
+        "Sources/MoleculeCore/Telemetry.swift"
+      ],
       "evidence": [
         {
-          "case": "testEvents",
-          "path": "Tests/MoleculeTests/FoundationTests.swift",
-          "suite": "FoundationTests"
+          "case": "testAnalyticsVendors",
+          "path": "Tests/MoleculeTests/TelemetryTests.swift",
+          "suite": "TelemetryTests"
         }
       ]
     },
@@ -737,14 +828,30 @@
       "source": "packages/app/bonds/analytics/mixpanel",
       "sourceSha256": "185613f9c1ac8a1d8756d9e3dec77731d4e7e52dfa17a2714e7b73bd48d623ae",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeCore/Telemetry.swift"],
+      "evidence": [
+        {
+          "case": "testAnalyticsVendors",
+          "path": "Tests/MoleculeTests/TelemetryTests.swift",
+          "suite": "TelemetryTests"
+        }
+      ]
     },
     "@molecule/app-analytics-posthog": {
       "group": "bonds",
       "source": "packages/app/bonds/analytics/posthog",
       "sourceSha256": "7a12027e3c88ef67d2b2839417e7fef7435958db1e0d314862c2e19f952f32ce",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeCore/Telemetry.swift"],
+      "evidence": [
+        {
+          "case": "testAnalyticsVendors",
+          "path": "Tests/MoleculeTests/TelemetryTests.swift",
+          "suite": "TelemetryTests"
+        }
+      ]
     },
     "@molecule/app-analytics-react": {
       "group": "features",
@@ -1288,6 +1395,11 @@
           "case": "testRecoveryAndFailureIsolation",
           "path": "Tests/MoleculeTests/AuthTests.swift",
           "suite": "AuthTests"
+        },
+        {
+          "case": "testValidatedSessionSeedAndObservers",
+          "path": "Tests/MoleculeTests/AuthTests.swift",
+          "suite": "AuthTests"
         }
       ]
     },
@@ -1808,7 +1920,15 @@
       "source": "packages/app/native/battery",
       "sourceSha256": "196599267a5fbbf8bfffe3a8c98f8d94b74df4b1daf44062fe7831e6cbc2a960",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Sensors.swift"],
+      "evidence": [
+        {
+          "case": "testBattery",
+          "path": "Tests/MoleculeTests/SensorTests.swift",
+          "suite": "SensorTests"
+        }
+      ]
     },
     "@molecule/app-bias-indicator-angular": {
       "group": "features",
@@ -1972,20 +2092,28 @@
       "source": "packages/app/native/bluetooth",
       "sourceSha256": "757939d1604670e7b963a5627393f0eac548fdb871550841a039806394c5009b",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Peripheral.swift"],
+      "evidence": [
+        {
+          "case": "testBluetooth",
+          "path": "Tests/MoleculeTests/PeripheralTests.swift",
+          "suite": "PeripheralTests"
+        }
+      ]
     },
     "@molecule/app-bond": {
       "group": "infrastructure",
       "source": "packages/app/infrastructure/bond",
       "sourceSha256": "2ff1016fecf9166c33680c0660efae0c80a6bf347c9a20bb757d98c73e16d22b",
       "version": "1.1.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["Sources/MoleculeCore/Bonds.swift"],
       "evidence": [
         {
-          "case": "testBonds",
-          "path": "Tests/MoleculeTests/CoreTests.swift",
-          "suite": "CoreTests"
+          "case": "testRegistry",
+          "path": "Tests/MoleculeTests/RegistryTests.swift",
+          "suite": "RegistryTests"
         }
       ]
     },
@@ -2111,7 +2239,15 @@
       "source": "packages/app/native/brightness",
       "sourceSha256": "c048b9bd6be39eab22d532dfb85f19add3aedda4098bdc279bae676ce449f2da",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Sensors.swift"],
+      "evidence": [
+        {
+          "case": "testBrightness",
+          "path": "Tests/MoleculeTests/SensorTests.swift",
+          "suite": "SensorTests"
+        }
+      ]
     },
     "@molecule/app-bulk-action-toolbar-angular": {
       "group": "features",
@@ -2215,49 +2351,105 @@
       "source": "packages/app/native/camera",
       "sourceSha256": "1bd2f51f214a9bc72123485e516ba18a5dd7aa8c720605a4ed7ca1a6730bf21b",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DeviceData.swift"],
+      "evidence": [
+        {
+          "case": "testCamera",
+          "path": "Tests/MoleculeTests/DeviceDataTests.swift",
+          "suite": "DeviceDataTests"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-angular": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-angular",
       "sourceSha256": "98dc798c46ecce4e2fbaa24ba586cf1f24942a4442d41c26d46b14ec4c32d732",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasEngine",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-react": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-react",
       "sourceSha256": "07f0ec64a25ed2e473ad3c3f75452780e34b1306a36ca67006134c1308448efa",
       "version": "4.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasEngine",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-solid": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-solid",
       "sourceSha256": "e834f50e64d045f064a45caa42e0c0a0a0192b967f851a58301ec7240c9d683b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasEngine",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-svelte": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-svelte",
       "sourceSha256": "f1c042e3b220e9effa9d21b0a2b1b9a45d9eabefa6f06357cbf8b338bd978f6a",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasEngine",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-vue": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-vue",
       "sourceSha256": "c8eb922f0ee81f1562ea70b0c3368b3ec7cf28aba1370a00e9c0bcd8690e6080",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasEngine",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-canvas-logic": {
       "group": "features",
       "source": "packages/app/features/canvas-logic",
       "sourceSha256": "c8f389a8f63ae7d892b69bde85f484f1808223c48f3e509a5fc98b60ccb2b527",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasLogic",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-card-grid-angular": {
       "group": "features",
@@ -2981,12 +3173,12 @@
       "sourceSha256": "6a0918105e66a31990aa1a38952ba237ce09aa4a09c6e3a6936ccaa9fbeecf21",
       "version": "1.0.3",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Documents.swift"],
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
       "evidence": [
         {
-          "case": "testCodeWorkspace",
-          "path": "Tests/MoleculeTests/FeatureTests.swift",
-          "suite": "FeatureTests"
+          "case": "testCodeEditor",
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
         }
       ]
     },
@@ -2995,7 +3187,15 @@
       "source": "packages/app/bonds/code-editor/monaco",
       "sourceSha256": "f1b3f60ae1892f6e582b0a9bfde00bb123e55e3e704aa78cea778853bc42d584",
       "version": "1.0.9",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "evidence": [
+        {
+          "case": "testMonaco",
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
+        }
+      ]
     },
     "@molecule/app-collapsible-section-angular": {
       "group": "features",
@@ -3077,7 +3277,15 @@
       "source": "packages/app/core/color-picker",
       "sourceSha256": "eae5702f107a8f73240039825d497936d7821606085f83e3e57b4c13e753b192",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "evidence": [
+        {
+          "case": "testColorPicker",
+          "path": "Tests/MoleculeTests/AssetTests.swift",
+          "suite": "AssetTests"
+        }
+      ]
     },
     "@molecule/app-color-picker-angular": {
       "group": "features",
@@ -3099,7 +3307,15 @@
       "source": "packages/app/bonds/color-picker/default",
       "sourceSha256": "a99d78381878cdaabcc2ace4bfbd4ef094c0540f4991b4435d5e57fdc812c43c",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "evidence": [
+        {
+          "case": "testColorPickerDefault",
+          "path": "Tests/MoleculeTests/AssetTests.swift",
+          "suite": "AssetTests"
+        }
+      ]
     },
     "@molecule/app-color-picker-react": {
       "group": "features",
@@ -3241,14 +3457,30 @@
       "source": "packages/app/core/command-palette",
       "sourceSha256": "db8960bf4ad8ddcf12fd6f62c4cd7f7c2e56bf0f83d959d694ffb74605428f61",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testCommandPalette",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-command-palette-cmdk": {
       "group": "bonds",
       "source": "packages/app/bonds/command-palette/cmdk",
       "sourceSha256": "506ec657c6426fbf4012fdbb60c41bdf6bcb24eb33e52ddff9ab535daa3f7bbe",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testCmdk",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-comparison-row-angular": {
       "group": "features",
@@ -3480,7 +3712,15 @@
       "source": "packages/app/native/contacts",
       "sourceSha256": "beece3e6b9ca7ca6c786923bb74e5396b51748b5311cf24590a8181890d51985",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DeviceData.swift"],
+      "evidence": [
+        {
+          "case": "testContacts",
+          "path": "Tests/MoleculeTests/DeviceDataTests.swift",
+          "suite": "DeviceDataTests"
+        }
+      ]
     },
     "@molecule/app-cookie-banner-angular": {
       "group": "features",
@@ -4244,7 +4484,15 @@
       "source": "packages/app/core/device",
       "sourceSha256": "96fa04046fdeb1916d3158a6763e7672b933345ba9dd68ef9477c11dacc5fd47",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Peripheral.swift"],
+      "evidence": [
+        {
+          "case": "testDevice",
+          "path": "Tests/MoleculeTests/PeripheralTests.swift",
+          "suite": "PeripheralTests"
+        }
+      ]
     },
     "@molecule/app-device-calendar": {
       "group": "native",
@@ -4341,49 +4589,105 @@
       "source": "packages/app/core/drag-drop",
       "sourceSha256": "f16f164282bf19e70e7e9057856130155e35f064efc1b27149394c78ef3e22a9",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testDragDrop",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit",
       "sourceSha256": "168442817ad74d9706a36514cf9357b656372bc952ea3b4fa57fcac2d7c34257",
       "version": "2.0.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testDndKit",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-angular": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-angular",
       "sourceSha256": "a5507a1ba3633c51ba8a2273c703c0452156b19e7e6fd9397433ab14f4c2722b",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testSortableList",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-react": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-react",
       "sourceSha256": "be11449d8a79bface142df24eeb3a4abf9195e46900d7a1d079950d52db9d465",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testSortableList",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-solid": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-solid",
       "sourceSha256": "ced82028c761ca76d81ef6b67f9ab48a224adadc37a4cf70ee1fa69c7c600c9c",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testSortableList",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-svelte": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-svelte",
       "sourceSha256": "4373884966ef49bace865624994d1fca0c5d8bb8976c56f2350c27485eb88790",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testSortableList",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-vue": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-vue",
       "sourceSha256": "8894fd5ae32d0ee9375b9afab7e76443cc063482bd6476e58028da0caa97f7e9",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testSortableList",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-drawing-toolbar-angular": {
       "group": "features",
@@ -5093,35 +5397,75 @@
       "source": "packages/app/features/feature-animation-canvas-angular",
       "sourceSha256": "c04018148fb623333799bce556057a4fc059728c3d40de229414b6495960ad90",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testAnimationCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-react": {
       "group": "features",
       "source": "packages/app/features/animation-canvas-react",
       "sourceSha256": "5f962e51cf9f94723ca05815f5e6c2fc874fe9af57b41d8726a7c638367ea091",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testAnimationCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/feature-animation-canvas-solid",
       "sourceSha256": "eb534e29a5d0bae4fdfaaee6a759c397e63a4267f0fc06777afdb955ddc3f68a",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testAnimationCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-animation-canvas-svelte",
       "sourceSha256": "f45df0d927be673ea9925bfe1f5ef15a48159515e57fa007ab8cd41af0a92d1d",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testAnimationCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/feature-animation-canvas-vue",
       "sourceSha256": "2f3798f4da68b581491f6ef108eec8b0850b3ca4472a9e1a1bdffee5741cace6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testAnimationCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-audio-effects-rack-angular": {
       "group": "features",
@@ -5428,35 +5772,75 @@
       "source": "packages/app/features/feature-canvas-angular",
       "sourceSha256": "3c64a09953a81a1037016102a8a6cb6fccf8971c9c9a3c10e88a357c8e445b09",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasSurface",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-react": {
       "group": "features",
       "source": "packages/app/features/canvas-react",
       "sourceSha256": "1e65b1f5c5cf03a510f1e0530bb5a75325a1412d64e8671518388805b5841033",
       "version": "4.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasSurface",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/feature-canvas-solid",
       "sourceSha256": "a63833c39f33b6184bda758c66d48c043000aa194163d1140941c7c466570df5",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasSurface",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-canvas-svelte",
       "sourceSha256": "d8879eaf5a295f8ec6f5dc9abfd1f75fd1896156d34db523547b222f09c00945",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasSurface",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/feature-canvas-vue",
       "sourceSha256": "01a1ae2da224955aa063ff8b74f4b2860e7253ca953cc40918d886f5bbf8c229",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testCanvasSurface",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-chapter-list-angular": {
       "group": "features",
@@ -5613,70 +5997,150 @@
       "source": "packages/app/features/feature-graph-view-angular",
       "sourceSha256": "f7cd024e0489157f20afc36ddddcfb2ad1a359dc89740abea8a548819d7df109",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testFeatureGraphView",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-react": {
       "group": "features",
       "source": "packages/app/features/graph-view-react",
       "sourceSha256": "ef1344d5e77eaabaf5c5316d56bf546e9af97172258cc1082542046751f7519d",
       "version": "5.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testFeatureGraphView",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-solid": {
       "group": "features",
       "source": "packages/app/features/feature-graph-view-solid",
       "sourceSha256": "80bdee1b16461a6bfc6a5db78fdbf1b143f104c308e1ee5134f916f5fc2a80f0",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testFeatureGraphView",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-graph-view-svelte",
       "sourceSha256": "b49ff9173958a4dc7ea6aaff74a5d1b6d227947454da4e19bb579431697529f9",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testFeatureGraphView",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-feature-graph-view-vue": {
       "group": "features",
       "source": "packages/app/features/feature-graph-view-vue",
       "sourceSha256": "bc6f6b9fe33326283cdeab20cc514e80ce49d89501007ce425a058a5a56eb379",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testFeatureGraphView",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-feature-image-canvas-angular": {
       "group": "features",
       "source": "packages/app/features/feature-image-canvas-angular",
       "sourceSha256": "753619ebb0f437db03dddca346864c43d13ff2574fbc0fd5e4e1ecb1fee82605",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testImageCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-image-canvas-react": {
       "group": "features",
       "source": "packages/app/features/image-canvas-react",
       "sourceSha256": "67f5543f7d0a27c2c3355f99adbe0057f3ceae5a6b2f1a648153896b833ce2bd",
       "version": "4.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testImageCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-image-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/feature-image-canvas-solid",
       "sourceSha256": "f7c6e71fe6056795f8197ad9d30c0d39936e3ac00e4f94d025a90159beaf3048",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testImageCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-image-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-image-canvas-svelte",
       "sourceSha256": "00716acd8acd29745783bae2fee4d5e9e8b2d10c01fd2782d7ba2a60421c127f",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testImageCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-image-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/feature-image-canvas-vue",
       "sourceSha256": "841b1204721e92f1661d6285053530667ade7b3eb191427216aa89a4c166cb8e",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testImageCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-feature-piano-roll-angular": {
       "group": "features",
@@ -6283,14 +6747,30 @@
       "source": "packages/app/core/file-picker",
       "sourceSha256": "c2c7b20abcec0018260dfbeefc7147399fa2f651cef13ecd11b632df11ac0058",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "evidence": [
+        {
+          "case": "testFilePicker",
+          "path": "Tests/MoleculeTests/AssetTests.swift",
+          "suite": "AssetTests"
+        }
+      ]
     },
     "@molecule/app-file-picker-expo": {
       "group": "bonds",
       "source": "packages/app/bonds/file-picker/expo",
       "sourceSha256": "1e588d1ec6646ea285b54973f8849b20dbfe99f2ca14d5b8c1b4d76f0f456a0c",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "evidence": [
+        {
+          "case": "testFilePickerExpo",
+          "path": "Tests/MoleculeTests/AssetTests.swift",
+          "suite": "AssetTests"
+        }
+      ]
     },
     "@molecule/app-file-upload": {
       "group": "core",
@@ -6559,35 +7039,75 @@
       "source": "packages/app/features/flow-canvas-angular",
       "sourceSha256": "bfff4f8d5f65803fae9542962cf3a4c0b50b4d646da893e0a38692d99b03fb0a",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testFlowCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-react": {
       "group": "features",
       "source": "packages/app/features/flow-canvas-react",
       "sourceSha256": "8f9f7c846a4d9ca98dd59efd6e0dc58db40986650ec425d3d6217af93e960185",
       "version": "4.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testFlowCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/flow-canvas-solid",
       "sourceSha256": "9595fbb741dfecae37a39aee3e9cf06c82c56e6c60c5077dd837a779340c5a76",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testFlowCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/flow-canvas-svelte",
       "sourceSha256": "7c1b4deeba0df571af560811779c49d8541fdb8a3122b8d5e14b8a0992dc9715",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testFlowCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/flow-canvas-vue",
       "sourceSha256": "4908aba82bc480bb7803933bd319fa1cff2d14b7e08b6f91638e98b80e9002fd",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testFlowCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-fonts": {
       "group": "core",
@@ -7216,21 +7736,45 @@
       "source": "packages/app/core/gallery",
       "sourceSha256": "3681ef43561babda2ff6466a6a5ca9f031fbc052115fd9a8e584c888f10243a8",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "evidence": [
+        {
+          "case": "testGallery",
+          "path": "Tests/MoleculeTests/AssetTests.swift",
+          "suite": "AssetTests"
+        }
+      ]
     },
     "@molecule/app-gallery-photoswipe": {
       "group": "bonds",
       "source": "packages/app/bonds/gallery/photoswipe",
       "sourceSha256": "36338fd2a15bbe9f83674e1c3a746a5d6e52c9caa9bd8d5b80e3b4f802ee19f0",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "evidence": [
+        {
+          "case": "testGalleryPhotoSwipe",
+          "path": "Tests/MoleculeTests/AssetTests.swift",
+          "suite": "AssetTests"
+        }
+      ]
     },
     "@molecule/app-geolocation": {
       "group": "native",
       "source": "packages/app/native/geolocation",
       "sourceSha256": "6001bf5db85447d89067dc7942d6ec4f8d4029ea03c375af55aab602fbfc2935",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DeviceData.swift"],
+      "evidence": [
+        {
+          "case": "testGeolocation",
+          "path": "Tests/MoleculeTests/DeviceDataTests.swift",
+          "suite": "DeviceDataTests"
+        }
+      ]
     },
     "@molecule/app-gradebook-angular": {
       "group": "features",
@@ -7387,14 +7931,30 @@
       "source": "packages/app/native/haptics",
       "sourceSha256": "6a1fd427ecf3d8c356ae2c792802814b9b4c06edfb51dd47b8ad54db1b3f2af5",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Sensors.swift"],
+      "evidence": [
+        {
+          "case": "testHaptics",
+          "path": "Tests/MoleculeTests/SensorTests.swift",
+          "suite": "SensorTests"
+        }
+      ]
     },
     "@molecule/app-haptics-capacitor": {
       "group": "bonds",
       "source": "packages/app/bonds/native/haptics/capacitor",
       "sourceSha256": "f48eabcd4a35f1a7c2c56c5dabf703612bca99c1341d45d1f52fb2409bb27d6f",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Sensors.swift"],
+      "evidence": [
+        {
+          "case": "testHapticsCapacitor",
+          "path": "Tests/MoleculeTests/SensorTests.swift",
+          "suite": "SensorTests"
+        }
+      ]
     },
     "@molecule/app-header-angular": {
       "group": "features",
@@ -7476,7 +8036,15 @@
       "source": "packages/app/native/health",
       "sourceSha256": "e71f2b23cb8648c801991f023f86f1167bc471989ea3516bf41638843d8177d8",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Peripheral.swift"],
+      "evidence": [
+        {
+          "case": "testHealth",
+          "path": "Tests/MoleculeTests/PeripheralTests.swift",
+          "suite": "PeripheralTests"
+        }
+      ]
     },
     "@molecule/app-heatmap-angular": {
       "group": "features",
@@ -7783,13 +8351,21 @@
       "source": "packages/app/core/http",
       "sourceSha256": "e70a829aa8b3ee856648fd8bb68ddacb8f667b6217210fd4134a806e271b0627",
       "version": "1.11.0",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeAuth/HTTPClient.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeAuth/HTTPClient.swift",
+        "Sources/MoleculeAuth/APIClient.swift"
+      ],
       "evidence": [
         {
-          "case": "testHTTPResponseHeaderAndCookieBoundaries",
-          "path": "Tests/MoleculeTests/AuthTests.swift",
-          "suite": "AuthTests"
+          "case": "testHTTP",
+          "path": "Tests/MoleculeTests/APIClientTests.swift",
+          "suite": "APIClientTests"
+        },
+        {
+          "case": "testRetryAndInterception",
+          "path": "Tests/MoleculeTests/APIClientTests.swift",
+          "suite": "APIClientTests"
         }
       ]
     },
@@ -7798,7 +8374,20 @@
       "source": "packages/app/bonds/http/axios",
       "sourceSha256": "c161c7e033fa7559b7cb2deb3310962704f39d05cafddb424527be7df65dadd1",
       "version": "1.4.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeAuth/APIClient.swift"],
+      "evidence": [
+        {
+          "case": "testHTTP",
+          "path": "Tests/MoleculeTests/APIClientTests.swift",
+          "suite": "APIClientTests"
+        },
+        {
+          "case": "testRetryAndInterception",
+          "path": "Tests/MoleculeTests/APIClientTests.swift",
+          "suite": "APIClientTests"
+        }
+      ]
     },
     "@molecule/app-http-inspector-angular": {
       "group": "features",
@@ -7939,14 +8528,30 @@
       "source": "packages/app/features/iap",
       "sourceSha256": "98b8553b42502409a06bbbc6ca24e3b47a05a7a12026ec7a808fc7b2cee16a8c",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Purchases.swift"],
+      "evidence": [
+        {
+          "case": "testIAP",
+          "path": "Tests/MoleculeTests/PurchaseTests.swift",
+          "suite": "PurchaseTests"
+        }
+      ]
     },
     "@molecule/app-iap-revenuecat": {
       "group": "bonds",
       "source": "packages/app/bonds/iap/revenuecat",
       "sourceSha256": "96408aee06b034042f2a733a628547393730336d0367d4700d91f682a247a532",
       "version": "1.0.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Purchases.swift"],
+      "evidence": [
+        {
+          "case": "testIAPRevenueCat",
+          "path": "Tests/MoleculeTests/PurchaseTests.swift",
+          "suite": "PurchaseTests"
+        }
+      ]
     },
     "@molecule/app-icons": {
       "group": "core",
@@ -8031,14 +8636,30 @@
       "source": "packages/app/core/image-crop",
       "sourceSha256": "4f929380ea7d92a25e049c4ec1e3c15ab231044ea3ceb5a2712ddf2b68348092",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "evidence": [
+        {
+          "case": "testImageCrop",
+          "path": "Tests/MoleculeTests/AssetTests.swift",
+          "suite": "AssetTests"
+        }
+      ]
     },
     "@molecule/app-image-crop-cropperjs": {
       "group": "bonds",
       "source": "packages/app/bonds/image-crop/cropperjs",
       "sourceSha256": "57b44da44e5aa2e9c3e651975e2ee29000e30a67dc003366f47b32416a1803ec",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "evidence": [
+        {
+          "case": "testImageCropCropperJS",
+          "path": "Tests/MoleculeTests/AssetTests.swift",
+          "suite": "AssetTests"
+        }
+      ]
     },
     "@molecule/app-image-gallery-angular": {
       "group": "features",
@@ -8749,21 +9370,45 @@
       "source": "packages/app/native/keyboard",
       "sourceSha256": "ba1a0b4d8d7aef8df4e013a5adf8a2fa69703dba195dbb95f31f5a8eb75bec54",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testKeyboard",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-capacitor": {
       "group": "bonds",
       "source": "packages/app/bonds/native/keyboard/capacitor",
       "sourceSha256": "bf00a3ef0413c8346d18858b220bfafc775d4860b815b544720b2834dc451d76",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testKeyboardCapacitor",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-react-native": {
       "group": "bonds",
       "source": "packages/app/bonds/native/keyboard/react-native",
       "sourceSha256": "cf067a46e3fa51594af52e2500e02f2b049bee7cc7b3f093cdc59966d980cf3d",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testKeyboardReactNative",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-shortcuts": {
       "group": "core",
@@ -9275,21 +9920,45 @@
       "source": "packages/app/native/lifecycle",
       "sourceSha256": "e74cb01308dc11e69ef7819848d20f5b67a28150dbe6c2d105338f276040b3ea",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testLifecycle",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-lifecycle-capacitor": {
       "group": "bonds",
       "source": "packages/app/bonds/native/lifecycle/capacitor",
       "sourceSha256": "387cf9b317e397eaaca5018813f9023f3b4f69b6bdd77c8b3e04c059fb38c0e6",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testLifecycleCapacitor",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-lifecycle-react-native": {
       "group": "bonds",
       "source": "packages/app/bonds/native/lifecycle/react-native",
       "sourceSha256": "2c5cc69ea8b65d3771dbcdc3e8410486b7038f6bc232afcbfb707639ba50e400",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testLifecycleReactNative",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-list-item-row-angular": {
       "group": "features",
@@ -9446,14 +10115,30 @@
       "source": "packages/app/core/live-preview",
       "sourceSha256": "a1164fd40d9c91d1b95e63bd11339551b869a88644a8c3213df641299c5de8b2",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "evidence": [
+        {
+          "case": "testLivePreview",
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
+        }
+      ]
     },
     "@molecule/app-live-preview-iframe": {
       "group": "bonds",
       "source": "packages/app/bonds/live-preview/iframe",
       "sourceSha256": "7543710c880d4e6385d8e1f30f3f7d227e0af451d8a3872c462919838bc52c40",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "evidence": [
+        {
+          "case": "testIframe",
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
+        }
+      ]
     },
     "@molecule/app-local-blob-store": {
       "group": "core",
@@ -9475,7 +10160,7 @@
       "source": "packages/app/bonds/local-blob-store/web",
       "sourceSha256": "91e2087849122cfffacb140864b15ab7cccda49ceea6afff519774532c7b59f3",
       "version": "1.0.1",
-      "status": "verified",
+      "status": "partial",
       "implementation": ["Sources/MoleculeCore/Files.swift"],
       "evidence": [
         {
@@ -9490,14 +10175,50 @@
       "source": "packages/app/core/local-database",
       "sourceSha256": "b57a71ee5d751987a8fe0cb7ba7a83b5ec7408b4a67c35fc16062c8e0ef4e1e9",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/LocalDatabase.swift"],
+      "evidence": [
+        {
+          "case": "testLocalDatabase",
+          "path": "Tests/MoleculeTests/LocalDatabaseTests.swift",
+          "suite": "LocalDatabaseTests"
+        },
+        {
+          "case": "testSQLiteDatabaseProvider",
+          "path": "Tests/MoleculeTests/LocalDatabaseTests.swift",
+          "suite": "LocalDatabaseTests"
+        },
+        {
+          "case": "testSQLiteIsolationAndLifecycle",
+          "path": "Tests/MoleculeTests/LocalDatabaseTests.swift",
+          "suite": "LocalDatabaseTests"
+        }
+      ]
     },
     "@molecule/app-local-database-sqlite-wasm": {
       "group": "bonds",
       "source": "packages/app/bonds/local-database/sqlite-wasm",
       "sourceSha256": "7d0b82a47c3071f6717bf9a091d44318aadb86bac92ee15671a5791542e4f180",
       "version": "1.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/LocalDatabase.swift"],
+      "evidence": [
+        {
+          "case": "testLocalDatabase",
+          "path": "Tests/MoleculeTests/LocalDatabaseTests.swift",
+          "suite": "LocalDatabaseTests"
+        },
+        {
+          "case": "testSQLiteDatabaseProvider",
+          "path": "Tests/MoleculeTests/LocalDatabaseTests.swift",
+          "suite": "LocalDatabaseTests"
+        },
+        {
+          "case": "testSQLiteIsolationAndLifecycle",
+          "path": "Tests/MoleculeTests/LocalDatabaseTests.swift",
+          "suite": "LocalDatabaseTests"
+        }
+      ]
     },
     "@molecule/app-locales-achievement-card": {
       "group": "locales",
@@ -12474,13 +13195,13 @@
       "source": "packages/app/core/logger",
       "sourceSha256": "e8116eccbbf19cf7715a8d6828ae6a41f96636aaa9b2eaa3a19ca223ebf70fbd",
       "version": "1.1.1",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeCore/Events.swift"],
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/Telemetry.swift"],
       "evidence": [
         {
-          "case": "testEvents",
-          "path": "Tests/MoleculeTests/FoundationTests.swift",
-          "suite": "FoundationTests"
+          "case": "testLogger",
+          "path": "Tests/MoleculeTests/TelemetryTests.swift",
+          "suite": "TelemetryTests"
         }
       ]
     },
@@ -12564,35 +13285,75 @@
       "source": "packages/app/features/map-drawing-angular",
       "sourceSha256": "6e25d7bed493f2aabffeaa0234ae10caf5d9e5908bfc566cbc3e9b84980ebdb7",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testMapDrawing",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-map-drawing-react": {
       "group": "features",
       "source": "packages/app/features/map-drawing-react",
       "sourceSha256": "5e905dcd6cae48fb0628c166b4b178ba0f75a00ab0e1c3db5f20c2962deba18d",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testMapDrawing",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-map-drawing-solid": {
       "group": "features",
       "source": "packages/app/features/map-drawing-solid",
       "sourceSha256": "cc84b7c58c248521852ed43ac06af138cc773051854b534768d5e2c2cfaedaf2",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testMapDrawing",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-map-drawing-svelte": {
       "group": "features",
       "source": "packages/app/features/map-drawing-svelte",
       "sourceSha256": "88c5dcae5bdb073dccad2de9d7d753b4d1b5fec6deef29481da09c3a56fc5cf3",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testMapDrawing",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-map-drawing-vue": {
       "group": "features",
       "source": "packages/app/features/map-drawing-vue",
       "sourceSha256": "8699a43a855032a9adde96d5d1b487bc1ff3031a1aaa7e2223bb1efcb3049bfe",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testMapDrawing",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-maps": {
       "group": "features",
@@ -12636,7 +13397,15 @@
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "9ad261a905ed2809a72bcd908bc06844cd5fa772ef2f1bf6c48e1af789b2d892",
       "version": "1.0.11",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testMarginNotesHTML",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-margin-notes-react": {
       "group": "features",
@@ -12703,13 +13472,13 @@
       "source": "packages/app/core/markdown",
       "sourceSha256": "87eb7dd84b8f74fe2a6606dc1f4c79507e6647dcba460a9d5296afb77bb0e0c1",
       "version": "1.1.0",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Documents.swift"],
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
       "evidence": [
         {
           "case": "testMarkdown",
-          "path": "Tests/MoleculeTests/FeatureTests.swift",
-          "suite": "FeatureTests"
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
         }
       ]
     },
@@ -12718,14 +13487,30 @@
       "source": "packages/app/bonds/markdown/marked",
       "sourceSha256": "9af49fee6145f2c5d918b99b36c6267a5cfbf0057ba62a28074d95d29c59ed17",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "evidence": [
+        {
+          "case": "testMarked",
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
+        }
+      ]
     },
     "@molecule/app-markdown-react-markdown": {
       "group": "bonds",
       "source": "packages/app/bonds/markdown/react-markdown",
       "sourceSha256": "84a61898cbf1e6589a030e0f33c1fe8cf7ef1cb486da7b980bb26eca78f63b85",
       "version": "2.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "evidence": [
+        {
+          "case": "testComponentMarkdown",
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
+        }
+      ]
     },
     "@molecule/app-medication-row-angular": {
       "group": "features",
@@ -12957,35 +13742,75 @@
       "source": "packages/app/features/mind-map-canvas-angular",
       "sourceSha256": "03e989543f069b07596b87ae7b9c553e53854d3407aadc38ef7a877faeb54ed9",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testMindMapCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-mind-map-canvas-react": {
       "group": "features",
       "source": "packages/app/features/mind-map-canvas-react",
       "sourceSha256": "cb62e4acecbecbd17ea7d98fb9d6ee9420e3af7acf6506fd7830450cf343efe1",
       "version": "4.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testMindMapCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-mind-map-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/mind-map-canvas-solid",
       "sourceSha256": "153d7e86b3207411618739eaeba6ef1d573412ac963b44294595a27f0ea45a2b",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testMindMapCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-mind-map-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/mind-map-canvas-svelte",
       "sourceSha256": "30d0892ea58a9549cf0538ca97377c9d403b4bbfdfb45c7fcbe9d7cb6b757cb6",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testMindMapCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-mind-map-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/mind-map-canvas-vue",
       "sourceSha256": "5097a0ad179407eb0bc5e2558482ca87c3644934cac323d7e9f5fcc9ce689b79",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DiagramTools.swift"],
+      "evidence": [
+        {
+          "case": "testMindMapCanvas",
+          "path": "Tests/MoleculeTests/DiagramToolsTests.swift",
+          "suite": "DiagramToolsTests"
+        }
+      ]
     },
     "@molecule/app-mini-calendar-angular": {
       "group": "features",
@@ -13142,7 +13967,15 @@
       "source": "packages/app/native/motion",
       "sourceSha256": "ffbb563e53e5226b05e1fc5f5bfe6e8c64a654e807cb6d1d393d1858bd8e90e7",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Sensors.swift"],
+      "evidence": [
+        {
+          "case": "testMotion",
+          "path": "Tests/MoleculeTests/SensorTests.swift",
+          "suite": "SensorTests"
+        }
+      ]
     },
     "@molecule/app-muscle-group-badge-angular": {
       "group": "features",
@@ -13388,7 +14221,15 @@
       "source": "packages/app/native/nfc",
       "sourceSha256": "f1a69d96a7d9fcb6405b216974dddc5317fd4ff4ea6257c01923cc41f2cdd83b",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Peripheral.swift"],
+      "evidence": [
+        {
+          "case": "testNFC",
+          "path": "Tests/MoleculeTests/PeripheralTests.swift",
+          "suite": "PeripheralTests"
+        }
+      ]
     },
     "@molecule/app-node-editor-panel-angular": {
       "group": "features",
@@ -15246,21 +16087,45 @@
       "source": "packages/app/native/push",
       "sourceSha256": "1013707365d5e52a8d394802f4bb0488b7c2bdf4a73c255b0cf96cdad1f0642a",
       "version": "1.3.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/DeviceData.swift"],
+      "evidence": [
+        {
+          "case": "testPush",
+          "path": "Tests/MoleculeTests/DeviceDataTests.swift",
+          "suite": "DeviceDataTests"
+        }
+      ]
     },
     "@molecule/app-push-capacitor": {
       "group": "bonds",
       "source": "packages/app/bonds/native/push/capacitor",
       "sourceSha256": "51dd6a0958fa416df8090a4eb82f411963fed5476b3134f0e953f7e5e0e4760f",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/DeviceData.swift"],
+      "evidence": [
+        {
+          "case": "testCapacitorPush",
+          "path": "Tests/MoleculeTests/DeviceDataTests.swift",
+          "suite": "DeviceDataTests"
+        }
+      ]
     },
     "@molecule/app-push-react-native": {
       "group": "bonds",
       "source": "packages/app/bonds/native/push/react-native",
       "sourceSha256": "a98595ecc9665b528a0720b3c7db8551861ae0a8decd4b0ea8d4981d4609a628",
       "version": "1.0.8",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/DeviceData.swift"],
+      "evidence": [
+        {
+          "case": "testReactNativePush",
+          "path": "Tests/MoleculeTests/DeviceDataTests.swift",
+          "suite": "DeviceDataTests"
+        }
+      ]
     },
     "@molecule/app-pwa-default": {
       "group": "features",
@@ -16120,12 +16985,12 @@
       "sourceSha256": "20ea6134b20193df371a1db4a41ad83dcf36898073b7d92f1e2e0f059ea3f477",
       "version": "1.0.8",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Documents.swift"],
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
       "evidence": [
         {
           "case": "testRichText",
-          "path": "Tests/MoleculeTests/FeatureTests.swift",
-          "suite": "FeatureTests"
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
         }
       ]
     },
@@ -16134,7 +16999,15 @@
       "source": "packages/app/bonds/rich-text/quill",
       "sourceSha256": "38a1b547d33b3ea0db85e3aa331942b5bd7b6c05a6132ed5d4f84d9abbfe7914",
       "version": "1.0.10",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "evidence": [
+        {
+          "case": "testQuill",
+          "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
+          "suite": "ContentAdapterTests"
+        }
+      ]
     },
     "@molecule/app-root-error-boundary-angular": {
       "group": "features",
@@ -16430,7 +17303,15 @@
       "source": "packages/app/native/screen-orientation",
       "sourceSha256": "ce694c797803cb0388b0285c72ab541ec4fd8c70dcfcf9057735340755f87716",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Sensors.swift"],
+      "evidence": [
+        {
+          "case": "testScreenOrientation",
+          "path": "Tests/MoleculeTests/SensorTests.swift",
+          "suite": "SensorTests"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-angular": {
       "group": "features",
@@ -17540,21 +18421,45 @@
       "source": "packages/app/native/splash-screen",
       "sourceSha256": "3968cfe92210ee9ee925b48baac014eb93e2ddc01ab11483fdc00117068c23f4",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testSplashScreen",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-splash-screen-capacitor": {
       "group": "bonds",
       "source": "packages/app/bonds/native/splash-screen/capacitor",
       "sourceSha256": "b3b20436d0ec1af9393589a7969bf7bf9c98fbb0f3ba5eb59f044a5853bd788a",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testSplashScreenCapacitor",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-splash-screen-react-native": {
       "group": "bonds",
       "source": "packages/app/bonds/native/splash-screen/react-native",
       "sourceSha256": "dbfc3635ba26038681eda1a6fd3030ddc03df37e33e860d3a5b6d2e733770cd1",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testSplashScreenReactNative",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-spreadsheet-grid-angular": {
       "group": "features",
@@ -17711,13 +18616,13 @@
       "source": "packages/app/core/state",
       "sourceSha256": "5ee5e040d376a75bfa6eef8292033dc2ac7ca96706e19b4583749609666a119b",
       "version": "1.2.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["Sources/MoleculeCore/Bonds.swift"],
       "evidence": [
         {
-          "case": "testStores",
-          "path": "Tests/MoleculeTests/CoreTests.swift",
-          "suite": "CoreTests"
+          "case": "testState",
+          "path": "Tests/MoleculeTests/RegistryTests.swift",
+          "suite": "RegistryTests"
         }
       ]
     },
@@ -17726,7 +18631,15 @@
       "source": "packages/app/bonds/state/jotai",
       "sourceSha256": "a72380a50268904885c024fbc1d33974d187da44110169d018be027a5b2bc947",
       "version": "1.0.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/Bonds.swift"],
+      "evidence": [
+        {
+          "case": "testAtomBinding",
+          "path": "Tests/MoleculeTests/PreferenceTests.swift",
+          "suite": "PreferenceTests"
+        }
+      ]
     },
     "@molecule/app-state-redux": {
       "group": "bonds",
@@ -17748,13 +18661,13 @@
       "source": "packages/app/bonds/state/zustand",
       "sourceSha256": "02f97e53e7385e40f99c4eed06fec7bcd4ce024660e92e4938741bba4acd1676",
       "version": "1.0.5",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["Sources/MoleculeCore/Bonds.swift"],
       "evidence": [
         {
-          "case": "testStores",
-          "path": "Tests/MoleculeTests/CoreTests.swift",
-          "suite": "CoreTests"
+          "case": "testState",
+          "path": "Tests/MoleculeTests/RegistryTests.swift",
+          "suite": "RegistryTests"
         }
       ]
     },
@@ -17838,35 +18751,75 @@
       "source": "packages/app/native/status-bar",
       "sourceSha256": "ab3d568874e8d57ca3cb5aa6d1e12950fa5c910793c6a0a2aaf3eaffe66379de",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testStatusBar",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-status-bar-capacitor": {
       "group": "bonds",
       "source": "packages/app/bonds/native/status-bar/capacitor",
       "sourceSha256": "eb7635cb8e25b9a6cde87de0a84abe3aa33b5284044191d127b561018120d75c",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testStatusBarCapacitor",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-status-bar-react-native": {
       "group": "bonds",
       "source": "packages/app/bonds/native/status-bar/react-native",
       "sourceSha256": "77e32692cbd81b70f5c4bbedb9e3957c8dfb50be4314ef25b5ead1db136b8d75",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+      "evidence": [
+        {
+          "case": "testStatusBarReactNative",
+          "path": "Tests/MoleculeTests/HandsetTests.swift",
+          "suite": "HandsetTests"
+        }
+      ]
     },
     "@molecule/app-status-dashboard": {
       "group": "core",
       "source": "packages/app/core/status-dashboard",
       "sourceSha256": "8401dc0c886e2d33844f1d01a20a89666faa5df3b0483fde607a37905359b1d2",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ServiceHealth.swift"],
+      "evidence": [
+        {
+          "case": "testStatusDashboard",
+          "path": "Tests/MoleculeTests/DashboardTests.swift",
+          "suite": "DashboardTests"
+        }
+      ]
     },
     "@molecule/app-status-dashboard-http": {
       "group": "bonds",
       "source": "packages/app/bonds/status-dashboard/http",
       "sourceSha256": "efa9780c0171a7b31228ac77f74a62339eb1d4a5229d760d443e8e551fe2b952",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ServiceHealth.swift"],
+      "evidence": [
+        {
+          "case": "testStatusDashboard",
+          "path": "Tests/MoleculeTests/DashboardTests.swift",
+          "suite": "DashboardTests"
+        }
+      ]
     },
     "@molecule/app-status-summary-angular": {
       "group": "features",
@@ -18128,13 +19081,13 @@
       "source": "packages/app/core/storage",
       "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc",
       "version": "1.1.1",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["Sources/MoleculeCore/Storage.swift"],
       "evidence": [
         {
-          "case": "testPersistence",
-          "path": "Tests/MoleculeTests/CoreTests.swift",
-          "suite": "CoreTests"
+          "case": "testStorageProviders",
+          "path": "Tests/MoleculeTests/PreferenceTests.swift",
+          "suite": "PreferenceTests"
         }
       ]
     },
@@ -18143,13 +19096,13 @@
       "source": "packages/app/bonds/storage/async-storage",
       "sourceSha256": "03c9b780e9ec49db89bd6abe30f847d5115e41d4b7cc94d016d94d32f353b486",
       "version": "1.0.8",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["Sources/MoleculeCore/Storage.swift"],
       "evidence": [
         {
-          "case": "testPersistence",
-          "path": "Tests/MoleculeTests/CoreTests.swift",
-          "suite": "CoreTests"
+          "case": "testStorageProviders",
+          "path": "Tests/MoleculeTests/PreferenceTests.swift",
+          "suite": "PreferenceTests"
         }
       ]
     },
@@ -18158,20 +19111,28 @@
       "source": "packages/app/bonds/storage/capacitor",
       "sourceSha256": "b4922d1c0a50bfe15597c86ceb8c79e1a71a7691e90922a42ebc1ed31b2f8fe9",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/Storage.swift"],
+      "evidence": [
+        {
+          "case": "testStorageProviders",
+          "path": "Tests/MoleculeTests/PreferenceTests.swift",
+          "suite": "PreferenceTests"
+        }
+      ]
     },
     "@molecule/app-storage-localstorage": {
       "group": "bonds",
       "source": "packages/app/bonds/storage/localstorage",
       "sourceSha256": "b56236814c87344630b40cb108d885cf06228441ab0408423f76bc7a57f186f8",
       "version": "1.1.2",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["Sources/MoleculeCore/Storage.swift"],
       "evidence": [
         {
-          "case": "testPersistence",
-          "path": "Tests/MoleculeTests/CoreTests.swift",
-          "suite": "CoreTests"
+          "case": "testStorageProviders",
+          "path": "Tests/MoleculeTests/PreferenceTests.swift",
+          "suite": "PreferenceTests"
         }
       ]
     },
@@ -18628,35 +19589,75 @@
       "source": "packages/app/features/three-viewer-angular",
       "sourceSha256": "413340e8d37e4f70420511a4dc42c9136eb5deb1e905eedfff8d0b7c018cd44d",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testThreeViewer",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-three-viewer-react": {
       "group": "features",
       "source": "packages/app/features/three-viewer-react",
       "sourceSha256": "9521c8f4ae7abe97b146591c942dd2b2a9735e9fd27c473bec5d1caa62a1baa5",
       "version": "4.0.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testThreeViewer",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-three-viewer-solid": {
       "group": "features",
       "source": "packages/app/features/three-viewer-solid",
       "sourceSha256": "e037cfd100dff2cda36d17d9ab11b49a4f0a3b05e0fba5e3f88c7ae1eeb7730c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testThreeViewer",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-three-viewer-svelte": {
       "group": "features",
       "source": "packages/app/features/three-viewer-svelte",
       "sourceSha256": "6e4568b62d5f9f72e888dfc96be48b0fd7cccc7df373a8ac78699da9cc632518",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testThreeViewer",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-three-viewer-vue": {
       "group": "features",
       "source": "packages/app/features/three-viewer-vue",
       "sourceSha256": "0d1bd758fdf8e5ea711399685df487cf4103b4ebb66992f8d1419d6df4594e14",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "evidence": [
+        {
+          "case": "testThreeViewer",
+          "path": "Tests/MoleculeTests/SpatialTests.swift",
+          "suite": "SpatialTests"
+        }
+      ]
     },
     "@molecule/app-ticker-row-angular": {
       "group": "features",
@@ -18993,14 +19994,30 @@
       "source": "packages/app/core/tour",
       "sourceSha256": "08764068794d2b2f74b72d81f7e30c3b57d7a186651a47041592ab433b408a1f",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testTour",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-tour-shepherd": {
       "group": "bonds",
       "source": "packages/app/bonds/tour/shepherd",
       "sourceSha256": "3ba390492694d5d14c5e0a4a55f77da7f756ec41e06f36f4362d571d8f79b4c3",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testShepherd",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-trace-waterfall-angular": {
       "group": "features",
@@ -19157,14 +20174,30 @@
       "source": "packages/app/core/tree-view",
       "sourceSha256": "22a34eb5029344b62e7faaa1842f944329667c523f24e8bb3920f6eb8115903b",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testTreeView",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-tree-view-default": {
       "group": "bonds",
       "source": "packages/app/bonds/tree-view/default",
       "sourceSha256": "41e988e85f0433d8694760dd56ba4da6323f9355fece737273bdc8b77c4c8b38",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testTreeDefault",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-trend-chip-angular": {
       "group": "features",
@@ -19688,14 +20721,30 @@
       "source": "packages/app/core/virtual-scroll",
       "sourceSha256": "6dcfd908993f24529002542a921751127b3a5e649744f640172be4c0e49a872f",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testVirtualScroll",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-virtual-scroll-tanstack": {
       "group": "bonds",
       "source": "packages/app/bonds/virtual-scroll/tanstack",
       "sourceSha256": "944d88922de74900593f6ec98ce1741ee2b37de4f33134971d8568e07a76acdd",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Interaction.swift"],
+      "evidence": [
+        {
+          "case": "testTanStack",
+          "path": "Tests/MoleculeTests/InteractionTests.swift",
+          "suite": "InteractionTests"
+        }
+      ]
     },
     "@molecule/app-vite-config-default": {
       "group": "features",
@@ -19941,35 +20990,75 @@
       "source": "packages/app/features/whiteboard-canvas-angular",
       "sourceSha256": "b6f355a1153620240fbee5d002d2a4d5998de7c67e7d09fe2fe5d1695fa0f994",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testWhiteboardCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-whiteboard-canvas-react": {
       "group": "features",
       "source": "packages/app/features/whiteboard-canvas-react",
       "sourceSha256": "a6a6c057fdfd7c0fde5dc91a388de84216ea441b4ecaa3c660846e26ca27ab03",
       "version": "4.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testWhiteboardCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-whiteboard-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/whiteboard-canvas-solid",
       "sourceSha256": "d5c86c24ffc8b5cb1e766cbbd4ed009eb58c327385e492d4161e88859bfa1074",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testWhiteboardCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-whiteboard-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/whiteboard-canvas-svelte",
       "sourceSha256": "98e62eb8e5a74537003a2bdf6e4784a94ec975672ef7498303a5bf4d66d84c55",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testWhiteboardCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-whiteboard-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/whiteboard-canvas-vue",
       "sourceSha256": "a05c92839b6b3d4445c3945be572bd5b01ca641cef2d7c41a1c76c12c6d1af4d",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "evidence": [
+        {
+          "case": "testWhiteboardCanvas",
+          "path": "Tests/MoleculeTests/DrawingTests.swift",
+          "suite": "DrawingTests"
+        }
+      ]
     },
     "@molecule/app-wiki-page-header-angular": {
       "group": "features",
