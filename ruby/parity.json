@@ -3681,7 +3681,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-fastify",
     "version": "1.1.0",
-    "sha256": "7efcc6a76013a3adf4721ed2ef4bac662cb18b8f2504d548d46b6c43960e1e25",
+    "sha256": "21010066db3f26b04423048fb14a17d43b46984e81c2febe2447ee01f857bbf3",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
