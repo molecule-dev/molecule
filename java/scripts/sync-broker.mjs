@@ -18,7 +18,10 @@ function literal(value) {
 }
 const specs = {}
 for (const id of (await readdir(root)).sort()) {
-  const file = new URL(id + '/molecule/src/provider.ts', root)
+  const file = new URL(
+    id + '/molecule/src/' + (id === 'moderation' ? 'classifier.ts' : 'provider.ts'),
+    root,
+  )
   let text
   try {
     text = await readFile(file, 'utf8')

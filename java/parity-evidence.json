@@ -1311,6 +1311,28 @@
       }
     ]
   },
+  "@molecule/api-content-moderation-molecule": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentClassifier.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedClassifiers",
+        "path": "java/core/src/test/java/dev/molecule/ClassifierTest.java"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-openai": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentClassifier.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedClassifiers",
+        "path": "java/core/src/test/java/dev/molecule/ClassifierTest.java"
+      }
+    ]
+  },
   "@molecule/api-cron": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Cron.java"],
@@ -2990,6 +3012,17 @@
         "mode": "contract",
         "case": "contractNotificationCenter",
         "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-notification-center-database": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DatabaseNotifications.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sharedNotifications",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseNotificationsTest.java"
       }
     ]
   },
@@ -4741,6 +4774,17 @@
         "mode": "contract",
         "case": "publishedProviderAccess",
         "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-search-brave": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/BraveSearch.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSearch",
+        "path": "java/core/src/test/java/dev/molecule/BraveTest.java"
       }
     ]
   },

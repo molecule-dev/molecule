@@ -26,6 +26,27 @@ public class BondConfiguration {
       beans
           .getBeanProvider(Translation.class)
           .ifAvailable(provider -> Translation.providers(registry).setProvider(provider));
+      String classifier = env.getProperty("molecule.content-classifier", "");
+      switch (classifier) {
+        case "openai" ->
+            registry.bond(
+                "content-classifier",
+                ContentClassifier.openAi(
+                    new Http(registry),
+                    env.getProperty("OPENAI_API_KEY"),
+                    env.getProperty("OPENAI_BASE_URL"),
+                    null,
+                    30000));
+        case "molecule" ->
+            registry.bond("content-classifier", ContentClassifier.hosted(broker.get()));
+        default -> {}
+      }
+      beans
+          .getBeanProvider(ContentClassifier.class)
+          .ifAvailable(value -> registry.bond("content-classifier", value));
+      if ("brave".equals(env.getProperty("molecule.web-search")))
+        new WebSearch(registry)
+            .setProvider(new BraveSearch(registry, env.getProperty("BRAVE_SEARCH_API_KEY")));
       if ("molecule".equals(env.getProperty("molecule.web-search")))
         new WebSearch(registry).setProvider(broker.get().webSearch());
       beans

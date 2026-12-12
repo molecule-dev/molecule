@@ -164,10 +164,14 @@ public final class Broker {
                   "maxErrorBytes",
                   bounded ? 8192 : 0));
     } catch (Http.Failure e) {
+      if (e.response == null && name.equals("moderation"))
+        throw new Failure("The hosted moderation request failed.", 502, null);
       if (e.response == null && bounded) throw failure(name, 502, JSON.createObjectNode(), null);
       if (e.response == null) throw new UncheckedIOException(e);
       response = e.response;
     } catch (IOException e) {
+      if (name.equals("moderation"))
+        throw new Failure("The hosted moderation request failed.", 502, null);
       if (bounded) throw failure(name, 502, JSON.createObjectNode(), null);
       throw new UncheckedIOException(e);
     } catch (InterruptedException e) {
@@ -176,6 +180,29 @@ public final class Broker {
     }
     int status = response.status();
     var text = (String) response.data();
+    if (name.equals("moderation")) {
+      JsonNode data;
+      try {
+        data = JSON.readTree(text);
+      } catch (IOException malformed) {
+        data = JSON.nullNode();
+      }
+      if (status < 200 || status >= 300) {
+        String code =
+            data.hasNonNull("errorKey")
+                ? data.get("errorKey").asText()
+                : data.path("code").asText("");
+        var hint = hint(name, status);
+        throw new Failure(
+            hint.isEmpty() ? "The hosted moderation service returned HTTP " + status + "." : hint,
+            status,
+            KEYS.contains(code) ? code : null,
+            retrySeconds(response.headers().get("retry-after")));
+      }
+      if (!data.isObject())
+        throw new Failure("The hosted moderation response must be an object.", 502, null);
+      return data;
+    }
     if (name.equals("ai-translation") && (status < 200 || status >= 300)) {
       JsonNode error;
       try {

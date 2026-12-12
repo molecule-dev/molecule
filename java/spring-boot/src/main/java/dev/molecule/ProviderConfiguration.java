@@ -10,6 +10,24 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnMissingBean(NotificationCenter.Provider.class)
+  @ConditionalOnProperty(name = "molecule.notification-center", havingValue = "database")
+  NotificationCenter.Provider databaseNotifications(javax.sql.DataSource source)
+      throws java.sql.SQLException {
+    var jdbc = new JdbcDatabase(source);
+    var db = new Database(new BondRegistry());
+    db.setPool(jdbc);
+    db.setStore(jdbc);
+    jdbc.query(
+        "CREATE TABLE IF NOT EXISTS notifications (id VARCHAR(36) PRIMARY KEY,user_id VARCHAR(255) NOT NULL,type TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,\"read\" BOOLEAN NOT NULL,data TEXT,channels TEXT,created_at VARCHAR(24) NOT NULL)",
+        java.util.List.of());
+    jdbc.query(
+        "CREATE TABLE IF NOT EXISTS notification_preferences (id VARCHAR(36) PRIMARY KEY,user_id VARCHAR(255) NOT NULL UNIQUE,email BOOLEAN NOT NULL,push BOOLEAN NOT NULL,sms BOOLEAN NOT NULL,channels TEXT NOT NULL)",
+        java.util.List.of());
+    return new DatabaseNotifications(db);
+  }
+
+  @Bean
   @ConditionalOnMissingBean(Audit.Provider.class)
   @ConditionalOnProperty(name = "molecule.audit", havingValue = "database")
   Audit.Provider databaseAudit(javax.sql.DataSource source, Environment env)

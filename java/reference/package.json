@@ -348,7 +348,11 @@
     "@molecule/api-emails-inbound-mailgun": "1.0.6",
     "@molecule/api-webhook-http": "1.0.5",
     "@molecule/api-webhook-queue": "1.0.5",
-    "@molecule/api-audit-database": "1.0.5"
+    "@molecule/api-audit-database": "1.0.5",
+    "@molecule/api-notification-center-database": "1.0.4",
+    "@molecule/api-web-search-brave": "1.1.2",
+    "@molecule/api-content-moderation-openai": "1.1.3",
+    "@molecule/api-content-moderation-molecule": "1.1.4"
   },
   "devDependencies": {
     "typescript": "6.0.3"
