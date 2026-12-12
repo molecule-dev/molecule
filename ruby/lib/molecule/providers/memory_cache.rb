@@ -4,25 +4,58 @@ require_relative 'cache'
 
 module Molecule
   module Providers
-    # In-process cache with the same JSON boundary and TTL units as external stores.
+    # Successful reads refresh LRU ordering without extending the expiry time.
     class MemoryCache < Cache
-      def initialize
-        require 'active_support'
-        require 'active_support/cache'
-        super(ActiveSupport::Cache::MemoryStore.new)
+      Entry = Data.define(:value, :expires, :tags)
+
+      def initialize(max_size: 1000, default_ttl: nil, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+        super({})
+        @limit = max_size
+        @ttl = default_ttl
+        @clock = clock
+        @lock = Mutex.new
       end
 
-      def set(key, value, ttl: nil) = @client.write(key, JSON.generate(value), expires_in: ttl)
+      def set(key, value, ttl: nil, tags: [])
+        ttl ||= @ttl
+        expires = @clock.call + ttl if ttl && !ttl.zero?
+        @lock.synchronize do
+          @client.delete(key)
+          @client.shift if @client.size >= @limit
+          @client[key] = Entry.new(value, expires, tags.dup.freeze)
+        end
+        nil
+      end
 
       def get(key)
-        raw = @client.read(key)
-        JSON.parse(raw) if raw
+        @lock.synchronize do
+          entry = lookup(key)
+          return unless entry
+
+          @client.delete(key)
+          @client[key] = entry
+          entry.value
+        end
       end
 
-      def has?(key) = @client.exist?(key)
-      def delete(key) = @client.delete(key)
-      def clear = @client.clear
-      def close = nil
+      def has?(key) = @lock.synchronize { !lookup(key).nil? }
+      def delete(key) = @lock.synchronize { !@client.delete(key).nil? }
+      def clear = @lock.synchronize { @client.clear }
+      alias close clear
+
+      def invalidate_tag(tag)
+        @lock.synchronize { @client.delete_if { |_, entry| entry.tags.include?(tag) } }
+      end
+
+      private
+
+      def lookup(key)
+        entry = @client[key]
+        return entry unless entry&.expires && entry.expires <= @clock.call
+
+        @client.delete(key)
+        nil
+      end
     end
   end
 end

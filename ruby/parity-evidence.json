@@ -464,9 +464,14 @@
     ]
   },
   "@molecule/api-cache-redis": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["lib/molecule/providers/cache.rb"],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/cache_interop_test.rb",
+        "case": "CacheInteropTest#test_redis"
+      },
       {
         "mode": "local-live",
         "path": "test/live/cache_test.rb",
@@ -475,9 +480,14 @@
     ]
   },
   "@molecule/api-cache-memcached": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["lib/molecule/providers/cache.rb"],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/cache_interop_test.rb",
+        "case": "CacheInteropTest#test_memcached"
+      },
       {
         "mode": "local-live",
         "path": "test/live/cache_test.rb",
@@ -529,9 +539,14 @@
     ]
   },
   "@molecule/api-cache-memory": {
-    "status": "partial",
-    "implementation": ["lib/molecule/providers/memory_cache.rb"],
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/cache.rb", "lib/molecule/providers/memory_cache.rb"],
     "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/cache_interop_test.rb",
+        "case": "CacheInteropTest#test_memory"
+      },
       {
         "mode": "contract",
         "path": "test/providers_test.rb",
