@@ -1,4 +1,104 @@
 {
+  "@molecule/app-action-menu-angular": {
+    "evidence": [
+      {
+        "case": "actionMenuRespectsDisabledAndClosesAfterSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-action-menu-react": {
+    "evidence": [
+      {
+        "case": "actionMenuRespectsDisabledAndClosesAfterSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-action-menu-solid": {
+    "evidence": [
+      {
+        "case": "actionMenuRespectsDisabledAndClosesAfterSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-action-menu-svelte": {
+    "evidence": [
+      {
+        "case": "actionMenuRespectsDisabledAndClosesAfterSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-action-menu-vue": {
+    "evidence": [
+      {
+        "case": "actionMenuRespectsDisabledAndClosesAfterSelection",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-adjustment-slider-angular": {
+    "evidence": [
+      {
+        "case": "sliderRoundsWithinBoundsAndResetsToZeroOrMinimum",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-adjustment-slider-react": {
+    "evidence": [
+      {
+        "case": "sliderRoundsWithinBoundsAndResetsToZeroOrMinimum",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-adjustment-slider-solid": {
+    "evidence": [
+      {
+        "case": "sliderRoundsWithinBoundsAndResetsToZeroOrMinimum",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-adjustment-slider-svelte": {
+    "evidence": [
+      {
+        "case": "sliderRoundsWithinBoundsAndResetsToZeroOrMinimum",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-adjustment-slider-vue": {
+    "evidence": [
+      {
+        "case": "sliderRoundsWithinBoundsAndResetsToZeroOrMinimum",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "status": "partial"
+  },
   "@molecule/app-analytics": {
     "evidence": [
       {
@@ -7,6 +107,56 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-announcement-bar-angular": {
+    "evidence": [
+      {
+        "case": "dismissibleAnnouncementsSupportControlledAndLocalVisibility",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-announcement-bar-react": {
+    "evidence": [
+      {
+        "case": "dismissibleAnnouncementsSupportControlledAndLocalVisibility",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-announcement-bar-solid": {
+    "evidence": [
+      {
+        "case": "dismissibleAnnouncementsSupportControlledAndLocalVisibility",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-announcement-bar-svelte": {
+    "evidence": [
+      {
+        "case": "dismissibleAnnouncementsSupportControlledAndLocalVisibility",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-announcement-bar-vue": {
+    "evidence": [
+      {
+        "case": "dismissibleAnnouncementsSupportControlledAndLocalVisibility",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
     "status": "partial"
   },
   "@molecule/app-audio": {
@@ -483,6 +633,28 @@
     "sourceSha256": "a99d78381878cdaabcc2ace4bfbd4ef094c0540f4991b4435d5e57fdc812c43c",
     "status": "verified"
   },
+  "@molecule/app-command-palette": {
+    "evidence": [
+      {
+        "case": "nestedPaletteResetsQueryAndMatchesKeywordsAndSubsequences",
+        "class": "dev.molecule.CommandPaletteTest"
+      },
+      {
+        "case": "customFiltersHonorDisabledCommandsGroupEditsAndDestruction",
+        "class": "dev.molecule.CommandPaletteTest"
+      },
+      {
+        "case": "commandPaletteSearchNarrowsResultsAndRunsSelectedCommand",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/CommandPalette.kt",
+      "src/commonMain/kotlin/Registry.kt"
+    ],
+    "sourceSha256": "db8960bf4ad8ddcf12fd6f62c4cd7f7c2e56bf0f83d959d694ffb74605428f61",
+    "status": "verified"
+  },
   "@molecule/app-copy-link-field-angular": {
     "evidence": [
       {
@@ -563,6 +735,61 @@
     "sourceSha256": "9d03aafe0cf748953a82dee50cd5374acf2304fbffa141485c074452a43a8582",
     "status": "verified"
   },
+  "@molecule/app-danger-zone-angular": {
+    "evidence": [
+      {
+        "case": "confirmationRequiresExplicitDismissalAndBlocksDuplicateActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "11b16a427fc262a61f5d9f0eea12cabd164eb1c2a8dccc06e5caebc9b5d7c77d",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-react": {
+    "evidence": [
+      {
+        "case": "confirmationRequiresExplicitDismissalAndBlocksDuplicateActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "c1eaafb3fb7cf3dceccd4cf78339863a4abed2f6b4249e8eb6369ad6ba55ad84",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-solid": {
+    "evidence": [
+      {
+        "case": "confirmationRequiresExplicitDismissalAndBlocksDuplicateActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "1a3eca0fb86bf58c4ae114a3ba6b759f316dee2e70f372a519186072990a61e8",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-svelte": {
+    "evidence": [
+      {
+        "case": "confirmationRequiresExplicitDismissalAndBlocksDuplicateActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "53999c399b394aefe81f7b2ec4d734fead90b22fd9e6da7f8cb39faba4e47eb0",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-vue": {
+    "evidence": [
+      {
+        "case": "confirmationRequiresExplicitDismissalAndBlocksDuplicateActions",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "sourceSha256": "1c5a2987d108cce189b3bfc8fbfa3bcbe76e492887d485c3d990ee80f759d6f3",
+    "status": "verified"
+  },
   "@molecule/app-data-table": {
     "evidence": [
       {
@@ -602,6 +829,61 @@
       "src/commonMain/kotlin/Providers.kt"
     ],
     "sourceSha256": "52f6e85a82f3b7f231230b23698dd22c0ea809066e841ad6a1ee649258088dce",
+    "status": "verified"
+  },
+  "@molecule/app-feature-flag-row-angular": {
+    "evidence": [
+      {
+        "case": "flagSwitchIdentifiesTheEnvironmentAndReportsRollout",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "88b1ba79216e211533bece6d5c170ac2d6f22a3c33ccc3b11903aa087a240fec",
+    "status": "verified"
+  },
+  "@molecule/app-feature-flag-row-react": {
+    "evidence": [
+      {
+        "case": "flagSwitchIdentifiesTheEnvironmentAndReportsRollout",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "f3ae81afff5f4697e35f0133757abe72891229ca884004e67b35cb4e4f144bbf",
+    "status": "verified"
+  },
+  "@molecule/app-feature-flag-row-solid": {
+    "evidence": [
+      {
+        "case": "flagSwitchIdentifiesTheEnvironmentAndReportsRollout",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "b1fa3a91abb9c7ac7595966431d699010f6a5d63a4ba559c4798bba342d6e8e8",
+    "status": "verified"
+  },
+  "@molecule/app-feature-flag-row-svelte": {
+    "evidence": [
+      {
+        "case": "flagSwitchIdentifiesTheEnvironmentAndReportsRollout",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "b0800d427d06c8852c2cd912a5f55a499769decb82bb2bbb6b809f959d47479f",
+    "status": "verified"
+  },
+  "@molecule/app-feature-flag-row-vue": {
+    "evidence": [
+      {
+        "case": "flagSwitchIdentifiesTheEnvironmentAndReportsRollout",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "f5554efaecf8f952c3769d28dec782efa68c46bd717bb0364bfb630e4780dc51",
     "status": "verified"
   },
   "@molecule/app-file-picker": {
@@ -3068,6 +3350,101 @@
     "sourceSha256": "ff6e369c911a52ea208b02ea4a41e4c1da6c918642ff1ea20c686657bb96c0f5",
     "status": "verified"
   },
+  "@molecule/app-password-strength-meter-angular": {
+    "evidence": [
+      {
+        "case": "passwordMeterReportsScoreWithoutExposingThePassword",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "thresholdsUseLengthAndCharacterClasses",
+        "class": "dev.molecule.PasswordStrengthTest"
+      },
+      {
+        "case": "commonFragmentsCapEvenLongMixedPasswords",
+        "class": "dev.molecule.PasswordStrengthTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PasswordStrength.kt"],
+    "sourceSha256": "3a0911f260bc8e45cbf62ccfefc88ea154d5d90357a2e02124e2deb779b431d1",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-react": {
+    "evidence": [
+      {
+        "case": "passwordMeterReportsScoreWithoutExposingThePassword",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "thresholdsUseLengthAndCharacterClasses",
+        "class": "dev.molecule.PasswordStrengthTest"
+      },
+      {
+        "case": "commonFragmentsCapEvenLongMixedPasswords",
+        "class": "dev.molecule.PasswordStrengthTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PasswordStrength.kt"],
+    "sourceSha256": "deb408a2d55cefc0fb65e8c1a2bc32e9fe4a079a1e211315a66b11883740dfa0",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-solid": {
+    "evidence": [
+      {
+        "case": "passwordMeterReportsScoreWithoutExposingThePassword",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "thresholdsUseLengthAndCharacterClasses",
+        "class": "dev.molecule.PasswordStrengthTest"
+      },
+      {
+        "case": "commonFragmentsCapEvenLongMixedPasswords",
+        "class": "dev.molecule.PasswordStrengthTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PasswordStrength.kt"],
+    "sourceSha256": "b922742511710cadef8a454d2f7cc06fe5903d1e51dd166f3bc04081513b6a8a",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-svelte": {
+    "evidence": [
+      {
+        "case": "passwordMeterReportsScoreWithoutExposingThePassword",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "thresholdsUseLengthAndCharacterClasses",
+        "class": "dev.molecule.PasswordStrengthTest"
+      },
+      {
+        "case": "commonFragmentsCapEvenLongMixedPasswords",
+        "class": "dev.molecule.PasswordStrengthTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PasswordStrength.kt"],
+    "sourceSha256": "7aaf66f3ed03af5a81cd9822751fa7e94f00cc986b8cb326722eda0915b212bc",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-vue": {
+    "evidence": [
+      {
+        "case": "passwordMeterReportsScoreWithoutExposingThePassword",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "thresholdsUseLengthAndCharacterClasses",
+        "class": "dev.molecule.PasswordStrengthTest"
+      },
+      {
+        "case": "commonFragmentsCapEvenLongMixedPasswords",
+        "class": "dev.molecule.PasswordStrengthTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/PasswordStrength.kt"],
+    "sourceSha256": "0893dbdf4f5229c7e99f97583f36d3e449137009612f417b95dfd1a6b6fb6a7c",
+    "status": "verified"
+  },
   "@molecule/app-platform": {
     "evidence": [
       {
@@ -3343,6 +3720,111 @@
   },
   "@molecule/app-routing": {
     "implementation": ["src/commonMain/kotlin/Core.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-section-divider-angular": {
+    "evidence": [
+      {
+        "case": "dividersPlaceLabelsAtBothEdgesAndCenter",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "6e98701eea0ee2ba146e41738662bdea21804acacc9ec09c671830b8a18aef4a",
+    "status": "verified"
+  },
+  "@molecule/app-section-divider-react": {
+    "evidence": [
+      {
+        "case": "dividersPlaceLabelsAtBothEdgesAndCenter",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "66c4e5f9a4c3724c043eb08b4c4a395f7342fc0d74479cda767a44e1c83b0468",
+    "status": "verified"
+  },
+  "@molecule/app-section-divider-solid": {
+    "evidence": [
+      {
+        "case": "dividersPlaceLabelsAtBothEdgesAndCenter",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "e57da58288ba9785280ecd28293a71a42bbac88c2d5607a7f21a4c4b5cc8dab8",
+    "status": "verified"
+  },
+  "@molecule/app-section-divider-svelte": {
+    "evidence": [
+      {
+        "case": "dividersPlaceLabelsAtBothEdgesAndCenter",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "68736c99205f1506521e7e67bcd7bd513318195a55f474025a22ed73a92b8bc5",
+    "status": "verified"
+  },
+  "@molecule/app-section-divider-vue": {
+    "evidence": [
+      {
+        "case": "dividersPlaceLabelsAtBothEdgesAndCenter",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
+    "sourceSha256": "b444c6529b58c7fef6c56cd094f6567de7234088bd7d65da59020d1e6271cf98",
+    "status": "verified"
+  },
+  "@molecule/app-settings-actions-bar-angular": {
+    "evidence": [
+      {
+        "case": "settingsBarShowsSaveTimeAndBlocksReentry",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-settings-actions-bar-react": {
+    "evidence": [
+      {
+        "case": "settingsBarShowsSaveTimeAndBlocksReentry",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-settings-actions-bar-solid": {
+    "evidence": [
+      {
+        "case": "settingsBarShowsSaveTimeAndBlocksReentry",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-settings-actions-bar-svelte": {
+    "evidence": [
+      {
+        "case": "settingsBarShowsSaveTimeAndBlocksReentry",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-settings-actions-bar-vue": {
+    "evidence": [
+      {
+        "case": "settingsBarShowsSaveTimeAndBlocksReentry",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Actions.kt"],
     "status": "partial"
   },
   "@molecule/app-sort-picker-angular": {
@@ -3666,6 +4148,24 @@
     ],
     "sourceSha256": "81f32d61bf1a57064b2f579901d9915e8951a52b5bb986c5ad98978a1f9e5659",
     "status": "verified"
+  },
+  "@molecule/app-tour": {
+    "evidence": [
+      {
+        "case": "tourPreparesBeforeShowingAndOnlyCompletesOnce",
+        "class": "dev.molecule.TourTest"
+      },
+      {
+        "case": "cancellationInvalidatesPendingStep",
+        "class": "dev.molecule.TourTest"
+      },
+      {
+        "case": "popupStaysOnScreenAndRespectsEachRequestedSide",
+        "class": "dev.molecule.TourTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Tour.kt"],
+    "status": "partial"
   },
   "@molecule/app-tree-view": {
     "evidence": [

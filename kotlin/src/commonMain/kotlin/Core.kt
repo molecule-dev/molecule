@@ -46,6 +46,8 @@ fun registry(
   bond(Services.featureFlags, FeatureFlags(emptyMap(), getProvider(Services.storage)))
   bond(Services.notifications, DefaultNotifications())
   bond(clientSearchKey, LocalSearch)
+  bond(commandPaletteKey, composeCommandPalette)
+  bond(tourKey, ComposeTours)
   bond(keyboardKey, ComposeShortcuts())
   setCountryFlags(countryFlagIcons)
   bond(stepperKey, DefaultStepper)

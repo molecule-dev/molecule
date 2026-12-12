@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -291,5 +292,180 @@ class ComponentsTest {
     compose.onNodeWithText("1\n2\n3").assertDoesNotExist()
     compose.onNodeWithText("Copied!").assertDoesNotExist()
     compose.onNodeWithText(code).assertIsDisplayed()
+  }
+
+  @Test fun commandPaletteSearchNarrowsResultsAndRunsSelectedCommand() {
+    var picked = ""
+    val group =
+      CommandGroup(
+        "tools",
+        "Tools",
+        listOf(
+          CommandItem("find", "Find", keywords = listOf("locate")) {
+            picked = "find"
+            null
+          },
+          CommandItem("save", "Save") {
+            picked = "save"
+            null
+          },
+          CommandItem("locked", "Locked", disabled = true) { error("disabled") },
+        ),
+      )
+    val palette = composeCommandPalette.createPalette(CommandOptions(listOf(group), placeholder = "Search here"))
+    palette.open()
+    screen { MoleculeCommandPalette(palette) }
+    compose.onNodeWithText("Locked").assertIsNotEnabled()
+    compose.onNodeWithText("Search here").performTextInput("locate")
+    compose.onNodeWithText("Save").assertDoesNotExist()
+    compose.onNodeWithText("Find").performClick()
+    assertEquals("find", picked)
+    compose.runOnIdle { palette.close() }
+    compose.onNodeWithText("Find").assertDoesNotExist()
+  }
+
+  @Test fun dismissibleAnnouncementsSupportControlledAndLocalVisibility() {
+    var dismissed = 0
+    var clicked = false
+    var controlled by mutableStateOf<Boolean?>(true)
+    screen {
+      MoleculeAnnouncementBar(
+        "Saved",
+        visible = controlled,
+        action =
+          MenuAction("review", "Review") {
+            clicked = true
+          },
+        onDismiss = { dismissed++ },
+      )
+    }
+    compose.onNodeWithText("Review").performClick()
+    assertEquals(true, clicked)
+    compose.onNodeWithText("Dismiss").performClick()
+    compose.onNodeWithText("Saved").assertIsDisplayed()
+    controlled = null
+    compose.onNodeWithText("Dismiss").performClick()
+    compose.onNodeWithText("Saved").assertDoesNotExist()
+    assertEquals(2, dismissed)
+  }
+
+  @Test fun actionMenuRespectsDisabledAndClosesAfterSelection() {
+    val selected = mutableListOf<String>()
+    screen {
+      MoleculeActionMenu(
+        listOf(
+          MenuAction("disabled", "Locked", disabled = true) { error("disabled") },
+          MenuAction("delete", "Remove", destructive = true, divider = true) { selected.add("delete") },
+        ),
+      )
+    }
+    compose.onNodeWithText("Actions").performClick()
+    compose.onNodeWithText("Locked").assertIsNotEnabled()
+    compose.onNodeWithText("Remove").performClick()
+    compose.onNodeWithText("Remove").assertDoesNotExist()
+    assertEquals(listOf("delete"), selected)
+  }
+
+  @Test fun confirmationRequiresExplicitDismissalAndBlocksDuplicateActions() {
+    var open by mutableStateOf(false)
+    var loading by mutableStateOf(false)
+    var confirmed = 0
+    screen {
+      MoleculeDangerZoneSection("Account", "This is permanent", "Erase", { open = true }, loading = loading)
+      MoleculeConfirmDialog(open, "Are you sure?", "No undo", {
+        confirmed++
+        loading = true
+      }, { open = false }, loading = loading)
+    }
+    compose.onNodeWithText("Confirm").assertDoesNotExist()
+    compose.onNodeWithText("Erase").performClick()
+    compose.onNodeWithText("Confirm").performClick()
+    compose.onNodeWithText("Confirm").assertIsNotEnabled()
+    compose.onNodeWithText("Cancel").assertIsNotEnabled()
+    assertEquals(1, confirmed)
+    loading = false
+    compose.onNodeWithText("Cancel").performClick()
+    compose.onNodeWithText("Confirm").assertDoesNotExist()
+  }
+
+  @Test fun settingsBarShowsSaveTimeAndBlocksReentry() {
+    var saving by mutableStateOf(false)
+    var cancelled = false
+    screen {
+      MoleculeSettingsActionsBar({
+        saving = true
+      }, onCancel = { cancelled = true }, loading = saving, savedAt = 0, now = 180000, failure = "Network unavailable")
+    }
+    compose.onNodeWithText("Saved 3m ago").assertIsDisplayed()
+    compose.onNodeWithText("Network unavailable").assertIsDisplayed()
+    compose.onNodeWithText("Cancel").performClick()
+    assertEquals(true, cancelled)
+    compose.onNodeWithText("Save changes").performClick()
+    compose.onNodeWithText("Cancel").assertIsNotEnabled()
+    compose.onNodeWithText("Saving…").assertIsNotEnabled()
+  }
+
+  @Test fun passwordMeterReportsScoreWithoutExposingThePassword() {
+    val scores = mutableListOf<Int>()
+    var password by mutableStateOf("")
+    screen { MoleculePasswordStrengthMeter(password, showChecklist = true) { scores.add(it) } }
+    compose.onNodeWithText("Very weak").assertIsDisplayed()
+    compose.onNodeWithText("At least 12 characters").assertIsDisplayed()
+    password = "Qv9!Xk8*Zm2?R"
+    compose.onNodeWithText("Strong").assertIsDisplayed()
+    compose.onNodeWithText(password).assertDoesNotExist()
+    assertEquals(listOf(0, 4), scores)
+  }
+
+  @Test fun flagSwitchIdentifiesTheEnvironmentAndReportsRollout() {
+    val updates = mutableListOf<Triple<String, String, Boolean>>()
+    val flag =
+      FlagDefinition(
+        "search",
+        "Search",
+        FlagType.Percentage,
+        listOf(FlagEnvironment("dev", "Development", true, 75), FlagEnvironment("prod", "Production", false)),
+      )
+    screen { MoleculeFeatureFlagRow(flag) { key, id, value -> updates.add(Triple(key, id, value)) } }
+    compose.onNodeWithText("Percentage").assertIsDisplayed()
+    compose.onNodeWithText("75%").assertIsDisplayed()
+    compose.onNodeWithContentDescription("search in prod").performClick()
+    compose.onNodeWithContentDescription("search in dev").performClick()
+    assertEquals(listOf(Triple("search", "prod", true), Triple("search", "dev", false)), updates)
+  }
+
+  @Test fun sliderRoundsWithinBoundsAndResetsToZeroOrMinimum() {
+    assertEquals(0.3, clampStep(0.29, -1.0, 1.0, 0.1))
+    assertEquals(-1.0, clampStep(Double.NaN, -1.0, 1.0, 1.0))
+    assertEquals(10.0, clampStep(30.0, 1.0, 10.0, 1.0))
+    val changes = mutableListOf<Double>()
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeAdjustmentSlider("Gain", -2.0, unit = "dB") { changes.add(it) }
+        MoleculeAdjustmentSlider("Level", 10.0, min = 3.0, bipolar = false, format = { "Level $it" }) { changes.add(it) }
+      }
+    }
+    compose.onNodeWithText("-2dB").assertIsDisplayed()
+    compose.onNodeWithText("Level 10.0").assertIsDisplayed()
+    compose.onNodeWithText("Reset Gain").performClick()
+    compose.onNodeWithText("Reset Level").performClick()
+    assertEquals(listOf(0.0, 3.0), changes)
+  }
+
+  @Test fun dividersPlaceLabelsAtBothEdgesAndCenter() {
+    screen {
+      androidx.compose.foundation.layout.Column {
+        for (align in DividerLabel.entries) MoleculeSectionDivider(align = align) { androidx.compose.material3.Text(align.name) }
+        MoleculeSectionDivider()
+      }
+    }
+
+    fun left(label: String) =
+      compose
+        .onNodeWithText(label)
+        .fetchSemanticsNode()
+        .boundsInRoot.left
+    assertEquals(true, left("Start") < left("Center"))
+    assertEquals(true, left("Center") < left("End"))
   }
 }
