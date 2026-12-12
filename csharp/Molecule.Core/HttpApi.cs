@@ -45,7 +45,7 @@ public sealed class HttpApi(Bonds registry, IHttpClientFactory factory) : IHttpP
 }
 public sealed class NativeHttpProvider(IHttpClientFactory factory) : IHttpProvider
 {
-  private static string Encode(string value) => Uri.EscapeDataString(value).Replace("%21", "!").Replace("%27", "'").Replace("%28", "(").Replace("%29", ")").Replace("%2A", "*");
+  internal static string Encode(string value) => Uri.EscapeDataString(value).Replace("%21", "!").Replace("%27", "'").Replace("%28", "(").Replace("%29", ")").Replace("%2A", "*");
   public async Task<HttpResult> Request(string url, JsonObject? options = null, CancellationToken cancel = default)
   {
     options ??= new();

@@ -36,8 +36,29 @@ public static class ProviderRegistration
         case "@molecule/api-secrets-doppler":
           services.AddBondFactory<ISecrets>("secrets", sp => ActivatorUtilities.CreateInstance<Doppler>(sp));
           break;
+        case "@molecule/api-notifications-slack":
+          services.AddBondFactory<INotificationsProvider>("notifications", sp => new SlackNotifications(sp.GetRequiredService<HttpClient>(), config["NOTIFICATIONS_SLACK_WEBHOOK_URL"]), "slack");
+          break;
+        case "@molecule/api-notifications-webhook":
+          services.AddBondFactory<INotificationsProvider>("notifications", sp => new WebhookNotifications(sp.GetRequiredService<HttpClient>(), config["NOTIFICATIONS_WEBHOOK_URL"], config["NOTIFICATIONS_WEBHOOK_SECRET"]), "webhook");
+          break;
+        case "@molecule/api-logger-loglevel":
+          services.AddBond<ILogSink>("logger", new LevelLogger());
+          break;
+        case "@molecule/api-error-tracking-console":
+          services.AddBondFactory<IErrorTrackingProvider>("error-tracking", sp => new ConsoleErrors(sp.GetRequiredService<Bonds>()));
+          break;
+        case "@molecule/api-content-markdown":
+          services.AddBond<IContentProvider>("content", new MarkdownContent());
+          break;
         case "@molecule/api-logger-console":
           services.AddBond<ILogSink>("logger", new ConsoleLogger());
+          break;
+        case "@molecule/api-git-provider-github":
+        case "@molecule/api-git-provider-gitlab":
+        case "@molecule/api-git-provider-gitea":
+        case "@molecule/api-git-provider-smolforge":
+          services.AddSingleton<IGitProvider>(sp => new GitForge(package["@molecule/api-git-provider-".Length..], sp.GetRequiredService<HttpApi>()));
           break;
         case "@molecule/api-upstream-balancer-default":
           services.AddBond<IUpstreamBalancer>("upstream-balancer", new DefaultBalancer());

@@ -1778,7 +1778,15 @@
       "version": "1.0.5",
       "sourceSha256": "386c82ae8ef4aaad7fc2c553de6392dbd81771397ebd57bd93cd8260f6cbd002",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMarkdownRecordsAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ContentTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Content.cs"]
     },
     "@molecule/api-content-markdown": {
       "group": "bonds",
@@ -1786,7 +1794,15 @@
       "version": "1.0.3",
       "sourceSha256": "3515e1e4e55574933a6490d2a0414440b6edd847bf84d4fde29127a41877e263",
       "dependencies": ["@molecule/api-content"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMarkdownRecordsAndValidation",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ContentTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Content.cs"]
     },
     "@molecule/api-content-moderation": {
       "group": "core",
@@ -2377,7 +2393,15 @@
       "version": "1.0.4",
       "sourceSha256": "ef4982a0bf3dffe8d89fa2e13a5a721ea3d10081cd5f6c4566dd39c4ccb4956a",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureAndLogLevels",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ErrorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ErrorTracking.cs"]
     },
     "@molecule/api-error-tracking-console": {
       "group": "bonds",
@@ -2385,7 +2409,15 @@
       "version": "1.0.3",
       "sourceSha256": "72c5bdee0f22dc07258e4d04c856c444c93212f92e1191f7cccae3f3928ba344",
       "dependencies": ["@molecule/api-bond", "@molecule/api-error-tracking"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureAndLogLevels",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ErrorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ErrorTracking.cs"]
     },
     "@molecule/api-error-tracking-sentry": {
       "group": "bonds",
@@ -2669,7 +2701,18 @@
       "version": "1.0.7",
       "sourceSha256": "23793ff54b8c924ce086635bbd5fd3a3e1a683c712b557151c395848799c6bea",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostAndRepositoryContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ForgeTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/GitForge.cs",
+        "csharp/Molecule.Core/NamedProviders.cs"
+      ]
     },
     "@molecule/api-git-provider-github": {
       "group": "bonds",
@@ -2677,7 +2720,18 @@
       "version": "1.0.7",
       "sourceSha256": "0d5018d28b58cd393d82f28a2c9b14d5d82e5e8e55d5ac3b39902f9f6d9ae617",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostAndRepositoryContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ForgeTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/GitForge.cs",
+        "csharp/Molecule.Core/NamedProviders.cs"
+      ]
     },
     "@molecule/api-git-provider-gitlab": {
       "group": "bonds",
@@ -2685,7 +2739,18 @@
       "version": "1.0.7",
       "sourceSha256": "cfabfb6aa625c769092eb2b49ee38fee59d80570cdffa32f080ac156a3404440",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostAndRepositoryContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ForgeTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/GitForge.cs",
+        "csharp/Molecule.Core/NamedProviders.cs"
+      ]
     },
     "@molecule/api-git-provider-smolforge": {
       "group": "bonds",
@@ -2693,7 +2758,18 @@
       "version": "1.0.7",
       "sourceSha256": "a87e2ea0f8be6ab51bd68678031a0f34ece9a4775f1f81cf320e48014d0eb988",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedHostAndRepositoryContracts",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/ForgeTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/GitForge.cs",
+        "csharp/Molecule.Core/NamedProviders.cs"
+      ]
     },
     "@molecule/api-git-workspace": {
       "group": "utilities",
@@ -3624,7 +3700,15 @@
       "version": "1.0.3",
       "sourceSha256": "27c31754b1b769c7668e145fb5ef12cb68d6b27fa4d79ca08c328f4b40c07ce8",
       "dependencies": ["@molecule/api-logger"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureAndLogLevels",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ErrorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ErrorTracking.cs"]
     },
     "@molecule/api-logger-pino": {
       "group": "bonds",
@@ -4007,7 +4091,15 @@
       "version": "1.0.3",
       "sourceSha256": "f027e4b230d7ca2c624529f35595ea2f85c24162a4e0b05fac988daca9b89a1a",
       "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMessagesAndSignatures",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/NotificationChannelTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/NotificationChannels.cs"]
     },
     "@molecule/api-notifications-webhook": {
       "group": "bonds",
@@ -4015,7 +4107,15 @@
       "version": "1.0.3",
       "sourceSha256": "446adf35d06efb14ab426879fdbb55002ce59460fe3c0b25806b4e23e4e7eb89",
       "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMessagesAndSignatures",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/NotificationChannelTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/NotificationChannels.cs"]
     },
     "@molecule/api-nutrition-database": {
       "group": "core",
@@ -6052,7 +6152,15 @@
       "version": "1.0.7",
       "sourceSha256": "39d49c80bebeb579af72598698c131616259455435e217931f739c4f6c7aa78f",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMailpitDelivery",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/SmtpTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Emails.cs", "csharp/Molecule.Api/Smtp.cs"]
     },
     "@molecule/api-spaced-repetition": {
       "group": "utilities",

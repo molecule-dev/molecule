@@ -44,6 +44,8 @@ public static class BondServices
     services.AddSingleton(typeof(Paracrine<>));
     services.AddSingleton<Activity>();
     services.AddSingleton<MoleculeLogger>();
+    services.AddSingleton<ErrorTracking>();
+    services.AddSingleton<ContentApi>();
     services.AddSingleton<AnalyticsApi>();
     services.AddSingleton<Secrets>();
     services.AddSingleton<Emails>();

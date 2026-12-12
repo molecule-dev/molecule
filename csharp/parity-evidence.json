@@ -561,6 +561,28 @@
     "implementation": ["csharp/Molecule.Core/Config.cs"],
     "status": "verified"
   },
+  "@molecule/api-content": {
+    "checks": [
+      {
+        "case": "PublishedMarkdownRecordsAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ContentTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Content.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-content-markdown": {
+    "checks": [
+      {
+        "case": "PublishedMarkdownRecordsAndValidation",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ContentTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Content.cs"],
+    "status": "partial"
+  },
   "@molecule/api-cron": {
     "checks": [
       {
@@ -720,6 +742,28 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-error-tracking": {
+    "checks": [
+      {
+        "case": "PublishedCaptureAndLogLevels",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ErrorTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ErrorTracking.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-error-tracking-console": {
+    "checks": [
+      {
+        "case": "PublishedCaptureAndLogLevels",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ErrorTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ErrorTracking.cs"],
+    "status": "verified"
+  },
   "@molecule/api-esign": {
     "checks": [
       {
@@ -819,6 +863,62 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-gitea": {
+    "checks": [
+      {
+        "case": "PublishedHostAndRepositoryContracts",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ForgeTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/GitForge.cs",
+      "csharp/Molecule.Core/NamedProviders.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-github": {
+    "checks": [
+      {
+        "case": "PublishedHostAndRepositoryContracts",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ForgeTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/GitForge.cs",
+      "csharp/Molecule.Core/NamedProviders.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-gitlab": {
+    "checks": [
+      {
+        "case": "PublishedHostAndRepositoryContracts",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ForgeTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/GitForge.cs",
+      "csharp/Molecule.Core/NamedProviders.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-smolforge": {
+    "checks": [
+      {
+        "case": "PublishedHostAndRepositoryContracts",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/ForgeTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/GitForge.cs",
+      "csharp/Molecule.Core/NamedProviders.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-hotels": {
@@ -1349,6 +1449,17 @@
     "implementation": ["csharp/Molecule.Core/Logging.cs"],
     "status": "verified"
   },
+  "@molecule/api-logger-loglevel": {
+    "checks": [
+      {
+        "case": "PublishedCaptureAndLogLevels",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ErrorTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ErrorTracking.cs"],
+    "status": "verified"
+  },
   "@molecule/api-media-streaming": {
     "checks": [
       {
@@ -1460,6 +1571,28 @@
       "csharp/Molecule.Core/Operations.cs",
       "csharp/Molecule.Core/ProviderAccess.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-notifications-slack": {
+    "checks": [
+      {
+        "case": "PublishedMessagesAndSignatures",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/NotificationChannelTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NotificationChannels.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-notifications-webhook": {
+    "checks": [
+      {
+        "case": "PublishedMessagesAndSignatures",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/NotificationChannelTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/NotificationChannels.cs"],
     "status": "verified"
   },
   "@molecule/api-nutrition-database": {
@@ -1889,6 +2022,17 @@
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-smtp": {
+    "checks": [
+      {
+        "case": "PublishedMailpitDelivery",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/SmtpTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Emails.cs", "csharp/Molecule.Api/Smtp.cs"],
+    "status": "partial"
   },
   "@molecule/api-spaced-repetition": {
     "checks": [

@@ -1,11 +1,7 @@
-using MailKit;
 using System.Text;
 using System.Text.RegularExpressions;
 using Amazon.S3;
 using Amazon.S3.Model;
-using MailKit.Net.Smtp;
-using MailKit.Security;
-using MimeKit;
 using Molecule.Core;
 
 namespace Molecule.Api;
@@ -45,18 +41,10 @@ public sealed class S3Uploads(IAmazonS3 client, string bucket, string prefix = "
   public async Task DeleteAsync(string key, CancellationToken cancel = default) => await client.DeleteObjectAsync(bucket, key, cancel);
 }
 
-public sealed class SmtpTransport(string host, int port, bool secure = true) : IEmailTransport
+public sealed class SmtpTransport(string host, int port, bool secure = true) : IEmailTransport, IDisposable
 {
-  public async Task SendAsync(Mail mail, CancellationToken cancel = default)
-  {
-    using var message = new MimeMessage();
-    message.From.Add(MailboxAddress.Parse(mail.From));
-    message.To.Add(MailboxAddress.Parse(mail.To));
-    message.Subject = mail.Subject;
-    message.Body = new TextPart("plain") { Text = mail.Text };
-    using var client = new SmtpClient();
-    await client.ConnectAsync(host, port, secure ? SecureSocketOptions.StartTls : SecureSocketOptions.None, cancel);
-    await client.SendAsync(message, cancel);
-    await client.DisconnectAsync(true, cancel);
-  }
+  private readonly SmtpSession session = SmtpSession.ConnectSmtp(new(host, port, RequireTLS: secure));
+  public Task SendAsync(Mail mail, CancellationToken cancel = default) => session.SendAsync(mail, cancel);
+  public Task<EmailSendResult> SendMail(EmailMessage message) => session.SendMail(message);
+  public void Dispose() => session.Dispose();
 }

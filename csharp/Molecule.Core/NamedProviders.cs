@@ -67,6 +67,10 @@ public sealed class GitProviders
 {
   private readonly Dictionary<string, IGitProvider> providers = new(StringComparer.Ordinal);
   private readonly Lock gate = new();
+  public GitProviders(IEnumerable<IGitProvider>? installed = null)
+  {
+    if (installed != null) foreach (var provider in installed) RegisterGitProvider(provider);
+  }
   public void RegisterGitProvider(IGitProvider provider) { lock (gate) providers[provider.Id] = provider; }
   public IGitProvider? GetGitProvider(string id) { lock (gate) return providers.GetValueOrDefault(id); }
   public bool HasGitProvider(string id) { lock (gate) return providers.ContainsKey(id); }

@@ -14,4 +14,8 @@
     <EmbeddedResource Include="../../rust/crates/catalogs/data/locales/*.json" LogicalName="Molecule.Locales.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../rust/crates/catalogs/data/*.json;../../rust/crates/i18n/src/number_symbols.json;../../rust/crates/ci-github-actions/data/workflows.json;../../rust/crates/utilities/data/contract.json;../../rust/crates/molecule-api/src/model_translation_languages.json" LogicalName="Molecule.%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+  </ItemGroup>
 </Project>
