@@ -614,6 +614,9 @@ public final class ScreenNavigator: NavigationAdapter {
       return changes == [before.focused] ? .replace : .push
     }
   }
+  /// Use URL-backed screen locations for hosts that retain query and fragment state.
+  /// Standard React Navigation screens transport only route parameters.
+  public var preserveLinkComponents = false
   public var screens: [String: String] = [:]
   public func screen(for path: String) -> (name: String, params: [String: String])? {
     for name in screens.keys.sorted() {
@@ -632,7 +635,8 @@ public final class ScreenNavigator: NavigationAdapter {
       throw RouteFailure.unknownRoute(next.pathname)
     }
     return try RouteEntry(
-      next.pathname, state: .object(resolved.params.mapValues(RouteValue.string)),
+      preserveLinkComponents ? next.fullPath : next.pathname,
+      state: .object(resolved.params.mapValues(RouteValue.string)),
       nativeParams: resolved.params)
   }
 }

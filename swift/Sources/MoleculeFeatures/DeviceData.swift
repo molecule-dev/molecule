@@ -507,6 +507,8 @@ public typealias ReactNativePush = PluginPush<ExpoFlavor>
   private let platform: PushToken.Platform
   private let projectID, channel, channelName: String?
   private var prepared = false
+  private var preparation: Task<Void, Error>?
+  private var registration: OperationDeadline<String>?
   private var generation = 0
   private let timeout: Duration
   public let handleForeground: Bool
@@ -539,27 +541,31 @@ public typealias ReactNativePush = PluginPush<ExpoFlavor>
   }
   private func prepare() async throws {
     if platform == .android, let channel, !channel.isEmpty, !prepared {
-      try await transport.prepareChannel(id: channel, name: channelName ?? channel)
+      if let preparation { return try await preparation.value }
+      let pending = Task { [transport, channelName] in
+        try await transport.prepareChannel(id: channel, name: channelName ?? channel)
+      }
+      preparation = pending
+      defer { preparation = nil }
+      try await pending.value
       prepared = true
     }
   }
   public func register(vapidPublicKey: String? = nil) async throws -> PushToken {
     generation &+= 1
     let request = generation
-    try await prepare()
+    registration?.cancel()
+    let deadline = OperationDeadline<String>()
+    registration = deadline
+    defer { if registration === deadline { registration = nil } }
     let project = Flavor.runtime == .expo ? projectID : nil
-    let value = try await withThrowingTaskGroup(of: String.self) { [transport, timeout] group in
-      group.addTask {
-        try await transport.register(projectID: project, vapidPublicKey: vapidPublicKey)
-      }
-      group.addTask {
-        try await Task.sleep(for: timeout)
-        throw Failure.registrationTimedOut
-      }
-      defer { group.cancelAll() }
-      guard let result = try await group.next(), !result.isEmpty else { throw Failure.missingToken }
-      return result
+    let value = try await deadline.run(for: timeout, timeoutError: Failure.registrationTimedOut) {
+      [weak self, transport] in
+      try await self?.prepare()
+      try Task.checkCancellation()
+      return try await transport.register(projectID: project, vapidPublicKey: vapidPublicKey)
     }
+    guard !value.isEmpty else { throw Failure.missingToken }
     guard request == generation else { throw CancellationError() }
     try Task.checkCancellation()
     let next = PushToken(value, platform: platform)
@@ -568,8 +574,10 @@ public typealias ReactNativePush = PluginPush<ExpoFlavor>
   }
   public func unregister() async throws {
     generation &+= 1
+    registration?.cancel()
+    let request = generation
     try await transport.unregister()
-    token = nil
+    if request == generation { token = nil }
   }
   public func events() -> AsyncStream<DevicePushEvent> {
     let id = UUID()
@@ -594,6 +602,8 @@ public typealias ReactNativePush = PluginPush<ExpoFlavor>
     if Flavor.runtime == .expo {
       next = try await register()
     } else {
+      generation &+= 1
+      registration?.cancel()
       next = PushToken(value, platform: platform)
       token = next
     }
@@ -631,6 +641,8 @@ public typealias ReactNativePush = PluginPush<ExpoFlavor>
   public func setBadge(_ value: Int) async throws { try await transport.setBadge(max(0, value)) }
   public func destroy() {
     generation &+= 1
+    registration?.cancel()
+    preparation?.cancel()
     for stream in streams.values { stream.finish() }
     streams.removeAll()
     token = nil

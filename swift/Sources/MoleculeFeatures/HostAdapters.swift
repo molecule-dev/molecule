@@ -1024,7 +1024,8 @@ extension DeviceShare {
         return .init(completed: true, activityType: try await plugin.send(Payload(content)))
       }
       guard let navigator else { throw DeviceError.unavailable }
-      try await navigator(Payload(content))
+      try await navigator(
+        Payload(.init(title: content.title, text: content.text, url: content.url)))
       return .init(completed: true)
     } catch {
       if error is CancellationError || (error as NSError).domain == "AbortError"
@@ -1148,3 +1149,103 @@ extension DeviceShare {
     }
   }
 #endif
+
+extension CapacitorBadge {
+  public var capabilities: BadgeCapabilities {
+    get async {
+      let supported: Bool
+      if let plugin {
+        supported = await plugin.isSupported()
+      } else {
+        supported = await fallback?.permission() ?? .unsupported != .unsupported
+      }
+      return .init(
+        supported: supported, requiresPermission: plugin != nil, supportsText: false,
+        canClear: supported, maxCount: maximum)
+    }
+  }
+}
+
+extension ReactNativeClipboard {
+  public struct Capabilities: Sendable, Equatable {
+    public let supported, canRead, canWrite, canReadImage, canWriteImage, canReadHTML: Bool
+  }
+  public var capabilities: Capabilities {
+    .init(
+      supported: true, canRead: true, canWrite: true, canReadImage: supportsImages,
+      canWriteImage: supportsImages, canReadHTML: false)
+  }
+  public func read() -> ClipboardPayload { .init(text: readText() ?? "") }
+  public var hasContent: Bool { !(readText() ?? "").isEmpty }
+}
+
+extension ReactNativeNetwork {
+  public struct Capabilities: Sendable, Equatable {
+    public let supported, canDetectConnectionType, canDetectCellularGeneration, canEstimateSpeed,
+      canDetectMetered: Bool
+  }
+  public var capabilities: Capabilities {
+    .init(
+      supported: true, canDetectConnectionType: true, canDetectCellularGeneration: true,
+      canEstimateSpeed: false, canDetectMetered: true)
+  }
+  /// Share a native NetInfo listener while at least one consumer needs updates.
+  public func shared() -> ReactNativeNetwork {
+    let source = NetInfoStream(source)
+    return ReactNativeNetwork { source.subscribe() }
+  }
+  private actor NetInfoStream {
+    private let source: @Sendable () -> AsyncStream<NetInfo>
+    private var subscribers: [UUID: AsyncStream<NetInfo>.Continuation] = [:]
+    private var active: Task<Void, Never>?
+    private var latest: NetInfo?
+    private var generation = UUID()
+    init(_ source: @escaping @Sendable () -> AsyncStream<NetInfo>) { self.source = source }
+    deinit { active?.cancel() }
+    nonisolated func subscribe() -> AsyncStream<NetInfo> {
+      let id = UUID()
+      let (stream, sink) = AsyncStream<NetInfo>.makeStream()
+      let registration = Task { await add(id, sink) }
+      sink.onTermination = { _ in
+        Task {
+          await registration.value
+          await self.remove(id)
+        }
+      }
+      return stream
+    }
+    private func add(_ id: UUID, _ sink: AsyncStream<NetInfo>.Continuation) {
+      subscribers[id] = sink
+      if let latest { sink.yield(latest) }
+      guard active == nil else { return }
+      let ticket = generation
+      let updates = source()
+      active = Task { [weak self] in
+        for await update in updates {
+          guard !Task.isCancelled else { return }
+          await self?.receive(update, ticket)
+        }
+        await self?.finish(ticket)
+      }
+    }
+    private func receive(_ value: NetInfo, _ ticket: UUID) {
+      guard ticket == generation else { return }
+      latest = value
+      for subscriber in subscribers.values { subscriber.yield(value) }
+    }
+    private func remove(_ id: UUID) {
+      subscribers[id] = nil
+      if subscribers.isEmpty { finish(generation) }
+    }
+    private func finish(_ ticket: UUID) {
+      guard ticket == generation else { return }
+      generation = UUID()
+      active?.cancel()
+      active = nil
+      latest = nil
+      let listeners = subscribers.values
+      subscribers.removeAll()
+      for sink in listeners { sink.finish() }
+    }
+  }
+}

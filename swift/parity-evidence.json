@@ -904,9 +904,32 @@
         "case": "testAngular",
         "path": "Tests/MoleculeTests/FrameworkTests.swift",
         "suite": "FrameworkTests"
+      },
+      {
+        "case": "testAngularHooks",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testHTTPOrderingAndCleanup",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testOptimisticCommitAndRollback",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testProviderIsolationAndLogger",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Frameworks.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Frameworks.swift",
+      "Sources/MoleculeFeatures/FrameworkHooks.swift"
+    ],
     "sourceSha256": "216d831bd9ee7b10389d041d65ba2b7a68c542b357715900d46f0ee349671bbf",
     "status": "partial"
   },
@@ -1340,16 +1363,37 @@
         "case": "testInvalidSessions",
         "path": "Tests/MoleculeTests/JWTClientTests.swift",
         "suite": "JWTClientTests"
+      },
+      {
+        "case": "testLazySessionRestore",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
+      },
+      {
+        "case": "testSessionDeadlineAndLateReply",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
+      },
+      {
+        "case": "testProfileAnswerOverlay",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
+      },
+      {
+        "case": "testAccountSwitchDuringSave",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeAuth/AuthViewModel.swift",
       "Sources/MoleculeAuth/Contracts.swift",
       "Sources/MoleculeUI/AccountContracts.swift",
-      "Sources/MoleculeAuth/JWTClient.swift"
+      "Sources/MoleculeAuth/JWTClient.swift",
+      "Sources/MoleculeCore/OperationDeadline.swift"
     ],
     "sourceSha256": "1df0060c3ba0d075544b25c61bd195038503d708bdcb32a1183bf9ca12eec8f7",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-auth-brand-header-angular": {
     "evidence": [
@@ -1827,11 +1871,16 @@
         "case": "testCapacitorBadge",
         "path": "Tests/MoleculeTests/HostAdapterTests.swift",
         "suite": "HostAdapterTests"
+      },
+      {
+        "case": "testBadgeCapabilities",
+        "path": "Tests/MoleculeTests/HostAdapterTests.swift",
+        "suite": "HostAdapterTests"
       }
     ],
     "implementation": ["Sources/MoleculeFeatures/HostAdapters.swift"],
     "sourceSha256": "76c7b6463fc0db9b3a37fd04fd8672e9a4265f542316267791530eb204abb87c",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-battery": {
     "evidence": [
@@ -2412,11 +2461,19 @@
         "case": "testCalendarFullCalendar",
         "path": "Tests/MoleculeTests/DataAdapterTests.swift",
         "suite": "DataAdapterTests"
+      },
+      {
+        "case": "testFullCalendar",
+        "path": "Tests/MoleculeTests/DataProviderContractTests.swift",
+        "suite": "DataProviderContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/DataAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/DataAdapters.swift",
+      "Sources/MoleculeFeatures/DataProviderContracts.swift"
+    ],
     "sourceSha256": "f0e94d62e4882d28d94f07571dc2e4650263cd36403b2be3c9342a1fd574bbf5",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-camera": {
     "evidence": [
@@ -2718,9 +2775,17 @@
         "case": "testChartsChartJS",
         "path": "Tests/MoleculeTests/DataAdapterTests.swift",
         "suite": "DataAdapterTests"
+      },
+      {
+        "case": "testChartJS",
+        "path": "Tests/MoleculeTests/DataProviderContractTests.swift",
+        "suite": "DataProviderContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/DataAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/DataAdapters.swift",
+      "Sources/MoleculeFeatures/DataProviderContracts.swift"
+    ],
     "sourceSha256": "f24db53e6e0f944bf97c76a4d9829da92047ffa17e90e464514fe12df0967509",
     "status": "partial"
   },
@@ -3062,11 +3127,16 @@
         "case": "testReactNativeClipboard",
         "path": "Tests/MoleculeTests/HostAdapterTests.swift",
         "suite": "HostAdapterTests"
+      },
+      {
+        "case": "testPasteboardCapabilities",
+        "path": "Tests/MoleculeTests/HostAdapterTests.swift",
+        "suite": "HostAdapterTests"
       }
     ],
     "implementation": ["Sources/MoleculeFeatures/HostAdapters.swift"],
     "sourceSha256": "1ec9559da20358c73d6ae892d0d3ccc47c1759a860260d1d11247d265c9c0904",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-clipboard-web": {
     "evidence": [
@@ -3074,11 +3144,20 @@
         "case": "testWebClipboard",
         "path": "Tests/MoleculeTests/HostAdapterTests.swift",
         "suite": "HostAdapterTests"
+      },
+      {
+        "case": "testClipboardBrowser",
+        "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
+        "suite": "BrowserHostLiveTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/HostAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/HostAdapters.swift",
+      "Sources/MoleculeFeatures/BrowserHosts.swift",
+      "Sources/MoleculeFeatures/WebBridge.swift"
+    ],
     "sourceSha256": "9e4e979e4218efba793d77c44705ad2b8b52aae6e3c45123f91bbadb5b7ac229",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-code-block-angular": {
     "evidence": [
@@ -3939,11 +4018,19 @@
         "case": "testDataTableTanStack",
         "path": "Tests/MoleculeTests/DataAdapterTests.swift",
         "suite": "DataAdapterTests"
+      },
+      {
+        "case": "testTanStack",
+        "path": "Tests/MoleculeTests/DataProviderContractTests.swift",
+        "suite": "DataProviderContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/DataAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/DataAdapters.swift",
+      "Sources/MoleculeFeatures/DataProviderContracts.swift"
+    ],
     "sourceSha256": "e3335c2d41dd35d008dd9c4ece69f4c263914af3913aa395d1d17229be302237",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-data-table-ui-angular": {
     "evidence": [
@@ -6941,9 +7028,32 @@
         "case": "testFrameworkConformance",
         "path": "Tests/MoleculeTests/FrameworkTests.swift",
         "suite": "FrameworkTests"
+      },
+      {
+        "case": "testConformanceMismatch",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testHTTPOrderingAndCleanup",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testOptimisticCommitAndRollback",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testProviderIsolationAndLogger",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Frameworks.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Frameworks.swift",
+      "Sources/MoleculeFeatures/FrameworkHooks.swift"
+    ],
     "sourceSha256": "148fa7557f6a624004bfef828fc45b1869f1fede4b832cb1720eaef1af413767",
     "status": "partial"
   },
@@ -7121,11 +7231,19 @@
         "case": "testHapticsCapacitor",
         "path": "Tests/MoleculeTests/SensorTests.swift",
         "suite": "SensorTests"
+      },
+      {
+        "case": "testVibrationFallback",
+        "path": "Tests/MoleculeTests/HostAdapterTests.swift",
+        "suite": "HostAdapterTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Sensors.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Sensors.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "f48eabcd4a35f1a7c2c56c5dabf703612bca99c1341d45d1f52fb2409bb27d6f",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-header-angular": {
     "evidence": [
@@ -8183,11 +8301,19 @@
         "case": "testInlineStyleDOM",
         "path": "Tests/MoleculeTests/WebBridgeTests.swift",
         "suite": "WebBridgeTests"
+      },
+      {
+        "case": "testInlineStyleBrowser",
+        "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
+        "suite": "BrowserHostLiveTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/WebBridge.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/WebBridge.swift",
+      "Sources/MoleculeFeatures/BrowserHosts.swift"
+    ],
     "sourceSha256": "f3f9465f4fdea1c365e2d7621ab85575166257abf7d72edbd1480dff7a787bd4",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-integration-card-angular": {
     "evidence": [
@@ -8455,11 +8581,19 @@
         "case": "testKanbanDefault",
         "path": "Tests/MoleculeTests/DataAdapterTests.swift",
         "suite": "DataAdapterTests"
+      },
+      {
+        "case": "testDefaultKanban",
+        "path": "Tests/MoleculeTests/DataProviderContractTests.swift",
+        "suite": "DataProviderContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/DataAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/DataAdapters.swift",
+      "Sources/MoleculeFeatures/DataProviderContracts.swift"
+    ],
     "sourceSha256": "e06bdfbab8c46c3caa3867d5facb0b9e1f498da1d1e7cdf1a63bcd7c7442e10f",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-keyboard": {
     "evidence": [
@@ -8479,11 +8613,19 @@
         "case": "testKeyboardCapacitor",
         "path": "Tests/MoleculeTests/HandsetTests.swift",
         "suite": "HandsetTests"
+      },
+      {
+        "case": "testKeyboardEvents",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Handset.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "bf00a3ef0413c8346d18858b220bfafc775d4860b815b544720b2834dc451d76",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-keyboard-react-native": {
     "evidence": [
@@ -8491,11 +8633,19 @@
         "case": "testKeyboardReactNative",
         "path": "Tests/MoleculeTests/HandsetTests.swift",
         "suite": "HandsetTests"
+      },
+      {
+        "case": "testKeyboardEvents",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Handset.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "cf067a46e3fa51594af52e2500e02f2b049bee7cc7b3f093cdc59966d980cf3d",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-keyboard-shortcuts": {
     "evidence": [
@@ -8924,11 +9074,24 @@
         "case": "testLifecycleCapacitor",
         "path": "Tests/MoleculeTests/HandsetTests.swift",
         "suite": "HandsetTests"
+      },
+      {
+        "case": "testLifecycleEvents",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
+      },
+      {
+        "case": "testLateListenerRelease",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Handset.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "387cf9b317e397eaaca5018813f9023f3b4f69b6bdd77c8b3e04c059fb38c0e6",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-lifecycle-react-native": {
     "evidence": [
@@ -8936,11 +9099,29 @@
         "case": "testLifecycleReactNative",
         "path": "Tests/MoleculeTests/HandsetTests.swift",
         "suite": "HandsetTests"
+      },
+      {
+        "case": "testLifecycleEvents",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
+      },
+      {
+        "case": "testLateListenerRelease",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
+      },
+      {
+        "case": "testConnectivityProbe",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Handset.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "2c5cc69ea8b65d3771dbcdc3e8410486b7038f6bc232afcbfb707639ba50e400",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-list-item-row-angular": {
     "evidence": [
@@ -9104,11 +9285,25 @@
         "case": "testBlobs",
         "path": "Tests/MoleculeTests/FileTests.swift",
         "suite": "FileTests"
+      },
+      {
+        "case": "testBlobStoreBrowser",
+        "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
+        "suite": "BrowserHostLiveTests"
+      },
+      {
+        "case": "testBlobStoreLayout",
+        "path": "Tests/MoleculeTests/BrowserHostTests.swift",
+        "suite": "BrowserHostTests"
       }
     ],
-    "implementation": ["Sources/MoleculeCore/Files.swift"],
+    "implementation": [
+      "Sources/MoleculeCore/Files.swift",
+      "Sources/MoleculeFeatures/BrowserHosts.swift",
+      "Sources/MoleculeFeatures/WebBridge.swift"
+    ],
     "sourceSha256": "91e2087849122cfffacb140864b15ab7cccda49ceea6afff519774532c7b59f3",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-local-database": {
     "evidence": [
@@ -11698,9 +11893,17 @@
         "case": "testMapsLeaflet",
         "path": "Tests/MoleculeTests/DataAdapterTests.swift",
         "suite": "DataAdapterTests"
+      },
+      {
+        "case": "testLeaflet",
+        "path": "Tests/MoleculeTests/DataProviderContractTests.swift",
+        "suite": "DataProviderContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/DataAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/DataAdapters.swift",
+      "Sources/MoleculeFeatures/DataProviderContracts.swift"
+    ],
     "sourceSha256": "8d204107795d093238d133a62aacc0c8a832b2835420bff9bd3e38ebc7c4ddf1",
     "status": "partial"
   },
@@ -12322,11 +12525,16 @@
         "case": "testReactNativeNetwork",
         "path": "Tests/MoleculeTests/HostAdapterTests.swift",
         "suite": "HostAdapterTests"
+      },
+      {
+        "case": "testSharedNetInfo",
+        "path": "Tests/MoleculeTests/HostAdapterTests.swift",
+        "suite": "HostAdapterTests"
       }
     ],
     "implementation": ["Sources/MoleculeFeatures/HostAdapters.swift"],
     "sourceSha256": "bfe0b04076dad7bfa7c1b5c3381203c6cea18052167c444946611d5c67fde639",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-newsletter-signup-angular": {
     "evidence": [
@@ -13176,9 +13384,17 @@
         "case": "testOverlayDOM",
         "path": "Tests/MoleculeTests/WebBridgeTests.swift",
         "suite": "WebBridgeTests"
+      },
+      {
+        "case": "testOverlayBrowser",
+        "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
+        "suite": "BrowserHostLiveTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/WebBridge.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/WebBridge.swift",
+      "Sources/MoleculeFeatures/BrowserHosts.swift"
+    ],
     "sourceSha256": "6bb37d71ea9ce989e7aaf24cc93cef483242a0c1a9a412d02910d41576ca09a0",
     "status": "partial"
   },
@@ -13560,9 +13776,17 @@
         "case": "testPointerEventsDOM",
         "path": "Tests/MoleculeTests/WebBridgeTests.swift",
         "suite": "WebBridgeTests"
+      },
+      {
+        "case": "testPointerBrowser",
+        "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
+        "suite": "BrowserHostLiveTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/WebBridge.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/WebBridge.swift",
+      "Sources/MoleculeFeatures/BrowserHosts.swift"
+    ],
     "sourceSha256": "18521448481876b8bfd5ee8e7d920bda6fb7b10e3be08bd011e69a179395a22e",
     "status": "partial"
   },
@@ -13944,11 +14168,19 @@
         "case": "testCapacitorPush",
         "path": "Tests/MoleculeTests/DeviceDataTests.swift",
         "suite": "DeviceDataTests"
+      },
+      {
+        "case": "testLateRegistration",
+        "path": "Tests/MoleculeTests/DeviceDataTests.swift",
+        "suite": "DeviceDataTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/DeviceData.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/DeviceData.swift",
+      "Sources/MoleculeCore/OperationDeadline.swift"
+    ],
     "sourceSha256": "51dd6a0958fa416df8090a4eb82f411963fed5476b3134f0e953f7e5e0e4760f",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-push-react-native": {
     "evidence": [
@@ -13956,11 +14188,19 @@
         "case": "testReactNativePush",
         "path": "Tests/MoleculeTests/DeviceDataTests.swift",
         "suite": "DeviceDataTests"
+      },
+      {
+        "case": "testRegistrationOwnership",
+        "path": "Tests/MoleculeTests/DeviceDataTests.swift",
+        "suite": "DeviceDataTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/DeviceData.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/DeviceData.swift",
+      "Sources/MoleculeCore/OperationDeadline.swift"
+    ],
     "sourceSha256": "a98595ecc9665b528a0720b3c7db8551861ae0a8decd4b0ea8d4981d4609a628",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-pwa-default": {
     "evidence": [
@@ -14354,9 +14594,32 @@
         "case": "testReact",
         "path": "Tests/MoleculeTests/FrameworkTests.swift",
         "suite": "FrameworkTests"
+      },
+      {
+        "case": "testReactHooks",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testHTTPOrderingAndCleanup",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testOptimisticCommitAndRollback",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testProviderIsolationAndLogger",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Frameworks.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Frameworks.swift",
+      "Sources/MoleculeFeatures/FrameworkHooks.swift"
+    ],
     "sourceSha256": "2a610ee4f6a1fb0d559c01ea3e310b2c5732dd786aeca38c04b3721f238504b0",
     "status": "partial"
   },
@@ -14366,9 +14629,32 @@
         "case": "testReactNative",
         "path": "Tests/MoleculeTests/FrameworkTests.swift",
         "suite": "FrameworkTests"
+      },
+      {
+        "case": "testNativeHooks",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testHTTPOrderingAndCleanup",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testOptimisticCommitAndRollback",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testProviderIsolationAndLogger",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Frameworks.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Frameworks.swift",
+      "Sources/MoleculeFeatures/FrameworkHooks.swift"
+    ],
     "sourceSha256": "fe55b203d9e9c163b583eaa0311f0fdb654ac332145f030a2110b1888d354ec6",
     "status": "partial"
   },
@@ -14378,9 +14664,22 @@
         "case": "testSharedKit",
         "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
         "suite": "StyleAdapterTests"
+      },
+      {
+        "case": "testReactKitComponents",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testKeyboardTabs",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
       }
     ],
-    "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeUI/StyleAdapters.swift",
+      "Sources/MoleculeUI/RendererElements.swift"
+    ],
     "sourceSha256": "864d7bb0b6fa96af93644d96cd558a15473f5a6a4e5d55ddaed48ae33185996d",
     "status": "partial"
   },
@@ -14837,15 +15136,21 @@
         "case": "testConsumedSearchParameter",
         "path": "Tests/MoleculeTests/MessageContractTests.swift",
         "suite": "MessageContractTests"
+      },
+      {
+        "case": "testRoutingHistory",
+        "path": "Tests/MoleculeTests/RouteContractTests.swift",
+        "suite": "RouteContractTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeCore/MessageContracts.swift",
       "Sources/MoleculeCore/NavigationAdapters.swift",
-      "Sources/MoleculeCore/Foundations.swift"
+      "Sources/MoleculeCore/Foundations.swift",
+      "Sources/MoleculeCore/RouteContracts.swift"
     ],
     "sourceSha256": "fb3f7b26bbdf64e15fe3adb9ac6abf2b2d773241f67bc5ab2bf91ccbc41ecc41",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-routing-angular-router": {
     "evidence": [
@@ -14853,11 +15158,19 @@
         "case": "testAngularRouter",
         "path": "Tests/MoleculeTests/NavigationAdapterTests.swift",
         "suite": "NavigationAdapterTests"
+      },
+      {
+        "case": "testAngularHistory",
+        "path": "Tests/MoleculeTests/RouteContractTests.swift",
+        "suite": "RouteContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeCore/NavigationAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeCore/NavigationAdapters.swift",
+      "Sources/MoleculeCore/RouteContracts.swift"
+    ],
     "sourceSha256": "42a9c22c31853f9f7b2503e563c8e8e6b09abc3ff46cf4bc7fe79924c02825f0",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-routing-next": {
     "evidence": [
@@ -14865,11 +15178,19 @@
         "case": "testNextRouter",
         "path": "Tests/MoleculeTests/NavigationAdapterTests.swift",
         "suite": "NavigationAdapterTests"
+      },
+      {
+        "case": "testNextHistory",
+        "path": "Tests/MoleculeTests/RouteContractTests.swift",
+        "suite": "RouteContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeCore/NavigationAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeCore/NavigationAdapters.swift",
+      "Sources/MoleculeCore/RouteContracts.swift"
+    ],
     "sourceSha256": "d70bc1ad5e382c85896f4b2f91236ab76bbacd01991f438f8a9297e731382024",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-routing-react-navigation": {
     "evidence": [
@@ -14877,11 +15198,19 @@
         "case": "testReactNavigation",
         "path": "Tests/MoleculeTests/NavigationAdapterTests.swift",
         "suite": "NavigationAdapterTests"
+      },
+      {
+        "case": "testScreenHistory",
+        "path": "Tests/MoleculeTests/RouteContractTests.swift",
+        "suite": "RouteContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeCore/NavigationAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeCore/NavigationAdapters.swift",
+      "Sources/MoleculeCore/RouteContracts.swift"
+    ],
     "sourceSha256": "fb0218819da5eeb1a80232259b117af61133276bf9bcea4218f613cdcb2fa6d3",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-routing-react-router": {
     "evidence": [
@@ -14889,11 +15218,19 @@
         "case": "testReactRouter",
         "path": "Tests/MoleculeTests/NavigationAdapterTests.swift",
         "suite": "NavigationAdapterTests"
+      },
+      {
+        "case": "testReactHistory",
+        "path": "Tests/MoleculeTests/RouteContractTests.swift",
+        "suite": "RouteContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeCore/NavigationAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeCore/NavigationAdapters.swift",
+      "Sources/MoleculeCore/RouteContracts.swift"
+    ],
     "sourceSha256": "ffa155a44d80b96066c55beeeb49f4e4195476a4b5ceb3e700cd2856d1e6b04c",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-routing-solid-router": {
     "evidence": [
@@ -14901,11 +15238,19 @@
         "case": "testSolidRouter",
         "path": "Tests/MoleculeTests/NavigationAdapterTests.swift",
         "suite": "NavigationAdapterTests"
+      },
+      {
+        "case": "testSolidHistory",
+        "path": "Tests/MoleculeTests/RouteContractTests.swift",
+        "suite": "RouteContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeCore/NavigationAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeCore/NavigationAdapters.swift",
+      "Sources/MoleculeCore/RouteContracts.swift"
+    ],
     "sourceSha256": "4e1c0f2fdfc7e38253783bbf96134a631f5fe9d5420328f158ef8d5606a21e34",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-routing-sveltekit": {
     "evidence": [
@@ -14913,11 +15258,19 @@
         "case": "testSvelteKitRouter",
         "path": "Tests/MoleculeTests/NavigationAdapterTests.swift",
         "suite": "NavigationAdapterTests"
+      },
+      {
+        "case": "testKitHistory",
+        "path": "Tests/MoleculeTests/RouteContractTests.swift",
+        "suite": "RouteContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeCore/NavigationAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeCore/NavigationAdapters.swift",
+      "Sources/MoleculeCore/RouteContracts.swift"
+    ],
     "sourceSha256": "2e3fe1d0efc7feb44eb23af42cc78fd68261ee0effa77296a766d31abd9064a0",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-routing-vue-router": {
     "evidence": [
@@ -14930,9 +15283,17 @@
         "case": "testVueNestedHistorySnapshot",
         "path": "Tests/MoleculeTests/NavigationAdapterTests.swift",
         "suite": "NavigationAdapterTests"
+      },
+      {
+        "case": "testVueHistory",
+        "path": "Tests/MoleculeTests/RouteContractTests.swift",
+        "suite": "RouteContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeCore/NavigationAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeCore/NavigationAdapters.swift",
+      "Sources/MoleculeCore/RouteContracts.swift"
+    ],
     "sourceSha256": "aa53c56431e8e1dc7694ae823fb6125a8eab22fa25be9dc97501a66be94eade5",
     "status": "partial"
   },
@@ -15461,15 +15822,26 @@
         "case": "testSettingsStaleReads",
         "path": "Tests/MoleculeTests/AccountBindingTests.swift",
         "suite": "AccountBindingTests"
+      },
+      {
+        "case": "testSettingsPushLifecycle",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
+      },
+      {
+        "case": "testSettingsServerFeedback",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/AccountContracts.swift",
       "Sources/MoleculeUI/AccountBindings.swift",
-      "Sources/MoleculeUI/AuthFormState.swift"
+      "Sources/MoleculeUI/AuthFormState.swift",
+      "Sources/MoleculeFeatures/SettingsPush.swift"
     ],
     "sourceSha256": "f52c1f14753c49baea5994ffa561281c9a8ffb094075edff44d90983ac81393f",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-settings-panel-react": {
     "evidence": [
@@ -15492,15 +15864,26 @@
         "case": "testSettingsStaleReads",
         "path": "Tests/MoleculeTests/AccountBindingTests.swift",
         "suite": "AccountBindingTests"
+      },
+      {
+        "case": "testSettingsPushLifecycle",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
+      },
+      {
+        "case": "testSettingsServerFeedback",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/AccountContracts.swift",
       "Sources/MoleculeUI/AccountBindings.swift",
-      "Sources/MoleculeUI/AuthFormState.swift"
+      "Sources/MoleculeUI/AuthFormState.swift",
+      "Sources/MoleculeFeatures/SettingsPush.swift"
     ],
     "sourceSha256": "1594fabcc37547b5300070ea310ee7829d7f6e38424ebc342d85d9954a05dd9b",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-settings-panel-solid": {
     "evidence": [
@@ -15523,15 +15906,26 @@
         "case": "testSettingsStaleReads",
         "path": "Tests/MoleculeTests/AccountBindingTests.swift",
         "suite": "AccountBindingTests"
+      },
+      {
+        "case": "testSettingsPushLifecycle",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
+      },
+      {
+        "case": "testSettingsServerFeedback",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/AccountContracts.swift",
       "Sources/MoleculeUI/AccountBindings.swift",
-      "Sources/MoleculeUI/AuthFormState.swift"
+      "Sources/MoleculeUI/AuthFormState.swift",
+      "Sources/MoleculeFeatures/SettingsPush.swift"
     ],
     "sourceSha256": "5681b80cefb66a8daea333d749827db9dc19ebeb658cad42c7c5c8a603623178",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-settings-panel-svelte": {
     "evidence": [
@@ -15554,15 +15948,26 @@
         "case": "testSettingsStaleReads",
         "path": "Tests/MoleculeTests/AccountBindingTests.swift",
         "suite": "AccountBindingTests"
+      },
+      {
+        "case": "testSettingsPushLifecycle",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
+      },
+      {
+        "case": "testSettingsServerFeedback",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/AccountContracts.swift",
       "Sources/MoleculeUI/AccountBindings.swift",
-      "Sources/MoleculeUI/AuthFormState.swift"
+      "Sources/MoleculeUI/AuthFormState.swift",
+      "Sources/MoleculeFeatures/SettingsPush.swift"
     ],
     "sourceSha256": "61c464e1977c48467e00fe88538b3655062f120a3031f5c8e850ca73764fba8e",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-settings-panel-vue": {
     "evidence": [
@@ -15585,15 +15990,26 @@
         "case": "testSettingsStaleReads",
         "path": "Tests/MoleculeTests/AccountBindingTests.swift",
         "suite": "AccountBindingTests"
+      },
+      {
+        "case": "testSettingsPushLifecycle",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
+      },
+      {
+        "case": "testSettingsServerFeedback",
+        "path": "Tests/MoleculeTests/AccountLifecycleTests.swift",
+        "suite": "AccountLifecycleTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/AccountContracts.swift",
       "Sources/MoleculeUI/AccountBindings.swift",
-      "Sources/MoleculeUI/AuthFormState.swift"
+      "Sources/MoleculeUI/AuthFormState.swift",
+      "Sources/MoleculeFeatures/SettingsPush.swift"
     ],
     "sourceSha256": "7ef459cc7066aca35904a86d3eaf4543cb2ff1e731b96dd8d73b07ad9114974b",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-share": {
     "evidence": [
@@ -15613,11 +16029,16 @@
         "case": "testCapacitorShare",
         "path": "Tests/MoleculeTests/HostAdapterTests.swift",
         "suite": "HostAdapterTests"
+      },
+      {
+        "case": "testBrowserShareFields",
+        "path": "Tests/MoleculeTests/HostAdapterTests.swift",
+        "suite": "HostAdapterTests"
       }
     ],
     "implementation": ["Sources/MoleculeFeatures/HostAdapters.swift"],
     "sourceSha256": "0d66d4105ef9e353f8511f6d483a2b195458a815c0d2b1ab91be71fd34a01dad",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-share-link-card-angular": {
     "evidence": [
@@ -15925,9 +16346,32 @@
         "case": "testSolid",
         "path": "Tests/MoleculeTests/FrameworkTests.swift",
         "suite": "FrameworkTests"
+      },
+      {
+        "case": "testSolidHooks",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testHTTPOrderingAndCleanup",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testOptimisticCommitAndRollback",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testProviderIsolationAndLogger",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Frameworks.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Frameworks.swift",
+      "Sources/MoleculeFeatures/FrameworkHooks.swift"
+    ],
     "sourceSha256": "aa3805fe97f2a5b4e63fcf14b1fad565bcd5abac81787f65a5e28cc624c40727",
     "status": "partial"
   },
@@ -16069,11 +16513,19 @@
         "case": "testSplashScreenCapacitor",
         "path": "Tests/MoleculeTests/HandsetTests.swift",
         "suite": "HandsetTests"
+      },
+      {
+        "case": "testSplashConfiguration",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Handset.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "b3b20436d0ec1af9393589a7969bf7bf9c98fbb0f3ba5eb59f044a5853bd788a",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-splash-screen-react-native": {
     "evidence": [
@@ -16081,11 +16533,19 @@
         "case": "testSplashScreenReactNative",
         "path": "Tests/MoleculeTests/HandsetTests.swift",
         "suite": "HandsetTests"
+      },
+      {
+        "case": "testSplashConfiguration",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Handset.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "dbfc3635ba26038681eda1a6fd3030ddc03df37e33e860d3a5b6d2e733770cd1",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-spreadsheet-grid-angular": {
     "evidence": [
@@ -16341,11 +16801,19 @@
         "case": "testStatusBarCapacitor",
         "path": "Tests/MoleculeTests/HandsetTests.swift",
         "suite": "HandsetTests"
+      },
+      {
+        "case": "testStatusBarDefaults",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Handset.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "eb7635cb8e25b9a6cde87de0a84abe3aa33b5284044191d127b561018120d75c",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-status-bar-react-native": {
     "evidence": [
@@ -16353,11 +16821,19 @@
         "case": "testStatusBarReactNative",
         "path": "Tests/MoleculeTests/HandsetTests.swift",
         "suite": "HandsetTests"
+      },
+      {
+        "case": "testStatusBarDefaults",
+        "path": "Tests/MoleculeTests/HandsetContractTests.swift",
+        "suite": "HandsetContractTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Handset.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Handset.swift",
+      "Sources/MoleculeFeatures/HandsetContracts.swift"
+    ],
     "sourceSha256": "77e32692cbd81b70f5c4bbedb9e3957c8dfb50be4314ef25b5ead1db136b8d75",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-status-dashboard": {
     "evidence": [
@@ -16853,9 +17329,32 @@
         "case": "testSvelte",
         "path": "Tests/MoleculeTests/FrameworkTests.swift",
         "suite": "FrameworkTests"
+      },
+      {
+        "case": "testSvelteHooks",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testHTTPOrderingAndCleanup",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testOptimisticCommitAndRollback",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testProviderIsolationAndLogger",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
       }
     ],
-    "implementation": ["Sources/MoleculeFeatures/Frameworks.swift"],
+    "implementation": [
+      "Sources/MoleculeFeatures/Frameworks.swift",
+      "Sources/MoleculeFeatures/FrameworkHooks.swift"
+    ],
     "sourceSha256": "114463878945d790b81a66deaa11384068a53f71833f52dfff1a8238b7239bee",
     "status": "partial"
   },
@@ -17733,6 +18232,31 @@
         "case": "testUnmountedOpener",
         "path": "Tests/MoleculeTests/KitInteractionTests.swift",
         "suite": "KitInteractionTests"
+      },
+      {
+        "case": "testTraceContracts",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testSurfaceGestures",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testScrollReveal",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testKeyboardCardAndDropdown",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testNativeFieldBounds",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
       }
     ],
     "implementation": [
@@ -17743,7 +18267,8 @@
       "Sources/MoleculeUI/StyleAdapters.swift",
       "Sources/MoleculeUI/ClassCatalog.swift",
       "Sources/MoleculeUI/ClassCatalogData.swift",
-      "Sources/MoleculeUI/KitInteractions.swift"
+      "Sources/MoleculeUI/KitInteractions.swift",
+      "Sources/MoleculeUI/RendererElements.swift"
     ],
     "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5",
     "status": "partial"
@@ -17754,9 +18279,59 @@
         "case": "testFrameworkUI",
         "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
         "suite": "StyleAdapterTests"
+      },
+      {
+        "case": "testAngularUI",
+        "path": "Tests/MoleculeTests/RendererShellTests.swift",
+        "suite": "RendererShellTests"
+      },
+      {
+        "case": "testOptimisticCommitOrdering",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testOptimisticRefetchAndReplacement",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testConfirmationAndRetry",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testPromptSubmission",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testKeyboardCardAndDropdown",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testSurfaceGestures",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testNativeFieldBounds",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testScrollReveal",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
       }
     ],
-    "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeUI/StyleAdapters.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeUI/RendererActions.swift",
+      "Sources/MoleculeUI/RendererElements.swift"
+    ],
     "sourceSha256": "3e5e4492e9fb58110af6d00780ab21ab8224d5ceb30f84052c9e029123c92e68",
     "status": "partial"
   },
@@ -17792,9 +18367,59 @@
         "case": "testFrameworkUI",
         "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
         "suite": "StyleAdapterTests"
+      },
+      {
+        "case": "testReactUI",
+        "path": "Tests/MoleculeTests/RendererShellTests.swift",
+        "suite": "RendererShellTests"
+      },
+      {
+        "case": "testOptimisticCommitOrdering",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testOptimisticRefetchAndReplacement",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testConfirmationAndRetry",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testPromptSubmission",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testKeyboardCardAndDropdown",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testSurfaceGestures",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testNativeFieldBounds",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testScrollReveal",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
       }
     ],
-    "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeUI/StyleAdapters.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeUI/RendererActions.swift",
+      "Sources/MoleculeUI/RendererElements.swift"
+    ],
     "sourceSha256": "198eb77956154a5289de205d274f8818d29cfc894037fc6e9594e1f7552fe65e",
     "status": "partial"
   },
@@ -17804,9 +18429,59 @@
         "case": "testFrameworkUI",
         "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
         "suite": "StyleAdapterTests"
+      },
+      {
+        "case": "testReactNativeUI",
+        "path": "Tests/MoleculeTests/RendererShellTests.swift",
+        "suite": "RendererShellTests"
+      },
+      {
+        "case": "testOptimisticCommitOrdering",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testOptimisticRefetchAndReplacement",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testConfirmationAndRetry",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testPromptSubmission",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testKeyboardCardAndDropdown",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testSurfaceGestures",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testNativeFieldBounds",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testScrollReveal",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
       }
     ],
-    "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeUI/StyleAdapters.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeUI/RendererActions.swift",
+      "Sources/MoleculeUI/RendererElements.swift"
+    ],
     "sourceSha256": "9c16465c726479e0162961007d310e77720d7a512b5ef93b97e5fc9f3fb14adc",
     "status": "partial"
   },
@@ -17828,9 +18503,59 @@
         "case": "testFrameworkUI",
         "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
         "suite": "StyleAdapterTests"
+      },
+      {
+        "case": "testSolidUI",
+        "path": "Tests/MoleculeTests/RendererShellTests.swift",
+        "suite": "RendererShellTests"
+      },
+      {
+        "case": "testOptimisticCommitOrdering",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testOptimisticRefetchAndReplacement",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testConfirmationAndRetry",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testPromptSubmission",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testKeyboardCardAndDropdown",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testSurfaceGestures",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testNativeFieldBounds",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testScrollReveal",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
       }
     ],
-    "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeUI/StyleAdapters.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeUI/RendererActions.swift",
+      "Sources/MoleculeUI/RendererElements.swift"
+    ],
     "sourceSha256": "57078cbaab71c09d6607c613d98a4ac27cade2832e200f7f35ccbadf20dfe396",
     "status": "partial"
   },
@@ -17840,9 +18565,59 @@
         "case": "testFrameworkUI",
         "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
         "suite": "StyleAdapterTests"
+      },
+      {
+        "case": "testSvelteUI",
+        "path": "Tests/MoleculeTests/RendererShellTests.swift",
+        "suite": "RendererShellTests"
+      },
+      {
+        "case": "testOptimisticCommitOrdering",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testOptimisticRefetchAndReplacement",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testConfirmationAndRetry",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testPromptSubmission",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testKeyboardCardAndDropdown",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testSurfaceGestures",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testNativeFieldBounds",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testScrollReveal",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
       }
     ],
-    "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeUI/StyleAdapters.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeUI/RendererActions.swift",
+      "Sources/MoleculeUI/RendererElements.swift"
+    ],
     "sourceSha256": "69aff81c02def501c3729af694e3c9cf0d3313978d14a255c51234b1476ee5a5",
     "status": "partial"
   },
@@ -17893,9 +18668,59 @@
         "case": "testFrameworkUI",
         "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
         "suite": "StyleAdapterTests"
+      },
+      {
+        "case": "testVueUI",
+        "path": "Tests/MoleculeTests/RendererShellTests.swift",
+        "suite": "RendererShellTests"
+      },
+      {
+        "case": "testOptimisticCommitOrdering",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testOptimisticRefetchAndReplacement",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testConfirmationAndRetry",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testPromptSubmission",
+        "path": "Tests/MoleculeTests/RendererActionTests.swift",
+        "suite": "RendererActionTests"
+      },
+      {
+        "case": "testKeyboardCardAndDropdown",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testSurfaceGestures",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testNativeFieldBounds",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
+      },
+      {
+        "case": "testScrollReveal",
+        "path": "Tests/MoleculeTests/RendererElementTests.swift",
+        "suite": "RendererElementTests"
       }
     ],
-    "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeUI/StyleAdapters.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeUI/RendererActions.swift",
+      "Sources/MoleculeUI/RendererElements.swift"
+    ],
     "sourceSha256": "4cd5cf8c7c41442065858f9a8237b25517c7961f8b1434162216cfc0d836ff7f",
     "status": "partial"
   },
@@ -18274,11 +19099,32 @@
         "case": "testVueNestedHistorySnapshot",
         "path": "Tests/MoleculeTests/NavigationAdapterTests.swift",
         "suite": "NavigationAdapterTests"
+      },
+      {
+        "case": "testVueHooks",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testHTTPOrderingAndCleanup",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testOptimisticCommitAndRollback",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
+      },
+      {
+        "case": "testProviderIsolationAndLogger",
+        "path": "Tests/MoleculeTests/FrameworkHookTests.swift",
+        "suite": "FrameworkHookTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Frameworks.swift",
-      "Sources/MoleculeCore/NavigationAdapters.swift"
+      "Sources/MoleculeCore/NavigationAdapters.swift",
+      "Sources/MoleculeFeatures/FrameworkHooks.swift"
     ],
     "sourceSha256": "c76d6e32397cd0dd82815e30f1e1fc838ec3f6699589c16666be8ed89b46a52e",
     "status": "partial"

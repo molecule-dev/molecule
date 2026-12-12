@@ -144,14 +144,14 @@ public struct WebInlineStyle: Sendable {
 }
 
 extension WebInlineStyle {
-  fileprivate var arguments: [[String]] {
+  var arguments: [[String]] {
     declarations.filter { !$0.text.isEmpty }.map {
       [$0.name, $0.text, $0.value, $0.important ? "important" : ""]
     }
   }
   // Snapshot external writes before changing any declarations. Shorthand
   // assignments can change the computed values of several other properties.
-  fileprivate static let applyScript = """
+  static let applyScript = """
     const node = document.getElementById(elementID);
     if (!node?.style) return 'false';
     const css = node.style;

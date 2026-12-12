@@ -13,7 +13,7 @@ Store credentials in Keychain on Apple or wrap Linux storage in `SecureStorage` 
 
 ## Verification
 
-Run the following from this directory with Node 24, Python 3 and Swift 6.4.3 on Linux. Set `MOLECULE_TEST_MLCL` to an absolute path to the sibling mlcl checkout after running `npm ci` there. The Socket.IO test starts the published Molecule API bond on a temporary loopback port and verifies handshake authorization, room membership, presence and message delivery.
+Run the following from this directory with Node 24, Python 3 and Swift 6.4.3 on Linux. For contract evidence, install the browser as described below, set `MOLECULE_TEST_BROWSER=1`, set `NODE_PATH` to the installed mlcl checkout’s absolute `node_modules` path and set `MOLECULE_TEST_MLCL` to an absolute path to the sibling mlcl checkout after running `npm ci` there. The Socket.IO test starts the published Molecule API bond on a temporary loopback port and verifies handshake authorization, room membership, presence and message delivery.
 
 ```sh
 set -eo pipefail
@@ -30,7 +30,7 @@ python3 scripts/sync-fonts.py --check
 
 For live verification, set `MOLECULE_API_URL` to a disposable development API ending in `/api` and run `swift test --filter AuthLiveTests`. The tests create two users. CI generates a standard Express API with PostgreSQL via the pinned mlcl runner and checks server response codes separately.
 
-For the browser tests, run `npx playwright install chromium` from the installed mlcl checkout. Set `NODE_PATH` to its absolute `node_modules` path and run `MOLECULE_TEST_BROWSER=1 swift test --filter BrowserLiveTests` from the Swift package. The tests use the published preview hub and fixture runtime, including page navigation, request assertions and host ownership of inline styles.
+For the browser tests, run `npx playwright install chromium` from the installed mlcl checkout. Set `NODE_PATH` to its absolute `node_modules` path and run `MOLECULE_TEST_BROWSER=1 swift test --filter Browser` from the Swift package. The tests use the published preview hub and fixture runtime, including page navigation, request assertions and host ownership of inline styles.
 
 To test replay capture on synthetic pages, also set `MOL_E2E_RRWEB=1` and `MOL_E2E_RRWEB_SCRIPT` to the absolute path of a local `rrweb@1.1.3/dist/rrweb-all.min.js` bundle. Replays can include page text. Only enable them for non-sensitive test data. CI checks the archive digest before loading the bundle and verifies a full DOM snapshot.
 

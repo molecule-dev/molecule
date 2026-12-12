@@ -360,3 +360,103 @@ private actor HostBadgeProbe: CapacitorBadgePlugin {
     }
   #endif
 }
+
+extension HostAdapterTests {
+  func testBadgeCapabilities() async throws {
+    let absent = CapacitorBadge()
+    let unavailable = await absent.capabilities
+    XCTAssertFalse(unavailable.supported)
+    XCTAssertFalse(unavailable.requiresPermission)
+    let native = CapacitorBadge(plugin: HostBadgeProbe())
+    let real = await native.capabilities
+    XCTAssertTrue(real.supported && real.canClear && real.requiresPermission)
+    XCTAssertFalse(real.supportsText)
+    let web = CapacitorBadge(fallback: native)
+    let fallback = await web.capabilities
+    XCTAssertTrue(fallback.supported)
+    XCTAssertFalse(fallback.requiresPermission)
+    try await web.display(6)
+    let count = try await web.count()
+    XCTAssertEqual(count, 6)
+    try await web.clear()
+    let after = try await native.count()
+    XCTAssertEqual(after, 0)
+  }
+  func testPasteboardCapabilities() throws {
+    let bridge = ReactNativeClipboard(HostClipboardProbe())
+    XCTAssertFalse(bridge.hasContent)
+    XCTAssertTrue(bridge.capabilities.canReadImage && bridge.capabilities.canWriteImage)
+    XCTAssertFalse(bridge.capabilities.canReadHTML)
+    try bridge.write(.init(text: "words", html: "<p>content</p>"))
+    XCTAssertTrue(bridge.hasContent)
+    XCTAssertEqual(bridge.read(), .init(text: "words"))
+    bridge.clear()
+    XCTAssertFalse(bridge.hasContent)
+    XCTAssertEqual(bridge.read().text, "")
+  }
+  func testVibrationFallback() async throws {
+    var pulses: [[Int]] = []
+    let bridge = CapacitorFeedback(fallback: { pulses.append($0) })
+    XCTAssertTrue(bridge.capabilities.customPatterns)
+    try await bridge.playPattern([.impact(.soft), .pause(1), .impact(.rigid)])
+    try await bridge.impact()
+    try await bridge.notification(.error)
+    try await bridge.selection()
+    try await bridge.vibrate()
+    XCTAssertEqual(pulses, [[10], [35], [20], [40, 30, 40], [8], [300]])
+    XCTAssertFalse(CapacitorFeedback().capabilities.supported)
+  }
+  func testBrowserShareFields() async throws {
+    var payload: CapacitorShare.Payload?
+    let bridge = CapacitorShare(navigator: { payload = $0 })
+    let link = try XCTUnwrap(URL(string: "https://example.test/documents"))
+    let outcome = await bridge.share(
+      .init(title: "Document", text: "Summary", url: link, dialogTitle: "Native-only sheet"))
+    XCTAssertTrue(outcome.completed)
+    XCTAssertEqual(payload?.title, "Document")
+    XCTAssertEqual(payload?.text, "Summary")
+    XCTAssertEqual(payload?.url, link.absoluteString)
+    XCTAssertNil(payload?.dialogTitle)
+    XCTAssertNil(payload?.files)
+    let inactive = CapacitorShare(
+      plugin: .init(
+        canShare: { false },
+        send: { _ in
+          XCTFail()
+          return nil
+        }))
+    let blocked = await inactive.shareText("Unavailable")
+    XCTAssertFalse(blocked.completed)
+  }
+
+  func testSharedNetInfo() async throws {
+    let (updates, sink) = AsyncStream<ReactNativeNetwork.NetInfo>.makeStream()
+    let source = ReactNativeNetwork { updates }.shared()
+    XCTAssertTrue(source.capabilities.canDetectCellularGeneration)
+    XCTAssertTrue(source.capabilities.canDetectMetered)
+    XCTAssertFalse(source.capabilities.canEstimateSpeed)
+    var first = source.changes().makeAsyncIterator()
+    let finish = Task {
+      try? await Task.sleep(for: .seconds(3))
+      sink.finish()
+    }
+    defer {
+      finish.cancel()
+      sink.finish()
+    }
+    sink.yield(.init(type: "wifi", isConnected: true))
+    let one = await first.next()
+    XCTAssertEqual(one?.link, .wifi)
+    var second = source.monitor.updates().makeAsyncIterator()
+    let snapshot = await second.next()
+    XCTAssertEqual(snapshot?.type, .wifi)
+    sink.yield(.init(type: "none", isConnected: false))
+    let left = await first.next()
+    let right = await second.next()
+    XCTAssertEqual(left?.link, .offline)
+    XCTAssertEqual(right?.connected, false)
+    sink.finish()
+    let last = await first.next()
+    XCTAssertNil(last)
+  }
+}

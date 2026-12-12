@@ -3056,9 +3056,22 @@ jobs:
       - name: Install CLI and the published Socket.IO API bond
         working-directory: mlcl
         run: npm ci
+      - uses: ./mlcl/.github/actions/test-browser
+      - name: Verify and extract the optional Chromium replay bundle
+        run: |
+          (
+            cd "$RUNNER_TEMP"
+            npm pack --ignore-scripts --silent rrweb@1.1.3
+            echo "82dd99769a10b11a8b6fcb90f0cca05dcbdbd258688d7669a4b20550b0c1c8d3  rrweb-1.1.3.tgz" | sha256sum --check
+            tar -xzf rrweb-1.1.3.tgz package/dist/rrweb-all.min.js
+          )
       - name: Check formatting, build, test and reconcile evidence
         working-directory: swift
         env:
+          NODE_PATH: ${{ github.workspace }}/mlcl/node_modules
+          MOLECULE_TEST_BROWSER: '1'
+          MOL_E2E_RRWEB: '1'
+          MOL_E2E_RRWEB_SCRIPT: ${{ runner.temp }}/package/dist/rrweb-all.min.js
           MOLECULE_TEST_MLCL: ${{ github.workspace }}/mlcl
         shell: bash
         run: |
@@ -3083,23 +3096,6 @@ jobs:
           name: swift-e2e-receipt
           path: mlcl/swift-e2e-receipt.json
           if-no-files-found: error
-
-      - uses: ./mlcl/.github/actions/test-browser
-      - name: Exercise Swift browser bindings in Chromium
-        working-directory: swift
-        env:
-          NODE_PATH: ${{ github.workspace }}/mlcl/node_modules
-          MOLECULE_TEST_BROWSER: '1'
-          MOL_E2E_RRWEB: '1'
-          MOL_E2E_RRWEB_SCRIPT: ${{ runner.temp }}/package/dist/rrweb-all.min.js
-        run: |
-          (
-            cd "$RUNNER_TEMP"
-            npm pack --ignore-scripts --silent rrweb@1.1.3
-            echo "82dd99769a10b11a8b6fcb90f0cca05dcbdbd258688d7669a4b20550b0c1c8d3  rrweb-1.1.3.tgz" | sha256sum --check
-            tar -xzf rrweb-1.1.3.tgz package/dist/rrweb-all.min.js
-          )
-          swift test -Xswiftc -warnings-as-errors --filter BrowserLiveTests
 
   swift-parity-macos:
     runs-on: macos-latest

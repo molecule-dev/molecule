@@ -588,15 +588,7 @@ extension DeviceBonds {
     provider.change(isActive ? .active : .background, at: date)
   }
   public func networkStatusChange(connected: Bool, connectionType: String) {
-    let link: NetworkStatus.Link
-    switch connectionType.lowercased() {
-    case "wifi": link = .wifi
-    case "cellular": link = .cellular
-    case "ethernet": link = .wired
-    case "none": link = .offline
-    default: link = .other
-    }
-    provider.update(network: .init(link: connected ? link : .offline, expensive: link == .cellular))
+    provider.receiveNetwork(connected: connected, kind: connectionType)
   }
 }
 

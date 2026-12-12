@@ -30,6 +30,8 @@
         AnyView(MoleculeCard("Details") { Text("Ada") }),
         AnyView(MoleculeModal("Settings") { Text("Account") }),
         AnyView(MoleculeToast("Saved") {}),
+        AnyView(MoleculeFeedback("Save failed", isError: true)),
+        AnyView(MoleculeFeedback("Saved", isError: false)),
         AnyView(
           MoleculeTable(
             id: "members", rows: [member], columns: [MoleculeColumn<User>("ID", value: { $0.id })])),

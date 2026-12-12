@@ -80,10 +80,13 @@ private actor TestCamera: DeviceCamera {
   var count = 0
   var unregistered = false
   var delay = false
+  var pending: CheckedContinuation<String, Never>?
+  var hold = false
   func permissionStatus(request: Bool) -> String { permission }
   func register(projectID: String?, vapidPublicKey: String?) async throws -> String {
     calls.append(projectID)
     vapid = vapidPublicKey
+    if hold { return await withCheckedContinuation { pending = $0 } }
     if delay { try await Task.sleep(for: .seconds(10)) }
     return value
   }
@@ -431,3 +434,70 @@ final class DeviceDataTests: XCTestCase {
     }
   }
 #endif
+
+extension DeviceDataTests {
+  @MainActor private func waitForRegistration(_ transport: TestPushTransport) async throws {
+    let end = ContinuousClock.now.advanced(by: .seconds(3))
+    while transport.pending == nil {
+      if ContinuousClock.now > end { throw URLError(.timedOut) }
+      try await Task.sleep(for: .milliseconds(1))
+    }
+  }
+  @MainActor func testLateRegistration() async throws {
+    let transport = TestPushTransport()
+    transport.hold = true
+    let client = CapacitorPush(transport, timeout: .milliseconds(100))
+    let pending = Task { try await client.register() }
+    try await waitForRegistration(transport)
+    let reply = try XCTUnwrap(transport.pending)
+    transport.pending = nil
+    let cleanup = Task {
+      try? await Task.sleep(for: .seconds(2))
+      reply.resume(returning: "obsolete")
+    }
+    do {
+      _ = try await pending.value
+      XCTFail("Timeout returned a token")
+    } catch CapacitorPush.Failure.registrationTimedOut {}
+    transport.hold = false
+    transport.value = "current"
+    let current = try await client.register()
+    cleanup.cancel()
+    await cleanup.value
+    await Task.yield()
+    XCTAssertEqual(client.token, current)
+    XCTAssertEqual(client.token?.value, "current")
+  }
+  @MainActor func testRegistrationOwnership() async throws {
+    let transport = TestPushTransport()
+    transport.hold = true
+    let client = ReactNativePush(
+      transport, platform: .android, projectID: "project", androidChannelID: "updates")
+    let pending = Task { try await client.register() }
+    try await waitForRegistration(transport)
+    let reply = try XCTUnwrap(transport.pending)
+    transport.pending = nil
+    transport.hold = false
+    transport.value = "expo-replacement"
+    try await client.nativeTokenChanged("native")
+    reply.resume(returning: "late")
+    do {
+      _ = try await pending.value
+      XCTFail("Obsolete token replaced new registration")
+    } catch is CancellationError {}
+    XCTAssertEqual(client.token?.value, "expo-replacement")
+    XCTAssertEqual(transport.channels, ["updates": "updates"])
+    XCTAssertEqual(transport.calls, ["project", "project"])
+    transport.hold = true
+    let last = Task { try await client.register() }
+    try await waitForRegistration(transport)
+    let after = try XCTUnwrap(transport.pending)
+    client.destroy()
+    after.resume(returning: "after-destroy")
+    do {
+      _ = try await last.value
+      XCTFail()
+    } catch is CancellationError {}
+    XCTAssertNil(client.token)
+  }
+}

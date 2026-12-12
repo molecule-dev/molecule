@@ -954,7 +954,7 @@ public struct AuthShellParts: Equatable, Sendable {
     request.httpBody = try JSONEncoder().encode(body)
     let result = try await transport.send(request)
     guard (200..<300).contains(result.status) else {
-      throw AuthError.rejected(status: result.status, key: nil)
+      throw SettingsIssue.rejection(result, submitted: body)
     }
     guard await auth.user?.id == user else { throw AuthError.notSignedIn }
     return result.data
@@ -974,8 +974,10 @@ public struct AuthShellParts: Equatable, Sendable {
       setup = result
     } catch {
       if ticket == attempt {
-        failure = t(
-          "settings.twoFactorSetupFailed", defaultValue: "Could not start two-factor setup.")
+        failure =
+          (error as? SettingsIssue)?.message
+          ?? t(
+            "settings.twoFactorSetupFailed", defaultValue: "Could not start two-factor setup.")
       }
     }
   }
@@ -999,7 +1001,9 @@ public struct AuthShellParts: Equatable, Sendable {
       setup = nil
     } catch {
       if ticket == attempt {
-        failure = t("settings.twoFactorFailed", defaultValue: "Could not verify the code.")
+        failure =
+          (error as? SettingsIssue)?.message
+          ?? t("settings.twoFactorFailed", defaultValue: "Could not verify the code.")
       }
     }
   }

@@ -151,6 +151,29 @@ import Observation
 
 /// The injected transport may carry an existing cookie session. Supplying
 /// a bearer model instead binds every request to the active authenticated ID.
+/// Only a short, plain server message is suitable for a settings alert.
+/// Never surface a transport dump, submitted value, or credential in an alert.
+public struct SettingsIssue: Error, Equatable, Sendable {
+  public let message: String
+  public init(_ message: String) { self.message = message }
+  static func rejection(_ result: HTTPResult, submitted: [String: String] = [:]) -> any Error {
+    struct Details: Decodable { let error, errorKey, message: String? }
+    let body = try? JSONDecoder().decode(Details.self, from: result.data)
+    if let raw = body?.error ?? body?.message {
+      let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      if !text.isEmpty, text.utf8.count <= 400, !text.contains("://"), !text.contains("<"),
+        !text.contains("{"),
+        text.rangeOfCharacter(from: .controlCharacters) == nil,
+        !text.lowercased().contains("bearer "),
+        !submitted.values.contains(where: { !$0.isEmpty && text.contains($0) })
+      {
+        return SettingsIssue(text)
+      }
+    }
+    return AuthError.rejected(status: result.status, key: body?.errorKey)
+  }
+}
+
 public struct SettingsAPI: Sendable {
   public let baseURL: URL
   private let transport: any HTTPTransport
@@ -187,8 +210,7 @@ public struct SettingsAPI: Sendable {
     }
     let response = try await transport.send(request)
     guard (200...299).contains(response.status) else {
-      let problem = try? JSONDecoder().decode([String: String].self, from: response.data)
-      throw AuthError.rejected(status: response.status, key: problem?["errorKey"])
+      throw SettingsIssue.rejection(response, submitted: fields ?? [:])
     }
     return response.data
   }
@@ -220,6 +242,19 @@ public struct SettingsAPI: Sendable {
     public let id, name, platform: String
     public let lastSeen: String?
     public let isCurrent, hasPushSubscription: Bool?
+    private enum CodingKeys: String, CodingKey {
+      case id, name, platform, lastSeen, isCurrent, hasPushSubscription
+    }
+    public init(from decoder: Decoder) throws {
+      let values = try decoder.container(keyedBy: CodingKeys.self)
+      id = try values.decode(String.self, forKey: .id)
+      platform = try values.decodeIfPresent(String.self, forKey: .platform) ?? ""
+      let raw = try values.decodeIfPresent(String.self, forKey: .name) ?? ""
+      name = raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? platform : raw
+      lastSeen = try values.decodeIfPresent(String.self, forKey: .lastSeen)
+      isCurrent = try values.decodeIfPresent(Bool.self, forKey: .isCurrent)
+      hasPushSubscription = try values.decodeIfPresent(Bool.self, forKey: .hasPushSubscription)
+    }
   }
   public func devices(_ user: String) async throws -> [Device] {
     try JSONDecoder().decode([Device].self, from: await request(["devices"], user: user))
@@ -291,6 +326,7 @@ public struct SettingsAPI: Sendable {
   public private(set) var twoFactorEnabled = false
   public private(set) var pushEnabled = false
   public private(set) var setupSecret: String?
+  public private(set) var authenticator: SettingsAuthenticator?
   public private(set) var error: String?
   public private(set) var emailError: String?
   public private(set) var pendingDevice: String?
@@ -309,11 +345,25 @@ public struct SettingsAPI: Sendable {
     name = user.name ?? ""
     email = user.email ?? ""
     self.auth = auth
+    if twoFactor {
+      self.authenticator = SettingsAuthenticator(
+        user: user.id, enabled: false, auth: auth, baseURL: api.baseURL)
+    }
     self.api = api
     self.twoFactor = twoFactor
     self.push = push
     self.onProfile = onProfile
     self.onClose = onClose
+  }
+  public func receive(_ value: User) {
+    guard value.id == user.id else {
+      switchAccount(value)
+      return
+    }
+    if name == user.name ?? "" { name = value.name ?? "" }
+    if email == user.email ?? "" { email = value.email ?? "" }
+    version = UUID()
+    user = value
   }
   public func switchAccount(_ user: User) {
     generation = UUID()
@@ -329,6 +379,10 @@ public struct SettingsAPI: Sendable {
     emailError = nil
     pendingDevice = nil
     setupSecret = nil
+    authenticator?.cancel()
+    authenticator =
+      twoFactor
+      ? SettingsAuthenticator(user: user.id, enabled: false, auth: auth, baseURL: api.baseURL) : nil
     loading = false
     saving = false
     busy = false
@@ -338,7 +392,9 @@ public struct SettingsAPI: Sendable {
   }
   private func report(_ problem: any Error) {
     let fallback = t("auth.error.requestFailed", defaultValue: "Request failed")
-    if case AuthError.rejected(_, let key?) = problem {
+    if let issue = problem as? SettingsIssue {
+      error = issue.message
+    } else if case AuthError.rejected(_, let key?) = problem {
       error = t(key, defaultValue: fallback)
     } else {
       error = fallback
@@ -349,7 +405,13 @@ public struct SettingsAPI: Sendable {
     guard !saving, let profile = try? await api.profile(user.id), ticket == reading,
       revision == version, !saving
     else { return }
-    if twoFactor { twoFactorEnabled = profile.twoFactorEnabled ?? false }
+    if twoFactor {
+      twoFactorEnabled = profile.twoFactorEnabled ?? false
+      if authenticator?.enabled != twoFactorEnabled {
+        authenticator = SettingsAuthenticator(
+          user: user.id, enabled: twoFactorEnabled, auth: auth, baseURL: api.baseURL)
+      }
+    }
     oauth = profile.oauthServer?.isEmpty == false
     guard profile.id == user.id else { return }
     if name == user.name ?? "" { name = profile.name ?? "" }
@@ -369,10 +431,9 @@ public struct SettingsAPI: Sendable {
     await refreshProfile(ticket)
     let (rows, plan, levels) = await (sessions, current, tiers)
     guard ticket == reading else { return }
-    if let rows {
-      devices = rows
-      pushEnabled = rows.first { $0.isCurrent == true }?.hasPushSubscription == true
-    }
+    devices = rows ?? []
+    pushEnabled =
+      (devices.first { $0.isCurrent == true } ?? devices.first)?.hasPushSubscription == true
     self.plan = plan
     offers = (levels ?? []).filter { $0.key != plan?.planKey }.flatMap { tier in
       tier.prices.compactMap { price in
@@ -432,12 +493,16 @@ public struct SettingsAPI: Sendable {
       guard epoch == generation else { return }
       devices.removeAll { $0.id == device }
       pendingDevice = nil
+      if let rows = try? await api.devices(user.id), epoch == generation {
+        devices = rows.filter { $0.id != device }
+      }
     }
   }
   public func setPush(_ enabled: Bool) async {
     guard let push, enabled != pushEnabled else { return }
     let epoch = generation
     await perform {
+      if !enabled { pushEnabled = false }
       try await push(enabled)
       if epoch == generation { pushEnabled = enabled }
     }
@@ -461,7 +526,10 @@ public struct SettingsAPI: Sendable {
       let status = try await auth.verifyTwoFactor(
         action: twoFactorEnabled ? .disable : .enable, token: token)
       guard epoch == generation else { return }
-      twoFactorEnabled = status.twoFactorEnabled == true
+      guard status.twoFactorEnabled == !twoFactorEnabled else { throw AuthError.invalidResponse }
+      twoFactorEnabled.toggle()
+      authenticator = SettingsAuthenticator(
+        user: user.id, enabled: twoFactorEnabled, auth: auth, baseURL: api.baseURL)
       setupSecret = nil
     }
   }
@@ -650,11 +718,13 @@ public struct SettingsAPI: Sendable {
     @Binding private var dark: Bool
     @FocusState private var active: AccountForm.Field?
     @State private var passwordForm = AccountForm(.changePassword)
-    @State private var code = ""
     @State private var confirmingDelete = false
     @State private var password = ""
     @State private var cancelling = false
     private let platform, client: String
+    private let renderDevice: ((SettingsAPI.Device) -> AnyView)?
+    @State private var changing = false
+    @State private var upgrading = false
     private let online: Bool
     private let planFallback, upgradeTo: String?
     private let navigate: (String) -> Void
@@ -663,12 +733,15 @@ public struct SettingsAPI: Sendable {
       platform: String = ProcessInfo.processInfo.operatingSystemVersionString,
       client: String = ProcessInfo.processInfo.processName, online: Bool,
       planFallback: String? = nil, upgradeTo: String? = nil,
+      renderDevice: ((SettingsAPI.Device) -> AnyView)? = nil,
       navigate: @escaping (String) -> Void = { _ in }
     ) {
       self.state = state
       _dark = dark
-      self.platform = platform
-      self.client = client
+      self.renderDevice = renderDevice
+      let fallback = t("settings.unknown", defaultValue: "Unknown")
+      self.platform = platform.isEmpty ? fallback : platform
+      self.client = client.isEmpty ? fallback : client
       self.online = online
       self.planFallback = planFallback
       self.upgradeTo = upgradeTo
@@ -693,77 +766,66 @@ public struct SettingsAPI: Sendable {
     }
     private var authentication: some View {
       MoleculeCard(t("settings.authentication", defaultValue: "Authentication")) {
-        DisclosureGroup(t("settings.changePassword", defaultValue: "Change password")) {
-          MoleculeInput(
-            t("settings.changePasswordModal.currentPassword", defaultValue: "Current password"),
-            id: "old-password", text: $passwordForm.currentPassword, kind: .password)
-          MoleculeInput(
-            t("settings.changePasswordModal.newPassword", defaultValue: "New password"),
-            id: "new-password", text: $passwordForm.password, kind: .newPassword)
-          MoleculeInput(
-            t("auth.signup.confirmPassword", defaultValue: "Confirm password"),
-            id: "confirm-password", text: $passwordForm.confirmation, kind: .newPassword)
-          MoleculeButton(
-            t("settings.changePassword", defaultValue: "Change password"), id: "change-password"
-          ) {
-            Task {
-              await state.changePassword(passwordForm)
-              if state.error == nil { passwordForm = AccountForm(.changePassword) }
-            }
-          }.disabled(!passwordForm.errors.isEmpty)
-        }
-        if state.twoFactor {
-          Text(t("settings.twoFactorAuthentication", defaultValue: "Two-factor authentication"))
-            .font(theme.bodyFont)
-          if let secret = state.setupSecret {
-            Text(secret).font(theme.codeFont).textSelection(.enabled).privacySensitive()
-            Button(t("common.cancel", defaultValue: "Cancel")) {
-              state.cancelSetup()
-              code = ""
-            }
-          }
-          if state.setupSecret != nil || state.twoFactorEnabled {
+        Button(t("settings.changePassword", defaultValue: "Change password")) { changing = true }
+          .sheet(isPresented: $changing, onDismiss: { passwordForm = AccountForm(.changePassword) })
+        {
+          VStack(spacing: theme.spacing) {
+            if let error = state.error { MoleculeFeedback(error, isError: true) }
             MoleculeInput(
-              t("settings.twoFactorCode", defaultValue: "Authentication code"),
-              id: "settings-factor-code", text: $code, kind: .code)
-            Button(
-              state.twoFactorEnabled
-                ? t("settings.twoFactorDisable", defaultValue: "Disable")
-                : t("settings.twoFactorEnable", defaultValue: "Enable")
+              t("settings.changePasswordModal.currentPassword", defaultValue: "Current password"),
+              id: "old-password", text: $passwordForm.currentPassword, kind: .password)
+            MoleculeInput(
+              t("settings.changePasswordModal.newPassword", defaultValue: "New password"),
+              id: "new-password", text: $passwordForm.password, kind: .newPassword)
+            MoleculeInput(
+              t("auth.signup.confirmPassword", defaultValue: "Confirm password"),
+              id: "confirm-password", text: $passwordForm.confirmation, kind: .newPassword)
+            MoleculeButton(
+              t("settings.changePassword", defaultValue: "Change password"), id: "change-password"
             ) {
               Task {
-                await state.verifyCode(code)
-                code = ""
+                await state.changePassword(passwordForm)
+                if state.error == nil { changing = false }
               }
-            }.disabled(code.isEmpty)
-          } else {
-            Button(t("settings.twoFactorEnable", defaultValue: "Enable")) {
-              Task { await state.startSetup() }
-            }
-          }
+            }.disabled(!passwordForm.errors.isEmpty)
+            Button(t("common.cancel", defaultValue: "Cancel")) { changing = false }
+              .keyboardShortcut(.cancelAction)
+          }.padding(theme.spacing)
         }
+        #if canImport(ImageIO)
+          if state.twoFactor, let authenticator = state.authenticator {
+            MoleculeAuthenticatorSection(authenticator)
+          }
+        #endif
       }
     }
     private var devices: some View {
       MoleculeCard(t("settings.devices", defaultValue: "Devices")) {
+        if state.devices.isEmpty && !state.loading {
+          Text(t("settings.noDevices", defaultValue: "No devices"))
+        }
         ForEach(state.devices) { device in
-          HStack(spacing: theme.spacing) {
-            VStack(alignment: .leading, spacing: theme.spacing) {
-              Text(device.name)
-              Text(device.platform).font(theme.captionFont)
-              if let last = device.lastSeen { Text(last).font(theme.captionFont) }
-            }
-            Spacer()
-            if device.isCurrent == true {
-              Text(t("settings.thisDevice", defaultValue: "This device"))
-            } else if state.pendingDevice == device.id {
-              Button(t("common.cancel", defaultValue: "Cancel")) { state.confirmRevocation(nil) }
-              Button(t("common.confirm", defaultValue: "Confirm"), role: .destructive) {
-                Task { await state.revoke() }
+          if let renderDevice {
+            renderDevice(device)
+          } else {
+            HStack(spacing: theme.spacing) {
+              VStack(alignment: .leading, spacing: theme.spacing) {
+                Text(device.name)
+                Text(device.platform).font(theme.captionFont)
+                if let last = device.lastSeen { Text(last).font(theme.captionFont) }
               }
-            } else {
-              Button(t("settings.revoke", defaultValue: "Revoke")) {
-                state.confirmRevocation(device.id)
+              Spacer()
+              if device.isCurrent == true {
+                Text(t("settings.thisDevice", defaultValue: "This device"))
+              } else if state.pendingDevice == device.id {
+                Button(t("common.cancel", defaultValue: "Cancel")) { state.confirmRevocation(nil) }
+                Button(t("common.confirm", defaultValue: "Confirm"), role: .destructive) {
+                  Task { await state.revoke() }
+                }
+              } else {
+                Button(t("settings.revoke", defaultValue: "Revoke")) {
+                  state.confirmRevocation(device.id)
+                }
               }
             }
           }
@@ -776,10 +838,23 @@ public struct SettingsAPI: Sendable {
         if let upgradeTo {
           Button(t("settings.upgrade", defaultValue: "Upgrade")) { navigate(upgradeTo) }
         }
-        ForEach(state.offers) { offer in
-          Button(offer.name + " · " + offer.price + " / " + offer.period) {
-            Task { await state.checkout(offer.id) { openURL($0) } }
-          }
+        if !state.offers.isEmpty {
+          Button(t("settings.upgrade", defaultValue: "Upgrade")) { upgrading = true }
+            .sheet(isPresented: $upgrading) {
+              VStack(spacing: theme.spacing) {
+                if let error = state.error { MoleculeFeedback(error, isError: true) }
+                ForEach(state.offers) { offer in
+                  Button(offer.name + " · " + offer.price + " / " + offer.period) {
+                    Task {
+                      await state.checkout(offer.id) { openURL($0) }
+                      if state.error == nil { upgrading = false }
+                    }
+                  }.disabled(state.busy)
+                }
+                Button(t("common.cancel", defaultValue: "Cancel")) { upgrading = false }
+                  .keyboardShortcut(.cancelAction)
+              }.padding(theme.spacing)
+            }
         }
         if state.plan?.isFree == false {
           Button(
@@ -803,21 +878,25 @@ public struct SettingsAPI: Sendable {
         Button(t("settings.deleteAccount", defaultValue: "Delete account"), role: .destructive) {
           confirmingDelete = true
         }
-        if confirmingDelete {
-          MoleculeInput(
-            t("auth.login.password", defaultValue: "Password"), id: "delete-password",
-            text: $password, kind: .password)
-          Button(t("common.cancel", defaultValue: "Cancel")) {
-            confirmingDelete = false
-            password = ""
-          }
-          Button(t("settings.deleteAccount", defaultValue: "Delete account"), role: .destructive) {
-            Task {
-              await state.delete(password: password)
-              password = ""
+        .sheet(isPresented: $confirmingDelete, onDismiss: { password = "" }) {
+          VStack(spacing: theme.spacing) {
+            if let error = state.error { MoleculeFeedback(error, isError: true) }
+            MoleculeInput(
+              t("auth.login.password", defaultValue: "Password"), id: "delete-password",
+              text: $password, kind: .password)
+            Button(t("common.cancel", defaultValue: "Cancel")) {
               confirmingDelete = false
-            }
-          }.disabled(password.isEmpty)
+              password = ""
+            }.keyboardShortcut(.cancelAction)
+            Button(t("settings.deleteAccount", defaultValue: "Delete account"), role: .destructive)
+            {
+              Task {
+                await state.delete(password: password)
+                password = ""
+                if state.error == nil { confirmingDelete = false }
+              }
+            }.disabled(password.isEmpty || state.busy)
+          }.padding(theme.spacing)
         }
       }
     }
@@ -854,8 +933,9 @@ public struct SettingsAPI: Sendable {
       .environment(state)
       .task(id: state.user.id) {
         passwordForm = AccountForm(.changePassword)
-        code = ""
         password = ""
+        changing = false
+        upgrading = false
         confirmingDelete = false
         cancelling = false
         await state.refresh()

@@ -143,18 +143,18 @@
     }
   }
 
-  struct MoleculeFeedback: View {
+  public struct MoleculeFeedback: View {
     @Environment(\.moleculeTheme) private var theme
     @AccessibilityFocusState private var focused: Bool
     let message: String
     let isError: Bool
 
-    init(_ message: String, isError: Bool) {
+    public init(_ message: String, isError: Bool) {
       self.message = message
       self.isError = isError
     }
 
-    var body: some View {
+    public var body: some View {
       let background = isError ? "errorLight" : "successLight"
       Label(message, systemImage: isError ? "exclamationmark.triangle" : "checkmark.circle")
         .font(theme.captionFont)

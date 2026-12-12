@@ -668,6 +668,7 @@ public struct PreviewProvider: E2EProvider {
 public struct PlaywrightProvider: E2EProvider {
   public enum Browser: String, Sendable, Codable { case chromium, firefox, webkit }
   public struct LaunchOptions: Sendable, Codable {
+    public var clipboard: Bool
     public var executablePath: String?
     public var channel: String?
     public var args: [String]
@@ -675,12 +676,13 @@ public struct PlaywrightProvider: E2EProvider {
     public var timeout: Int?
     public init(
       executablePath: String? = nil, channel: String? = nil, args: [String] = [],
-      slowMo: Int? = nil, timeout: Int? = nil
+      slowMo: Int? = nil, timeout: Int? = nil, clipboard: Bool = false
     ) {
       self.executablePath = executablePath
       self.channel = channel
       self.args = args
       self.slowMo = slowMo
+      self.clipboard = clipboard
       self.timeout = timeout
     }
   }
@@ -803,7 +805,8 @@ public struct PlaywrightProvider: E2EProvider {
       const send = msg => process.stdout.write(JSON.stringify(msg) + '\n')
       const pageId = 'playwright'
       async function main() {
-        const launch = () => require('@playwright/test')[config.browser].launch({headless:config.headless,...config.launchOptions})
+        const { clipboard, ...launchOptions } = config.launchOptions
+        const launch = () => require('@playwright/test')[config.browser].launch({headless:config.headless,...launchOptions})
         let browser
         try { browser = await launch() } catch (error) {
           if (!config.installArgs || !/Executable doesn't exist/.test(error.message)) throw error
@@ -815,6 +818,11 @@ public struct PlaywrightProvider: E2EProvider {
         try {
           const o = config.options
           const context = await browser.newContext({baseURL:o.baseURL,viewport:o.viewport})
+          if (clipboard) {
+            const url = new URL(o.baseURL)
+            if (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || config.browser !== "chromium") throw Error("Clipboard permission is scoped to loopback Chromium fixtures")
+            await context.grantPermissions(["clipboard-read","clipboard-write"],{origin:url.origin})
+          }
           context.setDefaultTimeout(o.timeout)
           context.setDefaultNavigationTimeout(o.navigationTimeout)
           const runtime = require.resolve.paths('@molecule/app-e2e-fixtures-default')

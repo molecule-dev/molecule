@@ -33,6 +33,10 @@ public actor JWTClient<Profile: Codable & Sendable> {
   }
   public struct Configuration: Sendable {
     public var authScheme = "Bearer"
+    public var timeout: TimeInterval = 10
+    public var notifyLogout = true
+    public var mapProfilePatch: (@Sendable (Data) throws -> Data)?
+    fileprivate var customProfile = false
     public var profileEndpoint: (@Sendable (Profile) throws -> String)?
     public var changePasswordEndpoint: (@Sendable (Profile) throws -> String)?
     public var paths: [Operation: String] = [:]
@@ -46,9 +50,152 @@ public actor JWTClient<Profile: Codable & Sendable> {
       try JSONDecoder().decode(Session.self, from: $0)
     }
     public var mapProfile: @Sendable (Data) throws -> Profile = {
-      try JSONDecoder().decode(Profile.self, from: $0)
+      let bytes = $0
+      if let root = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+        let nested = (root["props"] as? [String: Any]) ?? (root["user"] as? [String: Any])
+      {
+        return try JSONDecoder().decode(
+          Profile.self, from: JSONSerialization.data(withJSONObject: nested))
+      }
+      return try JSONDecoder().decode(Profile.self, from: bytes)
     }
+    { didSet { customProfile = true } }
     public init() {}
+  }
+  public enum Status: String, Sendable { case loading, authenticated, unauthenticated, unavailable }
+  public struct State: Sendable {
+    public let user: Profile?
+    public let status: Status
+    public let initialized: Bool
+    public let verifying: Bool
+    public let sessionRevision: UInt64
+    public var authenticated: Bool { user != nil }
+  }
+  public private(set) var sessionRevision: UInt64 = 0
+  private var initialized = false
+  private var unavailable = false
+  private var starting: Task<Void, Never>?
+  private var verification: Task<Profile?, Error>?
+  private var verifying = false
+  private var snapshots: [UUID: AsyncStream<State>.Continuation] = [:]
+  private var deadlines: [UUID: OperationDeadline<HTTPResult>] = [:]
+  private var snapshot: State {
+    let status: Status
+    if current != nil {
+      status = .authenticated
+    } else if unavailable {
+      status = .unavailable
+    } else {
+      status = initialized ? .unauthenticated : .loading
+    }
+    return .init(
+      user: user, status: status, initialized: initialized, verifying: verifying,
+      sessionRevision: sessionRevision)
+  }
+  private func publish() { for output in snapshots.values { output.yield(snapshot) } }
+  private func forget(_ id: UUID) { snapshots[id] = nil }
+
+  /// Read cached identity immediately; verification remains separate so a
+  /// temporarily unavailable API cannot erase a previously accepted account.
+  public func getState() async -> State {
+    if !initialized && !closed {
+      if starting == nil {
+        let ticket = epoch
+        starting = Task { [weak self] in await self?.seed(ticket) }
+      }
+      await starting?.value
+    }
+    return snapshot
+  }
+  public func subscribe() async -> AsyncStream<State> {
+    _ = await getState()
+    let pair = AsyncStream<State>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    guard !closed else {
+      pair.continuation.finish()
+      return pair.stream
+    }
+    let id = UUID()
+    snapshots[id] = pair.continuation
+    pair.continuation.yield(snapshot)
+    pair.continuation.onTermination = { [weak self] _ in Task { await self?.forget(id) } }
+    return pair.stream
+  }
+  private func seed(_ ticket: UUID) async {
+    defer { starting = nil }
+    do {
+      let data = try await storage.get(key, as: Session.self)
+      try check(ticket)
+      initialized = true
+      guard let data, config.shouldRestore(data.user) else {
+        if data != nil {
+          try await commit(nil, .restored(nil), ticket: ticket)
+        } else {
+          publish()
+          emit(.restored(nil))
+        }
+        return
+      }
+      try validate(data)
+      current = data
+      sessionRevision &+= 1
+      verifying = true
+      publish()
+      verification = Task { [weak self] in
+        guard let self else { throw CancellationError() }
+        return try await self.verifyStored(data, ticket: ticket)
+      }
+    } catch {
+      if ticket == epoch && !closed {
+        unavailable = true
+        initialized = true
+        publish()
+        emit(.unavailable)
+      }
+    }
+  }
+  public func whenRestored() async {
+    await starting?.value
+    _ = await verification?.result
+  }
+  @discardableResult public func initialize() async throws -> Profile? {
+    guard !closed else { throw CancellationError() }
+    _ = await getState()
+    if verifying, let verification { return try await verification.value }
+    return user
+  }
+  private func validate(_ session: Session) throws {
+    guard !identity(session.user).isEmpty,
+      (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(session.user)))
+        is [String: Any],
+      !session.accessToken.isEmpty, session.accessToken.utf8.allSatisfy({ (33...126).contains($0) })
+    else { throw AuthError.invalidResponse }
+  }
+  public func setUser(_ profile: Profile) async throws {
+    guard var value = current else { throw AuthError.notSignedIn }
+    guard identity(profile) == identity(value.user) else { throw AuthError.invalidResponse }
+    value.user = profile
+    try await commit(value, .changed(profile), ticket: epoch)
+  }
+  private func merged(_ bytes: Data, over original: Profile) throws -> Profile {
+    let old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(original))
+    guard var merged = old as? [String: Any] else { throw AuthError.invalidResponse }
+    let raw = try config.mapProfilePatch?(bytes) ?? bytes
+    guard let body = try JSONSerialization.jsonObject(with: raw) as? [String: Any] else {
+      throw AuthError.invalidResponse
+    }
+    let patch = (body["props"] as? [String: Any]) ?? (body["user"] as? [String: Any]) ?? body
+    if config.customProfile, config.mapProfilePatch == nil,
+      let mapped = try? config.mapProfile(bytes)
+    {
+      let fields = try JSONSerialization.jsonObject(with: JSONEncoder().encode(mapped))
+      guard let fields = fields as? [String: Any] else { throw AuthError.invalidResponse }
+      merged.merge(fields) { _, new in new }
+      for (key, value) in patch where value is NSNull { merged[key] = value }
+    } else {
+      merged.merge(patch) { _, new in new }
+    }
+    return try JSONDecoder().decode(
+      Profile.self, from: JSONSerialization.data(withJSONObject: merged))
   }
   public enum Event: Sendable {
     case restored(Profile?)
@@ -66,6 +213,7 @@ public actor JWTClient<Profile: Codable & Sendable> {
   private let identity: @Sendable (Profile) -> String
   private var current: Session?
   private var timer: Task<Void, Never>?
+  private var renewal: (ticket: UUID, task: Task<Void, Error>)?
   private var observers: [UUID: AsyncStream<Event>.Continuation] = [:]
   private var waiting: [CheckedContinuation<Void, Never>] = []
   private var writing = false
@@ -85,6 +233,7 @@ public actor JWTClient<Profile: Codable & Sendable> {
       baseURL.scheme == "https"
         || (baseURL.scheme == "http"
           && ["127.0.0.1", "localhost", "[::1]"].contains(baseURL.host)),
+      configuration.timeout.isFinite, configuration.timeout > 0, configuration.timeout <= 86400,
       !configuration.authScheme.isEmpty,
       configuration.authScheme.utf8.allSatisfy({ (33...126).contains($0) }),
       configuration.rejectionStatuses.allSatisfy({ (400...499).contains($0) }),
@@ -99,6 +248,8 @@ public actor JWTClient<Profile: Codable & Sendable> {
   }
   deinit {
     timer?.cancel()
+    for deadline in deadlines.values { deadline.cancel() }
+    for stream in snapshots.values { stream.finish() }
     for sink in observers.values { sink.finish() }
   }
   public func events() -> AsyncStream<Event> {
@@ -126,6 +277,9 @@ public actor JWTClient<Profile: Codable & Sendable> {
   private func begin() throws -> UUID {
     guard !closed else { throw CancellationError() }
     epoch = UUID()
+    verifying = false
+    verification?.cancel()
+    verification = nil
     return epoch
   }
   private func commit(_ value: Session?, _ event: Event, ticket: UUID) async throws {
@@ -133,11 +287,7 @@ public actor JWTClient<Profile: Codable & Sendable> {
     defer { unlock() }
     try check(ticket)
     if let value {
-      guard !identity(value.user).isEmpty,
-        (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(value.user)))
-          is [String: Any],
-        !value.accessToken.isEmpty, value.accessToken.utf8.allSatisfy({ (33...126).contains($0) })
-      else { throw AuthError.invalidResponse }
+      try validate(value)
       try await storage.set(value, for: key)
     } else {
       current = nil
@@ -145,8 +295,16 @@ public actor JWTClient<Profile: Codable & Sendable> {
       try await storage.remove(key)
     }
     try check(ticket)
+    switch event {
+    case .login, .register, .logout: sessionRevision &+= 1
+    case .restored: if current == nil && value != nil { sessionRevision &+= 1 }
+    default: break
+    }
     current = value
+    initialized = true
+    unavailable = false
     revision &+= 1
+    publish()
     schedule()
     emit(event)
   }
@@ -180,7 +338,12 @@ public actor JWTClient<Profile: Codable & Sendable> {
     let resolver =
       op == .profile ? config.profileEndpoint : op == .change ? config.changePasswordEndpoint : nil
     let path = try current.flatMap { try resolver?($0.user) } ?? config.paths[op] ?? op.path
+    guard !path.isEmpty, !path.hasPrefix("//"), !path.contains(":"), !path.contains("\\"),
+      !path.contains("?"), !path.contains("#"),
+      !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
+    else { throw URLError(.badURL) }
     var request = URLRequest(url: base.appendingPathComponent(path))
+    request.timeoutInterval = config.timeout
     request.httpMethod =
       config.methods[op] ?? (op == .validate ? "GET" : op == .profile ? "PATCH" : "POST")
     if let data {
@@ -193,7 +356,13 @@ public actor JWTClient<Profile: Codable & Sendable> {
       }
       request.setValue(config.authScheme + " " + token, forHTTPHeaderField: "Authorization")
     }
-    let reply = try await http.send(request)
+    let id = UUID()
+    let deadline = OperationDeadline<HTTPResult>()
+    deadlines[id] = deadline
+    defer { deadlines[id] = nil }
+    let reply = try await deadline.run(
+      for: .seconds(request.timeoutInterval), timeoutError: URLError(.timedOut)
+    ) { [http, request] in try await http.send(request) }
     guard (200...299).contains(reply.status) else {
       throw AuthError.rejected(
         status: reply.status,
@@ -212,6 +381,10 @@ public actor JWTClient<Profile: Codable & Sendable> {
   private func exchange(_ op: Operation, data: Data) async throws -> Profile {
     let ticket = try begin()
     let value = try config.mapSession(await request(op, data: data))
+    if ticket != epoch && current == nil && !closed && config.notifyLogout {
+      Task { [weak self] in _ = try? await self?.request(.logout, token: value.accessToken) }
+      throw CancellationError()
+    }
     try await commit(
       value, op == .login ? .login(value.user) : .register(value.user), ticket: ticket)
     return value.user
@@ -221,6 +394,18 @@ public actor JWTClient<Profile: Codable & Sendable> {
   }
   public func register<Input: Encodable & Sendable>(_ registration: Input) async throws -> Profile {
     try await exchange(.register, data: JSONEncoder().encode(registration))
+  }
+  /// Adopt a token without a cached profile only after the configured
+  /// validation endpoint confirms its identity.
+  @discardableResult public func resume(accessToken: String, refreshToken: String? = nil)
+    async throws -> Profile
+  {
+    let ticket = try begin()
+    let profile = try config.mapProfile(await request(.validate, token: accessToken))
+    try await commit(
+      .init(user: profile, accessToken: accessToken, refreshToken: refreshToken), .login(profile),
+      ticket: ticket)
+    return profile
   }
   public func setSession(_ session: Session) async throws {
     var value = session
@@ -235,7 +420,15 @@ public actor JWTClient<Profile: Codable & Sendable> {
       status == 401 || status == 403 || (validating && config.rejectionStatuses.contains(status))
     {
       try await commit(nil, .logout, ticket: ticket)
+      if epoch == ticket {
+        epoch = UUID()
+        verifying = false
+        publish()
+      }
     } else {
+      unavailable = true
+      initialized = true
+      publish()
       emit(.unavailable)
       schedule(retry: true)
     }
@@ -248,10 +441,26 @@ public actor JWTClient<Profile: Codable & Sendable> {
       try await commit(nil, .restored(nil), ticket: ticket)
       return nil
     }
+    return try await verifyStored(stored, ticket: ticket)
+  }
+  private func verifyStored(_ stored: Session, ticket: UUID) async throws -> Profile? {
+    defer {
+      if epoch == ticket {
+        verifying = false
+        publish()
+      }
+    }
+    try check(ticket)
     do {
-      let profile = try config.mapProfile(await request(.validate, token: stored.accessToken))
+      let before = revision
+      var profile = try config.mapProfile(await request(.validate, token: stored.accessToken))
+      try check(ticket)
       guard identity(profile) == identity(stored.user) else { throw AuthError.invalidResponse }
       var accepted = stored
+      if before != revision, let current {
+        profile = current.user
+        accepted = current
+      }
       accepted.user = profile
       try await commit(accepted, .restored(profile), ticket: ticket)
       return profile
@@ -259,6 +468,11 @@ public actor JWTClient<Profile: Codable & Sendable> {
       try await failed(error, ticket: ticket, validating: true)
       throw error
     }
+  }
+  private struct Rotated: Decodable {
+    let accessToken: String
+    let refreshToken: String?
+    let user: Profile?
   }
   private func renew(_ ticket: UUID) async throws {
     try check(ticket)
@@ -270,7 +484,11 @@ public actor JWTClient<Profile: Codable & Sendable> {
       let bytes = try await request(.refresh, data: JSONEncoder().encode(["refreshToken": refresh]))
       var value: Session
       do { value = try config.mapSession(bytes) } catch {
-        value = try JSONDecoder().decode(Session.self, from: bytes)
+        let rotated = try JSONDecoder().decode(Rotated.self, from: bytes)
+        let mapped = try? config.mapProfile(bytes)
+        guard let user = mapped ?? rotated.user else { throw AuthError.invalidResponse }
+        value = .init(
+          user: user, accessToken: rotated.accessToken, refreshToken: rotated.refreshToken)
       }
       guard identity(value.user) == identity(session.user) else { throw AuthError.invalidResponse }
       value.refreshToken = value.refreshToken ?? refresh
@@ -285,21 +503,34 @@ public actor JWTClient<Profile: Codable & Sendable> {
     }
   }
   public func refresh() async throws -> Profile {
-    if current?.refreshToken == nil {
-      guard let profile = try await restore() else { throw AuthError.notSignedIn }
+    guard let current else { throw AuthError.notSignedIn }
+    if current.refreshToken == nil {
+      guard let profile = try await verifyStored(current, ticket: epoch) else {
+        throw AuthError.notSignedIn
+      }
       return profile
     }
-    try await renew(begin())
+    if let renewal, renewal.ticket == epoch {
+      try await renewal.task.value
+    } else {
+      let ticket = epoch
+      let task = Task { try await self.renew(ticket) }
+      renewal = (ticket, task)
+      defer { if renewal?.ticket == ticket { renewal = nil } }
+      try await task.value
+    }
     guard let user else { throw AuthError.notSignedIn }
     return user
   }
   public func updateProfile<Input: Encodable & Sendable>(_ input: Input) async throws -> Profile {
     let ticket = epoch
     guard let session = current else { throw AuthError.notSignedIn }
-    let profile = try config.mapProfile(
-      await request(.profile, data: JSONEncoder().encode(input), token: session.accessToken))
+    let data = try await request(
+      .profile, data: JSONEncoder().encode(input), token: session.accessToken)
     try check(ticket)
-    guard var value = current, identity(profile) == identity(value.user) else {
+    guard var value = current else { throw AuthError.notSignedIn }
+    let profile = try merged(data, over: value.user)
+    guard identity(profile) == identity(value.user) else {
       throw AuthError.invalidResponse
     }
     value.user = profile
@@ -324,7 +555,7 @@ public actor JWTClient<Profile: Codable & Sendable> {
     let ticket = try begin()
     let token = accessToken
     try await commit(nil, .logout, ticket: ticket)
-    _ = try await request(.logout, token: token)
+    if config.notifyLogout { _ = try await request(.logout, token: token) }
   }
   public func destroy() async {
     await lock()
@@ -333,6 +564,8 @@ public actor JWTClient<Profile: Codable & Sendable> {
     epoch = UUID()
     timer?.cancel()
     current = nil
+    for deadline in deadlines.values { deadline.cancel() }
+    for stream in snapshots.values { stream.finish() }
     for sink in observers.values { sink.finish() }
     observers.removeAll()
   }
