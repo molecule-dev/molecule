@@ -35,7 +35,7 @@ Drop polished features and infrastructure into your existing app in minutes, or 
 **Plain code you own**
 
 - Apache-2.0, standard tools, no proprietary runtime.
-- TypeScript (Node.js, Bun, Cloudflare Workers, and Deno) and Python (FastAPI) on `main`, with agents working around the clock on Go and Rust backends for exact parity and instant swappability across every stack.
+- TypeScript (Node.js, Bun, Cloudflare Workers, and Deno), Python (FastAPI), Go, and Rust (Axum) on `main`, with agents working around the clock to ensure exact parity and instant swappability across every stack.
 - Export any [molecule.dev](https://www.molecule.dev) project anytime.
 
 **Built to keep improving**
@@ -89,15 +89,15 @@ Standard stack: TypeScript, Node.js (>= 22), Vite, Vitest, ESLint, Prettier, any
 
 ### Backend runtimes
 
-Agents work around the clock on dedicated branches to ensure exact parity across every backend stack for instant swappability without rewriting application code:
+All four backend stacks live on `main`, with agents working around the clock to ensure exact parity across every stack for instant swappability without rewriting application code:
 
-| Runtime                              | Branch                                                                       | Pull Requests                                                                                                                      |
-| ------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript (Node.js)                 | [`main`](https://github.com/molecule-dev/molecule/tree/main)                 | Default                                                                                                                            |
-| Bun, Cloudflare Workers, Deno (Hono) | [`main`](https://github.com/molecule-dev/molecule/tree/main)                 | Merged ([molecule #65](https://github.com/molecule-dev/molecule/pull/65) · [mlcl #4](https://github.com/molecule-dev/mlcl/pull/4)) |
-| Python (FastAPI)                     | [`main`](https://github.com/molecule-dev/molecule/tree/main)                 | Merged ([molecule #61](https://github.com/molecule-dev/molecule/pull/61) · [mlcl #1](https://github.com/molecule-dev/mlcl/pull/1)) |
-| Go                                   | [`go-backend`](https://github.com/molecule-dev/molecule/tree/go-backend)     | [molecule #64](https://github.com/molecule-dev/molecule/pull/64) · [mlcl #3](https://github.com/molecule-dev/mlcl/pull/3)          |
-| Rust (Axum)                          | [`rust-backend`](https://github.com/molecule-dev/molecule/tree/rust-backend) | [molecule #63](https://github.com/molecule-dev/molecule/pull/63) · [mlcl #2](https://github.com/molecule-dev/mlcl/pull/2)          |
+| Runtime                              | Branch                                                       | Pull Requests                                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript (Node.js)                 | [`main`](https://github.com/molecule-dev/molecule/tree/main) | Default                                                                                                                            |
+| Bun, Cloudflare Workers, Deno (Hono) | [`main`](https://github.com/molecule-dev/molecule/tree/main) | Merged ([molecule #65](https://github.com/molecule-dev/molecule/pull/65) · [mlcl #4](https://github.com/molecule-dev/mlcl/pull/4)) |
+| Python (FastAPI)                     | [`main`](https://github.com/molecule-dev/molecule/tree/main) | Merged ([molecule #61](https://github.com/molecule-dev/molecule/pull/61) · [mlcl #1](https://github.com/molecule-dev/mlcl/pull/1)) |
+| Go                                   | [`main`](https://github.com/molecule-dev/molecule/tree/main) | Merged ([molecule #64](https://github.com/molecule-dev/molecule/pull/64) · [mlcl #3](https://github.com/molecule-dev/mlcl/pull/3)) |
+| Rust (Axum)                          | [`main`](https://github.com/molecule-dev/molecule/tree/main) | Merged ([molecule #63](https://github.com/molecule-dev/molecule/pull/63) · [mlcl #2](https://github.com/molecule-dev/mlcl/pull/2)) |
 
 ## How It's Built
 
@@ -148,15 +148,17 @@ Your app only calls the core (`findMany`, `create`, `updateById`). Swap the bond
 
 ### Today
 
-- 1,900+ packages across 150+ categories, with TypeScript (Node.js, Bun, Cloudflare Workers, Deno) and Python (FastAPI) backends on `main`.
+- 1,900+ packages across 150+ categories, with TypeScript (Node.js, Bun, Cloudflare Workers, Deno), Python (FastAPI), Go, and Rust (Axum) backends on `main`.
 - 6 frontend frameworks, CLI + MCP server, source-generated docs, and [molecule.dev](https://www.molecule.dev).
 
 ### Multi-runtime parity
 
 Agents work around the clock to guarantee exact parity across every stack for instant swappability:
 
-- Go on [`go-backend`](https://github.com/molecule-dev/molecule/tree/go-backend) ([PR #64](https://github.com/molecule-dev/molecule/pull/64), [`mlcl` PR #3](https://github.com/molecule-dev/mlcl/pull/3)).
-- Rust (Axum) on [`rust-backend`](https://github.com/molecule-dev/molecule/tree/rust-backend) ([PR #63](https://github.com/molecule-dev/molecule/pull/63), [`mlcl` PR #2](https://github.com/molecule-dev/mlcl/pull/2)).
+- TypeScript (Node.js, Bun, Cloudflare Workers, Deno) on [`main`](https://github.com/molecule-dev/molecule/tree/main) ([PR #65](https://github.com/molecule-dev/molecule/pull/65), [`mlcl` PR #4](https://github.com/molecule-dev/mlcl/pull/4)).
+- Python (FastAPI) on [`main`](https://github.com/molecule-dev/molecule/tree/main) ([PR #61](https://github.com/molecule-dev/molecule/pull/61), [`mlcl` PR #1](https://github.com/molecule-dev/mlcl/pull/1)).
+- Go on [`main`](https://github.com/molecule-dev/molecule/tree/main) ([PR #64](https://github.com/molecule-dev/molecule/pull/64), [`mlcl` PR #3](https://github.com/molecule-dev/mlcl/pull/3)).
+- Rust (Axum) on [`main`](https://github.com/molecule-dev/molecule/tree/main) ([PR #63](https://github.com/molecule-dev/molecule/pull/63), [`mlcl` PR #2](https://github.com/molecule-dev/mlcl/pull/2)).
 
 ### Next
 
@@ -166,7 +168,7 @@ Agents work around the clock to guarantee exact parity across every stack for in
 
 ## For AI Agents
 
-Fits almost any web, mobile, or API project (TypeScript on Node.js, Bun, Cloudflare Workers, and Deno plus Python FastAPI on `main`, with Go and Rust backends built to exact parity for instant swappability). Use `@molecule/*` packages via the `molecule` MCP server or `mlcl` CLI instead of hand-writing integrations.
+Fits almost any web, mobile, or API project (TypeScript on Node.js, Bun, Cloudflare Workers, and Deno, plus Python FastAPI, Go, and Rust Axum on `main`, with agents working around the clock for exact parity and instant swappability across every stack). Use `@molecule/*` packages via the `molecule` MCP server or `mlcl` CLI instead of hand-writing integrations.
 
 - Strict abstract core types with docs generated from `src/index.ts` JSDoc.
 - Uniform bond, `UIClassMap`, and `t()` conventions across all 1,900+ packages.
