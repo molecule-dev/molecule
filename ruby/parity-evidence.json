@@ -2333,5 +2333,36 @@
         "case": "SearchTest#test_typesense"
       }
     ]
+  },
+  "@molecule/api-database": {
+    "status": "verified",
+    "implementation": ["lib/molecule/database.rb", "lib/molecule/database/guards.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/database_test.rb",
+        "case": "DatabaseTest#test_missing"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/database_test.rb",
+        "case": "DatabaseTest#test_forwarding"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/database_test.rb",
+        "case": "DatabaseTest#test_guards"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/database_test.rb",
+        "case": "DatabaseTest#test_transactions"
+      },
+      {
+        "mode": "contract",
+        "case": "DatabaseTest#test_isolation",
+        "path": "test/database_test.rb"
+      }
+    ]
   }
 }

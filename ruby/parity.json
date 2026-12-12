@@ -2909,7 +2909,7 @@
     "version": "1.4.0",
     "sha256": "df353e5d1069ddf3ee303e20a21a65e16e08814bfb269b933afe63d696814b78",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-deploy-rollout": {
     "group": "core",
