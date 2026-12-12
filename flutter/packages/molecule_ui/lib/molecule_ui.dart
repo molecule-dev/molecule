@@ -11,3 +11,6 @@ export 'src/badges.dart';
 export 'src/paging.dart';
 export 'src/steps.dart';
 export 'src/timeline.dart';
+export 'src/pickers.dart';
+export 'src/colors.dart';
+export 'src/choices.dart';

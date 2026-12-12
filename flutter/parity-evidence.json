@@ -358,6 +358,153 @@
     "evidence": [],
     "sourceSha256": "6a0918105e66a31990aa1a38952ba237ce09aa4a09c6e3a6936ccaa9fbeecf21"
   },
+  "@molecule/app-color-picker": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/pickers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "color provider respects configured format, explicit overrides and exact change payloads"
+      }
+    ],
+    "sourceSha256": "eae5702f107a8f73240039825d497936d7821606085f83e3e57b4c13e753b192"
+  },
+  "@molecule/app-color-picker-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pickers.dart",
+      "packages/molecule_ui/lib/src/colors.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "color picker commits valid short hex, rejects invalid drafts and edits HSV and RGB channels"
+      }
+    ],
+    "sourceSha256": "f157f17483f7c1c834909883ae418677d5f4fb6053d91c9e4e210937fbb1b196"
+  },
+  "@molecule/app-color-picker-default": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/pickers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "color provider respects configured format, explicit overrides and exact change payloads"
+      }
+    ],
+    "sourceSha256": "a99d78381878cdaabcc2ace4bfbd4ef094c0540f4991b4435d5e57fdc812c43c"
+  },
+  "@molecule/app-color-picker-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pickers.dart",
+      "packages/molecule_ui/lib/src/colors.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "color picker commits valid short hex, rejects invalid drafts and edits HSV and RGB channels"
+      }
+    ],
+    "sourceSha256": "822606b624c90a3580ad463d4a0af4723bb72131414b652e3f3a270dfb5cb4f0"
+  },
+  "@molecule/app-color-picker-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pickers.dart",
+      "packages/molecule_ui/lib/src/colors.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "color picker commits valid short hex, rejects invalid drafts and edits HSV and RGB channels"
+      }
+    ],
+    "sourceSha256": "2a2df34e8ed55dc63e2e306b065ad66d741c9325f58b1248025bab30b248bde0"
+  },
+  "@molecule/app-color-picker-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pickers.dart",
+      "packages/molecule_ui/lib/src/colors.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "color picker commits valid short hex, rejects invalid drafts and edits HSV and RGB channels"
+      }
+    ],
+    "sourceSha256": "07de175fb4d7499a35d2997af7b70b46bb6bfc0b9360c4600ceafccae1f0394a"
+  },
+  "@molecule/app-color-picker-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pickers.dart",
+      "packages/molecule_ui/lib/src/colors.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "color picker commits valid short hex, rejects invalid drafts and edits HSV and RGB channels"
+      }
+    ],
+    "sourceSha256": "4afa6475813a9b38706fd985a8e117927571216264af51d1e70ca44b5de571e7"
+  },
+  "@molecule/app-color-swatch-picker-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/colors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "swatches expose radio selection, labels and preview and send the selected value"
+      }
+    ],
+    "sourceSha256": "923be086cce62637019c122ad2dd88e98a3ea2fd95a270f485ed400fbe7ba69f"
+  },
+  "@molecule/app-color-swatch-picker-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/colors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "swatches expose radio selection, labels and preview and send the selected value"
+      }
+    ],
+    "sourceSha256": "61792e51c6db4ded8b26bc827a48641e1cebe7a47fae18f86dba535af31e64ba"
+  },
+  "@molecule/app-color-swatch-picker-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/colors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "swatches expose radio selection, labels and preview and send the selected value"
+      }
+    ],
+    "sourceSha256": "b26153dd9fa2ab61b24ad596b1474309fc5df9be0e6bdc2720651564be0b9c7c"
+  },
+  "@molecule/app-color-swatch-picker-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/colors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "swatches expose radio selection, labels and preview and send the selected value"
+      }
+    ],
+    "sourceSha256": "545d54ea0efc7da17188000a55a6172944d48bbe2afd3c3ca86b6f8c5d8fc616"
+  },
+  "@molecule/app-color-swatch-picker-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/colors.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "swatches expose radio selection, labels and preview and send the selected value"
+      }
+    ],
+    "sourceSha256": "eac56de1d61bd8c28ca5e61fb0a7e70b51739ebbf43dba16ec9fa11a75f1c32d"
+  },
   "@molecule/app-data-table": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/data_table.dart"],
@@ -372,6 +519,28 @@
       }
     ],
     "sourceSha256": "3bcb5646773a2288b7f3499a53e3d4ff7a1eb6492a038314a2ce70a98fa2867b"
+  },
+  "@molecule/app-date-range-picker": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/pickers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "date range clamps both bounds, distinguishes single dates and emits only explicit changes"
+      }
+    ],
+    "sourceSha256": "618def82b57e47706f9d22356993350808d1c1ef51b22e9956e5b621800d2bcb"
+  },
+  "@molecule/app-date-range-picker-default": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/pickers.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pickers_test.dart",
+        "case": "date range clamps both bounds, distinguishes single dates and emits only explicit changes"
+      }
+    ],
+    "sourceSha256": "52f6e85a82f3b7f231230b23698dd22c0ea809066e841ad6a1ee649258088dce"
   },
   "@molecule/app-device": {
     "status": "partial",
@@ -3535,6 +3704,61 @@
     ],
     "sourceSha256": "ce694c797803cb0388b0285c72ab541ec4fd8c70dcfcf9057735340755f87716"
   },
+  "@molecule/app-sort-picker-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "sort picker uses typed values, accessible names, both layouts and rejects unknown values"
+      }
+    ],
+    "sourceSha256": "1f3dc0782ab6bf3e2a109234aac618604c2e1a0e3a6e7808a5ff5975762f7711"
+  },
+  "@molecule/app-sort-picker-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "sort picker uses typed values, accessible names, both layouts and rejects unknown values"
+      }
+    ],
+    "sourceSha256": "47c20c48fa1f952919fc1b212b746f71ca4ab83185dcee7e941311486a161fcf"
+  },
+  "@molecule/app-sort-picker-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "sort picker uses typed values, accessible names, both layouts and rejects unknown values"
+      }
+    ],
+    "sourceSha256": "26dce871ee69c55f7aabf74e7c09e6b585bb44e238f1b4f2a36ed92d1262a9c9"
+  },
+  "@molecule/app-sort-picker-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "sort picker uses typed values, accessible names, both layouts and rejects unknown values"
+      }
+    ],
+    "sourceSha256": "08bd931518ee263ebbf3659a6303cb8a9861717db33d704f342b8fadf1d29f80"
+  },
+  "@molecule/app-sort-picker-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "sort picker uses typed values, accessible names, both layouts and rejects unknown values"
+      }
+    ],
+    "sourceSha256": "a73a4a54ee959bc0633975ee3c75c1e649147a9ca2753334dd742631a72ca63c"
+  },
   "@molecule/app-state": {
     "status": "verified",
     "implementation": [
@@ -3777,6 +4001,61 @@
         "case": "both theme bonds retain tokens across brightness changes"
       }
     ]
+  },
+  "@molecule/app-time-slot-picker-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "time slots present metadata, selected state and disabled choices in grids and lists"
+      }
+    ],
+    "sourceSha256": "91a0d119b578ceb22d8b89a023ac58868d4f48dcabb4097a3438128a58b3e2cf"
+  },
+  "@molecule/app-time-slot-picker-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "time slots present metadata, selected state and disabled choices in grids and lists"
+      }
+    ],
+    "sourceSha256": "8b7b5672df3ec08fe4663ed5f7628a3e359565e173a604e473556b7d971fd2c7"
+  },
+  "@molecule/app-time-slot-picker-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "time slots present metadata, selected state and disabled choices in grids and lists"
+      }
+    ],
+    "sourceSha256": "72896cbc143fda7828a67cf1d490a611dfbb4e66e7ecc054f7f5dfe115a48fc6"
+  },
+  "@molecule/app-time-slot-picker-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "time slots present metadata, selected state and disabled choices in grids and lists"
+      }
+    ],
+    "sourceSha256": "bf32f9e8cf653254a0bc241332a5a6867af37ab6ab2d2505ec837d867e31bc34"
+  },
+  "@molecule/app-time-slot-picker-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/choices_test.dart",
+        "case": "time slots present metadata, selected state and disabled choices in grids and lists"
+      }
+    ],
+    "sourceSha256": "1ff0928969047aee33e63473eebddb167ee0e9adbf1f9a22c2ddd79e1470b7e6"
   },
   "@molecule/app-timeline": {
     "status": "verified",
