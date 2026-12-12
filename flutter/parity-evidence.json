@@ -20180,6 +20180,24 @@
     ],
     "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5"
   },
+  "@molecule/app-ui-showcase": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/showcase.dart",
+      "packages/molecule_ui/lib/src/showcase_specs.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/showcase_test.dart",
+        "case": "Showcase generates every upstream combination in order and preserves duplicate sections"
+      },
+      {
+        "path": "packages/molecule_ui/test/showcase_test.dart",
+        "case": "Showcase applies defaults and passes explicit child suppression to renderers"
+      }
+    ],
+    "sourceSha256": "703020fa83cd491b7d8a1155213e9655760f4910db303fe7f2a846c7d7fa5499"
+  },
   "@molecule/app-utilities": {
     "status": "verified",
     "implementation": [

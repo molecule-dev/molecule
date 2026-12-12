@@ -20,6 +20,7 @@ node scripts/sync-badges.mjs --check
 node scripts/sync-effects.mjs --check
 node scripts/sync-margin-notes.mjs --check
 node scripts/sync-e2e.mjs --check
+node scripts/sync-showcase.mjs --check
 node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 node scripts/sync-formats.mjs --check

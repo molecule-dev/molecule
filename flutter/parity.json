@@ -24521,7 +24521,21 @@
       "source": "packages/app/core/ui-showcase",
       "sourceSha256": "703020fa83cd491b7d8a1155213e9655760f4910db303fe7f2a846c7d7fa5499",
       "version": "2.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/showcase.dart",
+        "packages/molecule_ui/lib/src/showcase_specs.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/showcase_test.dart",
+          "case": "Showcase generates every upstream combination in order and preserves duplicate sections"
+        },
+        {
+          "path": "packages/molecule_ui/test/showcase_test.dart",
+          "case": "Showcase applies defaults and passes explicit child suppression to renderers"
+        }
+      ]
     },
     "@molecule/app-ui-solid": {
       "group": "frameworks",
