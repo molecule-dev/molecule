@@ -3111,4 +3111,12 @@ jobs:
       - name: Verify rich clipboard item encoding in Chrome
         working-directory: flutter/packages/molecule_device
         run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/device.jsonl" --platform chrome test/clipboard_chrome.dart test/device_profile_chrome.dart test/capacitor_chrome.dart test/lifecycle_chrome.dart
+      - name: Drive Playwright Chromium from Dart
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          tmp=$(mktemp -d)
+          version=$(node -p "require('../../../packages/app/bonds/e2e/playwright/package.json').devDependencies['@playwright/test']")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "playwright@$version"
+          "$tmp/node_modules/.bin/playwright" install chromium --only-shell
+          NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/playwright.jsonl" test/playwright_chromium.dart
       - run: python3 scripts/parity.py --check --browser-reports "$RUNNER_TEMP/browser-reports"

@@ -4946,6 +4946,38 @@
     ],
     "sourceSha256": "71c01cb1b913696b9bde633af1bb127f8b9e1466afd3a2de410f3f69dd90b661"
   },
+  "@molecule/app-e2e": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/e2e.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/e2e_test.dart",
+        "case": "E2E runner resolves sandbox browser, workers, overrides and limits without starting servers"
+      },
+      {
+        "path": "packages/molecule_providers/test/e2e_test.dart",
+        "case": "E2E runner detects Flutter and npm development servers and respects externally managed URLs"
+      }
+    ],
+    "sourceSha256": "28d5badd181e927a71b2ec1aad428e78236bea001a402335e712a6d934f135ca"
+  },
+  "@molecule/app-e2e-playwright": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/e2e.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/e2e_test.dart",
+        "case": "Playwright bond validates the configured engine before launching a process"
+      }
+    ],
+    "sourceSha256": "38c241dff51164de22219ff7cadd0dbd8bca6443fef958679fdeee0dde37adf6",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/playwright_chromium.dart",
+        "case": "Dart Playwright session drives Chromium navigation, form input, events and teardown"
+      }
+    ]
+  },
   "@molecule/app-editor-layout-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/editor.dart"],

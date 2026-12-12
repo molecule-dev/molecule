@@ -48,6 +48,14 @@ browser_reports="$(mktemp -d)"
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts"
   MEDIA_REPORT="$browser_reports/media.jsonl" node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler" "$tmp/node_modules/chart.js"
 )
+(
+  cd packages/molecule_providers
+  tmp=$(mktemp -d)
+  version=$(node -p "require('../../../packages/app/bonds/e2e/playwright/package.json').devDependencies['@playwright/test']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "playwright@$version"
+  "$tmp/node_modules/.bin/playwright" install chromium --only-shell
+  NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$browser_reports/playwright.jsonl" test/playwright_chromium.dart
+)
 python3 scripts/parity.py --check --browser-reports "$browser_reports"
 ```
 
@@ -334,3 +342,24 @@ vibration and badging APIs. Pass `BrowserCapacitorPlugin(proxy)` to
 Supply the platform and initial status bar state, then call `refresh()` to
 read the host's current appearance. The tests cover the Dart contracts and
 JavaScript proxy behavior in Chrome. Physical devices require separate testing.
+
+### Dart browser tests
+
+Import `package:molecule_providers/e2e.dart` only from VM tests. Provide
+`PlaywrightProvider` with the path to `tool/playwright.mjs`, and install the
+matching Playwright version in the test project. The helper uses the project's
+Node module resolution. Its browser context closes with the page. The
+`E2ERunner` defaults prefer a single preview worker in a sandbox without
+Chromium and support explicit provider, server URL and port overrides.
+The direct Playwright test exercises the transport on a loopback fixture.
+The companion CLI runs its own full account journey against the generated API.
+
+### Capacitor services
+
+Pass the Preferences proxy's `call` method to `CapacitorStorage` and use
+`values` for JSON and key-specific codecs. Set a prefix for application-scoped
+clears. Use `browserLifecycle()` from `molecule_device/web_lifecycle.dart` for
+a Capacitor web view. For push, pass the PushNotifications proxy's `call` and
+`listen` methods to `CapacitorPush`, the LocalNotifications proxy's `call` as
+`local` and the badge provider's `set` and `get` methods for badge access.
+The registration tests use simulated plugin events, including late arrivals.
