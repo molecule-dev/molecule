@@ -104,6 +104,7 @@ private struct FrameReader {
 }
 
 public struct AssistantEndpoint: Sendable {
+  let cacheIdentity = UUID()
   public let url: URL
   private let headers: [String: String]
   private let http: any HTTPTransport

@@ -26,6 +26,7 @@ import Observation
   public let context: FrameworkContext
   public private(set) var mounted = true
   private let binding: Binding
+  var httpClients: [Bool: FrameworkHTTPClient] = [:]
   private var cleanup: [@MainActor () async -> Void] = []
   public var resourceCount: Int { cleanup.count }
   public init(_ renderer: Renderer, context: FrameworkContext) {
@@ -52,11 +53,12 @@ import Observation
     case .angular(let scope): scope.destroy()
     default: break
     }
+    httpClients.removeAll()
     let pending = cleanup
     cleanup.removeAll()
     for cancel in pending.reversed() { await cancel() }
   }
-  private func own(_ stop: @escaping @MainActor () async -> Void) async throws {
+  func own(_ stop: @escaping @MainActor () async -> Void) async throws {
     guard mounted else {
       await stop()
       throw CancellationError()
@@ -210,7 +212,11 @@ import Observation
   public func useThemeProvider() async throws -> ThemeProvider {
     try await service(ThemeProvider.bond)
   }
-  public func useUser() async throws -> User? { try await service(AppRuntime.authKey).user }
+  public func useUser() async throws -> User? {
+    let provider = try await service(AppRuntime.authKey)
+    if let client = provider as? FrameworkAuthClient { return client.getUser() }
+    return await provider.user
+  }
   public func useRouter() async throws -> any RoutingProvider {
     try await service(Navigation.adapter)
   }
@@ -265,7 +271,7 @@ import Observation
     -> PaymentReturn
   {
     var result = PaymentReturn(url: url, provider: provider)
-    guard let user = try await useUser(),
+    guard let user = try await service(AppRuntime.authKey).user,
       let request = try result.begin(baseURL: api, userID: user.id)
     else { return result }
     let transport = try await service(APIClient.bond, name: "session")
@@ -666,7 +672,7 @@ extension FrameworkHooks {
     -> ModelCatalog
   {
     guard mounted else { throw CancellationError() }
-    let models = try await ModelCatalog.load(endpoint, projectID: projectID)
+    let models = try await context.modelCache.load(endpoint, projectID: projectID)
     guard mounted else { throw CancellationError() }
     return models
   }

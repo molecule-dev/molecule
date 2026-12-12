@@ -80,6 +80,40 @@ import XCTest
     XCTAssertEqual(binding.value, 5)
     await scope.runtime.stop()
   }
+  func testNativeBackHandlerLifecycle() throws {
+    let adapter = try ReactNativeBindings(context())
+    let window = adapter.window
+    var calls: [Int] = []
+    let first = window.onBack {
+      calls.append(1)
+      return true
+    }
+    let second = window.onBack(enabled: false) {
+      calls.append(2)
+      return false
+    }
+    window.replaceBackHandler(second) {
+      calls.append(3)
+      return false
+    }
+    XCTAssertTrue(window.back())
+    XCTAssertEqual(calls, [3, 1])
+    window.replaceBackHandler(first, enabled: false) {
+      calls.append(4)
+      return true
+    }
+    XCTAssertFalse(window.back())
+    window.replaceBackHandler(first) {
+      window.remove(second)
+      calls.append(5)
+      return false
+    }
+    XCTAssertFalse(window.back())
+    XCTAssertEqual(calls, [3, 1, 3, 5])
+    adapter.unmount()
+    XCTAssertFalse(window.back())
+    XCTAssertEqual(calls.count, 4)
+  }
   func testReactNative() async throws {
     let adapter = try ReactNativeBindings(context())
     let window = adapter.window

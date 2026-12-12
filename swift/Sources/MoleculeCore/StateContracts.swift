@@ -961,6 +961,7 @@ public struct NativeFormProvider: FormProvider {
   private var order: [String] = []
   private var focus: [String: () -> Void] = [:]
   private var listeners: [UUID: (Snapshot) -> Void] = [:]
+  package var observerCount: Int { listeners.count }
   private var revision: [String: Int] = [:]
   private var owners: [String: UUID] = [:]
   private var running: Set<UUID> = []

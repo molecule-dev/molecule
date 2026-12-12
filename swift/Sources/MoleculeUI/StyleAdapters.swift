@@ -1614,37 +1614,6 @@ extension NativeClassMap {
         theme.color("primary"))
     }
   }
-  public struct MoleculeTextarea: View {
-    @Environment(\.moleculeTheme) private var theme
-    @Binding private var value: String
-    private let label: String
-    private let rows: Int
-    private let error: String?
-    public init(_ label: String, text: Binding<String>, rows: Int = 3, error: String? = nil) {
-      self.label = label
-      _value = text
-      self.rows = rows
-      self.error = error
-    }
-    public var body: some View {
-      VStack(alignment: .leading, spacing: theme.spacing) {
-        Text(label).font(theme.headingFont)
-        TextEditor(text: $value).font(theme.bodyFont).scrollContentBackground(.hidden)
-          .frame(minHeight: Double(max(1, rows)) * (theme.spacingScale["lg"] ?? theme.spacing))
-          .background(
-            theme.color("inputBackground"), in: RoundedRectangle(cornerRadius: theme.radius)
-          )
-          .overlay {
-            RoundedRectangle(cornerRadius: theme.radius).strokeBorder(
-              theme.color(error == nil ? "border" : "error")
-            ).allowsHitTesting(false)
-          }
-          .accessibilityLabel(label)
-        if let error { Text(error).foregroundStyle(theme.color("error")) }
-      }
-    }
-  }
-
   public struct MoleculeForm<Content: View>: View {
     @Environment(\.moleculeTheme) private var theme
     private let form: NativeForm
@@ -1731,34 +1700,6 @@ extension NativeClassMap {
         width: width.map { CGFloat($0) },
         height: (height ?? theme.spacingScale["md"]).map { CGFloat($0) }
       ).accessibilityHidden(true)
-    }
-  }
-
-  public struct MoleculeTooltip<Content: View>: View {
-    @Environment(\.moleculeTheme) private var theme
-    @State private var hovering = false
-    @State private var pressed = false
-    let hint: String
-    let content: Content
-    public init(_ hint: String, @ViewBuilder content: () -> Content) {
-      self.hint = hint
-      self.content = content()
-    }
-    public var body: some View {
-      content.onHover { hovering = $0 }.onLongPressGesture { pressed = true }
-        .popover(
-          isPresented: Binding(
-            get: { hovering || pressed },
-            set: { value in
-              if !value {
-                hovering = false
-                pressed = false
-              }
-            })
-        ) {
-          Text(hint).font(theme.captionFont).padding(theme.spacing).presentationCompactAdaptation(
-            .popover)
-        }.accessibilityHint(hint)
     }
   }
 

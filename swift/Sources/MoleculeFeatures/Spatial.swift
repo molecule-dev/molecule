@@ -956,6 +956,7 @@ public struct ModelScene: Sendable {
     }
   }
   public let faces: [Face]
+  public private(set) var materials: [Int: SurfaceMaterial] = [:]
   public let center: Vector
   public let size: Vector
   public init(faces: [Face]) throws {
@@ -993,8 +994,13 @@ public struct ModelScene: Sendable {
     case .stl: try self.init(faces: Self.stl(Data(data)))
     case .gltf, .glb:
       let asset = try GLAsset(Data(data), binary: format == .glb)
-      try self.init(faces: asset.faces(buffers))
+      try self.init(asset, resources: buffers)
     }
+  }
+  private init(_ asset: GLAsset, resources: [String: Data]) throws {
+    let (faces, materials) = try asset.geometry(resources)
+    try self.init(faces: faces)
+    self.materials = materials
   }
   private static func read(_ url: URL) async throws -> Data {
     if url.isFileURL { return try Data(contentsOf: url) }
@@ -1012,10 +1018,14 @@ public struct ModelScene: Sendable {
     guard selected == .gltf || selected == .glb else { return try Self(bytes, format: selected) }
     let asset = try GLAsset(bytes, binary: selected == .glb)
     var buffers: [String: Data] = [:]
-    for buffer in asset.document.buffers {
-      guard let uri = buffer.uri, !uri.hasPrefix("data:"), buffers[uri] == nil else { continue }
+    let references =
+      asset.document.buffers.compactMap { $0.uri }
+      + (asset.document.images ?? []).compactMap { $0.uri }
+    for uri in references {
+      guard !uri.hasPrefix("data:"), buffers[uri] == nil else { continue }
       guard let child = URL(string: uri, relativeTo: source)?.absoluteURL,
-        child.scheme == source.scheme, child.host == source.host, child.port == source.port
+        child.scheme == source.scheme, child.host == source.host, child.port == source.port,
+        child.user == nil, child.password == nil
       else { throw Failure.invalidSource }
       if source.isFileURL {
         let directory = source.deletingLastPathComponent().resolvingSymlinksInPath()
@@ -1027,7 +1037,7 @@ public struct ModelScene: Sendable {
       buffers[uri] = try await read(child)
       try Task.checkCancellation()
     }
-    return try Self(faces: asset.faces(buffers))
+    return try Self(asset, resources: buffers)
   }
   private static func vertex(_ words: ArraySlice<Substring>) throws -> Vector {
     let numbers = words.prefix(3).compactMap { Double($0) }
@@ -1093,7 +1103,7 @@ extension Data {
   fileprivate func spatialFloat(_ i: Int) -> Double { Double(Float(bitPattern: spatialWord(i))) }
 }
 
-private struct GLAsset {
+struct GLAsset {
   typealias Vector = ModelScene.Vector
   typealias Face = ModelScene.Face
   typealias Failure = ModelScene.Failure
@@ -1107,6 +1117,7 @@ private struct GLAsset {
       let byteOffset, byteStride: Int?
     }
     struct Accessor: Decodable {
+      let normalized: Bool?
       let bufferView, count, componentType: Int
       let type: String
       let byteOffset: Int?
@@ -1116,10 +1127,9 @@ private struct GLAsset {
       let mode, indices, material: Int?
     }
     struct Mesh: Decodable { let primitives: [Primitive] }
-    struct Material: Decodable {
-      struct PBR: Decodable { let baseColorFactor: [Double]? }
-      let pbrMetallicRoughness: PBR?
-    }
+    let textures: [GLTexture]?
+    let samplers: [GLSampler]?
+    let images: [GLImage]?
     struct Scene: Decodable { let nodes: [Int]? }
     struct Node: Decodable {
       let mesh: Int?
@@ -1158,7 +1168,7 @@ private struct GLAsset {
     let bufferViews: [View]
     let accessors: [Accessor]
     let meshes: [Mesh]
-    let materials: [Material]?
+    let materials: [GLMaterial]?
     let nodes: [Node]?
     let scenes: [Scene]?
     let scene: Int?
@@ -1187,7 +1197,7 @@ private struct GLAsset {
     document = try JSONDecoder().decode(Document.self, from: json)
     self.binary = buffer
   }
-  func faces(_ external: [String: Data]) throws -> [Face] {
+  func geometry(_ external: [String: Data]) throws -> ([Face], [Int: SurfaceMaterial]) {
     let buffers = try document.buffers.map { buffer -> Data in
       let content: Data?
       if let uri = buffer.uri {
@@ -1233,6 +1243,8 @@ private struct GLAsset {
       return (0..<accessor.count).map { parse(bytes, start + offset + $0 * stride, width) }
     }
     var result: [Face] = []
+    var materials: [Int: SurfaceMaterial] = [:]
+    var loader = GLMaterialLoader(document: document, buffers: buffers, external: external)
     func append(_ mesh: Int, chain: [Document.Node]) throws {
       guard document.meshes.indices.contains(mesh) else { throw Failure.invalidModel }
       for primitive in document.meshes[mesh].primitives {
@@ -1256,16 +1268,14 @@ private struct GLAsset {
         guard indices.allSatisfy(points.indices.contains), indices.count >= 3 else {
           throw Failure.invalidModel
         }
-        var color: Vector?
-        if let m = primitive.material, let materials = document.materials,
-          materials.indices.contains(m),
-          let base = materials[m].pbrMetallicRoughness?.baseColorFactor, base.count >= 3
-        {
-          color = Vector(base[0], base[1], base[2])
-        }
+        let appearance = try loader.prepare(primitive, count: points.count)
         func add(_ a: Int, _ b: Int, _ c: Int) {
-          result.append(
-            Face(points[indices[a]], points[indices[b]], points[indices[c]], color: color))
+          let i = indices[a]
+          let j = indices[b]
+          let k = indices[c]
+          let material = appearance?.triangle(i, j, k)
+          if let material { materials[result.count] = material }
+          result.append(Face(points[i], points[j], points[k], color: material?.baseColor))
         }
         switch primitive.mode ?? 4 {
         case 4:
@@ -1304,7 +1314,7 @@ private struct GLAsset {
     } else {
       for i in document.meshes.indices { try append(i, chain: []) }
     }
-    return result
+    return (result, materials)
   }
 }
 
@@ -1598,137 +1608,44 @@ private struct GLAsset {
     }
   #endif
 
+  /// Use the same resource lifetime, shading and gestures as the controllable
+  /// viewport. Callback and camera prop updates do not restart the model load.
   public struct MoleculeThreeViewer: View {
-    private struct Source: Equatable {
-      let url: URL
-      let format: ModelScene.Format?
-    }
     @Environment(\.moleculeTheme) private var theme
-    @Environment(\.self) private var environment
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scene: ModelScene?
-    @State private var failed = false
-    @State private var start = Date()
-    @State private var rotation = CGSize.zero
-    @State private var zoom = 1.0
-    @GestureState private var drag = CGSize.zero
-    @GestureState private var magnification: CGFloat = 1
-    private let source: Source
-    private let lighting: ModelScene.Lighting
-    private let background: String
+    @State private var controller = ViewerController()
+    private let source: ViewerController.Source
+    private let backgroundToken: String?
     private let autoRotate: Bool
-    private let target: ModelScene.Vector?
+    private let cameraTarget: ModelScene.Vector?
+    private let classes: String
     private let onLoad: () -> Void
     private let onError: (any Error) -> Void
     public init(
       _ url: URL, format: ModelScene.Format? = nil, lighting: ModelScene.Lighting = .studio,
-      backgroundToken: String = "surface", autoRotate: Bool = false,
-      cameraTarget: ModelScene.Vector? = nil, onLoad: @escaping () -> Void = {},
-      onError: @escaping (any Error) -> Void = { _ in }
+      backgroundToken: String? = nil, autoRotate: Bool = false,
+      cameraTarget: ModelScene.Vector? = nil, background: PickerColor? = nil, classes: String = "",
+      onLoad: @escaping () -> Void = {}, onError: @escaping (any Error) -> Void = { _ in }
     ) {
-      source = Source(url: url, format: format)
-      self.lighting = lighting
-      background = backgroundToken
+      source = .init(url, format: format, lighting: lighting, background: background)
+      self.backgroundToken = backgroundToken
       self.autoRotate = autoRotate
-      target = cameraTarget
+      self.cameraTarget = cameraTarget
+      self.classes = classes
       self.onLoad = onLoad
       self.onError = onError
     }
-    private func camera(_ model: ModelScene, _ elapsed: Double) -> ModelScene.Camera {
-      var camera = model.fit(target: target)
-      camera.yaw += elapsed * .pi / 15 - Double(rotation.width + drag.width) / 100
-      camera.pitch = min(
-        .pi / 2, max(-.pi / 2, camera.pitch + Double(rotation.height + drag.height) / 100))
-      camera.distance /= max(0.1, min(10, zoom * Double(magnification)))
-      return camera
-    }
-    private func mesh(_ model: ModelScene, camera: ModelScene.Camera) -> some View {
-      let light = lighting
-      let tint = theme.color("primary").resolve(in: environment)
-      let base = ModelScene.Vector(Double(tint.red), Double(tint.green), Double(tint.blue))
-      return Canvas(rendersAsynchronously: true) { context, size in
-        var triangles: [(depth: Double, path: Path, color: Color)] = []
-        for face in model.faces {
-          guard let a = camera.project(face.a, width: size.width, height: size.height),
-            let b = camera.project(face.b, width: size.width, height: size.height),
-            let c = camera.project(face.c, width: size.width, height: size.height)
-          else { continue }
-          var path = Path()
-          path.move(to: CGPoint(x: a.x, y: a.y))
-          path.addLine(to: CGPoint(x: b.x, y: b.y))
-          path.addLine(to: CGPoint(x: c.x, y: c.y))
-          path.closeSubpath()
-          let rgb = (face.color ?? base) * face.lighting(light)
-          let color = Color(red: rgb.x, green: rgb.y, blue: rgb.z)
-          triangles.append((a.z + b.z + c.z, path, color))
-        }
-        triangles.sort { $0.depth > $1.depth }
-        for item in triangles { context.fill(item.path, with: .color(item.color)) }
-      }
-      .contentShape(Rectangle())
-      .gesture(
-        DragGesture().updating($drag) { gesture, state, _ in state = gesture.translation }
-          .onEnded { value in
-            rotation.width += value.translation.width
-            rotation.height += value.translation.height
-          }
-      )
-      .simultaneousGesture(
-        MagnifyGesture().updating($magnification) { gesture, state, _ in
-          state = gesture.magnification
-        }
-        .onEnded { value in zoom = min(10, max(0.1, zoom * Double(value.magnification))) }
-      )
-      .onTapGesture(count: 2) {
-        rotation = .zero
-        zoom = 1
-        start = Date()
-      }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(t("threeViewer.aria.canvas", defaultValue: "3D model viewer"))
-      .accessibilityAdjustableAction { direction in
-        switch direction {
-        case .increment: zoom = min(10, zoom * 1.25)
-        case .decrement: zoom = max(0.1, zoom / 1.25)
-        @unknown default: break
-        }
-      }
-      .accessibilityIdentifier("three-viewer-canvas")
-    }
     public var body: some View {
-      ZStack {
-        theme.color(background)
-        if let scene {
-          let animate = autoRotate && !reduceMotion
-          TimelineView(.animation(paused: !animate)) { frame in
-            mesh(scene, camera: camera(scene, animate ? frame.date.timeIntervalSince(start) : 0))
+      MoleculeSceneViewport(controller, source: source, classes: classes)
+        .background { if let backgroundToken { theme.color(backgroundToken) } }
+        .onChange(of: autoRotate, initial: true) { _, value in controller.autoRotate = value }
+        .onChange(of: cameraTarget, initial: true) { _, value in controller.cameraTarget = value }
+        .onChange(of: controller.phase) { _, phase in
+          switch phase {
+          case .ready: onLoad()
+          case .failed: if let failure = controller.failure { onError(failure) }
+          default: break
           }
-        } else if failed {
-          Text(t("threeViewer.error", defaultValue: "Failed to load 3D model."))
-            .foregroundStyle(theme.color("error")).accessibilityIdentifier("three-viewer-error")
-        } else {
-          ProgressView(t("threeViewer.loading", defaultValue: "Loading 3D model…"))
-            .accessibilityIdentifier("three-viewer-loading")
         }
-      }.accessibilityIdentifier("three-viewer")
-        .task(id: source) {
-          scene = nil
-          failed = false
-          do {
-            let loaded = try await ModelScene.load(source.url, format: source.format)
-            guard !Task.isCancelled else { return }
-            start = Date()
-            rotation = .zero
-            zoom = 1
-            scene = loaded
-            onLoad()
-          } catch {
-            if !Task.isCancelled {
-              failed = true
-              onError(error)
-            }
-          }
-        }.onDisappear { scene = nil }
     }
   }
 #endif

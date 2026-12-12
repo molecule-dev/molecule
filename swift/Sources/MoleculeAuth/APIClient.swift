@@ -60,6 +60,7 @@ public actor APIClient: HTTPTransport {
   public typealias After = @Sendable (HTTPResult) async throws -> HTTPResult
   public typealias Recovery = @Sendable (any Error) async throws -> HTTPResult?
   private let root: URL
+  package nonisolated var baseURL: URL { root }
   private let transport: any HTTPTransport
   private let policy: RequestPolicy
   private var headers: [String: String]

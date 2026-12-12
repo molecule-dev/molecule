@@ -7,30 +7,74 @@ public final class ViewerAsset: Sendable {
   public typealias Vector = ModelScene.Vector
   public struct Texture: Sendable {
     public typealias UV = SIMD2<Double>
+    public enum Wrap: Int, Sendable {
+      case clamp = 33071
+      case mirroredRepeat = 33648
+      case repeatTile = 10497
+    }
     public let raster: AssetRaster
     public let a, b, c: UV
-    public init(_ raster: AssetRaster, a: UV, b: UV, c: UV) {
+    public let horizontal, vertical: Wrap
+    public let linear: Bool
+    public init(
+      _ raster: AssetRaster, a: UV, b: UV, c: UV, horizontal: Wrap = .repeatTile,
+      vertical: Wrap = .repeatTile, linear: Bool = false
+    ) {
       self.raster = raster
       self.a = a
       self.b = b
       self.c = c
+      self.horizontal = horizontal
+      self.vertical = vertical
+      self.linear = linear
     }
-    func sample(_ weights: Vector) -> (Vector, UInt8) {
+    public func sample(_ weights: Vector) -> (Vector, UInt8) {
       let uv = a * weights.x + b * weights.y + c * weights.z
-      func index(_ u: Double, _ n: Int) -> Int {
+      func coordinate(_ u: Double, _ n: Int, _ mode: Wrap) -> Double {
         guard u.isFinite else { return 0 }
-        return min(n - 1, Int((u - floor(u)) * Double(n)))
+        switch mode {
+        case .clamp: return min(1, max(0, u)) * Double(n)
+        case .repeatTile: return (u - floor(u)) * Double(n)
+        case .mirroredRepeat:
+          let value = abs(u.truncatingRemainder(dividingBy: 2))
+          return min(value, 2 - value) * Double(n)
+        }
       }
-      let i = 4 * (index(uv.y, raster.height) * raster.width + index(uv.x, raster.width))
-      let p = raster.pixels
-      return (Vector(Double(p[i]), Double(p[i + 1]), Double(p[i + 2])) / 255, p[i + 3])
+      func index(_ i: Int, _ n: Int, _ mode: Wrap) -> Int {
+        mode == .repeatTile ? ((i + n) % n) : min(n - 1, max(0, i))
+      }
+      let x = coordinate(uv.x, raster.width, horizontal)
+      let y = coordinate(uv.y, raster.height, vertical)
+      func pixel(_ column: Int, _ row: Int) -> SIMD4<Double> {
+        let i =
+          4
+          * (index(row, raster.height, vertical) * raster.width
+            + index(column, raster.width, horizontal))
+        let p = raster.pixels
+        return SIMD4(Double(p[i]), Double(p[i + 1]), Double(p[i + 2]), Double(p[i + 3]))
+      }
+      let color: SIMD4<Double>
+      if linear {
+        let i = Int(floor(x - 0.5))
+        let j = Int(floor(y - 0.5))
+        let tx = x - 0.5 - Double(i)
+        let ty = y - 0.5 - Double(j)
+        let top = pixel(i, j) * (1 - tx) + pixel(i + 1, j) * tx
+        let bottom = pixel(i, j + 1) * (1 - tx) + pixel(i + 1, j + 1) * tx
+        color = top * (1 - ty) + bottom * ty
+      } else {
+        color = pixel(Int(x), Int(y))
+      }
+      return (Vector(color.x, color.y, color.z) / 255, UInt8(clamping: Int(color.w.rounded())))
     }
   }
   public let model: ModelScene
   public let textures: [Int: Texture]
   public init(_ model: ModelScene, textures: [Int: Texture] = [:]) {
     self.model = model
-    self.textures = textures
+    self.textures = model.materials.compactMapValues { $0.baseColorTexture }.merging(textures) {
+      _, override in override
+    }
   }
   /// Directional Lambert terms plus the studio ambient or sunset hemisphere term.
   public static func illumination(_ lights: ModelScene.Lighting, normal n: Vector) -> Vector {
@@ -81,7 +125,19 @@ public final class ViewerAsset: Sendable {
     func byte(_ value: Double) -> UInt8 {
       value.isFinite ? UInt8((max(0, min(1, value)) * 255).rounded()) : 0
     }
-    for (index, face) in model.faces.enumerated() {
+    var opaque: [Int] = []
+    var transparent: [(Int, Double)] = []
+    for (i, face) in model.faces.enumerated() {
+      if model.materials[i]?.alphaMode == .blend {
+        let midpoint = (face.a + face.b + face.c) / 3
+        transparent.append((i, project(midpoint)?.z ?? 0))
+      } else {
+        opaque.append(i)
+      }
+    }
+    transparent.sort { $0.1 > $1.1 }
+    for index in opaque + transparent.map({ $0.0 }) {
+      let face = model.faces[index]
       try Task.checkCancellation()
       guard let a = project(face.a), let b = project(face.b), let c = project(face.c) else {
         continue
@@ -90,6 +146,8 @@ public final class ViewerAsset: Sendable {
       let ac = c - a
       let area = ab.x * ac.y - ab.y * ac.x
       guard area.isFinite, abs(area) > 1e-12 else { continue }
+      let material = model.materials[index]
+      if let material, !material.doubleSided, area > 0 { continue }
       let texture = textures[index]
       let base = face.color ?? (texture == nil ? tint : Vector(repeating: 1))
       let rgb = base * Self.illumination(lighting, normal: face.normal)
@@ -109,18 +167,27 @@ public final class ViewerAsset: Sendable {
           guard z < depth[i] else { continue }
           var color = rgb
           var alpha: UInt8 = 255
-          if let texture {
+          if let material {
+            guard
+              let fragment = material.shade(
+                weights: weights * z, face: face, back: area > 0, lighting: lighting,
+                camera: camera, texture: texture)
+            else { continue }
+            color = fragment.0
+            alpha = fragment.1
+          } else if let texture {
             let sample = texture.sample(weights * z)
             guard sample.1 > 0 else { continue }
-            alpha = sample.1
             color *= sample.0
-            if let background, alpha != 255 {
-              let blend = Double(alpha) / 255
-              let bg =
-                Vector(Double(background.r), Double(background.g), Double(background.b)) / 255
-              color = color * blend + bg * (1 - blend)
-              alpha = 255
-            }
+            alpha = sample.1
+          }
+          if alpha != 255 {
+            let amount = Double(alpha) / 255
+            let underneath = Double(rgba[4 * i + 3]) / 255 * (1 - amount)
+            let base =
+              Vector(Double(rgba[4 * i]), Double(rgba[4 * i + 1]), Double(rgba[4 * i + 2])) / 255
+            color = (color * amount + base * underneath) / (amount + underneath)
+            alpha = byte(amount + underneath)
           }
           depth[i] = z
           rgba[4 * i] = byte(color.x)
@@ -156,6 +223,7 @@ public final class ViewerAsset: Sendable {
   }
   public typealias Loader = @Sendable (Source) async throws -> ViewerAsset
   public private(set) var phase: Phase = .idle
+  public private(set) var failure: (any Error)?
   public private(set) var source: Source?
   public private(set) var asset: ViewerAsset?
   public private(set) var camera: ModelScene.Camera?
@@ -198,6 +266,7 @@ public final class ViewerAsset: Sendable {
         return
       }
       current = nil
+      failure = error
       phase = .failed(error.localizedDescription)
       onError?(error)
     }
@@ -207,6 +276,7 @@ public final class ViewerAsset: Sendable {
     current?.cancel()
     current = nil
     source = nil
+    failure = nil
     camera = nil
     asset = nil
     phase = .idle
@@ -234,7 +304,7 @@ public final class ViewerAsset: Sendable {
   import SwiftUI
   import MoleculeUI
 
-  /// A controllable, depth-tested counterpart to the lightweight Canvas viewer.
+  /// A controllable viewport with per-pixel depth testing and orbit controls.
   public struct MoleculeSceneViewport: View {
     @Environment(\.moleculeTheme) private var theme
     @Environment(\.self) private var environment

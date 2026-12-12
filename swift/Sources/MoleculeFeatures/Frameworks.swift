@@ -8,6 +8,8 @@ import Observation
 @MainActor public final class FrameworkContext {
   public let runtime: AppRuntime
   public let overrides = BondRegistry()
+  public let chatStores = FrameworkChatStores()
+  public let modelCache = FrameworkModelCache()
   public let parent: FrameworkContext?
   public init(_ runtime: AppRuntime) {
     self.runtime = runtime
@@ -50,7 +52,13 @@ import Observation
     try await require(LocaleController.bond).current
   }
   public func setLocale(_ code: String) async throws {
-    try await require(LocaleController.bond).select(code)
+    let provider = try await require(LocaleController.bond)
+    let before = await provider.code
+    try await provider.select(code)
+    if code != before, await provider.code == code, let logger = try? await require(AppLogger.bond)
+    {
+      await logger.child("i18n").log(.debug, "Locale changed", context: ["locale": code])
+    }
   }
   public func query() async throws -> QueryCache<Data> { try await require(AppRuntime.queryKey) }
   public func router() async throws -> StateStore<Navigation> {
@@ -372,19 +380,31 @@ extension FrameworkStore where Value: Equatable {
     public var keyboardVisible: Bool { keyboardHeight > 0 }
     @ObservationIgnored private var backHandlers = [(id: UUID, handle: @MainActor () -> Bool)]()
     public init() {}
-    public func setPhase(_ next: Phase) { phase = next }
+    public func setPhase(_ next: Phase) {
+      guard next != phase else { return }
+      phase = next
+    }
     public func keyboard(_ height: Double) { keyboardHeight = height.isFinite ? max(0, height) : 0 }
     public func insets(_ next: Insets) { safeArea = next }
     @discardableResult public func onBack(
       enabled: Bool = true, _ handler: @escaping @MainActor () -> Bool
     ) -> UUID {
       let id = UUID()
-      if enabled { backHandlers.append((id, handler)) }
+      replaceBackHandler(id, enabled: enabled, handler)
       return id
+    }
+    /// Re-register a changed callback in the same order as a fresh subscription.
+    public func replaceBackHandler(
+      _ id: UUID, enabled: Bool = true, _ handler: @escaping @MainActor () -> Bool
+    ) {
+      remove(id)
+      if enabled { backHandlers.append((id, handler)) }
     }
     public func remove(_ id: UUID) { backHandlers.removeAll { $0.id == id } }
     @discardableResult public func back() -> Bool {
-      for item in backHandlers.reversed() where item.handle() { return true }
+      for id in backHandlers.map(\.id).reversed() {
+        if backHandlers.first(where: { $0.id == id })?.handle() == true { return true }
+      }
       return false
     }
     public func reset() {

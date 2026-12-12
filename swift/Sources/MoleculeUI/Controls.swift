@@ -67,49 +67,32 @@
   }
 
   public struct MoleculeInput: View {
-    public enum Kind { case text, email, password, newPassword, code }
+    public typealias Kind = NativeTextOptions.Kind
     @Environment(\.moleculeTheme) private var theme
     @Binding private var text: String
     @FocusState private var focused: Bool
     let label: String
     let id: String
     let kind: Kind
+    let options: NativeTextOptions
     let error: String?
     let hint: String?
 
     public init(
       _ label: String, id: String, text: Binding<String>, kind: Kind = .text, error: String? = nil,
-      hint: String? = nil
+      hint: String? = nil, options: NativeTextOptions = .init()
     ) {
       self.label = label
       self.id = id
       _text = text
       self.kind = kind
+      self.options = options
       self.error = error
       self.hint = hint
     }
 
     @ViewBuilder private var field: some View {
-      switch kind {
-      case .password: SecureField(label, text: $text).textContentType(.password)
-      case .newPassword: SecureField(label, text: $text).textContentType(.newPassword)
-      case .email:
-        TextField(label, text: $text)
-          .textContentType(.emailAddress)
-          .autocorrectionDisabled()
-          #if os(iOS)
-            .textInputAutocapitalization(.never)
-            .keyboardType(.emailAddress)
-          #endif
-      case .code:
-        TextField(label, text: $text)
-          .textContentType(.oneTimeCode)
-          .autocorrectionDisabled()
-          #if os(iOS)
-            .textInputAutocapitalization(.never)
-          #endif
-      case .text: TextField(label, text: $text)
-      }
+      NativeTextEntry(label: label, text: $text, kind: kind, options: options)
     }
 
     public var body: some View {
@@ -117,6 +100,7 @@
         Text(label).font(theme.captionFont).accessibilityHidden(true)
         field
           .focused($focused)
+          .onAppear { if options.autoFocus && !options.readOnly { focused = true } }
           .textFieldStyle(.plain)
           .padding(theme.spacing)
           .frame(minHeight: theme.touchMinimum)

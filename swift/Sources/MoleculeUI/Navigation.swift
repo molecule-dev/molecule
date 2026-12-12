@@ -60,35 +60,6 @@
     }
   }
 
-  /// Present with sheet(isPresented:) so the system manages focus containment and dismissal.
-  public struct MoleculeModal<Content: View>: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.moleculeTheme) private var theme
-    let title: String
-    let content: Content
-
-    public init(_ title: String, @ViewBuilder content: () -> Content) {
-      self.title = title
-      self.content = content()
-    }
-
-    public var body: some View {
-      VStack(alignment: .leading, spacing: theme.spacing) {
-        MoleculeAppHeader(title) {
-          MoleculeButton(
-            t("ui.modal.close", defaultValue: "Close"), id: "modal-close", variant: .ghost
-          ) {
-            dismiss()
-          }.keyboardShortcut(.cancelAction)
-        }
-        ScrollView { content }
-      }
-      .padding(theme.spacing)
-      .background(theme.color("background"))
-      .accessibilityAddTraits(.isModal)
-    }
-  }
-
   public struct MoleculeToast: View {
     @Environment(\.moleculeTheme) private var theme
     @Environment(\.scenePhase) private var phase
@@ -100,7 +71,8 @@
     @State private var start = ContinuousClock.now
     private var now: Duration { start.duration(to: .now) }
 
-    public init(_ message: String, duration: Duration = .zero, dismiss: @escaping () -> Void) {
+    public init(_ message: String, duration: Duration = .seconds(5), dismiss: @escaping () -> Void)
+    {
       self.message = message
       self.duration = duration
       self.dismiss = dismiss

@@ -357,10 +357,12 @@ public struct RendererSurface: Sendable, Equatable {
     let title, id: String
     let bounds: RendererFieldBounds
     let invalidMessage: String
+    let options: NativeTextOptions
     let onValidity: (Bool) -> Void
     public init(
       _ title: String, id: String, text: Binding<String>, bounds: RendererFieldBounds,
-      invalidMessage: String, onValidity: @escaping (Bool) -> Void = { _ in }
+      invalidMessage: String, options: NativeTextOptions = .init(),
+      onValidity: @escaping (Bool) -> Void = { _ in }
     ) {
       self.title = title
       self.id = id
@@ -368,11 +370,15 @@ public struct RendererSurface: Sendable, Equatable {
       self.bounds = bounds
       self.invalidMessage = invalidMessage
       self.onValidity = onValidity
+      self.options = options
     }
     public var body: some View {
-      let valid = bounds.valid(text)
-      MoleculeInput(title, id: id, text: $text, error: valid || text.isEmpty ? nil : invalidMessage)
-        .onChange(of: valid, initial: true) { _, value in onValidity(value) }
+      let valid = options.valid(text, bounds: bounds)
+      MoleculeInput(
+        title, id: id, text: $text, kind: bounds.kind == .date ? .date : .number,
+        error: valid ? nil : invalidMessage, options: options
+      )
+      .onChange(of: valid, initial: true) { _, value in onValidity(value) }
     }
   }
 
@@ -480,7 +486,17 @@ public struct RendererCard: Equatable, Sendable {
 }
 
 public struct RendererDropdown: Equatable, Sendable {
-  public var items: [SharedKit.Option]
+  public enum Key: Sendable { case up, down, home, end, escape, tab, activate }
+  public private(set) var focused: String?
+  public private(set) var restoreFocus = false
+  public var separatorsBefore: Set<String> = []
+  public var labelsBefore: [String: String] = [:]
+  private var enabled: [String] { items.filter { !$0.disabled }.map(\.id) }
+  public var items: [SharedKit.Option] {
+    didSet {
+      if open && !enabled.contains(where: { $0 == focused }) { focused = enabled.first }
+    }
+  }
   public private(set) var open: Bool
   public private(set) var routeKey: String
   public var disabled = false
@@ -488,10 +504,37 @@ public struct RendererDropdown: Equatable, Sendable {
     self.items = items
     self.routeKey = routeKey
     self.open = open
+    if open { focused = enabled.first }
+  }
+  @discardableResult public mutating func press(_ key: Key) -> String? {
+    guard !disabled else { return nil }
+    if !open {
+      if key == .activate || key == .up || key == .down {
+        setOpen(true)
+        if key == .up { focused = enabled.last }
+      }
+      return nil
+    }
+    let ids = enabled
+    switch key {
+    case .activate: if let focused { return select(focused) }
+    case .escape, .tab:
+      setOpen(false)
+      restoreFocus = key == .escape
+    case .home: focused = ids.first
+    case .end: focused = ids.last
+    case .up, .down:
+      if let focused, let index = ids.firstIndex(of: focused) {
+        self.focused = ids[(index + (key == .up ? -1 : 1) + ids.count) % ids.count]
+      }
+    }
+    return nil
   }
   @discardableResult public mutating func setOpen(_ next: Bool) -> Bool? {
     guard open != next, !next || !disabled else { return nil }
     open = next
+    focused = next ? enabled.first : nil
+    restoreFocus = false
     return open
   }
   @discardableResult public mutating func locationChanged(_ key: String) -> Bool? {
@@ -503,7 +546,8 @@ public struct RendererDropdown: Equatable, Sendable {
     guard open, !disabled, items.first(where: { $0.id == id })?.disabled == false else {
       return nil
     }
-    open = false
+    setOpen(false)
+    restoreFocus = true
     return id
   }
 }
@@ -544,7 +588,21 @@ public struct RendererDropdown: Equatable, Sendable {
     }
   }
 
+  public struct MoleculeDropdownLabel: View {
+    @Environment(\.moleculeTheme) private var theme
+    private let label: String
+    public init(_ label: String) { self.label = label }
+    public var body: some View {
+      Text(label).font(theme.captionFont).accessibilityAddTraits(.isHeader)
+    }
+  }
+  public struct MoleculeDropdownSeparator: View {
+    public init() {}
+    public var body: some View { Divider().accessibilityHidden(true) }
+  }
   public struct MoleculeKitDropdown<Trigger: View>: View {
+    @FocusState private var triggerFocus: Bool
+    @FocusState private var itemFocus: String?
     @Binding private var menu: RendererDropdown
     @Environment(\.moleculeTheme) private var theme
     let router: NavigationAdapter
@@ -562,6 +620,14 @@ public struct RendererDropdown: Equatable, Sendable {
       self.onSelect = onSelect
       self.trigger = trigger()
     }
+    private func press(_ key: RendererDropdown.Key) -> KeyPress.Result {
+      let before = menu.open
+      let selection = menu.press(key)
+      if before != menu.open { onChange(menu.open) }
+      if let selection { onSelect(selection) }
+      itemFocus = menu.focused
+      return key == .tab ? .ignored : .handled
+    }
     private func update(_ next: Bool) { if let value = menu.setOpen(next) { onChange(value) } }
     public var body: some View {
       Button {
@@ -570,17 +636,33 @@ public struct RendererDropdown: Equatable, Sendable {
         trigger
       }
       .disabled(menu.disabled)
+      .focused($triggerFocus)
+      .onKeyPress(.upArrow) { press(.up) }
+      .onKeyPress(.downArrow) { press(.down) }
+      .onChange(of: menu.open) { _, open in
+        if !open && menu.restoreFocus { triggerFocus = true }
+      }
       .popover(isPresented: Binding(get: { menu.open }, set: { value in update(value) })) {
         VStack(alignment: .leading, spacing: theme.spacing) {
           ForEach(menu.items) { item in
+            if menu.separatorsBefore.contains(item.id) { MoleculeDropdownSeparator() }
+            if let label = menu.labelsBefore[item.id] { MoleculeDropdownLabel(label) }
             MoleculeButton(item.label, id: item.id, variant: .ghost) {
               if let selection = menu.select(item.id) {
                 onChange(false)
                 onSelect(selection)
               }
-            }.disabled(item.disabled)
+            }.disabled(item.disabled).focused($itemFocus, equals: item.id)
           }
         }.padding(theme.spacing)
+          .onAppear { itemFocus = menu.focused }
+          .onChange(of: menu.focused) { _, next in itemFocus = next }
+          .onKeyPress(.upArrow) { press(.up) }
+          .onKeyPress(.downArrow) { press(.down) }
+          .onKeyPress(.home) { press(.home) }
+          .onKeyPress(.end) { press(.end) }
+          .onKeyPress(.escape) { press(.escape) }
+          .onKeyPress(.tab) { press(.tab) }
       }
       .onChange(of: router.entry.key) { _, key in
         if let value = menu.locationChanged(key) { onChange(value) }

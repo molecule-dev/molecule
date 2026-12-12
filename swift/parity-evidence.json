@@ -729,14 +729,25 @@
         "case": "testModelPreparation",
         "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
         "suite": "VoiceEngineTests"
+      },
+      {
+        "case": "testLocalAssetsRequired",
+        "path": "Tests/MoleculeTests/OfflineVoiceTests.swift",
+        "suite": "OfflineVoiceTests"
+      },
+      {
+        "case": "testParakeetCPU",
+        "path": "Tests/MoleculeTests/OfflineVoiceTests.swift",
+        "suite": "OfflineVoiceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/VoiceProviders.swift",
-      "Sources/MoleculeFeatures/VoiceEngines.swift"
+      "Sources/MoleculeFeatures/VoiceEngines.swift",
+      "Sources/MoleculeFeatures/OfflineVoiceRuntime.swift"
     ],
     "sourceSha256": "700d09724bbaa214a5a30d58de88893d0aca51716cfdba9808e39a0fdf1f3104",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ai-voice-whisper": {
     "evidence": [
@@ -749,14 +760,25 @@
         "case": "testWhisperLoadRecovery",
         "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
         "suite": "VoiceEngineTests"
+      },
+      {
+        "case": "testLocalAssetsRequired",
+        "path": "Tests/MoleculeTests/OfflineVoiceTests.swift",
+        "suite": "OfflineVoiceTests"
+      },
+      {
+        "case": "testWhisperCPU",
+        "path": "Tests/MoleculeTests/OfflineVoiceTests.swift",
+        "suite": "OfflineVoiceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/VoiceProviders.swift",
-      "Sources/MoleculeFeatures/VoiceEngines.swift"
+      "Sources/MoleculeFeatures/VoiceEngines.swift",
+      "Sources/MoleculeFeatures/OfflineVoiceRuntime.swift"
     ],
     "sourceSha256": "2109fba5750d8ef3737b65861d805049f51a30180e4c0f3159f3b8ad9d4a5386",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ai-voice-whistle": {
     "evidence": [
@@ -769,14 +791,25 @@
         "case": "testWeightTransfer",
         "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
         "suite": "VoiceEngineTests"
+      },
+      {
+        "case": "testLocalAssetsRequired",
+        "path": "Tests/MoleculeTests/OfflineVoiceTests.swift",
+        "suite": "OfflineVoiceTests"
+      },
+      {
+        "case": "testWhistleCPU",
+        "path": "Tests/MoleculeTests/OfflineVoiceTests.swift",
+        "suite": "OfflineVoiceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/VoiceProviders.swift",
-      "Sources/MoleculeFeatures/VoiceEngines.swift"
+      "Sources/MoleculeFeatures/VoiceEngines.swift",
+      "Sources/MoleculeFeatures/OfflineVoiceRuntime.swift"
     ],
     "sourceSha256": "291fb6837913376561f7bdc89201f893f6188fd4a99651f597b700d2980a41eb",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-amount-input-angular": {
     "evidence": [
@@ -1003,15 +1036,100 @@
         "case": "testAngularReference",
         "path": "Tests/MoleculeTests/FrameworkReferenceTests.swift",
         "suite": "FrameworkReferenceTests"
+      },
+      {
+        "case": "testAngularResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testAngularAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testAngularProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testAngularStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testAngularOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testScopedHTTPTransport",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSharedNativeSessionWire",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularPaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testAngularStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testAngularCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Frameworks.swift",
       "Sources/MoleculeFeatures/FrameworkHooks.swift",
-      "Sources/MoleculeFeatures/FrameworkReference.swift"
+      "Sources/MoleculeFeatures/FrameworkReference.swift",
+      "Sources/MoleculeFeatures/FrameworkResources.swift",
+      "Sources/MoleculeFeatures/FrameworkAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkChat.swift",
+      "Sources/MoleculeFeatures/ChatSession.swift",
+      "Sources/MoleculeFeatures/FrameworkOAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkProviders.swift",
+      "Sources/MoleculeFeatures/FrameworkStateContracts.swift",
+      "Sources/MoleculeFeatures/FrameworkAccountFlows.swift",
+      "Sources/MoleculeFeatures/FrameworkProfileForm.swift",
+      "Sources/MoleculeFeatures/FrameworkHTTPContracts.swift",
+      "Sources/MoleculeAuth/APIClient.swift",
+      "Sources/MoleculeFeatures/FrameworkPayment.swift",
+      "Sources/MoleculeFeatures/FrameworkPlatform.swift",
+      "Sources/MoleculeFeatures/FrameworkCatalog.swift",
+      "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
     "sourceSha256": "216d831bd9ee7b10389d041d65ba2b7a68c542b357715900d46f0ee349671bbf",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-annotation-pin-angular": {
     "evidence": [
@@ -3398,14 +3516,20 @@
         "case": "testMonaco",
         "path": "Tests/MoleculeTests/ContentContractTests.swift",
         "suite": "ContentContractTests"
+      },
+      {
+        "case": "testMonacoBrowser",
+        "path": "Tests/MoleculeTests/ContentBrowserTests.swift",
+        "suite": "ContentBrowserTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/ContentAdapters.swift",
-      "Sources/MoleculeFeatures/ContentContracts.swift"
+      "Sources/MoleculeFeatures/ContentContracts.swift",
+      "Sources/MoleculeFeatures/ContentBrowser.swift"
     ],
     "sourceSha256": "f1b3f60ae1892f6e582b0a9bfde00bb123e55e3e704aa78cea778853bc42d584",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-collapsible-section-angular": {
     "evidence": [
@@ -7288,15 +7412,431 @@
         "case": "testMalformedTrace",
         "path": "Tests/MoleculeTests/FrameworkReferenceTests.swift",
         "suite": "FrameworkReferenceTests"
+      },
+      {
+        "case": "testAngularResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testVueResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testReactResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testSolidResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testReactNativeResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testSvelteResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testAngularUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testVueUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testReactUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSolidUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testReactNativeUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSvelteUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testAngularAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVueAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativeAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSvelteAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testVueChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testReactChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testSolidChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testReactNativeChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testSvelteChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testAngularProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testAngularStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testAngularOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testScopedHTTPTransport",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testVueProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testVueStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testVueOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVueAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVueProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVueHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testReactProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testReactStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testReactOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSolidProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testSolidStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testSolidOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testReactNativeProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testReactNativeStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testReactNativeOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativeAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativeProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativeHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSvelteProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testSvelteStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testSvelteOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSvelteAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSvelteProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSvelteHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSharedNativeSessionWire",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testAngularPaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testAngularStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testVuePaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testVueStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testReactPaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testReactStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testSolidPaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testSolidStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testReactNativePaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testReactNativeStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testSveltePaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testSvelteStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testAngularCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
+      },
+      {
+        "case": "testVueCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
+      },
+      {
+        "case": "testReactCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
+      },
+      {
+        "case": "testSolidCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
+      },
+      {
+        "case": "testReactNativeCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
+      },
+      {
+        "case": "testSvelteCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Frameworks.swift",
       "Sources/MoleculeFeatures/FrameworkHooks.swift",
-      "Sources/MoleculeFeatures/FrameworkReference.swift"
+      "Sources/MoleculeFeatures/FrameworkReference.swift",
+      "Sources/MoleculeFeatures/FrameworkResources.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeFeatures/FrameworkAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkChat.swift",
+      "Sources/MoleculeFeatures/ChatSession.swift",
+      "Sources/MoleculeFeatures/FrameworkOAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkProviders.swift",
+      "Sources/MoleculeFeatures/FrameworkStateContracts.swift",
+      "Sources/MoleculeFeatures/FrameworkAccountFlows.swift",
+      "Sources/MoleculeFeatures/FrameworkProfileForm.swift",
+      "Sources/MoleculeFeatures/FrameworkHTTPContracts.swift",
+      "Sources/MoleculeAuth/APIClient.swift",
+      "Sources/MoleculeFeatures/FrameworkPayment.swift",
+      "Sources/MoleculeFeatures/FrameworkPlatform.swift",
+      "Sources/MoleculeFeatures/FrameworkCatalog.swift",
+      "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
     "sourceSha256": "148fa7557f6a624004bfef828fc45b1869f1fede4b832cb1720eaef1af413767",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-gallery": {
     "evidence": [
@@ -8170,14 +8710,182 @@
         "case": "testIDEAngular",
         "path": "Tests/MoleculeTests/IDEContractTests.swift",
         "suite": "IDEContractTests"
+      },
+      {
+        "case": "testIDEPricing",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEEffort",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEHostInteractions",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewProbe",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewBridge",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewCommands",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEFeedProjection",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEFeedOutputAndRepair",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEControllerLifecycle",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDERunRaces",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEUndoTransactions",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETimelineOrdering",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDECardEvents",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETipsIdentityAndCost",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEStreamEffects",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEVoiceTimers",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoiceRecovery",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoicePermission",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEToolPrompts",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolLabels",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolOutput",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEDiffBounds",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEProjectPreferences",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDESounds",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEScriptShelf",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEComposerRoutes",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerContext",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerPriority",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEExplorerPersistence",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDESkillHydration",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDESkillCreation",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDEChatFormat",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceIDE.swift",
-      "Sources/MoleculeFeatures/IDEContracts.swift"
+      "Sources/MoleculeFeatures/IDEContracts.swift",
+      "Sources/MoleculeFeatures/IDEInteraction.swift",
+      "Sources/MoleculeFeatures/IDETransitions.swift",
+      "Sources/MoleculeFeatures/IDETimeline.swift",
+      "Sources/MoleculeFeatures/IDEVoice.swift",
+      "Sources/MoleculeFeatures/IDEToolCall.swift",
+      "Sources/MoleculeFeatures/IDEPreferences.swift",
+      "Sources/MoleculeFeatures/IDEComposer.swift",
+      "Sources/MoleculeFeatures/IDEGuidance.swift"
     ],
     "sourceSha256": "448efe07e87abcca1825d42bb491fc64b84b222358f01bf8abc484fe4158f287",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ide-default": {
     "evidence": [
@@ -8212,15 +8920,183 @@
         "case": "testShareManager",
         "path": "Tests/MoleculeTests/IDEProjectSupportTests.swift",
         "suite": "IDEProjectSupportTests"
+      },
+      {
+        "case": "testIDEPricing",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEEffort",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEHostInteractions",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewProbe",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewBridge",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewCommands",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEFeedProjection",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEFeedOutputAndRepair",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEControllerLifecycle",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDERunRaces",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEUndoTransactions",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETimelineOrdering",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDECardEvents",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETipsIdentityAndCost",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEStreamEffects",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEVoiceTimers",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoiceRecovery",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoicePermission",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEToolPrompts",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolLabels",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolOutput",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEDiffBounds",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEProjectPreferences",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDESounds",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEScriptShelf",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEComposerRoutes",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerContext",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerPriority",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEExplorerPersistence",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDESkillHydration",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDESkillCreation",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDEChatFormat",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceIDE.swift",
       "Sources/MoleculeFeatures/IDEContracts.swift",
-      "Sources/MoleculeFeatures/IDEProjectSupport.swift"
+      "Sources/MoleculeFeatures/IDEProjectSupport.swift",
+      "Sources/MoleculeFeatures/IDEInteraction.swift",
+      "Sources/MoleculeFeatures/IDETransitions.swift",
+      "Sources/MoleculeFeatures/IDETimeline.swift",
+      "Sources/MoleculeFeatures/IDEVoice.swift",
+      "Sources/MoleculeFeatures/IDEToolCall.swift",
+      "Sources/MoleculeFeatures/IDEPreferences.swift",
+      "Sources/MoleculeFeatures/IDEComposer.swift",
+      "Sources/MoleculeFeatures/IDEGuidance.swift"
     ],
     "sourceSha256": "debed4239fbb2a25ff82d2d974181f0e7ac87c60150f42a406f9c0a4ecdb6b16",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ide-react": {
     "evidence": [
@@ -8233,14 +9109,182 @@
         "case": "testIDEReact",
         "path": "Tests/MoleculeTests/IDEContractTests.swift",
         "suite": "IDEContractTests"
+      },
+      {
+        "case": "testIDEPricing",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEEffort",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEHostInteractions",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewProbe",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewBridge",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewCommands",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEFeedProjection",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEFeedOutputAndRepair",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEControllerLifecycle",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDERunRaces",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEUndoTransactions",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETimelineOrdering",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDECardEvents",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETipsIdentityAndCost",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEStreamEffects",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEVoiceTimers",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoiceRecovery",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoicePermission",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEToolPrompts",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolLabels",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolOutput",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEDiffBounds",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEProjectPreferences",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDESounds",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEScriptShelf",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEComposerRoutes",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerContext",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerPriority",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEExplorerPersistence",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDESkillHydration",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDESkillCreation",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDEChatFormat",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceIDE.swift",
-      "Sources/MoleculeFeatures/IDEContracts.swift"
+      "Sources/MoleculeFeatures/IDEContracts.swift",
+      "Sources/MoleculeFeatures/IDEInteraction.swift",
+      "Sources/MoleculeFeatures/IDETransitions.swift",
+      "Sources/MoleculeFeatures/IDETimeline.swift",
+      "Sources/MoleculeFeatures/IDEVoice.swift",
+      "Sources/MoleculeFeatures/IDEToolCall.swift",
+      "Sources/MoleculeFeatures/IDEPreferences.swift",
+      "Sources/MoleculeFeatures/IDEComposer.swift",
+      "Sources/MoleculeFeatures/IDEGuidance.swift"
     ],
     "sourceSha256": "ec998c0d163abd2640289c99913655fc4939c5935ada550207313d3055e11b53",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ide-solid": {
     "evidence": [
@@ -8253,14 +9297,182 @@
         "case": "testIDESolid",
         "path": "Tests/MoleculeTests/IDEContractTests.swift",
         "suite": "IDEContractTests"
+      },
+      {
+        "case": "testIDEPricing",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEEffort",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEHostInteractions",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewProbe",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewBridge",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewCommands",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEFeedProjection",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEFeedOutputAndRepair",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEControllerLifecycle",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDERunRaces",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEUndoTransactions",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETimelineOrdering",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDECardEvents",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETipsIdentityAndCost",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEStreamEffects",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEVoiceTimers",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoiceRecovery",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoicePermission",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEToolPrompts",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolLabels",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolOutput",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEDiffBounds",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEProjectPreferences",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDESounds",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEScriptShelf",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEComposerRoutes",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerContext",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerPriority",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEExplorerPersistence",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDESkillHydration",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDESkillCreation",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDEChatFormat",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceIDE.swift",
-      "Sources/MoleculeFeatures/IDEContracts.swift"
+      "Sources/MoleculeFeatures/IDEContracts.swift",
+      "Sources/MoleculeFeatures/IDEInteraction.swift",
+      "Sources/MoleculeFeatures/IDETransitions.swift",
+      "Sources/MoleculeFeatures/IDETimeline.swift",
+      "Sources/MoleculeFeatures/IDEVoice.swift",
+      "Sources/MoleculeFeatures/IDEToolCall.swift",
+      "Sources/MoleculeFeatures/IDEPreferences.swift",
+      "Sources/MoleculeFeatures/IDEComposer.swift",
+      "Sources/MoleculeFeatures/IDEGuidance.swift"
     ],
     "sourceSha256": "e60d028c174fc0c5255555ef4c54123d2ef0fdb55fe4ddac2595ec753246a82e",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ide-svelte": {
     "evidence": [
@@ -8273,14 +9485,182 @@
         "case": "testIDESvelte",
         "path": "Tests/MoleculeTests/IDEContractTests.swift",
         "suite": "IDEContractTests"
+      },
+      {
+        "case": "testIDEPricing",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEEffort",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEHostInteractions",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewProbe",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewBridge",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewCommands",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEFeedProjection",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEFeedOutputAndRepair",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEControllerLifecycle",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDERunRaces",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEUndoTransactions",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETimelineOrdering",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDECardEvents",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETipsIdentityAndCost",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEStreamEffects",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEVoiceTimers",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoiceRecovery",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoicePermission",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEToolPrompts",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolLabels",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolOutput",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEDiffBounds",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEProjectPreferences",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDESounds",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEScriptShelf",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEComposerRoutes",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerContext",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerPriority",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEExplorerPersistence",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDESkillHydration",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDESkillCreation",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDEChatFormat",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceIDE.swift",
-      "Sources/MoleculeFeatures/IDEContracts.swift"
+      "Sources/MoleculeFeatures/IDEContracts.swift",
+      "Sources/MoleculeFeatures/IDEInteraction.swift",
+      "Sources/MoleculeFeatures/IDETransitions.swift",
+      "Sources/MoleculeFeatures/IDETimeline.swift",
+      "Sources/MoleculeFeatures/IDEVoice.swift",
+      "Sources/MoleculeFeatures/IDEToolCall.swift",
+      "Sources/MoleculeFeatures/IDEPreferences.swift",
+      "Sources/MoleculeFeatures/IDEComposer.swift",
+      "Sources/MoleculeFeatures/IDEGuidance.swift"
     ],
     "sourceSha256": "2a15f17e831278ae40c8d29f1bca676b631107b2a2e4ac6ef907c3f10dd8a2bc",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ide-vue": {
     "evidence": [
@@ -8293,14 +9673,182 @@
         "case": "testIDEVue",
         "path": "Tests/MoleculeTests/IDEContractTests.swift",
         "suite": "IDEContractTests"
+      },
+      {
+        "case": "testIDEPricing",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEEffort",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEHostInteractions",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewProbe",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewBridge",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEPreviewCommands",
+        "path": "Tests/MoleculeTests/IDEInteractionTests.swift",
+        "suite": "IDEInteractionTests"
+      },
+      {
+        "case": "testIDEFeedProjection",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEFeedOutputAndRepair",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEControllerLifecycle",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDERunRaces",
+        "path": "Tests/MoleculeTests/IDETransitionTests.swift",
+        "suite": "IDETransitionTests"
+      },
+      {
+        "case": "testIDEUndoTransactions",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETimelineOrdering",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDECardEvents",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDETipsIdentityAndCost",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEStreamEffects",
+        "path": "Tests/MoleculeTests/IDETimelineTests.swift",
+        "suite": "IDETimelineTests"
+      },
+      {
+        "case": "testIDEVoiceTimers",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoiceRecovery",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEVoicePermission",
+        "path": "Tests/MoleculeTests/IDEVoiceTests.swift",
+        "suite": "IDEVoiceTests"
+      },
+      {
+        "case": "testIDEToolPrompts",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolLabels",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEToolOutput",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEDiffBounds",
+        "path": "Tests/MoleculeTests/IDEToolCallTests.swift",
+        "suite": "IDEToolCallTests"
+      },
+      {
+        "case": "testIDEProjectPreferences",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDESounds",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEScriptShelf",
+        "path": "Tests/MoleculeTests/IDEPreferencesTests.swift",
+        "suite": "IDEPreferencesTests"
+      },
+      {
+        "case": "testIDEComposerRoutes",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerContext",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEComposerPriority",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDEExplorerPersistence",
+        "path": "Tests/MoleculeTests/IDEComposerTests.swift",
+        "suite": "IDEComposerTests"
+      },
+      {
+        "case": "testIDESkillHydration",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDESkillCreation",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
+      },
+      {
+        "case": "testIDEChatFormat",
+        "path": "Tests/MoleculeTests/IDEGuidanceTests.swift",
+        "suite": "IDEGuidanceTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceIDE.swift",
-      "Sources/MoleculeFeatures/IDEContracts.swift"
+      "Sources/MoleculeFeatures/IDEContracts.swift",
+      "Sources/MoleculeFeatures/IDEInteraction.swift",
+      "Sources/MoleculeFeatures/IDETransitions.swift",
+      "Sources/MoleculeFeatures/IDETimeline.swift",
+      "Sources/MoleculeFeatures/IDEVoice.swift",
+      "Sources/MoleculeFeatures/IDEToolCall.swift",
+      "Sources/MoleculeFeatures/IDEPreferences.swift",
+      "Sources/MoleculeFeatures/IDEComposer.swift",
+      "Sources/MoleculeFeatures/IDEGuidance.swift"
     ],
     "sourceSha256": "6267affa3cffe799042eda443ba2e363c7f120bb5a032cf1a8fd88f562611cb2",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-image-crop": {
     "evidence": [
@@ -12357,14 +13905,20 @@
         "case": "testMarkedMarkdown",
         "path": "Tests/MoleculeTests/ContentContractTests.swift",
         "suite": "ContentContractTests"
+      },
+      {
+        "case": "testMarkedBrowser",
+        "path": "Tests/MoleculeTests/ContentBrowserTests.swift",
+        "suite": "ContentBrowserTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/ContentAdapters.swift",
-      "Sources/MoleculeFeatures/ContentContracts.swift"
+      "Sources/MoleculeFeatures/ContentContracts.swift",
+      "Sources/MoleculeFeatures/ContentBrowser.swift"
     ],
     "sourceSha256": "9af49fee6145f2c5d918b99b36c6267a5cfbf0057ba62a28074d95d29c59ed17",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-markdown-react-markdown": {
     "evidence": [
@@ -12377,14 +13931,20 @@
         "case": "testReactMarkdown",
         "path": "Tests/MoleculeTests/ContentContractTests.swift",
         "suite": "ContentContractTests"
+      },
+      {
+        "case": "testReactMarkdownBrowser",
+        "path": "Tests/MoleculeTests/ContentBrowserTests.swift",
+        "suite": "ContentBrowserTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/ContentAdapters.swift",
-      "Sources/MoleculeFeatures/ContentContracts.swift"
+      "Sources/MoleculeFeatures/ContentContracts.swift",
+      "Sources/MoleculeFeatures/ContentBrowser.swift"
     ],
     "sourceSha256": "84a61898cbf1e6589a030e0f33c1fe8cf7ef1cb486da7b980bb26eca78f63b85",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-medication-row-angular": {
     "evidence": [
@@ -15008,15 +16568,100 @@
         "case": "testReactReference",
         "path": "Tests/MoleculeTests/FrameworkReferenceTests.swift",
         "suite": "FrameworkReferenceTests"
+      },
+      {
+        "case": "testReactResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testReactAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testReactProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testReactStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testReactOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testScopedHTTPTransport",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSharedNativeSessionWire",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactPaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testReactStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testReactCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Frameworks.swift",
       "Sources/MoleculeFeatures/FrameworkHooks.swift",
-      "Sources/MoleculeFeatures/FrameworkReference.swift"
+      "Sources/MoleculeFeatures/FrameworkReference.swift",
+      "Sources/MoleculeFeatures/FrameworkResources.swift",
+      "Sources/MoleculeFeatures/FrameworkAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkChat.swift",
+      "Sources/MoleculeFeatures/ChatSession.swift",
+      "Sources/MoleculeFeatures/FrameworkOAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkProviders.swift",
+      "Sources/MoleculeFeatures/FrameworkStateContracts.swift",
+      "Sources/MoleculeFeatures/FrameworkAccountFlows.swift",
+      "Sources/MoleculeFeatures/FrameworkProfileForm.swift",
+      "Sources/MoleculeFeatures/FrameworkHTTPContracts.swift",
+      "Sources/MoleculeAuth/APIClient.swift",
+      "Sources/MoleculeFeatures/FrameworkPayment.swift",
+      "Sources/MoleculeFeatures/FrameworkPlatform.swift",
+      "Sources/MoleculeFeatures/FrameworkCatalog.swift",
+      "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
     "sourceSha256": "2a610ee4f6a1fb0d559c01ea3e310b2c5732dd786aeca38c04b3721f238504b0",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-react-native": {
     "evidence": [
@@ -15049,15 +16694,105 @@
         "case": "testReactNativeReference",
         "path": "Tests/MoleculeTests/FrameworkReferenceTests.swift",
         "suite": "FrameworkReferenceTests"
+      },
+      {
+        "case": "testReactNativeResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testNativeBackHandlerLifecycle",
+        "path": "Tests/MoleculeTests/FrameworkTests.swift",
+        "suite": "FrameworkTests"
+      },
+      {
+        "case": "testReactNativeAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativeChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testReactNativeProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testReactNativeStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testReactNativeOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativeAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativeProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativeHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testScopedHTTPTransport",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSharedNativeSessionWire",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testReactNativePaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testReactNativeStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testReactNativeCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Frameworks.swift",
       "Sources/MoleculeFeatures/FrameworkHooks.swift",
-      "Sources/MoleculeFeatures/FrameworkReference.swift"
+      "Sources/MoleculeFeatures/FrameworkReference.swift",
+      "Sources/MoleculeFeatures/FrameworkResources.swift",
+      "Sources/MoleculeFeatures/FrameworkAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkChat.swift",
+      "Sources/MoleculeFeatures/ChatSession.swift",
+      "Sources/MoleculeFeatures/FrameworkOAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkProviders.swift",
+      "Sources/MoleculeFeatures/FrameworkStateContracts.swift",
+      "Sources/MoleculeFeatures/FrameworkAccountFlows.swift",
+      "Sources/MoleculeFeatures/FrameworkProfileForm.swift",
+      "Sources/MoleculeFeatures/FrameworkHTTPContracts.swift",
+      "Sources/MoleculeAuth/APIClient.swift",
+      "Sources/MoleculeFeatures/FrameworkPayment.swift",
+      "Sources/MoleculeFeatures/FrameworkPlatform.swift",
+      "Sources/MoleculeFeatures/FrameworkCatalog.swift",
+      "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
     "sourceSha256": "fe55b203d9e9c163b583eaa0311f0fdb654ac332145f030a2110b1888d354ec6",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-react-ui-kit-components": {
     "evidence": [
@@ -15075,14 +16810,174 @@
         "case": "testKeyboardTabs",
         "path": "Tests/MoleculeTests/RendererElementTests.swift",
         "suite": "RendererElementTests"
+      },
+      {
+        "case": "testToastLifetime",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testStackPauses",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testSkeletonLayout",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testPanelOwnership",
+        "path": "Tests/MoleculeTests/MenuCompositionTests.swift",
+        "suite": "MenuCompositionTests"
+      },
+      {
+        "case": "testControlledTable",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testPaginationActions",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testScrollAreaPhysicalOffsets",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testAnchorsAndAppHistory",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testImageLoadingAndFit",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testReactUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testReactNativeUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSVGCompositionAndEvents",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGNativeTreeAndHitRules",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGTransformsAndRejectedMarkup",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSingleOwnerHandoffAndStaleDismissal",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testDelayGapAndCancellation",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testFloatingCloseAndLiveLabels",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testIndependentDismissalsAndFocus",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testSingleFlightAndLatestSelectionPolicy",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testLifecycleDiscardsAndSameFileReselection",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testFailureRetryAndHostReporting",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testSuccessfulControlsPreserveBlobsAndOrder",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testValidationAndControlledProposal",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testResetLabelsRadioGroupAndDefaultAction",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testFieldModesAndSubmissionWithoutDraftMutation",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testAutoGrowRowsUTF16AndReadonly",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testOptionalBoundedDraftsAndRealCalendarDates",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testPasteConsumedBeforeLengthLimit",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testLinkedFields",
+        "path": "Tests/MoleculeTests/FieldLabelTests.swift",
+        "suite": "FieldLabelTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/StyleAdapters.swift",
-      "Sources/MoleculeUI/RendererElements.swift"
+      "Sources/MoleculeUI/RendererElements.swift",
+      "Sources/MoleculeUI/ToastQueue.swift",
+      "Sources/MoleculeUI/Navigation.swift",
+      "Sources/MoleculeUI/Placeholders.swift",
+      "Sources/MoleculeUI/MenuComposition.swift",
+      "Sources/MoleculeUI/ControlElements.swift",
+      "Sources/MoleculeUI/ControlMedia.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeUI/VectorElements.swift",
+      "Sources/MoleculeUI/VectorCanvas.swift",
+      "Sources/MoleculeUI/NativeTooltip.swift",
+      "Sources/MoleculeUI/NativeModal.swift",
+      "Sources/MoleculeFeatures/NativeFileField.swift",
+      "Sources/MoleculeUI/NativeFormArea.swift",
+      "Sources/MoleculeUI/NativeTextOptions.swift",
+      "Sources/MoleculeUI/FieldLabel.swift"
     ],
     "sourceSha256": "864d7bb0b6fa96af93644d96cd558a15473f5a6a4e5d55ddaed48ae33185996d",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-reading-progress-bar-angular": {
     "evidence": [
@@ -15473,14 +17368,20 @@
         "case": "testQuill",
         "path": "Tests/MoleculeTests/ContentContractTests.swift",
         "suite": "ContentContractTests"
+      },
+      {
+        "case": "testQuillBrowser",
+        "path": "Tests/MoleculeTests/ContentBrowserTests.swift",
+        "suite": "ContentBrowserTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/ContentAdapters.swift",
-      "Sources/MoleculeFeatures/ContentContracts.swift"
+      "Sources/MoleculeFeatures/ContentContracts.swift",
+      "Sources/MoleculeFeatures/ContentBrowser.swift"
     ],
     "sourceSha256": "38a1b547d33b3ea0db85e3aa331942b5bd7b6c05a6132ed5d4f84d9abbfe7914",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-root-error-boundary-angular": {
     "evidence": [
@@ -16133,14 +18034,25 @@
         "case": "testWorkerCache",
         "path": "Tests/MoleculeTests/WebPackageTests.swift",
         "suite": "WebPackageTests"
+      },
+      {
+        "case": "testOfflineSources",
+        "path": "Tests/MoleculeTests/OfflineProjectTests.swift",
+        "suite": "OfflineProjectTests"
+      },
+      {
+        "case": "testOfflineNavigation",
+        "path": "Tests/MoleculeTests/OfflineProjectTests.swift",
+        "suite": "OfflineProjectTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/WebBridge.swift",
-      "Sources/MoleculeFeatures/WebPackages.swift"
+      "Sources/MoleculeFeatures/WebPackages.swift",
+      "Sources/MoleculeFeatures/OfflineProject.swift"
     ],
     "sourceSha256": "da7c151ec8322bdc0eb308991155cdf61fdc01bd1044636b0024bfa88ed29923",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-settings-actions-bar-angular": {
     "evidence": [
@@ -16832,15 +18744,100 @@
         "case": "testSolidReference",
         "path": "Tests/MoleculeTests/FrameworkReferenceTests.swift",
         "suite": "FrameworkReferenceTests"
+      },
+      {
+        "case": "testSolidResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testSolidAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testSolidProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testSolidStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testSolidOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testScopedHTTPTransport",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSharedNativeSessionWire",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSolidPaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testSolidStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testSolidCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Frameworks.swift",
       "Sources/MoleculeFeatures/FrameworkHooks.swift",
-      "Sources/MoleculeFeatures/FrameworkReference.swift"
+      "Sources/MoleculeFeatures/FrameworkReference.swift",
+      "Sources/MoleculeFeatures/FrameworkResources.swift",
+      "Sources/MoleculeFeatures/FrameworkAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkChat.swift",
+      "Sources/MoleculeFeatures/ChatSession.swift",
+      "Sources/MoleculeFeatures/FrameworkOAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkProviders.swift",
+      "Sources/MoleculeFeatures/FrameworkStateContracts.swift",
+      "Sources/MoleculeFeatures/FrameworkAccountFlows.swift",
+      "Sources/MoleculeFeatures/FrameworkProfileForm.swift",
+      "Sources/MoleculeFeatures/FrameworkHTTPContracts.swift",
+      "Sources/MoleculeAuth/APIClient.swift",
+      "Sources/MoleculeFeatures/FrameworkPayment.swift",
+      "Sources/MoleculeFeatures/FrameworkPlatform.swift",
+      "Sources/MoleculeFeatures/FrameworkCatalog.swift",
+      "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
     "sourceSha256": "aa3805fe97f2a5b4e63fcf14b1fad565bcd5abac81787f65a5e28cc624c40727",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-sort-picker-angular": {
     "evidence": [
@@ -17828,15 +19825,100 @@
         "case": "testSvelteReference",
         "path": "Tests/MoleculeTests/FrameworkReferenceTests.swift",
         "suite": "FrameworkReferenceTests"
+      },
+      {
+        "case": "testSvelteResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testSvelteAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSvelteChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testSvelteProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testSvelteStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testSvelteOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSvelteAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSvelteProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSvelteHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testScopedHTTPTransport",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSharedNativeSessionWire",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testSveltePaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testSvelteStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testSvelteCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Frameworks.swift",
       "Sources/MoleculeFeatures/FrameworkHooks.swift",
-      "Sources/MoleculeFeatures/FrameworkReference.swift"
+      "Sources/MoleculeFeatures/FrameworkReference.swift",
+      "Sources/MoleculeFeatures/FrameworkResources.swift",
+      "Sources/MoleculeFeatures/FrameworkAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkChat.swift",
+      "Sources/MoleculeFeatures/ChatSession.swift",
+      "Sources/MoleculeFeatures/FrameworkOAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkProviders.swift",
+      "Sources/MoleculeFeatures/FrameworkStateContracts.swift",
+      "Sources/MoleculeFeatures/FrameworkAccountFlows.swift",
+      "Sources/MoleculeFeatures/FrameworkProfileForm.swift",
+      "Sources/MoleculeFeatures/FrameworkHTTPContracts.swift",
+      "Sources/MoleculeAuth/APIClient.swift",
+      "Sources/MoleculeFeatures/FrameworkPayment.swift",
+      "Sources/MoleculeFeatures/FrameworkPlatform.swift",
+      "Sources/MoleculeFeatures/FrameworkCatalog.swift",
+      "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
     "sourceSha256": "114463878945d790b81a66deaa11384068a53f71833f52dfff1a8238b7239bee",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-tab-filter-angular": {
     "evidence": [
@@ -18050,14 +20132,30 @@
         "case": "testThreeViewerDepthAndTextures",
         "path": "Tests/MoleculeTests/SceneViewerTests.swift",
         "suite": "SceneViewerTests"
+      },
+      {
+        "case": "testThreeViewerMaterialImport",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerMaterialSampling",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerExternalImages",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Spatial.swift",
-      "Sources/MoleculeFeatures/SceneViewer.swift"
+      "Sources/MoleculeFeatures/SceneViewer.swift",
+      "Sources/MoleculeFeatures/SurfaceMaterial.swift"
     ],
     "sourceSha256": "413340e8d37e4f70420511a4dc42c9136eb5deb1e905eedfff8d0b7c018cd44d",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-three-viewer-react": {
     "evidence": [
@@ -18080,14 +20178,30 @@
         "case": "testThreeViewerDepthAndTextures",
         "path": "Tests/MoleculeTests/SceneViewerTests.swift",
         "suite": "SceneViewerTests"
+      },
+      {
+        "case": "testThreeViewerMaterialImport",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerMaterialSampling",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerExternalImages",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Spatial.swift",
-      "Sources/MoleculeFeatures/SceneViewer.swift"
+      "Sources/MoleculeFeatures/SceneViewer.swift",
+      "Sources/MoleculeFeatures/SurfaceMaterial.swift"
     ],
     "sourceSha256": "9521c8f4ae7abe97b146591c942dd2b2a9735e9fd27c473bec5d1caa62a1baa5",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-three-viewer-solid": {
     "evidence": [
@@ -18110,14 +20224,30 @@
         "case": "testThreeViewerDepthAndTextures",
         "path": "Tests/MoleculeTests/SceneViewerTests.swift",
         "suite": "SceneViewerTests"
+      },
+      {
+        "case": "testThreeViewerMaterialImport",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerMaterialSampling",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerExternalImages",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Spatial.swift",
-      "Sources/MoleculeFeatures/SceneViewer.swift"
+      "Sources/MoleculeFeatures/SceneViewer.swift",
+      "Sources/MoleculeFeatures/SurfaceMaterial.swift"
     ],
     "sourceSha256": "e037cfd100dff2cda36d17d9ab11b49a4f0a3b05e0fba5e3f88c7ae1eeb7730c",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-three-viewer-svelte": {
     "evidence": [
@@ -18140,14 +20270,30 @@
         "case": "testThreeViewerDepthAndTextures",
         "path": "Tests/MoleculeTests/SceneViewerTests.swift",
         "suite": "SceneViewerTests"
+      },
+      {
+        "case": "testThreeViewerMaterialImport",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerMaterialSampling",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerExternalImages",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Spatial.swift",
-      "Sources/MoleculeFeatures/SceneViewer.swift"
+      "Sources/MoleculeFeatures/SceneViewer.swift",
+      "Sources/MoleculeFeatures/SurfaceMaterial.swift"
     ],
     "sourceSha256": "6e4568b62d5f9f72e888dfc96be48b0fd7cccc7df373a8ac78699da9cc632518",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-three-viewer-vue": {
     "evidence": [
@@ -18170,14 +20316,30 @@
         "case": "testThreeViewerDepthAndTextures",
         "path": "Tests/MoleculeTests/SceneViewerTests.swift",
         "suite": "SceneViewerTests"
+      },
+      {
+        "case": "testThreeViewerMaterialImport",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerMaterialSampling",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
+      },
+      {
+        "case": "testThreeViewerExternalImages",
+        "path": "Tests/MoleculeTests/SurfaceMaterialTests.swift",
+        "suite": "SurfaceMaterialTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Spatial.swift",
-      "Sources/MoleculeFeatures/SceneViewer.swift"
+      "Sources/MoleculeFeatures/SceneViewer.swift",
+      "Sources/MoleculeFeatures/SurfaceMaterial.swift"
     ],
     "sourceSha256": "0d1bd758fdf8e5ea711399685df487cf4103b4ebb66992f8d1419d6df4594e14",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ticker-row-angular": {
     "evidence": [
@@ -18827,6 +20989,151 @@
         "case": "testNativeFieldBounds",
         "path": "Tests/MoleculeTests/RendererElementTests.swift",
         "suite": "RendererElementTests"
+      },
+      {
+        "case": "testToastLifetime",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testStackPauses",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testSkeletonLayout",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testPanelOwnership",
+        "path": "Tests/MoleculeTests/MenuCompositionTests.swift",
+        "suite": "MenuCompositionTests"
+      },
+      {
+        "case": "testControlledTable",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testPaginationActions",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testScrollAreaPhysicalOffsets",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testAnchorsAndAppHistory",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testImageLoadingAndFit",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testReactUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testReactNativeUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSVGCompositionAndEvents",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGNativeTreeAndHitRules",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGTransformsAndRejectedMarkup",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSingleOwnerHandoffAndStaleDismissal",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testDelayGapAndCancellation",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testFloatingCloseAndLiveLabels",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testIndependentDismissalsAndFocus",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testSingleFlightAndLatestSelectionPolicy",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testLifecycleDiscardsAndSameFileReselection",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testFailureRetryAndHostReporting",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testSuccessfulControlsPreserveBlobsAndOrder",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testValidationAndControlledProposal",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testResetLabelsRadioGroupAndDefaultAction",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testFieldModesAndSubmissionWithoutDraftMutation",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testAutoGrowRowsUTF16AndReadonly",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testOptionalBoundedDraftsAndRealCalendarDates",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testPasteConsumedBeforeLengthLimit",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testLinkedFields",
+        "path": "Tests/MoleculeTests/FieldLabelTests.swift",
+        "suite": "FieldLabelTests"
       }
     ],
     "implementation": [
@@ -18838,10 +21145,24 @@
       "Sources/MoleculeUI/ClassCatalog.swift",
       "Sources/MoleculeUI/ClassCatalogData.swift",
       "Sources/MoleculeUI/KitInteractions.swift",
-      "Sources/MoleculeUI/RendererElements.swift"
+      "Sources/MoleculeUI/RendererElements.swift",
+      "Sources/MoleculeUI/ToastQueue.swift",
+      "Sources/MoleculeUI/Placeholders.swift",
+      "Sources/MoleculeUI/MenuComposition.swift",
+      "Sources/MoleculeUI/ControlElements.swift",
+      "Sources/MoleculeUI/ControlMedia.swift",
+      "Sources/MoleculeUI/RendererShell.swift",
+      "Sources/MoleculeUI/VectorElements.swift",
+      "Sources/MoleculeUI/VectorCanvas.swift",
+      "Sources/MoleculeUI/NativeTooltip.swift",
+      "Sources/MoleculeUI/NativeModal.swift",
+      "Sources/MoleculeFeatures/NativeFileField.swift",
+      "Sources/MoleculeUI/NativeFormArea.swift",
+      "Sources/MoleculeUI/NativeTextOptions.swift",
+      "Sources/MoleculeUI/FieldLabel.swift"
     ],
     "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ui-angular": {
     "evidence": [
@@ -18894,16 +21215,170 @@
         "case": "testScrollReveal",
         "path": "Tests/MoleculeTests/RendererElementTests.swift",
         "suite": "RendererElementTests"
+      },
+      {
+        "case": "testToastLifetime",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testStackPauses",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testSkeletonLayout",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testPanelOwnership",
+        "path": "Tests/MoleculeTests/MenuCompositionTests.swift",
+        "suite": "MenuCompositionTests"
+      },
+      {
+        "case": "testControlledTable",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testPaginationActions",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testScrollAreaPhysicalOffsets",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testAnchorsAndAppHistory",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testImageLoadingAndFit",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testAngularUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSVGCompositionAndEvents",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGNativeTreeAndHitRules",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGTransformsAndRejectedMarkup",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSingleOwnerHandoffAndStaleDismissal",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testDelayGapAndCancellation",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testFloatingCloseAndLiveLabels",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testIndependentDismissalsAndFocus",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testSingleFlightAndLatestSelectionPolicy",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testLifecycleDiscardsAndSameFileReselection",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testFailureRetryAndHostReporting",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testSuccessfulControlsPreserveBlobsAndOrder",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testValidationAndControlledProposal",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testResetLabelsRadioGroupAndDefaultAction",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testFieldModesAndSubmissionWithoutDraftMutation",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testAutoGrowRowsUTF16AndReadonly",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testOptionalBoundedDraftsAndRealCalendarDates",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testPasteConsumedBeforeLengthLimit",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testLinkedFields",
+        "path": "Tests/MoleculeTests/FieldLabelTests.swift",
+        "suite": "FieldLabelTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/StyleAdapters.swift",
       "Sources/MoleculeUI/RendererShell.swift",
       "Sources/MoleculeUI/RendererActions.swift",
-      "Sources/MoleculeUI/RendererElements.swift"
+      "Sources/MoleculeUI/RendererElements.swift",
+      "Sources/MoleculeUI/ToastQueue.swift",
+      "Sources/MoleculeUI/Navigation.swift",
+      "Sources/MoleculeUI/Placeholders.swift",
+      "Sources/MoleculeUI/MenuComposition.swift",
+      "Sources/MoleculeUI/ControlElements.swift",
+      "Sources/MoleculeUI/ControlMedia.swift",
+      "Sources/MoleculeUI/VectorElements.swift",
+      "Sources/MoleculeUI/VectorCanvas.swift",
+      "Sources/MoleculeUI/NativeTooltip.swift",
+      "Sources/MoleculeUI/NativeModal.swift",
+      "Sources/MoleculeFeatures/NativeFileField.swift",
+      "Sources/MoleculeUI/NativeFormArea.swift",
+      "Sources/MoleculeUI/NativeTextOptions.swift",
+      "Sources/MoleculeUI/FieldLabel.swift"
     ],
     "sourceSha256": "3e5e4492e9fb58110af6d00780ab21ab8224d5ceb30f84052c9e029123c92e68",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ui-nativewind": {
     "evidence": [
@@ -18982,16 +21457,170 @@
         "case": "testScrollReveal",
         "path": "Tests/MoleculeTests/RendererElementTests.swift",
         "suite": "RendererElementTests"
+      },
+      {
+        "case": "testToastLifetime",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testStackPauses",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testSkeletonLayout",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testPanelOwnership",
+        "path": "Tests/MoleculeTests/MenuCompositionTests.swift",
+        "suite": "MenuCompositionTests"
+      },
+      {
+        "case": "testControlledTable",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testPaginationActions",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testScrollAreaPhysicalOffsets",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testAnchorsAndAppHistory",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testImageLoadingAndFit",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testReactUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSVGCompositionAndEvents",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGNativeTreeAndHitRules",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGTransformsAndRejectedMarkup",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSingleOwnerHandoffAndStaleDismissal",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testDelayGapAndCancellation",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testFloatingCloseAndLiveLabels",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testIndependentDismissalsAndFocus",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testSingleFlightAndLatestSelectionPolicy",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testLifecycleDiscardsAndSameFileReselection",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testFailureRetryAndHostReporting",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testSuccessfulControlsPreserveBlobsAndOrder",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testValidationAndControlledProposal",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testResetLabelsRadioGroupAndDefaultAction",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testFieldModesAndSubmissionWithoutDraftMutation",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testAutoGrowRowsUTF16AndReadonly",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testOptionalBoundedDraftsAndRealCalendarDates",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testPasteConsumedBeforeLengthLimit",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testLinkedFields",
+        "path": "Tests/MoleculeTests/FieldLabelTests.swift",
+        "suite": "FieldLabelTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/StyleAdapters.swift",
       "Sources/MoleculeUI/RendererShell.swift",
       "Sources/MoleculeUI/RendererActions.swift",
-      "Sources/MoleculeUI/RendererElements.swift"
+      "Sources/MoleculeUI/RendererElements.swift",
+      "Sources/MoleculeUI/ToastQueue.swift",
+      "Sources/MoleculeUI/Navigation.swift",
+      "Sources/MoleculeUI/Placeholders.swift",
+      "Sources/MoleculeUI/MenuComposition.swift",
+      "Sources/MoleculeUI/ControlElements.swift",
+      "Sources/MoleculeUI/ControlMedia.swift",
+      "Sources/MoleculeUI/VectorElements.swift",
+      "Sources/MoleculeUI/VectorCanvas.swift",
+      "Sources/MoleculeUI/NativeTooltip.swift",
+      "Sources/MoleculeUI/NativeModal.swift",
+      "Sources/MoleculeFeatures/NativeFileField.swift",
+      "Sources/MoleculeUI/NativeFormArea.swift",
+      "Sources/MoleculeUI/NativeTextOptions.swift",
+      "Sources/MoleculeUI/FieldLabel.swift"
     ],
     "sourceSha256": "198eb77956154a5289de205d274f8818d29cfc894037fc6e9594e1f7552fe65e",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ui-react-native": {
     "evidence": [
@@ -19044,16 +21673,170 @@
         "case": "testScrollReveal",
         "path": "Tests/MoleculeTests/RendererElementTests.swift",
         "suite": "RendererElementTests"
+      },
+      {
+        "case": "testToastLifetime",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testStackPauses",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testSkeletonLayout",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testPanelOwnership",
+        "path": "Tests/MoleculeTests/MenuCompositionTests.swift",
+        "suite": "MenuCompositionTests"
+      },
+      {
+        "case": "testControlledTable",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testPaginationActions",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testScrollAreaPhysicalOffsets",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testAnchorsAndAppHistory",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testImageLoadingAndFit",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testReactNativeUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSVGCompositionAndEvents",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGNativeTreeAndHitRules",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGTransformsAndRejectedMarkup",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSingleOwnerHandoffAndStaleDismissal",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testDelayGapAndCancellation",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testFloatingCloseAndLiveLabels",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testIndependentDismissalsAndFocus",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testSingleFlightAndLatestSelectionPolicy",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testLifecycleDiscardsAndSameFileReselection",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testFailureRetryAndHostReporting",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testSuccessfulControlsPreserveBlobsAndOrder",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testValidationAndControlledProposal",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testResetLabelsRadioGroupAndDefaultAction",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testFieldModesAndSubmissionWithoutDraftMutation",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testAutoGrowRowsUTF16AndReadonly",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testOptionalBoundedDraftsAndRealCalendarDates",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testPasteConsumedBeforeLengthLimit",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testLinkedFields",
+        "path": "Tests/MoleculeTests/FieldLabelTests.swift",
+        "suite": "FieldLabelTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/StyleAdapters.swift",
       "Sources/MoleculeUI/RendererShell.swift",
       "Sources/MoleculeUI/RendererActions.swift",
-      "Sources/MoleculeUI/RendererElements.swift"
+      "Sources/MoleculeUI/RendererElements.swift",
+      "Sources/MoleculeUI/ToastQueue.swift",
+      "Sources/MoleculeUI/Navigation.swift",
+      "Sources/MoleculeUI/Placeholders.swift",
+      "Sources/MoleculeUI/MenuComposition.swift",
+      "Sources/MoleculeUI/ControlElements.swift",
+      "Sources/MoleculeUI/ControlMedia.swift",
+      "Sources/MoleculeUI/VectorElements.swift",
+      "Sources/MoleculeUI/VectorCanvas.swift",
+      "Sources/MoleculeUI/NativeTooltip.swift",
+      "Sources/MoleculeUI/NativeModal.swift",
+      "Sources/MoleculeFeatures/NativeFileField.swift",
+      "Sources/MoleculeUI/NativeFormArea.swift",
+      "Sources/MoleculeUI/NativeTextOptions.swift",
+      "Sources/MoleculeUI/FieldLabel.swift"
     ],
     "sourceSha256": "9c16465c726479e0162961007d310e77720d7a512b5ef93b97e5fc9f3fb14adc",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ui-showcase": {
     "evidence": [
@@ -19118,16 +21901,170 @@
         "case": "testScrollReveal",
         "path": "Tests/MoleculeTests/RendererElementTests.swift",
         "suite": "RendererElementTests"
+      },
+      {
+        "case": "testToastLifetime",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testStackPauses",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testSkeletonLayout",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testPanelOwnership",
+        "path": "Tests/MoleculeTests/MenuCompositionTests.swift",
+        "suite": "MenuCompositionTests"
+      },
+      {
+        "case": "testControlledTable",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testPaginationActions",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testScrollAreaPhysicalOffsets",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testAnchorsAndAppHistory",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testImageLoadingAndFit",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testSolidUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSVGCompositionAndEvents",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGNativeTreeAndHitRules",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGTransformsAndRejectedMarkup",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSingleOwnerHandoffAndStaleDismissal",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testDelayGapAndCancellation",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testFloatingCloseAndLiveLabels",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testIndependentDismissalsAndFocus",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testSingleFlightAndLatestSelectionPolicy",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testLifecycleDiscardsAndSameFileReselection",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testFailureRetryAndHostReporting",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testSuccessfulControlsPreserveBlobsAndOrder",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testValidationAndControlledProposal",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testResetLabelsRadioGroupAndDefaultAction",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testFieldModesAndSubmissionWithoutDraftMutation",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testAutoGrowRowsUTF16AndReadonly",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testOptionalBoundedDraftsAndRealCalendarDates",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testPasteConsumedBeforeLengthLimit",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testLinkedFields",
+        "path": "Tests/MoleculeTests/FieldLabelTests.swift",
+        "suite": "FieldLabelTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/StyleAdapters.swift",
       "Sources/MoleculeUI/RendererShell.swift",
       "Sources/MoleculeUI/RendererActions.swift",
-      "Sources/MoleculeUI/RendererElements.swift"
+      "Sources/MoleculeUI/RendererElements.swift",
+      "Sources/MoleculeUI/ToastQueue.swift",
+      "Sources/MoleculeUI/Navigation.swift",
+      "Sources/MoleculeUI/Placeholders.swift",
+      "Sources/MoleculeUI/MenuComposition.swift",
+      "Sources/MoleculeUI/ControlElements.swift",
+      "Sources/MoleculeUI/ControlMedia.swift",
+      "Sources/MoleculeUI/VectorElements.swift",
+      "Sources/MoleculeUI/VectorCanvas.swift",
+      "Sources/MoleculeUI/NativeTooltip.swift",
+      "Sources/MoleculeUI/NativeModal.swift",
+      "Sources/MoleculeFeatures/NativeFileField.swift",
+      "Sources/MoleculeUI/NativeFormArea.swift",
+      "Sources/MoleculeUI/NativeTextOptions.swift",
+      "Sources/MoleculeUI/FieldLabel.swift"
     ],
     "sourceSha256": "57078cbaab71c09d6607c613d98a4ac27cade2832e200f7f35ccbadf20dfe396",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ui-svelte": {
     "evidence": [
@@ -19180,16 +22117,170 @@
         "case": "testScrollReveal",
         "path": "Tests/MoleculeTests/RendererElementTests.swift",
         "suite": "RendererElementTests"
+      },
+      {
+        "case": "testToastLifetime",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testStackPauses",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testSkeletonLayout",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testPanelOwnership",
+        "path": "Tests/MoleculeTests/MenuCompositionTests.swift",
+        "suite": "MenuCompositionTests"
+      },
+      {
+        "case": "testControlledTable",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testPaginationActions",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testScrollAreaPhysicalOffsets",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testAnchorsAndAppHistory",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testImageLoadingAndFit",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testSvelteUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSVGCompositionAndEvents",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGNativeTreeAndHitRules",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGTransformsAndRejectedMarkup",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSingleOwnerHandoffAndStaleDismissal",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testDelayGapAndCancellation",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testFloatingCloseAndLiveLabels",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testIndependentDismissalsAndFocus",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testSingleFlightAndLatestSelectionPolicy",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testLifecycleDiscardsAndSameFileReselection",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testFailureRetryAndHostReporting",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testSuccessfulControlsPreserveBlobsAndOrder",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testValidationAndControlledProposal",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testResetLabelsRadioGroupAndDefaultAction",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testFieldModesAndSubmissionWithoutDraftMutation",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testAutoGrowRowsUTF16AndReadonly",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testOptionalBoundedDraftsAndRealCalendarDates",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testPasteConsumedBeforeLengthLimit",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testLinkedFields",
+        "path": "Tests/MoleculeTests/FieldLabelTests.swift",
+        "suite": "FieldLabelTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/StyleAdapters.swift",
       "Sources/MoleculeUI/RendererShell.swift",
       "Sources/MoleculeUI/RendererActions.swift",
-      "Sources/MoleculeUI/RendererElements.swift"
+      "Sources/MoleculeUI/RendererElements.swift",
+      "Sources/MoleculeUI/ToastQueue.swift",
+      "Sources/MoleculeUI/Navigation.swift",
+      "Sources/MoleculeUI/Placeholders.swift",
+      "Sources/MoleculeUI/MenuComposition.swift",
+      "Sources/MoleculeUI/ControlElements.swift",
+      "Sources/MoleculeUI/ControlMedia.swift",
+      "Sources/MoleculeUI/VectorElements.swift",
+      "Sources/MoleculeUI/VectorCanvas.swift",
+      "Sources/MoleculeUI/NativeTooltip.swift",
+      "Sources/MoleculeUI/NativeModal.swift",
+      "Sources/MoleculeFeatures/NativeFileField.swift",
+      "Sources/MoleculeUI/NativeFormArea.swift",
+      "Sources/MoleculeUI/NativeTextOptions.swift",
+      "Sources/MoleculeUI/FieldLabel.swift"
     ],
     "sourceSha256": "69aff81c02def501c3729af694e3c9cf0d3313978d14a255c51234b1476ee5a5",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-ui-tailwind": {
     "evidence": [
@@ -19283,16 +22374,170 @@
         "case": "testScrollReveal",
         "path": "Tests/MoleculeTests/RendererElementTests.swift",
         "suite": "RendererElementTests"
+      },
+      {
+        "case": "testToastLifetime",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testStackPauses",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testSkeletonLayout",
+        "path": "Tests/MoleculeTests/ToastQueueTests.swift",
+        "suite": "ToastQueueTests"
+      },
+      {
+        "case": "testPanelOwnership",
+        "path": "Tests/MoleculeTests/MenuCompositionTests.swift",
+        "suite": "MenuCompositionTests"
+      },
+      {
+        "case": "testControlledTable",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testPaginationActions",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testScrollAreaPhysicalOffsets",
+        "path": "Tests/MoleculeTests/ControlElementTests.swift",
+        "suite": "ControlElementTests"
+      },
+      {
+        "case": "testAnchorsAndAppHistory",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testImageLoadingAndFit",
+        "path": "Tests/MoleculeTests/ControlMediaTests.swift",
+        "suite": "ControlMediaTests"
+      },
+      {
+        "case": "testVueUIReference",
+        "path": "Tests/MoleculeTests/UIReferenceTests.swift",
+        "suite": "UIReferenceTests"
+      },
+      {
+        "case": "testSVGCompositionAndEvents",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGNativeTreeAndHitRules",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSVGTransformsAndRejectedMarkup",
+        "path": "Tests/MoleculeTests/VectorElementTests.swift",
+        "suite": "VectorElementTests"
+      },
+      {
+        "case": "testSingleOwnerHandoffAndStaleDismissal",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testDelayGapAndCancellation",
+        "path": "Tests/MoleculeTests/NativeTooltipTests.swift",
+        "suite": "NativeTooltipTests"
+      },
+      {
+        "case": "testFloatingCloseAndLiveLabels",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testIndependentDismissalsAndFocus",
+        "path": "Tests/MoleculeTests/NativeModalTests.swift",
+        "suite": "NativeModalTests"
+      },
+      {
+        "case": "testSingleFlightAndLatestSelectionPolicy",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testLifecycleDiscardsAndSameFileReselection",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testFailureRetryAndHostReporting",
+        "path": "Tests/MoleculeTests/NativeFileFieldTests.swift",
+        "suite": "NativeFileFieldTests"
+      },
+      {
+        "case": "testSuccessfulControlsPreserveBlobsAndOrder",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testValidationAndControlledProposal",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testResetLabelsRadioGroupAndDefaultAction",
+        "path": "Tests/MoleculeTests/NativeFormAreaTests.swift",
+        "suite": "NativeFormAreaTests"
+      },
+      {
+        "case": "testFieldModesAndSubmissionWithoutDraftMutation",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testAutoGrowRowsUTF16AndReadonly",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testOptionalBoundedDraftsAndRealCalendarDates",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testPasteConsumedBeforeLengthLimit",
+        "path": "Tests/MoleculeTests/NativeTextOptionsTests.swift",
+        "suite": "NativeTextOptionsTests"
+      },
+      {
+        "case": "testLinkedFields",
+        "path": "Tests/MoleculeTests/FieldLabelTests.swift",
+        "suite": "FieldLabelTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeUI/StyleAdapters.swift",
       "Sources/MoleculeUI/RendererShell.swift",
       "Sources/MoleculeUI/RendererActions.swift",
-      "Sources/MoleculeUI/RendererElements.swift"
+      "Sources/MoleculeUI/RendererElements.swift",
+      "Sources/MoleculeUI/ToastQueue.swift",
+      "Sources/MoleculeUI/Navigation.swift",
+      "Sources/MoleculeUI/Placeholders.swift",
+      "Sources/MoleculeUI/MenuComposition.swift",
+      "Sources/MoleculeUI/ControlElements.swift",
+      "Sources/MoleculeUI/ControlMedia.swift",
+      "Sources/MoleculeUI/VectorElements.swift",
+      "Sources/MoleculeUI/VectorCanvas.swift",
+      "Sources/MoleculeUI/NativeTooltip.swift",
+      "Sources/MoleculeUI/NativeModal.swift",
+      "Sources/MoleculeFeatures/NativeFileField.swift",
+      "Sources/MoleculeUI/NativeFormArea.swift",
+      "Sources/MoleculeUI/NativeTextOptions.swift",
+      "Sources/MoleculeUI/FieldLabel.swift"
     ],
     "sourceSha256": "4cd5cf8c7c41442065858f9a8237b25517c7961f8b1434162216cfc0d836ff7f",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-utilities": {
     "evidence": [
@@ -19634,14 +22879,25 @@
         "case": "testVitePackage",
         "path": "Tests/MoleculeTests/WebPackageTests.swift",
         "suite": "WebPackageTests"
+      },
+      {
+        "case": "testOfflineSources",
+        "path": "Tests/MoleculeTests/OfflineProjectTests.swift",
+        "suite": "OfflineProjectTests"
+      },
+      {
+        "case": "testOfflineNavigation",
+        "path": "Tests/MoleculeTests/OfflineProjectTests.swift",
+        "suite": "OfflineProjectTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/WebBridge.swift",
-      "Sources/MoleculeFeatures/WebPackages.swift"
+      "Sources/MoleculeFeatures/WebPackages.swift",
+      "Sources/MoleculeFeatures/OfflineProject.swift"
     ],
     "sourceSha256": "e183c2a22d4bf87888cff7f70d3d703e8aed72ff52bcedc1295c0084c2ff01c1",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-vote-cluster-angular": {
     "evidence": [
@@ -19739,16 +22995,101 @@
         "case": "testVueReference",
         "path": "Tests/MoleculeTests/FrameworkReferenceTests.swift",
         "suite": "FrameworkReferenceTests"
+      },
+      {
+        "case": "testVueResources",
+        "path": "Tests/MoleculeTests/FrameworkResourceTests.swift",
+        "suite": "FrameworkResourceTests"
+      },
+      {
+        "case": "testVueAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVueChat",
+        "path": "Tests/MoleculeTests/FrameworkChatTests.swift",
+        "suite": "FrameworkChatTests"
+      },
+      {
+        "case": "testVueProviders",
+        "path": "Tests/MoleculeTests/FrameworkProviderTests.swift",
+        "suite": "FrameworkProviderTests"
+      },
+      {
+        "case": "testVueStateContracts",
+        "path": "Tests/MoleculeTests/FrameworkStateContractTests.swift",
+        "suite": "FrameworkStateContractTests"
+      },
+      {
+        "case": "testVueOAuth",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVueAccountActions",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVueProfileForm",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVueHTTP",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testScopedHTTPTransport",
+        "path": "Tests/MoleculeTests/FrameworkHTTPContractTests.swift",
+        "suite": "FrameworkHTTPContractTests"
+      },
+      {
+        "case": "testSharedNativeSessionWire",
+        "path": "Tests/MoleculeTests/FrameworkAuthTests.swift",
+        "suite": "FrameworkAuthTests"
+      },
+      {
+        "case": "testVuePaymentReturn",
+        "path": "Tests/MoleculeTests/FrameworkPaymentTests.swift",
+        "suite": "FrameworkPaymentTests"
+      },
+      {
+        "case": "testVueStartup",
+        "path": "Tests/MoleculeTests/FrameworkPlatformTests.swift",
+        "suite": "FrameworkPlatformTests"
+      },
+      {
+        "case": "testVueCatalog",
+        "path": "Tests/MoleculeTests/FrameworkCatalogTests.swift",
+        "suite": "FrameworkCatalogTests"
       }
     ],
     "implementation": [
       "Sources/MoleculeFeatures/Frameworks.swift",
       "Sources/MoleculeCore/NavigationAdapters.swift",
       "Sources/MoleculeFeatures/FrameworkHooks.swift",
-      "Sources/MoleculeFeatures/FrameworkReference.swift"
+      "Sources/MoleculeFeatures/FrameworkReference.swift",
+      "Sources/MoleculeFeatures/FrameworkResources.swift",
+      "Sources/MoleculeFeatures/FrameworkAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkChat.swift",
+      "Sources/MoleculeFeatures/ChatSession.swift",
+      "Sources/MoleculeFeatures/FrameworkOAuth.swift",
+      "Sources/MoleculeFeatures/FrameworkProviders.swift",
+      "Sources/MoleculeFeatures/FrameworkStateContracts.swift",
+      "Sources/MoleculeFeatures/FrameworkAccountFlows.swift",
+      "Sources/MoleculeFeatures/FrameworkProfileForm.swift",
+      "Sources/MoleculeFeatures/FrameworkHTTPContracts.swift",
+      "Sources/MoleculeAuth/APIClient.swift",
+      "Sources/MoleculeFeatures/FrameworkPayment.swift",
+      "Sources/MoleculeFeatures/FrameworkPlatform.swift",
+      "Sources/MoleculeFeatures/FrameworkCatalog.swift",
+      "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
     "sourceSha256": "c76d6e32397cd0dd82815e30f1e1fc838ec3f6699589c16666be8ed89b46a52e",
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/app-weather-card-angular": {
     "evidence": [

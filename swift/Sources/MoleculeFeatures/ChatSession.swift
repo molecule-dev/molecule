@@ -37,6 +37,12 @@ public struct ChatSessionState: Sendable {
   public fileprivate(set) var conversationID: String?
   public fileprivate(set) var persistenceError: String?
   public init() {}
+  func displayed(messages: [Conversation.Message], status: String?) -> Self {
+    var copy = self
+    copy.messages = messages
+    copy.streamingStatus = status
+    return copy
+  }
   fileprivate mutating func put(_ message: Conversation.Message) {
     if let i = messages.firstIndex(where: { $0.id == message.id }) {
       messages[i] = message
@@ -83,6 +89,30 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
   public private(set) var connected = false
   public let readOnly: Bool
   public let provider: any ConversationService
+  // Framework consumers coalesce visible deltas and receive nonfatal history
+  // failures separately. The low-level stream API keeps immediate delivery.
+  var frameworkPublish: ((ChatSessionState, String?) -> Void)?
+  var frameworkWarning: ((String) -> Void)?
+  var frameworkTime: () -> Date = { Date() }
+  var frameworkWait: (@MainActor (Date) async throws -> Void)?
+  var resumeAfterUnload = false
+  private(set) var adopting: String?
+  private struct RetryPlan {
+    let turn: Conversation.Turn
+    let attempt: Int
+    let due: Date
+  }
+  private var retryPlan: RetryPlan?
+  private var retryTask: Task<Void, Never>?
+  private var placeholder = 0
+  private var serverTurnStarted = false
+  private func clearPlan() {
+    retryTask?.cancel()
+    retryTask = nil
+    retryPlan = nil
+    pendingFailure = nil
+    state.retryCountdown = nil
+  }
   public var onStreamEvent: ((AssistantFrame) -> Void)?
   public var onFileChange: ((String, String) -> Void)?
   public var onConversationID: ((String) -> Void)?
@@ -116,6 +146,7 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     state.conversationID = conversationID
   }
   deinit {
+    retryTask?.cancel()
     for output in observers.values { output.finish() }
     remoteTask?.cancel()
     poll?.cancel()
@@ -132,7 +163,10 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     }
     return pair.stream
   }
-  private func publish() { for stream in observers.values { stream.yield(state) } }
+  private func publish(_ event: String? = nil) {
+    frameworkPublish?(state, event)
+    for stream in observers.values { stream.yield(state) }
+  }
   public func setMode(_ mode: ChatSessionState.Mode) {
     state.mode = mode
     publish()
@@ -175,7 +209,11 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     }
     do { try await reconcileHistory() } catch {
       if token == revision {
-        state.error = error.localizedDescription
+        if let frameworkWarning {
+          frameworkWarning(error.localizedDescription)
+        } else {
+          state.error = error.localizedDescription
+        }
         publish()
       }
       return
@@ -185,9 +223,11 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
       if state.isRemoteStreaming { noteRemoteStreamEvent() }
       return
     }
-    if !checkpoint.stopped && (checkpoint.interrupted || state.isRemoteStreaming)
+    if !checkpoint.stopped
+      && (checkpoint.interrupted || state.isRemoteStreaming || resumeAfterUnload)
       && !state.messages.isEmpty
     {
+      resumeAfterUnload = false
       var turn = Conversation.Turn("")
       turn.resume = true
       await run(turn)
@@ -195,7 +235,27 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
       await drain()
     }
   }
+  /// A conversation switch retires the old request locally. It is not a
+  /// user-requested stop, and must not send a server-side abort.
+  func retirePresentation() {
+    guard frameworkPublish != nil else { return }
+    clearPlan()
+    revision = UUID()
+    loadRevision = UUID()
+    poll?.cancel()
+    poll = nil
+    watchdog?.cancel()
+    work = nil
+    finishReply()
+    state.isLoading = false
+    state.isRemoteStreaming = false
+    state.streamingStatus = nil
+    state.retryCountdown = nil
+    pendingFailure = nil
+    publish()
+  }
   private func invalidate() {
+    clearPlan()
     revision = UUID()
     loadRevision = UUID()
     poll?.cancel()
@@ -220,7 +280,8 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     publish()
     await persist()
   }
-  public func reconcileHistory() async throws {
+  public func reconcileHistory() async throws { try await mergeHistory(keepNewerTurn: false) }
+  func mergeHistory(keepNewerTurn: Bool) async throws {
     let token = UUID()
     loadRevision = token
     let requested = intent
@@ -236,8 +297,15 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     }
     try Task.checkCancellation()
     guard loadRevision == token else { return }
+    if keepNewerTurn, let active = reply?.message,
+      let remote = history.messages.first(where: { $0.id == active.id }),
+      active.progressScore > remote.progressScore
+    {
+      return
+    }
     state.metadata = history.metadata
     if let mode = history.metadata["mode"]?.string.flatMap(ChatSessionState.Mode.init(rawValue:)) {
+      if frameworkPublish != nil && state.mode != mode { onModeChange?(mode) }
       state.mode = mode
     }
     if case .flag(let fast) = history.metadata["fastMode"] { state.fastMode = fast }
@@ -271,7 +339,9 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     if !state.isLoading {
       state.isRemoteStreaming = history.streaming && !checkpoint.stopped
       if !state.isRemoteStreaming {
-        finishReply()
+        // Read-only viewers have no local terminal event. Keep the last
+        // server message intact until a newer persisted version supersedes it.
+        if frameworkPublish == nil || !readOnly { finishReply() }
       } else if let last = state.messages.last, last.role == .assistant {
         reply = .init(continuing: last)
         if let reply { state.put(reply.message) }
@@ -301,9 +371,16 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
         guard !Task.isCancelled, self?.connected == true, self?.state.isLoading == false else {
           return
         }
+        let next = self?.frameworkTime().addingTimeInterval(3)
         try? await self?.reconcileHistory()
         guard !Task.isCancelled, self?.state.isRemoteStreaming == true else { return }
-        do { try await Task.sleep(for: .seconds(3)) } catch { return }
+        do {
+          if let next, let wait = self?.frameworkWait {
+            try await wait(next)
+          } else {
+            try await Task.sleep(for: .seconds(3))
+          }
+        } catch { return }
       }
       self?.state.isRemoteStreaming = false
       self?.finishReply()
@@ -325,9 +402,17 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
   }
   private func refreshDeadline() {
     lastActivity = Date()
+    let deadline = frameworkTime().addingTimeInterval(180)
     watchdog?.cancel()
     watchdog = Task { @MainActor [weak self] in
-      do { try await Task.sleep(for: .seconds(180)) } catch { return }
+      do {
+        if let wait = self?.frameworkWait {
+          try await wait(deadline)
+        } else {
+          try await Task.sleep(for: .seconds(180))
+        }
+        try Task.checkCancellation()
+      } catch { return }
       self?.recoverStall()
     }
   }
@@ -362,7 +447,9 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
   }
   public func appendCardMessage(_ card: AssistantValue, id: String, timestamp: Double) {
     guard !state.messages.contains(where: { $0.id == id }) else { return }
-    state.put(.init(.assistant, content: "", id: id, timestamp: timestamp))
+    state.put(
+      .init(
+        frameworkPublish == nil ? .assistant : .system, content: "", id: id, timestamp: timestamp))
     state.attributes[id] = ["cardEvent": card]
     publish()
   }
@@ -385,10 +472,37 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
   public func applyRemoteEvent(_ event: AssistantFrame) async throws {
     try await project(event, remote: true)
   }
+  private func resolvePreviousTool(_ fields: [String: AssistantValue]) -> Bool {
+    guard let id = fields["id"], let output = fields["output"] else { return false }
+    for i in state.messages.indices.reversed() where state.messages[i].id != reply?.message.id {
+      guard var calls = state.messages[i].toolCalls else { continue }
+      for j in calls.indices {
+        guard case .object(var call) = calls[j], call["id"] == id else { continue }
+        call["output"] = output
+        if case .object(let payload) = output, payload["error"] != nil {
+          call["status"] = .text("error")
+        } else {
+          call["status"] = .text("done")
+        }
+        calls[j] = .object(call)
+        state.messages[i].toolCalls = calls
+        publish()
+        return true
+      }
+    }
+    return false
+  }
   private func project(_ event: AssistantFrame, remote: Bool) async throws {
     guard let type = event.type else { return }
     let fields = event.fields
     onStreamEvent?(event)
+    if frameworkPublish != nil {
+      if type == "tool_result", resolvePreviousTool(fields) { return }
+      if type == "attached" {
+        try await reconcileHistory()
+        guard fields["messageId"]?.string != nil else { return }
+      }
+    }
     switch type {
     case "queue_removed":
       if let id = fields["messageId"]?.string {
@@ -450,7 +564,7 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
       beginReply(id: id, timestamp: try fields["timestamp"]?.decode(Double.self))
       if remote { state.isRemoteStreaming = true } else { checkpoint.assistantID = id }
     case "done", "error":
-      reply?.receive(event)
+      reply?.receive(event, now: frameworkTime())
       if let reply {
         state.put(reply.message)
         state.attributes[reply.message.id, default: [:]].merge(reply.attributes) { _, new in new }
@@ -479,7 +593,18 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
           beginReply(id: id)
         }
       }
-      reply?.receive(event)
+      if frameworkPublish != nil, type == "compaction",
+        case .number(let count) = fields["compactedCount"], let detail = fields["summary"]?.string
+      {
+        var notice = fields
+        let formatted = String(format: "%.0f", count)
+        notice["summary"] = .text(
+          "**Context compacted** — \(formatted) older messages were summarized to free space.\n\n"
+            + detail)
+        reply?.receive(.init(notice), now: frameworkTime())
+      } else {
+        reply?.receive(event, now: frameworkTime())
+      }
       if let reply {
         state.put(reply.message)
         state.attributes[reply.message.id, default: [:]].merge(reply.attributes) { _, new in new }
@@ -492,7 +617,15 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
       }
     default: break
     }
-    publish()
+    if type == "done", frameworkPublish != nil {
+      let attributes = state.attributes
+      state.messages.removeAll { message in
+        message.role == .assistant && message.isStreaming == false && message.progressScore == 0
+          && attributes[message.id]?["done"] != nil
+          && attributes[message.id]?["loopLimitReached"] == nil
+      }
+    }
+    publish(type)
   }
   public func sendMessage(
     _ request: Conversation.Turn, sideChannel: Bool = false, askUserAnswer: Bool = false
@@ -514,6 +647,7 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
       }
       return
     }
+    if retryPlan != nil && !state.isLoading { clearPlan() }
     if checkpoint.stopped && request.automatic == true && request.userInitiated != true { return }
     checkpoint.stopped = false
     state.stoppedByUser = false
@@ -533,17 +667,36 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
       }
       do {
         let events = AsyncStream<AssistantFrame>.makeStream()
+        // A queue acknowledgement may arrive before the operation returns;
+        // publish it immediately and preserve any local edits made in flight.
+        let consume = Task { @MainActor [weak self] in
+          for await event in events.stream {
+            guard let self else { return }
+            if event.type == "card" { try await self.project(event, remote: true) }
+            if event.type == "message", case .object(let raw) = event.fields["message"] {
+              if raw["id"] == .text(id) {
+                guard self.frameworkPublish != nil,
+                  let pending = self.checkpoint.queue.first(where: { $0.turn.messageId == id })
+                else { continue }
+                var accepted = try AssistantValue.object(raw).decode(Conversation.Message.self)
+                if accepted.queued == true && pending.turn.message != turn.message {
+                  accepted.content = pending.turn.message
+                }
+                await self.appendCompleteMessage(accepted)
+              } else {
+                try await self.project(event, remote: true)
+              }
+            }
+          }
+        }
+        defer {
+          events.continuation.finish()
+          consume.cancel()
+        }
         var saved = try await commands.queue(
           turn, onEvent: { event in events.continuation.yield(event) })
         events.continuation.finish()
-        for await event in events.stream {
-          if event.type == "card" { try await project(event, remote: true) }
-          if event.type == "message", case .object(let raw) = event.fields["message"],
-            raw["id"] != .text(id)
-          {
-            try await project(event, remote: true)
-          }
-        }
+        try await consume.value
         guard let latest = checkpoint.queue.first(where: { $0.turn.messageId == id }) else {
           return
         }
@@ -581,9 +734,11 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
       }
     }
   }
-  private func showUser(_ turn: Conversation.Turn, queued: Bool) {
+  private func showUser(_ turn: Conversation.Turn, queued: Bool, at: Date? = nil) {
     guard let id = turn.messageId, turn.suppressUserMessage != true else { return }
-    var message = Conversation.Message(.user, content: turn.message, id: id)
+    var message = Conversation.Message(
+      .user, content: turn.message, id: id,
+      timestamp: (at ?? frameworkTime()).timeIntervalSince1970 * 1000)
     message.queued = queued
     state.put(message)
     if turn.automatic == true { state.attributes[id, default: [:]]["automatic"] = .flag(true) }
@@ -606,7 +761,16 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     else { return }
     await run(next.turn)
   }
-  private func run(_ turn: Conversation.Turn) async {
+  func unloadPresentation() async {
+    guard !readOnly, state.isLoading else { return }
+    checkpoint.interrupted = true
+    await persist()
+    try? await commands?.stop(conversationID: nil, userInitiated: false)
+  }
+  private func run(_ turn: Conversation.Turn, retry: RetryPlan? = nil) async {
+    let startedAt = retry?.due ?? frameworkTime()
+    serverTurnStarted = turn.resume == true
+    adopting = nil
     let token = UUID()
     revision = token
     loadRevision = UUID()
@@ -620,22 +784,59 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     if turn.resume != true {
       checkpoint.cursor = nil
       checkpoint.assistantID = nil
-      if let id = turn.messageId { removeQueued(id) }
-      showUser(turn, queued: false)
+      if let id = turn.messageId {
+        if frameworkPublish != nil
+          && state.messages.contains(where: { $0.id == id && $0.queued == true })
+        {
+          let accepted =
+            checkpoint.queue.first(where: { $0.turn.messageId == id })?.accepted == true
+          checkpoint.queue.removeAll { $0.turn.messageId == id }
+          if !accepted, let index = state.messages.firstIndex(where: { $0.id == id }) {
+            state.messages[index].queued = false
+            delivered.insert(id)
+          }
+        } else {
+          removeQueued(id)
+          showUser(turn, queued: false, at: retry?.due)
+        }
+      } else {
+        showUser(turn, queued: false)
+      }
     } else {
       if checkpoint.assistantID == nil,
         let last = state.messages.last(where: { $0.queued != true }), last.role == .assistant
       {
         checkpoint.assistantID = last.id
       }
-      if let id = checkpoint.assistantID { beginReply(id: id) }
+      if let id = checkpoint.assistantID {
+        adopting = id
+        beginReply(id: id)
+      } else if frameworkWait != nil && retry == nil && state.messages.last?.role == .user {
+        repeat {
+          placeholder += 1
+        } while state.messages.contains(where: { $0.id == "assistant-\(placeholder)" })
+        let id = "assistant-\(placeholder)"
+        beginReply(id: id, timestamp: startedAt.timeIntervalSince1970 * 1000)
+        if let index = state.messages.firstIndex(where: { $0.id == id }) {
+          state.messages[index].blocks = []
+        }
+      }
     }
     publish()
     let task = Task { @MainActor [weak self] in
       guard let self else { return }
       await self.persist()
       guard self.revision == token else { return }
-      await self.stream(turn, token: token)
+      if turn.resume == true, let wait = self.frameworkWait {
+        do { try await wait(startedAt.addingTimeInterval(1)) } catch { return }
+        guard self.revision == token, !Task.isCancelled else { return }
+        try? await self.reconcileHistory()
+        guard self.revision == token, !Task.isCancelled else { return }
+        self.finishReply()
+        self.adopting = nil
+        self.publish()
+      }
+      await self.stream(turn, token: token, frameworkAttempt: retry?.attempt ?? 0)
     }
     work = task
     await withTaskCancellationHandler(operation: { await task.value }, onCancel: { task.cancel() })
@@ -645,6 +846,33 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
     finishReply()
     state.isLoading = false
     state.streamingStatus = nil
+    if let plan = retryPlan, let wait = frameworkWait {
+      publish()
+      retryTask = Task { @MainActor [weak self] in
+        do {
+          while let current = self?.frameworkTime(),
+            let seconds = self?.state.retryCountdown?.secondsRemaining
+          {
+            let remaining = plan.due.timeIntervalSince(current)
+            if remaining <= 0 { break }
+            let left = max(1, min(30, Int(ceil(min(remaining, 30)))))
+            if left != seconds {
+              self?.state.retryCountdown = .init(attempt: plan.attempt, secondsRemaining: left)
+              self?.publish()
+            }
+            try await wait(min(plan.due, current.addingTimeInterval(1)))
+            try Task.checkCancellation()
+          }
+        } catch { return }
+        guard let self, self.revision == token, self.retryPlan != nil, !Task.isCancelled else {
+          return
+        }
+        self.retryTask = nil
+        self.clearPlan()
+        await self.run(plan.turn, retry: plan)
+      }
+      return
+    }
     state.retryCountdown = nil
     pendingFailure = nil
     checkpoint.interrupted = Task.isCancelled
@@ -655,10 +883,15 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
   private func fail(_ event: AssistantFrame) {
     state.error = event.fields["message"]?.string ?? "Stream error"
     state.errorMeta = event.fields["limitType"] == nil ? nil : event.fields
+    if frameworkPublish != nil {
+      state.errorMeta = state.errorMeta?.filter {
+        ["billingAction", "upgradeTier", "limitType"].contains($0.key)
+      }
+    }
     state.retryCountdown = nil
     publish()
   }
-  private func stream(_ initial: Conversation.Turn, token: UUID) async {
+  private func stream(_ initial: Conversation.Turn, token: UUID, frameworkAttempt: Int) async {
     var turn = initial
     for attempt in 0...8 {
       guard token == revision, !Task.isCancelled else { return }
@@ -666,21 +899,68 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
       refreshDeadline()
       let failure: AssistantFrame
       do {
+        var terminal = false
+        var attached = false
         for try await frame in try provider.send(
           turn, lastID: turn.resume == true ? checkpoint.cursor : nil)
         {
           try Task.checkCancellation()
           guard token == revision else { return }
+          if terminal { continue }
           refreshDeadline()
           if let id = frame.id { checkpoint.cursor = id }
+          if frame.type == "attached" { attached = true }
+          if ["attached", "message_start", "conversation"].contains(frame.type ?? "") {
+            serverTurnStarted = true
+          }
           if frame.type == "error" {
             onStreamEvent?(frame)
+            if frameworkPublish != nil {
+              let status = (try? frame.fields["status"]?.decode(Int.self)) ?? 0
+              if frameworkAttempt >= 8 || frame.fields["limitType"] != nil
+                || frame.fields["requiresSignup"] == .flag(true)
+                || (frame.fields["transport"] != .flag(true) && !(500..<600).contains(status))
+              {
+                terminal = true
+                finishReply()
+                fail(frame)
+                continue
+              }
+              var next = initial
+              if serverTurnStarted {
+                next = .init("")
+                next.resume = true
+              }
+              let seconds = min(30, 5 << frameworkAttempt)
+              pendingFailure = frame
+              retryPlan = .init(
+                turn: next, attempt: frameworkAttempt + 1,
+                due: frameworkTime().addingTimeInterval(Double(seconds)))
+              state.retryCountdown = .init(attempt: frameworkAttempt + 1, secondsRemaining: seconds)
+              terminal = true
+              finishReply()
+              publish()
+              continue
+            }
             throw ChatEventError(frame: frame)
           }
           try await project(frame, remote: false)
-          if frame.type == "done" { return }
+          if frame.type == "done" {
+            if frameworkPublish == nil { return }
+            terminal = true
+          }
+        }
+        guard revision == token else { return }
+        if terminal {
+          if attached { try? await reconcileHistory() }
+          return
         }
         try Task.checkCancellation()
+        if frameworkPublish != nil {
+          finishReply()
+          try? await reconcileHistory()
+          return
+        }
         throw URLError(.networkConnectionLost)
       } catch let error as ChatEventError { failure = error.frame } catch let error
         as AssistantFailure
@@ -721,6 +1001,13 @@ private struct ChatEventError: Error { let frame: AssistantFrame }
   }
   public func cancelRetry() async {
     guard let pendingFailure else { return }
+    if retryPlan != nil {
+      clearPlan()
+      checkpoint.interrupted = false
+      fail(pendingFailure)
+      await persist()
+      return
+    }
     invalidate()
     finishReply()
     checkpoint.interrupted = false

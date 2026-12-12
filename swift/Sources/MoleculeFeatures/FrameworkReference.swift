@@ -7,7 +7,11 @@ extension FrameworkHooks {
   public func useThemeMode() async throws -> String {
     try await useTheme().isDark ? "dark" : "light"
   }
-  public func useIsAuthenticated() async throws -> Bool { try await useUser() != nil }
+  public func useIsAuthenticated() async throws -> Bool {
+    let provider = try await service(AppRuntime.authKey)
+    if let client = provider as? FrameworkAuthClient { return client.isAuthenticated() }
+    return await provider.user != nil
+  }
   public func useSessionReady<T>(
     _ session: FrameworkContext.Session? = nil, content: () -> T, fallback: () -> T
   ) -> T {
@@ -47,8 +51,11 @@ public struct FrameworkReference: Decodable, Sendable {
   }
   @MainActor public func verifyValue(
     _ component: String, _ scenario: String, renderer: FrameworkHooks.Renderer,
-    context: FrameworkContext, steps: [@MainActor (FrameworkHooks) async throws -> SocketValue],
-    calls: @MainActor () -> [SocketValue] = { [] }
+    context: FrameworkContext, route: (@MainActor () -> String)? = nil,
+    fields: [String: String]? = nil,
+    kind: String = "value", listeners: @MainActor () async -> [String: Int] = { [:] },
+    steps: [@MainActor (FrameworkHooks) async throws -> SocketValue],
+    calls: @MainActor () async -> [SocketValue] = { [] }
   ) async throws {
     let scope = FrameworkHooks(renderer, context: context)
     var snapshots: [SocketValue] = []
@@ -56,7 +63,12 @@ public struct FrameworkReference: Decodable, Sendable {
       for step in steps {
         let value = try await step(scope)
         if scope.mounted {
-          let path = try await context.router().getState().current.path
+          let path: String
+          if let route {
+            path = route()
+          } else {
+            path = try await context.router().getState().current.path
+          }
           snapshots.append(.object(["result": value, "route": .string(path)]))
         } else {
           snapshots.append(.null)
@@ -72,10 +84,15 @@ public struct FrameworkReference: Decodable, Sendable {
         component: component, scenario: scenario, path: "$.resources", expected: .integer(0),
         actual: .integer(Int64(scope.resourceCount)))
     }
-    let listenerCounts = try await context.listenerCounts()
+    var listenerCounts = try await context.listenerCounts()
+    listenerCounts.merge(await listeners()) { current, added in current + added }
+    let shape: SocketValue =
+      fields.map {
+        .object(["kind": .string("object"), "fields": .object($0.mapValues(SocketValue.string))])
+      } ?? .object(["kind": .string(kind)])
     let actual: SocketValue = .object([
-      "shape": .object(["kind": .string("value")]), "snapshots": .array(snapshots),
-      "calls": .array(calls()),
+      "shape": shape, "snapshots": .array(snapshots),
+      "calls": .array(await calls()),
       "listenersAfterUnmount": .object(listenerCounts.mapValues { .integer(Int64($0)) }),
     ])
     try compare(component, scenario, actual: actual)
