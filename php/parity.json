@@ -1017,7 +1017,16 @@
       "version": "1.1.2",
       "digest": "740d44a24f5974efd447891dca718e743cdbfbf32ade6970c5b7e4c159e554d3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/analytics/src/Core/Analytics.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OperationsTest.php",
+          "case": "test_published_analytics_and_queue"
+        }
+      ],
+      "composer": "molecule/api-analytics"
     },
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
@@ -1130,7 +1139,30 @@
       "version": "1.0.5",
       "digest": "a8fc11e85bacf9e5a84316ada49bb71cd6738542d031c0d6bb91c030788aca7d",
       "dependencies": [],
-      "status": "unported",
+      "status": "verified",
+      "implementation": [
+        "php/packages/bond/src/Bonds.php",
+        "php/packages/bond/src/Bond.php",
+        "php/packages/bond/src/BondLogger.php",
+        "php/packages/bond/src/BondAnalytics.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/BondTest.php",
+          "case": "test_published_registry"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/BondTest.php",
+          "case": "test_late_binding"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/BondTest.php",
+          "case": "test_container_and_facade_share_the_same_registry"
+        }
+      ],
       "composer": "molecule/api-bond"
     },
     "@molecule/api-bonds-default-express": {
@@ -4340,7 +4372,16 @@
       "version": "1.1.2",
       "digest": "b92744716e25025b9babe92bb01074395b991f2e8ac51fc1e993c5e7e06f0542",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/queue/src/Core/Queue.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OperationsTest.php",
+          "case": "test_published_analytics_and_queue"
+        }
+      ],
+      "composer": "molecule/api-queue"
     },
     "@molecule/api-queue-memory": {
       "group": "bonds",
@@ -4348,7 +4389,24 @@
       "version": "1.0.6",
       "digest": "6e90f2b09d5a6dd4989c2fa55c61160cc2f9891faa2fef5a6af76dadcb613f89",
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/src/Providers/Queue.php",
+        "php/src/Providers/QueueProvider.php",
+        "php/src/Providers/ReceivedMessage.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/QueueTest.php",
+          "case": "test_memory_lifecycle"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/ProviderTest.php",
+          "case": "test_memory_queue_redelivery_contract"
+        }
+      ]
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",

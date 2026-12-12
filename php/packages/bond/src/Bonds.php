@@ -19,6 +19,21 @@ final class Bonds
 
     public function __construct(public bool $strict = false) {}
 
+    public function configure(bool $strict): void
+    {
+        $this->strict = $strict;
+    }
+
+    public function getLogger(): Contracts\LogWriter
+    {
+        return new BondLogger($this);
+    }
+
+    public function getAnalytics(): BondAnalytics
+    {
+        return new BondAnalytics($this);
+    }
+
     public function bond(string $type, mixed $nameOrProvider, mixed $provider = null): void
     {
         $name = func_num_args() === 3 && is_string($nameOrProvider) ? $nameOrProvider : null;

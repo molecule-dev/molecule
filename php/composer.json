@@ -18,6 +18,7 @@
     "molecule/api-ai-translation": "^0.1",
     "molecule/api-ai-vector-store": "^0.1",
     "molecule/api-ai-video-generation": "^0.1",
+    "molecule/api-analytics": "^0.1",
     "molecule/api-audit": "^0.1",
     "molecule/api-bond": "^0.1",
     "molecule/api-cache": "^0.1",
@@ -83,6 +84,7 @@
     "molecule/api-password": "^0.1",
     "molecule/api-password-bcrypt": "^0.1",
     "molecule/api-permissions": "^0.1",
+    "molecule/api-queue": "^0.1",
     "molecule/api-realtime": "^0.1",
     "molecule/api-realtime-ws": "^0.1",
     "molecule/api-reporting": "^0.1",
@@ -101,6 +103,7 @@
     "molecule/api-webhook": "^0.1",
     "molecule/api-workflow": "^0.1",
     "php-amqplib/php-amqplib": "^3.7",
+    "revolt/event-loop": "^1.0",
     "workerman/workerman": "^5.1"
   },
   "require-dev": {

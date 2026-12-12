@@ -13,6 +13,7 @@ final class BondServiceProvider extends ServiceProvider
     {
         $this->app->singleton(Bonds::class);
         $this->app->singleton(Core\Logger::class);
+        $this->app->singleton(Core\Analytics::class);
         $this->app->singleton(Catalogs\EmailTemplates::class);
         $this->app->singleton(Realtime\Realtime::class);
         if (in_array('@molecule/api-realtime-ws', config('bonds'), true)) {

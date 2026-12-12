@@ -37,7 +37,7 @@ final class BondTest extends TestCase
             $method = array_shift($step);
             try {
                 if ($method === 'configure') {
-                    $registry->strict = true;
+                    $registry->configure($step[0]['strict']);
                     $actual[] = null;
                 } elseif ($method === 'getAll') {
                     $all = $registry->getAll('ai');
@@ -67,5 +67,40 @@ final class BondTest extends TestCase
             Bond::setFacadeApplication(null);
             Application::setInstance(null);
         }
+    }
+
+    public function test_late_binding(): void
+    {
+        $node = new Process(['node', __DIR__.'/published/bond-proxies.mjs']);
+        $registry = new Bonds;
+        $logger = $registry->getLogger();
+        $analytics = $registry->getAnalytics();
+        $calls = [];
+        foreach ([null, 'first', 'second', null] as $tag) {
+            if ($tag === null) {
+                $registry->reset();
+            } else {
+                $provider = new class($tag, $calls)
+                {
+                    /** @param list<mixed> $calls */
+                    public function __construct(private string $tag, private array &$calls) {}
+
+                    /** @param list<mixed> $args */
+                    public function __call(string $method, array $args): void
+                    {
+                        $this->calls[] = [$this->tag, $method, $args];
+                    }
+                };
+                $registry->bond('logger', $provider);
+                $registry->bond('analytics', $provider);
+                foreach (['trace', 'debug', 'info', 'warn', 'error'] as $level) {
+                    $logger->$level('hello', 7);
+                }
+            }
+            $analytics->identify(['userId' => '1']);
+            $analytics->track(['name' => 'help']);
+            $analytics->page(['path' => '/']);
+        }
+        self::assertSame(json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR), $calls);
     }
 }

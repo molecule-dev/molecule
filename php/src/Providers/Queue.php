@@ -6,9 +6,12 @@ namespace Molecule\Providers;
 
 use DateTimeImmutable;
 use Illuminate\Support\Str;
+use Molecule\Core\QueueHandle;
 use Redis;
+use Revolt\EventLoop;
+use Throwable;
 
-final class Queue
+final class Queue implements QueueHandle
 {
     /** @var array<string,array{payload:string,visible:float,count:int,handle:string}> */
     private array $messages = [];
@@ -17,19 +20,38 @@ final class Queue
 
     private readonly string $data;
 
-    public function __construct(public readonly string $name, private readonly ?Redis $redis = null)
+    private bool $closed = false;
+
+    /** @var array<string,array{expires:float,id:string}> */
+    private array $dedup = [];
+
+    /** @param array{fifo?:bool,messageRetentionSeconds?:int,visibilityTimeout?:int,deadLetterQueue?:array{name:string,maxReceiveCount?:int},visibilityTimeoutSeconds?:int,maxReceiveCount?:int,redeliveryDelaySeconds?:int,handlerFailureRedeliveryDelaySeconds?:int} $config
+     * @param (\Closure(string):Queue)|null $resolve */
+    public function __construct(public readonly string $name, private readonly ?Redis $redis = null, private readonly array $config = [], private readonly ?\Closure $resolve = null)
     {
         $this->index = 'mlcl:queue:{'.hash('sha256', $name).'}';
         $this->data = $this->index.':payloads';
     }
 
-    /** @param array{body:mixed,id?:string,delaySeconds?:int,attributes?:array<string,mixed>,deduplicationId?:string} $message */
+    /** @param array{body:mixed,id?:string,delaySeconds?:int,attributes?:array<string,mixed>,deduplicationId?:string,groupId?:string} $message */
     public function send(array $message): string
     {
+        $this->assertOpen();
+        $dedup = ($this->config['fifo'] ?? false) ? ($message['deduplicationId'] ?? '') : '';
+        if ($dedup !== '') {
+            $now = microtime(true);
+            $this->dedup = array_filter($this->dedup, static fn (array $entry): bool => $entry['expires'] > $now);
+            if (isset($this->dedup[$dedup])) {
+                return $this->dedup[$dedup]['id'];
+            }
+        }
         $id = $message['id'] ?? ($this->redis ? ($message['deduplicationId'] ?? null) : null) ?? (string) Str::uuid();
         $now = microtime(true);
+        if ($dedup !== '') {
+            $this->dedup[$dedup] = ['id' => $id, 'expires' => $now + 300];
+        }
         $visible = $now + ($message['delaySeconds'] ?? 0);
-        $payload = json_encode(['id' => $id, 'body' => $message['body'], 'attributes' => $message['attributes'] ?? null, 'time' => $now], JSON_THROW_ON_ERROR);
+        $payload = json_encode(['id' => $id, 'body' => $message['body'], 'attributes' => $message['attributes'] ?? null, 'time' => $now, 'groupId' => $message['groupId'] ?? ''], JSON_THROW_ON_ERROR);
         if ($this->redis !== null) {
             $this->redis->eval(<<<'LUA'
 if redis.call("HSETNX",KEYS[2],ARGV[1],ARGV[2]) == 1 then
@@ -44,7 +66,7 @@ LUA, [$this->index, $this->data, $id, $payload, sprintf('%.6f', $visible)], 2);
         return $id;
     }
 
-    /** @param list<array{body:mixed,id?:string,delaySeconds?:int,attributes?:array<string,mixed>,deduplicationId?:string}> $messages
+    /** @param list<array{body:mixed,id?:string,delaySeconds?:int,attributes?:array<string,mixed>,deduplicationId?:string,groupId?:string}> $messages
      * @return list<string>
      */
     public function sendBatch(array $messages): array
@@ -57,13 +79,16 @@ LUA, [$this->index, $this->data, $id, $payload, sprintf('%.6f', $visible)], 2);
      */
     public function receive(array $options = []): array
     {
+        if ($this->closed) {
+            return [];
+        }
         $limit = $options['maxMessages'] ?? 10;
         if ($limit <= 0) {
             return [];
         }
         $deadline = microtime(true) + ($options['waitTimeSeconds'] ?? 0);
         do {
-            $result = $this->poll($limit, $options['visibilityTimeout'] ?? 30);
+            $result = $this->poll($limit, $options['visibilityTimeout'] ?? $this->config['visibilityTimeout'] ?? $this->config['visibilityTimeoutSeconds'] ?? 30);
             if ($result || microtime(true) >= $deadline) {
                 return $result;
             }
@@ -88,12 +113,42 @@ LUA, [$this->index, $this->data, $id, $payload, sprintf('%.6f', $visible)], 2);
 
             return $result;
         }
+        $blocked = [];
+        $fifo = $this->config['fifo'] ?? false;
+        if ($fifo) {
+            foreach ($this->messages as $entry) {
+                if ($entry['handle'] !== '' && $entry['visible'] > $now) {
+                    $blocked[json_decode($entry['payload'], true, flags: JSON_THROW_ON_ERROR)['groupId']] = true;
+                }
+            }
+        }
         foreach ($this->messages as $key => $entry) {
+            if ($entry['handle'] !== '' && $entry['visible'] > $now) {
+                continue;
+            }
+            $data = json_decode($entry['payload'], true, flags: JSON_THROW_ON_ERROR);
+            if (isset($this->config['messageRetentionSeconds']) && $now >= $data['time'] + $this->config['messageRetentionSeconds']) {
+                unset($this->messages[$key]);
+
+                continue;
+            }
+            if ($fifo) {
+                if (isset($blocked[$data['groupId']])) {
+                    continue;
+                }
+                $blocked[$data['groupId']] = true;
+            }
             if ($entry['visible'] > $now) {
                 continue;
             }
-            if ($entry['count'] >= 3) {
+            $dead = $this->config['deadLetterQueue'] ?? null;
+            if ($entry['count'] >= ($dead['maxReceiveCount'] ?? $this->config['maxReceiveCount'] ?? 3)) {
                 unset($this->messages[$key]);
+                if ($dead && $dead['name'] !== $this->name && $this->resolve) {
+                    ($this->resolve)($dead['name'])->send($data);
+                } else {
+                    error_log("Memory queue $this->name dropped a message after exceeding its delivery cap.");
+                }
 
                 continue;
             }
@@ -134,9 +189,65 @@ LUA, [$this->index, $this->data, $key, $payload], 2);
                 unset($this->messages[$key]);
             } else {
                 $this->messages[$key]['handle'] = '';
-                $this->messages[$key]['visible'] = microtime(true);
+                $this->messages[$key]['visible'] = microtime(true) + ($this->config['redeliveryDelaySeconds'] ?? 0);
             }
         });
+    }
+
+    /** @var array<string,true> */
+    private array $subscriptions = [];
+
+    /** @param array{maxMessages?:int,visibilityTimeout?:int,waitTimeSeconds?:int} $options */
+    public function subscribe(callable $handler, array $options = []): callable
+    {
+        $this->assertOpen();
+        $watcher = EventLoop::repeat(0.01, function (string $watcher) use ($handler, $options): void {
+            $count = $options['maxMessages'] ?? 1;
+            for ($i = 0; $i < $count && isset($this->subscriptions[$watcher]); $i++) {
+                $item = $this->receive(['maxMessages' => 1, 'visibilityTimeout' => $options['visibilityTimeout'] ?? $this->config['visibilityTimeout'] ?? $this->config['visibilityTimeoutSeconds'] ?? 30])[0] ?? null;
+                if (! $item) {
+                    return;
+                }
+                try {
+                    $handler($item);
+                    $item->ack();
+                } catch (Throwable) {
+                    // Hold a failed memory lease for one second before retry.
+                    foreach ($this->messages as $key => $entry) {
+                        if ($entry['handle'] === $item->receiptHandle) {
+                            $this->messages[$key]['handle'] = '';
+                            $this->messages[$key]['visible'] = microtime(true) + ($this->config['handlerFailureRedeliveryDelaySeconds'] ?? 1);
+                            break;
+                        }
+                    }
+
+                    return;
+                }
+            }
+        });
+        $this->subscriptions[$watcher] = true;
+
+        return function () use ($watcher): void {
+            unset($this->subscriptions[$watcher]);
+            EventLoop::cancel($watcher);
+        };
+    }
+
+    public function stop(): void
+    {
+        foreach (array_keys($this->subscriptions) as $watcher) {
+            EventLoop::cancel($watcher);
+        }
+        $this->subscriptions = [];
+        $this->dedup = $this->messages = [];
+        $this->closed = true;
+    }
+
+    private function assertOpen(): void
+    {
+        if ($this->closed) {
+            throw new \LogicException('Memory queue "'.$this->name.'" is closed');
+        }
     }
 
     public function size(): int
