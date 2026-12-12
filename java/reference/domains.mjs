@@ -24,7 +24,10 @@ for (const key of process.argv.slice(2)) {
     (k) => !['getProvider', 'getOptionalProvider', 'setProvider', 'hasProvider'].includes(k),
   )
   for (const name of methods) {
-    const args = Array.from({ length: api[name].length }, (_, i) => ({ i }))
+    const args = Array.from(
+      { length: key === 'video-rooms' && name === 'createRoom' ? 1 : api[name].length },
+      (_, i) => ({ i }),
+    )
     const value = {}
     const provider = new Proxy(
       {},
@@ -44,7 +47,21 @@ for (const key of process.argv.slice(2)) {
     assert.equal(api.getProvider(), provider)
     if (api.getOptionalProvider) assert.equal(api.getOptionalProvider(), provider)
     const output = await api[name](...args)
-    assert.equal(output, name === 'addUrl' ? undefined : value)
+    assert.equal(
+      output,
+      [
+        'addUrl',
+        'registerHelper',
+        'registerPartial',
+        'start',
+        'stop',
+        'close',
+        'setTenant',
+      ].includes(name) ||
+        (name === 'schedule' && key === 'scheduler')
+        ? undefined
+        : value,
+    )
     const failure = new Error(name)
     api.setProvider(
       new Proxy(
@@ -61,7 +78,27 @@ for (const key of process.argv.slice(2)) {
       (e) => e === failure,
     )
   }
+  if (key === 'video-rooms') {
+    api.setProvider({ createRoom: (options) => options })
+    assert.deepEqual(await api.createRoom(), {})
+  }
+  const unsupported = {}
+  for (const name of {
+    image: ['rotate', 'flip', 'flop'],
+    pdf: ['getMetadata', 'toImages'],
+    geolocation: ['autocomplete', 'getTimezone'],
+    cron: ['close'],
+  }[key] ?? []) {
+    api.setProvider({})
+    try {
+      assert.equal(await api[name](), undefined)
+      unsupported[name] = null
+    } catch (e) {
+      if (name === 'close') throw e
+      unsupported[name] = e.message
+    }
+  }
   validateBonds()
-  result[key] = { required, missing, optional: !!api.getOptionalProvider, calls }
+  result[key] = { required, missing, optional: !!api.getOptionalProvider, calls, unsupported }
 }
 console.log(JSON.stringify(result))

@@ -33,7 +33,22 @@ class DomainTest {
                 "travel",
                 "weather",
                 "web-content",
-                "workflow")
+                "workflow",
+                "templating",
+                "scheduler",
+                "cron",
+                "import-export",
+                "geolocation",
+                "esign",
+                "webhook",
+                "video-rooms",
+                "multi-tenancy",
+                "video-meetings",
+                "oauth-client",
+                "image",
+                "shipping",
+                "pdf",
+                "notification-center")
             .redirectError(ProcessBuilder.Redirect.INHERIT)
             .start();
     published = new ObjectMapper().readTree(node.getInputStream());
@@ -46,6 +61,11 @@ class DomainTest {
     if (type == Boolean.class) return true;
     if (type == List.class) return List.of(index);
     if (type == Map.class) return Map.of("index", index);
+    if (type == Runnable.class) return (Runnable) () -> {};
+    if (type == Templating.Helper.class) return (Templating.Helper) args -> "hello";
+    if (type == MultiTenancy.Handler.class)
+      return (MultiTenancy.Handler) (req, res, next) -> next.accept(null);
+    if (type == java.time.Instant.class) return java.time.Instant.ofEpochMilli(index);
     if (type == Object.class) return new Object();
     if (type == byte[].class) return new byte[] {(byte) index};
     if (type == void.class) return null;
@@ -79,6 +99,24 @@ class DomainTest {
     for (var method : api.getClass().getDeclaredMethods()) {
       if (!Modifier.isPublic(method.getModifiers()) || method.equals(optional)) continue;
       var name = method.getName();
+      if (api instanceof VideoRooms rooms
+          && name.equals("createRoom")
+          && method.getParameterCount() == 0) {
+        var options = new ArrayList<Object>();
+        rooms.setProvider(
+            (VideoRooms.Provider)
+                Proxy.newProxyInstance(
+                    contract.getClassLoader(),
+                    new Class<?>[] {contract},
+                    (proxy, target, args) -> {
+                      options.add(args[0]);
+                      return null;
+                    }));
+        rooms.createRoom();
+        assertEquals(
+            List.of(new VideoRooms.CreateRoomOptions(null, null, null, null, null)), options);
+        continue;
+      }
       var call = calls.required(name);
       checked.add(name);
       var input = new Object[method.getParameterCount()];
@@ -107,6 +145,24 @@ class DomainTest {
       registry.validateBonds();
       assertSame(output, method.invoke(api, input));
       assertEquals(List.of(call.required(0).asText()), trace);
+      if (expected.required("unsupported").has(name)) {
+        var unsupported = expected.required("unsupported").get(name);
+        api.setProvider(
+            contract.cast(
+                Proxy.newProxyInstance(
+                    contract.getClassLoader(),
+                    new Class<?>[] {contract},
+                    (proxy, target, args) ->
+                        InvocationHandler.invokeDefault(proxy, target, args))));
+        if (unsupported.isNull()) assertNull(method.invoke(api, input));
+        else {
+          var cause =
+              assertThrows(InvocationTargetException.class, () -> method.invoke(api, input))
+                  .getCause();
+          assertInstanceOf(UnsupportedOperationException.class, cause);
+          assertEquals(unsupported.asText(), cause.getMessage());
+        }
+      }
       var failure = new IllegalArgumentException(name);
       api.setProvider(
           contract.cast(
@@ -207,5 +263,80 @@ class DomainTest {
   @Test
   void workflows() throws Exception {
     compare("workflow", Workflows.Provider.class, Workflows::new);
+  }
+
+  @Test
+  void contractTemplating() throws Exception {
+    compare("templating", Templating.Provider.class, Templating::new);
+  }
+
+  @Test
+  void contractScheduler() throws Exception {
+    compare("scheduler", Scheduler.Provider.class, Scheduler::new);
+  }
+
+  @Test
+  void contractCron() throws Exception {
+    compare("cron", Cron.Provider.class, Cron::new);
+  }
+
+  @Test
+  void contractImportExport() throws Exception {
+    compare("import-export", ImportExport.Provider.class, ImportExport::new);
+  }
+
+  @Test
+  void contractGeolocation() throws Exception {
+    compare("geolocation", Geolocation.Provider.class, Geolocation::new);
+  }
+
+  @Test
+  void contractEsign() throws Exception {
+    compare("esign", Esign.Provider.class, Esign::new);
+  }
+
+  @Test
+  void contractWebhook() throws Exception {
+    compare("webhook", Webhook.Provider.class, Webhook::new);
+  }
+
+  @Test
+  void contractVideoRooms() throws Exception {
+    compare("video-rooms", VideoRooms.Provider.class, VideoRooms::new);
+  }
+
+  @Test
+  void contractMultiTenancy() throws Exception {
+    compare("multi-tenancy", MultiTenancy.Provider.class, MultiTenancy::new);
+  }
+
+  @Test
+  void contractVideoMeetings() throws Exception {
+    compare("video-meetings", VideoMeetings.Provider.class, VideoMeetings::new);
+  }
+
+  @Test
+  void contractOAuthClient() throws Exception {
+    compare("oauth-client", OAuthClient.Provider.class, OAuthClient::new);
+  }
+
+  @Test
+  void contractImages() throws Exception {
+    compare("image", Images.Provider.class, Images::new);
+  }
+
+  @Test
+  void contractShipping() throws Exception {
+    compare("shipping", Shipping.Provider.class, Shipping::new);
+  }
+
+  @Test
+  void contractPdf() throws Exception {
+    compare("pdf", Pdf.Provider.class, Pdf::new);
+  }
+
+  @Test
+  void contractNotificationCenter() throws Exception {
+    compare("notification-center", NotificationCenter.Provider.class, NotificationCenter::new);
   }
 }

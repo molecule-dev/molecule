@@ -1827,7 +1827,15 @@
       "source": "packages/api/core/cron",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractCron",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Cron.java"]
     },
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
@@ -2148,7 +2156,15 @@
       "source": "packages/api/core/emails-inbound",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedReplyCapabilities",
+          "path": "java/core/src/test/java/dev/molecule/EmailsInboundTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/EmailsInbound.java"]
     },
     "@molecule/api-emails-inbound-agentmail": {
       "group": "bonds",
@@ -2399,7 +2415,15 @@
       "source": "packages/api/core/esign",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractEsign",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Esign.java"]
     },
     "@molecule/api-esign-hellosign": {
       "group": "bonds",
@@ -2564,7 +2588,15 @@
       "source": "packages/api/core/geolocation",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractGeolocation",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Geolocation.java"]
     },
     "@molecule/api-geolocation-google": {
       "group": "bonds",
@@ -2728,7 +2760,15 @@
       "source": "packages/api/core/image",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractImages",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Images.java"]
     },
     "@molecule/api-image-compositor": {
       "group": "utilities",
@@ -2775,7 +2815,15 @@
       "source": "packages/api/core/import-export",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractImportExport",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ImportExport.java"]
     },
     "@molecule/api-import-export-csv": {
       "group": "bonds",
@@ -3851,7 +3899,15 @@
       "source": "packages/api/core/multi-tenancy",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractMultiTenancy",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/MultiTenancy.java"]
     },
     "@molecule/api-multi-tenancy-schema": {
       "group": "bonds",
@@ -3865,7 +3921,15 @@
       "source": "packages/api/core/notification-center",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractNotificationCenter",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/NotificationCenter.java"]
     },
     "@molecule/api-notification-center-database": {
       "group": "bonds",
@@ -3994,7 +4058,15 @@
       "source": "packages/api/core/oauth-client",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractOAuthClient",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/OAuthClient.java"]
     },
     "@molecule/api-oauth-client-generic": {
       "group": "bonds",
@@ -4359,7 +4431,15 @@
       "source": "packages/api/core/pdf",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractPdf",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Pdf.java"]
     },
     "@molecule/api-pdf-molecule": {
       "group": "bonds",
@@ -5486,7 +5566,15 @@
       "source": "packages/api/core/scheduler",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractScheduler",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Scheduler.java"]
     },
     "@molecule/api-scheduler-cloudflare": {
       "group": "bonds",
@@ -5713,7 +5801,15 @@
       "source": "packages/api/core/shipping",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractShipping",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Shipping.java"]
     },
     "@molecule/api-shipping-easypost": {
       "group": "bonds",
@@ -5917,7 +6013,15 @@
       "source": "packages/api/core/templating",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractTemplating",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Templating.java"]
     },
     "@molecule/api-templating-handlebars": {
       "group": "bonds",
@@ -6140,7 +6244,15 @@
       "source": "packages/api/core/video-meetings",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractVideoMeetings",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/VideoMeetings.java"]
     },
     "@molecule/api-video-meetings-zoom": {
       "group": "bonds",
@@ -6161,7 +6273,15 @@
       "source": "packages/api/core/video-rooms",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractVideoRooms",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/VideoRooms.java"]
     },
     "@molecule/api-video-rooms-daily-co": {
       "group": "bonds",
@@ -6315,7 +6435,15 @@
       "source": "packages/api/core/webhook",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "contractWebhook",
+          "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Webhook.java"]
     },
     "@molecule/api-webhook-capture": {
       "group": "bonds",

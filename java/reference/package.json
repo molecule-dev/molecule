@@ -168,7 +168,23 @@
     "@molecule/api-ai-embeddings-openai": "1.0.7",
     "@molecule/api-ai-image-generation-pipeline": "1.0.3",
     "@molecule/api-ai-workflow-engine": "1.0.4",
-    "@molecule/api-http": "1.0.6"
+    "@molecule/api-http": "1.0.6",
+    "@molecule/api-templating": "1.0.3",
+    "@molecule/api-scheduler": "1.1.1",
+    "@molecule/api-cron": "1.0.4",
+    "@molecule/api-import-export": "1.0.5",
+    "@molecule/api-geolocation": "1.0.4",
+    "@molecule/api-esign": "1.0.5",
+    "@molecule/api-webhook": "1.0.4",
+    "@molecule/api-video-rooms": "1.0.4",
+    "@molecule/api-multi-tenancy": "1.0.4",
+    "@molecule/api-video-meetings": "1.0.4",
+    "@molecule/api-oauth-client": "1.0.4",
+    "@molecule/api-image": "1.0.4",
+    "@molecule/api-shipping": "1.0.4",
+    "@molecule/api-emails-inbound": "1.0.7",
+    "@molecule/api-pdf": "1.0.4",
+    "@molecule/api-notification-center": "1.0.4"
   },
   "devDependencies": {
     "typescript": "6.0.3"

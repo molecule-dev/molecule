@@ -36,6 +36,14 @@ Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Jav
 | ---------------------------------------- | ------------------------------------------------------------------------------------- |
 | `molecule.database`                      | `sqlite` (default, `SQLITE_PATH`) or `postgresql` (`DATABASE_URL`)                    |
 | `molecule.password`                      | `bcrypt` (default, `SALT_ROUNDS`) or `scrypt` with bcrypt verification                |
+| `molecule.jwt`                           | `jsonwebtoken` (default RS256) or `webcrypto` (HS256 with `JWT_SECRET`)               |
+| `molecule.ai-vector-store`               | `memory`, `chroma` or `pgvector` (PostgreSQL)                                         |
+| `molecule.ai-embeddings`                 | `openai`                                                                              |
+| `molecule.encryption`                    | `webcrypto` or `aes`                                                                  |
+| `molecule.audit`                         | `file`                                                                                |
+| `molecule.permissions`                   | `custom`                                                                              |
+| `molecule.error-tracking`                | `console`                                                                             |
+| `molecule.sitemap`                       | `xml`                                                                                 |
 | `molecule.rate-limit`                    | `memory` (default) or `redis` (`REDIS_URL`)                                           |
 | `molecule.leadership`                    | `postgresql` (`DATABASE_URL`)                                                         |
 | `molecule.logger`                        | `console` or `loglevel`                                                               |
@@ -73,3 +81,9 @@ To use the Web Crypto session provider, set `molecule.jwt=webcrypto` and supply 
 ## Vector search
 
 Set `molecule.ai-vector-store` to `memory`, `pgvector` or `chroma`. The pgvector bond uses the PostgreSQL data source and the `vector` extension. The Chroma bond uses `CHROMA_URL`, optional `CHROMA_API_KEY`, and optional tenant, database and collection prefix settings. Inject `@molecule/api-ai-rag-qa` and register an `Embeddings` implementation and a chat provider for grounded answers. The integration tests create isolated collections, exchange records with published npm clients, compare all three distance metrics, then remove the test collections.
+
+## Contract coverage
+
+The module list is generated from verified packages. For example, set `molecule.modules=weather,shipping` and supply each interface through a registration bean. The provider tests compare the exported methods, argument order, returned values, optional capabilities, and failure behavior with the pinned npm versions. Each vendor implementation has its own scorecard entry.
+
+The workflow engine supports conditions, delays, actions, HTTP and AI prompts. Its default evaluator reads JSON values and rejects unknown expressions. Supply a custom predicate for other rules. It does not evaluate JavaScript. Only run trusted workflow definitions and use an HTTP client with an appropriate destination policy when inputs can influence outgoing URLs.
