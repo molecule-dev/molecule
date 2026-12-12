@@ -162,3 +162,9 @@ Resolve `Molecule\Core\PushNotifications` from the container and call `sendToDev
 - `@molecule/api-push-notifications-fcm` uses `FCM_SERVICE_ACCOUNT_JSON` or the separate `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` values. APNs requires an application-supplied native provider.
 
 Run `vendor/bin/phpunit --filter PushTest` to compare provider routing, headers, token exchange and errors. The tests use temporary keys, decrypt encrypted Web Push messages in Node and verify signatures without sending notifications to actual devices.
+
+### Signed webhook delivery
+
+Select `@molecule/api-webhook-http` for direct delivery or `@molecule/api-webhook-queue` for deferred delivery. Register subscriptions through `Molecule\Core\Webhook`. Both providers keep registrations and logs in process memory. Re-register subscriptions at startup or load them from application storage. Signed requests use the hex HMAC-SHA256 of the raw body. The default transport pins a public address and disables redirects and proxies.
+
+Direct delivery retains the delivery key across retries and logs each attempt. The queue returns 202 and records the final result after retries with capped exponential backoff. It drains at PHP shutdown. In a long-lived worker call `drain()` on the queued provider after each unit of work. Concurrent transfers share a worker and retry sleeps may delay other pending transfers. The queue cannot survive a process crash.

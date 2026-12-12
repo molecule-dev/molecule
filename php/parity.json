@@ -8719,7 +8719,16 @@
       "version": "1.0.5",
       "digest": "31c4886c6c415f4edbc416cfdbc4aae5279f5396da1c751d1747e862c15fb272",
       "dependencies": ["@molecule/api-logger", "@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/webhook-http/src/Providers/HttpWebhook.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/WebhookDeliveryTest.php",
+          "case": "test_http"
+        }
+      ],
+      "composer": "molecule/api-webhook-http"
     },
     "@molecule/api-webhook-queue": {
       "group": "bonds",
@@ -8727,7 +8736,16 @@
       "version": "1.0.5",
       "digest": "39240e0632aee159ddeb10f8d96251f4301a7ec385526bef657a13ab6213c2a5",
       "dependencies": ["@molecule/api-webhook"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/webhook-queue/src/Providers/QueueWebhook.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/WebhookDeliveryTest.php",
+          "case": "test_queue"
+        }
+      ],
+      "composer": "molecule/api-webhook-queue"
     },
     "@molecule/api-workflow": {
       "group": "core",

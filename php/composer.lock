@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8788fd81a00295bc0771eaa90d338bab",
+    "content-hash": "bb5e6f37cd631f3a3baa231809e86647",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -11588,6 +11588,64 @@
                 "Apache-2.0"
             ],
             "description": "Webhook capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-webhook-http",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/webhook-http",
+                "reference": "a82b19f46f95065c5ea5f4491378ebd80449892a"
+            },
+            "require": {
+                "ext-curl": "*",
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-webhook": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "HTTP webhook provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-webhook-queue",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/webhook-queue",
+                "reference": "f2fbe72d0236ed9cb29105df2bcbe7797c3c4e54"
+            },
+            "require": {
+                "molecule/api-webhook": "^0.1",
+                "molecule/api-webhook-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Queue-backed reliable webhook provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

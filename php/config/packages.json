@@ -333,5 +333,7 @@
   "@molecule/api-web-search-molecule",
   "@molecule/api-webhook",
   "@molecule/api-webhook-capture",
+  "@molecule/api-webhook-http",
+  "@molecule/api-webhook-queue",
   "@molecule/api-workflow"
 ]

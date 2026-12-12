@@ -3810,6 +3810,26 @@
       }
     ]
   },
+  "@molecule/api-webhook-http": {
+    "implementation": ["php/packages/webhook-http/src/Providers/HttpWebhook.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/WebhookDeliveryTest.php",
+        "case": "test_http"
+      }
+    ]
+  },
+  "@molecule/api-webhook-queue": {
+    "implementation": ["php/packages/webhook-queue/src/Providers/QueueWebhook.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/WebhookDeliveryTest.php",
+        "case": "test_queue"
+      }
+    ]
+  },
   "@molecule/api-workflow": {
     "implementation": [
       "php/packages/workflow/src/Core/Workflow.php",

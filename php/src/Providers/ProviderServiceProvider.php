@@ -229,6 +229,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-push-notifications-molecule' => ['push-notifications', new HostedPush(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-push-notifications-web-push' => ['push-notifications', new WebPushProvider(defaults: array_filter(['email' => env('VAPID_EMAIL'), 'publicKey' => env('VAPID_PUBLIC_KEY'), 'privateKey' => env('VAPID_PRIVATE_KEY')]))],
                 '@molecule/api-push-capture' => ['push-notifications', new PushCapture($bonds)],
+                '@molecule/api-webhook-http' => ['webhook', new HttpWebhook],
+                '@molecule/api-webhook-queue' => ['webhook', new QueueWebhook],
                 '@molecule/api-webhook-capture' => ['webhook', new WebhookCapture($bonds)],
                 '@molecule/api-weather-openweather' => ['weather', new OpenWeather(new Client, env('OPENWEATHER_API_KEY', ''), env('OPENWEATHER_BASE_URL'))],
                 '@molecule/api-weather-open-meteo' => ['weather', new OpenMeteo(new Client, env('OPEN_METEO_API_KEY', ''), env('OPEN_METEO_BASE_URL'))],
