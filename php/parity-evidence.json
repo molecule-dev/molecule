@@ -277,11 +277,25 @@
       }
     ]
   },
+  "@molecule/api-ai-embeddings-gemini": {
+    "implementation": [
+      "php/packages/ai-embeddings-gemini/src/Providers/GeminiEmbeddings.php",
+      "php/packages/ai-embeddings/src/Core/EmbeddingResponse.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/GeminiTest.php",
+        "case": "test_gemini"
+      }
+    ]
+  },
   "@molecule/api-ai-embeddings-molecule": {
     "implementation": [
       "php/packages/ai-embeddings-molecule/src/Providers/HostedEmbeddings.php",
       "php/packages/ai-embeddings/src/Core/EmbeddingError.php",
-      "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php"
+      "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php",
+      "php/packages/ai-embeddings/src/Core/EmbeddingResponse.php"
     ],
     "checks": [
       {
@@ -295,7 +309,8 @@
     "implementation": [
       "php/packages/ai-embeddings-openai/src/Providers/OpenAIEmbeddings.php",
       "php/packages/ai-embeddings/src/Core/EmbeddingError.php",
-      "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php"
+      "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php",
+      "php/packages/ai-embeddings/src/Core/EmbeddingResponse.php"
     ],
     "checks": [
       {
@@ -367,6 +382,32 @@
         "mode": "contract",
         "path": "php/tests/OptionalTest.php",
         "case": "test_optional_provider with data set \"@molecule/api-ai-translation\""
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-deepl": {
+    "implementation": [
+      "php/packages/ai-translation-deepl/src/Providers/DeepLTranslation.php",
+      "php/packages/ai-translation/src/Core/TranslationClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranslationTest.php",
+        "case": "test_deepl"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-google": {
+    "implementation": [
+      "php/packages/ai-translation-google/src/Providers/GoogleTranslation.php",
+      "php/packages/ai-translation/src/Core/TranslationClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranslationTest.php",
+        "case": "test_google"
       }
     ]
   },

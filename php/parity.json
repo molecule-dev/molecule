@@ -648,7 +648,19 @@
       "version": "1.0.4",
       "digest": "680b49dd5c5818be5d8aa2261712e0a991f29ff18ae921294b8f6d1d6a080bbe",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-embeddings-gemini/src/Providers/GeminiEmbeddings.php",
+        "php/packages/ai-embeddings/src/Core/EmbeddingResponse.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/GeminiTest.php",
+          "case": "test_gemini"
+        }
+      ],
+      "composer": "molecule/api-ai-embeddings-gemini"
     },
     "@molecule/api-ai-embeddings-local": {
       "group": "bonds",
@@ -668,7 +680,8 @@
       "implementation": [
         "php/packages/ai-embeddings-molecule/src/Providers/HostedEmbeddings.php",
         "php/packages/ai-embeddings/src/Core/EmbeddingError.php",
-        "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php"
+        "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php",
+        "php/packages/ai-embeddings/src/Core/EmbeddingResponse.php"
       ],
       "evidence": [
         {
@@ -689,7 +702,8 @@
       "implementation": [
         "php/packages/ai-embeddings-openai/src/Providers/OpenAIEmbeddings.php",
         "php/packages/ai-embeddings/src/Core/EmbeddingError.php",
-        "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php"
+        "php/packages/ai-embeddings/src/Core/EmbeddingsClient.php",
+        "php/packages/ai-embeddings/src/Core/EmbeddingResponse.php"
       ],
       "evidence": [
         {
@@ -1089,7 +1103,19 @@
       "version": "1.1.2",
       "digest": "33be458ddae47a0a064b6de2441500fb33d455745b93acf4741c285e33c3a138",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-translation-deepl/src/Providers/DeepLTranslation.php",
+        "php/packages/ai-translation/src/Core/TranslationClient.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranslationTest.php",
+          "case": "test_deepl"
+        }
+      ],
+      "composer": "molecule/api-ai-translation-deepl"
     },
     "@molecule/api-ai-translation-google": {
       "group": "bonds",
@@ -1097,7 +1123,19 @@
       "version": "1.0.3",
       "digest": "19bf3095cf4928d1d3458e890cecc72e69fb15be1e0368eebc97fc6ec1a27468",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-translation-google/src/Providers/GoogleTranslation.php",
+        "php/packages/ai-translation/src/Core/TranslationClient.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranslationTest.php",
+          "case": "test_google"
+        }
+      ],
+      "composer": "molecule/api-ai-translation-google"
     },
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",

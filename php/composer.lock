@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "79dc30693e7948500cc8620ea13181d9",
+    "content-hash": "280f257b304345090d8901fe013ae909",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3007,6 +3007,33 @@
             }
         },
         {
+            "name": "molecule/api-ai-embeddings-gemini",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-embeddings-gemini",
+                "reference": "264cb139ae550e115daed3b65188cf0652b25673"
+            },
+            "require": {
+                "molecule/api-ai-embeddings": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Gemini API ai-embeddings provider for molecule.dev — hosted gemini-embedding-2: text, images, audio and video in one vector space (REST via fetch, zero dependencies)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-embeddings-molecule",
             "version": "0.1.0",
             "dist": {
@@ -3174,9 +3201,11 @@
             "dist": {
                 "type": "path",
                 "url": "packages/ai-translation",
-                "reference": "731f8b49c41a9e68d9a8a751321ef292941b458b"
+                "reference": "4369c51aa3019ccefba6aa578a74c727619403de"
             },
             "require": {
+                "ext-mbstring": "*",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -3190,6 +3219,60 @@
                 "Apache-2.0"
             ],
             "description": "AI text-translation core interface — translate content between languages with detection, batching, and usage quotas via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-translation-deepl",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-translation-deepl",
+                "reference": "53855a95a358ef6da2725686add3522d59d920d0"
+            },
+            "require": {
+                "molecule/api-ai-translation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "DeepL translation provider for molecule.dev — text translation via DeepL API",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-translation-google",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-translation-google",
+                "reference": "3964755337029e6eb250f47793d14a12ab39c2f5"
+            },
+            "require": {
+                "molecule/api-ai-translation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Google Cloud Translation provider for molecule.dev — text translation via the Google Translate API",
             "transport-options": {
                 "symlink": true,
                 "relative": true
