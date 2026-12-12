@@ -1416,7 +1416,16 @@
       "version": "1.0.4",
       "digest": "7a15a544d0c101bb0149ff8b4ce73b1f6db839e603a45933eb94af428ff8668c",
       "dependencies": ["@molecule/api-audit"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/audit-file/src/Providers/FileAudit.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/FileAuditTest.php",
+          "case": "test_file_audit"
+        }
+      ],
+      "composer": "molecule/api-audit-file"
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",
@@ -4792,7 +4801,19 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/oauth-apple/src/Providers/AppleOAuth.php",
+        "php/packages/oauth/src/Core/OpenIdClient.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AppleTest.php",
+          "case": "test_apple"
+        }
+      ],
+      "composer": "molecule/api-oauth-apple"
     },
     "@molecule/api-oauth-client": {
       "group": "core",
@@ -4981,7 +5002,19 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/oauth-microsoft/src/Providers/MicrosoftOAuth.php",
+        "php/packages/oauth/src/Core/OpenIdClient.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MicrosoftTest.php",
+          "case": "test_entra"
+        }
+      ],
+      "composer": "molecule/api-oauth-microsoft"
     },
     "@molecule/api-oauth-slack": {
       "group": "bonds",
@@ -5649,7 +5682,19 @@
       "version": "1.0.4",
       "digest": "80f3894c4f0ef0da21c15252ae2fc8f3183bde49dd8631c68869bc9c79268a97",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/quiz-grading/src/Utilities/QuizGrading.php",
+        "php/packages/quiz-grading/src/Utilities/QuizSchema.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/QuizContractTest.php",
+          "case": "test_published_quiz_contract"
+        }
+      ],
+      "composer": "molecule/api-quiz-grading"
     },
     "@molecule/api-rank-score": {
       "group": "utilities",

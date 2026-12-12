@@ -489,6 +489,16 @@
       }
     ]
   },
+  "@molecule/api-audit-file": {
+    "implementation": ["php/packages/audit-file/src/Providers/FileAudit.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/FileAuditTest.php",
+        "case": "test_file_audit"
+      }
+    ]
+  },
   "@molecule/api-bond": {
     "implementation": [
       "php/packages/bond/src/Bonds.php",
@@ -1943,6 +1953,19 @@
       }
     ]
   },
+  "@molecule/api-oauth-apple": {
+    "implementation": [
+      "php/packages/oauth-apple/src/Providers/AppleOAuth.php",
+      "php/packages/oauth/src/Core/OpenIdClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AppleTest.php",
+        "case": "test_apple"
+      }
+    ]
+  },
   "@molecule/api-oauth-client": {
     "implementation": [
       "php/packages/oauth-client/src/Core/OAuthClient.php",
@@ -2023,6 +2046,19 @@
         "mode": "contract",
         "path": "php/tests/OAuthTest.php",
         "case": "test_linkedin"
+      }
+    ]
+  },
+  "@molecule/api-oauth-microsoft": {
+    "implementation": [
+      "php/packages/oauth-microsoft/src/Providers/MicrosoftOAuth.php",
+      "php/packages/oauth/src/Core/OpenIdClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MicrosoftTest.php",
+        "case": "test_entra"
       }
     ]
   },
@@ -2210,6 +2246,19 @@
         "mode": "contract",
         "path": "php/tests/RedisQueueTest.php",
         "case": "test_interop"
+      }
+    ]
+  },
+  "@molecule/api-quiz-grading": {
+    "implementation": [
+      "php/packages/quiz-grading/src/Utilities/QuizGrading.php",
+      "php/packages/quiz-grading/src/Utilities/QuizSchema.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/QuizContractTest.php",
+        "case": "test_published_quiz_contract"
       }
     ]
   },

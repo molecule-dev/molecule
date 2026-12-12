@@ -102,6 +102,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $oauth = match ($package) {
+                '@molecule/api-oauth-apple' => new AppleOAuth(new Client),
+                '@molecule/api-oauth-microsoft' => new MicrosoftOAuth(new Client),
                 '@molecule/api-oauth-discord' => new DiscordOAuth(new Client),
                 '@molecule/api-oauth-facebook' => new FacebookOAuth(new Client),
                 '@molecule/api-oauth-github' => new GitHubOAuth(new Client),
@@ -176,6 +178,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-cache-memory' => ['cache', new MemoryCache],
                 '@molecule/api-cache-memcached' => ['cache', new MemcachedCache(Connections::memcached(...))],
                 '@molecule/api-cache-redis' => ['cache', new RedisCache(Connections::redis(...))],
+                '@molecule/api-audit-file' => ['audit', new FileAudit(env('AUDIT_DIRECTORY', storage_path('logs')))],
                 '@molecule/api-queue-memory' => ['queue', new QueueProvider],
                 '@molecule/api-queue-redis' => ['queue', new RedisQueueProvider(Connections::redis(...))],
                 '@molecule/api-analytics-axiom' => ['analytics', new Axiom($http)],

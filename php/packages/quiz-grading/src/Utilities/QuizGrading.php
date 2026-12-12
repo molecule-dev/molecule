@@ -74,13 +74,13 @@ final class QuizGrading
 
     /**
      * @param  array<string,mixed>  $payload
-     * @param  list<int|float>  $answer
+     * @param  list<mixed>  $answer  Raw submitted choices. Only valid integer indices count.
      * @return Grade
      */
     public static function gradeMultiChoice(array $payload, array $answer): array
     {
         $correct = array_unique($payload['correctIndices']);
-        $submitted = array_unique(array_filter($answer, static fn ($n): bool => (is_int($n) || floor($n) === $n) && $n >= 0 && $n < $payload['optionCount']));
+        $submitted = array_unique(array_filter($answer, static fn ($n): bool => (is_int($n) || (is_float($n) && floor($n) === $n)) && $n >= 0 && $n < $payload['optionCount']));
         $hits = count(array_intersect($correct, $submitted));
         $misses = count($submitted) - $hits;
         if ($hits === count($correct) && $misses === 0) {

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8e61507edb166412d2bfc8eb507f1738",
+    "content-hash": "c213940e4f38ced23e65f3cf672d98ca",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3504,6 +3504,34 @@
             }
         },
         {
+            "name": "molecule/api-audit-file",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/audit-file",
+                "reference": "0b6d42fec7b8873a9dde1ef25fa75d1f82074d5b"
+            },
+            "require": {
+                "molecule/api-audit": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "File-based audit trail provider for molecule.dev — NDJSON storage with rotation",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-bond",
             "version": "0.1.0",
             "dist": {
@@ -6711,9 +6739,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/oauth",
-                "reference": "44ddd5b2ba69bef1177abd0cbca351992d4aff15"
+                "reference": "23ea7d76ce96512a8dd3bb27e1db3075de2b0be2"
             },
             "require": {
+                "firebase/php-jwt": "^7.0",
                 "guzzlehttp/guzzle": "^7.9 || ^8.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
@@ -6728,6 +6757,33 @@
                 "Apache-2.0"
             ],
             "description": "OAuth provider interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-apple",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-apple",
+                "reference": "30691bc63b811fa2e14e1a920ebf5bb3a5510a87"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Sign in with Apple OAuth provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6945,6 +7001,33 @@
                 "Apache-2.0"
             ],
             "description": "LinkedIn OAuth (OpenID Connect) provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-microsoft",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-microsoft",
+                "reference": "cb011cf5896be2de9baceea678412bd9770cf9aa"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Microsoft Identity Platform OAuth provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7385,6 +7468,35 @@
                 "Apache-2.0"
             ],
             "description": "Redis/BullMQ queue provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-quiz-grading",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/quiz-grading",
+                "reference": "26f0ca70db4fb3708038a5815a84dd5d349cd354"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "molecule/api-utilities-validation": "^0.1",
+                "php": "^8.4",
+                "symfony/polyfill-intl-normalizer": "^1.33"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Multi-question-type grading engine: multi-choice, true-false, type-answer, fill-blank, numeric, matching with optional partial credit and speed bonus.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
