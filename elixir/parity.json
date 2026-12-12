@@ -6486,14 +6486,33 @@
       "source": "packages/api/core/upstream-balancer",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published upstream-balancer core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/upstream_balancer.ex",
+        "elixir/apps/molecule_core/lib/provider.ex"
+      ]
     },
     "@molecule/api-upstream-balancer-default": {
       "group": "bonds",
       "source": "packages/api/bonds/upstream-balancer/default",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-upstream-balancer"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published round robin, retry avoidance, draining and cooldown boundaries",
+          "path": "elixir/apps/molecule_core/test/balancer_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/upstream_balancer.ex"]
     },
     "@molecule/api-uptime": {
       "group": "core",

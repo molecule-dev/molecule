@@ -1105,5 +1105,65 @@
         "required": 2
       }
     ]
+  },
+  "upstream-balancer": {
+    "error": "No upstream-balancer provider set. Bond one (e.g. @molecule/api-upstream-balancer-default) at startup.",
+    "methods": [
+      { "name": "pickUpstream", "operation": "pick", "params": ["host", "members"], "required": 2 },
+      {
+        "name": "pickRetryUpstream",
+        "operation": "pickRetry",
+        "params": ["host", "avoid", "members"],
+        "required": 3
+      },
+      {
+        "name": "noteUpstreamFailure",
+        "operation": "noteFailure",
+        "params": ["upstream"],
+        "required": 1,
+        "discard": true
+      },
+      {
+        "name": "noteUpstreamSuccess",
+        "operation": "noteSuccess",
+        "params": ["upstream"],
+        "required": 1,
+        "discard": true
+      },
+      {
+        "name": "upstreamSuspect",
+        "operation": "isSuspect",
+        "params": ["upstream"],
+        "required": 1
+      },
+      {
+        "name": "markUpstreamDraining",
+        "operation": "markDraining",
+        "params": ["key"],
+        "required": 1,
+        "discard": true
+      },
+      {
+        "name": "clearUpstreamDraining",
+        "operation": "clearDraining",
+        "params": ["key"],
+        "required": 1,
+        "discard": true
+      },
+      {
+        "name": "upstreamDraining",
+        "operation": "isDraining",
+        "params": ["upstream"],
+        "required": 1
+      },
+      {
+        "name": "resetUpstreamBalancerForTest",
+        "operation": "reset",
+        "params": [],
+        "required": 0,
+        "discard": true
+      }
+    ],
+    "notRequired": true
   }
 }

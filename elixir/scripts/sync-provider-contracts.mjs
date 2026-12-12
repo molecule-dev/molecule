@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { formatJson } from '../reference/format.mjs'
 const ts = createRequire(new URL('../reference/package.json', import.meta.url))('typescript')
 const packages =
-  'agent-transcript audit compliance crypto-prices document-text drug-database equity-prices feature-flags flights fx-rates hotels import-export media-streaming nutrition-database oauth-client permissions reporting screenshots text-provenance travel weather web-content workflow sms two-factor esign shipping video-meetings video-rooms webhook notification-center geolocation image multi-tenancy pdf sitemap templating calendar kyc scheduler search content cron deploy-rollout encryption'.split(
+  'agent-transcript audit compliance crypto-prices document-text drug-database equity-prices feature-flags flights fx-rates hotels import-export media-streaming nutrition-database oauth-client permissions reporting screenshots text-provenance travel weather web-content workflow sms two-factor esign shipping video-meetings video-rooms webhook notification-center geolocation image multi-tenancy pdf sitemap templating calendar kyc scheduler search content cron deploy-rollout encryption upstream-balancer'.split(
     ' ',
   )
 const output = new URL('../apps/molecule_core/priv/provider-contracts.json', import.meta.url)
@@ -27,14 +27,14 @@ for (const type of packages) {
   const source = ts.createSourceFile('provider.ts', text, ts.ScriptTarget.Latest, true)
   assert.equal(source.parseDiagnostics.length, 0)
   assert(text.includes("const BOND_TYPE = '" + type + "'"), type)
+  const notRequired = ['deploy-rollout', 'upstream-balancer'].includes(type)
   const optional = text.includes('const getOptionalProvider')
-  assert.equal(text.includes('expectBond(BOND_TYPE)'), !optional && type !== 'deploy-rollout', type)
-  const error =
-    type === 'deploy-rollout'
-      ? text.match(/'(No deploy-rollout provider set.*)'/)[1]
-      : type === 'two-factor'
-        ? "No 'two-factor' provider bonded. Bond one first using bond('two-factor', provider)."
-        : text.match(/defaultValue:\s*(["'])(.*?)\1/)[2]
+  assert.equal(text.includes('expectBond(BOND_TYPE)'), !optional && !notRequired, type)
+  const error = notRequired
+    ? text.match(/'(No (?:deploy-rollout|upstream-balancer) provider set.*)'/)[1]
+    : type === 'two-factor'
+      ? "No 'two-factor' provider bonded. Bond one first using bond('two-factor', provider)."
+      : text.match(/defaultValue:\s*(["'])(.*?)\1/)[2]
   const methods = []
   for (const statement of source.statements) {
     if (
@@ -104,7 +104,7 @@ for (const type of packages) {
   profiles[type] = {
     error,
     methods,
-    ...(type === 'deploy-rollout' ? { notRequired: true } : {}),
+    ...(notRequired ? { notRequired: true } : {}),
     ...(optional ? { optional: true } : {}),
   }
 }

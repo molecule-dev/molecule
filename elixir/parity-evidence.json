@@ -2880,5 +2880,30 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-upstream-balancer": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/upstream_balancer.ex",
+      "elixir/apps/molecule_core/lib/provider.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published upstream-balancer core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-upstream-balancer-default": {
+    "implementation": ["elixir/apps/molecule_core/lib/upstream_balancer.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published round robin, retry avoidance, draining and cooldown boundaries",
+        "path": "elixir/apps/molecule_core/test/balancer_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }
