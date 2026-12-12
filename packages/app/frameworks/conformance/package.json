@@ -135,7 +135,7 @@
     "@molecule/app-day-timeline-react": "4.1.3",
     "@molecule/app-detail-header-react": "4.1.1",
     "@molecule/app-detail-page-layout-react": "4.1.1",
-    "@molecule/app-device": "1.0.3",
+    "@molecule/app-device": "1.1.0",
     "@molecule/app-diff-viewer-react": "4.1.1",
     "@molecule/app-drawing-toolbar-react": "4.1.1",
     "@molecule/app-editor-layout-react": "4.1.1",

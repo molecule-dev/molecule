@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-utilities-validation",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Standalone data-validation helpers (schema/shape checks) for API code — distinct from @molecule/api-middleware-validation, the request-validating middleware",
   "type": "module",
   "main": "dist/index.js",

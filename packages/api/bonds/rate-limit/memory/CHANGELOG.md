@@ -1,5 +1,11 @@
 # @molecule/api-rate-limit-memory
 
+## 1.1.2
+
+### Patch Changes
+
+- Honor each bucket's own `windowMs` and `max` in `check()`, `getRemaining()`, `refund()`, and eviction so per-call long-window limits are preserved across their full window.
+
 ## 1.1.1
 
 ### Patch Changes

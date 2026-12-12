@@ -22955,8 +22955,8 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "sourceSha256": "6d6a60f4033a6983d66d77ea7d8b36c4c7b5230b8bcf0468c22477321a5ee694",
-      "version": "1.1.1",
+      "sourceSha256": "137e253de140892bcddab04f5740cb1f8ed655decf18fdf516b3a7381f0fa7d4",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
@@ -24816,8 +24816,8 @@
     "@molecule/api-resource": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
-      "sourceSha256": "00cb8dc645eca7862bbfa3c8308a24953fc71976db71bbcdc9f775e4ecc4063c",
-      "version": "1.6.0",
+      "sourceSha256": "ba01e143230026ff0f53bb0cdbd9f7c2ca7a0dea488cb190eca702f58f8b6274",
+      "version": "1.7.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -34866,8 +34866,8 @@
     "@molecule/api-utilities-validation": {
       "group": "utilities",
       "source": "packages/api/utilities/validation",
-      "sourceSha256": "b8acced0b9e50d0d0254b1bacbbb94c5f364065eb91def2dc3dc4e3d1f7426d0",
-      "version": "1.0.4",
+      "sourceSha256": "a76958bc519a086015abd7ead00acc5d13b3b5a42e988f137715f6a8abc64c41",
+      "version": "1.0.5",
       "dependencies": [],
       "status": "verified",
       "evidence": [
