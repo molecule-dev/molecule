@@ -3076,7 +3076,8 @@
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/UserRoutes.java",
       "java/spring-boot/src/main/java/dev/molecule/AuthThrottle.java",
-      "java/spring-boot/src/main/java/dev/molecule/OAuthRoutes.java"
+      "java/spring-boot/src/main/java/dev/molecule/OAuthRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/TwoFactorRoutes.java"
     ],
     "checks": [
       {
@@ -3111,6 +3112,11 @@
         "mode": "contract",
         "path": "java/spring-boot/src/test/java/dev/molecule/OAuthRoutesTest.java",
         "case": "storedSubject"
+      },
+      {
+        "mode": "contract",
+        "case": "lifecycle",
+        "path": "java/spring-boot/src/test/java/dev/molecule/TwoFactorRoutesTest.java"
       }
     ]
   },
@@ -3408,6 +3414,17 @@
         "mode": "contract",
         "case": "publishedDelegation",
         "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-two-factor-otplib": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Totp.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTotp",
+        "path": "java/core/src/test/java/dev/molecule/TotpTest.java"
       }
     ]
   },

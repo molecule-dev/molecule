@@ -273,7 +273,9 @@
     "@molecule/api-pdf-molecule": "1.1.2",
     "@molecule/api-image-molecule": "1.1.1",
     "@molecule/api-screenshots-molecule": "1.1.3",
-    "@molecule/api-uptime-molecule": "1.2.0"
+    "@molecule/api-uptime-molecule": "1.2.0",
+    "@molecule/api-two-factor-otplib": "1.0.6",
+    "@molecule/api-qr-code": "1.0.4"
   },
   "devDependencies": {
     "typescript": "6.0.3"

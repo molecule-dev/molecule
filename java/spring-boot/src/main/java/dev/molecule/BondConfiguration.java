@@ -79,6 +79,11 @@ public class BondConfiguration {
         registry.bond("image", new BrokerTransform(broker.get()));
       if ("molecule".equals(env.getProperty("molecule.screenshots")))
         new Screenshots(registry).setProvider(new BrokerScreenshots(broker.get()));
+      if ("otplib".equals(env.getProperty("molecule.two-factor")))
+        new TwoFactor(registry).setProvider(new Totp());
+      beans
+          .getBeanProvider(TwoFactor.Provider.class)
+          .ifAvailable(provider -> new TwoFactor(registry).setProvider(provider));
       var i18n = beans.getBeanProvider(I18n.Provider.class).getIfAvailable();
       if (i18n == null && "simple".equals(env.getProperty("molecule.i18n")))
         i18n = new SimpleI18n(env.getProperty("molecule.locale", "en"), true);

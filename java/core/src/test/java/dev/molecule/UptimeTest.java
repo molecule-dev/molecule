@@ -16,10 +16,13 @@ class UptimeTest {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static JsonNode data;
   private static HttpServer server;
+  private static final java.util.concurrent.ExecutorService workers =
+      java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
 
   @BeforeAll
   static void start() throws Exception {
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.setExecutor(workers);
     server.createContext(
         "/",
         exchange -> {
@@ -35,6 +38,7 @@ class UptimeTest {
             var headers = exchange.getResponseHeaders();
             headers.set("Content-Type", "text/plain");
             headers.set("X-Private", "discard");
+            headers.set("Connection", "close");
             if (redirect != null) headers.set("Location", redirect);
             int code = redirect != null ? 302 : path.equals("/missing") ? 404 : 200;
             byte[] bytes =
@@ -62,6 +66,7 @@ class UptimeTest {
   @AfterAll
   static void end() {
     if (server != null) server.stop(0);
+    workers.close();
   }
 
   @Test

@@ -115,3 +115,9 @@ Set `molecule.ai-embeddings=molecule`, `molecule.ai-summarization.molecule=true`
 The broker contracts compare requests, validation failures and controlled responses to published npm providers. They do not establish live service availability. Run `node java/scripts/sync-broker.mjs --check` from the repository root to verify limits and guidance against the TypeScript source.
 
 For document extraction, OCR, PDF rendering, image transforms, screenshot capture or uptime monitoring, set the matching `molecule.document-text`, `molecule.ocr`, `molecule.pdf`, `molecule.image`, `molecule.screenshots` or `molecule.uptime` property to `molecule`. The PDF provider reads page counts and metadata locally. Rendering, merging and watermarking transmit document contents to the configured endpoint.
+
+## Two-factor sign-in
+
+Enable `molecule.two-factor=otplib` to mount `POST /api/users/{id}/verify-two-factor`. The signed-in owner can post `{"action":"setup"}`, enroll the returned QR code in an authenticator and post `{"action":"enable","token":"…"}`. After enrollment the password sign-in endpoint returns HTTP 206 until the client supplies `twoFactorToken`. A successful verification consumes the time step atomically. Disabling requires a fresh code. OAuth sign-in is refused on enrolled accounts.
+
+Treat enrollment responses, database files and backups as sensitive. The JDBC store persists pending and active TOTP secrets in `molecule_factors`. Protect the database with encryption at rest and restrict access. Keep the provider configured for as long as any enrolled account needs it.

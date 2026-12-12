@@ -6330,12 +6330,18 @@
           "mode": "contract",
           "path": "java/spring-boot/src/test/java/dev/molecule/OAuthRoutesTest.java",
           "case": "storedSubject"
+        },
+        {
+          "mode": "contract",
+          "case": "lifecycle",
+          "path": "java/spring-boot/src/test/java/dev/molecule/TwoFactorRoutesTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/UserRoutes.java",
         "java/spring-boot/src/main/java/dev/molecule/AuthThrottle.java",
-        "java/spring-boot/src/main/java/dev/molecule/OAuthRoutes.java"
+        "java/spring-boot/src/main/java/dev/molecule/OAuthRoutes.java",
+        "java/spring-boot/src/main/java/dev/molecule/TwoFactorRoutes.java"
       ]
     },
     "@molecule/api-resource-version-history": {
@@ -7002,7 +7008,15 @@
       "source": "packages/api/bonds/two-factor/otplib",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-two-factor"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedTotp",
+          "path": "java/core/src/test/java/dev/molecule/TotpTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Totp.java"]
     },
     "@molecule/api-uploads": {
       "group": "core",

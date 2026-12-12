@@ -20,6 +20,8 @@ public final class JdbcResourceStore extends JdbcDatabase
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_users (id TEXT PRIMARY KEY, email TEXT UNIQUE, username TEXT UNIQUE, name TEXT, password_hash TEXT NOT NULL)");
     db.execute(
+        "CREATE TABLE IF NOT EXISTS molecule_factors (user_id TEXT PRIMARY KEY REFERENCES molecule_users(id) ON DELETE CASCADE, active TEXT, pending TEXT, last_step BIGINT, revision BIGINT NOT NULL)");
+    db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_oauth (provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES molecule_users(id) ON DELETE CASCADE, PRIMARY KEY(provider,subject))");
     var columns =
         db.query(
@@ -40,6 +42,52 @@ public final class JdbcResourceStore extends JdbcDatabase
         "CREATE TABLE IF NOT EXISTS molecule_sessions (session_id TEXT UNIQUE, digest TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES molecule_users(id), expires BIGINT NOT NULL)");
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_comments (id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES molecule_users(id), kind TEXT NOT NULL, target TEXT NOT NULL, body TEXT NOT NULL)");
+  }
+
+  @Override
+  public Factor factor(String id) {
+    return db
+        .query(
+            "SELECT active,pending,last_step,revision FROM molecule_factors WHERE user_id=?",
+            (rs, n) -> {
+              long step = rs.getLong("last_step");
+              Long cursor = rs.wasNull() ? null : step;
+              return new Factor(
+                  rs.getString("active"), rs.getString("pending"), cursor, rs.getLong("revision"));
+            },
+            id)
+        .stream()
+        .findFirst()
+        .orElseGet(() -> new Factor(null, null, null, 0));
+  }
+
+  @Override
+  public void pending(String id, String secret) {
+    db.update(
+        "INSERT INTO molecule_factors (user_id,pending,revision) VALUES(?,?,1) ON CONFLICT(user_id) DO UPDATE SET pending=excluded.pending, revision=molecule_factors.revision+1",
+        id,
+        secret);
+  }
+
+  @Override
+  public boolean consume(String id, Factor previous, Long step, Operation operation) {
+    if (step != null && previous.step() != null && step <= previous.step()) return false;
+    if (operation == Operation.ENABLE ? previous.pending() == null : previous.active() == null)
+      return false;
+    String active =
+        switch (operation) {
+          case ENABLE -> previous.pending();
+          case DISABLE -> null;
+          case LOGIN -> previous.active();
+        };
+    return db.update(
+            "UPDATE molecule_factors SET active=?,pending=?,last_step=?,revision=revision+1 WHERE user_id=? AND revision=?",
+            active,
+            operation == Operation.LOGIN ? previous.pending() : null,
+            step == null ? previous.step() : step,
+            id,
+            previous.revision())
+        == 1;
   }
 
   @Override

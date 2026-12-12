@@ -16,7 +16,21 @@ final class AuthThrottle {
       HttpServletResponse response,
       String id,
       Map<String, Object> body) {
-    String prefix = id == null ? "auth:auth:" : "auth:credential-change:";
+    return check(
+        request, response, id, body, id == null ? "auth:auth:" : "auth:credential-change:", 10L);
+  }
+
+  ResponseEntity<?> factor(HttpServletRequest request, HttpServletResponse response, String id) {
+    return check(request, response, id, Map.of(), "auth:2fa:", 5L);
+  }
+
+  private ResponseEntity<?> check(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      String id,
+      Map<String, Object> body,
+      String prefix,
+      long max) {
     var buckets = new ArrayList<String>();
     buckets.add(prefix + "ip:" + Objects.requireNonNullElse(request.getRemoteAddr(), "unknown"));
     var accounts = new LinkedHashSet<String>();
@@ -33,7 +47,7 @@ final class AuthThrottle {
     try {
       for (int i = 0; i < buckets.size(); i++) {
         var result =
-            limits.consume(buckets.get(i), 1, new RateLimit.Limits(900000L, i == 0 ? 60L : 10L));
+            limits.consume(buckets.get(i), 1, new RateLimit.Limits(900000L, i == 0 ? 60L : max));
         if (tightest == null || result.remaining() < tightest.remaining()) tightest = result;
         if (!result.allowed())
           retry = Math.max(retry, Objects.requireNonNullElse(result.retryAfter(), 1L));

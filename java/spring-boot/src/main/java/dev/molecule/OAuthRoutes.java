@@ -149,6 +149,18 @@ public class OAuthRoutes {
               server,
               props.oauthId(),
               new ResourceStore.Account(candidate, passwords.encode(base64(nonce()))));
+      if (store.factor(profile.id()).active() != null) {
+        var response = users.error(403, "twoFactorRequiresPassword");
+        return ResponseEntity.status(403)
+            .body(
+                Map.of(
+                    "errorKey",
+                    "user.error.twoFactorRequiresPassword",
+                    "twoFactorRequired",
+                    true,
+                    "error",
+                    ((Map<?, ?>) response.getBody()).get("error")));
+      }
       var issued = users.issue(profile, 200);
       return ResponseEntity.ok().headers(issued.getHeaders()).body(Map.of("props", profile));
     } catch (DuplicateKeyException e) {

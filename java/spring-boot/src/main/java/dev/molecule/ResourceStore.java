@@ -9,6 +9,25 @@ public interface ResourceStore {
 
   record Comment(String id, String owner, String kind, String target, String body) {}
 
+  record Factor(String active, String pending, Long step, long revision) {
+    @Override
+    public String toString() {
+      return "Factor[redacted]";
+    }
+  }
+
+  enum Operation {
+    ENABLE,
+    DISABLE,
+    LOGIN
+  }
+
+  Factor factor(String id);
+
+  void pending(String id, String secret);
+
+  boolean consume(String id, Factor previous, Long step, Operation operation);
+
   void create(Account account);
 
   Profile oauth(String server, String subject, Account candidate);

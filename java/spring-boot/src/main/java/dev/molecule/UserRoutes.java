@@ -28,8 +28,10 @@ public class UserRoutes {
   private final Set<String> trusted = new HashSet<>();
   private final Map<String, String> messages;
   private final I18n translator;
+  private final BondRegistry registry;
 
   public UserRoutes(BondRegistry registry, Environment env) throws IOException {
+    this.registry = registry;
     throttle = new AuthThrottle(registry);
     store = registry.require("database", ResourceStore.class);
     passwords = registry.require("password", PasswordEncoder.class);
@@ -260,7 +262,28 @@ public class UserRoutes {
     if (password.length() > 1024
         || !passwords.matches(password, account.map(Account::hash).orElse(dummy))
         || account.isEmpty()) return error(403, "invalidCredentials");
-    return issue(account.get().profile(), 200);
+    var profile = account.get().profile();
+    var factor = store.factor(profile.id());
+    if (factor.active() != null) {
+      Object raw = body.get("twoFactorToken");
+      if (raw == null || "".equals(raw))
+        return ResponseEntity.status(206)
+            .cacheControl(CacheControl.noStore())
+            .body(Map.of("twoFactorRequired", true));
+      if (!(raw instanceof String token)) return error(403, "invalidTwoFactorToken");
+      try {
+        var result =
+            registry
+                .require("two-factor", TwoFactor.Provider.class)
+                .verify(new TwoFactor.VerifyParams(factor.active(), token, factor.step(), null));
+        if (!result.valid()
+            || !store.consume(profile.id(), factor, result.timeStep(), Operation.LOGIN))
+          return error(403, "invalidTwoFactorToken");
+      } catch (IOException | RuntimeException failure) {
+        return error(500, "twoFactorVerificationUnavailable");
+      }
+    }
+    return issue(profile, 200);
   }
 
   @GetMapping("/api/users/me")
@@ -270,8 +293,9 @@ public class UserRoutes {
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("props", a.profile());
     result.put("user", a.profile());
-    result.put("twoFactorEnabled", false);
-    result.put("hasPendingTwoFactor", false);
+    var factor = store.factor(a.profile().id());
+    result.put("twoFactorEnabled", factor.active() != null);
+    result.put("hasPendingTwoFactor", factor.pending() != null);
     var builder = ResponseEntity.ok().cacheControl(CacheControl.noStore());
     var now = Instant.now();
     String value = token(request);
