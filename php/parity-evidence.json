@@ -1009,6 +1009,58 @@
       }
     ]
   },
+  "@molecule/api-git-provider-gitea": {
+    "implementation": [
+      "php/packages/git-provider-gitea/src/Providers/GiteaHost.php",
+      "php/packages/git-provider/src/Providers/GitHost.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/GitHostsTest.php",
+        "case": "test_gitea"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-github": {
+    "implementation": [
+      "php/packages/git-provider-github/src/Providers/GitHubHost.php",
+      "php/packages/git-provider/src/Providers/GitHost.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/GitHostsTest.php",
+        "case": "test_github"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-gitlab": {
+    "implementation": [
+      "php/packages/git-provider-gitlab/src/Providers/GitLabHost.php",
+      "php/packages/git-provider/src/Providers/GitHost.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/GitHostsTest.php",
+        "case": "test_gitlab"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-smolforge": {
+    "implementation": [
+      "php/packages/git-provider-smolforge/src/Providers/SmolForgeHost.php",
+      "php/packages/git-provider/src/Providers/GitHost.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/GitHostsTest.php",
+        "case": "test_smolforge"
+      }
+    ]
+  },
   "@molecule/api-hotels": {
     "implementation": [
       "php/packages/hotels/src/Core/Hotels.php",

@@ -12,6 +12,7 @@ use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
 use Molecule\Core\ActivityCapture;
 use Molecule\Core\AI;
+use Molecule\Core\GitProvider;
 use Molecule\Core\Jwt;
 use Molecule\Core\Logger;
 use Molecule\Core\StreamEncryption;
@@ -46,6 +47,20 @@ final class ProviderServiceProvider extends ServiceProvider
             $bonds->bond('password', new Bcrypt);
         }
         foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            $host = match ($package) {
+                '@molecule/api-git-provider-github' => new GitHubHost($http),
+                '@molecule/api-git-provider-gitea' => new GiteaHost($http),
+                '@molecule/api-git-provider-gitlab' => new GitLabHost($http),
+                '@molecule/api-git-provider-smolforge' => new SmolForgeHost($http),
+                default => null,
+            };
+            if ($host !== null) {
+                $this->app->make(GitProvider::class)->registerGitProvider($host);
+                $this->app->instance('molecule.git-provider.'.$host->id, $host);
+                $this->app->instance($host::class, $host);
+
+                continue;
+            }
             $adapter = match ($package) {
                 '@molecule/api-middleware-cookie-parser-express' => new ExpressCookies,
                 '@molecule/api-middleware-cookie-parser-hono' => new HonoCookies,

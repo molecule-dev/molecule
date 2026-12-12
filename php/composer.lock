@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b7e7f26e2cca8dd7080503aa4cf8e93b",
+    "content-hash": "00680c4346bd068b6132c39df1fb3c7b",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4668,9 +4668,11 @@
             "dist": {
                 "type": "path",
                 "url": "packages/git-provider",
-                "reference": "b50231e85a4177fb93f34c5d7f6af11bd55e418f"
+                "reference": "ee68f8213a72883b75ca47e6440f26c10d1037e2"
             },
             "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -4684,6 +4686,114 @@
                 "Apache-2.0"
             ],
             "description": "Abstract interface for a git hosting provider — OAuth endpoints, token auth shape, repository listing and lookup — so an app can support GitHub, GitLab, Gitea or any other host without naming one.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-git-provider-gitea",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/git-provider-gitea",
+                "reference": "a875de7915c793de0ea6bc21625a9ce6040a9c42"
+            },
+            "require": {
+                "molecule/api-git-provider": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Git hosting provider for Gitea (gitea.com) — OAuth endpoints, token auth shape, repository listing and lookup.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-git-provider-github",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/git-provider-github",
+                "reference": "f4842d87e2c94ae59ceeef9bfd07647b64eace03"
+            },
+            "require": {
+                "molecule/api-git-provider": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Git hosting provider for GitHub (github.com) — OAuth endpoints, token auth shape, repository listing and lookup.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-git-provider-gitlab",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/git-provider-gitlab",
+                "reference": "0c7e0d1c258dc6d1eedc4e6ff5c5466d02bdebdf"
+            },
+            "require": {
+                "molecule/api-git-provider": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Git hosting provider for GitLab (gitlab.com) — OAuth endpoints, token auth shape, repository listing and lookup.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-git-provider-smolforge",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/git-provider-smolforge",
+                "reference": "169dacda85ff006a9f7b76864b2f374330d34ef5"
+            },
+            "require": {
+                "molecule/api-git-provider": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Git hosting provider for SmolForge (forge.smol.ai) — OAuth endpoints, token auth shape, repository listing and lookup.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

@@ -3005,7 +3005,19 @@
       "version": "1.0.7",
       "digest": "71fe60b087180b04297cceaf2943a9aa7bda6c093e9d90131de143c26fa17e2a",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/git-provider-gitea/src/Providers/GiteaHost.php",
+        "php/packages/git-provider/src/Providers/GitHost.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/GitHostsTest.php",
+          "case": "test_gitea"
+        }
+      ],
+      "composer": "molecule/api-git-provider-gitea"
     },
     "@molecule/api-git-provider-github": {
       "group": "bonds",
@@ -3013,7 +3025,19 @@
       "version": "1.0.7",
       "digest": "3b83ea42d8a152bf6bc6b7d0df082e88d408aafcbf7a29b3d00e5322fdd8ea1d",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/git-provider-github/src/Providers/GitHubHost.php",
+        "php/packages/git-provider/src/Providers/GitHost.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/GitHostsTest.php",
+          "case": "test_github"
+        }
+      ],
+      "composer": "molecule/api-git-provider-github"
     },
     "@molecule/api-git-provider-gitlab": {
       "group": "bonds",
@@ -3021,7 +3045,19 @@
       "version": "1.0.7",
       "digest": "b3c7fd74387882f7a5b683a55be08736ce40bad8b0f19fdcdc250db025de06c4",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/git-provider-gitlab/src/Providers/GitLabHost.php",
+        "php/packages/git-provider/src/Providers/GitHost.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/GitHostsTest.php",
+          "case": "test_gitlab"
+        }
+      ],
+      "composer": "molecule/api-git-provider-gitlab"
     },
     "@molecule/api-git-provider-smolforge": {
       "group": "bonds",
@@ -3029,7 +3065,19 @@
       "version": "1.0.7",
       "digest": "71195364aa386eb68709b2dc569d60ef623789295e816b3537a4733b909c320f",
       "dependencies": ["@molecule/api-git-provider", "@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/git-provider-smolforge/src/Providers/SmolForgeHost.php",
+        "php/packages/git-provider/src/Providers/GitHost.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/GitHostsTest.php",
+          "case": "test_smolforge"
+        }
+      ],
+      "composer": "molecule/api-git-provider-smolforge"
     },
     "@molecule/api-git-workspace": {
       "group": "utilities",
