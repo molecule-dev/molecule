@@ -8,14 +8,15 @@
       "digest": "abdb20a4f1891de67f3369939aea6c88b2b27e3188d314aaf8fda81e15ea9614",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/Activity.php"],
+      "implementation": ["php/packages/activity/src/Core/Activity.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/RegistryTest.php",
           "case": "test_activity"
         }
-      ]
+      ],
+      "composer": "molecule/api-activity"
     },
     "@molecule/api-activity-capture": {
       "group": "utilities",
@@ -43,14 +44,15 @@
       "digest": "fe8e0e9ceb525eedf853ce30c9abb355d882c57638043b5421f8331c70d87fb9",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger"],
       "status": "verified",
-      "implementation": ["php/src/Providers/ConsoleActivity.php"],
+      "implementation": ["php/packages/activity-console/src/Providers/ConsoleActivity.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/TelemetryTest.php",
           "case": "test_published_logging_activity_and_http_events"
         }
-      ]
+      ],
+      "composer": "molecule/api-activity-console"
     },
     "@molecule/api-activity-http": {
       "group": "bonds",
@@ -59,14 +61,15 @@
       "digest": "b0fd6f5c935c9205a54c213de801ad1dbb19d3f3943dff3c7099c77b44de156b",
       "dependencies": ["@molecule/api-activity", "@molecule/api-logger", "@molecule/api-secrets"],
       "status": "verified",
-      "implementation": ["php/src/Providers/HttpActivity.php"],
+      "implementation": ["php/packages/activity-http/src/Providers/HttpActivity.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/TelemetryTest.php",
           "case": "test_published_logging_activity_and_http_events"
         }
-      ]
+      ],
+      "composer": "molecule/api-activity-http"
     },
     "@molecule/api-agent-run": {
       "group": "core",
@@ -75,14 +78,18 @@
       "digest": "dd7047094d2f90cc2dcfc83ca1b44c191025bb167294258864b5076af44c7ddb",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/AgentRun.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/agent-run/src/Core/AgentRun.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-agent-run\""
         }
-      ]
+      ],
+      "composer": "molecule/api-agent-run"
     },
     "@molecule/api-agent-runtime-claude-code": {
       "group": "bonds",
@@ -115,14 +122,18 @@
       "digest": "8ddb047dc396d586d2d82976165b7ca3d161ef2dc3032605f0fa44d855963056",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/AgentTranscript.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/agent-transcript/src/Core/AgentTranscript.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-agent-transcript\""
         }
-      ]
+      ],
+      "composer": "molecule/api-agent-transcript"
     },
     "@molecule/api-agent-transcript-aider": {
       "group": "bonds",
@@ -417,14 +428,18 @@
       "digest": "0cf4aad08a6be7dd2715bba6520889563e0b6f04d97ab860843331c70a3ba3c2",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/AIEmbeddings.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/ai-embeddings/src/Core/AIEmbeddings.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-ai-embeddings\""
         }
-      ]
+      ],
+      "composer": "molecule/api-ai-embeddings"
     },
     "@molecule/api-ai-embeddings-embeddinggemma": {
       "group": "bonds",
@@ -486,14 +501,18 @@
       "digest": "8f19d3bfd1ed3c83294d7cd41b7fea76b38783cf6585c4256c8cbcb4999d932d",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/AIImageGeneration.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/ai-image-generation/src/Core/AIImageGeneration.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-ai-image-generation\""
         }
-      ]
+      ],
+      "composer": "molecule/api-ai-image-generation"
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -670,14 +689,18 @@
       "digest": "195275734710f5ee28db9d7a9bd7e357c324d93b247c147c39f26a01f1e0129a",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/AISpeech.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/ai-speech/src/Core/AISpeech.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-ai-speech\""
         }
-      ]
+      ],
+      "composer": "molecule/api-ai-speech"
     },
     "@molecule/api-ai-speech-audio8": {
       "group": "bonds",
@@ -782,14 +805,18 @@
       "digest": "1d4ce45a92e29549b1fe43bbd2c0cf2b0ef8e73ea24b6fdfe5551ef309021f5a",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/AITranslation.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/ai-translation/src/Core/AITranslation.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-ai-translation\""
         }
-      ]
+      ],
+      "composer": "molecule/api-ai-translation"
     },
     "@molecule/api-ai-translation-amazon": {
       "group": "bonds",
@@ -860,14 +887,18 @@
       "digest": "1fbbf9328341d64bd90435affb40a42c44c67032f5724d7d37d15b9e5e4c2a85",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/AIVectorStore.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/ai-vector-store/src/Core/AIVectorStore.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-ai-vector-store\""
         }
-      ]
+      ],
+      "composer": "molecule/api-ai-vector-store"
     },
     "@molecule/api-ai-vector-store-chroma": {
       "group": "bonds",
@@ -908,14 +939,18 @@
       "digest": "13ed7779bad4b4fc2117d0b2a30ce5214d465b555004d69a086474a945eb2fbd",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/AIVideoGeneration.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/ai-video-generation/src/Core/AIVideoGeneration.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-ai-video-generation\""
         }
-      ]
+      ],
+      "composer": "molecule/api-ai-video-generation"
     },
     "@molecule/api-ai-video-generation-kandinsky": {
       "group": "bonds",
@@ -1047,14 +1082,18 @@
       "digest": "b0388ff91bd8ec737ab3cfc919190f32b483ed6a1b51d631fb3c80e259860f18",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Audit.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/audit/src/Core/Audit.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-audit\""
         }
-      ]
+      ],
+      "composer": "molecule/api-audit"
     },
     "@molecule/api-audit-database": {
       "group": "bonds",
@@ -1091,7 +1130,8 @@
       "version": "1.0.5",
       "digest": "a8fc11e85bacf9e5a84316ada49bb71cd6738542d031c0d6bb91c030788aca7d",
       "dependencies": [],
-      "status": "unported"
+      "status": "unported",
+      "composer": "molecule/api-bond"
     },
     "@molecule/api-bonds-default-express": {
       "group": "infrastructure",
@@ -1255,14 +1295,15 @@
       "digest": "72271a5e7afcb660c1d2098671c57c21ce0015f9a0068ade016bf8fd8fa5aa9a",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Cache.php"],
+      "implementation": ["php/packages/cache/src/Core/Cache.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CacheTest.php",
           "case": "test_cache_contract"
         }
-      ]
+      ],
+      "composer": "molecule/api-cache"
     },
     "@molecule/api-cache-memcached": {
       "group": "bonds",
@@ -1287,14 +1328,15 @@
       "digest": "ce8b37b23e740103fc805c2739910a8a5b3711018d2dcc0217ea40e850103784",
       "dependencies": ["@molecule/api-cache"],
       "status": "verified",
-      "implementation": ["php/src/Providers/MemoryCache.php"],
+      "implementation": ["php/packages/cache-memory/src/Providers/MemoryCache.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CacheTest.php",
           "case": "test_cache_contract"
         }
-      ]
+      ],
+      "composer": "molecule/api-cache-memory"
     },
     "@molecule/api-cache-redis": {
       "group": "bonds",
@@ -1425,14 +1467,18 @@
       "digest": "53e5e5fc20422effc3ba3471757cc6249a6bc3599b97a5ea95a37d7fd3e98e88",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/CodeSandbox.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/code-sandbox/src/Core/CodeSandbox.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-code-sandbox\""
         }
-      ]
+      ],
+      "composer": "molecule/api-code-sandbox"
     },
     "@molecule/api-code-sandbox-docker": {
       "group": "bonds",
@@ -1478,14 +1524,18 @@
       "digest": "3a8775b2a726eee246924b5369e834b5a45a17cab61d1859dfe936c77ccf7643",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Compliance.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/compliance/src/Core/Compliance.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-compliance\""
         }
-      ]
+      ],
+      "composer": "molecule/api-compliance"
     },
     "@molecule/api-compliance-gdpr": {
       "group": "bonds",
@@ -1582,14 +1632,18 @@
       "digest": "9072e2b171054817f9f24f1c419fda85390f9b3b72ac012b90469e85390012be",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/CryptoPrices.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/crypto-prices/src/Core/CryptoPrices.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-crypto-prices\""
         }
-      ]
+      ],
+      "composer": "molecule/api-crypto-prices"
     },
     "@molecule/api-crypto-prices-coingecko": {
       "group": "bonds",
@@ -1752,14 +1806,15 @@
       "digest": "73e3e37bd617cb2bc808c244cf399e5c24d5a817a6df3481d688a162db4e1476",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/DeployTarget.php"],
+      "implementation": ["php/packages/deploy-target/src/Core/DeployTarget.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/RegistryTest.php",
           "case": "test_git_and_deploy"
         }
-      ]
+      ],
+      "composer": "molecule/api-deploy-target"
     },
     "@molecule/api-deploy-target-s3": {
       "group": "bonds",
@@ -1776,14 +1831,18 @@
       "digest": "df79edc0f379425ebd5c8877b0305f01e83cc10122b9bd2ba96ce1999fc0258b",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/DocumentText.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/document-text/src/Core/DocumentText.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-document-text\""
         }
-      ]
+      ],
+      "composer": "molecule/api-document-text"
     },
     "@molecule/api-document-text-molecule": {
       "group": "bonds",
@@ -1808,14 +1867,18 @@
       "digest": "3659005a8eb8c6dbe3270282223aa8ef0564b280c1c9593843112f2536fc1b9a",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/DrugDatabase.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/drug-database/src/Core/DrugDatabase.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-drug-database\""
         }
-      ]
+      ],
+      "composer": "molecule/api-drug-database"
     },
     "@molecule/api-drug-database-rxnorm": {
       "group": "bonds",
@@ -2023,14 +2086,18 @@
       "digest": "b15ea79549ad34567f7c2077f9b0e307217cf587d5275f3adc5998e5e5c276b6",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/EquityPrices.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/equity-prices/src/Core/EquityPrices.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-equity-prices\""
         }
-      ]
+      ],
+      "composer": "molecule/api-equity-prices"
     },
     "@molecule/api-equity-prices-alpha-vantage": {
       "group": "bonds",
@@ -2091,14 +2158,18 @@
       "digest": "f068c8b5a6102888c952ca8911d631a1bbc8d7f7219613d19f5f668d48bc67aa",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Esign.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/esign/src/Core/Esign.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-esign\""
         }
-      ]
+      ],
+      "composer": "molecule/api-esign"
     },
     "@molecule/api-esign-hellosign": {
       "group": "bonds",
@@ -2139,14 +2210,18 @@
       "digest": "e919393965beab004c6f5445289b2817fc8085847b06b4efe498d851dfe80597",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/FeatureFlags.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/feature-flags/src/Core/FeatureFlags.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-feature-flags\""
         }
-      ]
+      ],
+      "composer": "molecule/api-feature-flags"
     },
     "@molecule/api-feature-flags-database": {
       "group": "bonds",
@@ -2187,14 +2262,18 @@
       "digest": "ab5e972f303d88a3009e487ea5ab34643fa3b08a54fdf04c473a51b4606a6491",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Flights.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/flights/src/Core/Flights.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-flights\""
         }
-      ]
+      ],
+      "composer": "molecule/api-flights"
     },
     "@molecule/api-flights-amadeus": {
       "group": "bonds",
@@ -2219,14 +2298,18 @@
       "digest": "596bea75daceb0f77d3cc89df56fac5579b96ed44a67be20950b01cf220b1e9e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/FxRates.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/fx-rates/src/Core/FxRates.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-fx-rates\""
         }
-      ]
+      ],
+      "composer": "molecule/api-fx-rates"
     },
     "@molecule/api-fx-rates-ecb": {
       "group": "bonds",
@@ -2299,14 +2382,15 @@
       "digest": "3e21391b904f93b62704fcfbf4a1dc6f346eda7099c5d718809aec9f80826472",
       "dependencies": [],
       "status": "verified",
-      "implementation": ["php/src/Core/GitProvider.php"],
+      "implementation": ["php/packages/git-provider/src/Core/GitProvider.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/RegistryTest.php",
           "case": "test_git_and_deploy"
         }
-      ]
+      ],
+      "composer": "molecule/api-git-provider"
     },
     "@molecule/api-git-provider-gitea": {
       "group": "bonds",
@@ -2355,14 +2439,18 @@
       "digest": "4e03070f8f4c159757805e1c131b318b7baff0daf269f1c8428395004af4c335",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Hotels.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/hotels/src/Core/Hotels.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-hotels\""
         }
-      ]
+      ],
+      "composer": "molecule/api-hotels"
     },
     "@molecule/api-hotels-amadeus": {
       "group": "bonds",
@@ -2480,14 +2568,18 @@
       "digest": "59593da9ffcf76cbfa597af4eb944a0599bd40c1867c9ffd6d6c8edcb47f6331",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/ImportExport.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/import-export/src/Core/ImportExport.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-import-export\""
         }
-      ]
+      ],
+      "composer": "molecule/api-import-export"
     },
     "@molecule/api-import-export-csv": {
       "group": "bonds",
@@ -2583,7 +2675,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-ai\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-ai"
     },
     "@molecule/api-locales-ai-anthropic": {
       "group": "locales",
@@ -2599,7 +2692,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-ai-anthropic\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-ai-anthropic"
     },
     "@molecule/api-locales-ai-conversation": {
       "group": "locales",
@@ -2615,7 +2709,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-ai-conversation\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-ai-conversation"
     },
     "@molecule/api-locales-analytics": {
       "group": "locales",
@@ -2631,7 +2726,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-analytics\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-analytics"
     },
     "@molecule/api-locales-body-parser": {
       "group": "locales",
@@ -2647,7 +2743,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-body-parser\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-body-parser"
     },
     "@molecule/api-locales-cache": {
       "group": "locales",
@@ -2663,7 +2760,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-cache\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-cache"
     },
     "@molecule/api-locales-code-sandbox": {
       "group": "locales",
@@ -2679,7 +2777,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-code-sandbox\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-code-sandbox"
     },
     "@molecule/api-locales-code-sandbox-docker": {
       "group": "locales",
@@ -2695,7 +2794,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-code-sandbox-docker\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-code-sandbox-docker"
     },
     "@molecule/api-locales-config": {
       "group": "locales",
@@ -2711,7 +2811,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-config\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-config"
     },
     "@molecule/api-locales-database": {
       "group": "locales",
@@ -2727,7 +2828,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-database\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-database"
     },
     "@molecule/api-locales-device": {
       "group": "locales",
@@ -2743,7 +2845,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-device\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-device"
     },
     "@molecule/api-locales-emails": {
       "group": "locales",
@@ -2759,7 +2862,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-emails\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-emails"
     },
     "@molecule/api-locales-monitoring": {
       "group": "locales",
@@ -2775,7 +2879,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-monitoring\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-monitoring"
     },
     "@molecule/api-locales-notifications": {
       "group": "locales",
@@ -2791,7 +2896,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-notifications\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-notifications"
     },
     "@molecule/api-locales-payment": {
       "group": "locales",
@@ -2807,7 +2913,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-payment\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-payment"
     },
     "@molecule/api-locales-payments-google": {
       "group": "locales",
@@ -2823,7 +2930,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-payments-google\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-payments-google"
     },
     "@molecule/api-locales-payments-stripe": {
       "group": "locales",
@@ -2839,7 +2947,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-payments-stripe\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-payments-stripe"
     },
     "@molecule/api-locales-product": {
       "group": "locales",
@@ -2855,7 +2964,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-product\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-product"
     },
     "@molecule/api-locales-project": {
       "group": "locales",
@@ -2871,7 +2981,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-project\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-project"
     },
     "@molecule/api-locales-property": {
       "group": "locales",
@@ -2887,7 +2998,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-property\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-property"
     },
     "@molecule/api-locales-queue": {
       "group": "locales",
@@ -2903,7 +3015,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-queue\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-queue"
     },
     "@molecule/api-locales-queue-rabbitmq": {
       "group": "locales",
@@ -2919,7 +3032,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-queue-rabbitmq\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-queue-rabbitmq"
     },
     "@molecule/api-locales-resource": {
       "group": "locales",
@@ -2935,7 +3049,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-resource"
     },
     "@molecule/api-locales-resource-api-key": {
       "group": "locales",
@@ -2951,7 +3066,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-api-key\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-resource-api-key"
     },
     "@molecule/api-locales-resource-course": {
       "group": "locales",
@@ -2967,7 +3083,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-course\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-resource-course"
     },
     "@molecule/api-locales-resource-grade": {
       "group": "locales",
@@ -2983,7 +3100,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-grade\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-resource-grade"
     },
     "@molecule/api-locales-resource-message": {
       "group": "locales",
@@ -2999,7 +3117,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-message\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-resource-message"
     },
     "@molecule/api-locales-resource-version-history": {
       "group": "locales",
@@ -3015,7 +3134,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-resource-version-history\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-resource-version-history"
     },
     "@molecule/api-locales-scheduler": {
       "group": "locales",
@@ -3031,7 +3151,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-scheduler\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-scheduler"
     },
     "@molecule/api-locales-secrets": {
       "group": "locales",
@@ -3047,7 +3168,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-secrets\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-secrets"
     },
     "@molecule/api-locales-secrets-doppler": {
       "group": "locales",
@@ -3063,7 +3185,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-secrets-doppler\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-secrets-doppler"
     },
     "@molecule/api-locales-status-page": {
       "group": "locales",
@@ -3079,7 +3202,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-status-page\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-status-page"
     },
     "@molecule/api-locales-tag": {
       "group": "locales",
@@ -3095,7 +3219,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-tag\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-tag"
     },
     "@molecule/api-locales-trash": {
       "group": "locales",
@@ -3111,7 +3236,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-trash\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-trash"
     },
     "@molecule/api-locales-uploads": {
       "group": "locales",
@@ -3127,7 +3253,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-uploads\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-uploads"
     },
     "@molecule/api-locales-user": {
       "group": "locales",
@@ -3143,7 +3270,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-user\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-user"
     },
     "@molecule/api-locales-user-payments": {
       "group": "locales",
@@ -3159,7 +3287,8 @@
           "path": "php/tests/LocaleContractTest.php",
           "case": "test_published_dictionaries with data set \"@molecule/api-locales-user-payments\""
         }
-      ]
+      ],
+      "composer": "molecule/api-locales-user-payments"
     },
     "@molecule/api-logger": {
       "group": "core",
@@ -3168,14 +3297,15 @@
       "digest": "9525daa55af8f5196bd2fed873d246f9ea764cc2779b476038b428fe7ca0b8aa",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/Logger.php"],
+      "implementation": ["php/packages/logger/src/Core/Logger.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/TelemetryTest.php",
           "case": "test_published_logging_activity_and_http_events"
         }
-      ]
+      ],
+      "composer": "molecule/api-logger"
     },
     "@molecule/api-logger-axiom": {
       "group": "bonds",
@@ -3192,14 +3322,15 @@
       "digest": "11dd13507bbfa4f44db220695232a9a702a0a0c178e74bd1e45fc2ace25593f7",
       "dependencies": ["@molecule/api-logger"],
       "status": "verified",
-      "implementation": ["php/src/Providers/ConsoleLogger.php"],
+      "implementation": ["php/packages/logger-console/src/Providers/ConsoleLogger.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/TelemetryTest.php",
           "case": "test_published_logging_activity_and_http_events"
         }
-      ]
+      ],
+      "composer": "molecule/api-logger-console"
     },
     "@molecule/api-logger-loglevel": {
       "group": "bonds",
@@ -3232,14 +3363,18 @@
       "digest": "1c4db2b8ff886d4d94f9b291a01aaf7acf1dc82c55d1bccd5bfd92f621da8749",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/MediaStreaming.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/media-streaming/src/Core/MediaStreaming.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-media-streaming\""
         }
-      ]
+      ],
+      "composer": "molecule/api-media-streaming"
     },
     "@molecule/api-media-streaming-hls": {
       "group": "bonds",
@@ -3454,14 +3589,18 @@
       "digest": "ca15d246e40762342919c9b386b123dc78d30bcad19cc9cf31f49e74913b40e6",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/MultiTenancy.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/multi-tenancy/src/Core/MultiTenancy.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-multi-tenancy\""
         }
-      ]
+      ],
+      "composer": "molecule/api-multi-tenancy"
     },
     "@molecule/api-multi-tenancy-schema": {
       "group": "bonds",
@@ -3531,14 +3670,18 @@
       "digest": "874ff3093665ffa5cbf6b2694b43a7f43ea7a7c6100fee01eb035a0ffd377f72",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/NutritionDatabase.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/nutrition-database/src/Core/NutritionDatabase.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-nutrition-database\""
         }
-      ]
+      ],
+      "composer": "molecule/api-nutrition-database"
     },
     "@molecule/api-nutrition-database-open-food-facts": {
       "group": "bonds",
@@ -3577,14 +3720,18 @@
       "digest": "881a1c6510d6e47a0c87ce864a6c84cae7326dec7914adee639f3ab072ac9d7e",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/OAuthClient.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/oauth-client/src/Core/OAuthClient.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-oauth-client\""
         }
-      ]
+      ],
+      "composer": "molecule/api-oauth-client"
     },
     "@molecule/api-oauth-client-generic": {
       "group": "bonds",
@@ -3727,14 +3874,18 @@
       "digest": "80cf6f1c733f63bed7a06d4f81615cdc897ed6287e46de1c26ae4cc13773122c",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Ocr.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/ocr/src/Core/Ocr.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-ocr\""
         }
-      ]
+      ],
+      "composer": "molecule/api-ocr"
     },
     "@molecule/api-ocr-llm": {
       "group": "bonds",
@@ -3821,14 +3972,18 @@
       "digest": "e747a5fed94ccdbf7f10f3920f665b6413209e4e6eebc915350ad870afc0f866",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/Password.php", "php/src/Contracts/PasswordProvider.php"],
+      "implementation": [
+        "php/packages/password/src/Core/Password.php",
+        "php/packages/password/src/Contracts/PasswordProvider.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/PasswordTest.php",
           "case": "test_bcrypt_interoperability_and_boundaries"
         }
-      ]
+      ],
+      "composer": "molecule/api-password"
     },
     "@molecule/api-password-bcrypt": {
       "group": "bonds",
@@ -3837,14 +3992,18 @@
       "digest": "0fe92cea577e058d681ebec2d0c0b9f17dcbd6311fceb86efe94c93032148c20",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-password"],
       "status": "verified",
-      "implementation": ["php/src/Providers/Bcrypt.php", "php/src/Contracts/PasswordProvider.php"],
+      "implementation": [
+        "php/packages/password-bcrypt/src/Providers/Bcrypt.php",
+        "php/packages/password/src/Contracts/PasswordProvider.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/PasswordTest.php",
           "case": "test_bcrypt_interoperability_and_boundaries"
         }
-      ]
+      ],
+      "composer": "molecule/api-password-bcrypt"
     },
     "@molecule/api-password-scrypt": {
       "group": "bonds",
@@ -3989,14 +4148,18 @@
       "digest": "f4e2bd7325d5e5cb63b5f79e08cfcf93f6f0f80762ed92431299e3440ea8b977",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Permissions.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/permissions/src/Core/Permissions.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-permissions\""
         }
-      ]
+      ],
+      "composer": "molecule/api-permissions"
     },
     "@molecule/api-permissions-casbin": {
       "group": "bonds",
@@ -4276,7 +4439,7 @@
       "digest": "2835f1e37b82c141932b1b5a3b557f2b71e31b69766ba995131077e96111af41",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Realtime/Realtime.php"],
+      "implementation": ["php/packages/realtime/src/Realtime/Realtime.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -4288,7 +4451,8 @@
           "path": "php/tests/RealtimeTest.php",
           "case": "test_live_presence_against_published_provider"
         }
-      ]
+      ],
+      "composer": "molecule/api-realtime"
     },
     "@molecule/api-realtime-rooms": {
       "group": "utilities",
@@ -4321,7 +4485,7 @@
       "digest": "e9f4a68c50cedd0d1309bd0c6b9b125440b7b2fbcb3ea30e09cca33fe4575976",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
       "status": "verified",
-      "implementation": ["php/src/Realtime/WebSocketProvider.php"],
+      "implementation": ["php/packages/realtime-ws/src/Realtime/WebSocketProvider.php"],
       "evidence": [
         {
           "mode": "contract",
@@ -4333,7 +4497,8 @@
           "path": "php/tests/RealtimeTest.php",
           "case": "test_live_presence_against_published_provider"
         }
-      ]
+      ],
+      "composer": "molecule/api-realtime-ws"
     },
     "@molecule/api-realtime-yjs": {
       "group": "bonds",
@@ -4358,14 +4523,18 @@
       "digest": "7d934c61848a690852d59b43eade6ae703f8a1f85ff75862c0feb58e24871008",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Reporting.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/reporting/src/Core/Reporting.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-reporting\""
         }
-      ]
+      ],
+      "composer": "molecule/api-reporting"
     },
     "@molecule/api-reporting-database": {
       "group": "bonds",
@@ -5113,14 +5282,18 @@
       "digest": "3164a9e03aa89dcff5dd0a17e5adbd4803e241a582fd85e556812fe0441f82fb",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Screenshots.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/screenshots/src/Core/Screenshots.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-screenshots\""
         }
-      ]
+      ],
+      "composer": "molecule/api-screenshots"
     },
     "@molecule/api-screenshots-molecule": {
       "group": "bonds",
@@ -5289,14 +5462,18 @@
       "digest": "6cd3fabe1cf4e66608c1450ac6b1f9a893661335c32e4e8c3c4ce42ab58ef420",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Shipping.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/shipping/src/Core/Shipping.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-shipping\""
         }
-      ]
+      ],
+      "composer": "molecule/api-shipping"
     },
     "@molecule/api-shipping-easypost": {
       "group": "bonds",
@@ -5353,14 +5530,18 @@
       "digest": "a208d31438fc5ae497a44a515908ecdf648e700dd1c55648f416d838ee6f350c",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Sms.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/sms/src/Core/Sms.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-sms\""
         }
-      ]
+      ],
+      "composer": "molecule/api-sms"
     },
     "@molecule/api-sms-capture": {
       "group": "bonds",
@@ -5425,14 +5606,15 @@
       "digest": "74a5793af4b7564cf5b423b9de4aa0784fa783731ec99ed56a1413ee3c5c5e6e",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/Staging.php"],
+      "implementation": ["php/packages/staging/src/Core/Staging.php"],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/RegistryTest.php",
           "case": "test_staging"
         }
-      ]
+      ],
+      "composer": "molecule/api-staging"
     },
     "@molecule/api-staging-docker-compose": {
       "group": "staging",
@@ -5512,14 +5694,18 @@
         "@molecule/api-i18n"
       ],
       "status": "verified",
-      "implementation": ["php/src/Core/TextProvenance.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/text-provenance/src/Core/TextProvenance.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-text-provenance\""
         }
-      ]
+      ],
+      "composer": "molecule/api-text-provenance"
     },
     "@molecule/api-text-provenance-overlap": {
       "group": "bonds",
@@ -5550,14 +5736,18 @@
       "digest": "c5695d0453baf32a98d0a0753bf75df1a5fb2a0dc45cb95cdb9448f8fce3139c",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Travel.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/travel/src/Core/Travel.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-travel\""
         }
-      ]
+      ],
+      "composer": "molecule/api-travel"
     },
     "@molecule/api-travel-amadeus": {
       "group": "bonds",
@@ -5574,14 +5764,18 @@
       "digest": "4466a047ad47b7b067025f4ba1c3cb32ea29277bd91e77b5e1b75957e8b833f6",
       "dependencies": ["@molecule/api-bond"],
       "status": "verified",
-      "implementation": ["php/src/Core/TwoFactor.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/two-factor/src/Core/TwoFactor.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-two-factor\""
         }
-      ]
+      ],
+      "composer": "molecule/api-two-factor"
     },
     "@molecule/api-two-factor-otplib": {
       "group": "bonds",
@@ -5709,14 +5903,18 @@
       "digest": "99797fc8cb52eafcdd20e34cc4241011be11d2a87c20c3be15300c1ca18aae7b",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/VideoMeetings.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/video-meetings/src/Core/VideoMeetings.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-video-meetings\""
         }
-      ]
+      ],
+      "composer": "molecule/api-video-meetings"
     },
     "@molecule/api-video-meetings-zoom": {
       "group": "bonds",
@@ -5741,14 +5939,18 @@
       "digest": "ae0456028cffd0bce9da1653fde847e84c46bbedd30ab12cc1b86bd903788d04",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/VideoRooms.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/video-rooms/src/Core/VideoRooms.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-video-rooms\""
         }
-      ]
+      ],
+      "composer": "molecule/api-video-rooms"
     },
     "@molecule/api-video-rooms-daily-co": {
       "group": "bonds",
@@ -5815,14 +6017,18 @@
       "digest": "362ab0220a02a8ab98ed5e1ac35924cd5011c01e5736536642c1ff14c3ec2f78",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Weather.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/weather/src/Core/Weather.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-weather\""
         }
-      ]
+      ],
+      "composer": "molecule/api-weather"
     },
     "@molecule/api-weather-open-meteo": {
       "group": "bonds",
@@ -5855,14 +6061,18 @@
       "digest": "6ed1468ce30397805833ed23ed563f834dac720d3aebe4b6d629c09293f2c5fc",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/WebContent.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/web-content/src/Core/WebContent.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-web-content\""
         }
-      ]
+      ],
+      "composer": "molecule/api-web-content"
     },
     "@molecule/api-web-content-molecule": {
       "group": "bonds",
@@ -5887,14 +6097,18 @@
       "digest": "fdd5941af9a7771c15213eb7775291dc4aab81d75ea537116e97b159d38ad414",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/WebSearch.php", "php/src/Core/OptionalService.php"],
+      "implementation": [
+        "php/packages/web-search/src/Core/WebSearch.php",
+        "php/packages/bond/src/Core/OptionalService.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/OptionalTest.php",
           "case": "test_optional_provider with data set \"@molecule/api-web-search\""
         }
-      ]
+      ],
+      "composer": "molecule/api-web-search"
     },
     "@molecule/api-web-search-brave": {
       "group": "bonds",
@@ -5919,14 +6133,18 @@
       "digest": "158e13b715d2b0fc3aad783299cc3c92775fd4740946874d97d1b57f5d2306dc",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Webhook.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/webhook/src/Core/Webhook.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-webhook\""
         }
-      ]
+      ],
+      "composer": "molecule/api-webhook"
     },
     "@molecule/api-webhook-capture": {
       "group": "bonds",
@@ -5959,14 +6177,18 @@
       "digest": "11b1cd52456d815dd11d0a196495f6be78db160e84bc171ac12aa720ff5f191c",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
-      "implementation": ["php/src/Core/Workflow.php", "php/src/Core/Service.php"],
+      "implementation": [
+        "php/packages/workflow/src/Core/Workflow.php",
+        "php/packages/bond/src/Core/Service.php"
+      ],
       "evidence": [
         {
           "mode": "contract",
           "path": "php/tests/CoreTest.php",
           "case": "test_published_service with data set \"@molecule/api-workflow\""
         }
-      ]
+      ],
+      "composer": "molecule/api-workflow"
     },
     "@molecule/api-workflow-database": {
       "group": "bonds",

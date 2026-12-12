@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Molecule\Catalogs;
 
+use Composer\InstalledVersions;
 use DateTimeInterface;
 use InvalidArgumentException;
 use RuntimeException;
@@ -24,7 +25,11 @@ final readonly class Locales
             throw new InvalidArgumentException("Invalid locale package: $package");
         }
 
-        $file = __DIR__.'/../../data/locales/'.$match[1].'.json';
+        $name = 'molecule/api-locales-'.$match[1];
+        if (! InstalledVersions::isInstalled($name)) {
+            throw new InvalidArgumentException("Unknown locale package: $package");
+        }
+        $file = InstalledVersions::getInstallPath($name).'/messages.json';
         if (! is_file($file)) {
             throw new InvalidArgumentException("Unknown locale package: $package");
         }

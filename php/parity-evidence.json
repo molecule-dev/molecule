@@ -1,6 +1,6 @@
 {
   "@molecule/api-activity": {
-    "implementation": ["php/src/Core/Activity.php"],
+    "implementation": ["php/packages/activity/src/Core/Activity.php"],
     "checks": [
       {
         "mode": "contract",
@@ -10,7 +10,7 @@
     ]
   },
   "@molecule/api-activity-console": {
-    "implementation": ["php/src/Providers/ConsoleActivity.php"],
+    "implementation": ["php/packages/activity-console/src/Providers/ConsoleActivity.php"],
     "checks": [
       {
         "mode": "contract",
@@ -20,7 +20,7 @@
     ]
   },
   "@molecule/api-activity-http": {
-    "implementation": ["php/src/Providers/HttpActivity.php"],
+    "implementation": ["php/packages/activity-http/src/Providers/HttpActivity.php"],
     "checks": [
       {
         "mode": "contract",
@@ -30,7 +30,10 @@
     ]
   },
   "@molecule/api-agent-run": {
-    "implementation": ["php/src/Core/AgentRun.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/agent-run/src/Core/AgentRun.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -40,7 +43,10 @@
     ]
   },
   "@molecule/api-agent-transcript": {
-    "implementation": ["php/src/Core/AgentTranscript.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/agent-transcript/src/Core/AgentTranscript.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -50,7 +56,10 @@
     ]
   },
   "@molecule/api-ai-embeddings": {
-    "implementation": ["php/src/Core/AIEmbeddings.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/ai-embeddings/src/Core/AIEmbeddings.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -60,7 +69,10 @@
     ]
   },
   "@molecule/api-ai-image-generation": {
-    "implementation": ["php/src/Core/AIImageGeneration.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/ai-image-generation/src/Core/AIImageGeneration.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -70,7 +82,10 @@
     ]
   },
   "@molecule/api-ai-speech": {
-    "implementation": ["php/src/Core/AISpeech.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/ai-speech/src/Core/AISpeech.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -80,7 +95,10 @@
     ]
   },
   "@molecule/api-ai-translation": {
-    "implementation": ["php/src/Core/AITranslation.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/ai-translation/src/Core/AITranslation.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -90,7 +108,10 @@
     ]
   },
   "@molecule/api-ai-vector-store": {
-    "implementation": ["php/src/Core/AIVectorStore.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/ai-vector-store/src/Core/AIVectorStore.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -100,7 +121,10 @@
     ]
   },
   "@molecule/api-ai-video-generation": {
-    "implementation": ["php/src/Core/AIVideoGeneration.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/ai-video-generation/src/Core/AIVideoGeneration.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -120,7 +144,10 @@
     ]
   },
   "@molecule/api-audit": {
-    "implementation": ["php/src/Core/Audit.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/audit/src/Core/Audit.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -140,7 +167,7 @@
     ]
   },
   "@molecule/api-cache": {
-    "implementation": ["php/src/Core/Cache.php"],
+    "implementation": ["php/packages/cache/src/Core/Cache.php"],
     "checks": [
       {
         "mode": "contract",
@@ -160,7 +187,7 @@
     ]
   },
   "@molecule/api-cache-memory": {
-    "implementation": ["php/src/Providers/MemoryCache.php"],
+    "implementation": ["php/packages/cache-memory/src/Providers/MemoryCache.php"],
     "checks": [
       {
         "mode": "contract",
@@ -180,7 +207,10 @@
     ]
   },
   "@molecule/api-code-sandbox": {
-    "implementation": ["php/src/Core/CodeSandbox.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/code-sandbox/src/Core/CodeSandbox.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -190,7 +220,10 @@
     ]
   },
   "@molecule/api-compliance": {
-    "implementation": ["php/src/Core/Compliance.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/compliance/src/Core/Compliance.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -200,7 +233,10 @@
     ]
   },
   "@molecule/api-crypto-prices": {
-    "implementation": ["php/src/Core/CryptoPrices.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/crypto-prices/src/Core/CryptoPrices.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -210,7 +246,7 @@
     ]
   },
   "@molecule/api-deploy-target": {
-    "implementation": ["php/src/Core/DeployTarget.php"],
+    "implementation": ["php/packages/deploy-target/src/Core/DeployTarget.php"],
     "checks": [
       {
         "mode": "contract",
@@ -220,7 +256,10 @@
     ]
   },
   "@molecule/api-document-text": {
-    "implementation": ["php/src/Core/DocumentText.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/document-text/src/Core/DocumentText.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -230,7 +269,10 @@
     ]
   },
   "@molecule/api-drug-database": {
-    "implementation": ["php/src/Core/DrugDatabase.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/drug-database/src/Core/DrugDatabase.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -270,7 +312,10 @@
     ]
   },
   "@molecule/api-equity-prices": {
-    "implementation": ["php/src/Core/EquityPrices.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/equity-prices/src/Core/EquityPrices.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -280,7 +325,10 @@
     ]
   },
   "@molecule/api-esign": {
-    "implementation": ["php/src/Core/Esign.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/esign/src/Core/Esign.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -290,7 +338,10 @@
     ]
   },
   "@molecule/api-feature-flags": {
-    "implementation": ["php/src/Core/FeatureFlags.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/feature-flags/src/Core/FeatureFlags.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -300,7 +351,10 @@
     ]
   },
   "@molecule/api-flights": {
-    "implementation": ["php/src/Core/Flights.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/flights/src/Core/Flights.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -310,7 +364,10 @@
     ]
   },
   "@molecule/api-fx-rates": {
-    "implementation": ["php/src/Core/FxRates.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/fx-rates/src/Core/FxRates.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -320,7 +377,7 @@
     ]
   },
   "@molecule/api-git-provider": {
-    "implementation": ["php/src/Core/GitProvider.php"],
+    "implementation": ["php/packages/git-provider/src/Core/GitProvider.php"],
     "checks": [
       {
         "mode": "contract",
@@ -330,7 +387,10 @@
     ]
   },
   "@molecule/api-hotels": {
-    "implementation": ["php/src/Core/Hotels.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/hotels/src/Core/Hotels.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -340,7 +400,10 @@
     ]
   },
   "@molecule/api-import-export": {
-    "implementation": ["php/src/Core/ImportExport.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/import-export/src/Core/ImportExport.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -720,7 +783,7 @@
     ]
   },
   "@molecule/api-logger": {
-    "implementation": ["php/src/Core/Logger.php"],
+    "implementation": ["php/packages/logger/src/Core/Logger.php"],
     "checks": [
       {
         "mode": "contract",
@@ -730,7 +793,7 @@
     ]
   },
   "@molecule/api-logger-console": {
-    "implementation": ["php/src/Providers/ConsoleLogger.php"],
+    "implementation": ["php/packages/logger-console/src/Providers/ConsoleLogger.php"],
     "checks": [
       {
         "mode": "contract",
@@ -740,7 +803,10 @@
     ]
   },
   "@molecule/api-media-streaming": {
-    "implementation": ["php/src/Core/MediaStreaming.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/media-streaming/src/Core/MediaStreaming.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -750,7 +816,10 @@
     ]
   },
   "@molecule/api-multi-tenancy": {
-    "implementation": ["php/src/Core/MultiTenancy.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/multi-tenancy/src/Core/MultiTenancy.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -760,7 +829,10 @@
     ]
   },
   "@molecule/api-nutrition-database": {
-    "implementation": ["php/src/Core/NutritionDatabase.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/nutrition-database/src/Core/NutritionDatabase.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -770,7 +842,10 @@
     ]
   },
   "@molecule/api-oauth-client": {
-    "implementation": ["php/src/Core/OAuthClient.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/oauth-client/src/Core/OAuthClient.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -780,7 +855,10 @@
     ]
   },
   "@molecule/api-ocr": {
-    "implementation": ["php/src/Core/Ocr.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/ocr/src/Core/Ocr.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -790,7 +868,10 @@
     ]
   },
   "@molecule/api-password": {
-    "implementation": ["php/src/Core/Password.php", "php/src/Contracts/PasswordProvider.php"],
+    "implementation": [
+      "php/packages/password/src/Core/Password.php",
+      "php/packages/password/src/Contracts/PasswordProvider.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -800,7 +881,10 @@
     ]
   },
   "@molecule/api-password-bcrypt": {
-    "implementation": ["php/src/Providers/Bcrypt.php", "php/src/Contracts/PasswordProvider.php"],
+    "implementation": [
+      "php/packages/password-bcrypt/src/Providers/Bcrypt.php",
+      "php/packages/password/src/Contracts/PasswordProvider.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -820,7 +904,10 @@
     ]
   },
   "@molecule/api-permissions": {
-    "implementation": ["php/src/Core/Permissions.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/permissions/src/Core/Permissions.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -840,7 +927,7 @@
     ]
   },
   "@molecule/api-realtime": {
-    "implementation": ["php/src/Realtime/Realtime.php"],
+    "implementation": ["php/packages/realtime/src/Realtime/Realtime.php"],
     "checks": [
       {
         "mode": "contract",
@@ -855,7 +942,7 @@
     ]
   },
   "@molecule/api-realtime-ws": {
-    "implementation": ["php/src/Realtime/WebSocketProvider.php"],
+    "implementation": ["php/packages/realtime-ws/src/Realtime/WebSocketProvider.php"],
     "checks": [
       {
         "mode": "contract",
@@ -870,7 +957,10 @@
     ]
   },
   "@molecule/api-reporting": {
-    "implementation": ["php/src/Core/Reporting.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/reporting/src/Core/Reporting.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -904,7 +994,10 @@
     ]
   },
   "@molecule/api-screenshots": {
-    "implementation": ["php/src/Core/Screenshots.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/screenshots/src/Core/Screenshots.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -929,7 +1022,10 @@
     ]
   },
   "@molecule/api-shipping": {
-    "implementation": ["php/src/Core/Shipping.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/shipping/src/Core/Shipping.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -949,7 +1045,10 @@
     ]
   },
   "@molecule/api-sms": {
-    "implementation": ["php/src/Core/Sms.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/sms/src/Core/Sms.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -969,7 +1068,7 @@
     ]
   },
   "@molecule/api-staging": {
-    "implementation": ["php/src/Core/Staging.php"],
+    "implementation": ["php/packages/staging/src/Core/Staging.php"],
     "checks": [
       {
         "mode": "contract",
@@ -979,7 +1078,10 @@
     ]
   },
   "@molecule/api-text-provenance": {
-    "implementation": ["php/src/Core/TextProvenance.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/text-provenance/src/Core/TextProvenance.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -989,7 +1091,10 @@
     ]
   },
   "@molecule/api-travel": {
-    "implementation": ["php/src/Core/Travel.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/travel/src/Core/Travel.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -999,7 +1104,10 @@
     ]
   },
   "@molecule/api-two-factor": {
-    "implementation": ["php/src/Core/TwoFactor.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/two-factor/src/Core/TwoFactor.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1019,7 +1127,10 @@
     ]
   },
   "@molecule/api-video-meetings": {
-    "implementation": ["php/src/Core/VideoMeetings.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/video-meetings/src/Core/VideoMeetings.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1029,7 +1140,10 @@
     ]
   },
   "@molecule/api-video-rooms": {
-    "implementation": ["php/src/Core/VideoRooms.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/video-rooms/src/Core/VideoRooms.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1039,7 +1153,10 @@
     ]
   },
   "@molecule/api-weather": {
-    "implementation": ["php/src/Core/Weather.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/weather/src/Core/Weather.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1059,7 +1176,10 @@
     ]
   },
   "@molecule/api-web-content": {
-    "implementation": ["php/src/Core/WebContent.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/web-content/src/Core/WebContent.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1069,7 +1189,10 @@
     ]
   },
   "@molecule/api-web-search": {
-    "implementation": ["php/src/Core/WebSearch.php", "php/src/Core/OptionalService.php"],
+    "implementation": [
+      "php/packages/web-search/src/Core/WebSearch.php",
+      "php/packages/bond/src/Core/OptionalService.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1079,7 +1202,10 @@
     ]
   },
   "@molecule/api-webhook": {
-    "implementation": ["php/src/Core/Webhook.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/webhook/src/Core/Webhook.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1089,7 +1215,10 @@
     ]
   },
   "@molecule/api-workflow": {
-    "implementation": ["php/src/Core/Workflow.php", "php/src/Core/Service.php"],
+    "implementation": [
+      "php/packages/workflow/src/Core/Workflow.php",
+      "php/packages/bond/src/Core/Service.php"
+    ],
     "checks": [
       {
         "mode": "contract",

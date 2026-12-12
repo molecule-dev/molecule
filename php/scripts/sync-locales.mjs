@@ -9,7 +9,7 @@ const { dependencies } = JSON.parse(
   await readFile(new URL('../tests/published/package.json', import.meta.url), 'utf8'),
 )
 const source = new URL('../../packages/api/locales/', import.meta.url)
-const target = new URL('../data/locales/', import.meta.url)
+const target = new URL('../packages/', import.meta.url)
 
 const check = process.argv.includes('--check')
 const packageDirectories = (await readdir(source, { withFileTypes: true }))
@@ -18,7 +18,7 @@ const packageDirectories = (await readdir(source, { withFileTypes: true }))
   .sort()
 
 if (!check) await mkdir(target, { recursive: true })
-const unexpected = new Set((await readdir(target)).filter((file) => file.endsWith('.json')))
+const unexpected = new Set((await readdir(target)).filter((file) => file.startsWith('locales-')))
 const numericLocales = new Set(['ar-EG', 'ar-SA', 'en-IN', 'es-MX', 'zh-Hant-TW'])
 let bundles = 0
 let messages = 0
@@ -57,9 +57,9 @@ for (const name of packageDirectories) {
     entries[language] = { export: identifier, messages: dictionary }
     messages += Object.keys(dictionary).length
   }
-  const filename = `${name}.json`
+  const filename = `locales-${name}`
   unexpected.delete(filename)
-  await sync('locales/' + filename, entries)
+  await sync('../packages/' + filename + '/messages.json', entries)
   bundles += languages.length
 }
 if (unexpected.size) {

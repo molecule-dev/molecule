@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-agent-run",
+  "description": "Abstract unattended agent run interface — run a coding agent in an ephemeral, isolated environment and get artifacts back",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

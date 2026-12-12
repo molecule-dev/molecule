@@ -1,0 +1,18 @@
+{
+  "name": "molecule/api-activity-http",
+  "description": "Generic HTTP activity sink \u2014 POSTs activity events to a configured ingest endpoint",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-logger": "^0.1",
+    "molecule/api-activity": "^0.1",
+    "illuminate/http": "^13.0",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

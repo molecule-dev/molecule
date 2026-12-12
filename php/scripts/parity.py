@@ -63,13 +63,20 @@ def main():
             raise ValueError(f"Missing evidence for {name}")
         for relative in port["implementation"]:
             path = (ROOT / relative).resolve()
-            if not path.is_file() or not path.is_relative_to(PHP / "src") or path.suffix != ".php":
+            if not path.is_file() or not any(path.is_relative_to(PHP / base) for base in ("src", "packages")) or path.suffix != ".php":
                 raise ValueError(f"Invalid implementation {path}")
         for check in port["checks"]:
             test = (ROOT / check["path"]).resolve()
             if not test.is_relative_to(PHP / "tests") or (test, check["case"]) not in passed:
                 raise ValueError(f"No passing PHPUnit evidence for {name}: {check}")
         packages[name].update(status="verified", implementation=port["implementation"], evidence=port["checks"])
+    required = load(PHP / "composer.json")["require"]
+    for manifest_path in (PHP / "packages").glob("*/composer.json"):
+        package = load(manifest_path)
+        name = "molecule/api-" + manifest_path.parent.name
+        if package["name"] != name or name not in required or "@" + name not in packages:
+            raise ValueError(f"Unregistered Composer package {manifest_path}")
+        packages["@" + name]["composer"] = name
     target = PHP / "parity.json"
     manifest = dict(schemaVersion=1, packages=packages)
     if args.check:

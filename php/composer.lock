@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "67822fd5da245e09d1abf19022a88a23",
+    "content-hash": "0a72341db6d67f362993d4456a492949",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2224,6 +2224,2303 @@
             ],
             "time": "2026-11-28T14:18:10+00:00",
             "published-time": "2026-11-28T14:27:18+00:00"
+        },
+        {
+            "name": "molecule/api-activity",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/activity",
+                "reference": "b312387dbe9bf59776864322527fdd6985937151"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Activity capture interface (dev side-effect surface)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-activity-console",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/activity-console",
+                "reference": "596ede516082936b8a215c7e4e9bbc0d59862d21"
+            },
+            "require": {
+                "molecule/api-activity": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Console activity sink for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-activity-http",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/activity-http",
+                "reference": "77c15c320d7bc888414cba57129650f970c54966"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/http": "^13.0",
+                "molecule/api-activity": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Generic HTTP activity sink — POSTs activity events to a configured ingest endpoint",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-run",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-run",
+                "reference": "2a28773722af116c3b60dccbd06ead15ce72997b"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Abstract unattended agent run interface — run a coding agent in an ephemeral, isolated environment and get artifacts back",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript",
+                "reference": "19a9e76cc4d262b4116eed15f4bf6454ee0e2d0f"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads a coding agent's session export (Claude Code, Codex, Molecule IDE) into one normalized session: turns, models and the files the agent wrote",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-embeddings",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-embeddings",
+                "reference": "8f884d6ac1c8e9bdc5289d784475917eeab7e92f"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Text embeddings core interface — turn text into vectors for semantic search, clustering, and similarity scoring via a swappable AI provider.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-image-generation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-image-generation",
+                "reference": "145f9778d31a1fd922696feae6be121798e26cd9"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AI image-generation core interface — generate images from text prompts, with optional edit/image-to-image/upscale, via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-speech",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech",
+                "reference": "b2a7caf3212e8afa78fc58000166d97ad86ff72d"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AI speech core interface — text-to-speech synthesis and speech-to-text transcription/translation via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-translation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-translation",
+                "reference": "731f8b49c41a9e68d9a8a751321ef292941b458b"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AI text-translation core interface — translate content between languages with detection, batching, and usage quotas via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-vector-store",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-vector-store",
+                "reference": "0027ef0b7cf87226aa75c8999e3bdcc3e34fd9fe"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Vector store core interface — named collections of embedding vectors with upsert and similarity query (metadata filters, topK) via swappable providers (pgvector, Pinecone, Chroma, memory).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-video-generation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-video-generation",
+                "reference": "28be9f6fff957d7bde1900943ffb94ee633677fe"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AI video-generation core interface — generate short video clips with audio from text prompts and first-frame images, job-based, via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-audit",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/audit",
+                "reference": "c0e16b0217682a8d6b80469c5298ebbb891ce962"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Audit trail core interface for molecule.dev — record, query, and export audit entries",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-bond",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/bond",
+                "reference": "c6f29a7789b3f19b4bc229b12444a67939d89f80"
+            },
+            "require": {
+                "illuminate/support": "^13.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Provider wiring mechanism",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-cache",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/cache",
+                "reference": "5ccc34760bcd0b565a02b3d30d9f3b86f8ae03bf"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Application caching",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-cache-memory",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/cache-memory",
+                "reference": "44a98b1aed793e7aa836a7442b2bde234bef5300"
+            },
+            "require": {
+                "molecule/api-cache": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "In-memory cache provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-code-sandbox",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/code-sandbox",
+                "reference": "a6e8e971d0d7b4e0b919cc028a897cced0340569"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Code sandbox provider interface for isolated container execution",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-compliance",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/compliance",
+                "reference": "69361cd88e3b8bbf3309a21a32ef52d259c9ec2d"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "GDPR and data compliance core interface for molecule.dev — user data export, deletion, consent management, and processing logs",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-crypto-prices",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/crypto-prices",
+                "reference": "2b8ba084921db774f87da0fe9f35b78b857d6636"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Crypto coin list + historical prices",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-deploy-target",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/deploy-target",
+                "reference": "fd4cafa90aa76caf4d0a0edcb7e412646e3039e2"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Deploy target interface for molecule.dev — publish a built app to static storage, a machine, or any host behind one contract",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-document-text",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/document-text",
+                "reference": "e77a0c410da4a21f09530bcd30b203f904e3eb8d"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Abstract document text interface — extract the text of a PDF document (per page and joined) — bond pdf.js or molecule.dev’s hosted service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-drug-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/drug-database",
+                "reference": "efc5b6e7041ef5f2f7b45d5ff2200dc042f97c7a"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Drug catalog + interactions core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-equity-prices",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/equity-prices",
+                "reference": "4cd10c6acc534c0c4269a48fc74d31368f5186b2"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Stock / ETF / fund price + fundamentals lookup interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-esign",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/esign",
+                "reference": "03dc1ee28c040f244b7fb6d5c25ab6fda437dd51"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "E-signature core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-feature-flags",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/feature-flags",
+                "reference": "23e1c8d768888071f5d2e5fec2032537c5964aae"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Feature flag management core interface for molecule.dev — flag evaluation, targeting rules, and percentage rollouts",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-flights",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/flights",
+                "reference": "cedb36e841aeeb08d6c18378d5479a455b1ce91c"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Flight search + offer pricing core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-fx-rates",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/fx-rates",
+                "reference": "f4ffad92c26c2e3da69ec7ceca04d32a4c83131b"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Foreign exchange rates core interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-git-provider",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/git-provider",
+                "reference": "b50231e85a4177fb93f34c5d7f6af11bd55e418f"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Abstract interface for a git hosting provider — OAuth endpoints, token auth shape, repository listing and lookup — so an app can support GitHub, GitLab, Gitea or any other host without naming one.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-hotels",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/hotels",
+                "reference": "ae743f53ba49f8a585bb9a71fc0fab74d392e983"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Provider-agnostic hotel search/offer/book core interface.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-import-export",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/import-export",
+                "reference": "e99acfb5ee70767a5a46ff1ee444c3ca6cedbfdd"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Data import/export core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-ai",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-ai",
+                "reference": "1b5dd246d1e10bfcf30b505b74b82014ad45aaf6"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule AI package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-ai-anthropic",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-ai-anthropic",
+                "reference": "01286e69a8a213177b7aa763cc2c8dd3b091bee5"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-ai-anthropic in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-ai-conversation",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-ai-conversation",
+                "reference": "f1fc588ad8775e7ed10bd45b52add0a632f2b40b"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule conversation resource in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-analytics",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-analytics",
+                "reference": "2ae48004a827f9c8a72b5b362cbc20866c8d4bac"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule analytics package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-body-parser",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-body-parser",
+                "reference": "2b2895c0c2235e7e83037e335ed00fd3134a2174"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-middleware-body-parser in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-cache",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-cache",
+                "reference": "16d526fea367a3de249283689711d190da593641"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule cache package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-code-sandbox",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-code-sandbox",
+                "reference": "ecf3fe300bbcb140624bd39bf4f2281e588f47c1"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule code sandbox in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-code-sandbox-docker",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-code-sandbox-docker",
+                "reference": "1c02807213a79018b5f53605f33d4f2cb123e3a6"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-code-sandbox-docker in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-config",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-config",
+                "reference": "4be79a19df019542a48e13488a9a062f39d2084f"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-config in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-database",
+                "reference": "0831d4d9dfd2b1f867199650cbc9e62ad81dff96"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule database in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-device",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-device",
+                "reference": "8adaf61fbff9f765902adc7942300b0f64dda560"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule device resource in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-emails",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-emails",
+                "reference": "c3229cf66e9d0a98a0935385d96860deb5feb8eb"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule emails in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-monitoring",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-monitoring",
+                "reference": "3b629d9d75b19b6aeeaec49ecdd82a86a7a5e9dd"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule monitoring package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-notifications",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-notifications",
+                "reference": "99cf275ef09d2ab1da52041541aff5f881a760e6"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule notifications package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-payment",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-payment",
+                "reference": "00319b6144f687b4b25caa8443627cd598d41aa8"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule payment resource in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-payments-google",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-payments-google",
+                "reference": "a6c1dbee4771534a13a23ce50a60d6002fb8f365"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-payments-google in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-payments-stripe",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-payments-stripe",
+                "reference": "901e7667a2032c71e12ab423f0005cf914695cbc"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-payments-stripe in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-product",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-product",
+                "reference": "afdb21befb195a39a66545ef3db925a8bd5c2451"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Product resource translations for 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-project",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-project",
+                "reference": "e25d536935e8b555937cead727e1f48d1015cbf8"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule project resource in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-property",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-property",
+                "reference": "00e080ee81462b765e4ab889886d27094719afe9"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-resource-property in 79 languages.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-queue",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-queue",
+                "reference": "91cedc13927bab889c8910ed794d96b022cbccca"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule queue package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-queue-rabbitmq",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-queue-rabbitmq",
+                "reference": "f8e6af7f577e11e661584e91e85e6908c8e182c8"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-queue-rabbitmq in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-resource",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-resource",
+                "reference": "7e71d4ed724209373da0c5951f6c7ca8397f206f"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule base resource in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-resource-api-key",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-resource-api-key",
+                "reference": "5682e25d108070ab683d8a80533caabb9a9b7af0"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Locale bond for @molecule/api-resource-api-key.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-resource-course",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-resource-course",
+                "reference": "5d16acff7ed2667ff66b6b57dfa9d96c5e9bf3e5"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Locale bond for @molecule/api-resource-course.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-resource-grade",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-resource-grade",
+                "reference": "bb483543f82ee5ed7383c27fa2051f0e701504e6"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-resource-grade in 79 languages.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-resource-message",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-resource-message",
+                "reference": "0124d9d6441f66a63c7b04949a3d6159728a1f42"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Locale bond for @molecule/api-resource-message.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-resource-version-history",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-resource-version-history",
+                "reference": "a8b589c101a1ade73383e17ba43a17e6c440f051"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Locale bond for @molecule/api-resource-version-history.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-scheduler",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-scheduler",
+                "reference": "314215080f1e31e09e18554daf9074d7cd310eef"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule scheduler package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-secrets",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-secrets",
+                "reference": "db4afd5eb2bb49ee9c39b959fddeb165422b3b8c"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-secrets in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-secrets-doppler",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-secrets-doppler",
+                "reference": "20c2b4db5b6ec48497baa03c8340ded4f3cb4002"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for @molecule/api-secrets-doppler in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-status-page",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-status-page",
+                "reference": "db79645ddbd763f2fe08b423d4c30bed4382310b"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule status resource in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-tag",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-tag",
+                "reference": "69017114d28de1ee1a0d90c3b4452547a173e683"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Tag resource translations for 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-trash",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-trash",
+                "reference": "0acaacf6994aaee8a8b3f4c213b110faf3a6c76a"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Locale bond for @molecule/api-trash.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-uploads",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-uploads",
+                "reference": "370c795bd2bd6179d9b96db928c3f5217e8a3c96"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule uploads package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-user",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-user",
+                "reference": "ca0c57eea5e7988ed13baa3f22cebe252317fa9a"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for the user resource package in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-locales-user-payments",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/locales-user-payments",
+                "reference": "f3507ffc417a609ff342cd8d38e7e97c46e14a16"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Translations for molecule user payment handlers in 79 languages",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-logger",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/logger",
+                "reference": "dd0ec847cfe14d25de5a19a6d16988bc3e526455"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-logger-console": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Structured logging with provider adapters",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-logger-console",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/logger-console",
+                "reference": "a6bf8dccbe2a5cf03923bdc61b4a6e5011adc54a"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Console logger provider using native console methods",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-media-streaming",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/media-streaming",
+                "reference": "ff3e8a67cc7923b480c60189c4ead0828bc42c47"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Media streaming core interface for molecule.dev — create adaptive streams, transcode, generate manifests, and retrieve segments",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-multi-tenancy",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/multi-tenancy",
+                "reference": "9a22c14d312fd3532a994f3b7d1b3e9e2a84e6f6"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Multi-tenant data isolation core interface for molecule.dev — tenant lifecycle, context switching, and middleware integration",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-nutrition-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/nutrition-database",
+                "reference": "acbef3c7b1dbc5b9ac5da820b69e633d70b44ecb"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Nutrition + barcode lookup core interface (free-text search, barcode lookup, normalized per-100g + per-serving nutrition facts).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-client",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-client",
+                "reference": "a800231db3647b79ea75343b35ca7b83bffb44d4"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OAuth 2.0 client core interface for molecule.dev — consume external OAuth APIs with authorization, token exchange, refresh, and revocation",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ocr",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ocr",
+                "reference": "0eb9f9c3039461ca2b63caade841e20d63b7565e"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Abstract OCR (text extraction from images) interface — bond a vision model, Tesseract, or molecule.dev's hosted service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-password",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/password",
+                "reference": "3faf463f1522471bc5c9621b2cd41b4fedfd21ab"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Password hashing interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-password-bcrypt",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/password-bcrypt",
+                "reference": "86748f239541b3dbaceacedf6441ab028b0be941"
+            },
+            "require": {
+                "illuminate/support": "^13.0",
+                "molecule/api-password": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Password provider using bcryptjs with optional native bcrypt acceleration for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-permissions",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/permissions",
+                "reference": "f4c1acd9f6efdafd3b00db1ecbc0887d4b6efb6c"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Permissions core interface for molecule.dev — RBAC/ABAC access control",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-realtime",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/realtime",
+                "reference": "fb94da4bce73f7725ab2097d18824957fb1b8f94"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Realtime core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-realtime-ws",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/realtime-ws",
+                "reference": "37a59922e8d380b46cd911a495d96f356496443a"
+            },
+            "require": {
+                "molecule/api-realtime": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7",
+                "workerman/workerman": "^5.1"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Raw WebSocket (ws) realtime provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-reporting",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/reporting",
+                "reference": "c5da38888d1eebf1820605a85b8a1194e614f7cf"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Aggregate reporting core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-screenshots",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/screenshots",
+                "reference": "876932855d2fe5365acc9abc4f42d352bcdc7280"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Screenshot capture core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-shipping",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/shipping",
+                "reference": "7886c9d19ebd45bcf733736d6c5b32ca0161c2a6"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Carrier-agnostic shipping labels + tracking.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-sms",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/sms",
+                "reference": "ceb4343c1a92197cad524c4b38355cd6fe59a2fb"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "SMS core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-staging",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/staging",
+                "reference": "01ff3cbda6bf7a67aae79a98f37f2005d030744d"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Abstract staging environment driver interface with branch-to-slug utilities",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-text-provenance",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/text-provenance",
+                "reference": "53bc2d9f9315796327d2a7e79034f687aa0b880e"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Attributes a document's paragraphs to the agent sessions that wrote them: human or AI, the prompt and model behind each, and the AI word share",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-travel",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/travel",
+                "reference": "777ca2bea4af39b0c4dfcdedcf3b9854fd0d8585"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Travel trip-planning aggregator (flights + hotels + cars + activities) core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-two-factor",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/two-factor",
+                "reference": "8ca15f1a823e28df7e3873143da7cd71816d8093"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Two-factor authentication interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-video-meetings",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/video-meetings",
+                "reference": "9d24b2b15624a09b257393eec0f9f0a2f1187f11"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Scheduled video-meetings core interface — meeting lifecycle (create, get, update, delete) and listing, with stable join URLs — with swappable provider bonds (Zoom, Google Meet, Microsoft Teams, Webex). Distinct from @molecule/api-video-rooms (ephemeral rooms): meetings are scheduled events with a start time, duration, and shareable join URL. Used by meeting-scheduler, ai-meeting-notes, calendar integrations, and tele-counselling apps.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-video-rooms",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/video-rooms",
+                "reference": "1916ec88ca9fdb5073a0508ab93f5825a0faa008"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Real-time video rooms core interface — room lifecycle, signed meeting tokens, and cloud recordings — with swappable provider bonds (Daily.co default; LiveKit, Twilio Video, Agora alternates). Used by virtual-classroom, telemedicine, video-conferencing, and screen-sharing apps.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-weather",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/weather",
+                "reference": "25323e8154ff76ad0f291e92174b707ee9af4362"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Provider-agnostic weather data interface (current observations, daily and hourly forecasts) with WMO 4677 codes and metric units.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-web-content",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/web-content",
+                "reference": "2e7a61d162e0b2f75e889d0e7c002c309c590aed"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Abstract web content interface — fetch a page or extract readable content (markdown/text) — bond Readability or molecule.dev’s hosted service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-web-search",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/web-search",
+                "reference": "820de72f0a69b80b7775f9c2219f3d330bcf8be0"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Abstract web search interface — bond a vendor API or molecule.dev's hosted service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-webhook",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/webhook",
+                "reference": "2f777cb8a1dec8287cc00a1e4a137515656196d9"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Webhook core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-workflow",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/workflow",
+                "reference": "b03c1bb780371bfd002146c4bf9f21c40eaaf8d8"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Workflow/state machine core interface for molecule.dev — definitions, instances, transitions, and event history.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "monolog/monolog",

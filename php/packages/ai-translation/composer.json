@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-ai-translation",
+  "description": "AI text-translation core interface — translate content between languages with detection, batching, and usage quotas via swappable providers.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

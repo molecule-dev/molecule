@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-ai-embeddings",
+  "description": "Text embeddings core interface — turn text into vectors for semantic search, clustering, and similarity scoring via a swappable AI provider.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}
