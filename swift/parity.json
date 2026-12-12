@@ -81,35 +81,75 @@
       "source": "packages/app/features/action-menu-angular",
       "sourceSha256": "892f460524bdf03605c92c4ab25005124ea8de0eec13965edb44a515c3a291be",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testActionMenu",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-action-menu-react": {
       "group": "features",
       "source": "packages/app/features/action-menu-react",
       "sourceSha256": "3766628dc4d558a407da101e60814cbd9a50d359b8c8382da31eeed1aa3b80c8",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testActionMenu",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-action-menu-solid": {
       "group": "features",
       "source": "packages/app/features/action-menu-solid",
       "sourceSha256": "71faa03c4240230f00196aa30a21797d1111a8e61b79f7b99e98ca7dcf81accc",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testActionMenu",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-action-menu-svelte": {
       "group": "features",
       "source": "packages/app/features/action-menu-svelte",
       "sourceSha256": "d525398cb51d4ff52f45be1ae32a5f602245970a9247be4df0e9861dacab9cff",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testActionMenu",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-action-menu-vue": {
       "group": "features",
       "source": "packages/app/features/action-menu-vue",
       "sourceSha256": "cca3c31b3f28ed632d12679f1de271c3ac3da1ce3d457148c3b9b723e4538e6c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testActionMenu",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-activity-feed-angular": {
       "group": "features",
@@ -186,35 +226,75 @@
       "source": "packages/app/features/address-display-angular",
       "sourceSha256": "0eb67cbd07d96d31af5868a343a3597a1d141b18e7090107eedc3b34d48364f1",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAddressDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-address-display-react": {
       "group": "features",
       "source": "packages/app/features/address-display-react",
       "sourceSha256": "75e2362c132b00720dcdb2641d957940b0d056b4ee4b9375288004a668b1a6d2",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAddressDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-address-display-solid": {
       "group": "features",
       "source": "packages/app/features/address-display-solid",
       "sourceSha256": "d58bfddad55faf2f99a76c64716e3e1ad98a2cc71eab03317940ba5577193646",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAddressDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-address-display-svelte": {
       "group": "features",
       "source": "packages/app/features/address-display-svelte",
       "sourceSha256": "20e9e3c8b7f07a93aaa5428ccd21d2bca3b67c577008394579be0239bb1a0103",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAddressDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-address-display-vue": {
       "group": "features",
       "source": "packages/app/features/address-display-vue",
       "sourceSha256": "ed1f0757cd61f585316d418124c842b98554aa2cd47ea5d958cc21f57b90f510",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAddressDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-adjustment-slider-angular": {
       "group": "features",
@@ -1101,70 +1181,150 @@
       "source": "packages/app/features/author-bio-card-angular",
       "sourceSha256": "54209bad42b9c708d04aee362f27fe303c1f72962646c62cc7df61a1c7292edf",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAuthorBioCard",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-author-bio-card-react": {
       "group": "features",
       "source": "packages/app/features/author-bio-card-react",
       "sourceSha256": "04346d9c13115ed27f3a8f3219f24516d825294940c335d04164e24fe568b3bc",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAuthorBioCard",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-author-bio-card-solid": {
       "group": "features",
       "source": "packages/app/features/author-bio-card-solid",
       "sourceSha256": "b979ef07c212034bc42d89ea22c6fc6ae85f23658f05bd62227fe7267c5d463c",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAuthorBioCard",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-author-bio-card-svelte": {
       "group": "features",
       "source": "packages/app/features/author-bio-card-svelte",
       "sourceSha256": "9d24b1c97d729e6860a540b2dc0cb74722c5b445a19849cdd9c8f9c898ffcabe",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAuthorBioCard",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-author-bio-card-vue": {
       "group": "features",
       "source": "packages/app/features/author-bio-card-vue",
       "sourceSha256": "0098f03a7c82c1bcb08aac24c4bcab0d6ab7946226dec1da978b97f646e21d85",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAuthorBioCard",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-angular": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-angular",
       "sourceSha256": "14ad5c50d6f85d52c9f4947132123a28cc79dea848d1a316250b93560f409652",
       "version": "1.2.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAvatarStack",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-react": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-react",
       "sourceSha256": "5d8553154ae1efac211ce9c4595d2622c6d06ef44525c1d74c4ad9e0da350915",
       "version": "5.0.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAvatarStack",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-solid": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-solid",
       "sourceSha256": "f8b04341e6e2edb18603ffee198cd0106bc74fd7dd088b26ad4944333a012aae",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAvatarStack",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-svelte": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-svelte",
       "sourceSha256": "a2898977628539c01e9fa57fe7da94925b834b7cc57f90c1a7fbe4417fc8ab68",
       "version": "1.2.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAvatarStack",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-vue": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-vue",
       "sourceSha256": "81b0e42aae64c170db24507317210aac116716ac7601ea6d905ce6b13f3fb7db",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testAvatarStack",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-badge": {
       "group": "native",
@@ -1341,35 +1501,75 @@
       "source": "packages/app/features/breadcrumb-angular",
       "sourceSha256": "d6f26f526399f52e04ffe091ab34d53d67dd61acb2176e2761a03a49cb68aaa5",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBreadcrumb",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-react": {
       "group": "features",
       "source": "packages/app/features/breadcrumb-react",
       "sourceSha256": "7cae6142593ecdd2fc37ae69d9d885f2d16d7651bea4ff16f937dccc44f780c4",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBreadcrumb",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-solid": {
       "group": "features",
       "source": "packages/app/features/breadcrumb-solid",
       "sourceSha256": "be95eb92bc276d9cbe054e4aa3ff1e27d5a8574f8a0c6178e717f2c20a829aee",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBreadcrumb",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-svelte": {
       "group": "features",
       "source": "packages/app/features/breadcrumb-svelte",
       "sourceSha256": "7094d8877178a63b0dcd9d4f1bd4b649ee2ded2d2ef54bfbaa35cdb305ed60b1",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBreadcrumb",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-vue": {
       "group": "features",
       "source": "packages/app/features/breadcrumb-vue",
       "sourceSha256": "97230db65181510c3c5958771c6f878e57c4ba8f2d57496770326ecc98964d9b",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBreadcrumb",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-brightness": {
       "group": "native",
@@ -1383,35 +1583,75 @@
       "source": "packages/app/features/bulk-action-toolbar-angular",
       "sourceSha256": "7d3973624024d8ea1b1aaa843fc3a0ae960a7009a6fba56a22dba492a13d9621",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBulkActionToolbar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-bulk-action-toolbar-react": {
       "group": "features",
       "source": "packages/app/features/bulk-action-toolbar-react",
       "sourceSha256": "fdff0f4610713fd13cf7a27e9537501a485b0b6346f92f531f1f6cb6006f0b78",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBulkActionToolbar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-bulk-action-toolbar-solid": {
       "group": "features",
       "source": "packages/app/features/bulk-action-toolbar-solid",
       "sourceSha256": "2103bad1e28bc80bea0b3fda1ab4eb49801ef42deafe6a0915b4fc8d2f9744bc",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBulkActionToolbar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-bulk-action-toolbar-svelte": {
       "group": "features",
       "source": "packages/app/features/bulk-action-toolbar-svelte",
       "sourceSha256": "2059080d533a72506fe35019ce6bcd478e6d14da523635f7aee7c54e4fa67ee9",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBulkActionToolbar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-bulk-action-toolbar-vue": {
       "group": "features",
       "source": "packages/app/features/bulk-action-toolbar-vue",
       "sourceSha256": "21267d474a6e36293f573dd0ff371b2d16f19c4665ff4741542cab0839aee355",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testBulkActionToolbar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-calendar": {
       "group": "core",
@@ -1721,7 +1961,25 @@
       "source": "packages/app/core/client-search",
       "sourceSha256": "3ec84bd3929a41f8da1b5b8a6db490b8fba1c51db079ee5547f321437cccfba3",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/ClientSearch.swift"],
+      "evidence": [
+        {
+          "case": "testParser",
+          "path": "Tests/MoleculeTests/SearchTests.swift",
+          "suite": "SearchTests"
+        },
+        {
+          "case": "testSearch",
+          "path": "Tests/MoleculeTests/SearchTests.swift",
+          "suite": "SearchTests"
+        },
+        {
+          "case": "testFieldDefaultsAndBoost",
+          "path": "Tests/MoleculeTests/SearchTests.swift",
+          "suite": "SearchTests"
+        }
+      ]
     },
     "@molecule/app-client-search-angular": {
       "group": "features",
@@ -1735,7 +1993,25 @@
       "source": "packages/app/bonds/client-search/minisearch",
       "sourceSha256": "6244545dad84042e8e7134b7ae07680745fff2180138722eb91f8d34b48324ca",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeCore/ClientSearch.swift"],
+      "evidence": [
+        {
+          "case": "testParser",
+          "path": "Tests/MoleculeTests/SearchTests.swift",
+          "suite": "SearchTests"
+        },
+        {
+          "case": "testSearch",
+          "path": "Tests/MoleculeTests/SearchTests.swift",
+          "suite": "SearchTests"
+        },
+        {
+          "case": "testFieldDefaultsAndBoost",
+          "path": "Tests/MoleculeTests/SearchTests.swift",
+          "suite": "SearchTests"
+        }
+      ]
     },
     "@molecule/app-client-search-react": {
       "group": "features",
@@ -1856,35 +2132,75 @@
       "source": "packages/app/features/collapsible-section-angular",
       "sourceSha256": "ed27852cb605b2288fa67f4309a6e9272d3e262a4ae5911438e2519e65c815ce",
       "version": "1.1.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testCollapsibleSection",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-collapsible-section-react": {
       "group": "features",
       "source": "packages/app/features/collapsible-section-react",
       "sourceSha256": "fd767f499b897d8b6a0361825a9914fc75479e48d7363c0f55322e97c822cc86",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testCollapsibleSection",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-collapsible-section-solid": {
       "group": "features",
       "source": "packages/app/features/collapsible-section-solid",
       "sourceSha256": "53ed3ea4287d9edb033382024d0127e4e4b53e22bd7ff5a0ae597a327df5d1d6",
       "version": "1.1.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testCollapsibleSection",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-collapsible-section-svelte": {
       "group": "features",
       "source": "packages/app/features/collapsible-section-svelte",
       "sourceSha256": "d8b121b79fcb56cf39062a09f122dc3a154149dd4c8592ec51dfd29bc17cc82f",
       "version": "2.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testCollapsibleSection",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-collapsible-section-vue": {
       "group": "features",
       "source": "packages/app/features/collapsible-section-vue",
       "sourceSha256": "ae5fba7868c0fd84c5235d96631372104daf0aae34bc9273e8744e1c35ed42a3",
       "version": "1.1.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testCollapsibleSection",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-color-picker": {
       "group": "core",
@@ -2024,70 +2340,150 @@
       "source": "packages/app/features/contact-display-angular",
       "sourceSha256": "0c92e9fabf087cc097b23465e01e184ea095b66b66e43ca93f77aa8109da434f",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-display-react": {
       "group": "features",
       "source": "packages/app/features/contact-display-react",
       "sourceSha256": "44fd74389a766daab55fbdd7976e0fe51772e82b9d50d4ffd5164e21a99e93d7",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-display-solid": {
       "group": "features",
       "source": "packages/app/features/contact-display-solid",
       "sourceSha256": "7839a58a102b445e55d48db65460bc40f2c8510c014d66059a42cbdbdced493b",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-display-svelte": {
       "group": "features",
       "source": "packages/app/features/contact-display-svelte",
       "sourceSha256": "9227ece590011bcbd56e8f0c9649a8c55fef5adc6c8625f95880120aad9f74da",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-display-vue": {
       "group": "features",
       "source": "packages/app/features/contact-display-vue",
       "sourceSha256": "e3e56a6fc7aa9b015f4d289931b0c09e112abb99d547105c5839c7626343d3c9",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactDisplay",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-form-angular": {
       "group": "features",
       "source": "packages/app/features/contact-form-angular",
       "sourceSha256": "47890994c61daecd4ca3a4e504058a85bc34919ce7f4c9a8c0a1f249fef6346d",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactForm",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-form-react": {
       "group": "features",
       "source": "packages/app/features/contact-form-react",
       "sourceSha256": "db42744c4afcab765f2bb90e6bf656d9760e93535a9999fa29f7ee57fb602adc",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactForm",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-form-solid": {
       "group": "features",
       "source": "packages/app/features/contact-form-solid",
       "sourceSha256": "6bd4df95a0fa576c2f072992f9010d95a6d20e2dc2040fbe1d51edf192e00509",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactForm",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-form-svelte": {
       "group": "features",
       "source": "packages/app/features/contact-form-svelte",
       "sourceSha256": "243e0fedebda71bd1800da5b457551da906ea05124f7987b009040f92157a82d",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactForm",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contact-form-vue": {
       "group": "features",
       "source": "packages/app/features/contact-form-vue",
       "sourceSha256": "1a6facc6c16352e27349cd9dce2b656d1256e050024e0911789ec2758f7d9dc4",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testContactForm",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-contacts": {
       "group": "native",
@@ -2206,14 +2602,30 @@
       "source": "packages/app/core/country-flags",
       "sourceSha256": "24b066e0986e232741e11ab3fd95c45c3bd88dfbf887418a14d9ba1cdfc53226",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/CountryFlags.swift"],
+      "evidence": [
+        {
+          "case": "testRebinding",
+          "path": "Tests/MoleculeTests/FlagTests.swift",
+          "suite": "FlagTests"
+        }
+      ]
     },
     "@molecule/app-country-flags-country-flag-icons": {
       "group": "bonds",
       "source": "packages/app/bonds/country-flags/country-flag-icons",
       "sourceSha256": "9d03aafe0cf748953a82dee50cd5374acf2304fbffa141485c074452a43a8582",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/CountryFlags.swift"],
+      "evidence": [
+        {
+          "case": "testFlagSet",
+          "path": "Tests/MoleculeTests/FlagTests.swift",
+          "suite": "FlagTests"
+        }
+      ]
     },
     "@molecule/app-currency-display-angular": {
       "group": "features",
@@ -2930,35 +3342,75 @@
       "source": "packages/app/features/empty-state-angular",
       "sourceSha256": "916e041b3d1626dc711f64237af9becca491d2630d8da80fecc7faaa23273019",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testEmptyState",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-empty-state-react": {
       "group": "features",
       "source": "packages/app/features/empty-state-react",
       "sourceSha256": "76d9999dab8163478bc5b8573cc6a206bd539a97e166e90c929587897c6cd81b",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testEmptyState",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-empty-state-solid": {
       "group": "features",
       "source": "packages/app/features/empty-state-solid",
       "sourceSha256": "8bb857fa9c86136987b1dcb2a035b2a30e25d1da788d83b13ff185e89207e193",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testEmptyState",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-empty-state-svelte": {
       "group": "features",
       "source": "packages/app/features/empty-state-svelte",
       "sourceSha256": "7b1d542e3983508644649920b3f804965a6e72e87729cef7622aa6b5fcce847c",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testEmptyState",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-empty-state-vue": {
       "group": "features",
       "source": "packages/app/features/empty-state-vue",
       "sourceSha256": "e21a87333cd8d53fee51dd10a8da2281afe725a674f3814c55e89acf898314ba",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testEmptyState",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-exif-panel-angular": {
       "group": "features",
@@ -3000,35 +3452,75 @@
       "source": "packages/app/features/faceted-search-angular",
       "sourceSha256": "678de8d96928dc17df44372710901d02b9019eac5992ccf66d5054915fa62f79",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFacetedSearch",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-faceted-search-react": {
       "group": "features",
       "source": "packages/app/features/faceted-search-react",
       "sourceSha256": "ce4bda8b1777e281441323f6883dcfb35306a66755f2aee8eae1adeaf21635c8",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFacetedSearch",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-faceted-search-solid": {
       "group": "features",
       "source": "packages/app/features/faceted-search-solid",
       "sourceSha256": "17aefb21407520659c67dc26d45989bea253b979b43475edf04617bb14eabfe4",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFacetedSearch",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-faceted-search-svelte": {
       "group": "features",
       "source": "packages/app/features/faceted-search-svelte",
       "sourceSha256": "a27483b42896125e3e79d5a04e19847f3de951d2eb1b9035d5e600f4ac7bae65",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFacetedSearch",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-faceted-search-vue": {
       "group": "features",
       "source": "packages/app/features/faceted-search-vue",
       "sourceSha256": "df97ea44b47f2c1d5c00535cda4dd49155e452d09933e5e1077c125f732cde4e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFacetedSearch",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-feature-animation-canvas-angular": {
       "group": "features",
@@ -3708,35 +4200,75 @@
       "source": "packages/app/features/filter-bar-angular",
       "sourceSha256": "0c739ff5105c4d047cc14e2eaf58cddc966320e8c62ee42f76f6ec90bb8d641a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFilterBar",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-filter-bar-react": {
       "group": "features",
       "source": "packages/app/features/filter-bar-react",
       "sourceSha256": "09ae238d946a96a247731b06c8047eb138b51c2b3116b2df54d359271075e8b0",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFilterBar",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-filter-bar-solid": {
       "group": "features",
       "source": "packages/app/features/filter-bar-solid",
       "sourceSha256": "4803f6f67029f69ef8360fa9a79dae96d31ffc9d7b4fe83ba598b396f1ba64c0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFilterBar",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-filter-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/filter-bar-svelte",
       "sourceSha256": "b489a6783f32b6cd35e0273dcbc9132903c728d96323c9f67fea1d4fd4b9b540",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFilterBar",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-filter-bar-vue": {
       "group": "features",
       "source": "packages/app/features/filter-bar-vue",
       "sourceSha256": "684bbf350c06a2e37ac003d4ab41e0006bc9c6db4c3fddc2edd8fe230ab46015",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testFilterBar",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-angular": {
       "group": "features",
@@ -5041,49 +5573,140 @@
       "source": "packages/app/core/keyboard-shortcuts",
       "sourceSha256": "a72c20228e90476302647dc98d57d181fa86b2a3c2cd1802093be26add91f7ad",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/Shortcuts.swift"],
+      "evidence": [
+        {
+          "case": "testStack",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        },
+        {
+          "case": "testBatchAndEditable",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-shortcuts-angular": {
       "group": "features",
       "source": "packages/app/features/keyboard-shortcuts-angular",
       "sourceSha256": "724fe975328eb36e7974eb58beb48dddb1542dfeccacc626b5a596f15a53be4e",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeCore/Shortcuts.swift"],
+      "evidence": [
+        {
+          "case": "testStack",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        },
+        {
+          "case": "testBatchAndEditable",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-shortcuts-hotkeys": {
       "group": "bonds",
       "source": "packages/app/bonds/keyboard-shortcuts/hotkeys",
       "sourceSha256": "6a7b69fa4dfa00df1e5fb89176edd59286f972c5396f0e763bd3f0dc5ddeda8b",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeCore/Shortcuts.swift"],
+      "evidence": [
+        {
+          "case": "testStack",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        },
+        {
+          "case": "testBatchAndEditable",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-shortcuts-react": {
       "group": "features",
       "source": "packages/app/features/keyboard-shortcuts-react",
       "sourceSha256": "0389b03fc158bf90ba677d6b126038fad02a944cda67f0b7c2b53c2d0121a7d6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeCore/Shortcuts.swift"],
+      "evidence": [
+        {
+          "case": "testStack",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        },
+        {
+          "case": "testBatchAndEditable",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-shortcuts-solid": {
       "group": "features",
       "source": "packages/app/features/keyboard-shortcuts-solid",
       "sourceSha256": "f87216a6ee842e6d2595dccc206cf0846e7a9e7daca4843b98abce3a5a3ce49a",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeCore/Shortcuts.swift"],
+      "evidence": [
+        {
+          "case": "testStack",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        },
+        {
+          "case": "testBatchAndEditable",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-shortcuts-svelte": {
       "group": "features",
       "source": "packages/app/features/keyboard-shortcuts-svelte",
       "sourceSha256": "67d63f059e7680bd663d242b2a85ea129c9ec5dd92896bd4b0562ae7a296b174",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeCore/Shortcuts.swift"],
+      "evidence": [
+        {
+          "case": "testStack",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        },
+        {
+          "case": "testBatchAndEditable",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        }
+      ]
     },
     "@molecule/app-keyboard-shortcuts-vue": {
       "group": "features",
       "source": "packages/app/features/keyboard-shortcuts-vue",
       "sourceSha256": "9d15a8b0c99015a5857a4b9be63eb8bc49d8f918df701b2c455a9bcd28c0a543",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["Sources/MoleculeCore/Shortcuts.swift"],
+      "evidence": [
+        {
+          "case": "testStack",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        },
+        {
+          "case": "testBatchAndEditable",
+          "path": "Tests/MoleculeTests/ShortcutTests.swift",
+          "suite": "ShortcutTests"
+        }
+      ]
     },
     "@molecule/app-kpi-card-angular": {
       "group": "features",
@@ -5326,35 +5949,75 @@
       "source": "packages/app/features/list-item-row-angular",
       "sourceSha256": "aa8a20be08ab0428b86a670555c0675277864691cc1ec85bbb50fcdda137886d",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testListItemRow",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-list-item-row-react": {
       "group": "features",
       "source": "packages/app/features/list-item-row-react",
       "sourceSha256": "e2972c4a57467af74846a435dcc3350c97de3bd93efc89b841a799f0cc6a013c",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testListItemRow",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-list-item-row-solid": {
       "group": "features",
       "source": "packages/app/features/list-item-row-solid",
       "sourceSha256": "e488cbe57e962456ea72de8891deb795c34284be9569dfe325c01ceac7cef157",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testListItemRow",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-list-item-row-svelte": {
       "group": "features",
       "source": "packages/app/features/list-item-row-svelte",
       "sourceSha256": "4965480232202f04dd4d2e36c08467febb8b1eb990b744937d6b2933f63284f8",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testListItemRow",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-list-item-row-vue": {
       "group": "features",
       "source": "packages/app/features/list-item-row-vue",
       "sourceSha256": "68b58063e548161fc23927de42c68a103452f231e4096e34191ec57a8ae6d60c",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testListItemRow",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-listing-card-angular": {
       "group": "features",
@@ -8847,35 +9510,75 @@
       "source": "packages/app/features/newsletter-signup-angular",
       "sourceSha256": "8484b7302c0e0bfdb6ce6fc6436be2890cb0ef506ed5764c4c7e67a531a4a337",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testNewsletterSignup",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-newsletter-signup-react": {
       "group": "features",
       "source": "packages/app/features/newsletter-signup-react",
       "sourceSha256": "fc5a944ba96f1401094507df0e21baa58768b1d6744cf3dcc6b9cb80da979ce0",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testNewsletterSignup",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-newsletter-signup-solid": {
       "group": "features",
       "source": "packages/app/features/newsletter-signup-solid",
       "sourceSha256": "35181d81a543f67c89285fcb417d0f61f9ad6f420ae2712e1ff364d4f9269eea",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testNewsletterSignup",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-newsletter-signup-svelte": {
       "group": "features",
       "source": "packages/app/features/newsletter-signup-svelte",
       "sourceSha256": "e4f472277ce1eba8ec03a5b0d5a6f48471799ba1079e1ed20318c406584641a1",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testNewsletterSignup",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-newsletter-signup-vue": {
       "group": "features",
       "source": "packages/app/features/newsletter-signup-vue",
       "sourceSha256": "9307811b0c43325c37a8ce463cbf352ec4bd9e172f97cf18307288e14db950a5",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testNewsletterSignup",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-nfc": {
       "group": "native",
@@ -9461,35 +10164,75 @@
       "source": "packages/app/features/pagination-bar-angular",
       "sourceSha256": "d577a29b85269eed9cbcdc585651dbd5e2ee7deb252691ac7c1c52d5fc6061a8",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testPaginationBar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-pagination-bar-react": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-react",
       "sourceSha256": "9e44738eea5e13dc1d7a8131fa77ee8a173626bd8d9616e2d86c513429055520",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testPaginationBar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-pagination-bar-solid": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-solid",
       "sourceSha256": "5618ac1444ed34ee0b36bc41a345a8a3c661f854e2a36762368801e9021c20b9",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testPaginationBar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-pagination-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-svelte",
       "sourceSha256": "b47221de3e5df2ca76209bc855263721125bcc94b0de81e67d656b26729435dd",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testPaginationBar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-pagination-bar-vue": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-vue",
       "sourceSha256": "ff6e369c911a52ea208b02ea4a41e4c1da6c918642ff1ea20c686657bb96c0f5",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testPaginationBar",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-password-generator-angular": {
       "group": "features",
@@ -9730,35 +10473,75 @@
       "source": "packages/app/features/presence-indicator-angular",
       "sourceSha256": "7506bf6b3bc35f8f0500460ef7988d7d3879ac478258a1b271ab42c4dc839b37",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testPresenceIndicator",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-presence-indicator-react": {
       "group": "features",
       "source": "packages/app/features/presence-indicator-react",
       "sourceSha256": "db5d44c90c2a93ee5f35b672f493fe6142dc6ba8208b8dfa071ab41e6c083f3c",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testPresenceIndicator",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-presence-indicator-solid": {
       "group": "features",
       "source": "packages/app/features/presence-indicator-solid",
       "sourceSha256": "d3c08ba8ce32173c17cdd3b63adc50b7295baaae35f1defa2744c4613b1c91a4",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testPresenceIndicator",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-presence-indicator-svelte": {
       "group": "features",
       "source": "packages/app/features/presence-indicator-svelte",
       "sourceSha256": "730c8eab81b463cc150362426ad1281a1f038a5a71092b6f4a189836d44e1a4f",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testPresenceIndicator",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-presence-indicator-vue": {
       "group": "features",
       "source": "packages/app/features/presence-indicator-vue",
       "sourceSha256": "0bd0bbeb4f048d141b2b14adb55a0f75fcd5fe62d429486cafe840325079ccdc",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Contacts.swift"],
+      "evidence": [
+        {
+          "case": "testPresenceIndicator",
+          "path": "Tests/MoleculeTests/ContactTests.swift",
+          "suite": "ContactTests"
+        }
+      ]
     },
     "@molecule/app-price-range-slider-angular": {
       "group": "features",
@@ -10796,35 +11579,75 @@
       "source": "packages/app/features/search-autocomplete-angular",
       "sourceSha256": "10ceda2ee28fd88d035f492fbdeafb40e65d0560bb25fb97f5eee50c472fe40f",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSearchAutocomplete",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-react": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-react",
       "sourceSha256": "fff44c5a819f7a2fb4447e7a950f8dce4bd8d1bddfb6b4fb8deca83c0d5d9cfb",
       "version": "4.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSearchAutocomplete",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-solid": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-solid",
       "sourceSha256": "b401dbce07ff021e6ef4c40d1ccd36f50b04ca6793c4f3530b1527c5a47958c2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSearchAutocomplete",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-svelte": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-svelte",
       "sourceSha256": "d538a8836d7a668d5e37d1d71950355ea1122091d0cb27abe09d83e39037f26c",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSearchAutocomplete",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-vue": {
       "group": "features",
       "source": "packages/app/features/search-autocomplete-vue",
       "sourceSha256": "375397aee503d02c4d2f7a7b7824a3b48ae8aa7f3d8f56c289e52ba886b9b777",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSearchAutocomplete",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-search-ui-angular": {
       "group": "features",
@@ -10941,35 +11764,75 @@
       "source": "packages/app/features/section-divider-angular",
       "sourceSha256": "6e98701eea0ee2ba146e41738662bdea21804acacc9ec09c671830b8a18aef4a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testSectionDivider",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-section-divider-react": {
       "group": "features",
       "source": "packages/app/features/section-divider-react",
       "sourceSha256": "66c4e5f9a4c3724c043eb08b4c4a395f7342fc0d74479cda767a44e1c83b0468",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testSectionDivider",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-section-divider-solid": {
       "group": "features",
       "source": "packages/app/features/section-divider-solid",
       "sourceSha256": "e57da58288ba9785280ecd28293a71a42bbac88c2d5607a7f21a4c4b5cc8dab8",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testSectionDivider",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-section-divider-svelte": {
       "group": "features",
       "source": "packages/app/features/section-divider-svelte",
       "sourceSha256": "68736c99205f1506521e7e67bcd7bd513318195a55f474025a22ed73a92b8bc5",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testSectionDivider",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-section-divider-vue": {
       "group": "features",
       "source": "packages/app/features/section-divider-vue",
       "sourceSha256": "b444c6529b58c7fef6c56cd094f6567de7234088bd7d65da59020d1e6271cf98",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/ListControls.swift"],
+      "evidence": [
+        {
+          "case": "testSectionDivider",
+          "path": "Tests/MoleculeTests/ListControlTests.swift",
+          "suite": "ListControlTests"
+        }
+      ]
     },
     "@molecule/app-service-worker-default": {
       "group": "features",
@@ -11429,35 +12292,75 @@
       "source": "packages/app/features/sort-picker-angular",
       "sourceSha256": "1f3dc0782ab6bf3e2a109234aac618604c2e1a0e3a6e7808a5ff5975762f7711",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSortPicker",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-sort-picker-react": {
       "group": "features",
       "source": "packages/app/features/sort-picker-react",
       "sourceSha256": "47c20c48fa1f952919fc1b212b746f71ca4ab83185dcee7e941311486a161fcf",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSortPicker",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-sort-picker-solid": {
       "group": "features",
       "source": "packages/app/features/sort-picker-solid",
       "sourceSha256": "26dce871ee69c55f7aabf74e7c09e6b585bb44e238f1b4f2a36ed92d1262a9c9",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSortPicker",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-sort-picker-svelte": {
       "group": "features",
       "source": "packages/app/features/sort-picker-svelte",
       "sourceSha256": "08bd931518ee263ebbf3659a6303cb8a9861717db33d704f342b8fadf1d29f80",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSortPicker",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-sort-picker-vue": {
       "group": "features",
       "source": "packages/app/features/sort-picker-vue",
       "sourceSha256": "a73a4a54ee959bc0633975ee3c75c1e649147a9ca2753334dd742631a72ca63c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testSortPicker",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-sparkline-angular": {
       "group": "features",
@@ -12129,70 +13032,150 @@
       "source": "packages/app/features/tab-filter-angular",
       "sourceSha256": "9cffbf0af291cb5e2459075ac33a2cca7967c269eea4cd41f858116d5bd3af41",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTabFilter",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tab-filter-react": {
       "group": "features",
       "source": "packages/app/features/tab-filter-react",
       "sourceSha256": "be7961b65f399bf89e88f6d8765a1b3fa014274dbd33c6b565f735b0b40fbdc1",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTabFilter",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tab-filter-solid": {
       "group": "features",
       "source": "packages/app/features/tab-filter-solid",
       "sourceSha256": "7f11633a1baa374166ecfcbf3ada1ee6d40aa2b2412b196b19c9cfb1c2fd1ad2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTabFilter",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tab-filter-svelte": {
       "group": "features",
       "source": "packages/app/features/tab-filter-svelte",
       "sourceSha256": "35f3a1d75166b315adfb90ac7b1650cf67e62a939a0ee9489163f09c90a9b288",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTabFilter",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tab-filter-vue": {
       "group": "features",
       "source": "packages/app/features/tab-filter-vue",
       "sourceSha256": "a335d80f9a58c5ee5ed079b89df4644ea32b41ec2aedf06bad8c532a622a2d7a",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTabFilter",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tag-input-angular": {
       "group": "features",
       "source": "packages/app/features/tag-input-angular",
       "sourceSha256": "d9dfa125ba382896422c4858a852bab7cad0f9d04a424d6c62014abcb3c88cd6",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTagInput",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tag-input-react": {
       "group": "features",
       "source": "packages/app/features/tag-input-react",
       "sourceSha256": "ac9ab9da28eb9c0d6da2bcf70d1416fdff76035e7005802e211d44063d774653",
       "version": "5.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTagInput",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tag-input-solid": {
       "group": "features",
       "source": "packages/app/features/tag-input-solid",
       "sourceSha256": "71d13afc2a42938580d81bbe88c8c7d6039e06b91168737586e18b3188a6102e",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTagInput",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tag-input-svelte": {
       "group": "features",
       "source": "packages/app/features/tag-input-svelte",
       "sourceSha256": "48464eb2770ecab96543e911db56da0b22826e8920c381bb868ca050dfd9406c",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTagInput",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-tag-input-vue": {
       "group": "features",
       "source": "packages/app/features/tag-input-vue",
       "sourceSha256": "298a20c5dc491ae091272231b4d1d01a73a3163c95d6a72f8ed6f235d7f65e02",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["Sources/MoleculeFeatures/Filters.swift"],
+      "evidence": [
+        {
+          "case": "testTagInput",
+          "path": "Tests/MoleculeTests/FilterTests.swift",
+          "suite": "FilterTests"
+        }
+      ]
     },
     "@molecule/app-theme": {
       "group": "core",
