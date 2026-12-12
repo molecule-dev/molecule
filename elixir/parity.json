@@ -1708,14 +1708,30 @@
       "source": "packages/api/core/config",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published configuration accessors, typed reads and unsupported validation",
+          "path": "elixir/apps/molecule_core/test/config_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/config.ex"]
     },
     "@molecule/api-config-env": {
       "group": "bonds",
       "source": "packages/api/bonds/config/env",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-config", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published environment mutation and ordered schema diagnostics",
+          "path": "elixir/apps/molecule_core/test/config_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/config.ex"]
     },
     "@molecule/api-content": {
       "group": "core",
@@ -2081,7 +2097,15 @@
       "source": "packages/api/core/email-templates",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-emails", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published email defaults, override order, rendering contexts and delivery",
+          "path": "elixir/apps/molecule_core/test/email_templates_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/email_templates.ex"]
     },
     "@molecule/api-emails": {
       "group": "core",

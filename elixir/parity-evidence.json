@@ -3093,5 +3093,38 @@
         "case": "guard persistent channels and remove disconnected clients"
       }
     ]
+  },
+  "@molecule/api-config": {
+    "implementation": ["elixir/apps/molecule_core/lib/config.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published configuration accessors, typed reads and unsupported validation",
+        "path": "elixir/apps/molecule_core/test/config_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-config-env": {
+    "implementation": ["elixir/apps/molecule_core/lib/config.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published environment mutation and ordered schema diagnostics",
+        "path": "elixir/apps/molecule_core/test/config_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-email-templates": {
+    "implementation": ["elixir/apps/molecule_core/lib/email_templates.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published email defaults, override order, rendering contexts and delivery",
+        "path": "elixir/apps/molecule_core/test/email_templates_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

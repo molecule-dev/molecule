@@ -35,6 +35,7 @@ defmodule MoleculeCore.Application do
         [
           registry,
           Molecule.Realtime,
+          Molecule.EmailTemplates,
           %{
             id: Molecule.RealtimeRooms,
             start: {Agent, :start_link, [fn -> nil end, [name: Molecule.RealtimeRooms]]}
