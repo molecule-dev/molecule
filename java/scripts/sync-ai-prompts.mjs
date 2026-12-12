@@ -10,6 +10,7 @@ for (const [file, names] of [
   ['quiz-generation/src/index.ts', ['GENERATE_PROMPT', 'GRADE_PROMPT']],
   ['moderation-pipeline/src/pipeline.ts', ['CLASSIFY_PROMPT']],
   ['rag-qa/src/pipeline.ts', ['DEFAULT_GROUND_PROMPT']],
+  ['image-generation-pipeline/src/index.ts', ['DEFAULT_ENHANCE_SYSTEM']],
 ]) {
   const text = await readFile(new URL('../../packages/api/ai/' + file, import.meta.url), 'utf8')
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest)

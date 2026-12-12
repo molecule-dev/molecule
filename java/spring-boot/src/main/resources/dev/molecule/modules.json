@@ -9,6 +9,7 @@
   "@molecule/api-ai-email-composer",
   "@molecule/api-ai-embeddings",
   "@molecule/api-ai-image-generation",
+  "@molecule/api-ai-image-generation-pipeline",
   "@molecule/api-ai-moderation-pipeline",
   "@molecule/api-ai-quiz-generation",
   "@molecule/api-ai-rag",

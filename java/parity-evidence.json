@@ -221,6 +221,17 @@
       }
     ]
   },
+  "@molecule/api-ai-image-generation-pipeline": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ImagePipeline.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPipeline",
+        "path": "java/core/src/test/java/dev/molecule/ImagePipelineTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-minimax": {
     "status": "partial",
     "implementation": [

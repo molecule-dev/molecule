@@ -593,7 +593,15 @@
       "source": "packages/api/ai/image-generation-pipeline",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-image-generation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedPipeline",
+          "path": "java/core/src/test/java/dev/molecule/ImagePipelineTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/ImagePipeline.java"]
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",
