@@ -7,6 +7,7 @@
  * @module
  */
 
+import { toRaw } from 'vue'
 import type {
   HistoryState,
   NavigationHookAfter,
@@ -105,6 +106,37 @@ const searchOf = (fullPath: string): string => {
 const isVueRouterKey = (key: string): boolean => VUE_ROUTER_STATE_KEYS.includes(key)
 
 /**
+ * Recursively unwraps Vue reactive proxies in plain objects and arrays so browser
+ * `history.replaceState` structured cloning never throws `DataCloneError` when a Vue
+ * component forwards reactive state (such as `location.value.state`) to `navigate()`.
+ *
+ * @param value - Navigation state value to unwrap.
+ * @param seen - Cycle-detection map for repeated object references.
+ * @returns A structured-clone-safe value free of Vue reactive proxies.
+ */
+const deepToRaw = (value: unknown, seen = new WeakMap<object, unknown>()): unknown => {
+  if (value === null || typeof value !== 'object') return value
+  const raw = toRaw(value)
+  if (seen.has(raw)) return seen.get(raw)
+  if (Array.isArray(raw)) {
+    const out: unknown[] = []
+    seen.set(raw, out)
+    for (const item of raw) out.push(deepToRaw(item, seen))
+    return out
+  }
+  const proto: unknown = Object.getPrototypeOf(raw)
+  if (proto === Object.prototype || proto === null) {
+    const out: Record<string, unknown> = {}
+    seen.set(raw, out)
+    for (const [key, entry] of Object.entries(raw)) {
+      out[key] = deepToRaw(entry, seen)
+    }
+    return out
+  }
+  return raw
+}
+
+/**
  * Writes a new entry key into the history entry Vue Router just committed (a
  * `replaceState`, which changes no URL and adds no entry), plus the state when the
  * navigation was made through this router. Vue Router itself writes only its own
@@ -122,7 +154,7 @@ const stampEntry = (own: { state: unknown } | undefined): void => {
   const kept = own
     ? Object.fromEntries(Object.entries(current).filter(([key]) => isVueRouterKey(key)))
     : current
-  const appState = own ? toHistoryStateRecord(own.state, isVueRouterKey) : undefined
+  const appState = own ? toHistoryStateRecord(deepToRaw(own.state), isVueRouterKey) : undefined
   window.history.replaceState({ ...kept, ...appState, [ENTRY_KEY]: newKey() }, '')
 }
 
