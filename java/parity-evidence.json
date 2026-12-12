@@ -1629,6 +1629,44 @@
       }
     ]
   },
+  "@molecule/api-geolocation-google": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+        "case": "selectGeocoder"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-mapbox": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+        "case": "selectGeocoder"
+      }
+    ]
+  },
   "@molecule/api-geolocation-molecule": {
     "status": "partial",
     "implementation": ["java/core/src/main/java/dev/molecule/Broker.java"],
@@ -1637,6 +1675,44 @@
         "mode": "contract",
         "case": "hostedServices",
         "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-nominatim": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+        "case": "selectGeocoder"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-photon": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+        "case": "selectGeocoder"
       }
     ]
   },

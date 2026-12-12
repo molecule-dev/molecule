@@ -10,6 +10,37 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.geolocation")
+  BondConfiguration.Registration geoFeeds(Environment env) {
+    var id = env.getRequiredProperty("molecule.geolocation");
+    return registry -> {
+      if (id.equals("molecule")) return;
+      var service = GeoFeeds.Service.valueOf(id.toUpperCase(java.util.Locale.ROOT));
+      var prefix = service == GeoFeeds.Service.GOOGLE ? "GOOGLE_MAPS" : service.name();
+      var credential =
+          switch (service) {
+            case GOOGLE -> env.getProperty("GOOGLE_MAPS_API_KEY");
+            case MAPBOX -> env.getProperty("MAPBOX_ACCESS_TOKEN");
+            default -> null;
+          };
+      var config =
+          new GeoFeeds.Config(
+              env.getProperty(prefix + "_BASE_URL"),
+              env.getProperty(prefix + "_LANG"),
+              null,
+              null,
+              null,
+              env.getProperty("NOMINATIM_USER_AGENT"),
+              env.getProperty("NOMINATIM_EMAIL"),
+              null,
+              null,
+              credential);
+      new Geolocation(registry)
+          .setProvider(new GeoFeeds(registry, service, config, java.time.Clock.systemUTC()));
+    };
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.payments", havingValue = "stripe")
   BondConfiguration.Registration stripePayments(Environment env) {
     var settings = new java.util.LinkedHashMap<String, String>();

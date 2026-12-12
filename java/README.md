@@ -169,3 +169,5 @@ Use `molecule.payments=stripe` for Stripe billing and Connect. Supply the Stripe
 `PayrollTax` follows the published US tables for 2024 and 2025. Specify a supported year. The package rejects unsupported years, including 2026. State calculator overrides are local to the Java object. The drift script extracts the source rates and brackets, and the published-package comparison checks every output field and the digest of 11,200 cases.
 
 `Smtp.connectSmtp` uses Jakarta Mail and supports password or XOAUTH2 authentication. Use implicit TLS or require STARTTLS when authenticating. Pass only trusted local attachment paths. The Mailpit test compares deliveries from both runtimes. Separate greeting timeout behavior, live authenticated TLS sessions and provider-specific errors remain open.
+
+Choose `molecule.geolocation=google`, `mapbox`, `nominatim`, `photon` or `molecule`. The Google and Mapbox adapters require `GOOGLE_MAPS_API_KEY` and `MAPBOX_ACCESS_TOKEN` respectively. Configure `NOMINATIM_USER_AGENT` with an identifying application name and follow the selected service's usage policy. The 624 published-package cases use simulated HTTP responses.

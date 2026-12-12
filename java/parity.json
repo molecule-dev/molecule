@@ -3076,14 +3076,46 @@
       "source": "packages/api/bonds/geolocation/google",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviders",
+          "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+          "case": "selectGeocoder"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-geolocation-mapbox": {
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/mapbox",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviders",
+          "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+          "case": "selectGeocoder"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-geolocation-molecule": {
       "group": "bonds",
@@ -3105,14 +3137,46 @@
       "source": "packages/api/bonds/geolocation/nominatim",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-geolocation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviders",
+          "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+          "case": "selectGeocoder"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-geolocation-photon": {
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/photon",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-geolocation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviders",
+          "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+        },
+        {
+          "mode": "contract",
+          "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+          "case": "selectGeocoder"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+        "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      ]
     },
     "@molecule/api-git-provider": {
       "group": "core",
