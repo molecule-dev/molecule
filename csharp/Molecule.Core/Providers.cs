@@ -4,12 +4,14 @@ public interface ICache
 {
   Task<T?> GetAsync<T>(string key);
   Task SetAsync<T>(string key, T value, int ttlSeconds = 0);
+  Task SetAsync<T>(string key, T value, CacheOptions? options) => SetAsync(key, value, options?.Ttl ?? 0);
   Task<bool> DeleteAsync(string key);
   Task<bool> HasAsync(string key);
 }
 
-public interface IMessageQueue
+public interface IMessageQueue : IQueueProvider
 {
+  IQueue IQueueProvider.Queue(string name) => new NamedQueue(this, name);
   Task SendAsync<T>(string queue, T message, CancellationToken cancel = default);
   Task<T?> ReceiveAsync<T>(string queue, CancellationToken cancel = default);
 }

@@ -1,4 +1,15 @@
 {
+  "@molecule/api-activity": {
+    "checks": [
+      {
+        "case": "PublishedStatefulCoreContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Activity.cs"],
+    "status": "verified"
+  },
   "@molecule/api-agent-run": {
     "checks": [
       {
@@ -126,6 +137,17 @@
     "implementation": ["csharp/Molecule.Core/Bonds.cs"],
     "status": "partial"
   },
+  "@molecule/api-cache": {
+    "checks": [
+      {
+        "case": "PublishedStatefulCoreContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Cache.cs"],
+    "status": "verified"
+  },
   "@molecule/api-code-sandbox": {
     "checks": [
       {
@@ -149,6 +171,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-config": {
+    "checks": [
+      {
+        "case": "PublishedStatefulCoreContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Config.cs"],
     "status": "verified"
   },
   "@molecule/api-crypto-prices": {
@@ -723,6 +756,17 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-password": {
+    "checks": [
+      {
+        "case": "PublishedStatefulCoreContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Passwords.cs"],
+    "status": "verified"
+  },
   "@molecule/api-permissions": {
     "checks": [
       {
@@ -735,6 +779,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-queue": {
+    "checks": [
+      {
+        "case": "PublishedStatefulCoreContracts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CoreTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Queue.cs"],
     "status": "verified"
   },
   "@molecule/api-rank-score": {

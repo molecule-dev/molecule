@@ -1,6 +1,8 @@
 """Inventory every Molecule API workspace and render its C# parity scorecard."""
 
 import argparse
+import hashlib
+import xml.etree.ElementTree as ET
 import json
 import re
 from collections import Counter
@@ -11,6 +13,38 @@ ROOT = Path(__file__).resolve().parents[2]
 CSHARP = ROOT / "csharp"
 STATUSES = ("unported", "partial", "verified")
 MODES = {"contract", "stub-server", "local-live", "vendor-live", "credential-live", "client-e2e"}
+
+
+SOURCE_EXTENSIONS = {".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".sql", ".hbs", ".mjml"}
+
+
+def source_digest(package):
+    source = package / "src"
+    fingerprint = hashlib.sha256()
+    for path in sorted(source.rglob("*")):
+        relative = path.relative_to(source)
+        if (
+            not path.is_file()
+            or path.suffix not in SOURCE_EXTENSIONS
+            or "__tests__" in relative.parts
+            or path.stem.endswith((".test", ".spec"))
+        ):
+            continue
+        fingerprint.update(relative.as_posix().encode("utf-8") + b"\0")
+        fingerprint.update(hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).digest())
+    return fingerprint.hexdigest()
+
+
+def verify_results(packages, trx):
+    """Match the exact test class and method against this build's xUnit results."""
+    results = ET.parse(trx).findall(".//{*}UnitTestResult")
+    passed = {result.attrib["testName"] for result in results if result.attrib["outcome"] == "Passed"}
+    for name, package in packages.items():
+        for check in package.get("evidence", []):
+            case = f"Molecule.Tests.{Path(check['path']).stem}.{check['case']}"
+            if not any(test == case or test.startswith(case + "(") for test in passed):
+                raise ValueError(f"{name} has no passing result for {case}")
+    print(f"Checked evidence against {len(passed)} passing test results.")
 
 
 def load_json(path: Path):
@@ -50,6 +84,7 @@ def scan_packages() -> dict:
             "group": relative.parts[2],
             "source": relative.as_posix(),
             "version": manifest["version"],
+            "sourceSha256": source_digest(path.parent),
             "dependencies": sorted(dependencies),
             "status": port["status"] if port else "unported",
             **(
@@ -131,8 +166,11 @@ def main() -> None:
     parser.add_argument(
         "--check", action="store_true", help="fail if the generated files differ"
     )
+    parser.add_argument("--results", type=Path, help="check the current dotnet test TRX receipt")
     args = parser.parse_args()
     packages = scan_packages()
+    if args.results:
+        verify_results(packages, args.results)
     outputs = {
         CSHARP / "parity.json": json.dumps(
             {"schemaVersion": 1, "packages": packages}, indent=2
