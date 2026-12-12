@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-push-notifications-molecule",
+  "description": "molecule.dev hosted push notifications provider \u2014 web push delivered through your molecule project, VAPID handled for you",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-push-notifications": "^0.1",
+    "molecule/api-http": "^0.1",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

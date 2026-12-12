@@ -160,6 +160,14 @@ final class ProviderServiceProvider extends ServiceProvider
 
                 continue;
             }
+            if ($package === '@molecule/api-push-notifications-fcm') {
+                $push = new FcmPush(['serviceAccountJson' => env('FCM_SERVICE_ACCOUNT_JSON', '')] + array_filter(['projectId' => env('FCM_PROJECT_ID'), 'clientEmail' => env('FCM_CLIENT_EMAIL'), 'privateKey' => env('FCM_PRIVATE_KEY')]));
+                $bonds->bond('push-notifications', 'fcm', $push);
+                $this->app->instance('molecule.push-notifications.fcm', $push);
+                $this->app->instance(FcmPush::class, $push);
+
+                continue;
+            }
             $binding = match ($package) {
                 '@molecule/api-agent-transcript-autodetect' => ['agent-transcript', new AutoTranscript],
                 '@molecule/api-agent-transcript-gemini-cli' => ['agent-transcript', new GeminiTranscript],
@@ -218,6 +226,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-sms-vonage' => ['sms', new Vonage(['apiKey' => env('VONAGE_API_KEY'), 'apiSecret' => env('VONAGE_API_SECRET'), 'defaultFrom' => env('VONAGE_FROM_NUMBER')])],
                 '@molecule/api-sms-capture' => ['sms', new SmsCapture($bonds)],
                 '@molecule/api-channel-capture' => ['channel', new ChannelCapture($bonds)],
+                '@molecule/api-push-notifications-molecule' => ['push-notifications', new HostedPush(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-push-notifications-web-push' => ['push-notifications', new WebPushProvider(defaults: array_filter(['email' => env('VAPID_EMAIL'), 'publicKey' => env('VAPID_PUBLIC_KEY'), 'privateKey' => env('VAPID_PRIVATE_KEY')]))],
                 '@molecule/api-push-capture' => ['push-notifications', new PushCapture($bonds)],
                 '@molecule/api-webhook-capture' => ['webhook', new WebhookCapture($bonds)],
                 '@molecule/api-weather-openweather' => ['weather', new OpenWeather(new Client, env('OPENWEATHER_API_KEY', ''), env('OPENWEATHER_BASE_URL'))],

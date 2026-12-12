@@ -2803,6 +2803,54 @@
       }
     ]
   },
+  "@molecule/api-push-notifications": {
+    "implementation": [
+      "php/packages/push-notifications/src/Core/PushNotifications.php",
+      "php/packages/push-notifications/src/Providers/PushServiceError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DevicePushTest.php",
+        "case": "test_routing"
+      }
+    ]
+  },
+  "@molecule/api-push-notifications-fcm": {
+    "implementation": [
+      "php/packages/push-notifications-fcm/src/Providers/FcmPush.php",
+      "php/packages/push-notifications-fcm/src/Providers/FcmPushError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DevicePushTest.php",
+        "case": "test_fcm"
+      }
+    ]
+  },
+  "@molecule/api-push-notifications-molecule": {
+    "implementation": ["php/packages/push-notifications-molecule/src/Providers/HostedPush.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HostedPushTest.php",
+        "case": "test_hosted_push"
+      }
+    ]
+  },
+  "@molecule/api-push-notifications-web-push": {
+    "implementation": [
+      "php/packages/push-notifications-web-push/src/Providers/WebPushProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/WebPushTest.php",
+        "case": "test_web_push"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "implementation": ["php/packages/queue/src/Core/Queue.php"],
     "checks": [

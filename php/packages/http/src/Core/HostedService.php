@@ -40,8 +40,8 @@ final readonly class HostedService
         $this->timeout = $config['timeoutMs'] ?? 15000;
     }
 
-    /** @param array<string,mixed> $body */
-    public function request(string $path, array $body, ?string $missing = null, string $errorKey = 'hostedServices.error.tokenInvalid'): ResponseInterface
+    /** @param array<string,mixed>|\stdClass $body */
+    public function request(string $path, array|\stdClass $body, ?string $missing = null, string $errorKey = 'hostedServices.error.tokenInvalid'): ResponseInterface
     {
         if (! preg_match('~^[a-z0-9-]+/[a-z0-9-]+$~D', $path)) {
             throw new \InvalidArgumentException('Invalid service path');
@@ -56,10 +56,10 @@ final readonly class HostedService
         }
     }
 
-    /** @param array<string,mixed> $body
+    /** @param array<string,mixed>|\stdClass $body
      * @param array<int,string> $hints
      * @return array<mixed> */
-    public function post(string $path, array $body, array $hints): array
+    public function post(string $path, array|\stdClass $body, array $hints): array
     {
         $response = $this->request($path, $body);
         $status = $response->getStatusCode();

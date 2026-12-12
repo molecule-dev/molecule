@@ -152,3 +152,13 @@ Select `@molecule/api-realtime-sse` in place of `@molecule/api-realtime-ws` to s
 Use `@molecule/api-queue-sqs` with AWS credentials and a region. Queues must exist unless you construct the provider with `autoCreateQueues` enabled. Use `createQueue` to set FIFO and redrive attributes. SQS long polling uses the synchronous AWS SDK, so dedicate a worker to the consumer. A successful handler acknowledges once. A failed handler leaves the message for retry after the visibility timeout.
 
 The Sentry bond reads `SENTRY_DSN` and optionally `SENTRY_ENVIRONMENT` and `SENTRY_TRACES_SAMPLE_RATE`. It ignores captures without a DSN. Reset the user with `setUser(null)` between requests in long-running workers. The Sentry and SQS contract tests use isolated transports and do not contact vendor accounts.
+
+### Device push notifications
+
+Resolve `Molecule\Core\PushNotifications` from the container and call `sendToDevice($device, $payload)` or `sendToDevices($devices, $payload)`. The router uses an explicit `pushPlatform` when present and otherwise inspects `pushSubscription`. Register the web provider and the named FCM provider independently.
+
+- `@molecule/api-push-notifications-web-push` uses `VAPID_EMAIL`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Keep the private key server-side. The default transport requires a public IPv4 address and HTTPS.
+- `@molecule/api-push-notifications-molecule` delegates web delivery to the hosted service with `MOLECULE_API_KEY` and optional `MOLECULE_SERVICES_URL`.
+- `@molecule/api-push-notifications-fcm` uses `FCM_SERVICE_ACCOUNT_JSON` or the separate `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` values. APNs requires an application-supplied native provider.
+
+Run `vendor/bin/phpunit --filter PushTest` to compare provider routing, headers, token exchange and errors. The tests use temporary keys, decrypt encrypted Web Push messages in Node and verify signatures without sending notifications to actual devices.

@@ -6154,7 +6154,19 @@
       "version": "1.3.0",
       "digest": "750ea6ffaaba882e7412fdafdb88c6c733ea811ae3aef3d8a3be70dde2365ee4",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/push-notifications/src/Core/PushNotifications.php",
+        "php/packages/push-notifications/src/Providers/PushServiceError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DevicePushTest.php",
+          "case": "test_routing"
+        }
+      ],
+      "composer": "molecule/api-push-notifications"
     },
     "@molecule/api-push-notifications-fcm": {
       "group": "bonds",
@@ -6167,7 +6179,19 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/push-notifications-fcm/src/Providers/FcmPush.php",
+        "php/packages/push-notifications-fcm/src/Providers/FcmPushError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DevicePushTest.php",
+          "case": "test_fcm"
+        }
+      ],
+      "composer": "molecule/api-push-notifications-fcm"
     },
     "@molecule/api-push-notifications-molecule": {
       "group": "bonds",
@@ -6175,7 +6199,16 @@
       "version": "1.2.1",
       "digest": "b244ce9d66d777dba555df3c04ea4f715947dbd536a470ec1c2b3f3c78e1899c",
       "dependencies": ["@molecule/api-push-notifications", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/push-notifications-molecule/src/Providers/HostedPush.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedPushTest.php",
+          "case": "test_hosted_push"
+        }
+      ],
+      "composer": "molecule/api-push-notifications-molecule"
     },
     "@molecule/api-push-notifications-web-push": {
       "group": "bonds",
@@ -6187,7 +6220,18 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/push-notifications-web-push/src/Providers/WebPushProvider.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/WebPushTest.php",
+          "case": "test_web_push"
+        }
+      ],
+      "composer": "molecule/api-push-notifications-web-push"
     },
     "@molecule/api-qr-code": {
       "group": "utilities",

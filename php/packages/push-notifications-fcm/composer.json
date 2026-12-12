@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-push-notifications-fcm",
+  "description": "Firebase Cloud Messaging (FCM HTTP v1) native push notification provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-push-notifications": "^0.1",
+    "ext-openssl": "*",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}
