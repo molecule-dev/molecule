@@ -225,7 +225,10 @@
     "@molecule/api-oauth-github": "1.2.5",
     "@molecule/api-oauth-gitlab": "1.2.4",
     "@molecule/api-oauth-linkedin": "1.0.0",
-    "@molecule/api-oauth-microsoft": "1.0.6"
+    "@molecule/api-oauth-microsoft": "1.0.6",
+    "@molecule/api-uploads": "1.4.1",
+    "@molecule/api-uploads-filesystem": "1.2.2",
+    "@molecule/api-uploads-s3": "1.3.3"
   },
   "devDependencies": {
     "typescript": "6.0.3"

@@ -16,9 +16,35 @@ public final class BodyParser extends Middleware.Binding<BodyParser.JsonFactory>
     Middleware create(JsonOptions options);
   }
 
-  public record UploadPartInfo(String filename, String encoding, String mimeType) {}
+  public record UploadPartInfo(
+      String filename, String encoding, String mimeType, boolean allowActiveTypes) {
+    public UploadPartInfo(String filename, String encoding, String mimeType) {
+      this(filename, encoding, mimeType, false);
+    }
+  }
 
-  public record StoredUpload(String id, CompletionStage<Void> uploadPromise) {}
+  public record StoredUpload(
+      String id,
+      CompletionStage<Void> uploadPromise,
+      String fieldname,
+      String filename,
+      String encoding,
+      String mimetype,
+      java.util.concurrent.atomic.AtomicLong bytes) {
+    public StoredUpload(String id, CompletionStage<Void> uploadPromise) {
+      this(id, uploadPromise, null, null, null, null, new java.util.concurrent.atomic.AtomicLong());
+    }
+
+    public long size() {
+      return bytes.get();
+    }
+
+    public boolean uploaded() {
+      return uploadPromise != null
+          && uploadPromise.toCompletableFuture().state()
+              == java.util.concurrent.Future.State.SUCCESS;
+    }
+  }
 
   public interface Storage {
     StoredUpload upload(

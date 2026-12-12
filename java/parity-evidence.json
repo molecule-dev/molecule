@@ -2558,10 +2558,10 @@
       {
         "mode": "client-e2e",
         "case": "realtimePresence",
-        "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
-        "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
-        "receipt": "java/evidence/chromium-48963728556.json"
+        "url": "https://github.com/molecule-dev/mlcl/blob/686ceaa2b9a13dd92d791896a33c67d31f7cc806/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48974281254",
+        "runtimeCommit": "e2b29ceb87370ef5d8e11eed883a7705130b8f5e",
+        "receipt": "java/evidence/chromium-48974281254.json"
       },
       {
         "mode": "contract",
@@ -2603,10 +2603,10 @@
       {
         "mode": "client-e2e",
         "case": "commentCrud",
-        "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
-        "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
-        "receipt": "java/evidence/chromium-48963728556.json"
+        "url": "https://github.com/molecule-dev/mlcl/blob/686ceaa2b9a13dd92d791896a33c67d31f7cc806/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48974281254",
+        "runtimeCommit": "e2b29ceb87370ef5d8e11eed883a7705130b8f5e",
+        "receipt": "java/evidence/chromium-48974281254.json"
       },
       {
         "mode": "local-live",
@@ -2631,10 +2631,10 @@
       {
         "mode": "client-e2e",
         "case": "authJourney",
-        "url": "https://github.com/molecule-dev/mlcl/blob/26d5d40b2052266023424cfb33e7ab45bb75e8ee/scripts/verify-java-backend.mjs",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
-        "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
-        "receipt": "java/evidence/chromium-48963728556.json"
+        "url": "https://github.com/molecule-dev/mlcl/blob/686ceaa2b9a13dd92d791896a33c67d31f7cc806/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48974281254",
+        "runtimeCommit": "e2b29ceb87370ef5d8e11eed883a7705130b8f5e",
+        "receipt": "java/evidence/chromium-48974281254.json"
       },
       {
         "mode": "contract",
@@ -2943,6 +2943,45 @@
         "mode": "contract",
         "case": "publishedDelegation",
         "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uploads": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Uploads.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContract",
+        "path": "java/core/src/test/java/dev/molecule/UploadsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uploads-filesystem": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/FileUploads.java",
+      "java/core/src/main/java/dev/molecule/StreamingUploads.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "filesystem",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UploadStoreTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uploads-s3": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/S3Uploads.java",
+      "java/core/src/main/java/dev/molecule/StreamingUploads.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "minio",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UploadStoreTest.java"
       }
     ]
   },

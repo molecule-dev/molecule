@@ -235,6 +235,7 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
     for case in cases:
         required = {
             "browser": "chromium",
+            "jwtAlgorithm": "RS256" if case["database"] == "sqlite" else "HS256",
             "failed": 0,
             "uncaughtPageErrors": 0,
             "unexpectedApiServerErrors": 0,

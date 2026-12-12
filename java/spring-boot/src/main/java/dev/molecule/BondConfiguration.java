@@ -11,6 +11,9 @@ public class BondConfiguration {
       org.springframework.beans.factory.ListableBeanFactory beans,
       org.springframework.core.env.Environment env) {
     return registry -> {
+      beans
+          .getBeanProvider(Uploads.Provider.class)
+          .ifAvailable(provider -> new Uploads(registry).setProvider(provider));
       var oauth = new OAuth(registry);
       for (var server : OAuthAuthorization.Server.values()) {
         if (!env.getProperty("molecule.oauth." + server.name(), Boolean.class, false)) continue;

@@ -10,6 +10,35 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnMissingBean(Uploads.Provider.class)
+  @ConditionalOnProperty(name = "molecule.uploads", havingValue = "filesystem")
+  Uploads.Provider fileUploads(Environment env) throws IOException {
+    return new FileUploads(java.nio.file.Path.of(env.getProperty("FILE_UPLOAD_PATH", "uploads")));
+  }
+
+  @Bean
+  @ConditionalOnMissingBean(Uploads.Provider.class)
+  @ConditionalOnProperty(name = "molecule.uploads", havingValue = "s3")
+  Uploads.Provider s3Uploads(Environment env) {
+    String region = env.getProperty("AWS_S3_REGION", env.getProperty("AWS_REGION", "us-east-1"));
+    String endpoint =
+        env.getProperty(
+            "AWS_S3_ENDPOINT",
+            env.getProperty("AWS_ENDPOINT_URL_S3", "https://s3." + region + ".amazonaws.com"));
+    String bucket = env.getProperty("AWS_S3_BUCKET", env.getProperty("BUCKET_NAME", ""));
+    if (bucket.isBlank()) throw new IllegalStateException("S3 bucket is not set");
+    var client =
+        io.minio.MinioClient.builder()
+            .endpoint(endpoint)
+            .region(region)
+            .credentials(
+                env.getRequiredProperty("AWS_ACCESS_KEY_ID"),
+                env.getRequiredProperty("AWS_SECRET_ACCESS_KEY"))
+            .build();
+    return new S3Uploads(client, bucket, env.getProperty("molecule.uploads.prefix", ""));
+  }
+
+  @Bean
   BondConfiguration.Registration monitoringRegistration(
       ObjectProvider<Monitoring.Provider> provider, Environment env) {
     return registry -> {
