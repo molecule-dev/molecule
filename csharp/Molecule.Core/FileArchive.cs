@@ -29,8 +29,7 @@ public sealed class FileDatabaseArchive : IDatabaseArchive
     if (paths == null || paths.Any(string.IsNullOrEmpty)) throw new InvalidOperationException($"databasePaths({JsonSerializer.Serialize(projectId)}) must return an array of file paths; it returned [object {(paths == null ? "Null" : "Array")}]. Refusing to read that as \"this project owns no database\" — the caller destroys the project on a successful capture.");
     return paths.ToArray();
   }
-  internal static string Encode(string path) => Uri.EscapeDataString(path).Replace("%21", "!").Replace("%27", "'").Replace("%28", "(").Replace("%29", ")").Replace("%2A", "*");
-  string PartPath(string source) => "database/" + Kind + "/" + Encode(source) + (Kind == "sqlite" ? ".sql" : "");
+  string PartPath(string source) => "database/" + Kind + "/" + WireFormat.Encode(source) + (Kind == "sqlite" ? ".sql" : "");
   async Task<byte[]> Sqlite(string path, byte[]? input, CancellationToken cancel)
   {
     var start = new ProcessStartInfo(sqlite) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };

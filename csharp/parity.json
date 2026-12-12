@@ -1609,7 +1609,7 @@
           "path": "csharp/Molecule.Tests/AxiomTests.cs"
         }
       ],
-      "implementation": ["csharp/Molecule.Core/Axiom.cs"]
+      "implementation": ["csharp/Molecule.Core/Axiom.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-analytics-http": {
       "group": "bonds",
@@ -2438,7 +2438,7 @@
           "path": "csharp/Molecule.Tests/CronTests.cs"
         }
       ],
-      "implementation": ["csharp/Molecule.Core/CronJobs.cs"]
+      "implementation": ["csharp/Molecule.Core/CronJobs.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-crypto-prices": {
       "group": "core",
@@ -2465,7 +2465,15 @@
       "version": "1.0.3",
       "sourceSha256": "cba473549ef7cd8531b40c743c9e58c4b3770ebf632763f13f980dca6ac40841",
       "dependencies": ["@molecule/api-crypto-prices"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMarkets",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoinTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CoinPrices.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-crypto-prices-coinmarketcap": {
       "group": "bonds",
@@ -2473,7 +2481,15 @@
       "version": "1.0.4",
       "sourceSha256": "4e92bdcc3065d7abfcc79f823051377cf073df617f13839eb994205aaf322f13",
       "dependencies": ["@molecule/api-crypto-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMarkets",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CoinTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/CoinPrices.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-database": {
       "group": "core",
@@ -2522,7 +2538,8 @@
         "csharp/Molecule.Core/Database.cs",
         "csharp/Molecule.Core/D1.cs",
         "csharp/Molecule.Api/SqlStore.cs",
-        "csharp/Molecule.Api/Store.cs"
+        "csharp/Molecule.Api/Store.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
       ]
     },
     "@molecule/api-database-duckdb": {
@@ -3103,7 +3120,18 @@
       "version": "1.0.4",
       "sourceSha256": "8373afa87c3234c02682ff5fa8e83e8c483486cad801f755be583eb839e8725e",
       "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMarkets",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EquityTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/EquityPrices.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
+      ]
     },
     "@molecule/api-equity-prices-iex": {
       "group": "bonds",
@@ -3111,7 +3139,18 @@
       "version": "1.0.3",
       "sourceSha256": "b9f3eceae9ca02d5d0cae32631752168f4806d429b0a390b3b088bea89786f6e",
       "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMarkets",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EquityTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/EquityPrices.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
+      ]
     },
     "@molecule/api-equity-prices-polygon": {
       "group": "bonds",
@@ -3119,7 +3158,18 @@
       "version": "1.0.5",
       "sourceSha256": "70150931160c8f2c33d13784603e60fabcd4411100d5eb612023806b2de85c46",
       "dependencies": ["@molecule/api-equity-prices", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMarkets",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EquityTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/EquityPrices.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
+      ]
     },
     "@molecule/api-error-tracking": {
       "group": "core",
@@ -3357,7 +3407,15 @@
       "version": "1.0.5",
       "sourceSha256": "acec9f8d85140fa406aa6d3b0e401315efd1e19649c179847b361715b55601a5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRates",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/FxTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/FxRates.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-fx-rates-openexchange": {
       "group": "bonds",
@@ -3365,7 +3423,15 @@
       "version": "1.0.4",
       "sourceSha256": "18e767d8c4c3f79eb23dd6d6a95604d32ea1d26b83cd60cf2f2caa69d0aba5d0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-fx-rates", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRates",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/FxTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/FxRates.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-geolocation": {
       "group": "core",
@@ -4540,7 +4606,7 @@
           "path": "csharp/Molecule.Tests/AxiomTests.cs"
         }
       ],
-      "implementation": ["csharp/Molecule.Core/Axiom.cs"]
+      "implementation": ["csharp/Molecule.Core/Axiom.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-logger-console": {
       "group": "bonds",
@@ -4590,7 +4656,8 @@
       ],
       "implementation": [
         "csharp/Molecule.Core/StructuredLogging.cs",
-        "csharp/Molecule.Core/Logging.cs"
+        "csharp/Molecule.Core/Logging.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
       ]
     },
     "@molecule/api-logger-winston": {
@@ -4609,7 +4676,8 @@
       ],
       "implementation": [
         "csharp/Molecule.Core/StructuredLogging.cs",
-        "csharp/Molecule.Core/Logging.cs"
+        "csharp/Molecule.Core/Logging.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
       ]
     },
     "@molecule/api-media-streaming": {
@@ -6059,7 +6127,8 @@
       ],
       "implementation": [
         "csharp/Molecule.Core/FileArchive.cs",
-        "csharp/Molecule.Core/Operations.cs"
+        "csharp/Molecule.Core/Operations.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
       ]
     },
     "@molecule/api-project-archive-external-state-motherduck": {
@@ -6087,7 +6156,8 @@
       "implementation": [
         "csharp/Molecule.Core/ServerArchive.cs",
         "csharp/Molecule.Core/FileArchive.cs",
-        "csharp/Molecule.Core/Operations.cs"
+        "csharp/Molecule.Core/Operations.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
       ]
     },
     "@molecule/api-project-archive-external-state-pglite": {
@@ -6115,7 +6185,8 @@
       "implementation": [
         "csharp/Molecule.Core/ServerArchive.cs",
         "csharp/Molecule.Core/FileArchive.cs",
-        "csharp/Molecule.Core/Operations.cs"
+        "csharp/Molecule.Core/Operations.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
       ]
     },
     "@molecule/api-project-archive-external-state-sqlite": {
@@ -6134,7 +6205,8 @@
       ],
       "implementation": [
         "csharp/Molecule.Core/FileArchive.cs",
-        "csharp/Molecule.Core/Operations.cs"
+        "csharp/Molecule.Core/Operations.cs",
+        "csharp/Molecule.Core/WireFormat.cs"
       ]
     },
     "@molecule/api-project-archive-object-storage": {
@@ -7449,7 +7521,7 @@
           "path": "csharp/Molecule.Tests/SchedulingTests.cs"
         }
       ],
-      "implementation": ["csharp/Molecule.Core/Scheduling.cs"]
+      "implementation": ["csharp/Molecule.Core/Scheduling.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-scheduler-default": {
       "group": "bonds",
@@ -7465,7 +7537,7 @@
           "path": "csharp/Molecule.Tests/SchedulingTests.cs"
         }
       ],
-      "implementation": ["csharp/Molecule.Core/Scheduling.cs"]
+      "implementation": ["csharp/Molecule.Core/Scheduling.cs", "csharp/Molecule.Core/WireFormat.cs"]
     },
     "@molecule/api-scheduler-postgresql": {
       "group": "bonds",

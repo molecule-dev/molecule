@@ -23,11 +23,11 @@ public sealed class D1Pool : ISqlPool, ISqlConnection
   {
     null => null,
     bool b => b ? 1 : 0,
-    DateTimeOffset v => AxiomIngester.Iso(v),
-    DateTime v => AxiomIngester.Iso(v.ToUniversalTime()),
-    JsonElement e => e.ValueKind switch { JsonValueKind.True => 1, JsonValueKind.False => 0, JsonValueKind.Null => null, JsonValueKind.String => e.GetString(), JsonValueKind.Number => e, _ => JsonSerializer.Serialize(e, AxiomIngester.Compact) },
+    DateTimeOffset v => WireFormat.Iso(v),
+    DateTime v => WireFormat.Iso(v.ToUniversalTime()),
+    JsonElement e => e.ValueKind switch { JsonValueKind.True => 1, JsonValueKind.False => 0, JsonValueKind.Null => null, JsonValueKind.String => e.GetString(), JsonValueKind.Number => e, _ => JsonSerializer.Serialize(e, WireFormat.Compact) },
     string or byte[] or int or double or decimal or float or long or uint or ulong or short or byte or sbyte or ushort => value,
-    _ => JsonSerializer.Serialize(value, AxiomIngester.Compact)
+    _ => JsonSerializer.Serialize(value, WireFormat.Compact)
   };
   static readonly Regex Token = new("""['"`]|\[(?!\])|--|/\*|(?<![a-zA-Z0-9_$\u0080-\uFFFF])\$(?:[a-zA-Z_\u0080-\uFFFF][a-zA-Z0-9_\u0080-\uFFFF]*)?\$""", RegexOptions.CultureInvariant);
   static readonly Regex Placeholder = new(@"(?<![a-zA-Z0-9_$\u0080-\uFFFF])\$([0-9]+)");

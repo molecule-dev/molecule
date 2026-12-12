@@ -15,7 +15,7 @@ public sealed class ScheduledJobs : ISchedulerProvider, IDisposable
     public int Runs, Failures;
     public string? Error;
     public void Stop() { Timer?.Dispose(); Timer = null; Next = null; }
-    static string? Iso(DateTimeOffset? value) => value.HasValue ? AxiomIngester.Iso(value.Value) : null;
+    static string? Iso(DateTimeOffset? value) => value.HasValue ? WireFormat.Iso(value.Value) : null;
     public JsonElement Status() => JsonSerializer.SerializeToElement(new { name = Task.Name, lastRunAt = Iso(Last), nextRunAt = Iso(Next), isRunning = Running, lastError = Error, durationMs = Duration, totalRuns = Runs, totalFailures = Failures, lastSuccessAt = Iso(Success), enabled = Task.Enabled != false });
   }
   readonly Lock gate = new();

@@ -26,8 +26,8 @@ public sealed class CronJobs(string? timezone = null, TimeProvider? time = null,
     public JsonElement Describe()
     {
       JsonObject doc = new() { ["id"] = Id, ["name"] = Name, ["cron"] = Cron, ["status"] = Status, ["runCount"] = Runs };
-      if (Last != null) doc["lastRun"] = AxiomIngester.Iso(Last.Value);
-      if (Next != null) doc["nextRun"] = AxiomIngester.Iso(Next.Value);
+      if (Last != null) doc["lastRun"] = WireFormat.Iso(Last.Value);
+      if (Next != null) doc["nextRun"] = WireFormat.Iso(Next.Value);
       return JsonSerializer.SerializeToElement(doc);
     }
   }

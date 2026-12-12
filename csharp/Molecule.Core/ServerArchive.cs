@@ -44,7 +44,7 @@ public sealed class ServerArchive : IDatabaseArchive
     if (urls == null || urls.Any(string.IsNullOrEmpty)) throw new InvalidOperationException($"databaseUrls({JsonSerializer.Serialize(projectId)}) must return an array of connection URLs; it returned [object {(urls == null ? "Null" : "Array")}]. Refusing to read that as \"this project owns no database\" — the caller destroys the project on a successful capture.");
     return urls.Select(ParseConnection).ToArray();
   }
-  string Part(string db) => "database/" + Kind + "/" + FileDatabaseArchive.Encode(db) + (Pg ? ".dump" : ".sql");
+  string Part(string db) => "database/" + Kind + "/" + WireFormat.Encode(db) + (Pg ? ".dump" : ".sql");
   async Task<byte[]> Execute(Connection connection, byte[]? input, CancellationToken cancel)
   {
     var name = connection.Database; bool dump = input == null;

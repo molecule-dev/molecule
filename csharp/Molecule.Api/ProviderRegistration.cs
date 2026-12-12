@@ -148,6 +148,21 @@ public static class ProviderRegistration
             if (resolver == null) throw new InvalidOperationException("No project database path resolver was registered for " + engine);
             return resolver(project);
           }, config["SQLITE_ARCHIVE_BIN"] ?? "sqlite3"), engine); break;
+        case "@molecule/api-equity-prices-alpha-vantage":
+        case "@molecule/api-equity-prices-iex":
+        case "@molecule/api-equity-prices-polygon":
+          var equity = package.EndsWith("-vantage", StringComparison.Ordinal) ? "alpha" : package.Split('-')[^1];
+          var equityPrefix = equity == "alpha" ? "ALPHA_VANTAGE" : equity.ToUpperInvariant();
+          services.AddBondFactory<Molecule.Core.Delegates.IEquityPricesProvider>("equity-prices", sp => new EquityPrices(sp.GetRequiredService<IHttpClientFactory>().CreateClient("data-bonds"), equity, config[equityPrefix + "_API_KEY"], config[equityPrefix + "_BASE_URL"])); break;
+        case "@molecule/api-crypto-prices-coingecko":
+        case "@molecule/api-crypto-prices-coinmarketcap":
+          var cmc = package.EndsWith("-coinmarketcap", StringComparison.Ordinal);
+          var feedPrefix = cmc ? "COINMARKETCAP" : "COINGECKO";
+          services.AddBondFactory<Molecule.Core.Delegates.ICryptoPricesProvider>("crypto-prices", sp => new CoinPrices(sp.GetRequiredService<IHttpClientFactory>().CreateClient("data-bonds"), cmc, config[feedPrefix + "_API_KEY"], config[feedPrefix + "_BASE_URL"])); break;
+        case "@molecule/api-fx-rates-ecb":
+        case "@molecule/api-fx-rates-openexchange":
+          var ecb = package.EndsWith("-ecb", StringComparison.Ordinal);
+          services.AddBondFactory<Molecule.Core.Delegates.IFxRatesProvider>("fx-rates", sp => new FxRates(sp.GetRequiredService<IHttpClientFactory>().CreateClient("data-bonds"), ecb, config["OPENEXCHANGE_APP_ID"], config[ecb ? "ECB_FX_BASE_URL" : "OPENEXCHANGE_FX_BASE_URL"], cache: sp.GetRequiredService<Bonds>().Get<ICache>("cache"))); break;
         case "@molecule/api-cron-node-cron":
           services.AddBondFactory<Molecule.Core.Delegates.ICronProvider>("cron", sp => new CronJobs(time: sp.GetService<TimeProvider>(), log: sp.GetRequiredService<Bonds>().GetLogger())); break;
         case "@molecule/api-scheduler-default":

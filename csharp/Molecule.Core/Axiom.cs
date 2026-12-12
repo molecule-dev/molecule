@@ -31,7 +31,6 @@ public sealed class AxiomIngester : IAsyncDisposable
   Task? flushing;
   public bool Enabled => options.Token.Length > 0 && options.Dataset.Length > 0;
   public string? Dataset => options.Dataset.Length == 0 ? null : options.Dataset;
-  internal static readonly JsonSerializerOptions Compact = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
   public AxiomIngester(HttpClient client, AxiomOptions config, TimeProvider? time = null, Action<string, JsonObject>? warnings = null, Func<JsonObject, JsonObject?>? filter = null)
   {
     http = client; clock = time ?? TimeProvider.System; warn = warnings; beforeSend = filter;
@@ -69,50 +68,9 @@ public sealed class AxiomIngester : IAsyncDisposable
     detail ??= new(); detail["dataset"] = options.Dataset;
     try { if (warn != null) warn("Axiom ingest: " + message, detail); else Console.Error.WriteLine("Axiom ingest: " + message); } catch (Exception) { }
   }
-  internal static string Iso(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
-  internal static JsonNode? ConvertValue(object? value)
-  {
-    HashSet<object> seen = new(ReferenceEqualityComparer.Instance);
-    JsonNode? Convert(object? v, int depth)
-    {
-      if (depth > 128) throw new JsonException();
-      if (v is null) return null;
-      if (v is System.Numerics.BigInteger big) return big.ToString(CultureInfo.InvariantCulture);
-      if (v is Exception error)
-      {
-        JsonObject info = new() { ["name"] = error.GetType().Name, ["message"] = error.Message };
-        if (error.StackTrace != null) info["stack"] = error.StackTrace;
-        if (error.InnerException != null) info["cause"] = Convert(error.InnerException, depth + 1);
-        return info;
-      }
-      if (v is string || v.GetType().IsValueType) return JsonSerializer.SerializeToNode(v);
-      if (!seen.Add(v)) return "[Circular]";
-      if (v is JsonNode n) return n.DeepClone();
-      JsonObject result = new();
-      if (v is System.Collections.IDictionary map)
-      {
-        foreach (System.Collections.DictionaryEntry e in map) result[e.Key.ToString()!] = Convert(e.Value, depth + 1);
-      }
-      else if (v is System.Collections.IEnumerable list)
-      {
-        JsonArray array = [];
-        foreach (var item in list) array.Add(Convert(item, depth + 1));
-        return array;
-      }
-      else
-      {
-        foreach (var p in v.GetType().GetProperties(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public))
-        {
-          if (p.CanRead && p.GetIndexParameters().Length == 0) result[p.Name] = Convert(p.GetValue(v), depth + 1);
-        }
-      }
-      return result;
-    }
-    return Convert(value, 0);
-  }
   public static string? SafeStringify(object? value)
   {
-    try { return ConvertValue(value)?.ToJsonString(Compact) ?? "null"; }
+    try { return WireFormat.ConvertValue(value)?.ToJsonString(WireFormat.Compact) ?? "null"; }
     catch (Exception) { return null; }
   }
   internal void Unserializable()
@@ -124,7 +82,7 @@ public sealed class AxiomIngester : IAsyncDisposable
   public void Ingest<T>(T fields) where T : IReadOnlyDictionary<string, object?>
   {
     if (!Enabled) return;
-    try { Ingest(ConvertValue(fields)!.AsObject()); } catch (Exception) { Unserializable(); }
+    try { Ingest(WireFormat.ConvertValue(fields)!.AsObject()); } catch (Exception) { Unserializable(); }
   }
   public void Ingest(JsonObject input)
   {
@@ -136,10 +94,10 @@ public sealed class AxiomIngester : IAsyncDisposable
       {
         var doc = stamp.DeepClone().AsObject();
         foreach (var entry in input) doc[entry.Key] = entry.Value?.DeepClone();
-        if (!doc.ContainsKey("_time")) doc["_time"] = Iso(clock.GetUtcNow());
+        if (!doc.ContainsKey("_time")) doc["_time"] = WireFormat.Iso(clock.GetUtcNow());
         if (beforeSend != null) { doc = beforeSend(doc); if (doc == null) return; }
         if (queue.Count >= options.MaxQueueEvents) { dropped++; Warn("queue-full", $"queue full ({options.MaxQueueEvents} events); dropping events"); return; }
-        string line = doc.ToJsonString(Compact);
+        string line = doc.ToJsonString(WireFormat.Compact);
         int size = Encoding.UTF8.GetByteCount(line) + 1;
         if (size > options.MaxBatchBytes) { dropped++; Warn("oversized", $"dropped an event larger than {options.MaxBatchBytes} bytes"); return; }
         if (bytes + size > options.MaxQueueBytes) { dropped++; Warn("queue-full-bytes", $"queue full ({options.MaxQueueBytes} bytes); dropping events"); return; }
@@ -261,7 +219,7 @@ public sealed class AxiomAnalytics(AxiomIngester ingester) : IAnalytics, IAsyncD
   public ValueTask DisposeAsync() => ingester.DisposeAsync();
   static JsonObject Props(IReadOnlyDictionary<string, object>? properties, params (string Name, string? Value)[] attributes)
   {
-    var result = AxiomIngester.ConvertValue(properties)?.AsObject() ?? new();
+    var result = WireFormat.ConvertValue(properties)?.AsObject() ?? new();
     foreach (var (name, value) in attributes) if (string.IsNullOrEmpty(value)) result.Remove(name); else result[name] = value;
     foreach (var name in result.Where(p => p.Value?.GetValueKind() == JsonValueKind.String && p.Value.ToString() == "").Select(p => p.Key).ToArray()) result.Remove(name);
     return result;
@@ -269,7 +227,7 @@ public sealed class AxiomAnalytics(AxiomIngester ingester) : IAnalytics, IAsyncD
   Task Emit(string kind, string name, string? userId = null, string? anonymousId = null, string? groupId = null, JsonNode? props = null, DateTimeOffset? at = null)
   {
     var doc = new JsonObject { ["kind"] = kind };
-    if (at != null) doc["_time"] = AxiomIngester.Iso(at.Value);
+    if (at != null) doc["_time"] = WireFormat.Iso(at.Value);
     if (name.Length > 0) doc["event"] = name;
     if (!string.IsNullOrEmpty(userId)) doc["userId"] = userId;
     if (!string.IsNullOrEmpty(anonymousId)) doc["anonymousId"] = anonymousId;
@@ -283,10 +241,10 @@ public sealed class AxiomAnalytics(AxiomIngester ingester) : IAnalytics, IAsyncD
     try { return send(); } catch (Exception) { ingester.Unserializable(); return Task.CompletedTask; }
   }
   public Task Identify(AnalyticsUser user) => SafeEmit(() => Emit("identify", "user.identified", user.UserId, props: Props(user.Traits, ("email", user.Email), ("name", user.Name))));
-  public Task Track(AnalyticsEvent item) => SafeEmit(() => Emit("track", item.Name, item.UserId, item.AnonymousId, props: AxiomIngester.ConvertValue(item.Properties), at: item.Timestamp));
+  public Task Track(AnalyticsEvent item) => SafeEmit(() => Emit("track", item.Name, item.UserId, item.AnonymousId, props: WireFormat.ConvertValue(item.Properties), at: item.Timestamp));
   public Task TrackAsync(string name, string userId, IReadOnlyDictionary<string, object> properties, CancellationToken cancel = default) => Track(new(name, properties, UserId: userId));
   public Task Page(AnalyticsPage page) => SafeEmit(() => Emit("page", "page.view", page.UserId, page.AnonymousId, props: Props(page.Properties, ("name", page.Name), ("category", page.Category), ("url", page.Url), ("path", page.Path), ("referrer", page.Referrer))));
-  public Task Group(string groupId, IReadOnlyDictionary<string, object>? traits = null) => SafeEmit(() => Emit("group", "group", groupId: groupId, props: AxiomIngester.ConvertValue(traits)));
+  public Task Group(string groupId, IReadOnlyDictionary<string, object>? traits = null) => SafeEmit(() => Emit("group", "group", groupId: groupId, props: WireFormat.ConvertValue(traits)));
 }
 
 public sealed class AxiomLogger(AxiomIngester ingester, ILogSink? inner = null, Severity level = Severity.Info, bool json = true) : ILogSink, IAsyncDisposable
@@ -307,7 +265,7 @@ public sealed class AxiomLogger(AxiomIngester ingester, ILogSink? inner = null, 
         errors.Add(new JsonObject { ["name"] = e.GetType().Name, ["message"] = e.Message, ["stack"] = e.StackTrace });
         continue;
       }
-      var node = AxiomIngester.ConvertValue(arg);
+      var node = WireFormat.ConvertValue(arg);
       switch (node)
       {
         case JsonObject o: foreach (var entry in o) fields[entry.Key] = entry.Value?.DeepClone(); break;
@@ -326,7 +284,7 @@ public sealed class AxiomLogger(AxiomIngester ingester, ILogSink? inner = null, 
     if (!Enabled || severity < level || severity == Severity.Silent) return;
     string message; JsonObject fields; try { (message, fields) = SplitLogArgs(args); } catch (Exception) { ingester.Unserializable(); return; }
     var doc = new JsonObject { ["kind"] = "log", ["level"] = severity.ToString().ToLowerInvariant(), ["message"] = message };
-    if (fields.Count > 0) doc["fields"] = json ? fields.ToJsonString(AxiomIngester.Compact) : fields;
+    if (fields.Count > 0) doc["fields"] = json ? fields.ToJsonString(WireFormat.Compact) : fields;
     ingester.Ingest(doc);
   }
 }

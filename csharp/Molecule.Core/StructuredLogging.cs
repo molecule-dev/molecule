@@ -25,7 +25,7 @@ public sealed class StructuredLogger : ILogSink
     JsonObject obj => obj.Count == 0 ? "{}" : "{ " + string.Join(", ", obj.Select(pair => pair.Key + ": " + Inspect(pair.Value, true))) + " }",
     JsonArray items => items.Count == 0 ? "[]" : "[ " + string.Join(", ", items.Select(item => Inspect(item, true))) + " ]",
     _ when value.GetValueKind() == JsonValueKind.String => nested ? "'" + value.ToString().Replace("\\", "\\\\").Replace("'", "\\'") + "'" : value.ToString(),
-    _ => value.ToJsonString(AxiomIngester.Compact)
+    _ => value.ToJsonString(WireFormat.Compact)
   };
   static string Format(JsonNode?[] values)
   {
@@ -40,7 +40,7 @@ public sealed class StructuredLogger : ILogSink
       string text = Inspect(value);
       return match.Value switch
       {
-        "%j" => value?.ToJsonString(AxiomIngester.Compact) ?? "null",
+        "%j" => value?.ToJsonString(WireFormat.Compact) ?? "null",
         "%c" => "",
         "%i" => Regex.Match(text.TrimStart(), @"^[+-]?\d+").Value is { Length: > 0 } m ? m : "NaN",
         "%d" when text == "true" => "1",
@@ -62,7 +62,7 @@ public sealed class StructuredLogger : ILogSink
     if (args.Length == 0 || minimum == Severity.Silent || level == Severity.Silent) return;
     var targets = outputs.Where(o => level >= (o.Level ?? minimum)).ToArray();
     if (targets.Length == 0) return;
-    var values = args.Select(AxiomIngester.ConvertValue).ToArray();
+    var values = args.Select(WireFormat.ConvertValue).ToArray();
     JsonObject entry = new();
     string key = pino ? "msg" : "message";
     if (args is [Exception error])
@@ -91,9 +91,9 @@ public sealed class StructuredLogger : ILogSink
     else
     {
       entry["level"] = level == Severity.Trace ? "silly" : level.ToString().ToLowerInvariant();
-      entry["timestamp"] = AxiomIngester.Iso(time.GetUtcNow());
+      entry["timestamp"] = WireFormat.Iso(time.GetUtcNow());
     }
-    string line = entry.ToJsonString(AxiomIngester.Compact);
+    string line = entry.ToJsonString(WireFormat.Compact);
     lock (gate) foreach (var target in targets) target.Writer.WriteLine(line);
   }
 }
