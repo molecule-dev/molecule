@@ -1,0 +1,18 @@
+{
+  "name": "molecule/api-ai-rag-llm",
+  "description": "LLM-backed retrieval-augmented-generation provider for molecule.dev — composes semantic-search (embeddings + vector-store) and the ai chat bond for grounded answers",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-rag": "^0.1",
+    "molecule/api-ai": "^0.1",
+    "molecule/api-semantic-search": "^0.1",
+    "molecule/api-i18n": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

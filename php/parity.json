@@ -975,7 +975,16 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-rag-llm/src/Providers/LlmRag.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/RagTest.php",
+          "case": "test_rag"
+        }
+      ],
+      "composer": "molecule/api-ai-rag-llm"
     },
     "@molecule/api-ai-rag-qa": {
       "group": "ai",
@@ -1042,7 +1051,16 @@
       "version": "1.0.2",
       "digest": "b15a9b37da3c70e9866d6856f845097e99dc75370cd98e0e1b231d337debf0a2",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-speech"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-speech-llm/src/Providers/LlmSpeech.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaTest.php",
+          "case": "test_speech"
+        }
+      ],
+      "composer": "molecule/api-ai-speech-llm"
     },
     "@molecule/api-ai-speech-molecule": {
       "group": "bonds",
@@ -5298,7 +5316,16 @@
       "version": "1.1.2",
       "digest": "334788fb05c723a949f43de17c7e04a8426c829c89c99cba6df4479d6506a983",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ocr-llm/src/Providers/LlmOcr.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MediaTest.php",
+          "case": "test_ocr"
+        }
+      ],
+      "composer": "molecule/api-ocr-llm"
     },
     "@molecule/api-ocr-molecule": {
       "group": "bonds",

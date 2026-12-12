@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "360e053d5cf8d4ce6668824ff5f2aa93",
+    "content-hash": "f6eef49352cd1a0d4d28ac8db698c0a1",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3372,6 +3372,36 @@
             }
         },
         {
+            "name": "molecule/api-ai-rag-llm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-rag-llm",
+                "reference": "a770f07d49cf801ca99481e5bedfde15bcc0e18b"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-rag": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-semantic-search": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "LLM-backed retrieval-augmented-generation provider for molecule.dev — composes semantic-search (embeddings + vector-store) and the ai chat bond for grounded answers",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-speech",
             "version": "0.1.0",
             "dist": {
@@ -3393,6 +3423,34 @@
                 "Apache-2.0"
             ],
             "description": "AI speech core interface — text-to-speech synthesis and speech-to-text transcription/translation via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-speech-llm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech-llm",
+                "reference": "7a6435dd3160d9e123d0429685268e7986bc215d"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-speech": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Language-model speech-to-text provider for molecule.dev — transcribes audio through any audio-capable @molecule/api-ai chat model",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7674,6 +7732,34 @@
                 "Apache-2.0"
             ],
             "description": "Abstract OCR (text extraction from images) interface — bond a vision model, Tesseract, or molecule.dev's hosted service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ocr-llm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ocr-llm",
+                "reference": "690d0776b0b6f33af783a7b0ef37e4d0acb57cd0"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ocr": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Language-model OCR provider for molecule.dev — extracts text from images through any vision-capable @molecule/api-ai model",
             "transport-options": {
                 "symlink": true,
                 "relative": true

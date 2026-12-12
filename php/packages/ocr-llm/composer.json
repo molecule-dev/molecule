@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ocr-llm",
+  "description": "Language-model OCR provider for molecule.dev — extracts text from images through any vision-capable @molecule/api-ai model",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ocr": "^0.1",
+    "molecule/api-ai": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

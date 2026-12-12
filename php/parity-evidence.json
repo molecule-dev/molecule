@@ -415,6 +415,16 @@
       }
     ]
   },
+  "@molecule/api-ai-rag-llm": {
+    "implementation": ["php/packages/ai-rag-llm/src/Providers/LlmRag.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/RagTest.php",
+        "case": "test_rag"
+      }
+    ]
+  },
   "@molecule/api-ai-speech": {
     "implementation": [
       "php/packages/ai-speech/src/Core/AISpeech.php",
@@ -425,6 +435,16 @@
         "mode": "contract",
         "path": "php/tests/OptionalTest.php",
         "case": "test_optional_provider with data set \"@molecule/api-ai-speech\""
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-llm": {
+    "implementation": ["php/packages/ai-speech-llm/src/Providers/LlmSpeech.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaTest.php",
+        "case": "test_speech"
       }
     ]
   },
@@ -2318,6 +2338,16 @@
         "mode": "contract",
         "path": "php/tests/OptionalTest.php",
         "case": "test_optional_provider with data set \"@molecule/api-ocr\""
+      }
+    ]
+  },
+  "@molecule/api-ocr-llm": {
+    "implementation": ["php/packages/ocr-llm/src/Providers/LlmOcr.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MediaTest.php",
+        "case": "test_ocr"
       }
     ]
   },

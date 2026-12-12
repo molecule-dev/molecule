@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-speech-llm",
+  "description": "Language-model speech-to-text provider for molecule.dev — transcribes audio through any audio-capable @molecule/api-ai chat model",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-speech": "^0.1",
+    "molecule/api-ai": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}
