@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-document-text",
+  "description": "Abstract document text interface — extract the text of a PDF document (per page and joined) — bond pdf.js or molecule.dev’s hosted service",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

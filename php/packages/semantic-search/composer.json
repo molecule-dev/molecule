@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-semantic-search",
+  "description": "Semantic search over any document corpus for molecule.dev — composes the ai-embeddings + ai-vector-store bonds (index + search)",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-ai-embeddings": "^0.1",
+    "molecule/api-ai-vector-store": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

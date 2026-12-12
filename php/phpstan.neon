@@ -1,0 +1,7 @@
+parameters:
+    tmpDir: vendor/phpstan-cache
+    level: 8
+    paths:
+        - src
+        - packages
+        - tests

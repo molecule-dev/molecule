@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-i18n",
+  "description": "Multi-language support with translations",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1",
+    "ext-intl": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

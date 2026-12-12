@@ -1,0 +1,26 @@
+{
+  "name": "molecule/api-agent-transcript-autodetect",
+  "description": "Picks the reader that recognizes a transcript and delegates to it; bundles readers for Claude Code, Codex CLI, the Molecule IDE, Gemini CLI, Cline / Roo Code, OpenCode, Pi, GitHub Copilot Chat, Cursor and Aider, plus a generic Markdown chat reader",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-agent-transcript": "^0.1",
+    "molecule/api-agent-transcript-aider": "^0.1",
+    "molecule/api-agent-transcript-claude-code": "^0.1",
+    "molecule/api-agent-transcript-cline": "^0.1",
+    "molecule/api-agent-transcript-codex": "^0.1",
+    "molecule/api-agent-transcript-copilot-chat": "^0.1",
+    "molecule/api-agent-transcript-cursor": "^0.1",
+    "molecule/api-agent-transcript-gemini-cli": "^0.1",
+    "molecule/api-agent-transcript-markdown-chat": "^0.1",
+    "molecule/api-agent-transcript-molecule-ide": "^0.1",
+    "molecule/api-agent-transcript-opencode": "^0.1",
+    "molecule/api-agent-transcript-pi": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

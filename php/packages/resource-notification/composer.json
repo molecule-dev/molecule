@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-resource-notification",
+  "description": "Notification resource handlers for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "laravel/framework": "^13.0",
+    "molecule/api-notification-center": "^0.1",
+    "molecule/api-resource-user": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,343 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Molecule\Providers;
+
+use GuzzleHttp\Client;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Support\ServiceProvider;
+use Molecule\AI\Anthropic;
+use Molecule\Bonds;
+use Molecule\Contracts\EmailTransport;
+use Molecule\Core\ActivityCapture;
+use Molecule\Core\AI;
+use Molecule\Core\DataStore;
+use Molecule\Core\GitProvider;
+use Molecule\Core\Jwt;
+use Molecule\Core\Logger;
+use Molecule\Core\ProjectArchive;
+use Molecule\Core\StreamEncryption;
+use Molecule\Core\UploadStorage;
+use Molecule\Middleware\BodyParser;
+use Molecule\Middleware\CookieAdapter;
+use Molecule\Middleware\CookieParser;
+use Molecule\Middleware\Cors;
+use Molecule\Middleware\ExpressBodyParser;
+use Molecule\Middleware\ExpressCookies;
+use Molecule\Middleware\ExpressCors;
+use Molecule\Middleware\HonoBodyParser;
+use Molecule\Middleware\HonoCookies;
+use Molecule\Middleware\HonoCors;
+use Molecule\Middleware\RequestAnalytics;
+use Molecule\Middleware\RequestLogging;
+use Molecule\Weather\OpenMeteo;
+use Molecule\Weather\OpenWeather;
+
+final class ProviderServiceProvider extends ServiceProvider
+{
+    public function boot(Bonds $bonds, Factory $http): void
+    {
+        foreach (['analytics' => RequestAnalytics::class, 'request-logging' => RequestLogging::class] as $slug => $class) {
+            if (in_array('@molecule/api-middleware-'.$slug, config('bonds'), true)) {
+                $this->app->make('router')->prependMiddlewareToGroup('api', $class);
+            }
+        }
+        if (! $bonds->isBonded('jwt')) {
+            $jwt = new JsonWebToken;
+            $bonds->bond('jwt', $jwt);
+            $this->app->instance('molecule.jwt', $jwt);
+        }
+        if (! $bonds->isBonded('password')) {
+            $bonds->bond('password', new Bcrypt);
+        }
+        foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            if ($package === '@molecule/api-payments-capture') {
+                $capture = new PaymentsCapture(['webhookSecret' => env('PAYMENTS_CAPTURE_WEBHOOK_SECRET'), 'catalog' => $this->app->make('config')->get('payments.catalog', [])]);
+                $bonds->bond('payments', $capture->providerName, $capture);
+                $this->app->instance(PaymentsCapture::class, $capture);
+
+                continue;
+            }
+            if (str_starts_with($package, '@molecule/api-project-archive-external-state-')) {
+                $kind = substr($package, strlen('@molecule/api-project-archive-external-state-'));
+                $resolve = function (string $id) use ($kind): array {
+                    $projects = $this->app->make('config')->get('archive.'.$kind, []);
+
+                    return $projects[$id] ?? throw new \LogicException("No $kind archive sources configured for this project.");
+                };
+                $archive = match ($kind) {
+                    'sqlite' => new SqliteArchive($resolve),
+                    'postgresql' => new PostgresqlArchive($resolve),
+                    'mysql' => new MysqlArchive($resolve),
+                    default => throw new \LogicException("Unknown external state provider $kind"),
+                };
+                $this->app->make(ProjectArchive::class)->setExternalStateProvider($archive);
+                $this->app->instance($archive::class, $archive);
+
+                continue;
+            }
+            $notification = match ($package) {
+                '@molecule/api-notifications-webhook' => new WebhookNotifications(env('NOTIFICATIONS_WEBHOOK_URL'), env('NOTIFICATIONS_WEBHOOK_SECRET')),
+                '@molecule/api-notifications-slack' => new SlackNotifications(env('NOTIFICATIONS_SLACK_WEBHOOK_URL')),
+                default => null,
+            };
+            if ($notification !== null) {
+                $bonds->bond('notifications', $notification->name, $notification);
+                $this->app->instance('molecule.notifications.'.$notification->name, $notification);
+                $this->app->instance($notification::class, $notification);
+
+                continue;
+            }
+            $host = match ($package) {
+                '@molecule/api-git-provider-github' => new GitHubHost($http),
+                '@molecule/api-git-provider-gitea' => new GiteaHost($http),
+                '@molecule/api-git-provider-gitlab' => new GitLabHost($http),
+                '@molecule/api-git-provider-smolforge' => new SmolForgeHost($http),
+                default => null,
+            };
+            if ($host !== null) {
+                $this->app->make(GitProvider::class)->registerGitProvider($host);
+                $this->app->instance('molecule.git-provider.'.$host->id, $host);
+                $this->app->instance($host::class, $host);
+
+                continue;
+            }
+            $adapter = match ($package) {
+                '@molecule/api-middleware-body-parser-express' => new ExpressBodyParser,
+                '@molecule/api-middleware-body-parser-hono' => new HonoBodyParser,
+                '@molecule/api-middleware-cookie-parser-express' => new ExpressCookies,
+                '@molecule/api-middleware-cookie-parser-hono' => new HonoCookies,
+                '@molecule/api-middleware-cors-express' => new ExpressCors,
+                '@molecule/api-middleware-cors-hono' => new HonoCors,
+                default => null,
+            };
+            if ($adapter !== null) {
+                $this->app->instance($adapter::class, $adapter);
+                if ($adapter instanceof HonoBodyParser || $adapter instanceof ExpressBodyParser) {
+                    $parser = $this->app->make(BodyParser::class);
+                    $parser->setBodyParser($adapter);
+                    $parser->setJsonParserFactory($adapter->jsonParserFactory(...));
+                    if ($adapter instanceof ExpressBodyParser) {
+                        $parser->setUploadParserFactory($adapter->uploadParserFactory(...));
+                    }
+                } elseif ($adapter instanceof CookieAdapter) {
+                    $parser = $this->app->make(CookieParser::class);
+                    $parser->setCookieParser($adapter);
+                    $parser->setCookieParserFactory($adapter->cookieParserFactory(...));
+                } else {
+                    $cors = $this->app->make(Cors::class);
+                    $cors->setCors($adapter);
+                    $cors->setCorsFactory($adapter->corsFactory(...));
+                }
+
+                continue;
+            }
+            if ($package === '@molecule/api-ai-anthropic') {
+                $provider = new Anthropic(new Client, env('ANTHROPIC_API_KEY', ''), env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'));
+                $this->app->make(AI::class)->setProvider('anthropic', $provider);
+                $this->app->instance('molecule.ai.anthropic', $provider);
+
+                continue;
+            }
+            $oauth = match ($package) {
+                '@molecule/api-oauth-apple' => new AppleOAuth(new Client),
+                '@molecule/api-oauth-microsoft' => new MicrosoftOAuth(new Client),
+                '@molecule/api-oauth-discord' => new DiscordOAuth(new Client),
+                '@molecule/api-oauth-facebook' => new FacebookOAuth(new Client),
+                '@molecule/api-oauth-github' => new GitHubOAuth(new Client),
+                '@molecule/api-oauth-gitlab' => new GitLabOAuth(new Client),
+                '@molecule/api-oauth-google' => new GoogleOAuth(new Client),
+                '@molecule/api-oauth-linkedin' => new LinkedInOAuth(new Client),
+                '@molecule/api-oauth-slack' => new SlackOAuth(new Client),
+                '@molecule/api-oauth-twitter' => new TwitterOAuth(new Client),
+                default => null
+            };
+            if ($oauth) {
+                $bonds->bond('oauth', $oauth->serverName, $oauth);
+                $this->app->instance('molecule.oauth.'.$oauth->serverName, $oauth);
+                $this->app->instance($oauth::class, $oauth);
+
+                continue;
+            }
+            $binding = match ($package) {
+                '@molecule/api-agent-transcript-autodetect' => ['agent-transcript', new AutoTranscript],
+                '@molecule/api-agent-transcript-gemini-cli' => ['agent-transcript', new GeminiTranscript],
+                '@molecule/api-agent-transcript-pi' => ['agent-transcript', new PiTranscript],
+                '@molecule/api-agent-transcript-cline' => ['agent-transcript', new ClineTranscript],
+                '@molecule/api-agent-transcript-claude-code' => ['agent-transcript', new ClaudeCodeTranscript],
+                '@molecule/api-agent-transcript-opencode' => ['agent-transcript', new OpenCodeTranscript],
+                '@molecule/api-agent-transcript-copilot-chat' => ['agent-transcript', new CopilotTranscript],
+                '@molecule/api-agent-transcript-molecule-ide' => ['agent-transcript', new IdeTranscript],
+                '@molecule/api-agent-transcript-markdown-chat' => ['agent-transcript', new MarkdownTranscript],
+                '@molecule/api-agent-transcript-codex' => ['agent-transcript', new CodexTranscript],
+                '@molecule/api-agent-transcript-cursor' => ['agent-transcript', new CursorTranscript],
+                '@molecule/api-agent-transcript-aider' => ['agent-transcript', new AiderTranscript],
+                '@molecule/api-ai-translation-google' => ['ai-translation', new GoogleTranslation(['apiKey' => env('GOOGLE_TRANSLATE_API_KEY', ''), 'baseUrl' => env('GOOGLE_TRANSLATE_BASE_URL', 'https://translation.googleapis.com')])],
+                '@molecule/api-ai-translation-deepl' => ['ai-translation', new DeepLTranslation(['apiKey' => env('DEEPL_API_KEY', ''), 'baseUrl' => env('DEEPL_BASE_URL', '')])],
+                '@molecule/api-ai-embeddings-gemini' => ['ai-embeddings', new GeminiEmbeddings(['apiKey' => env('GOOGLE_AI_API_KEY') ?: env('GEMINI_API_KEY', ''), 'baseUrl' => env('GOOGLE_AI_BASE_URL')])],
+                '@molecule/api-ai-embeddings-openai' => ['ai-embeddings', new OpenAIEmbeddings(['apiKey' => env('OPENAI_API_KEY', ''), 'baseUrl' => env('OPENAI_BASE_URL')])],
+                '@molecule/api-ai-embeddings-molecule' => ['ai-embeddings', new HostedEmbeddings(['apiKey' => env('MOLECULE_API_KEY', ''), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-vector-store-memory' => ['ai-vector-store', new MemoryVectorStore],
+                '@molecule/api-ai-vector-store-chroma' => ['ai-vector-store', new Chroma(new Client, env('CHROMA_URL', 'http://localhost:8000'), apiKey: env('CHROMA_API_KEY'))],
+                '@molecule/api-ai-vector-store-pgvector' => ['ai-vector-store', new PgVector(fn () => $this->app->make('db')->connection('pgsql')->getPdo())],
+                '@molecule/api-oauth-client-generic' => ['oauth-client', new GenericOAuth(new Client)],
+                '@molecule/api-queue-rabbitmq' => ['queue', new RabbitProvider],
+                '@molecule/api-jwt-jsonwebtoken' => ['jwt', new JsonWebToken],
+                '@molecule/api-jwt-webcrypto' => ['jwt', new WebCryptoJwt(env('JWT_SECRET', ''), Jwt::expiresTime())],
+
+                '@molecule/api-external-auth-supabase' => ['external-auth', new Supabase(environment: static fn (string $key) => env($key))],
+                '@molecule/api-text-provenance-overlap' => ['text-provenance', new Overlap],
+                '@molecule/api-ai-decisions-molecule' => ['ai-decisions', new HostedDecisions(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-rag-llm' => ['ai-rag', $this->app->make(LlmRag::class)],
+                '@molecule/api-ai-speech-llm' => ['ai-speech', $this->app->make(LlmSpeech::class)],
+                '@molecule/api-ocr-llm' => ['ocr', $this->app->make(LlmOcr::class)],
+                '@molecule/api-ai-classification-llm' => ['ai-classification', $this->app->make(LlmClassifier::class)],
+                '@molecule/api-ai-summarization-llm' => ['ai-summarization', $this->app->make(LlmSummary::class)],
+                '@molecule/api-ai-translation-llm' => ['ai-translation', $this->app->make(LlmTranslation::class)],
+                '@molecule/api-ai-speech-molecule' => ['ai-speech', new HostedSpeech(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-translation-molecule' => ['ai-translation', new HostedTranslation(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-summarization-molecule' => ['ai-summarization', new HostedSummary(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-image-generation-molecule' => ['ai-image-generation', new HostedImages(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-web-content-molecule' => ['web-content', new HostedWebContent(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-screenshots-molecule' => ['screenshots', new HostedScreenshots(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-document-text-molecule' => ['document-text', new HostedDocumentText(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ocr-molecule' => ['ocr', new HostedOcr(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-web-search-molecule' => ['web-search', new HostedWebSearch(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-geolocation-google' => ['geolocation', new GoogleMaps(['apiKey' => env('GOOGLE_MAPS_API_KEY'), 'baseUrl' => env('GOOGLE_MAPS_BASE_URL')])],
+                '@molecule/api-geolocation-molecule' => ['geolocation', new HostedGeolocation(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-permissions-custom' => ['permissions', new CustomPermissions],
+                '@molecule/api-permissions-casbin' => ['permissions', new CasbinPermissions],
+                '@molecule/api-i18n-simple' => ['i18n', new SimpleI18n],
+                '@molecule/api-geolocation-photon' => ['geolocation', new Photon(['baseUrl' => env('PHOTON_BASE_URL'), 'language' => env('PHOTON_LANG')])],
+                '@molecule/api-geolocation-nominatim' => ['geolocation', new Nominatim(['baseUrl' => env('NOMINATIM_BASE_URL'), 'email' => env('NOMINATIM_EMAIL'), 'userAgent' => env('NOMINATIM_USER_AGENT', 'molecule-app')])],
+                '@molecule/api-geolocation-mapbox' => ['geolocation', new Mapbox(new Client, env('MAPBOX_ACCESS_TOKEN', ''))],
+                '@molecule/api-web-search-brave' => ['web-search', new BraveWebSearch(new Client, env('BRAVE_SEARCH_API_KEY', ''))],
+                '@molecule/api-emails-capture' => ['email', new EmailCapture($bonds)],
+                '@molecule/api-sms-twilio' => ['sms', new Twilio(['accountSid' => env('TWILIO_ACCOUNT_SID'), 'authToken' => env('TWILIO_AUTH_TOKEN'), 'defaultFrom' => env('TWILIO_FROM_NUMBER')])],
+                '@molecule/api-sms-vonage' => ['sms', new Vonage(['apiKey' => env('VONAGE_API_KEY'), 'apiSecret' => env('VONAGE_API_SECRET'), 'defaultFrom' => env('VONAGE_FROM_NUMBER')])],
+                '@molecule/api-sms-capture' => ['sms', new SmsCapture($bonds)],
+                '@molecule/api-channel-capture' => ['channel', new ChannelCapture($bonds)],
+                '@molecule/api-push-capture' => ['push-notifications', new PushCapture($bonds)],
+                '@molecule/api-webhook-capture' => ['webhook', new WebhookCapture($bonds)],
+                '@molecule/api-weather-openweather' => ['weather', new OpenWeather(new Client, env('OPENWEATHER_API_KEY', ''), env('OPENWEATHER_BASE_URL'))],
+                '@molecule/api-weather-open-meteo' => ['weather', new OpenMeteo(new Client, env('OPEN_METEO_API_KEY', ''), env('OPEN_METEO_BASE_URL'))],
+                '@molecule/api-ocr-textract' => ['ocr', new TextractOcr],
+                '@molecule/api-emails-ses' => ['email', new SesMail($http)],
+                '@molecule/api-ai-translation-amazon' => ['ai-translation', new AmazonTranslate],
+                '@molecule/api-password-scrypt' => ['password', new Scrypt],
+                '@molecule/api-password-bcrypt' => ['password', new Bcrypt],
+                '@molecule/api-logger-axiom' => ['logger', new AxiomLogger(new Axiom($http), ['level' => env('AXIOM_LOG_LEVEL', 'info')])],
+                '@molecule/api-logger-pino' => ['logger', new Pino(['level' => env('LOG_LEVEL', 'trace'), 'name' => env('APP_NAME')])],
+                '@molecule/api-logger-winston' => ['logger', new Winston(['level' => env('LOG_LEVEL', 'trace')])],
+                '@molecule/api-content-moderation-openai' => ['content-classifier', new OpenaiClassifier(['apiKey' => env('OPENAI_API_KEY'), 'baseUrl' => env('OPENAI_BASE_URL')])],
+                '@molecule/api-content-moderation-molecule' => ['content-classifier', new HostedClassifier(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-logger-loglevel' => ['logger', new Loglevel],
+                '@molecule/api-logger-console' => ['logger', new ConsoleLogger],
+                '@molecule/api-activity-console' => ['activity-sink', new ConsoleActivity($this->app->make(Logger::class))],
+                '@molecule/api-error-tracking-console' => ['error-tracking', new ConsoleTracker($bonds->getLogger())],
+                '@molecule/api-http-fetch' => ['http-client', new FetchClient],
+                '@molecule/api-http-axios' => ['http-client', new AxiosClient],
+                '@molecule/api-activity-http' => ['activity-sink', new HttpActivity($http, $this->app->make(Logger::class))],
+                '@molecule/api-analytics-http' => ['analytics', new HttpAnalytics($http)],
+                '@molecule/api-config-env' => ['config', new EnvConfig(getenv())],
+                '@molecule/api-search-sqlite' => ['search', new SqliteSearch($this->app->make('db')->connection('sqlite'))],
+                '@molecule/api-search-postgres' => ['search', new PostgresSearch($this->app->make('db')->connection('pgsql'))],
+                '@molecule/api-upstream-balancer-default' => ['upstream-balancer', new DefaultBalancer],
+                '@molecule/api-monitoring-default' => ['monitoring', new DefaultMonitoring($bonds)],
+                '@molecule/api-search-meilisearch' => ['search', new Meilisearch(new Client, env('MEILISEARCH_URL', 'http://127.0.0.1:7700'), env('MEILISEARCH_API_KEY', ''))],
+                '@molecule/api-search-typesense' => ['search', new Typesense(new Client, env('TYPESENSE_PROTOCOL', 'http').'://'.env('TYPESENSE_HOST', '127.0.0.1').':'.env('TYPESENSE_PORT', 8108), env('TYPESENSE_API_KEY', ''))],
+                '@molecule/api-encryption-aes' => ['encryption', new Aes(env('ENCRYPTION_KEY', ''))],
+                '@molecule/api-encryption-webcrypto' => ['encryption', new WebCrypto(env('ENCRYPTION_KEY', ''))],
+                '@molecule/api-rate-limit-memory' => ['rate-limit', new MemoryRateLimit],
+                '@molecule/api-rate-limit-redis' => ['rate-limit', new RedisRateLimit(Connections::redis(...), failMode: env('REDIS_RATE_LIMIT_FAIL_MODE', 'closed'))],
+                '@molecule/api-sitemap-xml' => ['sitemap', new XmlSitemap],
+                '@molecule/api-cache-memory' => ['cache', new MemoryCache],
+                '@molecule/api-cache-memcached' => ['cache', new MemcachedCache(Connections::memcached(...))],
+                '@molecule/api-cache-redis' => ['cache', new RedisCache(Connections::redis(...))],
+                '@molecule/api-notification-center-database' => ['notification-center', new DatabaseNotificationCenter],
+                '@molecule/api-feature-flags-database' => ['feature-flags', new DatabaseFlags('runtime_flags')],
+                '@molecule/api-audit-database' => ['audit', new DatabaseAudit($this->app->make(DataStore::class))],
+                '@molecule/api-audit-file' => ['audit', new FileAudit(env('AUDIT_DIRECTORY', storage_path('logs')))],
+                '@molecule/api-queue-memory' => ['queue', new QueueProvider],
+                '@molecule/api-queue-redis' => ['queue', new RedisQueueProvider(Connections::redis(...))],
+                '@molecule/api-analytics-axiom' => ['analytics', new Axiom($http)],
+                '@molecule/api-analytics-posthog' => ['analytics', new PostHog],
+                '@molecule/api-crypto-prices-coingecko' => ['crypto-prices', new CoinGecko($http, env('COINGECKO_API_KEY'), env('COINGECKO_BASE_URL'))],
+                '@molecule/api-crypto-prices-coinmarketcap' => ['crypto-prices', new CoinMarketCap($http, env('COINMARKETCAP_API_KEY'), env('COINMARKETCAP_BASE_URL'))],
+                '@molecule/api-two-factor-otplib' => ['two-factor', new Totp],
+                '@molecule/api-fx-rates-ecb' => ['fx-rates', new Ecb($http, $bonds)],
+                '@molecule/api-fx-rates-openexchange' => ['fx-rates', new OpenExchange($http, $bonds, env('OPENEXCHANGE_FX_BASE_URL', 'https://openexchangerates.org/api'))],
+                '@molecule/api-analytics-mixpanel' => ['analytics', new Mixpanel($http)],
+                '@molecule/api-emails-mailgun' => ['email', new Mailgun($http)],
+                '@molecule/api-emails-sendgrid' => ['email', new SendGrid($http)],
+                '@molecule/api-secrets-env' => ['secrets', new Environment],
+                '@molecule/api-secrets-doppler' => ['secrets', new Doppler($http)],
+                default => null,
+            };
+            if ($binding !== null) {
+                [$category, $provider] = $binding;
+                $bonds->bond($category, $provider);
+                $this->app->instance('molecule.'.$category, $provider);
+                $contract = match (true) {
+                    $provider instanceof Analytics => Analytics::class,
+                    $provider instanceof EmailTransport => EmailTransport::class,
+                    $provider instanceof Secrets => Secrets::class,
+                    default => $provider::class,
+                };
+                $this->app->instance($contract, $provider);
+                if ($provider instanceof Analytics || $provider instanceof AxiomLogger) {
+                    $this->app->terminating($provider->flush(...));
+                }
+
+            }
+        }
+        foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            if (! str_starts_with($package, '@molecule/api-uploads-')) {
+                continue;
+            }
+            $storage = $this->storage(substr($package, strlen('@molecule/api-uploads-')), $bonds);
+            $bonds->bond('uploads', $storage);
+            $this->app->instance('molecule.uploads', $storage);
+            $this->app->instance(UploadStorage::class, $storage);
+            $this->app->instance($storage::class, $storage);
+        }
+        if (in_array('@molecule/api-activity-capture', config('bonds'), true)) {
+            $this->app->make(ActivityCapture::class)->setupActivityCapture();
+            foreach (['email', 'sms', 'channel', 'push-notifications', 'webhook', 'activity-sink'] as $name) {
+                if ($provider = $bonds->get($name)) {
+                    $this->app->instance('molecule.'.$name, $provider);
+                }
+            }
+            if ($bonds->get('email') instanceof EmailTransport) {
+                $this->app->instance(EmailTransport::class, $bonds->get('email'));
+            }
+        }
+    }
+
+    private function storage(string $driver, Bonds $bonds): UploadStorage
+    {
+        if ($driver === 'encrypted') {
+            $cipher = $bonds->get('encryption');
+            if (! $cipher instanceof StreamEncryption) {
+                throw new \LogicException('Encrypted uploads require a bonded stream encryption provider.');
+            }
+            $inner = env('UPLOADS_ENCRYPTED_INNER', 'filesystem');
+            if ($inner === 'encrypted') {
+                throw new \LogicException('An encrypted upload provider cannot wrap itself.');
+            }
+
+            return new EncryptedUploads($this->storage($inner, $bonds), $cipher);
+        }
+
+        return match ($driver) {
+            'filesystem' => new FilesystemUploads(env('FILE_UPLOAD_PATH', storage_path('app/uploads'))),
+            's3' => S3Uploads::fromEnv(),
+            'mirror' => new MirrorUploads([
+                ['name' => 'filesystem', 'provider' => $this->storage('filesystem', $bonds)],
+                ['name' => 's3', 'provider' => $this->storage('s3', $bonds)],
+            ]),
+            default => throw new \LogicException('Unsupported upload provider.'),
+        };
+    }
+}

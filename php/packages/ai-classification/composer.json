@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-ai-classification",
+  "description": "Zero-shot AI text classification core interface — score text against candidate labels with an LLM; default provider is @molecule/api-ai-classification-llm",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

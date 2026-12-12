@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-paracrine",
+  "description": "Paracrine core interface — messages between the AI agents sharing one machine: send, receive, ack, reads, purge over a bonded store.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

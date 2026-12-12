@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-notifications-webhook",
+  "description": "HTTP webhook notification provider",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-notifications": "^0.1",
+    "guzzlehttp/guzzle": "^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

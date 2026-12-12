@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-speech-molecule",
+  "description": "molecule.dev hosted speech provider — text-to-speech and transcription billed to your molecule project, no vendor account",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-speech": "^0.1",
+    "molecule/api-http": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

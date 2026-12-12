@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-ai-vector-store",
+  "description": "Vector store core interface — named collections of embedding vectors with upsert and similarity query (metadata filters, topK) via swappable providers (pgvector, Pinecone, Chroma, memory).",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

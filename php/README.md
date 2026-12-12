@@ -1,0 +1,128 @@
+# PHP backend
+
+This Laravel application uses PHP 8.4 and Composer 2. Run these commands from this directory with Node 24, Python 3 and the PHP extensions listed in the php-parity workflow.
+
+```sh
+composer install
+npm ci --prefix tests/published --ignore-scripts
+npm ci --prefix integration/published --ignore-scripts
+npm rebuild --prefix integration/published better-sqlite3
+composer check
+for script in scripts/*.mjs; do node "$script" --check || exit 1; done
+python3 scripts/parity.py --check
+```
+
+The parity inventory uses the repository's API workspaces. Each evidence entry names an implementation and a PHPUnit case. The checker requires a fresh passing result with assertions. A verified row covers the listed contracts. It does not imply successful calls to a live vendor. Install the native SQLite reference with a Node-compatible C++ toolchain. The database comparisons create and remove uniquely named tables on loopback services. Run the separate integration suite with `vendor/bin/phpunit integration` against disposable services configured as in CI.
+
+## Using a provider independently
+
+Add a Composer path repository pointing at the absolute path to `php/packages/*`, then require `molecule/api-cache-memory:^0.1`. The provider pulls in the cache core and registry. The standalone consumer check installs these packages in an empty directory.
+
+```php
+use Molecule\Bonds;
+use Molecule\Core\Cache;
+use Molecule\Providers\MemoryCache;
+
+$cache = new Cache(new Bonds());
+$cache->setProvider(new MemoryCache());
+$cache->set('answer', 42);
+```
+
+In a scaffold, Laravel shares a registry between the container and the Bond facade. Select providers with `mlcl add --inject` or `mlcl swap`. The service providers read the injected list from `molecule.php.json`. Check `config/packages.json` for available selections and `parity.json` for verification status.
+
+## Upload storage
+
+Resolve `Molecule\Core\Uploads` from Laravel to receive multipart files, look up stored files and serve responses. The filesystem provider uses `FILE_UPLOAD_PATH` or `storage/app/uploads`. S3 reads `AWS_S3_BUCKET`, `AWS_S3_REGION`, optional `AWS_S3_ENDPOINT` and `AWS_S3_FORCE_PATH_STYLE`, and the SDK credential chain.
+
+The Laravel mirror configuration requires both filesystem and S3. For a different replication policy, construct `MirrorUploads` with named storage providers and their required flags. The PHP mirror replays a temporary stream sequentially. PHP may spill large streams to temporary storage. When plaintext must stay out of temporary storage, wrap the mirror with encrypted uploads and configure PHP's multipart temporary directory accordingly.
+
+To use encrypted uploads, inject `@molecule/api-encryption-aes` and `@molecule/api-uploads-encrypted`, supply `ENCRYPTION_KEY`, and choose `filesystem`, `s3` or `mirror` in `UPLOADS_ENCRYPTED_INNER`. The default is filesystem. Losing the key prevents recovery. Access control is the application's responsibility. Verify ownership before using a stored ID and pass the expected context when reading encrypted data.
+
+## Database stores
+
+Resolve `Molecule\Core\DataStore` from the Laravel container to use the injected SQLite, PostgreSQL or MySQL provider. The store accepts condition lists, including `in`, `not_in`, `is_null` and `is_not_null`. Use `like` with an SQL pattern or `ilike` for a literal substring. Both bulk mutation methods reject empty conditions.
+
+```php
+use Molecule\Core\DataStore;
+
+$store = app(DataStore::class);
+$items = $store->findMany('items', [
+    'where' => [['field' => 'title', 'operator' => 'ilike', 'value' => 'notes']],
+    'orderBy' => [['field' => 'id', 'direction' => 'desc']],
+    'limit' => 20,
+]);
+```
+
+For parameterized SQL, resolve `Molecule\Core\Database`. Its `query` method accepts PDO placeholders. A `transaction` callback receives the same database object. Store operations on its connection participate in the transaction.
+
+## Redis queue interoperability
+
+The Redis provider uses the published BullMQ queue prefix and message envelope. Pull reads peek at waiting jobs. Call `ack()` to remove a job. A pull `nack()` leaves the job waiting. A subscriber acknowledges on return and retries rejected work up to three attempts with exponential backoff. Keep handlers idempotent and shorter than the 30-second worker lock. The PHP worker does not renew locks during long callbacks.
+
+Use unique, nonnumeric job IDs without colons. Queue bookkeeping names such as `delayed` and `wait` are reserved. Queues created by the earlier PHP draft used a different Redis namespace. Drain those queues with the older worker before switching.
+
+## Sessions and task routes
+
+The authenticated API accepts a signed JWT in the Authorization header or a session cookie. Set `AUTH_SCHEME` to customize the header label. A non-Bearer scheme disables cookie sessions. The API verifies the signature, expiry and active device before serving protected data. A successful request can refresh a session after `JWT_REFRESH_TIME` milliseconds. The user middleware defaults to 30 minutes. Signing out revokes the device and invalidates the refreshed token as well.
+
+Inject `@molecule/api-resource-task` and run `php bin/migrate.php` to enable tasks. The API takes ownership from the authenticated session. A request for someone else’s task returns 404. Reordering skips IDs that belong to another user.
+
+| Method | Path                 | Behavior                                                                                                                             |
+| ------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/api/tasks`         | Accepts a required title and optional task fields. The default priority is 4.                                                        |
+| GET    | `/api/tasks`         | Orders by descending priority and ascending position. Supports `completed`, `parent_id`, `due_date`, `filter`, `limit` and `offset`. |
+| GET    | `/api/tasks/{id}`    | Returns one task.                                                                                                                    |
+| PUT    | `/api/tasks/{id}`    | Updates supplied fields. Set `is_completed` to change the completion state.                                                          |
+| POST   | `/api/tasks/reorder` | Accepts a `tasks` array of objects with `id` and `position`. Returns the number updated.                                             |
+| DELETE | `/api/tasks/{id}`    | Returns 204 on success.                                                                                                              |
+
+## Permissions
+
+Use `app(\Molecule\Core\Permissions::class)` to manage roles and check access. The custom provider supports scoped assignments and context conditions. The default Casbin model enforces role-based permissions. It rejects scopes and conditional permissions so a conditional grant cannot silently become unconditional. Both default providers keep role metadata in memory. Configure a persistent policy adapter separately if permissions must survive process restarts.
+
+## Hosted services
+
+The hosted Molecule providers read `MOLECULE_API_KEY` and optionally `MOLECULE_SERVICES_URL`. Give the project key the relevant broker scope. Use HTTPS for public endpoints. Local development also accepts HTTP on loopback and private networks. For example, after injecting `@molecule/api-ai-summarization-molecule`, call `app(\Molecule\Core\AISummarization::class)->requireProvider()->summarize(['text' => $text, 'format' => 'tldr'])`. The contract suite compares published npm packages with fixture transports. A pass on those tests provides no live billing or account entitlement check.
+
+## Database archives
+
+Inject `@molecule/api-project-archive-external-state-sqlite`, `@molecule/api-project-archive-external-state-mysql` or `@molecule/api-project-archive-external-state-postgresql`. The providers coexist under the keys `sqlite`, `mysql` and `postgresql`. Configure each project's allowed sources in Laravel. Supply SQLite file paths or connection URLs from trusted configuration. A missing project entry prevents capture and restore. An explicit empty list means the project has no databases of that kind.
+
+```php
+config(['archive.sqlite' => ['demo' => [database_path('demo.sqlite')]]]);
+$archives = app(\Molecule\Core\ProjectArchive::class);
+$provider = $archives->getExternalStateProvider('sqlite');
+$capture = $provider->capture(['projectId' => 'demo', 'workDir' => $privateTempDirectory]);
+```
+
+Use a fresh private work directory per operation. Only restore trusted dumps to isolated destinations. Restores run the database client's SQL and can replace existing data. Install the matching clients on the PHP worker's PATH. SQLite uses `sqlite3`, MySQL uses `mysqldump` and `mysql`, and PostgreSQL uses `pg_dump` and `pg_restore`. The integration tests create randomly named databases on loopback. For Docker services set `MOLECULE_PG_CONTAINER` and `MOLECULE_MYSQL_CONTAINER` to the service container names and run the following commands from `php/` with the test URLs configured.
+
+```sh
+tools=$(mktemp -d)
+bash integration/archive-tools.sh "$tools"
+PATH="$tools:$PATH" vendor/bin/phpunit integration/ArchiveLiveTest.php
+```
+
+## Password migration and provider tests
+
+For scrypt password migration, enable the PHP scrypt extension on every worker when available. The portable Composer implementation takes substantially longer. Benchmark the configured cost before enabling migration on login routes.
+
+The development payment capture ledger lasts for the lifetime of the provider instance. Use a persistent payment provider for production. The Amazon SES, Translate and Textract contract tests run against fixture transports and send no customer messages or documents.
+
+The SQLite reference suite compares bookmark folders, follow lists and reaction counts with the published resource handlers. Install the dependencies under `integration/published` before running the suite. Configure reaction access policies under `reactions.policies` for private resource types.
+
+## Notifications
+
+Inject both `@molecule/api-resource-notification` and `@molecule/api-notification-center-database` to enable the authenticated inbox. Call `app(\Molecule\Core\NotificationCenter::class)->send($userId, $notification)` with a type, title and body. Inbox preferences control email, push and SMS globally. The separate `@molecule/api-notifications-preferences` package handles per-topic toggles at `/api/me/notification-preferences`. Its published service expects JSON objects. The reference harness decodes that column on SQLite, where the driver returns text.
+
+## Search and monitoring
+
+Inject `@molecule/api-search-sqlite` with an FTS5-capable SQLite build or `@molecule/api-search-postgres` with PostgreSQL. Both expose indexing, bulk indexing, filters, facets, highlighting and suggestions via `Molecule\Core\Search`. Use the selected database for indexing and recreate the index when moving between engines. The PostgreSQL reference comparison needs `MOLECULE_TEST_POSTGRESQL_URL` pointing at a disposable loopback database, including for the parity check.
+
+Inject `@molecule/api-monitoring-default` and use `Molecule\Core\Monitoring` to register checks with the provider. Use trusted configuration for endpoint URLs. HTTP checks apply a transport timeout. Synchronous custom checks run sequentially and report timeouts after the callback returns. Set timeouts inside custom checks to bound blocking operations. The default upstream balancer keeps its round-robin cursor, cooldowns and draining state in the provider instance.
+
+The current TypeScript memory limiter and UUID validator have newer behavior than the npm references pinned here. The suite checks both versions separately. These two packages await current npm releases before they can count toward verified parity.
+
+## Feature flags
+
+Inject `@molecule/api-feature-flags-database` and use `Molecule\Core\FeatureFlags` to evaluate runtime flags. The Laravel binding uses `runtime_flags` for this provider. The separate `@molecule/api-resource-feature-flag` resource mounts at `/api/flags` and stores owner-scoped records and targeting rules in `feature_flags` and `feature_flag_targeting_rules`. These packages use different models. Creating an owner-scoped record does not publish it to the runtime evaluator.

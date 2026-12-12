@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-crypto-prices-coinmarketcap",
+  "description": "CoinMarketCap crypto-prices provider — Pro v1 API with X-CMC_PRO_API_KEY auth.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-crypto-prices": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,555 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch word nie ondersteun nie",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue word nie ondersteun nie"
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch አይደገፍም",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue አይደገፍም"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch غير مدعوم",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue غير مدعوم"
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch dəstəklənmir",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue dəstəklənmir"
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch не падтрымліваецца",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue не падтрымліваецца"
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch не се поддържа",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue не се поддържа"
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch সমর্থিত নয়",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue সমর্থিত নয়"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch nije podržan",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue nije podržan"
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch no està suportat",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue no està suportat"
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch není podporováno",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue není podporováno"
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "Nid yw sendBatch yn cael ei gefnogi",
+      "queue.rabbitmq.error.createQueueNotSupported": "Nid yw createQueue yn cael ei gefnogi"
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch understøttes ikke",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue understøttes ikke"
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch wird nicht unterstützt",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue wird nicht unterstützt"
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "Το sendBatch δεν υποστηρίζεται",
+      "queue.rabbitmq.error.createQueueNotSupported": "Το createQueue δεν υποστηρίζεται"
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch not supported",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue not supported"
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch no está soportado",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue no está soportado"
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ei ole toetatud",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ei ole toetatud"
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ez dago onartuta",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ez dago onartuta"
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch پشتیبانی نمی‌شود",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue پشتیبانی نمی‌شود"
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ei tuettu",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ei tuettu"
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "Hindi suportado ang sendBatch",
+      "queue.rabbitmq.error.createQueueNotSupported": "Hindi suportado ang createQueue"
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch non pris en charge",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue non pris en charge"
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "Ní thacaítear le sendBatch",
+      "queue.rabbitmq.error.createQueueNotSupported": "Ní thacaítear le createQueue"
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch non é compatible",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue non é compatible"
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch સમર્થિત નથી",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue સમર્થિત નથી"
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "Ba a goyi bayan sendBatch ba",
+      "queue.rabbitmq.error.createQueueNotSupported": "Ba a goyi bayan createQueue ba"
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch לא נתמך",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue לא נתמך"
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch समर्थित नहीं है",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue समर्थित नहीं है"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch nije podržan",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue nije podržan"
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "A sendBatch nem támogatott",
+      "queue.rabbitmq.error.createQueueNotSupported": "A createQueue nem támogatott"
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch-ը չի աջակցվում",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue-ը չի աջակցվում"
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch tidak didukung",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue tidak didukung"
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "Akwadoghị sendBatch",
+      "queue.rabbitmq.error.createQueueNotSupported": "Akwadoghị createQueue"
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch er ekki stutt",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue er ekki stutt"
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch non supportato",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue non supportato"
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatchはサポートされていません",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueueはサポートされていません"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch არ არის მხარდაჭერილი",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue არ არის მხარდაჭერილი"
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch қолдау көрсетілмейді",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue қолдау көрсетілмейді"
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch មិនត្រូវបានគាំទ្រ",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue មិនត្រូវបានគាំទ្រ"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ಬೆಂಬಲಿತವಾಗಿಲ್ಲ",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ಬೆಂಬಲಿತವಾಗಿಲ್ಲ"
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch는 지원되지 않습니다",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue는 지원되지 않습니다"
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch колдоого алынбайт",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue колдоого алынбайт"
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ບໍ່ໄດ້ຮັບການສະໜັບສະໜູນ",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ບໍ່ໄດ້ຮັບການສະໜັບສະໜູນ"
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch nepalaikoma",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue nepalaikoma"
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch netiek atbalstīts",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue netiek atbalstīts"
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch не е поддржан",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue не е поддржан"
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch പിന്തുണയ്ക്കുന്നില്ല",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue പിന്തുണയ്ക്കുന്നില്ല"
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch дэмжигдэхгүй байна",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue дэмжигдэхгүй байна"
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch समर्थित नाही",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue समर्थित नाही"
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch tidak disokong",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue tidak disokong"
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch mhux appoggijat",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue mhux appoggijat"
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ကို ပံ့ပိုးမထားပါ",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ကို ပံ့ပိုးမထားပါ"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch støttes ikke",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue støttes ikke"
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch समर्थित छैन",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue समर्थित छैन"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch wordt niet ondersteund",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue wordt niet ondersteund"
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ਸਮਰਥਿਤ ਨਹੀਂ ਹੈ",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ਸਮਰਥਿਤ ਨਹੀਂ ਹੈ"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch nie jest obsługiwane",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue nie jest obsługiwane"
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch não suportado",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue não suportado"
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch nu este suportat",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue nu este suportat"
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch не поддерживается",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue не поддерживается"
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch සහාය නොදක්වයි",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue සහාය නොදක්වයි"
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch nie je podporované",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue nie je podporované"
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ni podprto",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ni podprto"
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch nuk mbështetet",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue nuk mbështetet"
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch није подржан",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue није подржан"
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch stöds inte",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue stöds inte"
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch haisaidiwi",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue haisaidiwi"
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ஆதரிக்கப்படவில்லை",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ஆதரிக்கப்படவில்லை"
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch మద్దతు లేదు",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue మద్దతు లేదు"
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "ไม่รองรับ sendBatch",
+      "queue.rabbitmq.error.createQueueNotSupported": "ไม่รองรับ createQueue"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch desteklenmiyor",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue desteklenmiyor"
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch не підтримується",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue не підтримується"
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch معاون نہیں ہے",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue معاون نہیں ہے"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch qo'llab-quvvatlanmaydi",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue qo'llab-quvvatlanmaydi"
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch không được hỗ trợ",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue không được hỗ trợ"
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "A kò ṣe atilẹyin sendBatch",
+      "queue.rabbitmq.error.createQueueNotSupported": "A kò ṣe atilẹyin createQueue"
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "不支持 sendBatch",
+      "queue.rabbitmq.error.createQueueNotSupported": "不支持 createQueue"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "不支援 sendBatch",
+      "queue.rabbitmq.error.createQueueNotSupported": "不支援 createQueue"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "queue.rabbitmq.error.sendBatchNotSupported": "sendBatch ayisekelwa",
+      "queue.rabbitmq.error.createQueueNotSupported": "createQueue ayisekelwa"
+    }
+  }
+}

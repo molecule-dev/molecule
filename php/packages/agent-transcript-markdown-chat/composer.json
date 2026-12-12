@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-agent-transcript-markdown-chat",
+  "description": "A last-resort transcript reader for plain Markdown or text chats with clear User / Assistant speaker markers",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-agent-transcript": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-ai-classification-llm",
+  "description": "LLM-backed classification provider for molecule.dev — composes the swappable ai chat bond to score text against candidate labels",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-classification": "^0.1",
+    "molecule/api-ai": "^0.1",
+    "molecule/api-i18n": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

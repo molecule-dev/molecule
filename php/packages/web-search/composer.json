@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-web-search",
+  "description": "Abstract web search interface — bond a vendor API or molecule.dev's hosted service",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-slug",
+  "description": "URL slugs from titles and names: accent-folding slugify, and unique slugs checked against your store (a table column or any lookup).",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "illuminate/database": "^13.0",
+    "symfony/polyfill-intl-normalizer": "^1.33",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-audit-database",
+  "description": "Database-backed audit trail provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-audit": "^0.1",
+    "molecule/api-database": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

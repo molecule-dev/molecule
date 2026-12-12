@@ -1,0 +1,15 @@
+{
+  "name": "molecule/api-uploads-mirror",
+  "description": "Mirrored upload provider for molecule.dev — writes every file to several upload providers and reads it back from whichever has it.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-uploads": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,102 @@
+[
+  false,
+  "Rate-limit provider not configured. Bond one first using bond('rate-limit', provider).",
+  true,
+  true,
+  {
+    "allowed": true,
+    "remaining": 3,
+    "total": 3,
+    "resetAt": 1700000002100
+  },
+  {
+    "allowed": true,
+    "remaining": 1,
+    "total": 3,
+    "resetAt": 1700000002200
+  },
+  {
+    "allowed": false,
+    "remaining": 1,
+    "total": 3,
+    "resetAt": 1700000002200,
+    "retryAfter": 2
+  },
+  {
+    "allowed": true,
+    "remaining": 0,
+    "total": 3,
+    "resetAt": 1700000002200
+  },
+  {
+    "allowed": false,
+    "remaining": 0,
+    "total": 3,
+    "resetAt": 1700000002200,
+    "retryAfter": 2
+  },
+  null,
+  2,
+  {
+    "allowed": true,
+    "remaining": 4,
+    "total": 8,
+    "resetAt": 1700000002200
+  },
+  {
+    "allowed": false,
+    "remaining": 0,
+    "total": 0,
+    "resetAt": 1700000002900,
+    "retryAfter": 3
+  },
+  "Rate limit cost must be a positive safe integer",
+  "Rate limit cost must be a positive safe integer",
+  "Refund cost must be a safe integer",
+  "Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer",
+  "Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer",
+  null,
+  {
+    "allowed": true,
+    "remaining": 1,
+    "total": 3,
+    "resetAt": 1700000003600
+  },
+  {
+    "allowed": true,
+    "remaining": 4,
+    "total": 8,
+    "resetAt": 1700000002200
+  },
+  3,
+  [
+    500,
+    {
+      "RateLimit-Limit": "1",
+      "RateLimit-Remaining": "0",
+      "RateLimit-Reset": "1700000007"
+    },
+    null
+  ],
+  [
+    200,
+    {
+      "RateLimit-Limit": "1",
+      "RateLimit-Remaining": "0",
+      "RateLimit-Reset": "1700000007"
+    },
+    null
+  ],
+  [
+    429,
+    {
+      "RateLimit-Limit": "1",
+      "RateLimit-Remaining": "0",
+      "RateLimit-Reset": "1700000007",
+      "Retry-After": "3"
+    },
+    {
+      "error": "Too many requests. Please try again later."
+    }
+  ]
+]

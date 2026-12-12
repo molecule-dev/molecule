@@ -1,0 +1,9 @@
+/vendor/
+/.env
+/.phpunit.cache/
+/.phpunit.result.cache
+/storage/
+/bootstrap/cache/
+/tests/published/node_modules/
+/database/*.sqlite*
+/integration/published/node_modules/

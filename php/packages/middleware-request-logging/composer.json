@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-middleware-request-logging",
+  "description": "Structured HTTP request-logging middleware (method, path, status, duration via the bonded logger)",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-bond": "^0.1",
+    "illuminate/http": "^13.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}
