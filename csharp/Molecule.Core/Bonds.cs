@@ -34,6 +34,7 @@ public static class BondServices
     services.AddSingleton(typeof(ProjectArchive<,>));
     services.AddSingleton<InstanceLeadership>();
     services.AddSingleton<ProcessLifecycle>();
+    services.AddSingleton<UpstreamBalancer>();
     services.AddSingleton<Notifications>();
     services.AddSingleton(typeof(DeployRollout<,,,>));
     services.AddSingleton(typeof(ChannelProviders<>));

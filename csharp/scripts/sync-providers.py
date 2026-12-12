@@ -6,7 +6,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = """
-templating encryption geolocation pdf
+templating encryption geolocation pdf multi-tenancy cron import-export
 agent-transcript audit compliance crypto-prices document-text drug-database
 equity-prices feature-flags flights fx-rates hotels media-streaming nutrition-database
 oauth-client permissions reporting screenshots search text-provenance travel weather
@@ -27,7 +27,8 @@ def mapped(value):
     if value.endswith(" | null"):
         return mapped(value[:-7]) + "?"
     return {"void":"void","boolean":"bool","string":"string","Buffer":"byte[]",
-            "ScheduledTask":"ScheduledTask","TemplateHelper":"TemplateHelper","CompiledTemplate":"CompiledTemplate","number":"double","CoinId":"string","CurrencyCode":"string",
+            "ScheduledTask":"ScheduledTask","TenancyRequestHandler":"HttpMiddleware",
+            "Buffer | ReadableStream":"Stream","CronHandler":"Func<Task>","TemplateHelper":"TemplateHelper","CompiledTemplate":"CompiledTemplate","number":"double","CoinId":"string","CurrencyCode":"string",
             "VsCurrency":"string","OfferId":"string","Date":"DateTimeOffset"}.get(value,"JsonElement")
 
 
@@ -55,6 +56,8 @@ def render(package):
     receiver = f"({guard})" if guard else "GetProvider()"
     if package == "two-factor":
         source = re.sub(r"=>\s*getProvider\(\)\.(\w+\([^)]*\))", r"=> { return getProvider().\1 }", source)
+    if package == "cron":
+        source = source.replace("handler: () => Promise<void>", "handler: CronHandler").replace("await getProvider().close?.()", "return getProvider().close()")
     unsupported = {}
     def capability(match):
         method, error = match.groups()
@@ -79,6 +82,8 @@ def render(package):
         signature = ", ".join(parameters)
         passed = ", ".join("@"+arg for arg in arguments)
         fallback = f" => throw new NotSupportedException({json.dumps(unsupported[target])})" if target in unsupported else ""
+        if package == "cron" and target == "close":
+            fallback = " => Task.CompletedTask"
         methods.append(f"  {mapped(result)} {pascal(target)}({signature}){fallback};")
         facade.extend([f'  [PublishedExport("{method}")]',f'  public {mapped(result)} {pascal(method)}({signature}) => {receiver}.{pascal(target)}({passed});'])
     flag = "" if required else ", false"

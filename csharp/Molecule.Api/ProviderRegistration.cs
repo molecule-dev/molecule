@@ -39,6 +39,9 @@ public static class ProviderRegistration
         case "@molecule/api-logger-console":
           services.AddBond<ILogSink>("logger", new ConsoleLogger());
           break;
+        case "@molecule/api-upstream-balancer-default":
+          services.AddBond<IUpstreamBalancer>("upstream-balancer", new DefaultBalancer());
+          break;
         case "@molecule/api-activity-console":
           services.AddBondFactory<IActivitySink>("activity-sink", sp => new ConsoleActivity(sp.GetRequiredService<MoleculeLogger>()));
           break;

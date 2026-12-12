@@ -111,6 +111,93 @@ public sealed class PdfApi(Bonds registry) : ProviderFacade<IPdfProvider>(
   public Task<byte[][]> ToImages(byte[] @pdf, JsonElement? @options = null) => GetProvider().ToImages(@pdf, @options);
 }
 
+public interface IMultiTenancyProvider
+{
+  void SetTenant(string @tenantId);
+  string? GetTenant();
+  Task<JsonElement> CreateTenant(JsonElement @tenant);
+  Task DeleteTenant(string @tenantId);
+  Task<JsonElement[]> ListTenants();
+  HttpMiddleware GetTenantMiddleware();
+}
+
+[PublishedPackage("@molecule/api-multi-tenancy")]
+public sealed class MultiTenancyApi(Bonds registry) : ProviderFacade<IMultiTenancyProvider>(
+    registry, "multi-tenancy", "Multi-tenancy provider not configured. Bond one first using bond('multi-tenancy', provider).")
+{
+  [PublishedExport("setTenant")]
+  public void SetTenant(string @tenantId) => GetProvider().SetTenant(@tenantId);
+  [PublishedExport("getTenant")]
+  public string? GetTenant() => GetProvider().GetTenant();
+  [PublishedExport("createTenant")]
+  public Task<JsonElement> CreateTenant(JsonElement @tenant) => GetProvider().CreateTenant(@tenant);
+  [PublishedExport("deleteTenant")]
+  public Task DeleteTenant(string @tenantId) => GetProvider().DeleteTenant(@tenantId);
+  [PublishedExport("listTenants")]
+  public Task<JsonElement[]> ListTenants() => GetProvider().ListTenants();
+  [PublishedExport("getTenantMiddleware")]
+  public HttpMiddleware GetTenantMiddleware() => GetProvider().GetTenantMiddleware();
+}
+
+public interface ICronProvider
+{
+  Task<string> Schedule(string @name, string @cron, Func<Task> @handler, JsonElement? @options = null);
+  Task Cancel(string @jobId);
+  Task<JsonElement[]> List();
+  Task Pause(string @jobId);
+  Task Resume(string @jobId);
+  Task RunNow(string @jobId);
+  Task Close() => Task.CompletedTask;
+}
+
+[PublishedPackage("@molecule/api-cron")]
+public sealed class CronApi(Bonds registry) : ProviderFacade<ICronProvider>(
+    registry, "cron", "Cron provider not configured. Bond one first using bond('cron', provider).")
+{
+  [PublishedExport("schedule")]
+  public Task<string> Schedule(string @name, string @cron, Func<Task> @handler, JsonElement? @options = null) => GetProvider().Schedule(@name, @cron, @handler, @options);
+  [PublishedExport("cancel")]
+  public Task Cancel(string @jobId) => GetProvider().Cancel(@jobId);
+  [PublishedExport("list")]
+  public Task<JsonElement[]> List() => GetProvider().List();
+  [PublishedExport("pause")]
+  public Task Pause(string @jobId) => GetProvider().Pause(@jobId);
+  [PublishedExport("resume")]
+  public Task Resume(string @jobId) => GetProvider().Resume(@jobId);
+  [PublishedExport("runNow")]
+  public Task RunNow(string @jobId) => GetProvider().RunNow(@jobId);
+  [PublishedExport("close")]
+  public Task Close() => GetProvider().Close();
+}
+
+public interface IImportExportProvider
+{
+  Task<JsonElement> ImportCSV(string @table, Stream @data, JsonElement? @options = null);
+  Task<JsonElement> ImportJSON(string @table, JsonElement[] @data, JsonElement? @options = null);
+  Task<byte[]> ExportCSV(string @table, JsonElement? @query = null);
+  Task<JsonElement[]> ExportJSON(string @table, JsonElement? @query = null);
+  Task<byte[]> ExportExcel(string @table, JsonElement? @query = null);
+  Task<JsonElement> GetJobStatus(string @jobId);
+}
+
+[PublishedPackage("@molecule/api-import-export")]
+public sealed class ImportExportApi(Bonds registry) : ProviderFacade<IImportExportProvider>(
+    registry, "import-export", "ImportExport provider not configured. Bond one first using bond('import-export', provider).")
+{
+  [PublishedExport("importCSV")]
+  public Task<JsonElement> ImportCSV(string @table, Stream @data, JsonElement? @options = null) => GetProvider().ImportCSV(@table, @data, @options);
+  [PublishedExport("importJSON")]
+  public Task<JsonElement> ImportJSON(string @table, JsonElement[] @data, JsonElement? @options = null) => GetProvider().ImportJSON(@table, @data, @options);
+  [PublishedExport("exportCSV")]
+  public Task<byte[]> ExportCSV(string @table, JsonElement? @query = null) => GetProvider().ExportCSV(@table, @query);
+  [PublishedExport("exportJSON")]
+  public Task<JsonElement[]> ExportJSON(string @table, JsonElement? @query = null) => GetProvider().ExportJSON(@table, @query);
+  [PublishedExport("exportExcel")]
+  public Task<byte[]> ExportExcel(string @table, JsonElement? @query = null) => GetProvider().ExportExcel(@table, @query);
+  [PublishedExport("getJobStatus")]
+  public Task<JsonElement> GetJobStatus(string @jobId) => GetProvider().GetJobStatus(@jobId);
+}
+
 public interface IAgentTranscriptProvider
 {
   bool Detect(JsonElement @input);
@@ -919,6 +1006,9 @@ internal static class FacadeRegistration
     services.AddSingleton<EncryptionApi>();
     services.AddSingleton<GeolocationApi>();
     services.AddSingleton<PdfApi>();
+    services.AddSingleton<MultiTenancyApi>();
+    services.AddSingleton<CronApi>();
+    services.AddSingleton<ImportExportApi>();
     services.AddSingleton<AgentTranscriptApi>();
     services.AddSingleton<AuditApi>();
     services.AddSingleton<ComplianceApi>();

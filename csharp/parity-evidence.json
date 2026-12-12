@@ -379,6 +379,28 @@
     "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Core/Providers.cs"],
     "status": "verified"
   },
+  "@molecule/api-analytics-mixpanel": {
+    "checks": [
+      {
+        "case": "PublishedEventProperties",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/AnalyticsVendorTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Api/Vendors.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-analytics-posthog": {
+    "checks": [
+      {
+        "case": "PublishedEventProperties",
+        "mode": "stub-server",
+        "path": "csharp/Molecule.Tests/AnalyticsVendorTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Api/Vendors.cs"],
+    "status": "partial"
+  },
   "@molecule/api-audit": {
     "checks": [
       {
@@ -537,6 +559,20 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/Config.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-cron": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-crypto-prices": {
@@ -808,6 +844,20 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/HttpApi.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-import-export": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-instance-leadership": {
@@ -1384,6 +1434,20 @@
     "implementation": ["csharp/Molecule.Core/ValidationMiddleware.cs"],
     "status": "verified"
   },
+  "@molecule/api-multi-tenancy": {
+    "checks": [
+      {
+        "case": "EveryDelegatedExportMatchesPublishedCalls",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/DelegationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/Delegates.g.cs",
+      "csharp/Molecule.Core/ProviderFacade.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-notifications": {
     "checks": [
       {
@@ -1926,6 +1990,28 @@
     ],
     "implementation": ["csharp/Molecule.Api/Storage.cs"],
     "status": "partial"
+  },
+  "@molecule/api-upstream-balancer": {
+    "checks": [
+      {
+        "case": "PublishedRotationAndFailover",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/UpstreamTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Upstream.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-upstream-balancer-default": {
+    "checks": [
+      {
+        "case": "PublishedRotationAndFailover",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/UpstreamTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Upstream.cs"],
+    "status": "verified"
   },
   "@molecule/api-utilities-validation": {
     "checks": [

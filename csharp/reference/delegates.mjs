@@ -41,6 +41,12 @@ for (const [name, methods] of Object.entries(packages)) {
   const calls = []
   for (const { name: method, args, result } of methods) {
     let recorded
+    const cron = category === 'cron' && method === 'schedule'
+    const tenancy = method === 'getTenantMiddleware'
+    const stream = method === 'importCSV'
+    if (cron) args[2] = async () => 'ran'
+    if (stream) args[1] = Buffer.from(args[1], 'base64')
+    const middleware = (_req, _res, next) => next()
     const provider = new Proxy(
       {},
       {
@@ -49,7 +55,7 @@ for (const [name, methods] of Object.entries(packages)) {
           (...actual) => {
             if (key === 'registerHelper') actual[1] = actual[1]('one', 'two')
             recorded = [key, actual]
-            return result
+            return tenancy ? middleware : result
           },
       },
     )
@@ -60,7 +66,16 @@ for (const [name, methods] of Object.entries(packages)) {
     if (optional) assert.equal(api.getOptionalProvider(), provider)
     if (method === 'registerHelper') args[1] = (...values) => values.join('-')
     const value = await api[method](...args)
-    calls.push([...recorded, value])
+    if (cron) {
+      assert.equal(recorded[1][2], args[2])
+      recorded[1][2] = await recorded[1][2]()
+    }
+    if (stream) {
+      assert.equal(recorded[1][1], args[1])
+      recorded[1][1] = recorded[1][1].toString('base64')
+    }
+    if (tenancy) assert.equal(value, middleware)
+    calls.push([...recorded, tenancy ? value({}, {}, () => true) : value])
     const failure = new Error(method)
     api.setProvider(
       new Proxy(

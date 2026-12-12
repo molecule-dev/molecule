@@ -1199,7 +1199,15 @@
       "version": "1.0.5",
       "sourceSha256": "0cbc46c1e7f76017918c01c3b1c4607a7a4c712619bd5322e90f4414eecc0222",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedEventProperties",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AnalyticsVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Api/Vendors.cs"]
     },
     "@molecule/api-analytics-posthog": {
       "group": "bonds",
@@ -1207,7 +1215,15 @@
       "version": "1.0.4",
       "sourceSha256": "6d9edf305621bf9b372f457f55a4d48b21236ef102db0d0df571cd93e8c859bd",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedEventProperties",
+          "mode": "stub-server",
+          "path": "csharp/Molecule.Tests/AnalyticsVendorTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Analytics.cs", "csharp/Molecule.Api/Vendors.cs"]
     },
     "@molecule/api-animation-renderer": {
       "group": "utilities",
@@ -1802,7 +1818,18 @@
       "version": "1.0.4",
       "sourceSha256": "6163d032a673762966882512eab5de2dc52bdb37c8f86e0bf5edac8b381b71eb",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EveryDelegatedExportMatchesPublishedCalls",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DelegationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
@@ -2818,7 +2845,18 @@
       "version": "1.0.5",
       "sourceSha256": "4c1a4e8e6a00b363355f18a4babb91b176a7a0d470e6a490ce11e41d971c06f4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EveryDelegatedExportMatchesPublishedCalls",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DelegationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-import-export-csv": {
       "group": "bonds",
@@ -3894,7 +3932,18 @@
       "version": "1.0.4",
       "sourceSha256": "24a6d463c0882467f19db326fb35caa6381827780c10be6354b430302a81e4b2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "EveryDelegatedExportMatchesPublishedCalls",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/DelegationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/Delegates.g.cs",
+        "csharp/Molecule.Core/ProviderFacade.cs"
+      ]
     },
     "@molecule/api-multi-tenancy-schema": {
       "group": "bonds",
@@ -6300,7 +6349,15 @@
       "version": "1.1.2",
       "sourceSha256": "7da098f659ba48a0e379d5aed2d9d5ac047bd289d778730162bb0fe8f09a6c3c",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRotationAndFailover",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/UpstreamTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Upstream.cs"]
     },
     "@molecule/api-upstream-balancer-default": {
       "group": "bonds",
@@ -6308,7 +6365,15 @@
       "version": "1.1.1",
       "sourceSha256": "45a9f825c6a21da44713658ca0dfb3cbc75e5c64fa34fb443b3a3968c95a1b0e",
       "dependencies": ["@molecule/api-upstream-balancer"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedRotationAndFailover",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/UpstreamTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Upstream.cs"]
     },
     "@molecule/api-uptime": {
       "group": "core",

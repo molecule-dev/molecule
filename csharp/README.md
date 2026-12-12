@@ -1,0 +1,56 @@
+# Molecule for ASP.NET Core
+
+This .NET 10 solution is a work in progress. [PARITY.md](PARITY.md) summarizes coverage by group. [The inventory](parity.json) links each port to its implementation and contract tests. Check a package’s status before depending on it. A provider interface and a concrete vendor implementation have separate entries.
+
+## Run locally
+
+From the repository’s `csharp` directory, run the following commands with the .NET 10 SDK, Node 24 and Python 3 available.
+
+```sh
+npm ci --prefix reference --ignore-scripts
+dotnet build -warnaserror
+dotnet test --no-build --filter FullyQualifiedName~UserTests
+ASPNETCORE_ENVIRONMENT=Development dotnet run --no-launch-profile --project Molecule.Api
+```
+
+With the default settings, the API listens on `http://127.0.0.1:4000` and serves `GET /health`. Development creates a local SQLite database and persists signing keys under the API’s ignored `.keys/development` directory. Outside development, supply an RSA key of at least 2048 bits through `JWT_PRIVATE_KEY` or the environment-specific directory under `JWT_KEYS_DIR`. Keep private keys out of source control.
+
+To use PostgreSQL, set `DatabaseProvider=postgresql` and supply `ConnectionStrings__Database` through your environment. Use a dedicated test database for contract runs. The API initializes its tables on startup.
+
+## Select a provider
+
+`Molecule.Core` defines the contracts and registers facades with ASP.NET Core dependency injection. `Molecule.Api` selects providers from the `injected` configuration array. For example, set `injected__0=@molecule/api-queue-memory` for local work. For RabbitMQ, change that entry to `@molecule/api-queue-rabbitmq` and configure `RABBITMQ_URL`. Resolve the same `QueueApi` in both cases.
+
+```csharp
+var queues = app.Services.GetRequiredService<QueueApi>();
+var queue = queues.ManagedQueue("jobs");
+await queue.SendAsync(new() { ["body"] = "example" });
+var batch = await queue.ReceiveAsync(new() { ["maxMessages"] = 1 });
+foreach (var delivery in batch)
+{
+    var message = delivery!.AsObject();
+    Console.WriteLine(message["body"]);
+    await queue.AckAsync(message);
+}
+```
+
+To add another provider in a custom host, call `services.AddMolecule()` and register the implementation with `AddBond` or `AddBondFactory`. Factories resolve a keyed singleton through the container and let the container dispose it. Register one active singleton per category. Named registrations additionally take a provider name.
+
+## Verify the port
+
+The [CI workflow](../.github/workflows/ci.yml) defines the service versions, ports, and test environment variables in `csharp-parity`. Use isolated instances of PostgreSQL with pgvector, MySQL, Redis, Memcached, RabbitMQ, Meilisearch, Typesense, Chroma, MinIO and Mailpit. The live tests write disposable records, queues, and collections. Set `MOLECULE_LIVE_SERVICES=1` and the workflow’s `MOLECULE_TEST_*` settings before running the full suite.
+
+```sh
+dotnet format --verify-no-changes
+dotnet build -warnaserror
+python3 scripts/sync-providers.py --check
+node scripts/sync-ai-prompts.mjs --check
+node scripts/sync-secret-definitions.mjs --check
+node scripts/sync-catalogs.mjs --check
+dotnet test --no-build --logger 'trx;LogFileName=contracts.trx' --results-directory TestResults
+python3 scripts/parity.py --check --results TestResults/contracts.trx
+```
+
+The xUnit suite runs Node reference programs against pinned published npm packages. Model responses and many vendor requests use local fixtures. To run read-only metadata checks with credentials supplied by the environment, use `MOLECULE_VENDOR_LIVE=1 dotnet test --filter FullyQualifiedName~VendorAccessTests`. Passing a metadata check alone does not establish parity for the vendor bond.
+
+After merging changes from main, review TypeScript source and package versions. Update the exact npm pins, the port and its tests together. Run the relevant sync commands without `--check` to regenerate assets. Shared catalog files live under `rust/crates` and are embedded into the .NET assembly. Record test evidence in `parity-evidence.json`, regenerate the inventory with `python3 scripts/parity.py`, then run all gates above. Leave incomplete ports marked partial.

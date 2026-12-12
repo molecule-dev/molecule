@@ -32,6 +32,9 @@ public sealed class DelegationTests
   {
     type = Nullable.GetUnderlyingType(type) ?? type;
     if (type == typeof(Task) || type == typeof(void)) return null;
+    if (type == typeof(HttpMiddleware)) return new HttpMiddleware((context, next) => next(context));
+    if (type == typeof(Func<Task>)) return new Func<Task>(() => Task.CompletedTask);
+    if (type == typeof(Stream)) return new MemoryStream([1, 2, 3]);
     if (type == typeof(byte[][])) return new byte[][] { [1, 2], [4, 5] };
     if (type == typeof(TemplateHelper)) return new TemplateHelper(values => string.Join("-", values));
     if (type == typeof(TemplateOptions)) return new TemplateOptions(true);
@@ -102,6 +105,26 @@ public sealed class DelegationTests
           var returned = await Call(method, instance, args);
           var target = provider.Called!;
           var invocation = args.ToArray();
+          if (returned is HttpMiddleware middleware)
+          {
+            Assert.Same(provider.Result, middleware);
+            var called = false;
+            await middleware(new Microsoft.AspNetCore.Http.DefaultHttpContext(), _ => { called = true; return Task.CompletedTask; });
+            Assert.True(called);
+            provider.Result = returned = called;
+          }
+          if (instance is CronApi && name == "schedule")
+          {
+            var callback = Assert.IsType<Func<Task>>(args[2]);
+            Assert.Same(callback, provider.Arguments![2]);
+            await callback();
+            args[2] = provider.Arguments[2] = "ran";
+          }
+          if (args.ElementAtOrDefault(1) is MemoryStream data)
+          {
+            Assert.Same(data, provider.Arguments![1]);
+            args[1] = provider.Arguments[1] = Convert.ToBase64String(data.ToArray());
+          }
           if (args.FirstOrDefault() is ScheduledTask scheduled) Assert.Same(scheduled, provider.Arguments![0]);
           if (args.LastOrDefault() is TemplateHelper helper)
           {
@@ -124,7 +147,7 @@ public sealed class DelegationTests
       if (instance is ExternalAuthApi external) guard = Assert.Throws<InvalidOperationException>(() => { _ = external.VerifyUserToken("example"); }).Message;
       actual[package] = new { missing, calls, guard };
     }
-    Assert.Equal(39, requests.Count);
+    Assert.Equal(42, requests.Count);
     var expected = JsonNode.Parse(await Published.Run("delegates.mjs", JsonSerializer.Serialize(requests)))!;
     foreach (var (name, observed) in actual)
       Assert.True(JsonNode.DeepEquals(expected[name], JsonSerializer.SerializeToNode(observed)), name);
