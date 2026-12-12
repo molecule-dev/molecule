@@ -54,6 +54,61 @@
     ],
     "sourceSha256": "eb2121bb2127ce8166058b2bc3b2cdd4c5cb889a771e60b98f2f62246af5bf5f"
   },
+  "@molecule/app-action-menu-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "action menu disables items, follows links and dismisses by escape or outside tap"
+      }
+    ],
+    "sourceSha256": "892f460524bdf03605c92c4ab25005124ea8de0eec13965edb44a515c3a291be"
+  },
+  "@molecule/app-action-menu-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "action menu disables items, follows links and dismisses by escape or outside tap"
+      }
+    ],
+    "sourceSha256": "3766628dc4d558a407da101e60814cbd9a50d359b8c8382da31eeed1aa3b80c8"
+  },
+  "@molecule/app-action-menu-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "action menu disables items, follows links and dismisses by escape or outside tap"
+      }
+    ],
+    "sourceSha256": "71faa03c4240230f00196aa30a21797d1111a8e61b79f7b99e98ca7dcf81accc"
+  },
+  "@molecule/app-action-menu-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "action menu disables items, follows links and dismisses by escape or outside tap"
+      }
+    ],
+    "sourceSha256": "d525398cb51d4ff52f45be1ae32a5f602245970a9247be4df0e9861dacab9cff"
+  },
+  "@molecule/app-action-menu-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "action menu disables items, follows links and dismisses by escape or outside tap"
+      }
+    ],
+    "sourceSha256": "cca3c31b3f28ed632d12679f1de271c3ac3da1ce3d457148c3b9b723e4538e6c"
+  },
   "@molecule/app-activity-feed-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/activity.dart"],
@@ -2140,6 +2195,116 @@
     ],
     "sourceSha256": "ba2925afc6cbb083802b5e40e29b6265472278444e9b63aa1dfffc712f11e443"
   },
+  "@molecule/app-filter-bar-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/filters.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "filter bar patches controlled fields, retains multi input and unrelated range endpoints"
+      }
+    ],
+    "sourceSha256": "0c739ff5105c4d047cc14e2eaf58cddc966320e8c62ee42f76f6ec90bb8d641a"
+  },
+  "@molecule/app-filter-bar-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/filters.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "filter bar patches controlled fields, retains multi input and unrelated range endpoints"
+      }
+    ],
+    "sourceSha256": "09ae238d946a96a247731b06c8047eb138b51c2b3116b2df54d359271075e8b0"
+  },
+  "@molecule/app-filter-bar-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/filters.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "filter bar patches controlled fields, retains multi input and unrelated range endpoints"
+      }
+    ],
+    "sourceSha256": "4803f6f67029f69ef8360fa9a79dae96d31ffc9d7b4fe83ba598b396f1ba64c0"
+  },
+  "@molecule/app-filter-bar-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/filters.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "filter bar patches controlled fields, retains multi input and unrelated range endpoints"
+      }
+    ],
+    "sourceSha256": "b489a6783f32b6cd35e0273dcbc9132903c728d96323c9f67fea1d4fd4b9b540"
+  },
+  "@molecule/app-filter-bar-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/filters.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "filter bar patches controlled fields, retains multi input and unrelated range endpoints"
+      }
+    ],
+    "sourceSha256": "684bbf350c06a2e37ac003d4ab41e0006bc9c6db4c3fddc2edd8fe230ab46015"
+  },
+  "@molecule/app-floating-action-button-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "floating action positions, tooltip toggles and link dispatch respect size"
+      }
+    ],
+    "sourceSha256": "5b446fe3fb67a08d789cb3b2775e28715e0345fd0dd03773ed51f1f9a710a3f4"
+  },
+  "@molecule/app-floating-action-button-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "floating action positions, tooltip toggles and link dispatch respect size"
+      }
+    ],
+    "sourceSha256": "1e778264393c66ffb442120b8d79d0a151687f8d41b42571bcd196a4673146e0"
+  },
+  "@molecule/app-floating-action-button-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "floating action positions, tooltip toggles and link dispatch respect size"
+      }
+    ],
+    "sourceSha256": "4b7403662b7d195b151df9cec847ed1751895b410877ec646db46b5787f8c94c"
+  },
+  "@molecule/app-floating-action-button-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "floating action positions, tooltip toggles and link dispatch respect size"
+      }
+    ],
+    "sourceSha256": "6c8dcc94bf600fbca50da390ac6c439ad9794d6f34b497e3c5cd7ccd7e2716bd"
+  },
+  "@molecule/app-floating-action-button-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "floating action positions, tooltip toggles and link dispatch respect size"
+      }
+    ],
+    "sourceSha256": "b84864926f1f1debcf7f99c4f89ebc3cbdf7965f64330671b29635ea36b4b03a"
+  },
   "@molecule/app-forms": {
     "status": "partial",
     "implementation": ["packages/molecule_providers/lib/src/forms.dart"],
@@ -2229,6 +2394,61 @@
       }
     ],
     "sourceSha256": "72f1e09d3a4370f533d16df4d52c40dc575a2f8bc166298ae8b2e6b8a065db73"
+  },
+  "@molecule/app-help-button-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "help action reveals a notification and dispatches help or navigation"
+      }
+    ],
+    "sourceSha256": "462bc1c273ac9a620de291d117648ddba31a9118e0b4397d492527603e6c53a2"
+  },
+  "@molecule/app-help-button-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "help action reveals a notification and dispatches help or navigation"
+      }
+    ],
+    "sourceSha256": "cc1c53bd7b0e99b4dae11d8171a407cff8dbdaa7911a5af864328df5edac28bb"
+  },
+  "@molecule/app-help-button-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "help action reveals a notification and dispatches help or navigation"
+      }
+    ],
+    "sourceSha256": "377aa90db90f4612f6baac75afba67df42381a86840123a58dbaae23d238a740"
+  },
+  "@molecule/app-help-button-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "help action reveals a notification and dispatches help or navigation"
+      }
+    ],
+    "sourceSha256": "b46455f918880a67f6c55161313d8ae0040daf6aa7474d87322ed58558131602"
+  },
+  "@molecule/app-help-button-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "help action reveals a notification and dispatches help or navigation"
+      }
+    ],
+    "sourceSha256": "93bc5e7abf1f6a1ace15462b72c1d293806c25a03ebc490688d8852fd2bd1d0b"
   },
   "@molecule/app-hero-metric-card-angular": {
     "status": "verified",
@@ -5669,6 +5889,61 @@
     ],
     "sourceSha256": "ce694c797803cb0388b0285c72ab541ec4fd8c70dcfcf9057735340755f87716"
   },
+  "@molecule/app-section-divider-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "section divider positions the label or collapses to a plain line"
+      }
+    ],
+    "sourceSha256": "6e98701eea0ee2ba146e41738662bdea21804acacc9ec09c671830b8a18aef4a"
+  },
+  "@molecule/app-section-divider-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "section divider positions the label or collapses to a plain line"
+      }
+    ],
+    "sourceSha256": "66c4e5f9a4c3724c043eb08b4c4a395f7342fc0d74479cda767a44e1c83b0468"
+  },
+  "@molecule/app-section-divider-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "section divider positions the label or collapses to a plain line"
+      }
+    ],
+    "sourceSha256": "e57da58288ba9785280ecd28293a71a42bbac88c2d5607a7f21a4c4b5cc8dab8"
+  },
+  "@molecule/app-section-divider-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "section divider positions the label or collapses to a plain line"
+      }
+    ],
+    "sourceSha256": "68736c99205f1506521e7e67bcd7bd513318195a55f474025a22ed73a92b8bc5"
+  },
+  "@molecule/app-section-divider-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "section divider positions the label or collapses to a plain line"
+      }
+    ],
+    "sourceSha256": "b444c6529b58c7fef6c56cd094f6567de7234088bd7d65da59020d1e6271cf98"
+  },
   "@molecule/app-settings-actions-bar-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/settings.dart"],
@@ -6168,6 +6443,61 @@
         "case": "storage swaps preserve separate namespaces and delete native tokens on logout"
       }
     ]
+  },
+  "@molecule/app-tab-filter-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "tab filter pins the default without duplicates, preserves zero counts and disabled state"
+      }
+    ],
+    "sourceSha256": "9cffbf0af291cb5e2459075ac33a2cca7967c269eea4cd41f858116d5bd3af41"
+  },
+  "@molecule/app-tab-filter-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "tab filter pins the default without duplicates, preserves zero counts and disabled state"
+      }
+    ],
+    "sourceSha256": "be7961b65f399bf89e88f6d8765a1b3fa014274dbd33c6b565f735b0b40fbdc1"
+  },
+  "@molecule/app-tab-filter-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "tab filter pins the default without duplicates, preserves zero counts and disabled state"
+      }
+    ],
+    "sourceSha256": "7f11633a1baa374166ecfcbf3ada1ee6d40aa2b2412b196b19c9cfb1c2fd1ad2"
+  },
+  "@molecule/app-tab-filter-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "tab filter pins the default without duplicates, preserves zero counts and disabled state"
+      }
+    ],
+    "sourceSha256": "35f3a1d75166b315adfb90ac7b1650cf67e62a939a0ee9489163f09c90a9b288"
+  },
+  "@molecule/app-tab-filter-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/actions_test.dart",
+        "case": "tab filter pins the default without duplicates, preserves zero counts and disabled state"
+      }
+    ],
+    "sourceSha256": "a335d80f9a58c5ee5ed079b89df4644ea32b41ec2aedf06bad8c532a622a2d7a"
   },
   "@molecule/app-theme": {
     "status": "verified",

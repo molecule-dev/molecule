@@ -27,3 +27,5 @@ export 'src/strength.dart';
 export 'src/auth_shell.dart';
 export 'src/settings.dart';
 export 'src/sharing.dart';
+export 'src/actions.dart';
+export 'src/filters.dart';
