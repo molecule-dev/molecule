@@ -1,0 +1,96 @@
+"""Generate the frontend inventory and reconcile evidence against Gradle's JUnit XML reports."""
+import xml.etree.ElementTree as ET
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+ROOT = HERE.parent
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def passing_cases(directory):
+    passed = set()
+    for report in directory.glob("TEST-*.xml"):
+        suite = ET.parse(report).getroot()
+        if suite.tag != "testsuite" or int(suite.attrib["errors"]) or int(suite.attrib["failures"]):
+            raise ValueError(f"Failed run: {report}")
+        cases = suite.findall("testcase")
+        if len(cases) != int(suite.attrib["tests"]):
+            raise ValueError(f"Incomplete run: {report}")
+        for case in cases:
+            if not any(case.find(tag) is not None for tag in ("skipped", "failure", "error")):
+                passed.add((case.attrib["classname"], case.attrib["name"].removesuffix("[jvm]")))
+    if not passed:
+        raise ValueError(f"No passing tests in {directory}")
+    return passed
+
+
+def digest(package):
+    h = hashlib.sha256()
+    for path in sorted([package / "package.json", *(package / "src").rglob("*")]):
+        if path.is_file():
+            h.update(path.relative_to(package).as_posix().encode() + b"\0")
+            h.update(hashlib.sha256(path.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def inventory(passed):
+    claims = load(HERE / "parity-evidence.json")
+    packages = {}
+    for pattern in load(ROOT / "package.json")["workspaces"]:
+        if not pattern.startswith("packages/app/"):
+            continue
+        for manifest in ROOT.glob(pattern + "/package.json"):
+            data = load(manifest)
+            name = data["name"]
+            if not name.startswith("@molecule/app-") or name in packages:
+                raise ValueError(f"Unexpected or duplicate name {name}")
+            source = manifest.parent.relative_to(ROOT)
+            entry = dict(group=source.parts[2], source=source.as_posix(),
+                         sourceSha256=digest(manifest.parent), version=data["version"],
+                         status="unported")
+            if name in claims:
+                claim = claims.pop(name)
+                if claim["status"] not in ("partial", "verified") or not claim["implementation"]:
+                    raise ValueError(name)
+                for path in claim["implementation"]:
+                    target = (HERE / path).resolve()
+                    if not target.is_relative_to(HERE / "src") or not target.is_file() or not target.relative_to(HERE / "src").parts[0].endswith("Main") or target.suffix != ".kt":
+                        raise ValueError(f"{name}: missing implementation {path}")
+                if claim["status"] == "verified":
+                    if args.check and passed is None:
+                        raise ValueError("Verified packages require --reports build/test-results/jvmTest")
+                    if not claim["evidence"] or claim["sourceSha256"] != entry["sourceSha256"]:
+                        raise ValueError(f"{name}: missing or outdated evidence")
+                for test in claim.get("evidence", []):
+                    key = (test["class"], test["case"])
+                    if not key[0].startswith("dev.molecule.") or not key[1]:
+                        raise ValueError(key)
+                    if passed is not None and key not in passed:
+                        raise ValueError(f"{name}: no passing result for {key}")
+                entry.update(status=claim["status"], implementation=claim["implementation"],
+                             evidence=claim.get("evidence", []))
+            packages[name] = entry
+    if claims or not packages:
+        raise ValueError(f"Inventory mismatch: {list(claims)}")
+    return {"schemaVersion": 1, "packages": dict(sorted(packages.items()))}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--reports", type=Path)
+    args = parser.parse_args()
+    result = inventory(passing_cases(args.reports) if args.reports else None)
+    path = HERE / "parity.json"
+    if args.check:
+        if result != load(path):
+            raise SystemExit("Stale kotlin/parity.json. Run python3 kotlin/scripts/parity.py")
+    else:
+        path.write_text(json.dumps(result, indent=2) + "\n")
+    print(len(result["packages"]), "frontend packages")
