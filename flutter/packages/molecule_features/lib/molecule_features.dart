@@ -45,3 +45,4 @@ export 'src/image_canvas.dart';
 export 'src/mind.dart';
 export 'src/flow.dart';
 export 'src/canvas.dart';
+export 'src/vector.dart';

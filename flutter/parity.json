@@ -2776,35 +2776,110 @@
       "source": "packages/app/features/canvas-engine-angular",
       "sourceSha256": "98dc798c46ecce4e2fbaa24ba586cf1f24942a4442d41c26d46b14ec4c32d732",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/vector.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector bounds, recursive group moves, reversed lines and snapping"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector distribution equalizes gaps and preserves endpoints, history truncates and branches"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector marquee selects intersecting layers, scaled multi-sample drag snaps with one undo"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-react": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-react",
       "sourceSha256": "07f0ec64a25ed2e473ad3c3f75452780e34b1306a36ca67006134c1308448efa",
       "version": "4.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/vector.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector bounds, recursive group moves, reversed lines and snapping"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector distribution equalizes gaps and preserves endpoints, history truncates and branches"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector marquee selects intersecting layers, scaled multi-sample drag snaps with one undo"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-solid": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-solid",
       "sourceSha256": "e834f50e64d045f064a45caa42e0c0a0a0192b967f851a58301ec7240c9d683b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/vector.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector bounds, recursive group moves, reversed lines and snapping"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector distribution equalizes gaps and preserves endpoints, history truncates and branches"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector marquee selects intersecting layers, scaled multi-sample drag snaps with one undo"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-svelte": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-svelte",
       "sourceSha256": "f1c042e3b220e9effa9d21b0a2b1b9a45d9eabefa6f06357cbf8b338bd978f6a",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/vector.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector bounds, recursive group moves, reversed lines and snapping"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector distribution equalizes gaps and preserves endpoints, history truncates and branches"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector marquee selects intersecting layers, scaled multi-sample drag snaps with one undo"
+        }
+      ]
     },
     "@molecule/app-canvas-engine-vue": {
       "group": "features",
       "source": "packages/app/features/canvas-engine-vue",
       "sourceSha256": "c8eb922f0ee81f1562ea70b0c3368b3ec7cf28aba1370a00e9c0bcd8690e6080",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/vector.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector bounds, recursive group moves, reversed lines and snapping"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector distribution equalizes gaps and preserves endpoints, history truncates and branches"
+        },
+        {
+          "path": "packages/molecule_features/test/vector_test.dart",
+          "case": "vector marquee selects intersecting layers, scaled multi-sample drag snaps with one undo"
+        }
+      ]
     },
     "@molecule/app-canvas-logic": {
       "group": "features",
