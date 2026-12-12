@@ -1,0 +1,1029 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "middleware.error.badRequest": "Ongeldige versoek.",
+      "middleware.error.fileTooLarge": "Die lêer is groter as {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Hierdie lêertipe word nie toegelaat nie. Toegelate tipes: {{types}}.",
+      "middleware.error.fileMissing": "Stuur 'n lêer in die \"{{field}}\"-veld.",
+      "middleware.error.tooManyFiles": "Te veel lêers. Die limiet is {{max}}.",
+      "middleware.error.unexpectedFile": "Stuur die lêer in die \"{{expected}}\"-veld, nie \"{{field}}\" nie.",
+      "middleware.error.notMultipart": "Stuur die lêer as multipart/form-data in die \"{{field}}\"-veld.",
+      "middleware.error.payloadTooLarge": "Die versoek is te groot."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "middleware.error.badRequest": "ልክ ያልሆነ ጥያቄ።",
+      "middleware.error.fileTooLarge": "ፋይሉ ከ{{limit}} ይበልጣል።",
+      "middleware.error.fileTypeNotAllowed": "ይህ የፋይል አይነት አይፈቀድም። የተፈቀዱ አይነቶች፦ {{types}}።",
+      "middleware.error.fileMissing": "በ\"{{field}}\" መስክ ውስጥ ፋይል ይላኩ።",
+      "middleware.error.tooManyFiles": "በጣም ብዙ ፋይሎች። ገደቡ {{max}} ነው።",
+      "middleware.error.unexpectedFile": "ፋይሉን በ\"{{field}}\" ሳይሆን በ\"{{expected}}\" መስክ ይላኩ።",
+      "middleware.error.notMultipart": "ፋይሉን እንደ multipart/form-data በ\"{{field}}\" መስክ ይላኩ።",
+      "middleware.error.payloadTooLarge": "ጥያቄው በጣም ትልቅ ነው።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "middleware.error.badRequest": "طلب غير صالح.",
+      "middleware.error.fileTooLarge": "الملف أكبر من {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "نوع الملف هذا غير مسموح به. الأنواع المسموح بها: {{types}}.",
+      "middleware.error.fileMissing": "أرسل ملفًا في الحقل \"{{field}}\".",
+      "middleware.error.tooManyFiles": "عدد الملفات كبير جدًا. الحد الأقصى هو {{max}}.",
+      "middleware.error.unexpectedFile": "أرسل الملف في الحقل \"{{expected}}\"، وليس \"{{field}}\".",
+      "middleware.error.notMultipart": "أرسل الملف بتنسيق multipart/form-data في الحقل \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "الطلب كبير جدًا."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "middleware.error.badRequest": "Yanlış sorğu.",
+      "middleware.error.fileTooLarge": "Fayl {{limit}} həddindən böyükdür.",
+      "middleware.error.fileTypeNotAllowed": "Bu fayl növünə icazə verilmir. İcazə verilən növlər: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" sahəsində fayl göndərin.",
+      "middleware.error.tooManyFiles": "Fayl sayı çoxdur. Limit: {{max}}.",
+      "middleware.error.unexpectedFile": "Faylı \"{{field}}\" deyil, \"{{expected}}\" sahəsində göndərin.",
+      "middleware.error.notMultipart": "Faylı \"{{field}}\" sahəsində multipart/form-data kimi göndərin.",
+      "middleware.error.payloadTooLarge": "Sorğu çox böyükdür."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "middleware.error.badRequest": "Няправільны запыт.",
+      "middleware.error.fileTooLarge": "Файл большы за {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Гэты тып файла не дазволены. Дазволеныя тыпы: {{types}}.",
+      "middleware.error.fileMissing": "Адпраўце файл у полі \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Занадта шмат файлаў. Ліміт: {{max}}.",
+      "middleware.error.unexpectedFile": "Адпраўце файл у полі \"{{expected}}\", а не \"{{field}}\".",
+      "middleware.error.notMultipart": "Адпраўце файл як multipart/form-data у полі \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Запыт занадта вялікі."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "middleware.error.badRequest": "Невалидна заявка.",
+      "middleware.error.fileTooLarge": "Файлът е по-голям от {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Този тип файл не е разрешен. Разрешени типове: {{types}}.",
+      "middleware.error.fileMissing": "Изпратете файл в полето \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Твърде много файлове. Ограничението е {{max}}.",
+      "middleware.error.unexpectedFile": "Изпратете файла в полето \"{{expected}}\", а не в \"{{field}}\".",
+      "middleware.error.notMultipart": "Изпратете файла като multipart/form-data в полето \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Заявката е твърде голяма."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "middleware.error.badRequest": "অবৈধ অনুরোধ।",
+      "middleware.error.fileTooLarge": "ফাইলটি {{limit}}-এর চেয়ে বড়।",
+      "middleware.error.fileTypeNotAllowed": "এই ধরনের ফাইল অনুমোদিত নয়। অনুমোদিত ধরন: {{types}}।",
+      "middleware.error.fileMissing": "\"{{field}}\" ফিল্ডে একটি ফাইল পাঠান।",
+      "middleware.error.tooManyFiles": "অনেক বেশি ফাইল। সীমা হলো {{max}}।",
+      "middleware.error.unexpectedFile": "ফাইলটি \"{{field}}\" নয়, \"{{expected}}\" ফিল্ডে পাঠান।",
+      "middleware.error.notMultipart": "ফাইলটি multipart/form-data হিসেবে \"{{field}}\" ফিল্ডে পাঠান।",
+      "middleware.error.payloadTooLarge": "অনুরোধটি অনেক বড়।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "middleware.error.badRequest": "Nevažeći zahtjev.",
+      "middleware.error.fileTooLarge": "Datoteka je veća od {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ova vrsta datoteke nije dozvoljena. Dozvoljene vrste: {{types}}.",
+      "middleware.error.fileMissing": "Pošaljite datoteku u polju \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Previše datoteka. Ograničenje je {{max}}.",
+      "middleware.error.unexpectedFile": "Pošaljite datoteku u polju \"{{expected}}\", a ne \"{{field}}\".",
+      "middleware.error.notMultipart": "Pošaljite datoteku kao multipart/form-data u polju \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Zahtjev je prevelik."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "middleware.error.badRequest": "Sol·licitud incorrecta.",
+      "middleware.error.fileTooLarge": "El fitxer és més gran de {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Aquest tipus de fitxer no està permès. Tipus permesos: {{types}}.",
+      "middleware.error.fileMissing": "Envieu un fitxer al camp \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Massa fitxers. El límit és {{max}}.",
+      "middleware.error.unexpectedFile": "Envieu el fitxer al camp \"{{expected}}\", no a \"{{field}}\".",
+      "middleware.error.notMultipart": "Envieu el fitxer com a multipart/form-data al camp \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "La sol·licitud és massa gran."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "middleware.error.badRequest": "Chybný požadavek.",
+      "middleware.error.fileTooLarge": "Soubor je větší než {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Tento typ souboru není povolen. Povolené typy: {{types}}.",
+      "middleware.error.fileMissing": "Odešlete soubor v poli \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Příliš mnoho souborů. Limit je {{max}}.",
+      "middleware.error.unexpectedFile": "Odešlete soubor v poli \"{{expected}}\", ne \"{{field}}\".",
+      "middleware.error.notMultipart": "Odešlete soubor jako multipart/form-data v poli \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Požadavek je příliš velký."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "middleware.error.badRequest": "Cais gwael.",
+      "middleware.error.fileTooLarge": "Mae'r ffeil yn fwy na {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ni chaniateir y math hwn o ffeil. Mathau a ganiateir: {{types}}.",
+      "middleware.error.fileMissing": "Anfonwch ffeil yn y maes \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Gormod o ffeiliau. Y terfyn yw {{max}}.",
+      "middleware.error.unexpectedFile": "Anfonwch y ffeil yn y maes \"{{expected}}\", nid \"{{field}}\".",
+      "middleware.error.notMultipart": "Anfonwch y ffeil fel multipart/form-data yn y maes \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Mae'r cais yn rhy fawr."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "middleware.error.badRequest": "Ugyldig forespørgsel.",
+      "middleware.error.fileTooLarge": "Filen er større end {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Denne filtype er ikke tilladt. Tilladte typer: {{types}}.",
+      "middleware.error.fileMissing": "Send en fil i feltet \"{{field}}\".",
+      "middleware.error.tooManyFiles": "For mange filer. Grænsen er {{max}}.",
+      "middleware.error.unexpectedFile": "Send filen i feltet \"{{expected}}\", ikke \"{{field}}\".",
+      "middleware.error.notMultipart": "Send filen som multipart/form-data i feltet \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Anmodningen er for stor."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "middleware.error.badRequest": "Ungültige Anfrage.",
+      "middleware.error.fileTooLarge": "Die Datei ist größer als {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Dieser Dateityp ist nicht erlaubt. Erlaubte Typen: {{types}}.",
+      "middleware.error.fileMissing": "Senden Sie eine Datei im Feld \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Zu viele Dateien. Das Limit ist {{max}}.",
+      "middleware.error.unexpectedFile": "Senden Sie die Datei im Feld \"{{expected}}\", nicht \"{{field}}\".",
+      "middleware.error.notMultipart": "Senden Sie die Datei als multipart/form-data im Feld \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Die Anfrage ist zu groß."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "middleware.error.badRequest": "Κακό αίτημα.",
+      "middleware.error.fileTooLarge": "Το αρχείο είναι μεγαλύτερο από {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Αυτός ο τύπος αρχείου δεν επιτρέπεται. Επιτρεπόμενοι τύποι: {{types}}.",
+      "middleware.error.fileMissing": "Στείλτε ένα αρχείο στο πεδίο \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Πάρα πολλά αρχεία. Το όριο είναι {{max}}.",
+      "middleware.error.unexpectedFile": "Στείλτε το αρχείο στο πεδίο \"{{expected}}\", όχι \"{{field}}\".",
+      "middleware.error.notMultipart": "Στείλτε το αρχείο ως multipart/form-data στο πεδίο \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Το αίτημα είναι πολύ μεγάλο."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "middleware.error.badRequest": "Bad request.",
+      "middleware.error.fileTooLarge": "The file is larger than {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "This file type is not allowed. Allowed types: {{types}}.",
+      "middleware.error.fileMissing": "Send a file in the \"{{field}}\" field.",
+      "middleware.error.tooManyFiles": "Too many files. The limit is {{max}}.",
+      "middleware.error.unexpectedFile": "Send the file in the \"{{expected}}\" field, not \"{{field}}\".",
+      "middleware.error.notMultipart": "Send the file as multipart/form-data in the \"{{field}}\" field.",
+      "middleware.error.payloadTooLarge": "The request is too large."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "middleware.error.badRequest": "Solicitud incorrecta.",
+      "middleware.error.fileTooLarge": "El archivo supera {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Este tipo de archivo no está permitido. Tipos permitidos: {{types}}.",
+      "middleware.error.fileMissing": "Envía un archivo en el campo \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Demasiados archivos. El límite es {{max}}.",
+      "middleware.error.unexpectedFile": "Envía el archivo en el campo \"{{expected}}\", no en \"{{field}}\".",
+      "middleware.error.notMultipart": "Envía el archivo como multipart/form-data en el campo \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "La solicitud es demasiado grande."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "middleware.error.badRequest": "Vigane päring.",
+      "middleware.error.fileTooLarge": "Fail on suurem kui {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "See failitüüp pole lubatud. Lubatud tüübid: {{types}}.",
+      "middleware.error.fileMissing": "Saatke fail väljal \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Liiga palju faile. Piirang on {{max}}.",
+      "middleware.error.unexpectedFile": "Saatke fail väljal \"{{expected}}\", mitte \"{{field}}\".",
+      "middleware.error.notMultipart": "Saatke fail multipart/form-data vormingus väljal \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Päring on liiga suur."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "middleware.error.badRequest": "Eskaera okerra.",
+      "middleware.error.fileTooLarge": "Fitxategia {{limit}} baino handiagoa da.",
+      "middleware.error.fileTypeNotAllowed": "Fitxategi mota hau ez dago baimenduta. Baimendutako motak: {{types}}.",
+      "middleware.error.fileMissing": "Bidali fitxategi bat \"{{field}}\" eremuan.",
+      "middleware.error.tooManyFiles": "Fitxategi gehiegi. Muga {{max}} da.",
+      "middleware.error.unexpectedFile": "Bidali fitxategia \"{{expected}}\" eremuan, ez \"{{field}}\" eremuan.",
+      "middleware.error.notMultipart": "Bidali fitxategia multipart/form-data gisa \"{{field}}\" eremuan.",
+      "middleware.error.payloadTooLarge": "Eskaera handiegia da."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "middleware.error.badRequest": "درخواست نامعتبر.",
+      "middleware.error.fileTooLarge": "حجم فایل بیشتر از {{limit}} است.",
+      "middleware.error.fileTypeNotAllowed": "این نوع فایل مجاز نیست. انواع مجاز: {{types}}.",
+      "middleware.error.fileMissing": "یک فایل در فیلد \"{{field}}\" ارسال کنید.",
+      "middleware.error.tooManyFiles": "تعداد فایل‌ها زیاد است. حد مجاز {{max}} است.",
+      "middleware.error.unexpectedFile": "فایل را در فیلد \"{{expected}}\" ارسال کنید، نه \"{{field}}\".",
+      "middleware.error.notMultipart": "فایل را به صورت multipart/form-data در فیلد \"{{field}}\" ارسال کنید.",
+      "middleware.error.payloadTooLarge": "درخواست بیش از حد بزرگ است."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "middleware.error.badRequest": "Virheellinen pyyntö.",
+      "middleware.error.fileTooLarge": "Tiedosto on suurempi kuin {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Tämä tiedostotyyppi ei ole sallittu. Sallitut tyypit: {{types}}.",
+      "middleware.error.fileMissing": "Lähetä tiedosto kentässä \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Liian monta tiedostoa. Raja on {{max}}.",
+      "middleware.error.unexpectedFile": "Lähetä tiedosto kentässä \"{{expected}}\", ei \"{{field}}\".",
+      "middleware.error.notMultipart": "Lähetä tiedosto multipart/form-data-muodossa kentässä \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Pyyntö on liian suuri."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "middleware.error.badRequest": "Hindi valid na request.",
+      "middleware.error.fileTooLarge": "Mas malaki ang file kaysa sa {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Hindi pinapayagan ang uri ng file na ito. Mga pinapayagang uri: {{types}}.",
+      "middleware.error.fileMissing": "Magpadala ng file sa field na \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Masyadong maraming file. Ang limitasyon ay {{max}}.",
+      "middleware.error.unexpectedFile": "Ipadala ang file sa field na \"{{expected}}\", hindi sa \"{{field}}\".",
+      "middleware.error.notMultipart": "Ipadala ang file bilang multipart/form-data sa field na \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Masyadong malaki ang kahilingan."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "middleware.error.badRequest": "Requête incorrecte.",
+      "middleware.error.fileTooLarge": "Le fichier dépasse {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ce type de fichier n'est pas autorisé. Types autorisés : {{types}}.",
+      "middleware.error.fileMissing": "Envoyez un fichier dans le champ \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Trop de fichiers. La limite est de {{max}}.",
+      "middleware.error.unexpectedFile": "Envoyez le fichier dans le champ \"{{expected}}\", pas \"{{field}}\".",
+      "middleware.error.notMultipart": "Envoyez le fichier en multipart/form-data dans le champ \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "La requête est trop volumineuse."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "middleware.error.badRequest": "Droch-iarratas.",
+      "middleware.error.fileTooLarge": "Tá an comhad níos mó ná {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ní cheadaítear an cineál comhaid seo. Cineálacha ceadaithe: {{types}}.",
+      "middleware.error.fileMissing": "Seol comhad sa réimse \"{{field}}\".",
+      "middleware.error.tooManyFiles": "An iomarca comhad. Is é {{max}} an teorainn.",
+      "middleware.error.unexpectedFile": "Seol an comhad sa réimse \"{{expected}}\", ní \"{{field}}\".",
+      "middleware.error.notMultipart": "Seol an comhad mar multipart/form-data sa réimse \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Tá an t-iarratas rómhór."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "middleware.error.badRequest": "Solicitude incorrecta.",
+      "middleware.error.fileTooLarge": "O ficheiro é maior de {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Este tipo de ficheiro non está permitido. Tipos permitidos: {{types}}.",
+      "middleware.error.fileMissing": "Envía un ficheiro no campo \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Demasiados ficheiros. O límite é {{max}}.",
+      "middleware.error.unexpectedFile": "Envía o ficheiro no campo \"{{expected}}\", non en \"{{field}}\".",
+      "middleware.error.notMultipart": "Envía o ficheiro como multipart/form-data no campo \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "A solicitude é demasiado grande."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "middleware.error.badRequest": "ખરાબ વિનંતી.",
+      "middleware.error.fileTooLarge": "ફાઇલ {{limit}} કરતાં મોટી છે.",
+      "middleware.error.fileTypeNotAllowed": "આ ફાઇલ પ્રકારની મંજૂરી નથી. મંજૂર પ્રકારો: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" ફીલ્ડમાં ફાઇલ મોકલો.",
+      "middleware.error.tooManyFiles": "ઘણી બધી ફાઇલો. મર્યાદા {{max}} છે.",
+      "middleware.error.unexpectedFile": "ફાઇલ \"{{field}}\" નહીં, \"{{expected}}\" ફીલ્ડમાં મોકલો.",
+      "middleware.error.notMultipart": "ફાઇલને multipart/form-data તરીકે \"{{field}}\" ફીલ્ડમાં મોકલો.",
+      "middleware.error.payloadTooLarge": "વિનંતી ખૂબ મોટી છે."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "middleware.error.badRequest": "Buƙatar da ba ta dace ba.",
+      "middleware.error.fileTooLarge": "Fayil ɗin ya fi {{limit}} girma.",
+      "middleware.error.fileTypeNotAllowed": "Ba a yarda da irin wannan fayil ba. Nau'o'in da aka yarda: {{types}}.",
+      "middleware.error.fileMissing": "Aika fayil a cikin filin \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Fayiloli sun yi yawa. Iyakar shi ne {{max}}.",
+      "middleware.error.unexpectedFile": "Aika fayil ɗin a cikin filin \"{{expected}}\", ba \"{{field}}\" ba.",
+      "middleware.error.notMultipart": "Aika fayil ɗin a matsayin multipart/form-data a cikin filin \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Buƙatar ta yi girma sosai."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "middleware.error.badRequest": "בקשה שגויה.",
+      "middleware.error.fileTooLarge": "הקובץ גדול מ-{{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "סוג קובץ זה אינו מותר. סוגים מותרים: {{types}}.",
+      "middleware.error.fileMissing": "שלחו קובץ בשדה \"{{field}}\".",
+      "middleware.error.tooManyFiles": "יותר מדי קבצים. המגבלה היא {{max}}.",
+      "middleware.error.unexpectedFile": "שלחו את הקובץ בשדה \"{{expected}}\", לא \"{{field}}\".",
+      "middleware.error.notMultipart": "שלחו את הקובץ כ-multipart/form-data בשדה \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "הבקשה גדולה מדי."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "middleware.error.badRequest": "खराब अनुरोध।",
+      "middleware.error.fileTooLarge": "फ़ाइल {{limit}} से बड़ी है।",
+      "middleware.error.fileTypeNotAllowed": "इस प्रकार की फ़ाइल की अनुमति नहीं है। अनुमत प्रकार: {{types}}।",
+      "middleware.error.fileMissing": "\"{{field}}\" फ़ील्ड में एक फ़ाइल भेजें।",
+      "middleware.error.tooManyFiles": "बहुत अधिक फ़ाइलें। सीमा {{max}} है।",
+      "middleware.error.unexpectedFile": "फ़ाइल \"{{field}}\" नहीं, \"{{expected}}\" फ़ील्ड में भेजें।",
+      "middleware.error.notMultipart": "फ़ाइल को multipart/form-data के रूप में \"{{field}}\" फ़ील्ड में भेजें।",
+      "middleware.error.payloadTooLarge": "अनुरोध बहुत बड़ा है।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "middleware.error.badRequest": "Nevažeći zahtjev.",
+      "middleware.error.fileTooLarge": "Datoteka je veća od {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ova vrsta datoteke nije dopuštena. Dopuštene vrste: {{types}}.",
+      "middleware.error.fileMissing": "Pošaljite datoteku u polju \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Previše datoteka. Ograničenje je {{max}}.",
+      "middleware.error.unexpectedFile": "Pošaljite datoteku u polju \"{{expected}}\", a ne \"{{field}}\".",
+      "middleware.error.notMultipart": "Pošaljite datoteku kao multipart/form-data u polju \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Zahtjev je prevelik."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "middleware.error.badRequest": "Hibás kérés.",
+      "middleware.error.fileTooLarge": "A fájl nagyobb, mint {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ez a fájltípus nem engedélyezett. Engedélyezett típusok: {{types}}.",
+      "middleware.error.fileMissing": "Küldjön egy fájlt a(z) \"{{field}}\" mezőben.",
+      "middleware.error.tooManyFiles": "Túl sok fájl. A korlát {{max}}.",
+      "middleware.error.unexpectedFile": "A fájlt a(z) \"{{expected}}\" mezőben küldje, ne a(z) \"{{field}}\" mezőben.",
+      "middleware.error.notMultipart": "A fájlt multipart/form-data formában küldje a(z) \"{{field}}\" mezőben.",
+      "middleware.error.payloadTooLarge": "A kérés túl nagy."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "middleware.error.badRequest": "Skhalmunk harc.",
+      "middleware.error.fileTooLarge": "Ֆայլը մեծ է {{limit}}-ից։",
+      "middleware.error.fileTypeNotAllowed": "Այս ֆայլի տեսակը թույլատրված չէ։ Թույլատրված տեսակներ՝ {{types}}։",
+      "middleware.error.fileMissing": "Ուղարկեք ֆայլ \"{{field}}\" դաշտում։",
+      "middleware.error.tooManyFiles": "Չափազանց շատ ֆայլեր։ Սահմանաչափը {{max}} է։",
+      "middleware.error.unexpectedFile": "Ուղարկեք ֆայլը \"{{expected}}\" դաշտում, ոչ թե \"{{field}}\"։",
+      "middleware.error.notMultipart": "Ուղարկեք ֆայլը որպես multipart/form-data \"{{field}}\" դաշտում։",
+      "middleware.error.payloadTooLarge": "Հարցումը չափազանց մեծ է։"
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "middleware.error.badRequest": "Permintaan tidak valid.",
+      "middleware.error.fileTooLarge": "File lebih besar dari {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Jenis file ini tidak diizinkan. Jenis yang diizinkan: {{types}}.",
+      "middleware.error.fileMissing": "Kirim file di kolom \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Terlalu banyak file. Batasnya adalah {{max}}.",
+      "middleware.error.unexpectedFile": "Kirim file di kolom \"{{expected}}\", bukan \"{{field}}\".",
+      "middleware.error.notMultipart": "Kirim file sebagai multipart/form-data di kolom \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Permintaan terlalu besar."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "middleware.error.badRequest": "Arịrịọ ọjọọ.",
+      "middleware.error.fileTooLarge": "Faịlụ ahụ karịrị {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Anaghị ekwe ụdị faịlụ a. Ụdị ndị a na-ekwe: {{types}}.",
+      "middleware.error.fileMissing": "Zipu faịlụ n'ubi \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Faịlụ dị ukwuu. Oke ya bụ {{max}}.",
+      "middleware.error.unexpectedFile": "Zipu faịlụ ahụ n'ubi \"{{expected}}\", ọ bụghị \"{{field}}\".",
+      "middleware.error.notMultipart": "Zipu faịlụ ahụ dị ka multipart/form-data n'ubi \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Arịrịọ ahụ buru ibu nke ukwuu."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "middleware.error.badRequest": "Ógild beiðni.",
+      "middleware.error.fileTooLarge": "Skráin er stærri en {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Þessi skráartegund er ekki leyfð. Leyfðar tegundir: {{types}}.",
+      "middleware.error.fileMissing": "Sendu skrá í reitnum \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Of margar skrár. Hámarkið er {{max}}.",
+      "middleware.error.unexpectedFile": "Sendu skrána í reitnum \"{{expected}}\", ekki \"{{field}}\".",
+      "middleware.error.notMultipart": "Sendu skrána sem multipart/form-data í reitnum \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Beiðnin er of stór."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "middleware.error.badRequest": "Richiesta non valida.",
+      "middleware.error.fileTooLarge": "Il file supera {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Questo tipo di file non è consentito. Tipi consentiti: {{types}}.",
+      "middleware.error.fileMissing": "Invia un file nel campo \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Troppi file. Il limite è {{max}}.",
+      "middleware.error.unexpectedFile": "Invia il file nel campo \"{{expected}}\", non \"{{field}}\".",
+      "middleware.error.notMultipart": "Invia il file come multipart/form-data nel campo \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "La richiesta è troppo grande."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "middleware.error.badRequest": "不正なリクエストです。",
+      "middleware.error.fileTooLarge": "ファイルが {{limit}} を超えています。",
+      "middleware.error.fileTypeNotAllowed": "このファイル形式は許可されていません。許可されている形式: {{types}}。",
+      "middleware.error.fileMissing": "\"{{field}}\" フィールドでファイルを送信してください。",
+      "middleware.error.tooManyFiles": "ファイルが多すぎます。上限は {{max}} です。",
+      "middleware.error.unexpectedFile": "ファイルは \"{{field}}\" ではなく \"{{expected}}\" フィールドで送信してください。",
+      "middleware.error.notMultipart": "ファイルを multipart/form-data として \"{{field}}\" フィールドで送信してください。",
+      "middleware.error.payloadTooLarge": "リクエストが大きすぎます。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "middleware.error.badRequest": "Tsudi motkhovna.",
+      "middleware.error.fileTooLarge": "ფაილი {{limit}}-ზე დიდია.",
+      "middleware.error.fileTypeNotAllowed": "ამ ტიპის ფაილი დაშვებული არ არის. დაშვებული ტიპები: {{types}}.",
+      "middleware.error.fileMissing": "გაგზავნეთ ფაილი ველში \"{{field}}\".",
+      "middleware.error.tooManyFiles": "ძალიან ბევრი ფაილია. ლიმიტია {{max}}.",
+      "middleware.error.unexpectedFile": "გაგზავნეთ ფაილი ველში \"{{expected}}\" და არა \"{{field}}\".",
+      "middleware.error.notMultipart": "გაგზავნეთ ფაილი როგორც multipart/form-data ველში \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "მოთხოვნა ძალიან დიდია."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "middleware.error.badRequest": "Жарамсыз сұраныс.",
+      "middleware.error.fileTooLarge": "Файл {{limit}} шегінен үлкен.",
+      "middleware.error.fileTypeNotAllowed": "Бұл файл түріне рұқсат етілмейді. Рұқсат етілген түрлер: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" өрісінде файл жіберіңіз.",
+      "middleware.error.tooManyFiles": "Файлдар тым көп. Шегі: {{max}}.",
+      "middleware.error.unexpectedFile": "Файлды \"{{field}}\" емес, \"{{expected}}\" өрісінде жіберіңіз.",
+      "middleware.error.notMultipart": "Файлды multipart/form-data ретінде \"{{field}}\" өрісінде жіберіңіз.",
+      "middleware.error.payloadTooLarge": "Сұрау тым үлкен."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "middleware.error.badRequest": "សំណើមិនត្រឹមត្រូវ។",
+      "middleware.error.fileTooLarge": "ឯកសារធំជាង {{limit}}។",
+      "middleware.error.fileTypeNotAllowed": "ប្រភេទឯកសារនេះមិនត្រូវបានអនុញ្ញាតទេ។ ប្រភេទដែលបានអនុញ្ញាត៖ {{types}}។",
+      "middleware.error.fileMissing": "ផ្ញើឯកសារក្នុងវាល \"{{field}}\"។",
+      "middleware.error.tooManyFiles": "ឯកសារច្រើនពេក។ ដែនកំណត់គឺ {{max}}។",
+      "middleware.error.unexpectedFile": "ផ្ញើឯកសារក្នុងវាល \"{{expected}}\" មិនមែន \"{{field}}\" ទេ។",
+      "middleware.error.notMultipart": "ផ្ញើឯកសារជា multipart/form-data ក្នុងវាល \"{{field}}\"។",
+      "middleware.error.payloadTooLarge": "សំណើធំពេក។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "middleware.error.badRequest": "ಕೆಟ್ಟ ವಿನಂತಿ.",
+      "middleware.error.fileTooLarge": "ಫೈಲ್ {{limit}} ಗಿಂತ ದೊಡ್ಡದಾಗಿದೆ.",
+      "middleware.error.fileTypeNotAllowed": "ಈ ಫೈಲ್ ಪ್ರಕಾರಕ್ಕೆ ಅನುಮತಿ ಇಲ್ಲ. ಅನುಮತಿಸಲಾದ ಪ್ರಕಾರಗಳು: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" ಕ್ಷೇತ್ರದಲ್ಲಿ ಫೈಲ್ ಕಳುಹಿಸಿ.",
+      "middleware.error.tooManyFiles": "ತುಂಬಾ ಹೆಚ್ಚು ಫೈಲ್‌ಗಳು. ಮಿತಿ {{max}}.",
+      "middleware.error.unexpectedFile": "ಫೈಲ್ ಅನ್ನು \"{{field}}\" ಅಲ್ಲ, \"{{expected}}\" ಕ್ಷೇತ್ರದಲ್ಲಿ ಕಳುಹಿಸಿ.",
+      "middleware.error.notMultipart": "ಫೈಲ್ ಅನ್ನು multipart/form-data ಆಗಿ \"{{field}}\" ಕ್ಷೇತ್ರದಲ್ಲಿ ಕಳುಹಿಸಿ.",
+      "middleware.error.payloadTooLarge": "ವಿನಂತಿ ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "middleware.error.badRequest": "잘못된 요청입니다.",
+      "middleware.error.fileTooLarge": "파일이 {{limit}}보다 큽니다.",
+      "middleware.error.fileTypeNotAllowed": "이 파일 형식은 허용되지 않습니다. 허용되는 형식: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" 필드에 파일을 보내세요.",
+      "middleware.error.tooManyFiles": "파일이 너무 많습니다. 최대 {{max}}개입니다.",
+      "middleware.error.unexpectedFile": "파일을 \"{{field}}\"가 아닌 \"{{expected}}\" 필드에 보내세요.",
+      "middleware.error.notMultipart": "파일을 multipart/form-data로 \"{{field}}\" 필드에 보내세요.",
+      "middleware.error.payloadTooLarge": "요청이 너무 큽니다."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "middleware.error.badRequest": "Жаман суроо.",
+      "middleware.error.fileTooLarge": "Файл {{limit}} чегинен чоң.",
+      "middleware.error.fileTypeNotAllowed": "Бул файл түрүнө уруксат жок. Уруксат берилген түрлөр: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" талаасында файл жөнөтүңүз.",
+      "middleware.error.tooManyFiles": "Файлдар өтө көп. Чеги: {{max}}.",
+      "middleware.error.unexpectedFile": "Файлды \"{{field}}\" эмес, \"{{expected}}\" талаасында жөнөтүңүз.",
+      "middleware.error.notMultipart": "Файлды multipart/form-data катары \"{{field}}\" талаасында жөнөтүңүз.",
+      "middleware.error.payloadTooLarge": "Суроо өтө чоң."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "middleware.error.badRequest": "ຄຳຂໍບໍ່ຖືກຕ້ອງ.",
+      "middleware.error.fileTooLarge": "ໄຟລ໌ໃຫຍ່ກວ່າ {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "ບໍ່ອະນຸຍາດໄຟລ໌ປະເພດນີ້. ປະເພດທີ່ອະນຸຍາດ: {{types}}.",
+      "middleware.error.fileMissing": "ສົ່ງໄຟລ໌ໃນຊ່ອງ \"{{field}}\".",
+      "middleware.error.tooManyFiles": "ໄຟລ໌ຫຼາຍເກີນໄປ. ຂີດຈຳກັດແມ່ນ {{max}}.",
+      "middleware.error.unexpectedFile": "ສົ່ງໄຟລ໌ໃນຊ່ອງ \"{{expected}}\", ບໍ່ແມ່ນ \"{{field}}\".",
+      "middleware.error.notMultipart": "ສົ່ງໄຟລ໌ເປັນ multipart/form-data ໃນຊ່ອງ \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "ຄຳຮ້ອງຂໍໃຫຍ່ເກີນໄປ."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "middleware.error.badRequest": "Bloga užklausa.",
+      "middleware.error.fileTooLarge": "Failas didesnis nei {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Šis failo tipas neleidžiamas. Leidžiami tipai: {{types}}.",
+      "middleware.error.fileMissing": "Siųskite failą lauke \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Per daug failų. Riba yra {{max}}.",
+      "middleware.error.unexpectedFile": "Siųskite failą lauke \"{{expected}}\", o ne \"{{field}}\".",
+      "middleware.error.notMultipart": "Siųskite failą kaip multipart/form-data lauke \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Užklausa per didelė."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "middleware.error.badRequest": "Slikts pieprasījums.",
+      "middleware.error.fileTooLarge": "Fails ir lielāks par {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Šis faila tips nav atļauts. Atļautie tipi: {{types}}.",
+      "middleware.error.fileMissing": "Nosūtiet failu laukā \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Pārāk daudz failu. Ierobežojums ir {{max}}.",
+      "middleware.error.unexpectedFile": "Nosūtiet failu laukā \"{{expected}}\", nevis \"{{field}}\".",
+      "middleware.error.notMultipart": "Nosūtiet failu kā multipart/form-data laukā \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Pieprasījums ir pārāk liels."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "middleware.error.badRequest": "Невалидно барање.",
+      "middleware.error.fileTooLarge": "Датотеката е поголема од {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Овој тип датотека не е дозволен. Дозволени типови: {{types}}.",
+      "middleware.error.fileMissing": "Испратете датотека во полето \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Премногу датотеки. Ограничувањето е {{max}}.",
+      "middleware.error.unexpectedFile": "Испратете ја датотеката во полето \"{{expected}}\", а не \"{{field}}\".",
+      "middleware.error.notMultipart": "Испратете ја датотеката како multipart/form-data во полето \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Барањето е преголемо."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "middleware.error.badRequest": "മോശം അഭ്യർത്ഥന.",
+      "middleware.error.fileTooLarge": "ഫയൽ {{limit}}-ൽ കൂടുതലാണ്.",
+      "middleware.error.fileTypeNotAllowed": "ഈ ഫയൽ തരം അനുവദനീയമല്ല. അനുവദനീയമായ തരങ്ങൾ: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" ഫീൽഡിൽ ഒരു ഫയൽ അയയ്ക്കുക.",
+      "middleware.error.tooManyFiles": "ഫയലുകൾ വളരെ കൂടുതലാണ്. പരിധി {{max}} ആണ്.",
+      "middleware.error.unexpectedFile": "ഫയൽ \"{{field}}\" അല്ല, \"{{expected}}\" ഫീൽഡിൽ അയയ്ക്കുക.",
+      "middleware.error.notMultipart": "ഫയൽ multipart/form-data-ആയി \"{{field}}\" ഫീൽഡിൽ അയയ്ക്കുക.",
+      "middleware.error.payloadTooLarge": "അഭ്യർത്ഥന വളരെ വലുതാണ്."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "middleware.error.badRequest": "Буруу хүсэлт.",
+      "middleware.error.fileTooLarge": "Файл {{limit}}-аас том байна.",
+      "middleware.error.fileTypeNotAllowed": "Энэ төрлийн файлыг зөвшөөрөхгүй. Зөвшөөрөгдсөн төрлүүд: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" талбарт файл илгээнэ үү.",
+      "middleware.error.tooManyFiles": "Хэт олон файл байна. Хязгаар нь {{max}}.",
+      "middleware.error.unexpectedFile": "Файлыг \"{{field}}\" биш, \"{{expected}}\" талбарт илгээнэ үү.",
+      "middleware.error.notMultipart": "Файлыг multipart/form-data хэлбэрээр \"{{field}}\" талбарт илгээнэ үү.",
+      "middleware.error.payloadTooLarge": "Хүсэлт хэт том байна."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "middleware.error.badRequest": "चुकीची विनंती.",
+      "middleware.error.fileTooLarge": "फाइल {{limit}} पेक्षा मोठी आहे.",
+      "middleware.error.fileTypeNotAllowed": "या प्रकारच्या फाइलला परवानगी नाही. परवानगी असलेले प्रकार: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" फील्डमध्ये फाइल पाठवा.",
+      "middleware.error.tooManyFiles": "खूप जास्त फाइल्स. मर्यादा {{max}} आहे.",
+      "middleware.error.unexpectedFile": "फाइल \"{{field}}\" नव्हे, \"{{expected}}\" फील्डमध्ये पाठवा.",
+      "middleware.error.notMultipart": "फाइल multipart/form-data म्हणून \"{{field}}\" फील्डमध्ये पाठवा.",
+      "middleware.error.payloadTooLarge": "विनंती खूप मोठी आहे."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "middleware.error.badRequest": "Permintaan tidak sah.",
+      "middleware.error.fileTooLarge": "Fail lebih besar daripada {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Jenis fail ini tidak dibenarkan. Jenis yang dibenarkan: {{types}}.",
+      "middleware.error.fileMissing": "Hantar fail dalam medan \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Terlalu banyak fail. Hadnya ialah {{max}}.",
+      "middleware.error.unexpectedFile": "Hantar fail dalam medan \"{{expected}}\", bukan \"{{field}}\".",
+      "middleware.error.notMultipart": "Hantar fail sebagai multipart/form-data dalam medan \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Permintaan terlalu besar."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "middleware.error.badRequest": "Talba hazina.",
+      "middleware.error.fileTooLarge": "Il-fajl huwa akbar minn {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Dan it-tip ta' fajl mhuwiex permess. Tipi permessi: {{types}}.",
+      "middleware.error.fileMissing": "Ibgħat fajl fil-qasam \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Wisq fajls. Il-limitu huwa {{max}}.",
+      "middleware.error.unexpectedFile": "Ibgħat il-fajl fil-qasam \"{{expected}}\", mhux \"{{field}}\".",
+      "middleware.error.notMultipart": "Ibgħat il-fajl bħala multipart/form-data fil-qasam \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "It-talba hija kbira wisq."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "middleware.error.badRequest": "တောင်းဆိုမှု မမှန်ကန်ပါ။",
+      "middleware.error.fileTooLarge": "ဖိုင်သည် {{limit}} ထက် ကြီးနေသည်။",
+      "middleware.error.fileTypeNotAllowed": "ဤဖိုင်အမျိုးအစားကို ခွင့်မပြုပါ။ ခွင့်ပြုထားသော အမျိုးအစားများ- {{types}}။",
+      "middleware.error.fileMissing": "\"{{field}}\" အကွက်တွင် ဖိုင်တစ်ခု ပို့ပါ။",
+      "middleware.error.tooManyFiles": "ဖိုင်များ အလွန်များနေသည်။ ကန့်သတ်ချက်မှာ {{max}} ဖြစ်သည်။",
+      "middleware.error.unexpectedFile": "ဖိုင်ကို \"{{field}}\" မဟုတ်ဘဲ \"{{expected}}\" အကွက်တွင် ပို့ပါ။",
+      "middleware.error.notMultipart": "ဖိုင်ကို multipart/form-data အဖြစ် \"{{field}}\" အကွက်တွင် ပို့ပါ။",
+      "middleware.error.payloadTooLarge": "တောင်းဆိုမှု အလွန်ကြီးနေသည်။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "middleware.error.badRequest": "Ugyldig forespørsel.",
+      "middleware.error.fileTooLarge": "Filen er større enn {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Denne filtypen er ikke tillatt. Tillatte typer: {{types}}.",
+      "middleware.error.fileMissing": "Send en fil i feltet \"{{field}}\".",
+      "middleware.error.tooManyFiles": "For mange filer. Grensen er {{max}}.",
+      "middleware.error.unexpectedFile": "Send filen i feltet \"{{expected}}\", ikke \"{{field}}\".",
+      "middleware.error.notMultipart": "Send filen som multipart/form-data i feltet \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Forespørselen er for stor."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "middleware.error.badRequest": "खराब अनुरोध।",
+      "middleware.error.fileTooLarge": "फाइल {{limit}} भन्दा ठूलो छ।",
+      "middleware.error.fileTypeNotAllowed": "यो प्रकारको फाइलको अनुमति छैन। अनुमति दिइएका प्रकारहरू: {{types}}।",
+      "middleware.error.fileMissing": "\"{{field}}\" फिल्डमा फाइल पठाउनुहोस्।",
+      "middleware.error.tooManyFiles": "धेरै फाइलहरू। सीमा {{max}} हो।",
+      "middleware.error.unexpectedFile": "फाइल \"{{field}}\" होइन, \"{{expected}}\" फिल्डमा पठाउनुहोस्।",
+      "middleware.error.notMultipart": "फाइललाई multipart/form-data को रूपमा \"{{field}}\" फिल्डमा पठाउनुहोस्।",
+      "middleware.error.payloadTooLarge": "अनुरोध धेरै ठूलो छ।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "middleware.error.badRequest": "Ongeldig verzoek.",
+      "middleware.error.fileTooLarge": "Het bestand is groter dan {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Dit bestandstype is niet toegestaan. Toegestane typen: {{types}}.",
+      "middleware.error.fileMissing": "Stuur een bestand in het veld \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Te veel bestanden. De limiet is {{max}}.",
+      "middleware.error.unexpectedFile": "Stuur het bestand in het veld \"{{expected}}\", niet \"{{field}}\".",
+      "middleware.error.notMultipart": "Stuur het bestand als multipart/form-data in het veld \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Het verzoek is te groot."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "middleware.error.badRequest": "ਖ਼ਰਾਬ ਬੇਨਤੀ।",
+      "middleware.error.fileTooLarge": "ਫ਼ਾਈਲ {{limit}} ਤੋਂ ਵੱਡੀ ਹੈ।",
+      "middleware.error.fileTypeNotAllowed": "ਇਸ ਕਿਸਮ ਦੀ ਫ਼ਾਈਲ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ। ਇਜਾਜ਼ਤ ਵਾਲੀਆਂ ਕਿਸਮਾਂ: {{types}}।",
+      "middleware.error.fileMissing": "\"{{field}}\" ਖੇਤਰ ਵਿੱਚ ਇੱਕ ਫ਼ਾਈਲ ਭੇਜੋ।",
+      "middleware.error.tooManyFiles": "ਬਹੁਤ ਸਾਰੀਆਂ ਫ਼ਾਈਲਾਂ। ਸੀਮਾ {{max}} ਹੈ।",
+      "middleware.error.unexpectedFile": "ਫ਼ਾਈਲ \"{{field}}\" ਨਹੀਂ, \"{{expected}}\" ਖੇਤਰ ਵਿੱਚ ਭੇਜੋ।",
+      "middleware.error.notMultipart": "ਫ਼ਾਈਲ ਨੂੰ multipart/form-data ਵਜੋਂ \"{{field}}\" ਖੇਤਰ ਵਿੱਚ ਭੇਜੋ।",
+      "middleware.error.payloadTooLarge": "ਬੇਨਤੀ ਬਹੁਤ ਵੱਡੀ ਹੈ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "middleware.error.badRequest": "Nieprawidłowe żądanie.",
+      "middleware.error.fileTooLarge": "Plik jest większy niż {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ten typ pliku jest niedozwolony. Dozwolone typy: {{types}}.",
+      "middleware.error.fileMissing": "Wyślij plik w polu \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Zbyt wiele plików. Limit wynosi {{max}}.",
+      "middleware.error.unexpectedFile": "Wyślij plik w polu \"{{expected}}\", a nie \"{{field}}\".",
+      "middleware.error.notMultipart": "Wyślij plik jako multipart/form-data w polu \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Żądanie jest zbyt duże."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "middleware.error.badRequest": "Pedido inválido.",
+      "middleware.error.fileTooLarge": "O arquivo é maior que {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Este tipo de arquivo não é permitido. Tipos permitidos: {{types}}.",
+      "middleware.error.fileMissing": "Envie um arquivo no campo \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Arquivos demais. O limite é {{max}}.",
+      "middleware.error.unexpectedFile": "Envie o arquivo no campo \"{{expected}}\", não em \"{{field}}\".",
+      "middleware.error.notMultipart": "Envie o arquivo como multipart/form-data no campo \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "A solicitação é grande demais."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "middleware.error.badRequest": "Cerere invalidă.",
+      "middleware.error.fileTooLarge": "Fișierul este mai mare de {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Acest tip de fișier nu este permis. Tipuri permise: {{types}}.",
+      "middleware.error.fileMissing": "Trimiteți un fișier în câmpul \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Prea multe fișiere. Limita este {{max}}.",
+      "middleware.error.unexpectedFile": "Trimiteți fișierul în câmpul \"{{expected}}\", nu \"{{field}}\".",
+      "middleware.error.notMultipart": "Trimiteți fișierul ca multipart/form-data în câmpul \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Cererea este prea mare."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "middleware.error.badRequest": "Некорректный запрос.",
+      "middleware.error.fileTooLarge": "Файл больше {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Этот тип файла не разрешён. Разрешённые типы: {{types}}.",
+      "middleware.error.fileMissing": "Отправьте файл в поле \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Слишком много файлов. Лимит: {{max}}.",
+      "middleware.error.unexpectedFile": "Отправьте файл в поле \"{{expected}}\", а не \"{{field}}\".",
+      "middleware.error.notMultipart": "Отправьте файл как multipart/form-data в поле \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Запрос слишком большой."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "middleware.error.badRequest": "නරක ඉල්ලීමක්.",
+      "middleware.error.fileTooLarge": "ගොනුව {{limit}} ට වඩා විශාලයි.",
+      "middleware.error.fileTypeNotAllowed": "මෙම ගොනු වර්ගයට අවසර නැත. අවසර ලත් වර්ග: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" ක්ෂේත්‍රයේ ගොනුවක් යවන්න.",
+      "middleware.error.tooManyFiles": "ගොනු ඕනෑවට වඩා වැඩියි. සීමාව {{max}} කි.",
+      "middleware.error.unexpectedFile": "ගොනුව \"{{field}}\" නොව \"{{expected}}\" ක්ෂේත්‍රයේ යවන්න.",
+      "middleware.error.notMultipart": "ගොනුව multipart/form-data ලෙස \"{{field}}\" ක්ෂේත්‍රයේ යවන්න.",
+      "middleware.error.payloadTooLarge": "ඉල්ලීම ඕනෑවට වඩා විශාලයි."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "middleware.error.badRequest": "Chybná požiadavka.",
+      "middleware.error.fileTooLarge": "Súbor je väčší ako {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Tento typ súboru nie je povolený. Povolené typy: {{types}}.",
+      "middleware.error.fileMissing": "Odošlite súbor v poli \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Príliš veľa súborov. Limit je {{max}}.",
+      "middleware.error.unexpectedFile": "Odošlite súbor v poli \"{{expected}}\", nie \"{{field}}\".",
+      "middleware.error.notMultipart": "Odošlite súbor ako multipart/form-data v poli \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Požiadavka je príliš veľká."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "middleware.error.badRequest": "Napačna zahteva.",
+      "middleware.error.fileTooLarge": "Datoteka je večja od {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ta vrsta datoteke ni dovoljena. Dovoljene vrste: {{types}}.",
+      "middleware.error.fileMissing": "Pošljite datoteko v polju \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Preveč datotek. Omejitev je {{max}}.",
+      "middleware.error.unexpectedFile": "Pošljite datoteko v polju \"{{expected}}\", ne \"{{field}}\".",
+      "middleware.error.notMultipart": "Pošljite datoteko kot multipart/form-data v polju \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Zahteva je prevelika."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "middleware.error.badRequest": "Kerkese e keqe.",
+      "middleware.error.fileTooLarge": "Skedari është më i madh se {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ky lloj skedari nuk lejohet. Llojet e lejuara: {{types}}.",
+      "middleware.error.fileMissing": "Dërgoni një skedar në fushën \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Shumë skedarë. Kufiri është {{max}}.",
+      "middleware.error.unexpectedFile": "Dërgojeni skedarin në fushën \"{{expected}}\", jo \"{{field}}\".",
+      "middleware.error.notMultipart": "Dërgojeni skedarin si multipart/form-data në fushën \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Kërkesa është shumë e madhe."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "middleware.error.badRequest": "Неважећи захтев.",
+      "middleware.error.fileTooLarge": "Датотека је већа од {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Ова врста датотеке није дозвољена. Дозвољене врсте: {{types}}.",
+      "middleware.error.fileMissing": "Пошаљите датотеку у пољу \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Превише датотека. Ограничење је {{max}}.",
+      "middleware.error.unexpectedFile": "Пошаљите датотеку у пољу \"{{expected}}\", а не \"{{field}}\".",
+      "middleware.error.notMultipart": "Пошаљите датотеку као multipart/form-data у пољу \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Захтев је превелик."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "middleware.error.badRequest": "Ogiltig begäran.",
+      "middleware.error.fileTooLarge": "Filen är större än {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Den här filtypen är inte tillåten. Tillåtna typer: {{types}}.",
+      "middleware.error.fileMissing": "Skicka en fil i fältet \"{{field}}\".",
+      "middleware.error.tooManyFiles": "För många filer. Gränsen är {{max}}.",
+      "middleware.error.unexpectedFile": "Skicka filen i fältet \"{{expected}}\", inte \"{{field}}\".",
+      "middleware.error.notMultipart": "Skicka filen som multipart/form-data i fältet \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Begäran är för stor."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "middleware.error.badRequest": "Ombi batili.",
+      "middleware.error.fileTooLarge": "Faili ni kubwa kuliko {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Aina hii ya faili hairuhusiwi. Aina zinazoruhusiwa: {{types}}.",
+      "middleware.error.fileMissing": "Tuma faili katika sehemu ya \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Faili ni nyingi mno. Kikomo ni {{max}}.",
+      "middleware.error.unexpectedFile": "Tuma faili katika sehemu ya \"{{expected}}\", si \"{{field}}\".",
+      "middleware.error.notMultipart": "Tuma faili kama multipart/form-data katika sehemu ya \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Ombi ni kubwa mno."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "middleware.error.badRequest": "தவறான கோரிக்கை.",
+      "middleware.error.fileTooLarge": "கோப்பு {{limit}}-ஐ விடப் பெரியது.",
+      "middleware.error.fileTypeNotAllowed": "இந்தக் கோப்பு வகை அனுமதிக்கப்படவில்லை. அனுமதிக்கப்பட்ட வகைகள்: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" புலத்தில் ஒரு கோப்பை அனுப்பவும்.",
+      "middleware.error.tooManyFiles": "அதிகமான கோப்புகள். வரம்பு {{max}}.",
+      "middleware.error.unexpectedFile": "கோப்பை \"{{field}}\" அல்ல, \"{{expected}}\" புலத்தில் அனுப்பவும்.",
+      "middleware.error.notMultipart": "கோப்பை multipart/form-data ஆக \"{{field}}\" புலத்தில் அனுப்பவும்.",
+      "middleware.error.payloadTooLarge": "கோரிக்கை மிகப் பெரியது."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "middleware.error.badRequest": "చెడ్డ అభ్యర్థన.",
+      "middleware.error.fileTooLarge": "ఫైల్ {{limit}} కంటే పెద్దదిగా ఉంది.",
+      "middleware.error.fileTypeNotAllowed": "ఈ ఫైల్ రకం అనుమతించబడదు. అనుమతించబడిన రకాలు: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" ఫీల్డ్‌లో ఫైల్‌ను పంపండి.",
+      "middleware.error.tooManyFiles": "చాలా ఎక్కువ ఫైల్‌లు. పరిమితి {{max}}.",
+      "middleware.error.unexpectedFile": "ఫైల్‌ను \"{{field}}\" కాదు, \"{{expected}}\" ఫీల్డ్‌లో పంపండి.",
+      "middleware.error.notMultipart": "ఫైల్‌ను multipart/form-data గా \"{{field}}\" ఫీల్డ్‌లో పంపండి.",
+      "middleware.error.payloadTooLarge": "అభ్యర్థన చాలా పెద్దదిగా ఉంది."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "middleware.error.badRequest": "คำขอไม่ถูกต้อง",
+      "middleware.error.fileTooLarge": "ไฟล์มีขนาดใหญ่กว่า {{limit}}",
+      "middleware.error.fileTypeNotAllowed": "ไม่อนุญาตไฟล์ประเภทนี้ ประเภทที่อนุญาต: {{types}}",
+      "middleware.error.fileMissing": "ส่งไฟล์ในช่อง \"{{field}}\"",
+      "middleware.error.tooManyFiles": "ไฟล์มากเกินไป ขีดจำกัดคือ {{max}}",
+      "middleware.error.unexpectedFile": "ส่งไฟล์ในช่อง \"{{expected}}\" ไม่ใช่ \"{{field}}\"",
+      "middleware.error.notMultipart": "ส่งไฟล์เป็น multipart/form-data ในช่อง \"{{field}}\"",
+      "middleware.error.payloadTooLarge": "คำขอมีขนาดใหญ่เกินไป"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "middleware.error.badRequest": "Geçersiz istek.",
+      "middleware.error.fileTooLarge": "Dosya {{limit}} boyutundan büyük.",
+      "middleware.error.fileTypeNotAllowed": "Bu dosya türüne izin verilmiyor. İzin verilen türler: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" alanında bir dosya gönderin.",
+      "middleware.error.tooManyFiles": "Çok fazla dosya. Sınır: {{max}}.",
+      "middleware.error.unexpectedFile": "Dosyayı \"{{field}}\" değil, \"{{expected}}\" alanında gönderin.",
+      "middleware.error.notMultipart": "Dosyayı \"{{field}}\" alanında multipart/form-data olarak gönderin.",
+      "middleware.error.payloadTooLarge": "İstek çok büyük."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "middleware.error.badRequest": "Некоректний запит.",
+      "middleware.error.fileTooLarge": "Файл більший за {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Цей тип файлу не дозволено. Дозволені типи: {{types}}.",
+      "middleware.error.fileMissing": "Надішліть файл у полі \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Забагато файлів. Ліміт: {{max}}.",
+      "middleware.error.unexpectedFile": "Надішліть файл у полі \"{{expected}}\", а не \"{{field}}\".",
+      "middleware.error.notMultipart": "Надішліть файл як multipart/form-data у полі \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Запит завеликий."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "middleware.error.badRequest": "خراب درخواست۔",
+      "middleware.error.fileTooLarge": "فائل {{limit}} سے بڑی ہے۔",
+      "middleware.error.fileTypeNotAllowed": "اس قسم کی فائل کی اجازت نہیں ہے۔ اجازت شدہ اقسام: {{types}}۔",
+      "middleware.error.fileMissing": "\"{{field}}\" فیلڈ میں ایک فائل بھیجیں۔",
+      "middleware.error.tooManyFiles": "بہت زیادہ فائلیں۔ حد {{max}} ہے۔",
+      "middleware.error.unexpectedFile": "فائل \"{{field}}\" کے بجائے \"{{expected}}\" فیلڈ میں بھیجیں۔",
+      "middleware.error.notMultipart": "فائل کو multipart/form-data کے طور پر \"{{field}}\" فیلڈ میں بھیجیں۔",
+      "middleware.error.payloadTooLarge": "درخواست بہت بڑی ہے۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "middleware.error.badRequest": "Noto'g'ri so'rov.",
+      "middleware.error.fileTooLarge": "Fayl {{limit}} dan katta.",
+      "middleware.error.fileTypeNotAllowed": "Bu fayl turiga ruxsat berilmagan. Ruxsat etilgan turlar: {{types}}.",
+      "middleware.error.fileMissing": "\"{{field}}\" maydonida fayl yuboring.",
+      "middleware.error.tooManyFiles": "Fayllar juda koʻp. Cheklov: {{max}}.",
+      "middleware.error.unexpectedFile": "Faylni \"{{field}}\" emas, \"{{expected}}\" maydonida yuboring.",
+      "middleware.error.notMultipart": "Faylni multipart/form-data sifatida \"{{field}}\" maydonida yuboring.",
+      "middleware.error.payloadTooLarge": "Soʻrov juda katta."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "middleware.error.badRequest": "Yêu cầu không hợp lệ.",
+      "middleware.error.fileTooLarge": "Tệp lớn hơn {{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Loại tệp này không được phép. Các loại được phép: {{types}}.",
+      "middleware.error.fileMissing": "Gửi một tệp trong trường \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Quá nhiều tệp. Giới hạn là {{max}}.",
+      "middleware.error.unexpectedFile": "Gửi tệp trong trường \"{{expected}}\", không phải \"{{field}}\".",
+      "middleware.error.notMultipart": "Gửi tệp dưới dạng multipart/form-data trong trường \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Yêu cầu quá lớn."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "middleware.error.badRequest": "Ibeere ti ko dara.",
+      "middleware.error.fileTooLarge": "Fáìlì náà tóbi ju {{limit}} lọ.",
+      "middleware.error.fileTypeNotAllowed": "A kò gba irú fáìlì yìí láàyè. Àwọn irú tí a gbà láàyè: {{types}}.",
+      "middleware.error.fileMissing": "Fi fáìlì ránṣẹ́ nínú pápá \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Fáìlì ti pọ̀ jù. Ààlà rẹ̀ jẹ́ {{max}}.",
+      "middleware.error.unexpectedFile": "Fi fáìlì náà ránṣẹ́ nínú pápá \"{{expected}}\", kì í ṣe \"{{field}}\".",
+      "middleware.error.notMultipart": "Fi fáìlì náà ránṣẹ́ gẹ́gẹ́ bí multipart/form-data nínú pápá \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Ìbéèrè náà tóbi jù."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "middleware.error.badRequest": "错误的请求。",
+      "middleware.error.fileTooLarge": "文件大于 {{limit}}。",
+      "middleware.error.fileTypeNotAllowed": "不允许此文件类型。允许的类型：{{types}}。",
+      "middleware.error.fileMissing": "请在 \"{{field}}\" 字段中发送文件。",
+      "middleware.error.tooManyFiles": "文件过多。上限为 {{max}}。",
+      "middleware.error.unexpectedFile": "请在 \"{{expected}}\" 字段中发送文件，而不是 \"{{field}}\"。",
+      "middleware.error.notMultipart": "请以 multipart/form-data 格式在 \"{{field}}\" 字段中发送文件。",
+      "middleware.error.payloadTooLarge": "请求过大。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "middleware.error.badRequest": "錯誤的請求。",
+      "middleware.error.fileTooLarge": "檔案大於 {{limit}}。",
+      "middleware.error.fileTypeNotAllowed": "不允許此檔案類型。允許的類型：{{types}}。",
+      "middleware.error.fileMissing": "請在 \"{{field}}\" 欄位中傳送檔案。",
+      "middleware.error.tooManyFiles": "檔案過多。上限為 {{max}}。",
+      "middleware.error.unexpectedFile": "請在 \"{{expected}}\" 欄位中傳送檔案，而非 \"{{field}}\"。",
+      "middleware.error.notMultipart": "請以 multipart/form-data 格式在 \"{{field}}\" 欄位中傳送檔案。",
+      "middleware.error.payloadTooLarge": "請求過大。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "middleware.error.badRequest": "Isicelo esingalungile.",
+      "middleware.error.fileTooLarge": "Ifayela likhulu kuno-{{limit}}.",
+      "middleware.error.fileTypeNotAllowed": "Lolu hlobo lwefayela aluvunyelwe. Izinhlobo ezivunyelwe: {{types}}.",
+      "middleware.error.fileMissing": "Thumela ifayela enkundleni ethi \"{{field}}\".",
+      "middleware.error.tooManyFiles": "Amafayela maningi kakhulu. Umkhawulo ngu-{{max}}.",
+      "middleware.error.unexpectedFile": "Thumela ifayela enkundleni ethi \"{{expected}}\", hhayi \"{{field}}\".",
+      "middleware.error.notMultipart": "Thumela ifayela njenge-multipart/form-data enkundleni ethi \"{{field}}\".",
+      "middleware.error.payloadTooLarge": "Isicelo sikhulu kakhulu."
+    }
+  }
+}

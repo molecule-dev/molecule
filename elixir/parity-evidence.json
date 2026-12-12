@@ -1,0 +1,4708 @@
+{
+  "@molecule/api-agent-run": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published agent-run provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published agent-transcript core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-agents": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-agents provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-alibaba": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-anthropic": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "the Anthropic adapter maps a local Messages response to normalized events",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-classification": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-classification provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-decisions provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-deepseek": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-embeddings provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-image-generation provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-moonshot": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-openai": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-rag provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-speech provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-summarization provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-translation provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-vector-store provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-chroma": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/storage.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "Chroma ranks the closest vector first",
+        "path": "elixir/apps/molecule_core/test/storage_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published Chroma exchanges collections, metadata, distances and filters in both directions",
+        "path": "elixir/apps/molecule_core/test/vector_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-pgvector": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/pgvector.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "pgvector upserts and cosine ordering respect namespaces",
+        "path": "elixir/apps/molecule_core/test/database_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published pgvector exchanges collections, metadata, distances and filters in both directions",
+        "path": "elixir/apps/molecule_core/test/vector_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "supervised pgvector pool runs independently from the account database",
+        "path": "elixir/apps/molecule_core/test/vector_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ai-video-generation provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-xai": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-zhipu": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/ai.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "named compatible providers use a normalized usage envelope",
+        "path": "elixir/apps/molecule_core/test/ai_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-analytics": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/analytics.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "analytics sends event identity and properties to the selected transport",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published analytics operations and throttled failure reports",
+        "path": "elixir/apps/molecule_core/test/analytics_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-analytics-mixpanel": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "analytics sends event identity and properties to the selected transport",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-analytics-posthog": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "analytics sends event identity and properties to the selected transport",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-audit": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published audit core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-bond": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/bond.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "singleton and named operations match published api-bond",
+        "path": "elixir/apps/molecule_core/test/molecule_core_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "expected providers, configuration and late-bound facades match npm",
+        "path": "elixir/apps/molecule_core/test/molecule_core_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-breach-check": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/breach.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "prefix privacy, padding, cache keys, failure and suffix parsing match npm",
+        "path": "elixir/apps/molecule_core/test/breach_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-cache": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/cache.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cache and memory provider operations agree",
+        "path": "elixir/apps/molecule_core/test/cache_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-cache-memcached": {
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/cache/memcached.ex",
+      "elixir/apps/molecule_core/lib/cache/remote.ex",
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex",
+      "elixir/apps/molecule_core/lib/cache/ketama.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "live memcached interchanges JSON with the published provider",
+        "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "live memcached exchanges tags, overwrite indexes, batches and scoped clears with npm",
+        "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "live memcached lazy connection, readiness and shutdown agree with npm",
+        "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "live Redis and Memcached TTL and cache misses during an outage",
+        "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "two live Memcached nodes share version, tags and key routing with npm",
+        "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-cache-memory": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/cache/memory.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cache and memory provider operations agree",
+        "path": "elixir/apps/molecule_core/test/cache_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-cache-redis": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/cache/redis.ex",
+      "elixir/apps/molecule_core/lib/cache/remote.ex",
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "live redis interchanges JSON with the published provider",
+        "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "live redis exchanges tags, overwrite indexes, batches and scoped clears with npm",
+        "path": "elixir/apps/molecule_core/test/live_cache_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "live redis lazy connection, readiness and shutdown agree with npm",
+        "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "live Redis and Memcached TTL and cache misses during an outage",
+        "path": "elixir/apps/molecule_core/test/cache_lifecycle_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published code-sandbox provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-compliance": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published compliance core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published moderation provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published crypto-prices core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-database-mysql": {
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/database/contracts.ex",
+      "elixir/apps/molecule_core/lib/database/guards.ex",
+      "elixir/apps/molecule_core/lib/database/sql_store.ex",
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "MySQL binds parameters and rolls back transactional writes",
+        "path": "elixir/apps/molecule_core/test/database_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "live mysql store compares all CRUD calls against the published bond",
+        "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-database-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/database/contracts.ex",
+      "elixir/apps/molecule_core/lib/database/guards.ex",
+      "elixir/apps/molecule_core/lib/database/sql_store.ex",
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "pgvector upserts and cosine ordering respect namespaces",
+        "path": "elixir/apps/molecule_core/test/database_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "live postgresql store compares all CRUD calls against the published bond",
+        "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-document-text": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published document-text core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-drug-database": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published drug-database core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-emails": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "email provider swaps preserve message contents and reject injected headers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published emails transport selection and delegation",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-emails-mailgun": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "email provider swaps preserve message contents and reject injected headers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendgrid": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "email provider swaps preserve message contents and reject injected headers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published equity-prices core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published feature-flags core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-flights": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published flights core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published fx-rates core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-hotels": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published hotels core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-import-export": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published import-export core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-jwt": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/jwt.ex",
+      "elixir/apps/molecule_core/lib/session.ex",
+      "elixir/apps/molecule_core/lib/jwt_keys.ex",
+      "elixir/apps/molecule_core/lib/jsonwebtoken.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "RS256 and HS256 require the configured algorithm, signature and expiration",
+        "path": "elixir/apps/molecule_core/test/session_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+        "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published JWT keys persist across runtimes and production refuses ephemeral signing",
+        "path": "elixir/apps/molecule_core/test/keys_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+        "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published jsonwebtoken exchanges twelve algorithms and enforces claim and key options",
+        "path": "elixir/apps/molecule_core/test/jsonwebtoken_test.exs"
+      }
+    ],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/jwt.ex",
+      "elixir/apps/molecule_core/lib/session.ex",
+      "elixir/apps/molecule_core/lib/jsonwebtoken.ex"
+    ]
+  },
+  "@molecule/api-jwt-webcrypto": {
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "RS256 and HS256 sessions interchange with npm and reject invalid claims",
+        "path": "elixir/apps/molecule_core/test/tokens_test.exs"
+      }
+    ],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/jwt.ex",
+      "elixir/apps/molecule_core/lib/session.ex"
+    ]
+  },
+  "@molecule/api-locales-ai": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/ai.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for ai",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-anthropic": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/ai-anthropic.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for ai-anthropic",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-conversation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/ai-conversation.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for ai-conversation",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-analytics": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/analytics.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for analytics",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-body-parser": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/body-parser.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for body-parser",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-cache": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/cache.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for cache",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/code-sandbox.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for code-sandbox",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox-docker": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/code-sandbox-docker.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for code-sandbox-docker",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-config": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/config.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for config",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-database": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/database.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for database",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-device": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/device.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for device",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-emails": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/emails.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for emails",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-monitoring": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/monitoring.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for monitoring",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-notifications": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/notifications.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for notifications",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-payment": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/payment.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for payment",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-google": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/payments-google.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for payments-google",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-stripe": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/payments-stripe.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for payments-stripe",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-product": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/product.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for product",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-project": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/project.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for project",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-property": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/property.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for property",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/queue.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for queue",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue-rabbitmq": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/queue-rabbitmq.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for queue-rabbitmq",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-api-key": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-api-key.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-api-key",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-course": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-course.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-course",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-grade": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-grade.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-grade",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-message": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-message.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-message",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-version-history": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-version-history.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-version-history",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-scheduler": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/scheduler.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for scheduler",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/secrets.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for secrets",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets-doppler": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/secrets-doppler.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for secrets-doppler",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-status-page": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/status-page.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for status-page",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-tag": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/tag.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for tag",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-trash": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/trash.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for trash",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-uploads": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/uploads.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for uploads",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-user": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/user.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for user",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-user-payments": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/user-payments.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for user-payments",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-logger": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/logger.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "lazy threshold, all log levels and sink replacement match npm",
+        "path": "elixir/apps/molecule_core/test/logger_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-media-streaming": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published media-streaming core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/middleware.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-express": {
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/request_body.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "form detection, byte limits, multipart dispatch and storage rollback match npm",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "JSON keeps original bytes, enforces strict types and limits form counts",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "a rejected Phoenix upload deletes its signed MinIO object",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/middleware.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_web/lib/cookies.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "signed cookies, rotation, JSON values, malformed encoding and duplicates match npm",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/middleware.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "default CORS origins, requests and preflights match published Express headers",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "Phoenix preflights precede parsing and cross-site writes still require an allowed origin",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-express": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/middleware.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "default CORS origins, requests and preflights match published Express headers",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "Phoenix preflights precede parsing and cross-site writes still require an allowed origin",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published nutrition-database core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-oauth-client": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published oauth-client core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ocr": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published ocr provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-paracrine": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published paracrine provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-password": {
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+        "path": "elixir/apps/molecule_core/test/password_test.exs"
+      }
+    ],
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+  },
+  "@molecule/api-password-bcrypt": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/password.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "bcrypt hashes interchange with the published provider",
+        "path": "elixir/apps/molecule_core/test/session_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+        "path": "elixir/apps/molecule_core/test/password_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-password-scrypt": {
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cost bounds, password dispatch, scrypt and bcrypt migration match npm",
+        "path": "elixir/apps/molecule_core/test/password_test.exs"
+      }
+    ],
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/password.ex"]
+  },
+  "@molecule/api-permissions": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published permissions core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-permissions-custom": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/permissions_custom.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "scoped grants, conditions, wildcards, revocation and cleanup match npm",
+        "path": "elixir/apps/molecule_core/test/permissions_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/lifecycle.ex",
+      "elixir/apps/molecule_web/lib/router.ex",
+      "elixir/apps/molecule_web/lib/molecule_web/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "queued registrations, probes, timeouts, drain ordering and shutdown match npm",
+        "path": "elixir/apps/molecule_web/test/lifecycle_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle-express": {
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/lifecycle.ex",
+      "elixir/apps/molecule_web/lib/router.ex",
+      "elixir/apps/molecule_web/lib/molecule_web/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "queued registrations, probes, timeouts, drain ordering and shutdown match npm",
+        "path": "elixir/apps/molecule_web/test/lifecycle_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-project-archive": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published project-archive provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-queue": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "memory queue leases and requeues unacknowledged messages",
+        "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published memory batch delivery, receipts, subscriptions and administration",
+        "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published rabbitmq batch delivery, receipts, subscriptions and administration",
+        "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-queue-memory": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "memory queue leases and requeues unacknowledged messages",
+        "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published memory batch delivery, receipts, subscriptions and administration",
+        "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "RabbitMQ requeues negatively acknowledged JSON deliveries",
+        "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published rabbitmq batch delivery, receipts, subscriptions and administration",
+        "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "path": "elixir/apps/molecule_core/test/queue_test.exs",
+        "case": "RabbitMQ preserves subscriptions and queue options across connection and channel loss, rejecting stale receipts"
+      }
+    ]
+  },
+  "@molecule/api-quiz-grading": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/quiz.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "all six graders, normalization, speed bonus and strict schemas match npm",
+        "path": "elixir/apps/molecule_core/test/quiz_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-rank-score": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "all ranking algorithms agree with npm and the TypeScript source",
+        "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-reporting": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published reporting core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-ai-models": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/models.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "catalog, successors and pricing agree with published model definitions",
+        "path": "elixir/apps/molecule_core/test/models_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published model list enforces authentication and named provider filtering",
+        "path": "elixir/apps/molecule_web/test/account_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-screenshots": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published screenshots core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-search-meilisearch": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/search.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "Molecule.Search.Meilisearch indexes and searches a document",
+        "path": "elixir/apps/molecule_core/test/storage_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published meilisearch and native search exchange indexes, schemas, documents, facets and suggestions",
+        "path": "elixir/apps/molecule_core/test/search_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-search-typesense": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/search.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "Molecule.Search.Typesense indexes and searches a document",
+        "path": "elixir/apps/molecule_core/test/storage_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published typesense and native search exchange indexes, schemas, documents, facets and suggestions",
+        "path": "elixir/apps/molecule_core/test/search_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-secrets": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/secrets.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "environment and Doppler resolve secrets without changing callers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "ordered definitions, provisioners, masked validation, resolution and reports match npm",
+        "path": "elixir/apps/molecule_core/test/secrets_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-secrets-doppler": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "environment and Doppler resolve secrets without changing callers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-secrets-env": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/env.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "environment and Doppler resolve secrets without changing callers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "layering, synchronization, escaped writes, deletion and invalid names match npm",
+        "path": "elixir/apps/molecule_core/test/env_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-slug": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/slug.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "folding, boundaries and collision resolution match npm",
+        "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "table collisions, excluded IDs, boundaries and retry limits match npm",
+        "path": "elixir/apps/molecule_core/test/slug_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-smtp": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "Mailpit receives SMTP delivery",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-spaced-repetition": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/ranking.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "all SM2 grades and intervals agree with published review states",
+        "path": "elixir/apps/molecule_core/test/ranking_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-stack-fingerprint": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/stack.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "V8 and Mozilla parsing, path normalization, hashes and stable grouping match npm",
+        "path": "elixir/apps/molecule_core/test/stack_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-staging": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published staging provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-text-provenance": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published text-provenance core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-travel": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published travel core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-uploads-s3": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/storage.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "signed MinIO object round trip preserves binary content",
+        "path": "elixir/apps/molecule_core/test/storage_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "a rejected Phoenix upload deletes its signed MinIO object",
+        "path": "elixir/apps/molecule_web/test/parsers_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "path": "elixir/apps/molecule_web/test/s3_test.exs",
+        "case": "published S3 provider and Phoenix exchange prefixed objects, heads, deletion and protection reports on MinIO"
+      }
+    ]
+  },
+  "@molecule/api-weather": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published weather core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-weather-open-meteo": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/weather.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published open-meteo requests, WMO codes, forecasts and errors",
+        "path": "elixir/apps/molecule_core/test/weather_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-weather-openweather": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/weather.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published openweather requests, WMO codes, forecasts and errors",
+        "path": "elixir/apps/molecule_core/test/weather_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-web-content": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published web-content core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-web-search": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published web-search provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-workflow": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published workflow core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-sms": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published sms core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-two-factor": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published two-factor core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-esign": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published esign core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-shipping": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published shipping core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-video-meetings": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published video-meetings core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-video-rooms": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published video-rooms core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-webhook": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published webhook core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-notification-center": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published notification-center core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-geolocation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published geolocation core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-image": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published image core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-multi-tenancy": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published multi-tenancy core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-pdf": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published pdf core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-sitemap": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published sitemap core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-templating": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published templating core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-calendar": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published calendar core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-kyc": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published kyc core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-scheduler": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published scheduler core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-deploy-target": {
+    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published deploy-target lookup, replacement, errors and listing",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider": {
+    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published git-provider lookup, replacement, errors and listing",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-activity": {
+    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published activity sink delivery and best effort warnings",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-external-auth": {
+    "implementation": ["elixir/apps/molecule_core/lib/integrations.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published external-auth verification and provider replacement",
+        "path": "elixir/apps/molecule_core/test/integrations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-two-factor-otplib": {
+    "implementation": ["elixir/apps/molecule_core/lib/totp.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published otplib enrollment, QR decoding, tolerance, format and replay contracts",
+        "path": "elixir/apps/molecule_core/test/totp_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-resource-user": {
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/accounts.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex",
+      "elixir/apps/molecule_web/lib/router.ex",
+      "elixir/apps/molecule_core/lib/factors.ex",
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/recovery.ex",
+      "elixir/apps/molecule_web/lib/oauth.ex",
+      "elixir/apps/molecule_core/lib/oauth_accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published user read and delete enforce self access and revoke all devices",
+        "path": "elixir/apps/molecule_web/test/account_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published two-factor actions, single-use login, concurrent replay and disable",
+        "path": "elixir/apps/molecule_web/test/account_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "recovery messages, validation, one-time consumption and revocation match npm",
+        "path": "elixir/apps/molecule_web/test/recovery_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "OAuth initiation, cookie flags and callback failures match published user handlers",
+        "path": "elixir/apps/molecule_web/test/oauth_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "PKCE binds the browser redirect and a returning grant to one user",
+        "path": "elixir/apps/molecule_web/test/oauth_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "verified email claim removes stale credentials and devices",
+        "path": "elixir/apps/molecule_web/test/oauth_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-github": {
+    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published github repository metadata, HTTP requests, normalization and errors",
+        "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-gitlab": {
+    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published gitlab repository metadata, HTTP requests, normalization and errors",
+        "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-gitea": {
+    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published gitea repository metadata, HTTP requests, normalization and errors",
+        "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-git-provider-smolforge": {
+    "implementation": ["elixir/apps/molecule_core/lib/forge.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published smolforge repository metadata, HTTP requests, normalization and errors",
+        "path": "elixir/apps/molecule_core/test/forge_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-search": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/search.ex",
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published search core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notifications": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/named.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published notification fanout preserves ordering, shared time and isolated failures",
+        "path": "elixir/apps/molecule_core/test/named_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-wearable": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/named.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published wearable named lookup, replacement, removal and insertion order",
+        "path": "elixir/apps/molecule_core/test/named_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-instance-leadership": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/named.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published leadership defaults and acquisition lifecycle",
+        "path": "elixir/apps/molecule_core/test/named_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-emails-inbound": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/named.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published inbound email payload, signatures and reply capabilities",
+        "path": "elixir/apps/molecule_core/test/named_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-cron": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cron core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-content": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published content core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published deploy-rollout core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-channel": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published channel provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-semantic-search": {
+    "implementation": ["elixir/apps/molecule_core/lib/semantic_search.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published semantic search selects model paths and preserves record metadata",
+        "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-utilities-validation": {
+    "implementation": ["elixir/apps/molecule_core/lib/validation.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published validation helpers preserve schema transforms and indexed issue paths",
+        "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/window_test.exs",
+        "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
+      }
+    ],
+    "status": "partial",
+    "pendingPublication": {
+      "source": "1.0.5",
+      "npm": "1.0.4"
+    }
+  },
+  "@molecule/api-staging-state": {
+    "implementation": ["elixir/apps/molecule_core/lib/staging_state.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published staging state CRUD, ordering, corrupt state recovery and port allocation",
+        "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-error-tracking": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published error tracking defaults and warning isolation",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-error-tracking-console": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published console tracking captures levels, event IDs and contextual user overrides",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-activity-console": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published activity logger excludes message content and recipient",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-console": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published console sink forwards every level and multiple arguments",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-loglevel": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reporting_sinks.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published loglevel thresholds and named instance sharing",
+        "path": "elixir/apps/molecule_core/test/reporting_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notifications-webhook": {
+    "implementation": ["elixir/apps/molecule_core/lib/notification_transports.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published webhook notification body, headers and delivery status",
+        "path": "elixir/apps/molecule_core/test/notification_transports_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notifications-slack": {
+    "implementation": ["elixir/apps/molecule_core/lib/notification_transports.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published slack notification body, headers and delivery status",
+        "path": "elixir/apps/molecule_core/test/notification_transports_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-analytics-http": {
+    "implementation": ["elixir/apps/molecule_core/lib/analytics.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published HTTP analytics requests and error callbacks",
+        "path": "elixir/apps/molecule_core/test/analytics_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-sms-capture": {
+    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published sms interception, forwarding and failure capture",
+        "path": "elixir/apps/molecule_core/test/capture_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-channel-capture": {
+    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published channel interception, forwarding and failure capture",
+        "path": "elixir/apps/molecule_core/test/capture_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-emails-capture": {
+    "implementation": ["elixir/apps/molecule_core/lib/capture.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published emails interception, forwarding and failure capture",
+        "path": "elixir/apps/molecule_core/test/capture_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-push-notifications": {
+    "implementation": ["elixir/apps/molecule_core/lib/push.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published native and web routing with isolated per-device failures",
+        "path": "elixir/apps/molecule_core/test/push_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-push-capture": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/push.ex",
+      "elixir/apps/molecule_core/lib/capture.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published push interception, forwarding and VAPID delegation",
+        "path": "elixir/apps/molecule_core/test/push_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-model-hosting": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/model_hosting.ex",
+      "elixir/apps/molecule_core/lib/provider_registry.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published model-hosting provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-payments": {
+    "implementation": ["elixir/apps/molecule_core/lib/payments.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published billing return guards, checkout encoding and status contracts",
+        "path": "elixir/apps/molecule_core/test/payments_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-encryption": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/encryption.ex",
+      "elixir/apps/molecule_core/lib/provider.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published encryption core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-monitoring": {
+    "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published database, cache, HTTP and bond health checks",
+        "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published concurrent monitoring, timeout, transitions and recovery logs",
+        "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-monitoring-default": {
+    "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published concurrent monitoring, timeout, transitions and recovery logs",
+        "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-encryption-aes": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/aes.ex",
+      "elixir/apps/molecule_core/lib/chunked.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published aes exchanges authenticated ciphertext, hashes and rotated keys",
+        "path": "elixir/apps/molecule_core/test/aes_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-encryption-webcrypto": {
+    "implementation": ["elixir/apps/molecule_core/lib/aes.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published webcrypto exchanges authenticated ciphertext, hashes and rotated keys",
+        "path": "elixir/apps/molecule_core/test/aes_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-vector-store-memory": {
+    "implementation": ["elixir/apps/molecule_core/lib/vector_memory.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published memory vector metrics, filters, ordering and atomic writes",
+        "path": "elixir/apps/molecule_core/test/vector_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-http": {
+    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published default HTTP methods, URLs, response data, redirect and timeout errors",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-http-fetch": {
+    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published fetch HTTP methods, URLs, response data, redirect and timeout errors",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-http-axios": {
+    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published axios HTTP methods, URLs, response data, redirect and timeout errors",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "published Axios defaults, ordered interceptors and removal",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-activity-http": {
+    "implementation": ["elixir/apps/molecule_core/lib/http.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published HTTP activity sink headers, delivery and warning on rejection",
+        "path": "elixir/apps/molecule_core/test/http_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-rate-limit": {
+    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published memory cost, refund, reset, override limits and Plug response contracts",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published redis cost, refund, reset, override limits and Plug response contracts",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-rate-limit-memory": {
+    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published memory cost, refund, reset, override limits and Plug response contracts",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/window_test.exs",
+        "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
+      }
+    ],
+    "status": "partial",
+    "pendingPublication": {
+      "source": "1.1.2",
+      "npm": "1.1.1"
+    }
+  },
+  "@molecule/api-rate-limit-redis": {
+    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "published redis cost, refund, reset, override limits and Plug response contracts",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published Redis failure policies when the backing key has the wrong type",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-upstream-balancer": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/upstream_balancer.ex",
+      "elixir/apps/molecule_core/lib/provider.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published upstream-balancer core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-upstream-balancer-default": {
+    "implementation": ["elixir/apps/molecule_core/lib/upstream_balancer.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published round robin, retry avoidance, draining and cooldown boundaries",
+        "path": "elixir/apps/molecule_core/test/balancer_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-github": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published github authorization, grant exchange and profile contracts",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-gitlab": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published gitlab authorization, grant exchange and profile contracts",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-google": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published google authorization, grant exchange and profile contracts",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-linkedin": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published linkedin authorization, grant exchange and profile contracts",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-discord": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published discord authorization, grant exchange and profile contracts",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-slack": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published slack authorization, grant exchange and profile contracts",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-twitter": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published twitter authorization, grant exchange and profile contracts",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-facebook": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published facebook authorization, grant exchange and profile contracts",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth": {
+    "implementation": ["elixir/apps/molecule_core/lib/oauth.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published OAuth type boundary permits verification without a URL builder",
+        "path": "elixir/apps/molecule_core/test/oauth_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-uploads": {
+    "implementation": [
+      "elixir/apps/molecule_web/lib/uploads.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "path": "elixir/apps/molecule_web/test/uploads_test.exs",
+        "case": "published upload refusal and download headers protect active content",
+        "mode": "contract"
+      },
+      {
+        "path": "elixir/apps/molecule_web/test/uploads_test.exs",
+        "case": "published upload provider dispatch, lazy multipart storage and failed deletions",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-realtime-rooms": {
+    "implementation": ["elixir/apps/molecule_core/lib/realtime_rooms.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published room roles, admission, transport subscriptions and cleanup",
+        "path": "elixir/apps/molecule_core/test/realtime_rooms_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "concurrent room joins never exceed capacity",
+        "path": "elixir/apps/molecule_core/test/realtime_rooms_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-realtime": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/realtime.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/realtime_test.exs",
+        "case": "published realtime buffering, dispatch and managed WebSocket room contracts"
+      }
+    ]
+  },
+  "@molecule/api-realtime-ws": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_web/lib/ws.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/realtime_test.exs",
+        "case": "published realtime buffering, dispatch and managed WebSocket room contracts"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/realtime_test.exs",
+        "case": "published ws frames, authorization and membership filtering"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_web/test/realtime_test.exs",
+        "case": "guard persistent channels and remove disconnected clients"
+      }
+    ]
+  },
+  "@molecule/api-config": {
+    "implementation": ["elixir/apps/molecule_core/lib/config.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published configuration accessors, typed reads and unsupported validation",
+        "path": "elixir/apps/molecule_core/test/config_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-config-env": {
+    "implementation": ["elixir/apps/molecule_core/lib/config.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published environment mutation and ordered schema diagnostics",
+        "path": "elixir/apps/molecule_core/test/config_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-email-templates": {
+    "implementation": ["elixir/apps/molecule_core/lib/email_templates.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published email defaults, override order, rendering contexts and delivery",
+        "path": "elixir/apps/molecule_core/test/email_templates_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-entitlements": {
+    "implementation": ["elixir/apps/molecule_core/lib/entitlements.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published tier registry, plan cache, upgrade payloads and Plug limits",
+        "path": "elixir/apps/molecule_core/test/entitlements_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "database plan changes become visible on invalidation and expiry",
+        "path": "elixir/apps/molecule_core/test/entitlements_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-cursor": {
+    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cursor transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published markdown-chat transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cline transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published molecule-ide transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-codex": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published codex transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published copilot-chat transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published gemini-cli transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published opencode transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published pi transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-aider": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_history.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published aider transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_history.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published claude-code transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-autodetect": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/transcript.ex",
+      "elixir/apps/molecule_core/lib/transcript_exports.ex",
+      "elixir/apps/molecule_core/lib/transcript_history.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published autodetect transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-jeff": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published jeff wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-jev": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published jev wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-kev": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published kev wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-laya": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published laya wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-intern-decision": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published intern-decision wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-liquid-d1": {
+    "implementation": ["elixir/apps/molecule_core/lib/decisions.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published liquid-d1 wire protocol, confidence, limits and retries",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-molecule": {
+    "implementation": ["elixir/apps/molecule_core/lib/hosted.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted decisions body, hints, limits and bearer policy",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-decisions-llm": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/llm_decisions.ex",
+      "elixir/apps/molecule_core/lib/decisions.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published LLM decision prompts, normalization, extraction and stream events",
+        "path": "elixir/apps/molecule_core/test/decisions_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-audit-file": {
+    "implementation": ["elixir/apps/molecule_core/lib/audit.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "published file audit log, filters, pagination and export bytes",
+        "path": "elixir/apps/molecule_core/test/audit_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-audit-database": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/audit.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "published database audit log, filters, pagination and export bytes",
+        "path": "elixir/apps/molecule_core/test/audit_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-analytics": {
+    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published analytics exclusions, timing, severity and failure handling",
+        "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-request-logging": {
+    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published request logging exclusions, timing, severity and failure handling",
+        "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-validation": {
+    "implementation": ["elixir/apps/molecule_core/lib/request_middleware.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published validation schemas, issue lists and pagination responses",
+        "path": "elixir/apps/molecule_core/test/request_middleware_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-sitemap-xml": {
+    "implementation": ["elixir/apps/molecule_core/lib/sitemap.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published XML sitemaps, indexes, RSS and Atom bytes",
+        "path": "elixir/apps/molecule_core/test/publishing_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "implementation": ["elixir/apps/molecule_core/lib/provenance.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published overlap attribution, user subtraction, prompt and source ties",
+        "path": "elixir/apps/molecule_core/test/publishing_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-database": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/database/contracts.ex",
+      "elixir/apps/molecule_core/lib/database/guards.ex",
+      "elixir/apps/molecule_core/lib/database/sql_store.ex",
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published database registry, transaction scope and query guards",
+        "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published SQL store CRUD, filters, limits and transaction rollback",
+        "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-database-sqlite": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/database/contracts.ex",
+      "elixir/apps/molecule_core/lib/database/guards.ex",
+      "elixir/apps/molecule_core/lib/database/sql_store.ex",
+      "elixir/apps/molecule_core/lib/molecule_core/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published SQL store CRUD, filters, limits and transaction rollback",
+        "path": "elixir/apps/molecule_core/test/datastore_test.exs"
+      }
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-import-export-csv": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/csv.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published CSV and Excel escaping, bounded reads, job status, progress and query mapping",
+        "path": "elixir/apps/molecule_core/test/csv_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "native CSV writes and reads through the Ecto store",
+        "path": "elixir/apps/molecule_core/test/csv_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-feature-flags-database": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/flags.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published feature flag rules, rollout buckets, updates and deletion",
+        "path": "elixir/apps/molecule_core/test/flags_notifications_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notification-center-database": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/notification_center.ex",
+      "elixir/apps/molecule_core/lib/flags.ex",
+      "elixir/apps/molecule_core/lib/database.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published inbox isolation, bulk delivery, unread counts and preference patches",
+        "path": "elixir/apps/molecule_core/test/flags_notifications_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-resource": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_core/lib/database.ex",
+      "elixir/apps/molecule_core/lib/validation.ex",
+      "elixir/apps/molecule_core/lib/rate_limit.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published session, parameter and pagination helpers",
+        "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published resource CRUD, metadata, validation, cursors and error envelopes",
+        "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published Plug mapping, authorization, error disclosure and rate limits",
+        "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published resource field selection, partial inputs and response schemas",
+        "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/window_test.exs",
+        "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
+      }
+    ],
+    "status": "partial",
+    "pendingPublication": {
+      "source": "1.7.0",
+      "npm": "1.6.0"
+    }
+  },
+  "@molecule/api-resource-bookmark": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/bookmarks.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/bookmark_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published bookmark routes isolate owners and preserve idempotency, folders and filters",
+        "path": "elixir/apps/molecule_web/test/bookmark_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-follow": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/follows.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/follow_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published follow routes, public lists, actor isolation and batched counts",
+        "path": "elixir/apps/molecule_web/test/bookmark_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-address": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/addresses.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/address_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published address routes, country validation, private defaults and owner isolation",
+        "path": "elixir/apps/molecule_web/test/address_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-comment": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/comment_service.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/comments.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published comment threads, persistent numbering, guest authors and scoped access policies",
+        "path": "elixir/apps/molecule_web/test/comment_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "concurrent guest comments get unique permanent numbers and reject unrelated parents",
+        "path": "elixir/apps/molecule_web/test/comment_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-review": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reviews.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/review_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published review ownership, rating distributions, sorting and idempotent votes",
+        "path": "elixir/apps/molecule_web/test/review_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-resource-reaction": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/reactions.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/reaction_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published reaction routes, access policies, actor summaries and removal",
+        "path": "elixir/apps/molecule_web/test/reaction_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-i18n": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/i18n.ex",
+      "elixir/apps/molecule_core/lib/icu.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published core locale registry, fallback interpolation and international formats",
+        "path": "elixir/apps/molecule_core/test/i18n_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-i18n-simple": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/i18n.ex",
+      "elixir/apps/molecule_core/lib/icu.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published simple i18n provider, plural categories, list and relative date formats",
+        "path": "elixir/apps/molecule_core/test/i18n_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-uptime": {
+    "implementation": ["elixir/apps/molecule_core/lib/uptime.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published uptime validation, status precedence, public addresses and bond dispatch",
+        "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-uptime-fetch": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/uptime.ex",
+      "elixir/apps/molecule_core/lib/uptime_fetch.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published uptime fetch redirects, body caps, private target refusal and deadlines",
+        "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-uptime-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/uptime.ex",
+      "elixir/apps/molecule_core/lib/uptime_hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted monitor schedule, history, removal, request shapes and service errors",
+        "path": "elixir/apps/molecule_core/test/uptime_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-webhook-capture": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/webhooks.ex",
+      "elixir/apps/molecule_core/lib/capture.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published webhook capture, forwarding, failure propagation and activity events",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-webhook-http": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/webhooks.ex",
+      "elixir/apps/molecule_core/lib/uptime.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published HTTP webhook registration, private target refusal, delivery log and retry",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "signed webhook retries preserve the delivery key and respect queue concurrency",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-webhook-queue": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/webhooks.ex",
+      "elixir/apps/molecule_core/lib/uptime.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published queued webhook acceptance, completion, pagination and requeue",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "signed webhook retries preserve the delivery key and respect queue concurrency",
+        "path": "elixir/apps/molecule_core/test/webhook_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-embeddings-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted embeddings request validation, responses, retry hints and error redaction",
+        "path": "elixir/apps/molecule_core/test/hosted_ai_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted summarization request validation, responses, retry hints and error redaction",
+        "path": "elixir/apps/molecule_core/test/hosted_ai_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "hosted responses enforce the success and error byte limits before decoding",
+        "path": "elixir/apps/molecule_core/test/hosted_ai_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_web.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted geolocation limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_web_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-web-search-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_web.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted web-search limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_web_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-web-content-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_web.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted web-content limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_web_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-web-search-brave": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/brave.ex",
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Brave query encoding, limits, defaults, web results and errors",
+        "path": "elixir/apps/molecule_core/test/brave_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-speech-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_media.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted ai-speech limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-image-generation-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_media.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted ai-image-generation limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-document-text-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_documents.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted document-text limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ocr-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_documents.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted ocr limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-screenshots-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_documents.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/hosted_web.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted screenshots limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_documents_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-pdf-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_files.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted pdf limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_files_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-image-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_files.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted image limits, inputs, HTTP payloads and service failures",
+        "path": "elixir/apps/molecule_core/test/hosted_files_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-push-notifications-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_push.ex",
+      "elixir/apps/molecule_core/lib/push.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted push payloads, subscription errors, expired endpoints and batch order",
+        "path": "elixir/apps/molecule_core/test/hosted_push_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "published hosted push VAPID key caching, concurrency and recovery",
+        "path": "elixir/apps/molecule_core/test/hosted_push_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-secrets-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/vault.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published vault TTL, cached misses, stale fallback, writes, probes, denial and recovery",
+        "path": "elixir/apps/molecule_core/test/vault_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "a denied concurrent probe invalidates in-flight reads and prevents stale fallback",
+        "path": "elixir/apps/molecule_core/test/vault_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_language.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted translation languages, protected text, usage counts and errors",
+        "path": "elixir/apps/molecule_core/test/hosted_language_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-content-moderation-molecule": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/hosted_language.ex",
+      "elixir/apps/molecule_core/lib/hosted.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published hosted moderation text and image classification, response validation and redaction",
+        "path": "elixir/apps/molecule_core/test/hosted_language_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-embeddings-openai": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/openai_services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published OpenAI embeddings request shaping, result validation, ordering and refusal handling",
+        "path": "elixir/apps/molecule_core/test/openai_services_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-content-moderation-openai": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/openai_services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published OpenAI moderation request shaping, result validation, ordering and refusal handling",
+        "path": "elixir/apps/molecule_core/test/openai_services_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-activity-capture": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/capture.ex",
+      "elixir/apps/molecule_core/lib/webhooks.ex",
+      "elixir/apps/molecule_core/lib/push.ex",
+      "elixir/apps/molecule_core/lib/http.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published activity setup wraps only existing providers and distinguishes capture, tee and disabled modes",
+        "path": "elixir/apps/molecule_core/test/activity_setup_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-sms-twilio": {
+    "implementation": ["elixir/apps/molecule_core/lib/sms.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published twilio SDK requests, scheduling, delivery states and failed bulk recipients",
+        "path": "elixir/apps/molecule_core/test/sms_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-sms-vonage": {
+    "implementation": ["elixir/apps/molecule_core/lib/sms.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published vonage SDK requests, scheduling, delivery states and failed bulk recipients",
+        "path": "elixir/apps/molecule_core/test/sms_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-fx-rates-ecb": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/fx.ex",
+      "elixir/apps/molecule_core/lib/cache.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published ecb exchange rates, minor units, historical snapshots and shared cache operations",
+        "path": "elixir/apps/molecule_core/test/fx_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/fx.ex",
+      "elixir/apps/molecule_core/lib/cache.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published openexchange exchange rates, minor units, historical snapshots and shared cache operations",
+        "path": "elixir/apps/molecule_core/test/fx_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-crypto-prices-coingecko": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/crypto_prices.ex",
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published coingecko market listings, quotes, history, stats, identifiers and rate limits",
+        "path": "elixir/apps/molecule_core/test/crypto_prices_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-crypto-prices-coinmarketcap": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/crypto_prices.ex",
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/hosted_ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published coinmarketcap market listings, quotes, history, stats, identifiers and rate limits",
+        "path": "elixir/apps/molecule_core/test/crypto_prices_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-uploads-filesystem": {
+    "implementation": [
+      "elixir/apps/molecule_web/lib/filesystem.ex",
+      "elixir/apps/molecule_web/lib/uploads.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published filesystem multipart bytes, metadata, refusal, invalid IDs, symlinks, deletion and abort",
+        "path": "elixir/apps/molecule_web/test/filesystem_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "file replacement between lookup and enumeration fails closed",
+        "path": "elixir/apps/molecule_web/test/filesystem_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-uploads-encrypted": {
+    "implementation": [
+      "elixir/apps/molecule_web/lib/upload_encrypted.ex",
+      "elixir/apps/molecule_web/lib/uploads.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published encrypted file IDs and bidirectional AES streams, unavailable keys and context refusal",
+        "path": "elixir/apps/molecule_web/test/upload_encrypted_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-uploads-mirror": {
+    "implementation": [
+      "elixir/apps/molecule_web/lib/upload_mirror.ex",
+      "elixir/apps/molecule_web/lib/uploads.ex",
+      "elixir/apps/molecule_web/lib/upload.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published mirror IDs, required rollback, optional failures, fallback reads and cleanup",
+        "path": "elixir/apps/molecule_web/test/upload_mirror_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/feed.ex",
+      "elixir/apps/molecule_core/lib/podcast.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published RSS, Atom and JSON feeds, validation, escaping, conditional requests and format cache",
+        "path": "elixir/apps/molecule_core/test/feed_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-feed-podcast": {
+    "implementation": ["elixir/apps/molecule_core/lib/podcast.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published podcast channels, namespaces, episodes, transcripts, dates, duration and handler responses",
+        "path": "elixir/apps/molecule_core/test/podcast_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-feed-rss-parser": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/feed_parser.ex",
+      "elixir/apps/molecule_core/lib/feed.ex",
+      "elixir/apps/molecule_core/lib/podcast.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published feed detection, RSS, Atom, JSON and RDF normalization, generated ids, enclosures and HTML filtering",
+        "path": "elixir/apps/molecule_core/test/feed_parser_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-photon": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/geocoding.ex",
+      "elixir/apps/molecule_core/lib/hosted_web.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published photon coordinates, reverse lookup, autocomplete, distance, request parameters and service errors",
+        "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-nominatim": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/geocoding.ex",
+      "elixir/apps/molecule_core/lib/hosted_web.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published nominatim coordinates, reverse lookup, autocomplete, distance, request parameters and service errors",
+        "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-mapbox": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/geocoding.ex",
+      "elixir/apps/molecule_core/lib/hosted_web.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published mapbox coordinates, reverse lookup, autocomplete, distance, request parameters and service errors",
+        "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-google": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/geocoding.ex",
+      "elixir/apps/molecule_core/lib/hosted_web.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published google coordinates, reverse lookup, autocomplete, distance, request parameters and service errors",
+        "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
+      }
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-equity-prices-alpha-vantage": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/equities.ex",
+      "elixir/apps/molecule_core/lib/crypto_prices.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published alpha-vantage quotes, eight history ranges, fundamentals, search, exchanges, errors and key redaction",
+        "path": "elixir/apps/molecule_core/test/equities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-equity-prices-iex": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/equities.ex",
+      "elixir/apps/molecule_core/lib/crypto_prices.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published iex quotes, eight history ranges, fundamentals, search, exchanges, errors and key redaction",
+        "path": "elixir/apps/molecule_core/test/equities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-equity-prices-polygon": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/equities.ex",
+      "elixir/apps/molecule_core/lib/crypto_prices.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published polygon quotes, eight history ranges, fundamentals, search, exchanges, errors and key redaction",
+        "path": "elixir/apps/molecule_core/test/equities_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-cors-hono": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/hono.ex",
+      "elixir/apps/molecule_web/lib/middleware.ex"
+    ],
+    "checks": [
+      {
+        "path": "elixir/apps/molecule_web/test/hono_test.exs",
+        "mode": "contract",
+        "case": "published Hono CORS credentials, origin reflection, allowed headers and preflight continuation"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-hono": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/hono.ex",
+      "elixir/apps/molecule_web/lib/cookies.ex"
+    ],
+    "checks": [
+      {
+        "path": "elixir/apps/molecule_web/test/hono_test.exs",
+        "mode": "contract",
+        "case": "published Hono WebCrypto cookie serialization, rotation, duplicate names, malformed signatures and JSON"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-hono": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/hono.ex",
+      "elixir/apps/molecule_web/lib/request_body.ex"
+    ],
+    "checks": [
+      {
+        "path": "elixir/apps/molecule_web/test/hono_test.exs",
+        "mode": "contract",
+        "case": "published Hono body parser JSON types, strict limits, raw body, BOM, forms and field counts"
+      }
+    ]
+  },
+  "@molecule/api-emails-resend": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/resend.ex",
+      "elixir/apps/molecule_core/lib/secrets.ex"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Resend addresses, attachments, credentials, response ids, delivery errors and header validation",
+        "path": "elixir/apps/molecule_core/test/resend_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-emails-sendmail": {
+    "implementation": ["elixir/apps/molecule_core/lib/sendmail.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published Sendmail envelopes, MIME attachments, invalid recipients, disabled file access and local MTA failures",
+        "path": "elixir/apps/molecule_core/test/sendmail_test.exs"
+      }
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-analytics-axiom": {
+    "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Axiom analytics events, batch counts, partial rejection, overload, retry and shutdown",
+        "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "zero shutdown deadline cancels in-flight delivery and accounts for waiting events",
+        "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-axiom": {
+    "implementation": ["elixir/apps/molecule_core/lib/axiom.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "published Axiom logger levels, mirrored arguments and structured or JSON fields",
+        "path": "elixir/apps/molecule_core/test/axiom_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-pino": {
+    "implementation": ["elixir/apps/molecule_core/lib/loggers.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published pino structured metadata, formatting, severity thresholds and silent logging",
+        "path": "elixir/apps/molecule_core/test/loggers_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "file delivery, per-transport suppression, child bindings and registered variadic logger",
+        "path": "elixir/apps/molecule_core/test/loggers_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-logger-winston": {
+    "implementation": ["elixir/apps/molecule_core/lib/loggers.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published winston structured metadata, formatting, severity thresholds and silent logging",
+        "path": "elixir/apps/molecule_core/test/loggers_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "file delivery, per-transport suppression, child bindings and registered variadic logger",
+        "path": "elixir/apps/molecule_core/test/loggers_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-instance-leadership-postgresql": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/leadership.ex",
+      "elixir/apps/molecule_core/lib/named.ex"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "published PostgreSQL leadership contends with OTP sessions and recovers after loss without reviving stopped owners",
+        "path": "elixir/apps/molecule_core/test/leadership_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-resource-tag": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/tags.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/tag_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published tag administration, stable slugs, ranked usage, owner checks and cascade deletion",
+        "path": "elixir/apps/molecule_web/test/tag_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-google": {
+    "implementation": ["elixir/apps/molecule_core/lib/translation.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published google translation, batching, protected terms, language discovery, usage and retries",
+        "path": "elixir/apps/molecule_core/test/translations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation-deepl": {
+    "implementation": ["elixir/apps/molecule_core/lib/translation.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published deepl translation, batching, protected terms, language discovery, usage and retries",
+        "path": "elixir/apps/molecule_core/test/translations_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-document-extraction": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/pipelines.ex",
+      "elixir/apps/molecule_core/lib/ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published document extraction prompt, text deltas, required fields and malformed JSON",
+        "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-rag-qa": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/pipelines.ex",
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/semantic_search.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published rag qa chunk boundaries, overlapping indexing, retrieval and citations",
+        "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+      }
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-rag-llm": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/pipelines.ex",
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/semantic_search.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published rag llm ingest, grounded answers, empty context, usage and errors",
+        "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+      }
+    ],
+    "status": "verified"
+  }
+}

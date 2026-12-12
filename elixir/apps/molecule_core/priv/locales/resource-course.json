@@ -1,0 +1,634 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kursus nie gevind nie.",
+      "resourceCourse.error.notCourseStaff": "Jy het nie toestemming om hierdie kursus te bestuur nie.",
+      "resourceCourse.error.notEnrolled": "Jy is nie vir hierdie kursus ingeskryf nie."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "ኮርሱ አልተገኘም።",
+      "resourceCourse.error.notCourseStaff": "ይህን ኮርስ ለማስተዳደር ፈቃድ የለዎትም።",
+      "resourceCourse.error.notEnrolled": "በዚህ ኮርስ ውስጥ አልተመዘገቡም።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "لم يتم العثور على الدورة.",
+      "resourceCourse.error.notCourseStaff": "ليس لديك إذن لإدارة هذه الدورة.",
+      "resourceCourse.error.notEnrolled": "أنت غير مسجل في هذه الدورة."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurs tapılmadı.",
+      "resourceCourse.error.notCourseStaff": "Bu kursu idarə etmək icazəniz yoxdur.",
+      "resourceCourse.error.notEnrolled": "Bu kursa qeydiyyatdan keçməmisiniz."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Курс не знойдзены.",
+      "resourceCourse.error.notCourseStaff": "У вас няма дазволу кіраваць гэтым курсам.",
+      "resourceCourse.error.notEnrolled": "Вы не запісаны на гэты курс."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Курсът не е намерен.",
+      "resourceCourse.error.notCourseStaff": "Нямате разрешение да управлявате този курс.",
+      "resourceCourse.error.notEnrolled": "Не сте записани в този курс."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "কোর্স পাওয়া যায়নি।",
+      "resourceCourse.error.notCourseStaff": "এই কোর্স পরিচালনা করার অনুমতি আপনার নেই।",
+      "resourceCourse.error.notEnrolled": "আপনি এই কোর্সে নথিভুক্ত নন।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurs nije pronađen.",
+      "resourceCourse.error.notCourseStaff": "Nemate dozvolu za upravljanje ovim kursom.",
+      "resourceCourse.error.notEnrolled": "Niste upisani na ovaj kurs."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "No s'ha trobat el curs.",
+      "resourceCourse.error.notCourseStaff": "No tens permís per gestionar aquest curs.",
+      "resourceCourse.error.notEnrolled": "No estàs inscrit en aquest curs."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurz nebyl nalezen.",
+      "resourceCourse.error.notCourseStaff": "Nemáte oprávnění spravovat tento kurz.",
+      "resourceCourse.error.notEnrolled": "Nejste zapsáni do tohoto kurzu."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Ni chafwyd hyd i'r cwrs.",
+      "resourceCourse.error.notCourseStaff": "Nid oes gennych ganiatâd i reoli'r cwrs hwn.",
+      "resourceCourse.error.notEnrolled": "Nid ydych wedi cofrestru ar y cwrs hwn."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurset blev ikke fundet.",
+      "resourceCourse.error.notCourseStaff": "Du har ikke tilladelse til at administrere dette kursus.",
+      "resourceCourse.error.notEnrolled": "Du er ikke tilmeldt dette kursus."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurs nicht gefunden.",
+      "resourceCourse.error.notCourseStaff": "Sie haben keine Berechtigung, diesen Kurs zu verwalten.",
+      "resourceCourse.error.notEnrolled": "Sie sind nicht für diesen Kurs angemeldet."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Το μάθημα δεν βρέθηκε.",
+      "resourceCourse.error.notCourseStaff": "Δεν έχετε άδεια να διαχειριστείτε αυτό το μάθημα.",
+      "resourceCourse.error.notEnrolled": "Δεν είστε εγγεγραμμένοι σε αυτό το μάθημα."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Course not found.",
+      "resourceCourse.error.notCourseStaff": "You do not have permission to manage this course.",
+      "resourceCourse.error.notEnrolled": "You are not enrolled in this course."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Curso no encontrado.",
+      "resourceCourse.error.notCourseStaff": "No tienes permiso para gestionar este curso.",
+      "resourceCourse.error.notEnrolled": "No estás inscrito en este curso."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kursust ei leitud.",
+      "resourceCourse.error.notCourseStaff": "Teil pole õigust seda kursust hallata.",
+      "resourceCourse.error.notEnrolled": "Te pole sellele kursusele registreerunud."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Ez da ikastaroa aurkitu.",
+      "resourceCourse.error.notCourseStaff": "Ez duzu ikastaro hau kudeatzeko baimenik.",
+      "resourceCourse.error.notEnrolled": "Ez zaude ikastaro honetan izena emanda."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "دوره یافت نشد.",
+      "resourceCourse.error.notCourseStaff": "شما اجازه مدیریت این دوره را ندارید.",
+      "resourceCourse.error.notEnrolled": "شما در این دوره ثبت‌نام نکرده‌اید."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurssia ei löytynyt.",
+      "resourceCourse.error.notCourseStaff": "Sinulla ei ole oikeutta hallita tätä kurssia.",
+      "resourceCourse.error.notEnrolled": "Et ole ilmoittautunut tälle kurssille."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Hindi nakita ang kurso.",
+      "resourceCourse.error.notCourseStaff": "Wala kang pahintulot na pamahalaan ang kursong ito.",
+      "resourceCourse.error.notEnrolled": "Hindi ka naka-enroll sa kursong ito."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Cours introuvable.",
+      "resourceCourse.error.notCourseStaff": "Vous n'avez pas l'autorisation de gérer ce cours.",
+      "resourceCourse.error.notEnrolled": "Vous n'êtes pas inscrit à ce cours."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Cúrsa gan aimsiú.",
+      "resourceCourse.error.notCourseStaff": "Níl cead agat an cúrsa seo a bhainistiú.",
+      "resourceCourse.error.notEnrolled": "Níl tú cláraithe don chúrsa seo."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Non se atopou o curso.",
+      "resourceCourse.error.notCourseStaff": "Non tes permiso para xestionar este curso.",
+      "resourceCourse.error.notEnrolled": "Non estás inscrito neste curso."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "કોર્સ મળ્યો નથી.",
+      "resourceCourse.error.notCourseStaff": "આ કોર્સનું સંચાલન કરવાની તમને પરવાનગી નથી.",
+      "resourceCourse.error.notEnrolled": "તમે આ કોર્સમાં નોંધાયેલા નથી."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Ba a sami kwas ɗin ba.",
+      "resourceCourse.error.notCourseStaff": "Ba ku da izinin sarrafa wannan kwas ɗin.",
+      "resourceCourse.error.notEnrolled": "Ba ku yi rajista a wannan kwas ɗin ba."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "הקורס לא נמצא.",
+      "resourceCourse.error.notCourseStaff": "אין לך הרשאה לנהל קורס זה.",
+      "resourceCourse.error.notEnrolled": "אינך רשום לקורס זה."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "कोर्स नहीं मिला।",
+      "resourceCourse.error.notCourseStaff": "आपके पास इस कोर्स को प्रबंधित करने की अनुमति नहीं है।",
+      "resourceCourse.error.notEnrolled": "आप इस कोर्स में नामांकित नहीं हैं।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Tečaj nije pronađen.",
+      "resourceCourse.error.notCourseStaff": "Nemate dopuštenje za upravljanje ovim tečajem.",
+      "resourceCourse.error.notEnrolled": "Niste upisani na ovaj tečaj."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "A kurzus nem található.",
+      "resourceCourse.error.notCourseStaff": "Nincs jogosultsága a kurzus kezeléséhez.",
+      "resourceCourse.error.notEnrolled": "Nincs beiratkozva erre a kurzusra."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Դասընթացը չի գտնվել:",
+      "resourceCourse.error.notCourseStaff": "Դուք չունեք այս դասընթացը կառավարելու թույլտվություն:",
+      "resourceCourse.error.notEnrolled": "Դուք գրանցված չեք այս դասընթացում:"
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kursus tidak ditemukan.",
+      "resourceCourse.error.notCourseStaff": "Anda tidak memiliki izin untuk mengelola kursus ini.",
+      "resourceCourse.error.notEnrolled": "Anda tidak terdaftar dalam kursus ini."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Achọtaghị nkuzi ahụ.",
+      "resourceCourse.error.notCourseStaff": "I nweghị ikike ijikwa nkuzi a.",
+      "resourceCourse.error.notEnrolled": "I debanyeghị aha na nkuzi a."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Námskeið fannst ekki.",
+      "resourceCourse.error.notCourseStaff": "Þú hefur ekki heimild til að stjórna þessu námskeiði.",
+      "resourceCourse.error.notEnrolled": "Þú ert ekki skráð(ur) á þetta námskeið."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Corso non trovato.",
+      "resourceCourse.error.notCourseStaff": "Non hai l'autorizzazione per gestire questo corso.",
+      "resourceCourse.error.notEnrolled": "Non sei iscritto a questo corso."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "コースが見つかりません。",
+      "resourceCourse.error.notCourseStaff": "このコースを管理する権限がありません。",
+      "resourceCourse.error.notEnrolled": "このコースに登録されていません。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "კურსი ვერ მოიძებნა.",
+      "resourceCourse.error.notCourseStaff": "არ გაქვთ ამ კურსის მართვის ნებართვა.",
+      "resourceCourse.error.notEnrolled": "თქვენ არ ხართ ჩარიცხული ამ კურსზე."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Курс табылмады.",
+      "resourceCourse.error.notCourseStaff": "Бұл курсты басқаруға рұқсатыңыз жоқ.",
+      "resourceCourse.error.notEnrolled": "Сіз бұл курсқа тіркелмегенсіз."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "រកមិនឃើញវគ្គសិក្សា។",
+      "resourceCourse.error.notCourseStaff": "អ្នកមិនមានសិទ្ធិគ្រប់គ្រងវគ្គសិក្សានេះទេ។",
+      "resourceCourse.error.notEnrolled": "អ្នកមិនបានចុះឈ្មោះក្នុងវគ្គសិក្សានេះទេ។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "ಕೋರ್ಸ್ ಕಂಡುಬಂದಿಲ್ಲ.",
+      "resourceCourse.error.notCourseStaff": "ಈ ಕೋರ್ಸ್ ನಿರ್ವಹಿಸಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ.",
+      "resourceCourse.error.notEnrolled": "ನೀವು ಈ ಕೋರ್ಸ್‌ನಲ್ಲಿ ದಾಖಲಾಗಿಲ್ಲ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "과정을 찾을 수 없습니다.",
+      "resourceCourse.error.notCourseStaff": "이 과정을 관리할 권한이 없습니다.",
+      "resourceCourse.error.notEnrolled": "이 과정에 등록되어 있지 않습니다."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Курс табылган жок.",
+      "resourceCourse.error.notCourseStaff": "Бул курсту башкарууга уруксатыңыз жок.",
+      "resourceCourse.error.notEnrolled": "Сиз бул курска катталган эмессиз."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "ບໍ່ພົບຫຼັກສູດ.",
+      "resourceCourse.error.notCourseStaff": "ທ່ານບໍ່ມີສິດຈັດການຫຼັກສູດນີ້.",
+      "resourceCourse.error.notEnrolled": "ທ່ານບໍ່ໄດ້ລົງທະບຽນໃນຫຼັກສູດນີ້."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kursas nerastas.",
+      "resourceCourse.error.notCourseStaff": "Neturite leidimo valdyti šį kursą.",
+      "resourceCourse.error.notEnrolled": "Nesate užsiregistravęs į šį kursą."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurss nav atrasts.",
+      "resourceCourse.error.notCourseStaff": "Jums nav atļaujas pārvaldīt šo kursu.",
+      "resourceCourse.error.notEnrolled": "Jūs neesat reģistrējies šajā kursā."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Курсот не е пронајден.",
+      "resourceCourse.error.notCourseStaff": "Немате дозвола да управувате со овој курс.",
+      "resourceCourse.error.notEnrolled": "Не сте запишани на овој курс."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "കോഴ്സ് കണ്ടെത്തിയില്ല.",
+      "resourceCourse.error.notCourseStaff": "ഈ കോഴ്സ് കൈകാര്യം ചെയ്യാൻ നിങ്ങൾക്ക് അനുമതിയില്ല.",
+      "resourceCourse.error.notEnrolled": "നിങ്ങൾ ഈ കോഴ്സിൽ ചേർന്നിട്ടില്ല."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Сургалт олдсонгүй.",
+      "resourceCourse.error.notCourseStaff": "Танд энэ сургалтыг удирдах зөвшөөрөл байхгүй.",
+      "resourceCourse.error.notEnrolled": "Та энэ сургалтад бүртгүүлээгүй байна."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "कोर्स आढळला नाही.",
+      "resourceCourse.error.notCourseStaff": "हा कोर्स व्यवस्थापित करण्याची तुम्हाला परवानगी नाही.",
+      "resourceCourse.error.notEnrolled": "तुम्ही या कोर्ससाठी नोंदणी केलेली नाही."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kursus tidak dijumpai.",
+      "resourceCourse.error.notCourseStaff": "Anda tidak mempunyai kebenaran untuk mengurus kursus ini.",
+      "resourceCourse.error.notEnrolled": "Anda tidak mendaftar dalam kursus ini."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Il-kors ma nstabx.",
+      "resourceCourse.error.notCourseStaff": "M'għandekx permess biex timmaniġġja dan il-kors.",
+      "resourceCourse.error.notEnrolled": "M'intix imniżżel f'dan il-kors."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "သင်တန်းကို ရှာမတွေ့ပါ။",
+      "resourceCourse.error.notCourseStaff": "ဤသင်တန်းကို စီမံခန့်ခွဲရန် သင့်တွင် ခွင့်ပြုချက်မရှိပါ။",
+      "resourceCourse.error.notEnrolled": "သင်သည် ဤသင်တန်းတွင် စာရင်းသွင်းမထားပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurset ble ikke funnet.",
+      "resourceCourse.error.notCourseStaff": "Du har ikke tillatelse til å administrere dette kurset.",
+      "resourceCourse.error.notEnrolled": "Du er ikke påmeldt dette kurset."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "कोर्स फेला परेन।",
+      "resourceCourse.error.notCourseStaff": "यो कोर्स व्यवस्थापन गर्ने अनुमति तपाईंसँग छैन।",
+      "resourceCourse.error.notEnrolled": "तपाईं यो कोर्समा भर्ना हुनुभएको छैन।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Cursus niet gevonden.",
+      "resourceCourse.error.notCourseStaff": "Je hebt geen toestemming om deze cursus te beheren.",
+      "resourceCourse.error.notEnrolled": "Je bent niet ingeschreven voor deze cursus."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "ਕੋਰਸ ਨਹੀਂ ਮਿਲਿਆ।",
+      "resourceCourse.error.notCourseStaff": "ਤੁਹਾਡੇ ਕੋਲ ਇਸ ਕੋਰਸ ਨੂੰ ਪ੍ਰਬੰਧਿਤ ਕਰਨ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ।",
+      "resourceCourse.error.notEnrolled": "ਤੁਸੀਂ ਇਸ ਕੋਰਸ ਵਿੱਚ ਦਾਖਲ ਨਹੀਂ ਹੋ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Nie znaleziono kursu.",
+      "resourceCourse.error.notCourseStaff": "Nie masz uprawnień do zarządzania tym kursem.",
+      "resourceCourse.error.notEnrolled": "Nie jesteś zapisany na ten kurs."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Curso não encontrado.",
+      "resourceCourse.error.notCourseStaff": "Você não tem permissão para gerenciar este curso.",
+      "resourceCourse.error.notEnrolled": "Você não está inscrito neste curso."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Cursul nu a fost găsit.",
+      "resourceCourse.error.notCourseStaff": "Nu aveți permisiunea de a gestiona acest curs.",
+      "resourceCourse.error.notEnrolled": "Nu sunteți înscris la acest curs."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Курс не найден.",
+      "resourceCourse.error.notCourseStaff": "У вас нет разрешения управлять этим курсом.",
+      "resourceCourse.error.notEnrolled": "Вы не записаны на этот курс."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "පාඨමාලාව හමු නොවීය.",
+      "resourceCourse.error.notCourseStaff": "මෙම පාඨමාලාව කළමනාකරණය කිරීමට ඔබට අවසර නැත.",
+      "resourceCourse.error.notEnrolled": "ඔබ මෙම පාඨමාලාවට ලියාපදිංචි වී නැත."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurz sa nenašiel.",
+      "resourceCourse.error.notCourseStaff": "Nemáte povolenie spravovať tento kurz.",
+      "resourceCourse.error.notEnrolled": "Nie ste zapísaní na tento kurz."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Tečaja ni mogoče najti.",
+      "resourceCourse.error.notCourseStaff": "Nimate dovoljenja za upravljanje tega tečaja.",
+      "resourceCourse.error.notEnrolled": "Niste vpisani v ta tečaj."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kursi nuk u gjet.",
+      "resourceCourse.error.notCourseStaff": "Nuk keni leje për të menaxhuar këtë kurs.",
+      "resourceCourse.error.notEnrolled": "Nuk jeni regjistruar në këtë kurs."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Курс није пронађен.",
+      "resourceCourse.error.notCourseStaff": "Немате дозволу да управљате овим курсом.",
+      "resourceCourse.error.notEnrolled": "Нисте уписани на овај курс."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kursen hittades inte.",
+      "resourceCourse.error.notCourseStaff": "Du har inte behörighet att hantera den här kursen.",
+      "resourceCourse.error.notEnrolled": "Du är inte registrerad på den här kursen."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kozi haijapatikana.",
+      "resourceCourse.error.notCourseStaff": "Huna ruhusa ya kudhibiti kozi hii.",
+      "resourceCourse.error.notEnrolled": "Hujajiandikisha katika kozi hii."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "பாடநெறி கண்டறியப்படவில்லை.",
+      "resourceCourse.error.notCourseStaff": "இந்தப் பாடநெறியை நிர்வகிக்க உங்களுக்கு அனுமதி இல்லை.",
+      "resourceCourse.error.notEnrolled": "நீங்கள் இந்தப் பாடநெறியில் சேரவில்லை."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "కోర్సు కనుగొనబడలేదు.",
+      "resourceCourse.error.notCourseStaff": "ఈ కోర్సును నిర్వహించడానికి మీకు అనుమతి లేదు.",
+      "resourceCourse.error.notEnrolled": "మీరు ఈ కోర్సులో నమోదు కాలేదు."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "ไม่พบหลักสูตร",
+      "resourceCourse.error.notCourseStaff": "คุณไม่มีสิทธิ์จัดการหลักสูตรนี้",
+      "resourceCourse.error.notEnrolled": "คุณไม่ได้ลงทะเบียนในหลักสูตรนี้"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurs bulunamadı.",
+      "resourceCourse.error.notCourseStaff": "Bu kursu yönetme izniniz yok.",
+      "resourceCourse.error.notEnrolled": "Bu kursa kayıtlı değilsiniz."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Курс не знайдено.",
+      "resourceCourse.error.notCourseStaff": "У вас немає дозволу керувати цим курсом.",
+      "resourceCourse.error.notEnrolled": "Ви не зараховані на цей курс."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "کورس نہیں ملا۔",
+      "resourceCourse.error.notCourseStaff": "آپ کو اس کورس کا انتظام کرنے کی اجازت نہیں ہے۔",
+      "resourceCourse.error.notEnrolled": "آپ اس کورس میں اندراج شدہ نہیں ہیں۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Kurs topilmadi.",
+      "resourceCourse.error.notCourseStaff": "Sizda ushbu kursni boshqarish uchun ruxsat yo'q.",
+      "resourceCourse.error.notEnrolled": "Siz ushbu kursga ro'yxatdan o'tmagansiz."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Không tìm thấy khóa học.",
+      "resourceCourse.error.notCourseStaff": "Bạn không có quyền quản lý khóa học này.",
+      "resourceCourse.error.notEnrolled": "Bạn chưa đăng ký khóa học này."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "A kò rí ẹ̀kọ́ náà.",
+      "resourceCourse.error.notCourseStaff": "O kò ní àṣẹ láti ṣàkóso ẹ̀kọ́ yìí.",
+      "resourceCourse.error.notEnrolled": "O kò forúkọ sílẹ̀ fún ẹ̀kọ́ yìí."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "未找到课程。",
+      "resourceCourse.error.notCourseStaff": "您无权管理此课程。",
+      "resourceCourse.error.notEnrolled": "您尚未注册此课程。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "找不到課程。",
+      "resourceCourse.error.notCourseStaff": "您無權管理此課程。",
+      "resourceCourse.error.notEnrolled": "您尚未註冊此課程。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "resourceCourse.error.courseNotFound": "Isifundo asitholakali.",
+      "resourceCourse.error.notCourseStaff": "Awunayo imvume yokuphatha lesi sifundo.",
+      "resourceCourse.error.notEnrolled": "Awubhalisiwe kulesi sifundo."
+    }
+  }
+}
