@@ -19,8 +19,8 @@ public static class ProviderRegistration
     }
     if (packages.Contains("@molecule/api-jwt-webcrypto")) services.AddBondFactory<ISessionTokens>("jwt", sp => new WebCryptoJwt(config.Required("JWT_SECRET"), config.GetValue("JWT_EXPIRES_TIME", 604800), sp.GetRequiredService<TimeProvider>()));
     else services.AddBondFactory<ISessionTokens>("jwt", sp => ActivatorUtilities.CreateInstance<RsaSessionTokens>(sp));
-    if (packages.Contains("@molecule/api-cache-redis") || packages.Contains("@molecule/api-rate-limit-redis"))
-      services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(config["REDIS_CONNECTION"] ?? "localhost:6379"));
+    if (packages.Contains("@molecule/api-cache-redis") || packages.Contains("@molecule/api-rate-limit-redis") || packages.Contains("@molecule/api-queue-redis"))
+      services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(RedisQueue.ConnectionOptions(config)));
     services.AddSingleton(new InstalledBonds(packages));
     services.AddSingleton<LanguageTasks>();
     if (!packages.Contains("@molecule/api-password-scrypt"))
@@ -267,6 +267,8 @@ public static class ProviderRegistration
         case "@molecule/api-cache-redis":
           services.AddBondFactory<ICache>("cache", sp => new RedisCache(sp.GetRequiredService<IConnectionMultiplexer>()));
           break;
+        case "@molecule/api-queue-redis":
+          services.AddBondFactory<IMessageQueue>("queue", sp => new RedisQueue(sp.GetRequiredService<IConnectionMultiplexer>(), config["REDIS_QUEUE_PREFIX"] ?? "molecule:queue:")); break;
         case "@molecule/api-queue-memory":
           services.AddBondFactory<IMessageQueue>("queue", _ => new MemoryQueue());
           break;

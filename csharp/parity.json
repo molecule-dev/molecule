@@ -5920,7 +5920,18 @@
       "version": "1.1.4",
       "sourceSha256": "c1ad4097ef32cc780f689f4a291c0f148072cc5f0d46ed133d5fcc32a41f5857",
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedBidirectionalJobs",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/RedisQueueTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/RedisQueue.cs",
+        "csharp/Molecule.Api/ProviderRegistration.cs"
+      ]
     },
     "@molecule/api-queue-sqs": {
       "group": "bonds",

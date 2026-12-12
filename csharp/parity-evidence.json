@@ -3020,6 +3020,20 @@
     "implementation": ["csharp/Molecule.Core/Queue.cs", "csharp/Molecule.Api/Queues.cs"],
     "status": "partial"
   },
+  "@molecule/api-queue-redis": {
+    "checks": [
+      {
+        "case": "PublishedBidirectionalJobs",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/RedisQueueTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/RedisQueue.cs",
+      "csharp/Molecule.Api/ProviderRegistration.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-quiz-grading": {
     "checks": [
       {

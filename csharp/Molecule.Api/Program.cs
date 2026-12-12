@@ -25,6 +25,7 @@ var app = builder.Build();
 if (installLifecycle) app.InstallLifecycle(app.Services.GetRequiredService<ProcessLifecycle>().GetProvider(), wireProvider: false);
 _ = app.Services.GetRequiredKeyedService<ISessionTokens>(new BondKey("jwt"));
 var injected = builder.Configuration.GetSection("injected").Get<string[]>() ?? [];
+if (installLifecycle && injected.Contains("@molecule/api-queue-redis")) RedisQueue.RegisterLifecycle(app.Services.GetRequiredService<ProcessLifecycle>(), () => (RedisQueue)app.Services.GetRequiredKeyedService<IMessageQueue>(new BondKey("queue")));
 if (injected.Contains("@molecule/api-activity-capture")) app.Services.GetRequiredService<ActivityCapture>().Setup(key => app.Configuration[key]);
 app.UseCors();
 using (var scope = app.Services.CreateScope())
