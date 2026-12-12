@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Molecule.Core;
@@ -23,15 +22,8 @@ public class BondTests
     registry.UnbondAll("cache");
     actual.Add(Missing());
     actual.Add(registry.GetAll<string>("cache").Count);
-    using var node = Process.Start(new ProcessStartInfo("node")
-    {
-      ArgumentList = { Path.Combine(AppContext.BaseDirectory, "../../../../reference/bond.mjs") },
-      RedirectStandardOutput = true
-    })!;
-    var expected = await node.StandardOutput.ReadToEndAsync();
-    await node.WaitForExitAsync();
-    Assert.Equal(0, node.ExitCode);
-    Assert.Equal(expected.Trim(), JsonSerializer.Serialize(actual, new JsonSerializerOptions
+    var expected = await Published.Run("bond.mjs");
+    Assert.Equal(expected, JsonSerializer.Serialize(actual, new JsonSerializerOptions
     {
       Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     }));

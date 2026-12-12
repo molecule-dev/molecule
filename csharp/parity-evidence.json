@@ -1,13 +1,431 @@
 {
   "@molecule/api-bond": {
-    "status": "partial",
-    "implementation": ["csharp/Molecule.Core/Bonds.cs"],
     "checks": [
       {
+        "case": "NamedAndSingletonLifecycleMatchesPublishedPackage",
         "mode": "contract",
-        "path": "csharp/Molecule.Tests/BondTests.cs",
-        "case": "NamedAndSingletonLifecycleMatchesPublishedPackage"
+        "path": "csharp/Molecule.Tests/BondTests.cs"
       }
-    ]
+    ],
+    "implementation": ["csharp/Molecule.Core/Bonds.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-locales-ai": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-ai-anthropic": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-ai-conversation": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-analytics": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-body-parser": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-cache": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-code-sandbox": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-code-sandbox-docker": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-config": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-database": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-device": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-emails": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-monitoring": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-notifications": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-payment": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-payments-google": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-payments-stripe": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-product": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-project": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-property": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-queue": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-queue-rabbitmq": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-api-key": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-course": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-grade": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-message": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-version-history": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-scheduler": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-secrets": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-secrets-doppler": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-status-page": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-tag": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-trash": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-uploads": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-user": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-locales-user-payments": {
+    "checks": [
+      {
+        "case": "EveryLocaleExportMatchesPublishedDictionary",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LocaleTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Locales.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-spaced-repetition": {
+    "checks": [
+      {
+        "case": "AllFiveReviewSequencesMatchPublishedSm2",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SpacedRepetitionTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Utilities/SpacedRepetition.cs"],
+    "status": "verified"
   }
 }

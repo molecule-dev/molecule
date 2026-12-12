@@ -28,6 +28,7 @@ def scan_packages() -> dict:
         for path in ROOT.glob(f"{pattern}/package.json")
     }
     evidence = load_json(CSHARP / "parity-evidence.json")
+    references = load_json(CSHARP / "reference/package.json")["dependencies"]
     for path in sorted(manifests):
         manifest = load_json(path)
         name = manifest["name"]
@@ -43,6 +44,8 @@ def scan_packages() -> dict:
         port = evidence.get(name)
         if port is not None:
             validate_evidence(name, port)
+            if references.get(name) != manifest["version"]:
+                raise ValueError(f"Pin published {name} to {manifest['version']} for comparison")
         packages[name] = {
             "group": relative.parts[2],
             "source": relative.as_posix(),
