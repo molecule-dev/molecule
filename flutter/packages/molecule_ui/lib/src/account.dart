@@ -1,0 +1,378 @@
+import 'package:material_ui/material_ui.dart' hide Card;
+import 'package:molecule_core/molecule_core.dart';
+
+import 'controls.dart';
+
+typedef ErrorLabel = String Function(Object error);
+typedef LoginAction = Future<bool> Function(
+  String email,
+  String password,
+  String? token,
+);
+typedef SignupAction = Future<void> Function(
+  String username,
+  String email,
+  String password,
+);
+typedef PasswordAction = Future<void> Function(
+  String currentPassword,
+  String newPassword,
+);
+
+String _failure(Object error) =>
+    t('auth.error.requestFailed', defaultValue: 'Request failed');
+
+enum _Field {
+  username,
+  email,
+  password,
+  newPassword,
+  currentPassword,
+  token,
+  resetToken,
+  name;
+
+  String get label => switch (this) {
+    username => t('auth.username', defaultValue: 'Username'),
+    email => t('auth.login.email', defaultValue: 'Email'),
+    password => t('auth.login.password', defaultValue: 'Password'),
+    newPassword => t(
+      'settings.changePasswordModal.newPassword',
+      defaultValue: 'New Password',
+    ),
+    currentPassword => t(
+      'settings.changePasswordModal.currentPassword',
+      defaultValue: 'Current Password',
+    ),
+    token => t(
+      'auth.login.twoFactor',
+      defaultValue: 'Two-Factor Token (If enabled)',
+    ),
+    resetToken => t(
+      'auth.resetPassword.token',
+      defaultValue: 'Password Reset Token',
+    ),
+    name => t('form.name', defaultValue: 'Name'),
+  };
+
+  String get hint => switch (this) {
+    username => AutofillHints.newUsername,
+    email => AutofillHints.email,
+    password || currentPassword => AutofillHints.password,
+    newPassword => AutofillHints.newPassword,
+    token || resetToken => AutofillHints.oneTimeCode,
+    name => AutofillHints.name,
+  };
+
+  bool get secret =>
+      this == password ||
+      this == newPassword ||
+      this == currentPassword ||
+      this == resetToken;
+
+  String? validate(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty)
+      return t('forms.required', defaultValue: 'This field is required');
+    if (this == email && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(text))
+      return t('forms.invalidEmail', defaultValue: 'Invalid email address');
+    if (this == username &&
+        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]*$').hasMatch(text))
+      return t('forms.invalidFormat', defaultValue: 'Invalid format');
+    return null;
+  }
+}
+
+typedef _Read = String Function(_Field field);
+
+/// Keeps credentials local to a single autofill group. A challenge can add a
+/// field to the existing group without losing the original login credentials.
+class _AccountForm extends StatefulWidget {
+  const _AccountForm({
+    required this.fields,
+    required this.action,
+    required this.submit,
+    required this.errorLabel,
+    this.initial = const {},
+    this.success,
+    this.newAccount = false,
+  });
+  final List<_Field> fields;
+  final Future<bool> Function(_Read) action;
+  final String submit;
+  final ErrorLabel errorLabel;
+  final Map<_Field, String> initial;
+  final String? success;
+  final bool newAccount;
+
+  @override
+  State<_AccountForm> createState() => _AccountFormState();
+}
+
+class _AccountFormState extends State<_AccountForm> {
+  final _key = GlobalKey<FormState>();
+  final _controllers = <_Field, TextEditingController>{};
+  bool _pending = false;
+  bool _challenge = false;
+  String? _error;
+  String? _success;
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  String _read(_Field field) {
+    final text = _controllers[field]?.text ?? '';
+    return field.secret ? text : text.trim();
+  }
+
+  Future<void> _submit() async {
+    if (_pending || !_key.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _pending = true;
+      _error = null;
+      _success = null;
+    });
+    try {
+      final accepted = await widget.action(_read);
+      if (!mounted) return;
+      if (!accepted) {
+        _challenge = true;
+      } else {
+        _success = widget.success;
+        for (final field in _controllers.keys) {
+          if (field.secret || field == _Field.token)
+            _controllers[field]!.clear();
+        }
+      }
+    } catch (error) {
+      if (mounted) _error = widget.errorLabel(error);
+    } finally {
+      if (mounted)
+        setState(() {
+          _pending = false;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fields = [...widget.fields, if (_challenge) _Field.token];
+    return Form(
+      key: _key,
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: MoleculeTheme.of(context).gap,
+          children: [
+            for (final field in fields)
+              Input(
+                key: ValueKey(field),
+                label: field.label,
+                enabled: !_pending,
+                obscure: field.secret,
+                validator: field.validate,
+                controller: _controllers.putIfAbsent(
+                  field,
+                  () => TextEditingController(text: widget.initial[field]),
+                ),
+                keyboardType: field == _Field.email
+                    ? TextInputType.emailAddress
+                    : null,
+                autofillHints: [
+                  widget.newAccount && field == _Field.password
+                      ? AutofillHints.newPassword
+                      : field.hint,
+                ],
+                onSubmitted: field == fields.last ? (_) => _submit() : null,
+                onChanged: (_) {
+                  if (_success != null || _error != null)
+                    setState(() {
+                      _success = null;
+                      _error = null;
+                    });
+                },
+              ),
+            if (_error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (_success != null)
+              Semantics(liveRegion: true, child: Text(_success!)),
+            Button(label: widget.submit, onPressed: _submit, busy: _pending),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class LoginForm extends StatelessWidget {
+  const LoginForm({
+    super.key,
+    required this.onLogin,
+    this.errorLabel = _failure,
+  });
+
+  /// Return false for a two-factor challenge. Throw on invalid credentials.
+  final LoginAction onLogin;
+  final ErrorLabel errorLabel;
+  @override
+  Widget build(BuildContext context) => _AccountForm(
+    fields: const [_Field.email, _Field.password],
+    action: (read) => onLogin(
+      read(_Field.email),
+      read(_Field.password),
+      read(_Field.token).isEmpty ? null : read(_Field.token),
+    ),
+    submit: t('auth.login.logIn', defaultValue: 'Log in'),
+    errorLabel: errorLabel,
+  );
+}
+
+class SignupForm extends StatelessWidget {
+  const SignupForm({
+    super.key,
+    required this.onSignup,
+    this.errorLabel = _failure,
+  });
+  final SignupAction onSignup;
+  final ErrorLabel errorLabel;
+  @override
+  Widget build(BuildContext context) => _AccountForm(
+    fields: const [_Field.username, _Field.email, _Field.password],
+    newAccount: true,
+    action: (read) async {
+      await onSignup(
+        read(_Field.username),
+        read(_Field.email),
+        read(_Field.password),
+      );
+      return true;
+    },
+    submit: t('auth.signup.createAccount', defaultValue: 'Create account'),
+    errorLabel: errorLabel,
+  );
+}
+
+class ForgotPassword extends StatelessWidget {
+  const ForgotPassword({
+    super.key,
+    required this.onRequest,
+    this.errorLabel = _failure,
+  });
+  final Future<void> Function(String email) onRequest;
+  final ErrorLabel errorLabel;
+  @override
+  Widget build(BuildContext context) => _AccountForm(
+    fields: const [_Field.email],
+    action: (read) async {
+      await onRequest(read(_Field.email));
+      return true;
+    },
+    submit: t(
+      'auth.forgotPassword.sendResetLink',
+      defaultValue: 'Send reset link',
+    ),
+    success: t(
+      'auth.forgotPassword.success',
+      defaultValue: 'If an account with that email exists, a password reset link has been sent.',
+    ),
+    errorLabel: errorLabel,
+  );
+}
+
+class ResetPassword extends StatelessWidget {
+  const ResetPassword({
+    super.key,
+    required this.onReset,
+    this.token = '',
+    this.errorLabel = _failure,
+  });
+  final Future<void> Function(String token, String password) onReset;
+  final String token;
+  final ErrorLabel errorLabel;
+  @override
+  Widget build(BuildContext context) => _AccountForm(
+    initial: {_Field.resetToken: token},
+    fields: const [_Field.resetToken, _Field.newPassword],
+    action: (read) async {
+      await onReset(read(_Field.resetToken), read(_Field.newPassword));
+      return true;
+    },
+    submit: t('auth.resetPassword.button', defaultValue: 'Reset password'),
+    success: t(
+      'auth.resetPassword.passwordUpdated',
+      defaultValue: 'Password updated.',
+    ),
+    errorLabel: errorLabel,
+  );
+}
+
+class SettingsPanel extends StatelessWidget {
+  const SettingsPanel({
+    super.key,
+    required this.name,
+    required this.onSave,
+    required this.onChangePassword,
+    this.errorLabel = _failure,
+  });
+  final String name;
+  final Future<void> Function(String name) onSave;
+  final PasswordAction onChangePassword;
+  final ErrorLabel errorLabel;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: MoleculeTheme.of(context).gap,
+    children: [
+      Card(
+        title: t('settings.account', defaultValue: 'Account'),
+        child: _AccountForm(
+          initial: {_Field.name: name},
+          fields: const [_Field.name],
+          action: (read) async {
+            await onSave(read(_Field.name));
+            return true;
+          },
+          submit: t('common.saveChanges', defaultValue: 'Save changes'),
+          success: t(
+            'common.profileSavedPeriod',
+            defaultValue: 'Profile saved.',
+          ),
+          errorLabel: errorLabel,
+        ),
+      ),
+      Card(
+        title: t('settings.authentication', defaultValue: 'Authentication'),
+        child: _AccountForm(
+          fields: const [_Field.currentPassword, _Field.newPassword],
+          action: (read) async {
+            await onChangePassword(
+              read(_Field.currentPassword),
+              read(_Field.newPassword),
+            );
+            return true;
+          },
+          submit: t('settings.changePassword', defaultValue: 'Change password'),
+          success: t(
+            'auth.resetPassword.passwordUpdated',
+            defaultValue: 'Password updated.',
+          ),
+          errorLabel: errorLabel,
+        ),
+      ),
+    ],
+  );
+}

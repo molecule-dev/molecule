@@ -1,0 +1,35 @@
+# Molecule Flutter
+
+Use Flutter 3.50.3 and Node 24. Run `flutter pub get` here to resolve the pub
+workspace. The app supplies implementations through typed singleton or named
+bonds. Import `package:molecule_core/molecule_core.dart` for the registry, theme
+and translation loader. Call `await setLocale(tag)` after initializing Flutter
+bindings. A regional locale falls back to its base language and missing strings
+fall back to English. Supply the package name as `module` to disambiguate keys.
+
+Run the same gates as CI from this directory.
+
+```sh
+set -eo pipefail
+dart format --output=none --set-exit-if-changed .
+flutter analyze --fatal-infos --no-pub
+node scripts/sync-theme.mjs --check
+node scripts/sync-locales.mjs --check
+reports="$(mktemp -d)"
+for package in packages/*; do
+  (cd "$package" && flutter test --no-pub --reporter json) |
+    tee "$reports/${package##*/}.jsonl"
+done
+python3 scripts/parity.py --check --reports "$reports"
+```
+
+## Updating the inventory
+
+Run the sync scripts without `--check` to regenerate assets. Compare the
+changed package source with its Dart implementation and tests before updating
+a source fingerprint in `parity-evidence.json`. A partial implementation stays
+partial even when its existing tests pass. Each verified entry must name a
+passing test case including group names and the test path relative to this
+directory. Regenerate with `python3 scripts/parity.py --reports "$reports"`
+and format the two manifests using Prettier with `--ignore-path /dev/null`.
+CI compares their parsed content and fails on stale or missing evidence.

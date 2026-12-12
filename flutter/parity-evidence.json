@@ -1,1 +1,2284 @@
-{}
+{
+  "@molecule/app-auth": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_auth/lib/src/browser.dart",
+      "packages/molecule_auth/lib/src/client.dart",
+      "packages/molecule_auth/lib/src/models.dart",
+      "packages/molecule_auth/lib/src/native.dart",
+      "packages/molecule_auth/lib/src/provider.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "registration, self patch, password and logout follow the scaffold router"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "bonded initialization shares one restore and identifies session changes"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "restores with the server and invalidates on 401"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "anonymous restoration does not generate an unauthorized HTTP request"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "TOTP gate does not establish a session until the code is accepted"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "OAuth sends state and PKCE, accepts props and response header"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "reset tokens are only sent in the confirmation body"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "rejects stale account writes queued across a session switch"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "non-401 errors preserve the session and propagate server translation keys"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "rejects incomplete or malformed success envelopes"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "unauthenticated writes fail locally"
+      },
+      {
+        "path": "packages/molecule_auth/test/auth_test.dart",
+        "case": "transport timeout returns a stable key without credentials"
+      }
+    ],
+    "sourceSha256": "1df0060c3ba0d075544b25c61bd195038503d708bdcb32a1183bf9ca12eec8f7"
+  },
+  "@molecule/app-bond": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/bond.dart"],
+    "sourceSha256": "2ff1016fecf9166c33680c0660efae0c80a6bf347c9a20bb757d98c73e16d22b",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/core_test.dart",
+        "case": "provider lifecycle and named isolation"
+      }
+    ]
+  },
+  "@molecule/app-i18n": {
+    "status": "partial",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "a68d1fc7e95bbc289c0d5c95f7c07acce9b2b2d79738f029e709c10952417be4",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/core_test.dart",
+        "case": "locale fallback interpolation and overrides"
+      }
+    ]
+  },
+  "@molecule/app-locales-achievement-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "5d8e32c40516f61ecba28a518bc1a15f05cbd387ea83954bb4c13448581c48bc",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-achievement-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-action-menu": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "6fb1e527068afda9944d38833e89aaedade603e76d82c7757c1b3867b02f3dc3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-action-menu"
+      }
+    ]
+  },
+  "@molecule/app-locales-adjustment-slider": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "f94e8af84ae0666d9301073c8b38f09e0fc33053572be9aa98fe249ea5289072",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-adjustment-slider"
+      }
+    ]
+  },
+  "@molecule/app-locales-admin-table": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "bc507621fc95ed83ff222410fe431d2307dc0bb06e0310d6f1257fa6c2d03b42",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-admin-table"
+      }
+    ]
+  },
+  "@molecule/app-locales-ai-chat": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "2e1f39f9efcdf00ab40b5c4b2b1cbe71deb9c093553f463628684d0a06eedc27",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-ai-chat"
+      }
+    ]
+  },
+  "@molecule/app-locales-ai-copilot": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ea67383c13598a372bba54c8d73c283a6f1e1f5c6a80ee0fb7bf08c519951d88",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-ai-copilot"
+      }
+    ]
+  },
+  "@molecule/app-locales-ai-image-generator": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "1b799a7c375ed3ff587bb44cc9f3664da3fbb7025fa50a3f38a7538b8df010ea",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-ai-image-generator"
+      }
+    ]
+  },
+  "@molecule/app-locales-amount-input": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "4557d8e52923a17dc09bf32de603eb71d72de510b03c7de8e437baaffcf68c47",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-amount-input"
+      }
+    ]
+  },
+  "@molecule/app-locales-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "b2fa6784f4f5a7d4a65d0f875a65a8c03b031cdde127a0c41a89957bb95e7008",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-angular"
+      }
+    ]
+  },
+  "@molecule/app-locales-annotation-pin": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "09fce8cd81d5c27f6766f87de4efa6a61bb68c0da41e406105ebc0f6b655696f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-annotation-pin"
+      }
+    ]
+  },
+  "@molecule/app-locales-announcement-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "afde02cb70272472b7c0257ce8c176b5c263122c7537e353af6e1ddf8b2c5490",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-announcement-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-audio-player": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "9fdac5b4651064ae01ce123fabbf21625c9b6faee11afe82fa377fa2f85615d3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-audio-player"
+      }
+    ]
+  },
+  "@molecule/app-locales-audio-recorder": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "49fc9fb5316040a980a1b5010054e4a341356b2db1af24f4ee128e3903106346",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-audio-recorder"
+      }
+    ]
+  },
+  "@molecule/app-locales-auth": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "03ca1c15de76f18ef7cca808568f479e256ccf2cb01e6dfae6475b4b7e096a07",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-auth"
+      }
+    ]
+  },
+  "@molecule/app-locales-auth-shell": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "10218e852537dba00c008115f69a1f9501ec9b6dff479cb293513a73e6e98932",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-auth-shell"
+      }
+    ]
+  },
+  "@molecule/app-locales-author-bio-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "e3be22abfaae95563a07e1a5cb4df13302989083416c7fb30661e429b1e3c9e5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-author-bio-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-avatar-stack": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "e5bb3af090472ede5a2ab00ecf72e8932e4b49a62ff4f8d67ab1d06bc5d839bc",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-avatar-stack"
+      }
+    ]
+  },
+  "@molecule/app-locales-badge": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "cd39fdf822e7c331b14a564fafda84c742d7ce2cfba4a8c29023031295b44ece",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-badge"
+      }
+    ]
+  },
+  "@molecule/app-locales-battery": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "be84b680f17f06cb1883c3f96a7713233c2ca47f9e8a6f578ab7815c47ca8bdd",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-battery"
+      }
+    ]
+  },
+  "@molecule/app-locales-bias-indicator": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "f3da1e8a2812f851d5097e979eb092b7067b68c6178fe47c86d5f751a961f8da",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-bias-indicator"
+      }
+    ]
+  },
+  "@molecule/app-locales-billing": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8ffed4567e95e87a871acca72b294d61d5b89d684faa52ecf2cf81d906031084",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-billing"
+      }
+    ]
+  },
+  "@molecule/app-locales-biometrics": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "dba02cae31939448cd940c16702414bb51db1ea7d4280aca8c73e7e255a000e5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-biometrics"
+      }
+    ]
+  },
+  "@molecule/app-locales-bluetooth": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ee9662a1c22bec9a9fb8f0b4230b79882207e05dbd9610011fcbfd3726b11ea2",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-bluetooth"
+      }
+    ]
+  },
+  "@molecule/app-locales-breadcrumb": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8f8098391db57efdba6a82946a0ecbd2614f6f71b25c5c9d4660d9021d33425f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-breadcrumb"
+      }
+    ]
+  },
+  "@molecule/app-locales-brightness": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "5d837a863c99b5c082255582f3e6ac2aa081208de2dd2bac09dd2d49f075fb65",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-brightness"
+      }
+    ]
+  },
+  "@molecule/app-locales-bulk-action-toolbar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7d205de2a27f519315f3ca897491b017c92e4a7c22162dc3993cc488f70afefe",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-bulk-action-toolbar"
+      }
+    ]
+  },
+  "@molecule/app-locales-calendar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "724ab866dbaa432e96b39506ff89d80497060dc783d9fd92f31404bc29492500",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-calendar"
+      }
+    ]
+  },
+  "@molecule/app-locales-camera": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "157126338042418d75f5eabea3514b9c12e5101335acff587914c967075a93bc",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-camera"
+      }
+    ]
+  },
+  "@molecule/app-locales-canvas-engine": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7ef3a56dab3b476f0caab7dea2d2db291626bd97309df4afd3ba19a8a5bb3349",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-canvas-engine"
+      }
+    ]
+  },
+  "@molecule/app-locales-carousel": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "9bf18759762a28945278099254c34e8626a1686894c0905cfcffe6b5d7425df7",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-carousel"
+      }
+    ]
+  },
+  "@molecule/app-locales-charts": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7714c3aec08d009a966dcf59ce24c8007d286578f990aae731617c62c040987c",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-charts"
+      }
+    ]
+  },
+  "@molecule/app-locales-chatbot-tester": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7855da9d303c195ce225decf5d27ff29819bde5edff904e2d150559292025df0",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-chatbot-tester"
+      }
+    ]
+  },
+  "@molecule/app-locales-checklist": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "fa890b137f4336f8d91185f4b7ae1cba4e437a9af0a290e6d72641355c635483",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-checklist"
+      }
+    ]
+  },
+  "@molecule/app-locales-class-schedule": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "4cfc2b6e64dc93ee8e0816a3b88ddafa71968826a5d5e39db9bb8cbcc2b60e46",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-class-schedule"
+      }
+    ]
+  },
+  "@molecule/app-locales-clipboard": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8ff1a654602473c352d78e991177158520343b63cdca5320b358f9feeae6924f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-clipboard"
+      }
+    ]
+  },
+  "@molecule/app-locales-code-block": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "028c2b3b6f83f50f442924aae5e837b6f528a2016e2100d2c53559537c578067",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-code-block"
+      }
+    ]
+  },
+  "@molecule/app-locales-code-editor": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "df73c3ff3cf9b9827a69b6f747ac18d5d486f1d17f69b03920d7193ed69bcc31",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-code-editor"
+      }
+    ]
+  },
+  "@molecule/app-locales-color-picker": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "1fd730361fb1c987bf8800c63d754973bddc4ef379144253472b1beec254f29d",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-color-picker"
+      }
+    ]
+  },
+  "@molecule/app-locales-common": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "0946fe97363034092f799d12046256bfb38662cf9a71a3762f123225024120e7",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-common"
+      }
+    ]
+  },
+  "@molecule/app-locales-contact-form": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8d8dd9db0e8494096ab544d2cd02a41d50aa400268dcd0e7991101eecc7cc62d",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-contact-form"
+      }
+    ]
+  },
+  "@molecule/app-locales-contacts": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "504e19fab09d526af4808197f151f6d13effb71326649ba92bd483e5f87ef182",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-contacts"
+      }
+    ]
+  },
+  "@molecule/app-locales-cookie-banner": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "2b64580f97ada20f5e4100aaae359c174c599e6c6f122e3b19835a6bc1d369ce",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-cookie-banner"
+      }
+    ]
+  },
+  "@molecule/app-locales-copy-link-field": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "401ea86e247b2fd592c9ab34860a1e14a72a78d85de16aefa2d3be3061bfff26",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-copy-link-field"
+      }
+    ]
+  },
+  "@molecule/app-locales-danger-zone": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "791b5d8cf9e08819e4a1586e4d93026e403c41e72721e4f2cbb2be8b14411336",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-danger-zone"
+      }
+    ]
+  },
+  "@molecule/app-locales-day-timeline": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "95c1d2e4c850823682f18153ad4fdcc6cda1281eb7bf66f834469964caaaf1bd",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-day-timeline"
+      }
+    ]
+  },
+  "@molecule/app-locales-drag-drop-dndkit": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8b8cb3c9fda26ea276c151d513d6f6eeb3e920f0f82b58052edb09ca42357cb5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-drag-drop-dndkit"
+      }
+    ]
+  },
+  "@molecule/app-locales-drawing-toolbar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "65ec8887eb3df9ec1ffb6c46cae89e87900b35a2a60e66339f968af97cf642e8",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-drawing-toolbar"
+      }
+    ]
+  },
+  "@molecule/app-locales-embed-snippet": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ec601d606f4ded12f51373f8984dc499d6cc66a5f333dcf9a01b910b831a4fc6",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-embed-snippet"
+      }
+    ]
+  },
+  "@molecule/app-locales-embeddable-chat-widget": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "3d8f34f32dbaffc1baf8be66c561fda6014b8bb1b1c4f0e4389165a49d7de50a",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-embeddable-chat-widget"
+      }
+    ]
+  },
+  "@molecule/app-locales-emoji-reactions": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "204b75537001bd6dd58c409307f7495f4a0ddcf50daaaacf09e9e2104ff7d48e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-emoji-reactions"
+      }
+    ]
+  },
+  "@molecule/app-locales-exif-panel": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "0c2ed59aa826be4055d596e2d88a0f41cf6eac235ac5e7a44390ade60dc68cae",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-exif-panel"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-animation-canvas": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "241781273560676958d0d3f2d4b739a38f9bc1c295540623415df683dac09475",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-animation-canvas"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-audio-effects-rack": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "3519b03d542b0ac33914775c05943bf6266267014d4da4b5df15c114567a21af",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-audio-effects-rack"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-audio-mixer": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c6e4fa31d91d7dbeed9768f1509f1f3ff6959e5ea57984ef301db1fbfe1c32f5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-audio-mixer"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-audio-waveform": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "d3a13215bdc6c9ffbd8c81196f36a1689fcdc814ba669621ac9e779bb7302f29",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-audio-waveform"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-barcode-scanner": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "d683c63436166d0576b17abaa6fb311d3ee273c6fd532f83d8bdbb761a221d92",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-barcode-scanner"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-canvas": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8fbc5b2ce579d1f8bb85a4a8f7428ad677ceaf420ef20259bf0776628f619ecf",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-canvas"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-chapter-list": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "0efeec529b9737a4e4639c688be880cad940ea75e35187c77bb7338f72e8c762",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-chapter-list"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-flag-row": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "cd16394547766f649e9887c26f94986b0bace449a4b576a02947d3691b270be4",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-flag-row"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-graph-view": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "5561543987133909b58fd0782f1df48c5c6e981a9b42eceffb0ded0e7192a601",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-graph-view"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-image-canvas": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c9a21a51436e576d0f17b30993dbd5b92eb7ed5c9bba5372ef98ae927585a5d9",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-image-canvas"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-map-drawing": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "1af3688419a8a67ff9813fd81cc6ce7560dfddd5fc17c6cb260b24d926f52187",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-map-drawing"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-piano-roll": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "d8ec2f5c413599f64fe93e674ef804d58818ec0b1eba5ab007e24a6282d135b1",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-piano-roll"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-thread-tree": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "aed04bc9c5918e3c02b8850a6c6da7454d95c60d56576e4cb18dcb5a1d9e7797",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-thread-tree"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-three-viewer": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "2570da5ca47b79927b7c21b3e84c47a08d313bbe715e437e8941bbf2cf135c32",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-three-viewer"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-track-lane": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8941e9c5316653e0a4552161c712093b4ef61fa6ba8f41d633566570a8b9ad61",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-track-lane"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-transport-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "a20d07daf569d5762e474b759627fd5e764b927f0296286f10405016e5545d5e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-transport-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-video-scrubber": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "4e77398887212662eb6913c122c0e5a83d580b7199105734f3ced89ab8436865",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-video-scrubber"
+      }
+    ]
+  },
+  "@molecule/app-locales-feature-video-timeline": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "875fe726a5e3452da5d300f04ed9ccc6363237dc97d7bfc63eebdf6a7ef931d2",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-feature-video-timeline"
+      }
+    ]
+  },
+  "@molecule/app-locales-file-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "364b5db06760fbd7f367b26d4a89bc1a8412ee1adc65cab986f004657241ca89",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-file-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-file-dropzone": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7462bb5e4aaa7acf2fa1a3e92c9183df50bc8aeaf082d595caff9a79f09c2610",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-file-dropzone"
+      }
+    ]
+  },
+  "@molecule/app-locales-file-upload": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "16c361acb97e8c2b2613443da9b0ea647863b0de1bc33f0cdebb5b90bda2ea56",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-file-upload"
+      }
+    ]
+  },
+  "@molecule/app-locales-filesystem": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "a07e23131e99d49e05f8acc7d841fe351137d91bb64f5e3b996ccbf4f369553e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-filesystem"
+      }
+    ]
+  },
+  "@molecule/app-locales-filter-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "08d6e20333de092c58cf0908b4628880b67216adac81613d29750b6bbcee064f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-filter-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-flashcard-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "360e2acf5af23a1a9d2627464fca7b84bb9811ed0594e053a2d4af81eb51d016",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-flashcard-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-flow-canvas": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "59646edb252f32b24e3d2b5875e23361a898acb26e5bb4f28624fc4d76ebd300",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-flow-canvas"
+      }
+    ]
+  },
+  "@molecule/app-locales-footer": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "32cade965b5419b960f73bb0d74692783ad6e710c42207353010aa221eda60dd",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-footer"
+      }
+    ]
+  },
+  "@molecule/app-locales-forms": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "a699b71cfd0aa83ad96e7cc31d49c9d39729cba99fb0d781bfea9b411188b3cc",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-forms"
+      }
+    ]
+  },
+  "@molecule/app-locales-forum-thread-row": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "9a4fe957fb3c5a540d0286882d3b882480310ba748ef279d760230c71181d7a9",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-forum-thread-row"
+      }
+    ]
+  },
+  "@molecule/app-locales-geolocation": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "86db0bf078c8bfa8eef5fc2d61d6bd8c6324bbe646c4869d89d0d64bbf1fe53d",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-geolocation"
+      }
+    ]
+  },
+  "@molecule/app-locales-gradebook": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "042796ac334a292b0db8129fda8ab3e5910b6c31aab4266e1d3ded49e7e6d71e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-gradebook"
+      }
+    ]
+  },
+  "@molecule/app-locales-habit-streak-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "2317363c8f0578b267c099c83ae6bc3613a0c5a92577c24c236a2d47785dd36b",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-habit-streak-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-haptics": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "b348fee687f29f771c61f79f3b8ee09da736d660476b0a978b94c17b716403a9",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-haptics"
+      }
+    ]
+  },
+  "@molecule/app-locales-health": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "0ba8416d9dcb07b4095a7222bcceb6ba0e0c74328c3757c1aba198157c354647",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-health"
+      }
+    ]
+  },
+  "@molecule/app-locales-heatmap": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7d5aa758ff80985681a4214753b946f86caa30b4b67991f9568c381a965b2266",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-heatmap"
+      }
+    ]
+  },
+  "@molecule/app-locales-help-button": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "92b86931dcda64c657a6ceba63faa7d162f0badf301758723bcb3c88ea0aab81",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-help-button"
+      }
+    ]
+  },
+  "@molecule/app-locales-hero-metric-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "6455a103a8e360d50be805a40c9c6bbe2ddd8a0cf2f0b66cdb422659e139b42f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-hero-metric-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-http": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "050bfdb6d33c671bd24e72238900b3f780862264cafdc4c396f4d82e2360ac53",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-http"
+      }
+    ]
+  },
+  "@molecule/app-locales-http-inspector": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "1c3eee04f47dfb50d836a4218628028943710cddeee35368f6f2137946adb9f5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-http-inspector"
+      }
+    ]
+  },
+  "@molecule/app-locales-i18n": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ce3cca655994328b5669d43c98f86a2aa781ed85cd392adcb61bde64a907c874",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-i18n"
+      }
+    ]
+  },
+  "@molecule/app-locales-iap": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "3856b33bc516b711c21d6fa29cb5a4b4451bfacc12f86ec18c510a41044e69db",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-iap"
+      }
+    ]
+  },
+  "@molecule/app-locales-icons": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ffd6fc9796314efc7d4e700e15e851eda6ce8ad4b9a525eb1d3b5a55e780008a",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-icons"
+      }
+    ]
+  },
+  "@molecule/app-locales-ide": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "532974a6d941695a3a791e49eb357981ff99d6f0de6e4a81c090525e31f9e060",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-ide"
+      }
+    ]
+  },
+  "@molecule/app-locales-image-gallery": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "4fb257539c5362ffd3ba1adbd542c1378d7c7c6634fc9cc7855dc1d3a07b36ec",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-image-gallery"
+      }
+    ]
+  },
+  "@molecule/app-locales-image-gallery-editor": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "823e085995ccd7bf464f2f42a8c948103ee354b37bcb884c7b6eb69a6d5fc15c",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-image-gallery-editor"
+      }
+    ]
+  },
+  "@molecule/app-locales-inbox-row": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7e369eeadb38f181492eff0c35041c598d4eca266ce3b02c3fbb38180a895927",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-inbox-row"
+      }
+    ]
+  },
+  "@molecule/app-locales-inline-edit": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "eaed63a5169941a8ed790b8618f13270cb47d5fcb431e90726c1de1fef1f4af6",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-inline-edit"
+      }
+    ]
+  },
+  "@molecule/app-locales-integration-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "019c0105a320156a7bd0b121d8aaf61ac375d1dde39f04af1eb78fe906459a44",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-integration-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-join-code": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c2687e91b9bfbdb4397fb57dcb45139ba1c618f36fb4abc7358e03a87fdedfa7",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-join-code"
+      }
+    ]
+  },
+  "@molecule/app-locales-keyboard": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "cf0ff6fff6dd48e84c1615962fc3e9d7b5f682903938ab76bf9ded21f8ba8453",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-keyboard"
+      }
+    ]
+  },
+  "@molecule/app-locales-layer-panel": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ba100dbdc565a79df1dc4b28ec4868e66aef82e67b5d11163a5e1c26c369a122",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-layer-panel"
+      }
+    ]
+  },
+  "@molecule/app-locales-legal-default": {
+    "status": "partial",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "6e75955f070f7cab8c7a413ebc5165e26e05d610c2a014045a1d969c8268113a",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-legal-default"
+      }
+    ]
+  },
+  "@molecule/app-locales-lifecycle": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "6a52916a24feaa702aa4e2832f457866e0942666b2a574336a219e7437033ef3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-lifecycle"
+      }
+    ]
+  },
+  "@molecule/app-locales-live-preview": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "1a0045fabf72a5ab7c4665291bff18602ddb50cff08ecbdfedcecb01c5295238",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-live-preview"
+      }
+    ]
+  },
+  "@molecule/app-locales-loyalty-tier-badge": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "df46e0245aef3cd56afc392e10052146af8dda5a7a7ac734778d5ed9db36a95c",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-loyalty-tier-badge"
+      }
+    ]
+  },
+  "@molecule/app-locales-maps": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "0763dc6d161f988e7eb0064db5a78b2959aaecfcbee06f2590e49e663c8184cd",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-maps"
+      }
+    ]
+  },
+  "@molecule/app-locales-margin-notes": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "fe37481c5732358ac71b154e16f23399355cf11101c78c7e90bf5f000e78f696",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-margin-notes"
+      }
+    ]
+  },
+  "@molecule/app-locales-markdown": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "1d4dc3e5e1ba6c44205d152d0fe3b0a41189caaf778eb68f33dcc90e0653ac19",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-markdown"
+      }
+    ]
+  },
+  "@molecule/app-locales-medication-row": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "e265993fbe9e0bcc0bb5970e483e449955b3af5cee8ef36ac497ea8ad963353e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-medication-row"
+      }
+    ]
+  },
+  "@molecule/app-locales-message-bubble": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "2086ecae2fe444dd8747afb114ed98388b3b76b9cabea68db2e90d78b366cfdc",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-message-bubble"
+      }
+    ]
+  },
+  "@molecule/app-locales-mind-map-canvas": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "5ccaf6ce10a51218065c6327f3e04e6df828c403a02a7a82626c70f71f5acb73",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-mind-map-canvas"
+      }
+    ]
+  },
+  "@molecule/app-locales-mini-calendar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "160bf94c517e88bf9339b0690e7e51f50ee7268a7879d4cc0d6417ebc6c0c6e7",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-mini-calendar"
+      }
+    ]
+  },
+  "@molecule/app-locales-moderation-queue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "80916a7a348f891b3fec840dad57abe9a30c208436fd22a9b31d3832102e89f4",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-moderation-queue"
+      }
+    ]
+  },
+  "@molecule/app-locales-motion": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c7c08912ac8e267fd008506557a35b6bcae9d8978dea8de9e88361b35c03e122",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-motion"
+      }
+    ]
+  },
+  "@molecule/app-locales-muscle-group-badge": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c058c21fa81866cecc11d8fc99fb88753bc1ddf06e449256e9302afd190b0e9e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-muscle-group-badge"
+      }
+    ]
+  },
+  "@molecule/app-locales-nav-chrome": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "2322e8bda9775007d1201ad715fe25a54ea9385edfc74587a5746669ba35f8f4",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-nav-chrome"
+      }
+    ]
+  },
+  "@molecule/app-locales-network": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "10880fd1b632d82e12ab444af78db282deabc2e330717527ed4cc8496745a767",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-network"
+      }
+    ]
+  },
+  "@molecule/app-locales-newsletter-signup": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "61394bb367138bb7d5ea4672b5d1dd5e0800f1724b0fcd694ddeb1cdd15ce0b5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-newsletter-signup"
+      }
+    ]
+  },
+  "@molecule/app-locales-nfc": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "e7b8e9efeaa81b2451a38e3af625ebb891e66f22dbcae9066d49b28fbd971605",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-nfc"
+      }
+    ]
+  },
+  "@molecule/app-locales-node-editor-panel": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "5e5f32823d835686b0e0b7fb93c37e02d9b293f12ea2d64f0866b078bc70f58e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-node-editor-panel"
+      }
+    ]
+  },
+  "@molecule/app-locales-note-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "da49cfc76c06fb4e938c4a258650e47d17c439253630c386ab2534f38daae487",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-note-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-notification-center": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "9619f1e0243db94e8c0453a85dfcd1203f701d56d371c5d7cd68ee323cce223e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-notification-center"
+      }
+    ]
+  },
+  "@molecule/app-locales-notifications-page": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "afa37155e005aead60a23d85f9ed7a6ff648bda3e43badc7f0e2588145a5b19a",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-notifications-page"
+      }
+    ]
+  },
+  "@molecule/app-locales-now-playing-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "b1f9812cbc9348be0a80a7f5c740c2eba835cd038b72647e1456f2d4833f532a",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-now-playing-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-nps-distribution": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ea6aeba80d50e20fe54e53d95cc909469eda25bf13e00b7f922c68a1affd1287",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-nps-distribution"
+      }
+    ]
+  },
+  "@molecule/app-locales-oauth-buttons": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "90431233fe04aa43a6cab79950d387aed6a643ced1e8ae072041926a08d04efc",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-oauth-buttons"
+      }
+    ]
+  },
+  "@molecule/app-locales-onboarding-modal": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "728a6422ed7420f890e59d2832abfc7b516db2a01fe72ae4ca99d5ecc8711de0",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-onboarding-modal"
+      }
+    ]
+  },
+  "@molecule/app-locales-pagination-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "5227de7d2051a8f6d85354c8c386d9fd7cb0e68ccb7f664fcd751e5178786cab",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-pagination-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-password-generator": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8c11203c427b45fb89503e9ae40bc12c97ffc28dcca6fa4801ea76c90c14eb3f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-password-generator"
+      }
+    ]
+  },
+  "@molecule/app-locales-password-strength-meter": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "12418597677cb1d4264afa44e53b26a6ddd18ffa7dd31d8044bc63159f44c112",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-password-strength-meter"
+      }
+    ]
+  },
+  "@molecule/app-locales-photo-lightbox": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "64adccd5b07543aac996a7ce502ef6849af9f8fe5941a082f060c9ba58706110",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-photo-lightbox"
+      }
+    ]
+  },
+  "@molecule/app-locales-plan-updated-page": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "9096e7abd9c56df90cbfdd376be93e2652bf64acf290f3f8ab057c590e68c3d3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-plan-updated-page"
+      }
+    ]
+  },
+  "@molecule/app-locales-presence-indicator": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "6f2328f117dc8d46c12f089f5d07938a96c4170b868f82a62dac81de43d9b4a3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-presence-indicator"
+      }
+    ]
+  },
+  "@molecule/app-locales-price-range-slider": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "8c2c94a1f4b772c5ca43abba4dd8aa47596beb64c03d4da8442e75d567b485f4",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-price-range-slider"
+      }
+    ]
+  },
+  "@molecule/app-locales-pricing-page": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "68c84f8f9b63951ed82df46a8b33e939c90ae033ce96f0088ba1b060fcb8a084",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-pricing-page"
+      }
+    ]
+  },
+  "@molecule/app-locales-progress-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "1d764d78a89942af3359731b7e3450e9bb864ee5cf13c06e419bef2d6665b504",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-progress-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-progress-rings": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "50ee9575d2946320fff0e1b6f9c6c09efaea441ab9453ec74b75d45a31a42c0e",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-progress-rings"
+      }
+    ]
+  },
+  "@molecule/app-locales-push": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c729ee2453903fe746d9a4a6084a92a9bae4f9ed707e6249ce299f70a56cde63",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-push"
+      }
+    ]
+  },
+  "@molecule/app-locales-qr-code": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "b545767575161af5decd0a0d95f3d552f3d3645fa5a345bd1c70764a1b9d1389",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-qr-code"
+      }
+    ]
+  },
+  "@molecule/app-locales-quiz-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "46a5925b6c606f6610ff9f851d253c6e1a76076e09671f5d29e14d781e9357f8",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-quiz-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-rating-display": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c754b69c6da9e5b8aabfbc2145c31bf0c6c1f9228938699e4260f4d73e1bbeb9",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-rating-display"
+      }
+    ]
+  },
+  "@molecule/app-locales-rating-form": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "cd1e0ca8b1f1ac67de0bc461dfeb7c80f316f1e0e4ddce8e122272f12177ad42",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-rating-form"
+      }
+    ]
+  },
+  "@molecule/app-locales-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "93187ca0f3a74c05a3a7e9263973d92965938136bbacc83142d1a89f757d38d4",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-react"
+      }
+    ]
+  },
+  "@molecule/app-locales-reading-progress-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "3fd697f389845690706b0def3f8790e6367270fb7234140b17d7b0bd23b4925c",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-reading-progress-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-reorderable-list": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "5b062e64e222b33914a8783a1dd1309578c491825c6d6e92f1559fd413b420a6",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-reorderable-list"
+      }
+    ]
+  },
+  "@molecule/app-locales-reputation-badge": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "fec47ce2381a399e4e16a2b096b1dc1705a6557ad514749c05742ec1041189cc",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-reputation-badge"
+      }
+    ]
+  },
+  "@molecule/app-locales-root-error-boundary": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "9a0bd9eaa2b59b690388dbed180d3bd795a7d4be28d1b46d492df4cef201b792",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-root-error-boundary"
+      }
+    ]
+  },
+  "@molecule/app-locales-routing": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "5be9d63385ed809678196238fe47026ea0cba1aa472a397983c45023faa53518",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-routing"
+      }
+    ]
+  },
+  "@molecule/app-locales-rule-builder": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7a316b0ba5da5be2391d1703dfe0cbc8d2bf185a84722df206e4aff6f7cc06e0",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-rule-builder"
+      }
+    ]
+  },
+  "@molecule/app-locales-screen-orientation": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "6fa30913ee2c155d8865badd3fe74b1cbc8672cbd786fe6c0967961a414f6bf5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-screen-orientation"
+      }
+    ]
+  },
+  "@molecule/app-locales-search-autocomplete": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "9ea51705b0a523bba6ad6cc4b72281b019f31cc46ae036f5d6e8639faf03ed64",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-search-autocomplete"
+      }
+    ]
+  },
+  "@molecule/app-locales-search-ui": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "457ce0031a702ad8a0373c14a5da71e8ae960f16b46c298c26cf08b5c891c416",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-search-ui"
+      }
+    ]
+  },
+  "@molecule/app-locales-secret-row": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "06a725a9df5269ac47d22cc42cfccda24a5c3fb16c7c0dceaac132e8ec6dbb14",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-secret-row"
+      }
+    ]
+  },
+  "@molecule/app-locales-settings-actions-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c315747ac9135df705ffeab5aeab1ed5827a81b420ed96c1bede084ba2f5eece",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-settings-actions-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-settings-container": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "d296da66a85caf5d38562ea40580b6cf30db3c4abb3502a4e8110105f4b9c382",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-settings-container"
+      }
+    ]
+  },
+  "@molecule/app-locales-settings-panel": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7649f9b6307622200304f5fbe1bc8fc0f78dfe2ec3a98326aae8b6c778b14ac6",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-settings-panel"
+      }
+    ]
+  },
+  "@molecule/app-locales-share": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "3219a1746c3b4816f1d42b6ee43c126b509ecd9c9b8615427ca3edb20ef5e3b5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-share"
+      }
+    ]
+  },
+  "@molecule/app-locales-share-link-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "757cae7569d8ec859aa177fcad1e913def3f3e7ca7c7a94dd1b61d2f0e618001",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-share-link-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-sidebar-layout": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ad778e279a43f49a83479ae20fda9aa3b000329d3437517a390ccc80b41b77b0",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-sidebar-layout"
+      }
+    ]
+  },
+  "@molecule/app-locales-slide-thumbnail": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "0ab2718dcecbc3a1448122a662b15389695028f9b851cfaf0ea5b5e7a3b23605",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-slide-thumbnail"
+      }
+    ]
+  },
+  "@molecule/app-locales-social-share-buttons": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "b22ed03760425478eacbe5dec92aa3b5d9fe8717a49080d94f5166b27af0a6c3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-social-share-buttons"
+      }
+    ]
+  },
+  "@molecule/app-locales-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "e1680ef4ffd334ee835ba19f71b856d64d6cc5e6acf13359c3dfc358a36df96f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-solid"
+      }
+    ]
+  },
+  "@molecule/app-locales-sort-picker": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "dee2ab7cd16a14a22d3456bb821403178070fb28127f5f403f6a0250a6b86554",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-sort-picker"
+      }
+    ]
+  },
+  "@molecule/app-locales-sparkline": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7c4824c78621ca668e65c993afa208329fb20c1a66e166ceb2c2ee9e680159a4",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-sparkline"
+      }
+    ]
+  },
+  "@molecule/app-locales-splash-screen": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c29b4c67fb883fea962356f8b25b2be13b02e295bde55d2fbb9c58e17d8a063f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-splash-screen"
+      }
+    ]
+  },
+  "@molecule/app-locales-spreadsheet-grid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "c703516b70fc567eb81a38a1650acde90d267ffa8ef103414fc5f00b373b93f8",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-spreadsheet-grid"
+      }
+    ]
+  },
+  "@molecule/app-locales-stage-timeline": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "7c6a16fecc1ef4c469b7efc611e24bc9929ca399d5c61c18ca93940370759ec3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-stage-timeline"
+      }
+    ]
+  },
+  "@molecule/app-locales-status-bar": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "1617c72086a61ce538966a7ab6247fe933f4cc36b9f7b9b478d7bcf3c4be3ebd",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-status-bar"
+      }
+    ]
+  },
+  "@molecule/app-locales-status-dashboard": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "d5a07f536c2c67b9b2de39631f53e2f590ba803996ae35ecaf06750af03d1693",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-status-dashboard"
+      }
+    ]
+  },
+  "@molecule/app-locales-storage": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "76bf760aa6dbc247fa8d008ef7b7e78cf48631dc48f454b11e2d05d2b65d5304",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-storage"
+      }
+    ]
+  },
+  "@molecule/app-locales-storefront-chrome": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "554209dd422f6384efd6be9e081ff8e3068d373c49828941daa36972b40b9828",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-storefront-chrome"
+      }
+    ]
+  },
+  "@molecule/app-locales-subscription-plan-card": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "2f3821f922ffd9bc10f4e74992e830946ca8d027bf00e17b245e75883e593722",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-subscription-plan-card"
+      }
+    ]
+  },
+  "@molecule/app-locales-survey-question": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "60616cf8da6323ec0033bcc5d78ce7e857f8463639e9ee689845007fc55874b3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-survey-question"
+      }
+    ]
+  },
+  "@molecule/app-locales-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "aa901c465f1f2ae9c7578aab024d4b865e65349ca15c872faec8660412c83319",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-svelte"
+      }
+    ]
+  },
+  "@molecule/app-locales-tag-input": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "50c5f2c7196e4e860b0b3a2bae6ba0fc4fbbae7bc0b318ab64686f7942f0ae89",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-tag-input"
+      }
+    ]
+  },
+  "@molecule/app-locales-ticker-row": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "aec31e353d1017a75eb1841aaceb648c9e28c649a01492777e435e4e1c21a08c",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-ticker-row"
+      }
+    ]
+  },
+  "@molecule/app-locales-time-slot-picker": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "0d4dbdbcc95222458a9e4b3abe489a9f396834c318bb7ae94b79f3716c44641f",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-time-slot-picker"
+      }
+    ]
+  },
+  "@molecule/app-locales-top-nav-layout": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "b82db91e6dc6911777ed25ee097264c3e26427816dd59ef7ad41f2cccb9a0eb1",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-top-nav-layout"
+      }
+    ]
+  },
+  "@molecule/app-locales-trace-waterfall": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "b44469f80e0fe0dd7cbc052b5270b67ac5dcc5bd19bb25ad013e0c18578923b8",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-trace-waterfall"
+      }
+    ]
+  },
+  "@molecule/app-locales-transactions-table": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "94469b1c8b754b2625f856af51fcaafa9cd7fb313b59003ff15be26ff2cfa0a7",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-transactions-table"
+      }
+    ]
+  },
+  "@molecule/app-locales-typing-indicator": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "cab9f1e042f003fdf5f53340cfc5bee4c1e25a6a0a83bd01ff08adc37e81f1d5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-typing-indicator"
+      }
+    ]
+  },
+  "@molecule/app-locales-ui": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "ad57546b70e4107ad73233e6d33790b60e2c253ee59016eee4cc2277d97c659a",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-ui"
+      }
+    ]
+  },
+  "@molecule/app-locales-utilities": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "cef8be21a2c1f76818b827ccb3001b263815066f6c22772307cea7d8d7e73ff5",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-utilities"
+      }
+    ]
+  },
+  "@molecule/app-locales-version": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "4540893aa304a213c859c2a910dd15481ab656ec6d124314da7232444e6d04f3",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-version"
+      }
+    ]
+  },
+  "@molecule/app-locales-video": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "519c07e22e19a817136adc2e8bb019c887f0eceedf82338711542f4c8eb67def",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-video"
+      }
+    ]
+  },
+  "@molecule/app-locales-video-call-controls": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "09285925426d7c250e330c55500f49b793eba1e6254d3838b3bdc640f3165cb4",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-video-call-controls"
+      }
+    ]
+  },
+  "@molecule/app-locales-video-player": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "9e788c60944c2ca1cbabfb9c36f9085c86143f6d2e24197a35afa9a466a982af",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-video-player"
+      }
+    ]
+  },
+  "@molecule/app-locales-vote-cluster": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "578b5fb6c8fe35fc42ba8f3c62c0066377ba87f8b0d1fd9a56ce9bd93ed8f030",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-vote-cluster"
+      }
+    ]
+  },
+  "@molecule/app-locales-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "936ad285dca776b8a5061cf190eef11c40787dde4e7c642196ec4efc36fe7806",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-vue"
+      }
+    ]
+  },
+  "@molecule/app-locales-webhook-inspector": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "f2269a13a2075b2661c913c39ea3a8e428aebce612c7e9256aaa861dc8a7e1d7",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-webhook-inspector"
+      }
+    ]
+  },
+  "@molecule/app-locales-whiteboard-canvas": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "f6b53aaf6047b3649ff47d9b683750742cc1dbf897991a4a68f9e7c46ce3f090",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-whiteboard-canvas"
+      }
+    ]
+  },
+  "@molecule/app-locales-wiki-page-header": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "2e853cf150049f68ee03983b18580121487332ffdfcb7d8e74dece9a1d1a8f47",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-wiki-page-header"
+      }
+    ]
+  },
+  "@molecule/app-locales-word-cloud": {
+    "status": "verified",
+    "implementation": ["packages/molecule_core/lib/src/i18n.dart"],
+    "sourceSha256": "d6fdb167d6fcfdfcc8ef928c59fe028aea63aaf0f64d95079e0aab4f20a94418",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/locales_test.dart",
+        "case": "locale contract @molecule/app-locales-word-cloud"
+      }
+    ]
+  },
+  "@molecule/app-theme": {
+    "status": "partial",
+    "implementation": ["packages/molecule_core/lib/src/theme.dart"],
+    "sourceSha256": "fc6b922155b2c5d0c3161dfaf4e67792d29737283a0b04604062610eaa197966",
+    "evidence": [
+      {
+        "path": "packages/molecule_core/test/core_test.dart",
+        "case": "light dark and glass tokens"
+      }
+    ]
+  },
+  "@molecule/app-ui": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_ui/lib/src/account.dart",
+      "packages/molecule_ui/lib/src/controls.dart",
+      "packages/molecule_ui/lib/src/feedback.dart",
+      "packages/molecule_ui/lib/src/navigation.dart",
+      "packages/molecule_ui/lib/src/selection.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/account_test.dart",
+        "case": "registration validates input, coalesces taps and clears secrets"
+      },
+      {
+        "path": "packages/molecule_ui/test/account_test.dart",
+        "case": "login retains credentials for a challenge and reports failure safely"
+      },
+      {
+        "path": "packages/molecule_ui/test/account_test.dart",
+        "case": "recovery sends an email and redeems the provided token"
+      },
+      {
+        "path": "packages/molecule_ui/test/account_test.dart",
+        "case": "profile and password submit independently with accessible labels"
+      },
+      {
+        "path": "packages/molecule_ui/test/account_test.dart",
+        "case": "disposing a pending form does not publish late UI state"
+      },
+      {
+        "path": "packages/molecule_ui/test/controls_test.dart",
+        "case": "user menu exposes labeled settings and logout actions"
+      },
+      {
+        "path": "packages/molecule_ui/test/controls_test.dart",
+        "case": "confirmation, modal return value and toast are navigable"
+      },
+      {
+        "path": "packages/molecule_ui/test/controls_test.dart",
+        "case": "table sort and row selection retain values across tabs"
+      },
+      {
+        "path": "packages/molecule_ui/test/controls_test.dart",
+        "case": "select maps a localized label to its typed value"
+      },
+      {
+        "path": "packages/molecule_ui/test/selection_test.dart",
+        "case": "adaptive selectors honor disabled options and mixed values"
+      },
+      {
+        "path": "packages/molecule_ui/test/selection_test.dart",
+        "case": "single accordion collapses the prior panel and blocks disabled items"
+      },
+      {
+        "path": "packages/molecule_ui/test/selection_test.dart",
+        "case": "bounded pagination handles millions of results and first page limits"
+      },
+      {
+        "path": "packages/molecule_ui/test/selection_test.dart",
+        "case": "feedback includes named avatar, progress and actionable empty state"
+      }
+    ],
+    "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5"
+  }
+}
