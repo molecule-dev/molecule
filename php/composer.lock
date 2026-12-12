@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0f8b64a9f0496af8389fab5ea2e9129b",
+    "content-hash": "42bb48213458129d2990d0a6d18a31e9",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4504,6 +4504,34 @@
             }
         },
         {
+            "name": "molecule/api-oauth",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth",
+                "reference": "44ddd5b2ba69bef1177abd0cbca351992d4aff15"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OAuth provider interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-oauth-client",
             "version": "0.1.0",
             "dist": {
@@ -4525,6 +4553,168 @@
                 "Apache-2.0"
             ],
             "description": "OAuth 2.0 client core interface for molecule.dev — consume external OAuth APIs with authorization, token exchange, refresh, and revocation",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-discord",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-discord",
+                "reference": "0262773528a0030e07d219dd7388b3091dae364c"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Discord OAuth provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-facebook",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-facebook",
+                "reference": "fb51daadf932a771412ef19148b02a030d4ffdc5"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Facebook OAuth provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-google",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-google",
+                "reference": "3cc1cbfe8e71a98682e1655ca8575b847370ac18"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Google OAuth provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-linkedin",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-linkedin",
+                "reference": "8bb58aabc09686aaab1bffc80d6fd7cb1b52142f"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "LinkedIn OAuth (OpenID Connect) provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-slack",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-slack",
+                "reference": "5400176557241eef5e073ecc847c56f42a64b1b3"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Slack OAuth (Sign in with Slack OpenID Connect) provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-twitter",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-twitter",
+                "reference": "63dcad6901745618ecc5d138e805b2bdfeadb017"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Twitter OAuth provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

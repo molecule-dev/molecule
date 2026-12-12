@@ -3924,7 +3924,41 @@
       "version": "1.1.2",
       "digest": "08b9d5ba4fa953f8ad1b497102019825c507947fca64e0f18d0bf6d76e2bdfa7",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth/src/Core/OAuthProvider.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_google"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_discord"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_slack"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_twitter"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_facebook"
+        },
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_linkedin"
+        }
+      ],
+      "composer": "molecule/api-oauth"
     },
     "@molecule/api-oauth-apple": {
       "group": "bonds",
@@ -3980,7 +4014,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-discord/src/Providers/DiscordOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_discord"
+        }
+      ],
+      "composer": "molecule/api-oauth-discord"
     },
     "@molecule/api-oauth-facebook": {
       "group": "bonds",
@@ -3994,7 +4037,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-facebook/src/Providers/FacebookOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_facebook"
+        }
+      ],
+      "composer": "molecule/api-oauth-facebook"
     },
     "@molecule/api-oauth-github": {
       "group": "bonds",
@@ -4036,7 +4088,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-google/src/Providers/GoogleOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_google"
+        }
+      ],
+      "composer": "molecule/api-oauth-google"
     },
     "@molecule/api-oauth-linkedin": {
       "group": "bonds",
@@ -4050,7 +4111,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-linkedin/src/Providers/LinkedInOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_linkedin"
+        }
+      ],
+      "composer": "molecule/api-oauth-linkedin"
     },
     "@molecule/api-oauth-microsoft": {
       "group": "bonds",
@@ -4078,7 +4148,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-slack/src/Providers/SlackOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_slack"
+        }
+      ],
+      "composer": "molecule/api-oauth-slack"
     },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
@@ -4092,7 +4171,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-twitter/src/Providers/TwitterOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_twitter"
+        }
+      ],
+      "composer": "molecule/api-oauth-twitter"
     },
     "@molecule/api-ocr": {
       "group": "core",

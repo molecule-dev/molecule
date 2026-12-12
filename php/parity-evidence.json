@@ -1089,6 +1089,41 @@
       }
     ]
   },
+  "@molecule/api-oauth": {
+    "implementation": ["php/packages/oauth/src/Core/OAuthProvider.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_google"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_discord"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_slack"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_twitter"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_facebook"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_linkedin"
+      }
+    ]
+  },
   "@molecule/api-oauth-client": {
     "implementation": [
       "php/packages/oauth-client/src/Core/OAuthClient.php",
@@ -1099,6 +1134,66 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-oauth-client\""
+      }
+    ]
+  },
+  "@molecule/api-oauth-discord": {
+    "implementation": ["php/packages/oauth-discord/src/Providers/DiscordOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_discord"
+      }
+    ]
+  },
+  "@molecule/api-oauth-facebook": {
+    "implementation": ["php/packages/oauth-facebook/src/Providers/FacebookOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_facebook"
+      }
+    ]
+  },
+  "@molecule/api-oauth-google": {
+    "implementation": ["php/packages/oauth-google/src/Providers/GoogleOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_google"
+      }
+    ]
+  },
+  "@molecule/api-oauth-linkedin": {
+    "implementation": ["php/packages/oauth-linkedin/src/Providers/LinkedInOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_linkedin"
+      }
+    ]
+  },
+  "@molecule/api-oauth-slack": {
+    "implementation": ["php/packages/oauth-slack/src/Providers/SlackOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_slack"
+      }
+    ]
+  },
+  "@molecule/api-oauth-twitter": {
+    "implementation": ["php/packages/oauth-twitter/src/Providers/TwitterOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_twitter"
       }
     ]
   },

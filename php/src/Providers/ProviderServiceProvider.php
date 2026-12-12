@@ -38,6 +38,22 @@ final class ProviderServiceProvider extends ServiceProvider
 
                 continue;
             }
+            $oauth = match ($package) {
+                '@molecule/api-oauth-discord' => new DiscordOAuth(new Client),
+                '@molecule/api-oauth-facebook' => new FacebookOAuth(new Client),
+                '@molecule/api-oauth-google' => new GoogleOAuth(new Client),
+                '@molecule/api-oauth-linkedin' => new LinkedInOAuth(new Client),
+                '@molecule/api-oauth-slack' => new SlackOAuth(new Client),
+                '@molecule/api-oauth-twitter' => new TwitterOAuth(new Client),
+                default => null
+            };
+            if ($oauth) {
+                $bonds->bond('oauth', $oauth->serverName, $oauth);
+                $this->app->instance('molecule.oauth.'.$oauth->serverName, $oauth);
+                $this->app->instance($oauth::class, $oauth);
+
+                continue;
+            }
             $binding = match ($package) {
                 '@molecule/api-queue-rabbitmq' => ['queue', new RabbitProvider],
                 '@molecule/api-jwt-jsonwebtoken' => ['jwt', new JsonWebToken],
