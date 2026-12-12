@@ -557,6 +557,26 @@
       }
     ]
   },
+  "@molecule/api-emails-mailgun": {
+    "implementation": ["php/packages/emails-mailgun/src/Providers/Mailgun.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EmailDeliveryTest.php",
+        "case": "test_mailgun"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendgrid": {
+    "implementation": ["php/packages/emails-sendgrid/src/Providers/SendGrid.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EmailDeliveryTest.php",
+        "case": "test_sendgrid"
+      }
+    ]
+  },
   "@molecule/api-encryption": {
     "implementation": [
       "php/packages/encryption/src/Core/Encryption.php",

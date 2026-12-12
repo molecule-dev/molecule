@@ -11,7 +11,15 @@ use RuntimeException;
 
 abstract readonly class MailTransport implements EmailTransport
 {
-    public function __construct(protected Factory $http, protected ?string $apiKey = null) {}
+    public function __construct(protected Factory $http, #[\SensitiveParameter] protected ?string $apiKey = null) {}
+
+    protected function validateEndpoint(string $url, string $name): void
+    {
+        $endpoint = parse_url($url);
+        if (! isset($endpoint['host']) || ! in_array($endpoint['scheme'] ?? '', ['http', 'https'], true) || isset($endpoint['user']) || isset($endpoint['pass']) || isset($endpoint['query']) || isset($endpoint['fragment'])) {
+            throw new InvalidArgumentException($name.' must be an HTTP or HTTPS endpoint');
+        }
+    }
 
     protected function key(string $name): string
     {
