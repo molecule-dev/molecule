@@ -759,6 +759,122 @@ jobs:
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest
           detect --source=/repo --no-git --redact --verbose
 
+  csharp-parity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: csharp
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: csharp_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: csharp_test
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: csharp-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install native Tesseract and the English OCR model
+        run: |
+          if ! command -v tesseract >/dev/null || ! test -r /usr/share/tesseract-ocr/5/tessdata/eng.traineddata; then
+            sudo apt-get -o APT::Update::Error-Mode=any update
+            sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          fi
+      - run: npm ci --prefix reference --ignore-scripts
+      - run: python3 scripts/parity.py --check
+      - run: python3 scripts/sync-providers.py --check
+      - run: node scripts/sync-secret-definitions.mjs --check
+      - run: node scripts/sync-ai-prompts.mjs --check
+      - run: node scripts/sync-plurals.mjs --check
+      - run: node scripts/sync-catalogs.mjs --check
+      - run: dotnet format --verify-no-changes
+      - run: dotnet build -warnaserror
+      - name: Run SQLite account contracts
+        run: dotnet test --no-build --filter FullyQualifiedName~UserTests
+      - name: Run all contracts with live backing services
+        env:
+          MOLECULE_LIVE_SERVICES: '1'
+          MOLECULE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=csharp_test;Username=postgres
+          MOLECULE_TEST_MYSQL: Server=127.0.0.1;Port=${{ job.services.mysql.ports[3306] }};Database=csharp_test;User ID=root
+          MOLECULE_TEST_MEMCACHED_PORT: ${{ job.services.memcached.ports[11211] }}
+          MOLECULE_TEST_REDIS: 127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MOLECULE_TEST_RABBITMQ: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
+          MOLECULE_TEST_MEILISEARCH: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MOLECULE_TEST_TYPESENSE: http://127.0.0.1:${{ job.services.typesense.ports[8108] }}
+          MOLECULE_TEST_TYPESENSE_KEY: csharp-conformance
+          MOLECULE_TEST_CHROMA: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          MOLECULE_TEST_MAILPIT: http://127.0.0.1:${{ job.services.mailpit.ports[8025] }}
+          MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MOLECULE_TEST_MINIO: http://127.0.0.1:19000
+        run: |
+          export MINIO_ROOT_USER=csharp-conformance
+          MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
+          export MINIO_ROOT_PASSWORD
+          export MOLECULE_TEST_S3_USER="$MINIO_ROOT_USER" MOLECULE_TEST_S3_PASSWORD="$MINIO_ROOT_PASSWORD"
+          docker run --detach --rm --name csharp-minio -p 127.0.0.1:19000:9000 \
+            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+          trap 'docker stop csharp-minio' EXIT
+          curl -fsS --retry 30 --retry-all-errors --max-time 5 --retry-delay 1 "$MOLECULE_TEST_MINIO/minio/health/ready"
+          dotnet test --no-build --logger "trx;LogFileName=contracts.trx" --results-directory TestResults
+          python3 scripts/parity.py --check --results TestResults/contracts.trx
+
   rust-parity:
     runs-on: ubuntu-latest
     steps:

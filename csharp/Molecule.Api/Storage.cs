@@ -1,0 +1,47 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Molecule.Core;
+
+namespace Molecule.Api;
+
+public sealed class S3Uploads(IAmazonS3 client, string bucket, string prefix = "") : IUploads
+{
+  private static readonly Regex IdPattern = new(@"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z", RegexOptions.CultureInvariant);
+  private bool Valid(string id) => id.StartsWith(prefix, StringComparison.Ordinal) && Encoding.UTF8.GetByteCount(id) <= 1024 && IdPattern.IsMatch(id[prefix.Length..]);
+
+  public async Task<string> UploadAsync(Stream stream, string contentType, bool allowActiveTypes = false, CancellationToken cancel = default)
+  {
+    if (Uploads.BlockedTypeRefusal(contentType, allowActiveTypes) is { } refusal) throw refusal;
+    var id = prefix + Guid.NewGuid();
+    if (!Valid(id)) throw new InvalidOperationException("The upload prefix is too long.");
+    await PutAsync(id, stream, contentType, cancel);
+    return id;
+  }
+  public async Task<bool> GetFileAsync(string id, Stream destination, CancellationToken cancel = default)
+  {
+    if (!Valid(id)) return false;
+    try { await DownloadAsync(id, destination, cancel); return true; }
+    catch (AmazonS3Exception e) when (e.ErrorCode == "NoSuchKey") { return false; }
+  }
+  public Task DeleteFileAsync(string id, CancellationToken cancel = default) => Valid(id) ? DeleteAsync(id, cancel) : Task.CompletedTask;
+  public async Task PutAsync(string key, Stream stream, string contentType, CancellationToken cancel = default)
+  {
+    await client.PutObjectAsync(new PutObjectRequest { BucketName = bucket, Key = key, InputStream = stream, ContentType = contentType, AutoCloseStream = false }, cancel);
+  }
+  public async Task DownloadAsync(string key, Stream destination, CancellationToken cancel = default)
+  {
+    using var response = await client.GetObjectAsync(bucket, key, cancel);
+    await response.ResponseStream.CopyToAsync(destination, cancel);
+  }
+  public async Task DeleteAsync(string key, CancellationToken cancel = default) => await client.DeleteObjectAsync(bucket, key, cancel);
+}
+
+public sealed class SmtpTransport(string host, int port, bool secure = true) : IEmailTransport, IDisposable
+{
+  private readonly SmtpSession session = SmtpSession.ConnectSmtp(new(host, port, RequireTLS: secure));
+  public Task SendAsync(Mail mail, CancellationToken cancel = default) => session.SendAsync(mail, cancel);
+  public Task<EmailSendResult> SendMail(EmailMessage message) => session.SendMail(message);
+  public void Dispose() => session.Dispose();
+}
