@@ -17718,6 +17718,116 @@
     ],
     "sourceSha256": "f9f836755c0f54869da819d039e9eec72b6a3386a301c20791432f3d293e5c0b"
   },
+  "@molecule/app-three-viewer-angular": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_features/lib/src/three.dart",
+      "packages/molecule_features/lib/src/mesh.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh loads OBJ polygon negative indices and ASCII and binary STL triangles"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh resolves glTF and GLB indices, scene transforms, colors and bounds on buffer reads"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh renders a lit surface, rotates on drag and reports load errors"
+      }
+    ],
+    "sourceSha256": "413340e8d37e4f70420511a4dc42c9136eb5deb1e905eedfff8d0b7c018cd44d"
+  },
+  "@molecule/app-three-viewer-react": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_features/lib/src/three.dart",
+      "packages/molecule_features/lib/src/mesh.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh loads OBJ polygon negative indices and ASCII and binary STL triangles"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh resolves glTF and GLB indices, scene transforms, colors and bounds on buffer reads"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh renders a lit surface, rotates on drag and reports load errors"
+      }
+    ],
+    "sourceSha256": "9521c8f4ae7abe97b146591c942dd2b2a9735e9fd27c473bec5d1caa62a1baa5"
+  },
+  "@molecule/app-three-viewer-solid": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_features/lib/src/three.dart",
+      "packages/molecule_features/lib/src/mesh.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh loads OBJ polygon negative indices and ASCII and binary STL triangles"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh resolves glTF and GLB indices, scene transforms, colors and bounds on buffer reads"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh renders a lit surface, rotates on drag and reports load errors"
+      }
+    ],
+    "sourceSha256": "e037cfd100dff2cda36d17d9ab11b49a4f0a3b05e0fba5e3f88c7ae1eeb7730c"
+  },
+  "@molecule/app-three-viewer-svelte": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_features/lib/src/three.dart",
+      "packages/molecule_features/lib/src/mesh.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh loads OBJ polygon negative indices and ASCII and binary STL triangles"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh resolves glTF and GLB indices, scene transforms, colors and bounds on buffer reads"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh renders a lit surface, rotates on drag and reports load errors"
+      }
+    ],
+    "sourceSha256": "6e4568b62d5f9f72e888dfc96be48b0fd7cccc7df373a8ac78699da9cc632518"
+  },
+  "@molecule/app-three-viewer-vue": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_features/lib/src/three.dart",
+      "packages/molecule_features/lib/src/mesh.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh loads OBJ polygon negative indices and ASCII and binary STL triangles"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh resolves glTF and GLB indices, scene transforms, colors and bounds on buffer reads"
+      },
+      {
+        "path": "packages/molecule_features/test/mesh_test.dart",
+        "case": "mesh renders a lit surface, rotates on drag and reports load errors"
+      }
+    ],
+    "sourceSha256": "0d1bd758fdf8e5ea711399685df487cf4103b4ebb66992f8d1419d6df4594e14"
+  },
   "@molecule/app-ticker-row-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/rows.dart"],
