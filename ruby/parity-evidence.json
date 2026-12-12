@@ -4834,5 +4834,40 @@
         "case": "EmbeddingsTest#test_gemini"
       }
     ]
+  },
+  "@molecule/api-ai-speech-openai": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/speech/service.rb",
+      "lib/molecule/providers/speech/openai.rb",
+      "lib/molecule/http.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/speech_test.rb",
+        "case": "SpeechTest#test_openai"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-elevenlabs": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/speech/service.rb",
+      "lib/molecule/providers/speech/elevenlabs.rb",
+      "lib/molecule/http.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/speech_test.rb",
+        "case": "SpeechTest#test_elevenlabs"
+      },
+      {
+        "mode": "local-live",
+        "path": "test/speech_test.rb",
+        "case": "SpeechTest#test_live_stream"
+      }
+    ]
   }
 }

@@ -36,8 +36,7 @@ require_relative 'providers/queue'
 require_relative 'providers/analytics'
 require_relative 'providers/balancer'
 require_relative 'providers/sendmail'
-require_relative 'providers/embeddings/openai'
-require_relative 'providers/embeddings/gemini'
+require_relative 'providers/media_factories'
 require_relative 'providers/sms/twilio'
 require_relative 'providers/sms/vonage'
 require_relative 'providers/telemetry'
@@ -65,8 +64,7 @@ module Molecule
       'weather-openweather' => [:weather, -> { Weather::OpenWeather.from_env }],
       'web-search-brave' => [:'web-search', -> { Brave.new }],
       'upstream-balancer-default' => ['upstream-balancer', -> { Balancer.new }],
-      'ai-embeddings-openai' => [:'ai-embeddings', -> { Embeddings::OpenAI.new }],
-      'ai-embeddings-gemini' => [:'ai-embeddings', -> { Embeddings::Gemini.new }],
+      **MEDIA_FACTORIES,
       **Hosted::FACTORIES,
       **Classifiers::FACTORIES,
       **Geo::FACTORIES,

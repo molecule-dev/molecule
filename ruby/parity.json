@@ -437,7 +437,7 @@
     "version": "1.0.4",
     "sha256": "5e667f916fb72db22bd30722783effaa6e1775487b5b2a1a3563f64e24540df4",
     "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-speech-llm": {
     "group": "bonds",
@@ -469,7 +469,7 @@
     "version": "1.0.5",
     "sha256": "483c30fd2a8abc362be5b20fd8793e29826141e83af24c8f3af82a821671a706",
     "dependencies": ["@molecule/api-ai-speech", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-speech-whistle": {
     "group": "bonds",

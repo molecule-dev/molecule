@@ -49,15 +49,23 @@ module Molecule
 
       def bounded_request(http, request, limits)
         http.request(request) do |response|
-          limit = limits.fetch(response.is_a?(Net::HTTPSuccess) ? :success : :error)
-          body = +''.b
-          response.read_body do |chunk|
-            raise ResponseLimit, response if body.bytesize + chunk.bytesize > limit
-
-            body << chunk
-          end
-          response.body = body
+          success = response.is_a?(Net::HTTPSuccess)
+          limit = limits.fetch(success ? :success : :error)
+          response.body = consume_body(response, limit, success && limits[:on_chunk])
         end
+      end
+
+      def consume_body(response, limit, stream)
+        body = +''.b
+        size = 0
+        response.read_body do |chunk|
+          size += chunk.bytesize
+          raise ResponseLimit, response if size > limit
+          next if chunk.empty?
+
+          stream ? stream.call(chunk) : body << chunk
+        end
+        body
       end
 
       def exchange(uri, method, headers, body, options)
