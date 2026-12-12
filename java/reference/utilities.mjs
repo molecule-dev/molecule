@@ -132,4 +132,47 @@ const validation = {
   safe: safeParse(schema, bad).success,
   props: getValidProps({ name: 'User', schema, props: good }),
 }
-console.log(JSON.stringify({ reviews, ranks, slugs, table, validation }))
+const dates = [
+  '2026',
+  '2026-03',
+  '2026-03-08',
+  '2026-03-08T12:15:00Z',
+  '2026-03-08T12:15Z',
+  '2026-03-08T12:15:00.001999Z',
+  '2026-03-08T12:15:00+0530',
+  '2026-03-08T12:15:00-03:30',
+  'Sun, 08 Mar 2026 08:30:00 GMT',
+  '1968-12-31T23:59:59.999Z',
+  'invalid',
+  '2024-13-01',
+].map((value) => {
+  try {
+    return { value, ms: rank.toEpochMs(value) }
+  } catch (error) {
+    return { value, error: error.message }
+  }
+})
+const helpers = [-1, 0, 1, 1e12].map((value) => ({
+  value,
+  sign: rank.sign(value),
+  hours: rank.hoursBetween(value, now.getTime()),
+}))
+let unknown
+try {
+  rank.rankScore('unknown', { ups: 0, downs: 1, createdAt: 0 }, { now })
+} catch (error) {
+  unknown = error.message
+}
+console.log(
+  JSON.stringify({
+    reviews,
+    ranks,
+    slugs,
+    table,
+    validation,
+    dates,
+    helpers,
+    unknown,
+    epoch: rank.toEpochMs(now),
+  }),
+)

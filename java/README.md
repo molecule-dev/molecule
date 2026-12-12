@@ -1,6 +1,6 @@
 # Molecule for Java
 
-This Java 21 Maven project is under development. The [scorecard](PARITY.md) distinguishes verified packages, partial implementations and outstanding ports. The scaffold currently uses database-backed opaque session tokens. It does not interoperate with existing TypeScript JWT sessions. Use isolated development databases for the contract tests.
+This Java 21 Maven project is under development. The [scorecard](PARITY.md) distinguishes verified packages, partial implementations and outstanding ports. The default session provider signs RS256 JWTs and checks their digests against the application session store. Production requires matching PKCS#8 and SPKI PEM keys in `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` or files under `JWT_KEYS_DIR`. Development uses a temporary key pair when no keys are configured, so restarting invalidates those sessions. Existing TypeScript device tables are not imported. Use isolated development databases for the contract tests.
 
 ## Build and test
 

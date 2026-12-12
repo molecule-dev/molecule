@@ -72,6 +72,9 @@
     "@molecule/api-deploy-target": "1.1.1",
     "@molecule/api-two-factor": "1.0.2",
     "@molecule/api-external-auth": "1.0.2",
-    "@molecule/api-emails": "1.0.4"
+    "@molecule/api-emails": "1.0.4",
+    "@molecule/api-quiz-grading": "1.0.4",
+    "@molecule/api-jwt": "1.1.0",
+    "@molecule/api-jwt-jsonwebtoken": "1.0.6"
   }
 }

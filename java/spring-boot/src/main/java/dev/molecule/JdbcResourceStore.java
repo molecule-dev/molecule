@@ -72,6 +72,15 @@ public final class JdbcResourceStore implements ResourceStore {
         expires);
   }
 
+  public boolean renew(String previous, String next, long expires) {
+    return db.update(
+            "UPDATE molecule_sessions SET digest=?,expires=? WHERE digest=?",
+            next,
+            expires,
+            previous)
+        == 1;
+  }
+
   public void revoke(String digest) {
     db.update("DELETE FROM molecule_sessions WHERE digest=?", digest);
   }

@@ -20,12 +20,26 @@ public class UserRoutes {
   private final String dummy;
   private final long lifetime;
   private final boolean production;
-  private final SecureRandom random = new SecureRandom();
+  private final SessionTokens tokens;
+  private final long refresh;
+  private final String scheme;
+  private final boolean allowCookies, crossSite;
+  private final Set<String> trusted = new HashSet<>();
   private final Map<String, String> messages;
 
   public UserRoutes(BondRegistry registry, Environment env) throws IOException {
     store = registry.require("database", ResourceStore.class);
     passwords = registry.require("password", PasswordEncoder.class);
+    tokens = registry.require("jwt", SessionTokens.class);
+    String configured = env.getProperty("AUTH_SCHEME", "").strip();
+    scheme = configured.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+") ? configured : "Bearer";
+    allowCookies = scheme.equalsIgnoreCase("Bearer");
+    crossSite = "1".equals(env.getProperty("MOL_CROSS_SITE_COOKIES"));
+    for (String key : List.of("APP_ORIGIN", "SITE_ORIGIN"))
+      for (String origin : env.getProperty(key, "").split(","))
+        if (!origin.isBlank()) trusted.add(origin.strip().replaceFirst("/+$", ""));
+    long age = env.getProperty("JWT_REFRESH_TIME", Long.class, 1800000L);
+    refresh = age > 0 ? age : 1800000L;
     dummy = passwords.encode(UUID.randomUUID().toString());
     lifetime = env.getProperty("JWT_EXPIRES_TIME", Long.class, 604800L);
     if (lifetime <= 0) throw new IllegalArgumentException("Invalid JWT_EXPIRES_TIME");
@@ -63,9 +77,26 @@ public class UserRoutes {
     return production ? "__Host-token" : "token";
   }
 
-  private String token(HttpServletRequest request) {
+  private String headerToken(HttpServletRequest request) {
     var header = request.getHeader("Authorization");
-    if (header != null) return header.startsWith("Bearer ") ? header.substring(7) : "";
+    if (header == null) return "";
+    var parts = header.strip().split(" +", 2);
+    if (parts.length == 2
+        && (scheme.equalsIgnoreCase(parts[0])
+            || "token".equalsIgnoreCase(parts[0])
+            || "bearer".equalsIgnoreCase(parts[0]))) return parts[1].strip();
+    return "";
+  }
+
+  private String token(HttpServletRequest request) {
+    var header = headerToken(request);
+    if (!header.isEmpty()) return header;
+    if (!allowCookies) return "";
+    String site =
+        Objects.toString(request.getHeader("Sec-Fetch-Site"), "").strip().toLowerCase(Locale.ROOT);
+    if (!Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod())
+        && !Set.of("", "same-origin", "none").contains(site)
+        && !trusted.contains(request.getHeader("Origin"))) return "";
     if (request.getCookies() != null)
       for (var c : request.getCookies()) if (cookieName().equals(c.getName())) return c.getValue();
     return "";
@@ -73,8 +104,9 @@ public class UserRoutes {
 
   private String hint(long seconds) {
     return ResponseCookie.from("mol_auth", seconds > 0 ? "1" : "")
-        .secure(production)
-        .sameSite("Lax")
+        .secure(production || crossSite)
+        .partitioned(crossSite)
+        .sameSite(crossSite ? "None" : "Lax")
         .path("/")
         .maxAge(seconds)
         .build()
@@ -84,8 +116,9 @@ public class UserRoutes {
   private String sessionCookie(String id, long seconds) {
     return ResponseCookie.from(production ? "__Host-sessionId" : "sessionId", id)
         .httpOnly(true)
-        .secure(production)
-        .sameSite("Lax")
+        .secure(production || crossSite)
+        .partitioned(crossSite)
+        .sameSite(crossSite ? "None" : "Lax")
         .path("/")
         .maxAge(seconds)
         .build()
@@ -95,8 +128,9 @@ public class UserRoutes {
   private String cookie(String value, long seconds) {
     return ResponseCookie.from(cookieName(), value)
         .httpOnly(true)
-        .secure(production)
-        .sameSite("Lax")
+        .secure(production || crossSite)
+        .partitioned(crossSite)
+        .sameSite(crossSite ? "None" : "Lax")
         .path("/")
         .maxAge(seconds)
         .build()
@@ -106,23 +140,34 @@ public class UserRoutes {
   Account current(HttpServletRequest request) {
     var value = token(request);
     if (value.isEmpty()) return null;
-    return store.session(digest(value), Instant.now().getEpochSecond()).orElse(null);
+    long now = Instant.now().getEpochSecond();
+    var claims = tokens.verify(value, now);
+    if (claims.isEmpty()) return null;
+    return store
+        .session(digest(value), now)
+        .filter(a -> a.profile().id().equals(claims.get().userId()))
+        .orElse(null);
   }
 
   private ResponseEntity<?> issue(Profile profile, int status) {
-    var bytes = new byte[32];
-    random.nextBytes(bytes);
-    var value = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     String sessionId = UUID.randomUUID().toString();
-    store.issue(sessionId, digest(value), profile.id(), Instant.now().getEpochSecond() + lifetime);
-    return ResponseEntity.status(status)
-        .header(
-            HttpHeaders.SET_COOKIE,
-            cookie(value, lifetime),
-            sessionCookie(sessionId, lifetime),
-            hint(lifetime))
-        .cacheControl(CacheControl.noStore())
-        .body(Map.of("user", profile, "props", profile, "accessToken", value));
+    long now = Instant.now().getEpochSecond();
+    String value =
+        tokens.sign(
+            new SessionTokens.Claims(
+                sessionId, profile.id(), UUID.randomUUID().toString(), now, now + lifetime));
+    store.issue(sessionId, digest(value), profile.id(), now + lifetime);
+    var builder =
+        ResponseEntity.status(status)
+            .header(HttpHeaders.AUTHORIZATION, scheme + " " + value)
+            .cacheControl(CacheControl.noStore());
+    if (allowCookies)
+      builder.header(
+          HttpHeaders.SET_COOKIE,
+          cookie(value, lifetime),
+          sessionCookie(sessionId, lifetime),
+          hint(lifetime));
+    return builder.body(Map.of("user", profile, "props", profile, "accessToken", value));
   }
 
   @GetMapping("/health")
@@ -188,8 +233,34 @@ public class UserRoutes {
     result.put("user", a.profile());
     result.put("twoFactorEnabled", false);
     result.put("hasPendingTwoFactor", false);
-    if (request.getHeader("Authorization") != null) result.put("accessToken", token(request));
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+    var builder = ResponseEntity.ok().cacheControl(CacheControl.noStore());
+    var now = Instant.now();
+    String value = token(request);
+    boolean header = !headerToken(request).isEmpty();
+    var claims = tokens.verify(value, now.getEpochSecond()).orElse(null);
+    if (claims == null) return error(401, "unauthorized");
+    if (now.getEpochSecond() > claims.iat() && now.toEpochMilli() - claims.iat() * 1000 > refresh) {
+      var next =
+          new SessionTokens.Claims(
+              claims.id(),
+              claims.userId(),
+              claims.deviceId(),
+              now.getEpochSecond(),
+              now.getEpochSecond() + lifetime);
+      var renewed = tokens.sign(next);
+      if (store.renew(digest(value), digest(renewed), next.exp())) {
+        value = renewed;
+        if (header) builder.header(HttpHeaders.AUTHORIZATION, scheme + " " + value);
+        else
+          builder.header(
+              HttpHeaders.SET_COOKIE,
+              cookie(value, lifetime),
+              sessionCookie(next.id(), lifetime),
+              hint(lifetime));
+      }
+    }
+    if (header) result.put("accessToken", value);
+    return builder.body(result);
   }
 
   @PatchMapping(value = "/api/users/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)

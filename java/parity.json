@@ -2324,14 +2324,36 @@
       "source": "packages/api/core/jwt",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSessionTokens",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/SessionTokens.java",
+        "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java"
+      ]
     },
     "@molecule/api-jwt-jsonwebtoken": {
       "group": "bonds",
       "source": "packages/api/bonds/jwt/jsonwebtoken",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-jwt", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSessionTokens",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/SessionTokens.java",
+        "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java"
+      ]
     },
     "@molecule/api-jwt-webcrypto": {
       "group": "bonds",
@@ -3976,14 +3998,22 @@
       "source": "packages/api/utilities/quiz-grading",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedGrading",
+          "path": "java/core/src/test/java/dev/molecule/QuizTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/QuizGrading.java"]
     },
     "@molecule/api-rank-score": {
       "group": "utilities",
       "source": "packages/api/utilities/rank-score",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -4047,7 +4077,18 @@
       "source": "packages/api/bonds/realtime/ws",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "client-e2e",
+          "case": "realtimePresence",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
+          "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
+          "receipt": "java/evidence/chromium-48958492153.json"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/RealtimeConfiguration.java"]
     },
     "@molecule/api-realtime-yjs": {
       "group": "bonds",
@@ -4222,7 +4263,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "client-e2e",
+          "case": "commentCrud",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
+          "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
+          "receipt": "java/evidence/chromium-48958492153.json"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java"]
     },
     "@molecule/api-resource-course": {
       "group": "resources",
@@ -4663,7 +4715,18 @@
         "@molecule/api-two-factor",
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "client-e2e",
+          "case": "authJourney",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
+          "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
+          "receipt": "java/evidence/chromium-48958492153.json"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/UserRoutes.java"]
     },
     "@molecule/api-resource-version-history": {
       "group": "resources",

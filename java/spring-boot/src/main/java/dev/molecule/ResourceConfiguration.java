@@ -64,9 +64,18 @@ public class ResourceConfiguration {
   }
 
   @Bean
-  BondConfiguration.Registration resources(ResourceStore store, PasswordEncoder passwords) {
+  @ConditionalOnMissingBean
+  SessionTokens sessionTokens(Environment env)
+      throws java.io.IOException, java.security.GeneralSecurityException {
+    return RsaSessionTokens.load(env);
+  }
+
+  @Bean
+  BondConfiguration.Registration resources(
+      ResourceStore store, PasswordEncoder passwords, SessionTokens tokens) {
     return registry -> {
       registry.bond("database", store);
+      registry.bond("jwt", tokens);
       registry.bond("password", passwords);
     };
   }

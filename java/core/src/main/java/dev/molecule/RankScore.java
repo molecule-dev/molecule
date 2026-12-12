@@ -6,9 +6,21 @@ import java.util.Date;
 public final class RankScore {
   private RankScore() {}
 
-  public record Item(double ups, double downs, double createdAt) {}
+  public record Item(double ups, double downs, double createdAt) {
+    public Item(double ups, double downs, Object date) {
+      this(ups, downs, toEpochMs(date));
+    }
+  }
 
   public record Context(double now, double gravity) {
+    public Context(Object now) {
+      this(toEpochMs(now));
+    }
+
+    public Context(Object now, double gravity) {
+      this(toEpochMs(now), gravity);
+    }
+
     public Context(double now) {
       this(now, 1.8);
     }
@@ -21,9 +33,25 @@ public final class RankScore {
     if (value instanceof Instant instant) return instant.toEpochMilli();
     if (value instanceof String text) {
       try {
-        return text.length() == 10
-            ? LocalDate.parse(text).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            : Instant.parse(text).toEpochMilli();
+        var iso = text.strip();
+        if (iso.matches("[0-9]{4}")) iso += "-01-01";
+        if (iso.matches("[0-9]{4}-[0-9]{2}")) iso += "-01";
+        if (iso.length() == 10)
+          return LocalDate.parse(iso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+        if (iso.contains(","))
+          return ZonedDateTime.parse(iso, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+              .toInstant()
+              .toEpochMilli();
+        iso = iso.replace(' ', 'T').replaceFirst("([+-][0-9]{2})([0-9]{2})$", "$1:$2");
+        if (iso.endsWith("Z") || iso.endsWith("z"))
+          return Instant.parse(iso.replaceFirst("([Tt][0-9]{2}:[0-9]{2})[Zz]$", "$1:00Z"))
+              .toEpochMilli();
+        var parsed =
+            java.time.format.DateTimeFormatter.ISO_DATE_TIME.parseBest(
+                iso, OffsetDateTime::from, LocalDateTime::from);
+        return parsed instanceof OffsetDateTime offset
+            ? offset.toInstant().toEpochMilli()
+            : LocalDateTime.from(parsed).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
       } catch (DateTimeException e) {
         throw new IllegalArgumentException("rank-score: invalid timestamp: " + value, e);
       }

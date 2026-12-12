@@ -52,6 +52,34 @@ class UtilitiesTest {
 
   @Test
   void rankAlgorithms() {
+    for (var row : reference.required("dates")) {
+      var input = row.required("value").textValue();
+      if (row.has("error"))
+        assertEquals(
+            row.get("error").asText(),
+            assertThrows(IllegalArgumentException.class, () -> RankScore.toEpochMs(input))
+                .getMessage());
+      else assertEquals(row.required("ms").asDouble(), RankScore.toEpochMs(input));
+    }
+    var referenceTime = Date.from(Instant.parse("2026-03-08T08:30:00Z"));
+    assertEquals(
+        reference.required("epoch").asDouble(), new RankScore.Context(referenceTime).now());
+    for (var row : reference.required("helpers")) {
+      var value = row.required("value").asDouble();
+      assertEquals(row.required("sign").asInt(), RankScore.sign(value));
+      assertEquals(
+          row.required("hours").asDouble(), RankScore.hoursBetween(value, referenceTime.getTime()));
+    }
+    assertEquals(
+        reference.required("unknown").asText(),
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                    RankScore.rankScore(
+                        "unknown",
+                        new RankScore.Item(0, 1, "2026-03-08"),
+                        new RankScore.Context(referenceTime)))
+            .getMessage());
     var ranks = reference.required("ranks");
     assertEquals(432, ranks.size());
     for (var row : ranks) {

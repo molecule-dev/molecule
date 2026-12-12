@@ -17,6 +17,8 @@ public interface ResourceStore {
 
   void issue(String sessionId, String digest, String user, long expires);
 
+  boolean renew(String previous, String next, long expires);
+
   void revoke(String digest);
 
   void updateName(String user, String name);

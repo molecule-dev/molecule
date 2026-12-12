@@ -418,6 +418,34 @@
       }
     ]
   },
+  "@molecule/api-jwt": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/SessionTokens.java",
+      "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSessionTokens",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/SessionTokens.java",
+      "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSessionTokens",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+      }
+    ]
+  },
   "@molecule/api-locales-ai": {
     "status": "verified",
     "implementation": [
@@ -1025,14 +1053,67 @@
       }
     ]
   },
-  "@molecule/api-rank-score": {
+  "@molecule/api-quiz-grading": {
     "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/QuizGrading.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedGrading",
+        "path": "java/core/src/test/java/dev/molecule/QuizTest.java"
+      }
+    ]
+  },
+  "@molecule/api-rank-score": {
+    "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/RankScore.java"],
     "checks": [
       {
         "mode": "contract",
         "case": "rankAlgorithms",
         "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-realtime-ws": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/RealtimeConfiguration.java"],
+    "checks": [
+      {
+        "mode": "client-e2e",
+        "case": "realtimePresence",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
+        "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
+        "receipt": "java/evidence/chromium-48958492153.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-comment": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java"],
+    "checks": [
+      {
+        "mode": "client-e2e",
+        "case": "commentCrud",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
+        "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
+        "receipt": "java/evidence/chromium-48958492153.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-user": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/UserRoutes.java"],
+    "checks": [
+      {
+        "mode": "client-e2e",
+        "case": "authJourney",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e0773394ac0733ccfd8dec6dd81c6291936e2313/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48958492153",
+        "runtimeCommit": "c4a3ca4897bd7e5acacd187cc1242c49faa8ae2b",
+        "receipt": "java/evidence/chromium-48958492153.json"
       }
     ]
   },
