@@ -1181,6 +1181,31 @@
       }
     ]
   },
+  "@molecule/api-i18n": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/I18n.java",
+      "java/core/src/main/java/dev/molecule/SimpleI18n.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "builtin",
+        "path": "java/core/src/test/java/dev/molecule/I18nTest.java"
+      }
+    ]
+  },
+  "@molecule/api-i18n-simple": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SimpleI18n.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "simple",
+        "path": "java/core/src/test/java/dev/molecule/I18nTest.java"
+      }
+    ]
+  },
   "@molecule/api-image": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Images.java"],
@@ -1875,6 +1900,20 @@
         "mode": "contract",
         "case": "publishedBindings",
         "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-express": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/MultipartUploads.java",
+      "java/spring-boot/src/main/java/dev/molecule/ServletMiddleware.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "multipart",
+        "path": "java/spring-boot/src/test/java/dev/molecule/MultipartTest.java"
       }
     ]
   },

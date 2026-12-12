@@ -48,7 +48,7 @@ public class ServletMiddleware {
     };
   }
 
-  private record Incoming(HttpServletRequest request, Map<String, Object> attributes)
+  record Incoming(HttpServletRequest request, Map<String, Object> attributes)
       implements Middleware.Request {
     public String method() {
       return request.getMethod();
@@ -67,7 +67,7 @@ public class ServletMiddleware {
     }
   }
 
-  private record Outgoing(HttpServletResponse response, List<Runnable> listeners)
+  record Outgoing(HttpServletResponse response, List<Runnable> listeners)
       implements ExpressCors.Headers {
     public int statusCode() {
       return response.getStatus();
@@ -91,7 +91,22 @@ public class ServletMiddleware {
   }
 
   @Bean
-  OncePerRequestFilter moleculeHttpMiddleware(BondRegistry registry, Environment env) {
+  @ConditionalOnMissingBean(BodyParser.UploadFactory.class)
+  BodyParser.UploadFactory multipartParser() {
+    return new MultipartUploads();
+  }
+
+  @Bean
+  BondConfiguration.Registration multipartRegistration(BodyParser.UploadFactory factory) {
+    return registry -> new BodyParser(registry).setUploadParserFactory(factory);
+  }
+
+  public record UploadRoute(
+      String method, String path, BodyParser.UploadOptions options, boolean allowActiveTypes) {}
+
+  @Bean
+  OncePerRequestFilter moleculeHttpMiddleware(
+      BondRegistry registry, Environment env, List<UploadRoute> routes) {
     var stages = new ArrayList<Middleware>();
     stages.add(new Cors(registry)::cors);
     stages.add(new CookieParser(registry)::cookieParser);
@@ -103,6 +118,15 @@ public class ServletMiddleware {
       stages.add(new Middleware.RequestLogging(registry).createRequestLoggingMiddleware(null));
     if (modules.contains("@molecule/api-middleware-analytics"))
       stages.add(new Middleware.Tracking(registry).createAnalyticsMiddleware(null));
+    for (var route : routes) {
+      var parser = new Uploads(registry).receiveUploads(route.options(), route.allowActiveTypes());
+      stages.add(
+          (request, response, next) -> {
+            if (route.method().equalsIgnoreCase(request.method())
+                && route.path().equals(request.path())) parser.handle(request, response, next);
+            else next.proceed();
+          });
+    }
     return new OncePerRequestFilter() {
       protected void doFilterInternal(
           HttpServletRequest req, HttpServletResponse res, FilterChain chain)
@@ -121,7 +145,13 @@ public class ServletMiddleware {
           if (!passed.get()) return;
         }
         input.attributes.forEach(req::setAttribute);
-        chain.doFilter(req, res);
+        try {
+          chain.doFilter(req, res);
+        } catch (IOException | ServletException | RuntimeException ex) {
+          input.attributes.put("upload.failure", true);
+          output.listeners.forEach(Runnable::run);
+          throw ex;
+        }
         if (!req.isAsyncStarted()) output.listeners.forEach(Runnable::run);
         else
           req.getAsyncContext()

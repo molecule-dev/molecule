@@ -27,6 +27,7 @@ public class UserRoutes {
   private final boolean allowCookies, crossSite;
   private final Set<String> trusted = new HashSet<>();
   private final Map<String, String> messages;
+  private final I18n translator;
 
   public UserRoutes(BondRegistry registry, Environment env) throws IOException {
     throttle = new AuthThrottle(registry);
@@ -48,6 +49,7 @@ public class UserRoutes {
     production =
         "production".equals(env.getProperty("NODE_ENV"))
             || env.matchesProfiles("prod", "production");
+    translator = new I18n(registry);
     messages = LocaleCatalog.load("user").languages().get("en").messages();
   }
 
@@ -65,12 +67,11 @@ public class UserRoutes {
 
   ResponseEntity<?> error(int code, String key, String server) {
     var id = "user.error." + key;
-    var message =
-        messages
-            .getOrDefault(id, key)
-            .replace("{{server}}", server)
-            .replace("{{min}}", "8")
-            .replace("{{max}}", "1024");
+    String message =
+        translator.t(
+            id,
+            Map.of("server", server, "min", 8, "max", 1024),
+            new I18n.Options(messages.getOrDefault(id, key), null, null));
     return ResponseEntity.status(code).body(Map.of("errorKey", id, "error", message));
   }
 

@@ -2824,14 +2824,33 @@
       "source": "packages/api/core/i18n",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "builtin",
+          "path": "java/core/src/test/java/dev/molecule/I18nTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/I18n.java",
+        "java/core/src/main/java/dev/molecule/SimpleI18n.java"
+      ]
     },
     "@molecule/api-i18n-simple": {
       "group": "bonds",
       "source": "packages/api/bonds/i18n/simple",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "simple",
+          "path": "java/core/src/test/java/dev/molecule/I18nTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/SimpleI18n.java"]
     },
     "@molecule/api-image": {
       "group": "core",
@@ -3840,7 +3859,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "multipart",
+          "path": "java/spring-boot/src/test/java/dev/molecule/MultipartTest.java"
+        }
+      ],
+      "implementation": [
+        "java/spring-boot/src/main/java/dev/molecule/MultipartUploads.java",
+        "java/spring-boot/src/main/java/dev/molecule/ServletMiddleware.java"
+      ]
     },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",

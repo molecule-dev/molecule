@@ -50,6 +50,7 @@
   "@molecule/api-geolocation",
   "@molecule/api-git-provider",
   "@molecule/api-hotels",
+  "@molecule/api-i18n",
   "@molecule/api-image",
   "@molecule/api-import-export",
   "@molecule/api-instance-leadership",

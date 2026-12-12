@@ -108,6 +108,7 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
       case "database" -> bound(Database.class);
       case "oauth" -> bound(OAuth.class);
       case "uploads" -> bound(Uploads.class);
+      case "i18n" -> bound(I18n.class);
       case "monitoring" -> bound(Monitoring.class);
       case "upstream-balancer" -> bound(UpstreamBalancer.class);
       case "middleware-cors" -> bound(Cors.class);

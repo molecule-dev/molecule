@@ -87,6 +87,21 @@ class ModulesTest {
               .getBean("@molecule/api-locales-cache", LocaleCatalog.class)
               .languages()
               .isEmpty());
+      var translator = context.getBean(I18n.class);
+      assertTrue(translator.hasProvider());
+      for (var entry :
+          context
+              .getBean("@molecule/api-locales-user", LocaleCatalog.class)
+              .languages()
+              .entrySet()) {
+        String message = entry.getValue().messages().get("user.error.badRequest");
+        if (message != null)
+          assertEquals(
+              message,
+              translator.t(
+                  "user.error.badRequest", null, new I18n.Options(null, null, entry.getKey())),
+              entry.getKey());
+      }
       var cache = context.getBean(CacheService.class);
       assertFalse(cache.hasProvider());
       try (var memory = new MemoryCache()) {

@@ -14,6 +14,15 @@ public class BondConfiguration {
       beans
           .getBeanProvider(Uploads.Provider.class)
           .ifAvailable(provider -> new Uploads(registry).setProvider(provider));
+      var i18n = beans.getBeanProvider(I18n.Provider.class).getIfAvailable();
+      if (i18n == null && "simple".equals(env.getProperty("molecule.i18n")))
+        i18n = new SimpleI18n(env.getProperty("molecule.locale", "en"), true);
+      var translator = new I18n(registry);
+      if (i18n != null) translator.setProvider(i18n);
+      beans
+          .getBeanProvider(LocaleCatalog.class)
+          .orderedStream()
+          .forEach(translator::registerLocaleModule);
       var oauth = new OAuth(registry);
       for (var server : OAuthAuthorization.Server.values()) {
         if (!env.getProperty("molecule.oauth." + server.name(), Boolean.class, false)) continue;
