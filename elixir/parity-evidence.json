@@ -2837,5 +2837,48 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-rate-limit": {
+    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published memory cost, refund, reset, override limits and Plug response contracts",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published redis cost, refund, reset, override limits and Plug response contracts",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-rate-limit-memory": {
+    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published memory cost, refund, reset, override limits and Plug response contracts",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-rate-limit-redis": {
+    "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "published redis cost, refund, reset, override limits and Plug response contracts",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "published Redis failure policies when the backing key has the wrong type",
+        "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

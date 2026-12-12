@@ -11,7 +11,7 @@ defmodule MoleculeWeb.Application do
           id: MoleculeWeb.UploadParsers,
           start: {Agent, :start_link, [fn -> %{} end, [name: MoleculeWeb.UploadParsers]]}
         },
-        MoleculeWeb.Limits,
+        %{id: MoleculeWeb.Limits, start: {__MODULE__, :start_limits, []}},
         {Registry, keys: :duplicate, name: MoleculeWeb.Rooms},
         {Phoenix.PubSub, name: MoleculeWeb.PubSub},
         MoleculeWeb.Endpoint
@@ -19,6 +19,20 @@ defmodule MoleculeWeb.Application do
       strategy: :one_for_one,
       name: MoleculeWeb.Supervisor
     )
+  end
+
+  @doc false
+  def start_limits do
+    alias Molecule.RateLimit
+
+    if Molecule.Bond.get("rate-limit") in [nil, {RateLimit.Memory, MoleculeWeb.Limits}] do
+      with {:ok, pid} <- RateLimit.Memory.start_link(name: MoleculeWeb.Limits) do
+        RateLimit.set_provider({RateLimit.Memory, MoleculeWeb.Limits})
+        {:ok, pid}
+      end
+    else
+      :ignore
+    end
   end
 
   @doc false

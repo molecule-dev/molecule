@@ -119,9 +119,7 @@ defmodule MoleculeWeb.AccountController do
   plug(:auth_limit when action in [:register, :login, :forgot, :reset])
 
   defp auth_limit(conn, _) do
-    remaining = MoleculeWeb.Limits.take({:auth, conn.remote_ip}, 20)
-    conn = put_resp_header(conn, "ratelimit-remaining", to_string(max(remaining, 0)))
-    if remaining < 0, do: conn |> send_resp(429, "") |> halt(), else: conn
+    Molecule.RateLimit.call(conn, key_prefix: "auth:", max: 20, window_ms: 60_000)
   end
 
   def forgot(conn, _), do: recovery(conn, Accounts.Recovery.request(conn.body_params["email"]))
@@ -166,18 +164,25 @@ defmodule MoleculeWeb.AccountController do
   def factor(conn, _) do
     user = conn.assigns.user
 
-    cond do
-      not Molecule.TwoFactor.has_provider?() ->
-        send_resp(conn, 404, "")
+    if Molecule.TwoFactor.has_provider?() do
+      conn =
+        Molecule.RateLimit.call(conn,
+          key_prefix: "factor:",
+          key: user.id,
+          max: 10,
+          window_ms: 60_000
+        )
 
-      MoleculeWeb.Limits.take({:factor, user.id}, 10) < 0 ->
-        send_resp(conn, 429, "")
-
-      true ->
+      if conn.halted do
+        conn
+      else
         case Accounts.Factors.change(user, conn.body_params) do
           {:ok, body} -> json(conn, body)
           {:error, reason} -> error(conn, reason)
         end
+      end
+    else
+      send_resp(conn, 404, "")
     end
   end
 

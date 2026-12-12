@@ -4973,21 +4973,55 @@
       "source": "packages/api/core/rate-limit",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published memory cost, refund, reset, override limits and Plug response contracts",
+          "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "published redis cost, refund, reset, override limits and Plug response contracts",
+          "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"]
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-rate-limit"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published memory cost, refund, reset, override limits and Plug response contracts",
+          "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"]
     },
     "@molecule/api-rate-limit-redis": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/redis",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-rate-limit"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "published redis cost, refund, reset, override limits and Plug response contracts",
+          "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "published Redis failure policies when the backing key has the wrong type",
+          "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"]
     },
     "@molecule/api-realtime": {
       "group": "core",

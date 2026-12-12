@@ -1,29 +1,3 @@
-defmodule MoleculeWeb.Limits do
-  use GenServer
-  def start_link(_), do: GenServer.start_link(__MODULE__, %{}, name: __MODULE__)
-  def take(key, limit), do: GenServer.call(__MODULE__, {key, limit})
-  @impl true
-  def init(_) do
-    Process.send_after(self(), :expire, 60_000)
-    {:ok, %{}}
-  end
-
-  @impl true
-  def handle_call({key, limit}, _, data) do
-    now = System.monotonic_time(:second)
-    {count, until} = Map.get(data, key, {0, now + 60})
-    {count, until} = if until <= now, do: {0, now + 60}, else: {count, until}
-    {:reply, limit - count - 1, Map.put(data, key, {count + 1, until})}
-  end
-
-  @impl true
-  def handle_info(:expire, data) do
-    now = System.monotonic_time(:second)
-    Process.send_after(self(), :expire, 60_000)
-    {:noreply, Map.reject(data, fn {_, {_, until}} -> until <= now end)}
-  end
-end
-
 defmodule MoleculeWeb.CommentController do
   use Phoenix.Controller, formats: [:json]
   alias Molecule.Comment
@@ -59,11 +33,17 @@ defmodule MoleculeWeb.CommentController do
 
   def create(conn, %{"target" => target}) do
     uid = conn.assigns.user.id
-    remaining = MoleculeWeb.Limits.take({:comments, uid}, 100)
-    conn = put_resp_header(conn, "ratelimit-remaining", Integer.to_string(max(remaining, 0)))
 
-    if remaining < 0 do
-      send_resp(conn, 429, "")
+    conn =
+      Molecule.RateLimit.call(conn,
+        key_prefix: "comments:",
+        key: uid,
+        max: 100,
+        window_ms: 60_000
+      )
+
+    if conn.halted do
+      conn
     else
       render_comment(put_status(conn, 201), Comment.create(uid, target, conn.assigns.body))
     end
