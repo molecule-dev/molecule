@@ -15085,7 +15085,7 @@
     "@molecule/app-routing-sveltekit": {
       "group": "bonds",
       "source": "packages/app/bonds/routing/sveltekit",
-      "sourceSha256": "7c3525b4bbd0663f6cdb21b53cfeddf398a485d3e1199237b7fdcf6967ebbd71",
+      "sourceSha256": "2e3fe1d0efc7feb44eb23af42cc78fd68261ee0effa77296a766d31abd9064a0",
       "version": "3.0.1",
       "status": "unported"
     },
@@ -16752,7 +16752,7 @@
     "@molecule/app-svelte": {
       "group": "frameworks",
       "source": "packages/app/frameworks/svelte",
-      "sourceSha256": "3a812a8eee836828eb80265530a0f0a7d5a2c0107b475f4baa1df6978811ee43",
+      "sourceSha256": "114463878945d790b81a66deaa11384068a53f71833f52dfff1a8238b7239bee",
       "version": "4.0.3",
       "status": "unported"
     },
