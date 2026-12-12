@@ -25,3 +25,4 @@ export 'src/notification_views.dart';
 export 'src/status_dashboard.dart';
 export 'src/autocomplete.dart';
 export 'src/search_session.dart';
+export 'src/preferences.dart';

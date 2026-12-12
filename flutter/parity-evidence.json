@@ -13971,15 +13971,42 @@
     "sourceSha256": "22d484fc6ead324298d87091a48f309e9d088122c5a0b077a1ccbbd2bb8fc443"
   },
   "@molecule/app-storage": {
-    "status": "partial",
-    "implementation": ["packages/molecule_providers/lib/src/storage.dart"],
-    "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc",
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/storage.dart",
+      "packages/molecule_providers/lib/src/preferences.dart"
+    ],
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/preferences_test.dart",
+        "case": "storage codecs preserve legacy numeric strings and typed JSON in batch operations"
+      },
+      {
+        "path": "packages/molecule_providers/test/preferences_test.dart",
+        "case": "storage utilities sync subscribers on remove, clear and bond replacement"
+      },
+      {
+        "path": "packages/molecule_providers/test/preferences_test.dart",
+        "case": "storage hydration coalesces, preserves writes and removal, and falls back on batch failure"
+      },
+      {
+        "path": "packages/molecule_providers/test/preferences_test.dart",
+        "case": "storage remote changes and new providers invalidate old reads and detach old listeners"
+      },
+      {
+        "path": "packages/molecule_providers/test/preferences_test.dart",
+        "case": "storage refresh beats older requests and quota failures keep optimistic edits"
+      },
+      {
+        "path": "packages/molecule_providers/test/preferences_test.dart",
+        "case": "storage remains usable without a backend and isolates listener failures"
+      },
       {
         "path": "packages/molecule_providers/test/providers_test.dart",
         "case": "storage swaps preserve separate namespaces and delete native tokens on logout"
       }
-    ]
+    ],
+    "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc"
   },
   "@molecule/app-tab-filter-angular": {
     "status": "verified",
