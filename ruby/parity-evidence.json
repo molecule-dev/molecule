@@ -424,7 +424,11 @@
   },
   "@molecule/api-resource-user": {
     "status": "partial",
-    "implementation": ["lib/molecule/rails/users_controller.rb"],
+    "implementation": [
+      "lib/molecule/rails/users_controller.rb",
+      "lib/molecule/rails/session_cookies.rb",
+      "lib/molecule/rails/account_validation.rb"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -440,6 +444,11 @@
         "mode": "contract",
         "path": "test/rails_test.rb",
         "case": "RailsTest#test_cookie_and_logout"
+      },
+      {
+        "mode": "contract",
+        "path": "test/rails_test.rb",
+        "case": "RailsTest#test_renew_cookie"
       }
     ]
   },
@@ -1834,6 +1843,28 @@
         "mode": "contract",
         "path": "test/providers_test.rb",
         "case": "ProvidersTest#test_encryption_swap"
+      }
+    ]
+  },
+  "@molecule/api-jwt": {
+    "status": "partial",
+    "implementation": ["lib/molecule/rails/tokens.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/session_interop_test.rb",
+        "case": "SessionInteropTest#test_npm"
+      }
+    ]
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "status": "partial",
+    "implementation": ["lib/molecule/rails/tokens.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/session_interop_test.rb",
+        "case": "SessionInteropTest#test_npm"
       }
     ]
   }

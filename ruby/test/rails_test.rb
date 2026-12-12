@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require 'rack/mock'
+require 'active_support/testing/time_helpers'
 require_relative '../lib/molecule/rails'
 
 class ContractApplication < Rails::Application
@@ -18,6 +19,8 @@ end
 ContractApplication.initialize!
 
 class RailsTest < Minitest::Test
+  include ActiveSupport::Testing::TimeHelpers
+
   def setup
     @request = Rack::MockRequest.new(ContractApplication)
     database = Molecule::Database.new(adapter: 'sqlite3', database: ':memory:')
@@ -60,6 +63,36 @@ class RailsTest < Minitest::Test
     assert_equal 'user.error.passwordTooLong', JSON.parse(result.body).fetch('errorKey')
     assert_nil result['set-cookie']
     signup
+  end
+
+  def test_renew_cookie
+    signup
+    original = cookie_claims
+    refute_equal original.fetch('deviceId'), original.fetch('id')
+    travel_to(Time.now + 2.hours) do
+      result = send_json('GET', '/users/me')
+      check_renewal(result)
+      capture_cookie(result)
+      renewed = cookie_claims
+      compare_claims(original, renewed)
+    end
+  end
+
+  def cookie_claims
+    Molecule::Bond.require(:jwt).verify(@cookie.delete_prefix('token='))
+  end
+
+  def check_renewal(result)
+    assert_equal 200, result.status
+    assert_nil result['authorization']
+    refute JSON.parse(result.body).key?('accessToken')
+    assert_includes result['set-cookie'].join(';'), "sessionId=#{cookie_claims.fetch('id')}"
+  end
+
+  def compare_claims(original, renewed)
+    assert_operator renewed.fetch('iat'), :>, original.fetch('iat')
+    assert_equal original.except('exp', 'iat'), renewed.except('exp', 'iat')
+    assert_equal original.fetch('exp') - original.fetch('iat'), renewed.fetch('exp') - renewed.fetch('iat')
   end
 
   def test_cookie_and_logout

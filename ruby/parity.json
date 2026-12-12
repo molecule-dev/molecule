@@ -1481,7 +1481,7 @@
     "version": "1.0.6",
     "sha256": "8b102f486e162d71ed1a392c0bf83ad20730a8a0d65e46f8b62ae71ee2162865",
     "dependencies": ["@molecule/api-jwt", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-jwt-webcrypto": {
     "group": "bonds",
@@ -3114,7 +3114,7 @@
     "version": "1.1.0",
     "sha256": "a15c367a45d4ea6c562fe74cefb7b23dec919922fe30ee29598567a4b473ad00",
     "dependencies": ["@molecule/api-bond"],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-kyc": {
     "group": "core",
