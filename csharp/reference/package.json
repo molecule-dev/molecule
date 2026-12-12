@@ -43,6 +43,8 @@
     "@molecule/api-drug-database": "1.0.5",
     "@molecule/api-emails": "1.0.4",
     "@molecule/api-emails-capture": "1.0.5",
+    "@molecule/api-emails-mailgun": "1.0.12",
+    "@molecule/api-emails-sendgrid": "1.0.9",
     "@molecule/api-encryption": "1.1.4",
     "@molecule/api-equity-prices": "1.0.4",
     "@molecule/api-esign": "1.0.5",

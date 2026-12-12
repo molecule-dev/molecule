@@ -1983,7 +1983,15 @@
       "version": "1.0.4",
       "sourceSha256": "4e802192c534643be039e7e8668fcb978967a4a160460a4ccd3f2b0fa3d69da0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureAndDelivery",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EmailTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Emails.cs", "csharp/Molecule.Core/Providers.cs"]
     },
     "@molecule/api-emails-capture": {
       "group": "bonds",
@@ -1991,7 +1999,15 @@
       "version": "1.0.5",
       "sourceSha256": "741f0e96b9d8a505f14a7e33bf339a1c5eaeb84fd5c199f9d2b20ec95bb429bf",
       "dependencies": ["@molecule/api-activity", "@molecule/api-analytics", "@molecule/api-emails"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCaptureAndDelivery",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EmailTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Emails.cs", "csharp/Molecule.Core/Providers.cs"]
     },
     "@molecule/api-emails-inbound": {
       "group": "core",

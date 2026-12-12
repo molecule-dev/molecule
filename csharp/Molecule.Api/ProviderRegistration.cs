@@ -41,6 +41,9 @@ public static class ProviderRegistration
         case "@molecule/api-analytics-mixpanel":
           services.AddBondFactory<IAnalytics>("analytics", sp => ActivatorUtilities.CreateInstance<Mixpanel>(sp));
           break;
+        case "@molecule/api-emails-capture":
+          services.AddBondFactory<IEmailTransport>("email", sp => new EmailCapture(sp.GetRequiredService<Activity>(), sp.GetRequiredService<Bonds>()));
+          break;
         case "@molecule/api-emails-mailgun":
           services.AddBondFactory<IEmailTransport>("email", sp => ActivatorUtilities.CreateInstance<Mailgun>(sp));
           break;

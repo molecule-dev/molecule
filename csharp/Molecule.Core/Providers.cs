@@ -20,6 +20,15 @@ public sealed record Mail(string From, string To, string Subject, string Text);
 public interface IEmailTransport
 {
   Task SendAsync(Mail mail, CancellationToken cancel = default);
+  async Task<EmailSendResult> SendMail(EmailMessage message)
+  {
+    if (message.To.Length != 1 || message.Cc != null || message.Bcc != null || message.ReplyTo != null ||
+        message.Attachments != null || message.Html != null || message.Text == null ||
+        message.From.Name != null || message.To[0].Name != null)
+      throw new NotSupportedException("This transport requires a single recipient and plain text.");
+    await SendAsync(new(message.From.Address, message.To[0].Address, message.Subject, message.Text));
+    return new([message.To[0].Address], []);
+  }
 }
 public interface IAnalytics
 {

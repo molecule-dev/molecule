@@ -41,6 +41,7 @@ public static class BondServices
     services.AddSingleton(typeof(Staging<>));
     services.AddSingleton(typeof(Paracrine<>));
     services.AddSingleton<Activity>();
+    services.AddSingleton<Emails>();
     services.AddSingleton<Cache>();
     services.AddSingleton<QueueApi>();
     services.AddSingleton<Passwords>();
