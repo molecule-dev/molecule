@@ -4,12 +4,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import dev.molecule.resources.Res
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -17,6 +22,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Rule
 import org.junit.Test
+import kotlin.test.assertEquals
 
 class IndicatorsTest {
   @get:Rule
@@ -110,5 +116,49 @@ class IndicatorsTest {
     }
     compose.onNodeWithContentDescription("In transit").assertIsDisplayed()
     compose.onNodeWithText("Profile").assertIsDisplayed()
+  }
+
+  @Test
+  fun sparklineGeometryAndVariants() {
+    assertEquals(listOf(Offset(0f, 20f), Offset(10f, 10f), Offset(20f, 0f)), sparkPoints(listOf(-1f, 0f, 1f), 20f, 20f))
+    assertEquals(listOf(Offset(0f, 10f)), sparkPoints(listOf(4f), 20f, 10f))
+    screen {
+      MoleculeSparkline(emptyList(), label = "empty")
+      MoleculeSparkline(listOf(0f, 1f))
+      MoleculeSparkline(listOf(-2f, -1f, 0f), variant = SparkVariant.Bar, label = "bars")
+      MoleculeSparkline(listOf(1f, 1f), variant = SparkVariant.Dot, label = "dots")
+    }
+    compose.onNodeWithContentDescription("empty").assertDoesNotExist()
+    listOf("bars", "dots", "Trend sparkline").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+  }
+
+  @Test
+  fun ringRatiosAndLabels() {
+    screen {
+      val color = MaterialTheme.colorScheme.primary
+      val rings = listOf(ProgressRing(2f, 4f, color, "Sales"), ProgressRing(-1f, 0f, color), ProgressRing(8f, 1f, color))
+      assertEquals(listOf(0.5f, 0f, 1f), rings.map { it.fraction })
+      MoleculeProgressRings(rings, diameter = 64.dp, strokeWidth = 12.dp, gap = 4.dp)
+    }
+    listOf("Progress rings (3 rings)", "Sales", "Ring 2").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+    compose.onNodeWithContentDescription("Ring 3").assertDoesNotExist()
+  }
+
+  @Test
+  fun ratingActionsAndAccessibleSelection() {
+    var change = 0
+    var reviews = 0
+    screen {
+      MoleculeRatingDisplay(2.5f, reviewCount = 7, onReviewsClick = { reviews++ }, onChange = { change = it })
+      MoleculeRatingDisplay(1f, max = 3, reviewCount = 0)
+    }
+    compose.onNodeWithContentDescription("Rating: 2.5 of 5").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Rating: 1 of 3").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Rate 3 of 5").assertIsSelected()
+    compose.onNodeWithContentDescription("Rate 4 of 5").assertIsNotSelected().performClick()
+    compose.onNodeWithText("(7)").performClick()
+    compose.onNodeWithText("(0)").assertIsDisplayed()
+    assertEquals(4, change)
+    assertEquals(1, reviews)
   }
 }

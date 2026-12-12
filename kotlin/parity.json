@@ -9176,35 +9176,70 @@
       "source": "packages/app/features/progress-rings-angular",
       "sourceSha256": "968e749e2d212efcfaf035f961af2687723d0051f531c6c25dc1ea55c624f882",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ringRatiosAndLabels",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-progress-rings-react": {
       "group": "features",
       "source": "packages/app/features/progress-rings-react",
       "sourceSha256": "159bb74012fe4c2abfa9050e4c742b479f6053bf81bf385380b0240771d95bc0",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ringRatiosAndLabels",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-progress-rings-solid": {
       "group": "features",
       "source": "packages/app/features/progress-rings-solid",
       "sourceSha256": "d2f1783282576177274d31f65d753127f8711d92433709d8edc5f0836efc0ff1",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ringRatiosAndLabels",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-progress-rings-svelte": {
       "group": "features",
       "source": "packages/app/features/progress-rings-svelte",
       "sourceSha256": "db4b3d2b03aeeca8db7a4650a59c5e0e19142f60717c1dd48afa7fe257a2527c",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ringRatiosAndLabels",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-progress-rings-vue": {
       "group": "features",
       "source": "packages/app/features/progress-rings-vue",
       "sourceSha256": "6c52602774cd2b55b6b867e67ee625ee0214a7d544d0374415d81b2a4485e9f6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ringRatiosAndLabels",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-push": {
       "group": "native",
@@ -9372,35 +9407,70 @@
       "source": "packages/app/features/rating-display-angular",
       "sourceSha256": "0c5c68faea96411d5d467a090e9ea448b239e41e4866fa3e103cd2f52001798c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ratingActionsAndAccessibleSelection",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-rating-display-react": {
       "group": "features",
       "source": "packages/app/features/rating-display-react",
       "sourceSha256": "74cee1168b296cf0eea513e2a3f4739887a8d031e73f76ae0027e610090d2d2c",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ratingActionsAndAccessibleSelection",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-rating-display-solid": {
       "group": "features",
       "source": "packages/app/features/rating-display-solid",
       "sourceSha256": "a8f96c9ac1d55d71cb3a3035f53fb654414bf5bbbd693884f74ff5a49ccb8d2b",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ratingActionsAndAccessibleSelection",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-rating-display-svelte": {
       "group": "features",
       "source": "packages/app/features/rating-display-svelte",
       "sourceSha256": "0d9aaef0d0b132d3348cbd0d0ad8769bae94af40fd103b5ad570a67a0b95ddd4",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ratingActionsAndAccessibleSelection",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-rating-display-vue": {
       "group": "features",
       "source": "packages/app/features/rating-display-vue",
       "sourceSha256": "84bd0e392925f321fbb4e9986945941b80c587c19dc0f8ccbbb0370a6aea903e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "ratingActionsAndAccessibleSelection",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-rating-form-angular": {
       "group": "features",
@@ -10321,35 +10391,70 @@
       "source": "packages/app/features/sparkline-angular",
       "sourceSha256": "dd947b9d30c1dadb74b0d4cd723e2f2ae1637b4becec6305a71a30e8d8f6801d",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "sparklineGeometryAndVariants",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-sparkline-react": {
       "group": "features",
       "source": "packages/app/features/sparkline-react",
       "sourceSha256": "18bdeadad45dd9b61e31b6e17e0c26db7dc019ada12637fe4918b61dfb141d90",
       "version": "4.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "sparklineGeometryAndVariants",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-sparkline-solid": {
       "group": "features",
       "source": "packages/app/features/sparkline-solid",
       "sourceSha256": "5b5a41ba79bbcbc87e31cbd9492517f0bb72a63c9e29716feda8d36b0be5245c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "sparklineGeometryAndVariants",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-sparkline-svelte": {
       "group": "features",
       "source": "packages/app/features/sparkline-svelte",
       "sourceSha256": "092e28563a5bb72199c3550270d5b653d92e89b253e3f2a4e7aa38ab1dc8fa5b",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "sparklineGeometryAndVariants",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-sparkline-vue": {
       "group": "features",
       "source": "packages/app/features/sparkline-vue",
       "sourceSha256": "d3463b280c4d843260b4aba1d9e76940801d386438b335399550cb3fdfde27c4",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
+      "evidence": [
+        {
+          "case": "sparklineGeometryAndVariants",
+          "class": "dev.molecule.IndicatorsTest"
+        }
+      ]
     },
     "@molecule/app-splash-screen": {
       "group": "native",
@@ -10661,7 +10766,14 @@
       "source": "packages/app/core/stepper",
       "sourceSha256": "a705018bf62c89c13606592fa1c05f004c4b6c9818678ed36252c1f6583fa8ef",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Stepper.kt", "src/commonMain/kotlin/Registry.kt"],
+      "evidence": [
+        {
+          "case": "stepperContract",
+          "class": "dev.molecule.NavigationTest"
+        }
+      ]
     },
     "@molecule/app-stepper-angular": {
       "group": "features",
@@ -10675,7 +10787,14 @@
       "source": "packages/app/bonds/stepper/default",
       "sourceSha256": "4d8c68c56b17d09b8d990a0b7af5e23e1ebaeecb57d731399a54b8bf84de41d0",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Stepper.kt", "src/commonMain/kotlin/Registry.kt"],
+      "evidence": [
+        {
+          "case": "stepperContract",
+          "class": "dev.molecule.NavigationTest"
+        }
+      ]
     },
     "@molecule/app-stepper-react": {
       "group": "features",
@@ -11256,14 +11375,36 @@
       "source": "packages/app/core/tree-view",
       "sourceSha256": "22a34eb5029344b62e7faaa1842f944329667c523f24e8bb3920f6eb8115903b",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/TreeView.kt", "src/commonMain/kotlin/Registry.kt"],
+      "evidence": [
+        {
+          "case": "treeContract",
+          "class": "dev.molecule.NavigationTest"
+        },
+        {
+          "case": "treeMoveContract",
+          "class": "dev.molecule.NavigationTest"
+        }
+      ]
     },
     "@molecule/app-tree-view-default": {
       "group": "bonds",
       "source": "packages/app/bonds/tree-view/default",
       "sourceSha256": "41e988e85f0433d8694760dd56ba4da6323f9355fece737273bdc8b77c4c8b38",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/TreeView.kt", "src/commonMain/kotlin/Registry.kt"],
+      "evidence": [
+        {
+          "case": "treeContract",
+          "class": "dev.molecule.NavigationTest"
+        },
+        {
+          "case": "treeMoveContract",
+          "class": "dev.molecule.NavigationTest"
+        }
+      ]
     },
     "@molecule/app-trend-chip-angular": {
       "group": "features",
