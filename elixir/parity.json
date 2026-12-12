@@ -3149,14 +3149,36 @@
       "source": "packages/api/bonds/geolocation/google",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published google coordinates, reverse lookup, autocomplete, distance, request parameters and service errors",
+          "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/geocoding.ex",
+        "elixir/apps/molecule_core/lib/hosted_web.ex"
+      ]
     },
     "@molecule/api-geolocation-mapbox": {
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/mapbox",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published mapbox coordinates, reverse lookup, autocomplete, distance, request parameters and service errors",
+          "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/geocoding.ex",
+        "elixir/apps/molecule_core/lib/hosted_web.ex"
+      ]
     },
     "@molecule/api-geolocation-molecule": {
       "group": "bonds",
@@ -3182,14 +3204,36 @@
       "source": "packages/api/bonds/geolocation/nominatim",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-geolocation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published nominatim coordinates, reverse lookup, autocomplete, distance, request parameters and service errors",
+          "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/geocoding.ex",
+        "elixir/apps/molecule_core/lib/hosted_web.ex"
+      ]
     },
     "@molecule/api-geolocation-photon": {
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/photon",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-geolocation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "published photon coordinates, reverse lookup, autocomplete, distance, request parameters and service errors",
+          "path": "elixir/apps/molecule_core/test/geocoding_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/geocoding.ex",
+        "elixir/apps/molecule_core/lib/hosted_web.ex"
+      ]
     },
     "@molecule/api-git-provider": {
       "group": "core",
