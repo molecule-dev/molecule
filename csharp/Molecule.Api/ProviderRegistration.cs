@@ -171,6 +171,10 @@ public static class ProviderRegistration
         case "@molecule/api-emails-mailgun":
           services.AddBondFactory<IEmailTransport>("email", sp => ActivatorUtilities.CreateInstance<Mailgun>(sp));
           break;
+        case "@molecule/api-text-provenance-overlap":
+          services.AddBond<Molecule.Core.Delegates.ITextProvenanceProvider>("text-provenance", new TextOverlap()); break;
+        case "@molecule/api-emails-sendmail":
+          services.AddBondFactory<IEmailTransport>("email", sp => new Sendmail(config["SENDMAIL_PATH"] is { Length: > 0 } path ? path : "/usr/sbin/sendmail", new AnalyticsApi(sp.GetRequiredService<Bonds>()))); break;
         case "@molecule/api-emails-sendgrid":
           services.AddBondFactory<IEmailTransport>("email", sp => ActivatorUtilities.CreateInstance<SendGrid>(sp));
           break;
@@ -198,6 +202,8 @@ public static class ProviderRegistration
           services.AddBondFactory<IHttpProvider>("http-client", sp => new FetchClient(sp.GetRequiredService<IHttpClientFactory>())); break;
         case "@molecule/api-http-axios":
           services.AddBondFactory<IHttpProvider>("http-client", sp => new AxiosClient(sp.GetRequiredService<IHttpClientFactory>())); break;
+        case "@molecule/api-ocr-tesseract":
+          services.AddBondFactory<IOcr>("ocr", sp => new Tesseract(new(config["Tesseract:Language"] ?? "eng", config["Tesseract:LangPath"], config.GetValue<bool>("Tesseract:Gzip")))); break;
         case "@molecule/api-ocr-llm":
           services.AddBondFactory<IOcr>("ocr", sp => new LanguageMedia(sp.GetRequiredService<ChatProviders>())); break;
         case "@molecule/api-ai-speech-llm":

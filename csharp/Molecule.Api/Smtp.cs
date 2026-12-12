@@ -118,7 +118,15 @@ public sealed class SmtpSession : IEmailTransport, IDisposable
   public Task<EmailSendResult> SendMail(EmailMessage message) => SendMail(message, message.Headers?.ToDictionary(p => p.Key, p => new[] { p.Value }));
   public Task<EmailSendResult> SendMail(EmailMessage message, IReadOnlyDictionary<string, string[]>? headers, CancellationToken cancel = default) => Run(async client =>
   {
-    using var mime = new MimeMessage { Subject = message.Subject, MessageId = MimeUtils.GenerateMessageId() };
+    var (messageBody, recipients) = await Compose(message, headers, cancel);
+    using var mime = messageBody;
+    var delivery = new Delivery(mime, mime.From.Mailboxes.Single(), recipients);
+    var response = await client.SendAsync(FormatOptions.Default, delivery, cancel);
+    return new EmailSendResult(delivery.Accepted.ToArray(), delivery.Rejected.ToArray(), "<" + mime.MessageId + ">", Clean(response.ResponseText));
+  }, cancel);
+  internal static async Task<(MimeMessage Message, MailboxAddress[] Recipients)> Compose(EmailMessage message, IReadOnlyDictionary<string, string[]>? headers, CancellationToken cancel)
+  {
+    var mime = new MimeMessage { Subject = message.Subject, MessageId = MimeUtils.GenerateMessageId() };
     static MailboxAddress Box(EmailAddress a) => a.Name == null ? MailboxAddress.Parse(a.Address) : new MailboxAddress(a.Name, a.Address);
     mime.From.Add(Box(message.From));
     mime.To.AddRange(message.To.Select(Box));
@@ -145,10 +153,8 @@ public sealed class SmtpSession : IEmailTransport, IDisposable
       builder.Attachments.Add(item.Filename, content, ContentType.Parse(item.ContentType ?? MimeTypes.GetMimeType(item.Filename)));
     }
     mime.Body = builder.ToMessageBody();
-    var delivery = new Delivery(mime, mime.From.Mailboxes.Single(), recipients);
-    var response = await client.SendAsync(FormatOptions.Default, delivery, cancel);
-    return new EmailSendResult(delivery.Accepted.ToArray(), delivery.Rejected.ToArray(), "<" + mime.MessageId + ">", Clean(response.ResponseText));
-  }, cancel);
+    return (mime, recipients);
+  }
   public void Disconnect() => disconnected = true;
   public void Dispose() => Disconnect();
 }

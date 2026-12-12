@@ -1361,6 +1361,17 @@
     "implementation": ["csharp/Molecule.Api/MailProviders.cs", "csharp/Molecule.Core/Emails.cs"],
     "status": "partial"
   },
+  "@molecule/api-emails-sendmail": {
+    "checks": [
+      {
+        "case": "PublishedMailSink",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SendmailTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Api/Sendmail.cs", "csharp/Molecule.Api/Smtp.cs"],
+    "status": "partial"
+  },
   "@molecule/api-encryption": {
     "checks": [
       {
@@ -2885,6 +2896,17 @@
     "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedText.cs"],
     "status": "verified"
   },
+  "@molecule/api-ocr-tesseract": {
+    "checks": [
+      {
+        "case": "PublishedWorkerAndLanguageGuards",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/TesseractTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Tesseract.cs"],
+    "status": "partial"
+  },
   "@molecule/api-paracrine": {
     "checks": [
       {
@@ -3759,6 +3781,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "checks": [
+      {
+        "case": "PublishedParagraphs",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/OverlapTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/TextOverlap.cs"],
     "status": "verified"
   },
   "@molecule/api-travel": {

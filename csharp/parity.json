@@ -2806,7 +2806,15 @@
       "version": "1.0.12",
       "sourceSha256": "54397c58a47e2526aa94ecd29e0ef3ed8e1cb1ebd7d6ce15ea7d549536382421",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-emails"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedMailSink",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SendmailTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Api/Sendmail.cs", "csharp/Molecule.Api/Smtp.cs"]
     },
     "@molecule/api-emails-ses": {
       "group": "bonds",
@@ -5404,7 +5412,15 @@
       "version": "1.1.2",
       "sourceSha256": "be232d8e0fffa57e3492f2c9d7393b17d3cb87654adb1ba2cfc240c7d2580d8c",
       "dependencies": ["@molecule/api-ocr"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedWorkerAndLanguageGuards",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/TesseractTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Tesseract.cs"]
     },
     "@molecule/api-ocr-textract": {
       "group": "bonds",
@@ -7708,7 +7724,15 @@
       "version": "1.0.2",
       "sourceSha256": "7e5eccb5a98a1c892c136688931add4076ba45a79a8fb8594c042d8fe90ccefe",
       "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedParagraphs",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/OverlapTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/TextOverlap.cs"]
     },
     "@molecule/api-trash": {
       "group": "resources",
