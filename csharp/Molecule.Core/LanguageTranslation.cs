@@ -22,7 +22,8 @@ public sealed class LanguageTranslation(ChatProviders chat, IChatProvider? direc
     using var file = typeof(LanguageTranslation).Assembly.GetManifestResourceStream("Molecule.model_translation_languages.json")!;
     return JsonNode.Parse(file)!.AsArray();
   }
-  public JsonArray GetSupportedLanguages() => Languages.DeepClone().AsArray();
+  internal static JsonArray LanguagesCopy() => Languages.DeepClone().AsArray();
+  public JsonArray GetSupportedLanguages() => LanguagesCopy();
   public (long CharacterCount, double CharacterLimit) GetUsage() => (Interlocked.Read(ref characters), double.PositiveInfinity);
   public static string LanguageName(string code)
   {

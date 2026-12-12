@@ -5,13 +5,23 @@ using System.Text.Json.Nodes;
 
 namespace Molecule.Core;
 
-public sealed record RequestInfo(string Url);
+public sealed record RequestInfo(string Url)
+{
+  [System.Text.Json.Serialization.JsonExtensionData]
+  public Dictionary<string, JsonElement>? Options { get; init; }
+  public static RequestInfo From(string url, JsonObject options) => new(options["url"]?.ToString() ?? url)
+  {
+    Options = options.Where(kv => kv.Key != "url").ToDictionary(kv => kv.Key, kv => JsonSerializer.SerializeToElement(kv.Value))
+  };
+}
 public sealed record HttpResult(int Status, string StatusText, IReadOnlyDictionary<string, string> Headers, JsonNode? Data, RequestInfo Request);
-public sealed class HttpFailure(string message, RequestInfo request, HttpResult? response = null, bool timeout = false) : Exception(message)
+public sealed class HttpFailure(string message, RequestInfo request, HttpResult? response = null, bool timeout = false, string? code = null) : Exception(message)
 {
   public RequestInfo Request => request;
   public HttpResult? Response => response;
   public bool IsTimeout => timeout;
+  public string? Code => code;
+  public bool IsAborted => code == "ERR_CANCELED";
 }
 public interface IHttpProvider
 {

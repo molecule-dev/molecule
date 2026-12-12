@@ -194,6 +194,14 @@ public static class ProviderRegistration
           services.AddBondFactory<IMonitoringProvider>("monitoring", sp => new DefaultMonitoring(sp.GetRequiredService<Bonds>(), sp.GetService<TimeProvider>())); break;
         case "@molecule/api-uptime-molecule":
           services.AddBondFactory<IUptime>("uptime", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-http-fetch":
+          services.AddBondFactory<IHttpProvider>("http-client", sp => new FetchClient(sp.GetRequiredService<IHttpClientFactory>())); break;
+        case "@molecule/api-http-axios":
+          services.AddBondFactory<IHttpProvider>("http-client", sp => new AxiosClient(sp.GetRequiredService<IHttpClientFactory>())); break;
+        case "@molecule/api-ocr-llm":
+          services.AddBondFactory<IOcr>("ocr", sp => new LanguageMedia(sp.GetRequiredService<ChatProviders>())); break;
+        case "@molecule/api-ai-speech-llm":
+          services.AddBondFactory<ISpeech>("ai-speech", sp => new LanguageMedia(sp.GetRequiredService<ChatProviders>())); break;
         case "@molecule/api-ocr-molecule":
           services.AddBondFactory<IOcr>("ocr", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-document-text-molecule":
@@ -204,6 +212,8 @@ public static class ProviderRegistration
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => new GeminiEmbeddings(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(string.IsNullOrEmpty(config["GOOGLE_AI_API_KEY"]) ? config["GEMINI_API_KEY"] ?? "" : config["GOOGLE_AI_API_KEY"]!, config["GOOGLE_AI_BASE_URL"]), sp.GetRequiredService<Secrets>())); break;
         case "@molecule/api-ai-embeddings-molecule":
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-ai-translation-molecule":
+          services.AddBondFactory<ILanguageTranslation>("ai-translation", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-ai-translation-llm":
           services.AddBondFactory<ILanguageTranslation>("ai-translation", sp => new LanguageTranslation(sp.GetRequiredService<ChatProviders>())); break;
         case "@molecule/api-ai-summarization-llm":

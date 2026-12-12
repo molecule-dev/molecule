@@ -1107,7 +1107,15 @@
       "version": "1.0.2",
       "sourceSha256": "6f35b53844de561099a504eeb02d02762344feaa9db94d4a406e0e564d2f13a4",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-speech"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMediaTranscription",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LanguageMediaTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/LanguageMedia.cs"]
     },
     "@molecule/api-ai-speech-molecule": {
       "group": "bonds",
@@ -1293,7 +1301,19 @@
       "version": "1.1.3",
       "sourceSha256": "74d678a91ff16726d06f92bd0d753f65a1ac70384cc66881e2e16a112cad5222",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedTranslationRequests",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/HostedTranslationTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/HostedTranslation.cs",
+        "csharp/Molecule.Core/Hosted.cs",
+        "csharp/Molecule.Core/LanguageTranslation.cs"
+      ]
     },
     "@molecule/api-ai-vector-store": {
       "group": "core",
@@ -3359,7 +3379,15 @@
       "version": "1.0.6",
       "sourceSha256": "734c1c141cf40f40fea28da34a51387ffdd9ac1a22e77f9b76b99761c54c6475",
       "dependencies": ["@molecule/api-http"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedHttpTransports",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/HttpClientTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HttpClients.cs", "csharp/Molecule.Core/HttpApi.cs"]
     },
     "@molecule/api-http-fetch": {
       "group": "bonds",
@@ -3367,7 +3395,15 @@
       "version": "1.0.4",
       "sourceSha256": "2e6f3f287271e8367349295a3726dcd09a8f23d878c8db7e1ed77f6808894af0",
       "dependencies": ["@molecule/api-http"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedHttpTransports",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/HttpClientTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/HttpClients.cs", "csharp/Molecule.Core/HttpApi.cs"]
     },
     "@molecule/api-http-relay": {
       "group": "bonds",
@@ -5264,7 +5300,15 @@
       "version": "1.1.2",
       "sourceSha256": "9e18279d4905de1ebf2d827bc29079d0a7e8263a344f108993a6da9761fce0f6",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMediaTranscription",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/LanguageMediaTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/LanguageMedia.cs"]
     },
     "@molecule/api-ocr-molecule": {
       "group": "bonds",

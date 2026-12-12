@@ -614,6 +614,17 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-speech-llm": {
+    "checks": [
+      {
+        "case": "PublishedMediaTranscription",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LanguageMediaTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/LanguageMedia.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-speech-molecule": {
     "checks": [
       {
@@ -682,6 +693,21 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/LanguageTranslation.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation-molecule": {
+    "checks": [
+      {
+        "case": "PublishedTranslationRequests",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTranslationTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/HostedTranslation.cs",
+      "csharp/Molecule.Core/Hosted.cs",
+      "csharp/Molecule.Core/LanguageTranslation.cs"
+    ],
     "status": "verified"
   },
   "@molecule/api-ai-vector-store": {
@@ -1597,6 +1623,28 @@
     ],
     "implementation": ["csharp/Molecule.Core/HttpApi.cs"],
     "status": "verified"
+  },
+  "@molecule/api-http-axios": {
+    "checks": [
+      {
+        "case": "PublishedHttpTransports",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/HttpClientTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/HttpClients.cs", "csharp/Molecule.Core/HttpApi.cs"],
+    "status": "partial"
+  },
+  "@molecule/api-http-fetch": {
+    "checks": [
+      {
+        "case": "PublishedHttpTransports",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/HttpClientTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/HttpClients.cs", "csharp/Molecule.Core/HttpApi.cs"],
+    "status": "partial"
   },
   "@molecule/api-i18n": {
     "checks": [
@@ -2725,6 +2773,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ocr-llm": {
+    "checks": [
+      {
+        "case": "PublishedMediaTranscription",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/LanguageMediaTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/LanguageMedia.cs"],
     "status": "verified"
   },
   "@molecule/api-ocr-molecule": {
