@@ -28,6 +28,9 @@ dependencies:
   local_auth: ^3.0.3
   app_badge_plus: ^1.4.0
   permission_handler: ^13.1.1
+  flutter_nfc_kit: ^3.7.0
+  ndef: ^0.4.0
+  flutter_contacts: ^2.6.4
 dev_dependencies:
   flutter_test:
     sdk: flutter

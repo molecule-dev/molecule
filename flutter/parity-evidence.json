@@ -3516,6 +3516,25 @@
     ],
     "sourceSha256": "1a6facc6c16352e27349cd9dce2b656d1256e050024e0911789ec2758f7d9dc4"
   },
+  "@molecule/app-contacts": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/src/contacts.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/contacts_test.dart",
+        "case": "contacts format preferred phone, email, initials and display names"
+      },
+      {
+        "path": "packages/molecule_device/test/contacts_test.dart",
+        "case": "contacts check permissions, forward filter and property projection and page after sorting"
+      },
+      {
+        "path": "packages/molecule_device/test/contacts_test.dart",
+        "case": "contacts create, read, reject identity changes, preserve phones on edits and delete via platform channel"
+      }
+    ],
+    "sourceSha256": "beece3e6b9ca7ca6c786923bb74e5396b51748b5311cf24590a8181890d51985"
+  },
   "@molecule/app-cookie-banner-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/notices.dart"],
@@ -12697,6 +12716,25 @@
       }
     ],
     "sourceSha256": "9307811b0c43325c37a8ce463cbf352ec4bd9e172f97cf18307288e14db950a5"
+  },
+  "@molecule/app-nfc": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/src/nfc.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/nfc_test.dart",
+        "case": "NFC encodes and decodes UTF-8, URI, MIME and external record payloads"
+      },
+      {
+        "path": "packages/molecule_device/test/nfc_test.dart",
+        "case": "NFC checks availability, passes polling options and closes the reader after decoding"
+      },
+      {
+        "path": "packages/molecule_device/test/nfc_test.dart",
+        "case": "NFC rejects oversized writes, closes failed sessions and locks only after successful write"
+      }
+    ],
+    "sourceSha256": "f1a69d96a7d9fcb6405b216974dddc5317fd4ff4ea6257c01923cc41f2cdd83b"
   },
   "@molecule/app-node-editor-panel-angular": {
     "status": "verified",

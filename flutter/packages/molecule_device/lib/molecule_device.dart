@@ -14,3 +14,5 @@ export 'src/badge.dart';
 export 'src/brightness.dart';
 export 'src/biometrics.dart';
 export 'src/motion.dart';
+export 'src/nfc.dart';
+export 'src/contacts.dart';

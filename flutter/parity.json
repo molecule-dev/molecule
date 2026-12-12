@@ -4377,7 +4377,22 @@
       "source": "packages/app/native/contacts",
       "sourceSha256": "beece3e6b9ca7ca6c786923bb74e5396b51748b5311cf24590a8181890d51985",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/contacts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/contacts_test.dart",
+          "case": "contacts format preferred phone, email, initials and display names"
+        },
+        {
+          "path": "packages/molecule_device/test/contacts_test.dart",
+          "case": "contacts check permissions, forward filter and property projection and page after sorting"
+        },
+        {
+          "path": "packages/molecule_device/test/contacts_test.dart",
+          "case": "contacts create, read, reject identity changes, preserve phones on edits and delete via platform channel"
+        }
+      ]
     },
     "@molecule/app-cookie-banner-angular": {
       "group": "features",
@@ -15867,7 +15882,22 @@
       "source": "packages/app/native/nfc",
       "sourceSha256": "f1a69d96a7d9fcb6405b216974dddc5317fd4ff4ea6257c01923cc41f2cdd83b",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/nfc.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/nfc_test.dart",
+          "case": "NFC encodes and decodes UTF-8, URI, MIME and external record payloads"
+        },
+        {
+          "path": "packages/molecule_device/test/nfc_test.dart",
+          "case": "NFC checks availability, passes polling options and closes the reader after decoding"
+        },
+        {
+          "path": "packages/molecule_device/test/nfc_test.dart",
+          "case": "NFC rejects oversized writes, closes failed sessions and locks only after successful write"
+        }
+      ]
     },
     "@molecule/app-node-editor-panel-angular": {
       "group": "features",
