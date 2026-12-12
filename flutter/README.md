@@ -36,6 +36,10 @@ browser_reports="$(mktemp -d)"
 (
   cd packages/molecule_providers
   flutter test --no-pub --file-reporter="json:$browser_reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
+  tmp=$(mktemp -d)
+  version=$(node -p "require('../../../packages/app/bonds/client-search/minisearch/package.json').dependencies.minisearch")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "minisearch@$version"
+  node test/minisearch.mjs "$tmp/node_modules" "$browser_reports/minisearch.jsonl"
   flutter test --no-pub --file-reporter="json:$browser_reports/worker.jsonl" test/service_worker_chromium.dart
   flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
   flutter test --no-pub --file-reporter="json:$browser_reports/preview.jsonl" test/live_preview_chromium.dart
@@ -400,3 +404,8 @@ The parser is created per document so references cannot leak between renders.
 The native `DartMarkdown` provider needs no browser scripts. Both renderers
 apply the same URL policy, heading IDs and attribute validation. Leave
 sanitization enabled for untrusted input.
+
+To use the browser search engine, load MiniSearch's UMD bundle and bond
+`MiniSearchProvider` from `molecule_providers/web_minisearch.dart` to
+`clientSearchBond`. It shares the query grammar and facet filters with
+`MemorySearch`. Only searchable text and document IDs go to MiniSearch.

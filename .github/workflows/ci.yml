@@ -3091,6 +3091,13 @@ jobs:
       - name: Verify IndexedDB persistence, isolation and browser push availability
         working-directory: flutter/packages/molecule_providers
         run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/providers.jsonl" --platform chrome test/blob_portable_test.dart test/web_push_chrome.dart test/version_chrome.dart test/local_storage_chrome.dart test/voice_chrome.dart test/style_chrome.dart test/overlay_chrome.dart test/pointer_chrome.dart
+      - name: Run the client search contract against MiniSearch in Chrome
+        working-directory: flutter/packages/molecule_providers
+        run: |
+          tmp=$(mktemp -d)
+          version=$(node -p "require('../../../packages/app/bonds/client-search/minisearch/package.json').dependencies.minisearch")
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "minisearch@$version"
+          node test/minisearch.mjs "$tmp/node_modules" "$RUNNER_TEMP/browser-reports/minisearch.jsonl"
       - name: Test service worker upgrades and cache isolation in Chromium
         working-directory: flutter/packages/molecule_providers
         run: flutter test --no-pub --file-reporter="json:$RUNNER_TEMP/browser-reports/worker.jsonl" test/service_worker_chromium.dart

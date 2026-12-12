@@ -40,8 +40,15 @@ void main() {
       'C++',
     ]);
   });
+  searchContract(const MemorySearch(), const MemorySearch(matchAll: false));
+}
+
+void searchContract(
+  ClientSearchProvider provider,
+  ClientSearchProvider anyTerm,
+) {
   test('bonded index ranks, suggests, filters and removes stale postings', () {
-    bond(clientSearchBond, const MemorySearch());
+    bond(clientSearchBond, provider);
     addTearDown(reset);
     final docs = <SearchDoc>[
       {
@@ -94,7 +101,7 @@ void main() {
     expect(index.size, 3);
   });
   test('custom extraction, exact terms and OR mode are configurable', () {
-    final index = const MemorySearch(matchAll: false).createIndex(
+    final index = anyTerm.createIndex(
       <SearchDoc>[
         {'id': 1, 'label': 'One'},
         {'id': 2, 'label': 'Two'},
