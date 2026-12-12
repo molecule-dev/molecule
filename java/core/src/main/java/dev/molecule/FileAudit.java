@@ -168,25 +168,9 @@ public final class FileAudit implements Audit.Provider {
     return text;
   }
 
-  private static String pretty(JsonNode node, String indent) throws IOException {
-    if (!node.isContainerNode() || node.isEmpty()) return JSON.writeValueAsString(node);
-    var next = indent + "  ";
-    var parts =
-        new StringJoiner(
-            ",\n",
-            (node.isArray() ? "[" : "{") + "\n",
-            "\n" + indent + (node.isArray() ? "]" : "}"));
-    if (node.isArray()) for (var value : node) parts.add(next + pretty(value, next));
-    else
-      for (var entry : node.properties())
-        parts.add(
-            next + JSON.writeValueAsString(entry.getKey()) + ": " + pretty(entry.getValue(), next));
-    return parts.toString();
-  }
-
   public byte[] export(Query q, Format format) throws IOException {
     var rows = read(q);
-    if (format == Format.json) return pretty(JSON.valueToTree(rows), "").getBytes(UTF_8);
+    if (format == Format.json) return JsonOutput.pretty(JSON.valueToTree(rows), "").getBytes(UTF_8);
     var lines =
         new StringJoiner("\n")
             .add("id,actor,action,resource,resourceId,details,ip,userAgent,timestamp");

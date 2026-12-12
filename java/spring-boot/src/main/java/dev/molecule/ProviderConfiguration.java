@@ -10,6 +10,12 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  BondConfiguration.Registration moderationStore(
+      ObjectProvider<ModerationPipeline.AuditStore> store) {
+    return registry -> store.ifAvailable(value -> registry.bond("moderation-audit", value));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.notifications.slack", havingValue = "true")
   NotificationChannel slack(Environment env) {
     return new NotificationChannel(

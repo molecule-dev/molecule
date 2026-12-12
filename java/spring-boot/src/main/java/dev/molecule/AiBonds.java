@@ -114,6 +114,7 @@ public final class AiBonds implements Ai.Provider {
             ? "max_tokens"
             : responses ? "max_output_tokens" : "max_completion_tokens",
         Objects.requireNonNullElse(params.maxTokens(), 4096));
+    if (params.temperature() != null) body.put("temperature", params.temperature());
     var messages = body.putArray(responses ? "input" : "messages");
     if (params.system() != null && !params.system().isEmpty()) {
       if (anthropic) body.put("system", params.system());

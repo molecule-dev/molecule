@@ -160,6 +160,34 @@
       }
     ]
   },
+  "@molecule/api-ai-document-extraction": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/DocumentExtraction.java",
+      "java/core/src/main/java/dev/molecule/AiStructured.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "documentFields",
+        "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-email-composer": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/EmailComposer.java",
+      "java/core/src/main/java/dev/molecule/AiStructured.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "emailDrafts",
+        "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-embeddings": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
@@ -202,6 +230,20 @@
       }
     ]
   },
+  "@molecule/api-ai-moderation-pipeline": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ModerationPipeline.java",
+      "java/core/src/main/java/dev/molecule/AiStructured.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "decisionsAndAudit",
+        "path": "java/core/src/test/java/dev/molecule/ModerationTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-moonshot": {
     "status": "partial",
     "implementation": [
@@ -239,6 +281,20 @@
         "case": "openAiModels",
         "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
         "receipt": "java/evidence/vendor/openAiModels.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-quiz-generation": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/QuizGeneration.java",
+      "java/core/src/main/java/dev/molecule/AiStructured.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "quizAndGrades",
+        "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
       }
     ]
   },

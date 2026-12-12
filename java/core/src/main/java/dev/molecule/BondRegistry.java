@@ -17,6 +17,18 @@ public final class BondRegistry {
   private final Map<Key, Object> providers = new LinkedHashMap<>();
   private final Set<String> expected = new LinkedHashSet<>();
   private boolean strict, verbose;
+  private final Set<String> promoted = new HashSet<>();
+
+  synchronized void promoteIfAbsent(String type, Object provider) {
+    if (!isBonded(type)) {
+      bond(type, provider);
+      promoted.add(type);
+    }
+  }
+
+  synchronized boolean promoted(String type) {
+    return promoted.contains(type);
+  }
 
   public record Config(boolean strict, boolean verbose) {}
 
@@ -89,12 +101,14 @@ public final class BondRegistry {
   public synchronized <T> void bond(String type, String name, T provider) {
     var key = new Key(type, name);
     if (provider == null && name == null) {
+      promoted.remove(type);
       providers.remove(key);
       return;
     }
     if (strict && providers.containsKey(key))
       throw new IllegalStateException(
           "Provider '" + key.label() + "' is already bonded. Unbond first or disable strict mode.");
+    if (name == null) promoted.remove(type);
     providers.put(key, provider);
   }
 
@@ -135,6 +149,7 @@ public final class BondRegistry {
   }
 
   public synchronized boolean unbond(String type, String name) {
+    if (name == null) promoted.remove(type);
     return providers.keySet().remove(new Key(type, name));
   }
 
@@ -143,10 +158,12 @@ public final class BondRegistry {
   }
 
   public synchronized void unbondAll(String type) {
+    promoted.remove(type);
     providers.keySet().removeIf(k -> k.type.equals(type));
   }
 
   public synchronized void reset() {
+    promoted.clear();
     providers.clear();
   }
 

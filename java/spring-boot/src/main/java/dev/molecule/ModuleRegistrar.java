@@ -125,6 +125,10 @@ public final class ModuleRegistrar implements ImportBeanDefinitionRegistrar, Env
         yield bound(Secrets.class, (Object) modules.toArray(String[]::new));
       }
       case "activity" -> bound(Activity.class);
+      case "ai-email-composer" -> bound(EmailComposer.class);
+      case "ai-document-extraction" -> bound(DocumentExtraction.class);
+      case "ai-moderation-pipeline" -> bound(ModerationPipeline.class);
+      case "ai-quiz-generation" -> bound(QuizGeneration.class);
       case "notifications" -> bound(Notifications.class);
       case "encryption" -> bound(Encryption.class);
       case "audit" -> bound(Audit.class);

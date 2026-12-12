@@ -156,7 +156,11 @@
     "@molecule/api-web-content": "1.1.1",
     "@molecule/api-web-search": "1.1.2",
     "@molecule/api-workflow": "1.0.4",
-    "@molecule/api-jwt-webcrypto": "1.0.0"
+    "@molecule/api-jwt-webcrypto": "1.0.0",
+    "@molecule/api-ai-document-extraction": "1.0.5",
+    "@molecule/api-ai-email-composer": "1.0.4",
+    "@molecule/api-ai-moderation-pipeline": "1.0.7",
+    "@molecule/api-ai-quiz-generation": "1.0.5"
   },
   "devDependencies": {
     "typescript": "6.0.3"

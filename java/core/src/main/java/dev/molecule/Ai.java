@@ -13,13 +13,24 @@ public final class Ai {
     }
   }
 
-  public record Chat(List<Message> messages, String system, String model, Integer maxTokens) {
+  public record Chat(
+      List<Message> messages, String system, String model, Integer maxTokens, Double temperature) {
+    public Chat(List<Message> messages, String system, String model, Integer maxTokens) {
+      this(messages, system, model, maxTokens, null);
+    }
+
     public Chat {
       messages = List.copyOf(messages);
     }
   }
 
-  public sealed interface Event permits Text, Done {}
+  public sealed interface Event permits Text, Done, Error {}
+
+  public record Error(String message) implements Event {
+    public String type() {
+      return "error";
+    }
+  }
 
   public record Text(String content) implements Event {
     public String type() {
@@ -65,7 +76,6 @@ public final class Ai {
   }
 
   private final BondRegistry registry;
-  private boolean promoted;
 
   public Ai(BondRegistry registry) {
     this.registry = registry;
@@ -73,16 +83,14 @@ public final class Ai {
   }
 
   public synchronized void setProvider(String name, Provider provider) {
-    registry.bond("ai", name, provider);
-    if (registry.get("ai", Provider.class).isEmpty()) {
-      registry.bond("ai", provider);
-      promoted = true;
+    synchronized (registry) {
+      registry.bond("ai", name, provider);
+      registry.promoteIfAbsent("ai", provider);
     }
   }
 
   public synchronized void setProvider(Provider provider) {
     registry.bond("ai", provider);
-    promoted = false;
   }
 
   public Optional<Provider> getProviderByName(String name) {
@@ -96,7 +104,8 @@ public final class Ai {
   public synchronized Optional<Provider> getProvider() {
     var singleton = registry.get("ai", Provider.class);
     var all = getAllProviders();
-    if (singleton.isPresent()) return promoted && all.size() > 1 ? Optional.empty() : singleton;
+    if (singleton.isPresent())
+      return registry.promoted("ai") && all.size() > 1 ? Optional.empty() : singleton;
     return all.size() == 1 ? all.values().stream().findFirst() : Optional.empty();
   }
 

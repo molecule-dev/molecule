@@ -442,7 +442,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "documentFields",
+          "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/DocumentExtraction.java",
+        "java/core/src/main/java/dev/molecule/AiStructured.java"
+      ]
     },
     "@molecule/api-ai-email-composer": {
       "group": "ai",
@@ -454,7 +465,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "emailDrafts",
+          "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/EmailComposer.java",
+        "java/core/src/main/java/dev/molecule/AiStructured.java"
+      ]
     },
     "@molecule/api-ai-embeddings": {
       "group": "core",
@@ -631,7 +653,18 @@
         "@molecule/api-logger",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "decisionsAndAudit",
+          "path": "java/core/src/test/java/dev/molecule/ModerationTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/ModerationPipeline.java",
+        "java/core/src/main/java/dev/molecule/AiStructured.java"
+      ]
     },
     "@molecule/api-ai-moonshot": {
       "group": "bonds",
@@ -696,7 +729,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "quizAndGrades",
+          "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/QuizGeneration.java",
+        "java/core/src/main/java/dev/molecule/AiStructured.java"
+      ]
     },
     "@molecule/api-ai-rag": {
       "group": "core",

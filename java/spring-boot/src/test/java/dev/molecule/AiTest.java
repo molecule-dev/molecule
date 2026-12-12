@@ -37,7 +37,8 @@ class AiTest {
 
   @Test
   void publishedSelection() {
-    var ai = new Ai(new BondRegistry());
+    var registry = new BondRegistry();
+    var ai = new Ai(registry);
     var access = reference.required("access");
     assertEquals(4, access.size());
     for (int i = 0; i < 4; i++) {
@@ -45,6 +46,7 @@ class AiTest {
       if (i == 2) ai.setProvider("secondary", new Named("two"));
       if (i == 3) ai.setProvider(new Named("explicit"));
       var row = access.get(i);
+      assertEquals(ai.getProvider(), new Ai(registry).getProvider());
       assertEquals(
           row.required("name").textValue(), ai.getProvider().map(Ai.Provider::name).orElse(null));
       assertEquals(
@@ -144,6 +146,7 @@ class AiTest {
       var out = JSON.createArrayNode();
       for (var event : events)
         switch (event) {
+          case Ai.Error error -> fail("Unexpected provider error");
           case Ai.Text text ->
               out.addObject().put("type", text.type()).put("content", text.content());
           case Ai.Done done ->

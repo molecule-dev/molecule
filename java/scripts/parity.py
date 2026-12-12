@@ -410,7 +410,7 @@ def main() -> None:
     # The CLI consumes this list from the exact reactor revision it checks out.
     modules = [
         name for name, entry in packages.items()
-        if entry["status"] == "verified" and entry["group"] in {"core", "locales", "utilities"}
+        if entry["status"] == "verified" and entry["group"] in {"core", "locales", "utilities","ai"}
     ]
     catalog = JAVA / "spring-boot/src/main/resources/dev/molecule/modules.json"
     outputs = {
