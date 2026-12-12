@@ -1294,7 +1294,7 @@ where Item.ID == String {
       let gap = theme.spacing
       let blank = EdgeInsets()
       guard !anchor.isEmpty else { return (.center, blank) }
-      let canFitHorizontally = min(view.width / 2, theme.breakpoints["sm"] ?? view.width / 2)
+      let canFitHorizontally = min(view.width / 2, theme.breakpoints["mobileL"] ?? view.width / 2)
       switch tour.step?.placement {
       case .left where anchor.minX > canFitHorizontally:
         return (
@@ -1335,7 +1335,7 @@ where Item.ID == String {
                     if !rect.isEmpty { path.addRect(rect) }
                   }.fill(theme.color("overlay"), style: FillStyle(eoFill: true))
                 }
-                card.frame(maxWidth: theme.breakpoints["sm"].map { CGFloat($0) })
+                card.frame(maxWidth: theme.breakpoints["mobileL"].map { CGFloat($0) })
                   .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: placement.0)
                   .padding(placement.1)
               }

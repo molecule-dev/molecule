@@ -369,3 +369,54 @@ public actor AuthViewModel: AuthProvider {
         ], oauthCookies: transaction.cookies))
   }
 }
+
+/// Uses the current session on every request. Never attach credentials to a
+/// different origin, a sibling API or a request issued for a previous account.
+public struct SessionTransport: HTTPTransport {
+  private let auth: AuthViewModel
+  private let expectedUser: String?
+  public init(_ auth: AuthViewModel, expectedUser: String? = nil) {
+    self.auth = auth
+    self.expectedUser = expectedUser
+  }
+  public func send(_ request: URLRequest) async throws -> HTTPResult {
+    try await auth.sendSessionRequest(request, expectedUser: expectedUser)
+  }
+}
+extension AuthViewModel {
+  fileprivate func sendSessionRequest(_ input: URLRequest, expectedUser: String?) async throws
+    -> HTTPResult
+  {
+    await acquire()
+    defer { release() }
+    try Task.checkCancellation()
+    guard let url = input.url, let host = baseURL.host, url.host?.lowercased() == host.lowercased(),
+      url.scheme == baseURL.scheme, url.port == baseURL.port, url.user == nil, url.password == nil,
+      url.fragment == nil,
+      url.scheme == "https"
+        || (url.scheme == "http" && ["127.0.0.1", "localhost", "[::1]"].contains(host)),
+      url.standardized.pathComponents.starts(with: baseURL.standardized.pathComponents),
+      !url.path.split(separator: "/").contains("..")
+    else { throw URLError(.badURL) }
+    guard let user, expectedUser == nil || expectedUser == user.id, let credential else {
+      throw AuthError.notSignedIn
+    }
+    if let expiry = credential.expires, expiry <= Date() {
+      try await clear()
+      throw AuthError.notSignedIn
+    }
+    var request = input
+    request.httpShouldHandleCookies = false
+    request.setValue(nil, forHTTPHeaderField: "Cookie")
+    request.setValue(nil, forHTTPHeaderField: "Authorization")
+    request.setValue(credential.header, forHTTPHeaderField: header)
+    let result = try await transport.send(request)
+    if result.status == 401 {
+      try await clear()
+    } else if (200..<300).contains(result.status), let rotated = try receive(result) {
+      try await save(rotated)
+    }
+    if (500...599).contains(result.status) { serverErrors += 1 }
+    return result
+  }
+}

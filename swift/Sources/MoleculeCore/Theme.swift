@@ -94,6 +94,7 @@ public struct Translations: Sendable {
     for key in loaded.keys.sorted() { merged.merge(loaded[key]!) { _, new in new } }
     messages = merged.merging(overrides) { _, new in new }
   }
+  public func exists(_ key: String) -> Bool { messages[key] != nil }
   public func t(_ key: String, values: [String: String] = [:], defaultValue: String? = nil)
     -> String
   {

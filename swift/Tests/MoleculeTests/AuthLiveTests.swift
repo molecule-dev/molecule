@@ -22,20 +22,29 @@ final class AuthLiveTests: XCTestCase {
         }
       }
     }
-    func launch() -> AuthViewModel {
-      AuthViewModel(baseURL: url, storage: FileStorage(directory: directory), mode: mode)
+    #if os(Linux)
+      let key = Data((0..<32).map { _ in UInt8.random(in: .min ... .max) })
+    #endif
+    func launch() throws -> AuthViewModel {
+      let disk = FileStorage(directory: directory)
+      #if os(Linux)
+        let credentials = try SecureStorage(base: disk, key: key)
+      #else
+        let credentials = disk
+      #endif
+      return AuthViewModel(baseURL: url, storage: credentials, mode: mode)
     }
     let username = "swift" + UUID().uuidString.prefix(12).lowercased()
     let email = username + "@example.com"
     let initial = UUID().uuidString + "a1!"
     let changed = UUID().uuidString + "b2!"
-    let first = launch()
+    let first = try launch()
     let user = try await first.signUp(email: email, password: initial, username: username)
     guard !user.id.isEmpty, user.email == email, user.username == username,
       await first.serverErrors == 0
     else { return XCTFail("Account creation failed") }
 
-    let restarted = launch()
+    let restarted = try launch()
     guard try await restarted.restore()?.id == user.id,
       await restarted.privateRoute("/settings") == "/settings"
     else { return XCTFail("Session lost on restart") }
@@ -51,7 +60,7 @@ final class AuthLiveTests: XCTestCase {
       await restarted.serverErrors == 0
     else { return XCTFail("Sign-out failed") }
 
-    let signedOut = launch()
+    let signedOut = try launch()
     guard try await signedOut.restore() == nil else { return XCTFail("Credentials left on disk") }
     do {
       try await signedOut.signIn(email: email, password: initial)

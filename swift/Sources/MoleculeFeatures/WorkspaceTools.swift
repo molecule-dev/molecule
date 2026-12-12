@@ -887,7 +887,7 @@ public struct NodeInspector: Sendable {
       VStack(spacing: theme.spacing) {
         if !model.kinds.isEmpty { toggles }
         GeometryReader { area in
-          let compact = area.size.width < (theme.breakpoints["md"] ?? .infinity)
+          let compact = area.size.width < (theme.breakpoints["tablet"] ?? .infinity)
           let height = Double(area.size.height)
           ScrollView {
             VStack(alignment: .leading, spacing: theme.spacing) {
