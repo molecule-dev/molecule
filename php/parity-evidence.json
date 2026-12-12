@@ -529,6 +529,26 @@
       }
     ]
   },
+  "@molecule/api-password": {
+    "implementation": ["php/src/Core/Password.php", "php/src/Contracts/PasswordProvider.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PasswordTest.php",
+        "case": "test_bcrypt_interoperability_and_boundaries"
+      }
+    ]
+  },
+  "@molecule/api-password-bcrypt": {
+    "implementation": ["php/src/Providers/Bcrypt.php", "php/src/Contracts/PasswordProvider.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PasswordTest.php",
+        "case": "test_bcrypt_interoperability_and_boundaries"
+      }
+    ]
+  },
   "@molecule/api-payroll-tax-us": {
     "implementation": ["php/src/Utilities/PayrollTaxUs.php"],
     "checks": [

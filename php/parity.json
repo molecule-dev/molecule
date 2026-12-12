@@ -3612,7 +3612,15 @@
       "version": "1.0.5",
       "digest": "e747a5fed94ccdbf7f10f3920f665b6413209e4e6eebc915350ad870afc0f866",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Core/Password.php", "php/src/Contracts/PasswordProvider.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/PasswordTest.php",
+          "case": "test_bcrypt_interoperability_and_boundaries"
+        }
+      ]
     },
     "@molecule/api-password-bcrypt": {
       "group": "bonds",
@@ -3620,7 +3628,15 @@
       "version": "1.1.3",
       "digest": "0fe92cea577e058d681ebec2d0c0b9f17dcbd6311fceb86efe94c93032148c20",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-password"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/src/Providers/Bcrypt.php", "php/src/Contracts/PasswordProvider.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/PasswordTest.php",
+          "case": "test_bcrypt_interoperability_and_boundaries"
+        }
+      ]
     },
     "@molecule/api-password-scrypt": {
       "group": "bonds",

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Molecule\Providers;
 
+use GuzzleHttp\Client;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\ServiceProvider;
+use Molecule\AI\Anthropic;
 use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
 
@@ -13,8 +15,19 @@ final class ProviderServiceProvider extends ServiceProvider
 {
     public function boot(Bonds $bonds, Factory $http): void
     {
+        if (! $bonds->isBonded('password')) {
+            $bonds->bond('password', new Bcrypt);
+        }
         foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            if ($package === '@molecule/api-ai-anthropic') {
+                $provider = new Anthropic(new Client, env('ANTHROPIC_API_KEY', ''), env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'));
+                $bonds->bond('ai', 'anthropic', $provider);
+                $this->app->instance('molecule.ai.anthropic', $provider);
+
+                continue;
+            }
             $binding = match ($package) {
+                '@molecule/api-password-bcrypt' => ['password', new Bcrypt],
                 '@molecule/api-cache-memcached' => ['cache', new Cache(Connections::memcached(...))],
                 '@molecule/api-cache-redis' => ['cache', new Cache(Connections::redis(...))],
                 '@molecule/api-queue-memory' => ['queue', new QueueProvider],

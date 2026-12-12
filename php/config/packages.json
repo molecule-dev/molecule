@@ -1,4 +1,5 @@
 [
+  "@molecule/api-ai-anthropic",
   "@molecule/api-analytics",
   "@molecule/api-analytics-axiom",
   "@molecule/api-analytics-mixpanel",
@@ -13,6 +14,8 @@
   "@molecule/api-emails",
   "@molecule/api-emails-mailgun",
   "@molecule/api-emails-sendgrid",
+  "@molecule/api-password",
+  "@molecule/api-password-bcrypt",
   "@molecule/api-queue",
   "@molecule/api-queue-memory",
   "@molecule/api-queue-redis",

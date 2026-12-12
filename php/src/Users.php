@@ -10,15 +10,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Molecule\Catalogs\Locales;
+use Molecule\Core\Password;
 
 final readonly class Users
 {
-    public function __construct(private Session $session) {}
+    public function __construct(private Session $session, private Password $passwords) {}
 
-    private function error(string $name, int $status = 400): JsonResponse
+    private function error(string $name, int $status = 400, int $max = 1024): JsonResponse
     {
         $key = 'user.error.'.$name;
-        $message = (new Locales('@molecule/api-locales-user'))->t($key, request()->getLocale(), ['min' => 8, 'max' => 1024]);
+        $message = (new Locales('@molecule/api-locales-user'))->t($key, request()->getLocale(), ['min' => 8, 'max' => $max]);
 
         return response()->json(['error' => $message, 'errorKey' => $key], $status);
     }
@@ -62,7 +63,12 @@ final readonly class Users
         }
         $id = (string) Str::uuid();
         $now = now()->toISOString();
-        $props = ['id' => $id, 'username' => $username !== '' ? $username : null, 'name' => mb_substr((string) $request->string('name'), 0, 255), 'email' => $email !== '' ? $email : null, 'createdAt' => $now, 'updatedAt' => $now, 'passwordHash' => password_hash($password, PASSWORD_ARGON2ID)];
+        try {
+            $hash = $this->passwords->hash($password);
+        } catch (\RangeException) {
+            return $this->error('passwordTooLong', 400, 72);
+        }
+        $props = ['id' => $id, 'username' => $username !== '' ? $username : null, 'name' => mb_substr((string) $request->string('name'), 0, 255), 'email' => $email !== '' ? $email : null, 'createdAt' => $now, 'updatedAt' => $now, 'passwordHash' => $hash];
         try {
             return DB::transaction(function () use ($props, $id): JsonResponse {
                 DB::table('users')->insert($props);
@@ -80,7 +86,11 @@ final readonly class Users
         $email = mb_strtolower(trim((string) $request->string('email')));
         $user = DB::table('users')->where($username !== '' ? ['username' => $username] : ['email' => $email])->first();
         $password = $request->input('password');
-        if (! $user || ! is_string($password) || ! password_verify($password, $user->passwordHash)) {
+        if (! $user && is_string($password)) {
+            // Keep the unknown-account path at the same KDF cost as a wrong password.
+            $this->passwords->hash(bin2hex(random_bytes(24)));
+        }
+        if (! $user || ! is_string($password) || ! $this->passwords->compare($password, $user->passwordHash)) {
             return $this->error('invalidCredentials', 403);
         }
 
@@ -123,10 +133,14 @@ final readonly class Users
 
         return DB::transaction(function () use ($id, $old, $new, $request): JsonResponse {
             $users = DB::table('users')->where('id', $id);
-            if (! password_verify($old, $users->lockForUpdate()->value('passwordHash'))) {
+            if (! $this->passwords->compare($old, $users->lockForUpdate()->value('passwordHash'))) {
                 return $this->error('currentPasswordIncorrect', 403);
             }
-            $users->update(['passwordHash' => password_hash($new, PASSWORD_ARGON2ID)]);
+            try {
+                $users->update(['passwordHash' => $this->passwords->hash($new)]);
+            } catch (\RangeException) {
+                return $this->error('passwordTooLong', 400, 72);
+            }
             DB::table('devices')->where('userId', $id)->where('id', '!=', $request->attributes->get('deviceId'))->delete();
 
             return response()->json(['success' => true]);
