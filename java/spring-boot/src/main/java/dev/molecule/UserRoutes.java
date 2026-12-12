@@ -59,9 +59,18 @@ public class UserRoutes {
     return s.substring(0, Math.min(length, s.length()));
   }
 
-  private ResponseEntity<?> error(int code, String key) {
+  ResponseEntity<?> error(int code, String key) {
+    return error(code, key, "");
+  }
+
+  ResponseEntity<?> error(int code, String key, String server) {
     var id = "user.error." + key;
-    var message = messages.getOrDefault(id, key).replace("{{min}}", "8").replace("{{max}}", "1024");
+    var message =
+        messages
+            .getOrDefault(id, key)
+            .replace("{{server}}", server)
+            .replace("{{min}}", "8")
+            .replace("{{max}}", "1024");
     return ResponseEntity.status(code).body(Map.of("errorKey", id, "error", message));
   }
 
@@ -129,7 +138,15 @@ public class UserRoutes {
   }
 
   private String cookie(String value, long seconds) {
-    return ResponseCookie.from(cookieName(), value)
+    return authCookie(cookieName(), value, seconds);
+  }
+
+  String authName(String name) {
+    return production ? "__Host-" + name : name;
+  }
+
+  String authCookie(String name, String value, long seconds) {
+    return ResponseCookie.from(name, value)
         .httpOnly(true)
         .secure(production || crossSite)
         .partitioned(crossSite)
@@ -153,7 +170,7 @@ public class UserRoutes {
         .orElse(null);
   }
 
-  private ResponseEntity<?> issue(Profile profile, int status) {
+  ResponseEntity<?> issue(Profile profile, int status) {
     String sessionId = UUID.randomUUID().toString();
     long now = Instant.now().getEpochSecond();
     var claims =

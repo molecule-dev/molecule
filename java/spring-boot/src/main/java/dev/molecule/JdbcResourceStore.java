@@ -19,6 +19,8 @@ public final class JdbcResourceStore extends JdbcDatabase
     tx = new TransactionTemplate(new DataSourceTransactionManager(source));
     db.execute(
         "CREATE TABLE IF NOT EXISTS molecule_users (id TEXT PRIMARY KEY, email TEXT UNIQUE, username TEXT UNIQUE, name TEXT, password_hash TEXT NOT NULL)");
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS molecule_oauth (provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES molecule_users(id) ON DELETE CASCADE, PRIMARY KEY(provider,subject))");
     var columns =
         db.query(
             "SELECT * FROM molecule_users WHERE 1=0",
@@ -94,6 +96,28 @@ public final class JdbcResourceStore extends JdbcDatabase
         new Profile(
             r.getString("id"), r.getString("email"), r.getString("username"), r.getString("name")),
         r.getString("password_hash"));
+  }
+
+  public Profile oauth(String server, String subject, Account candidate) {
+    return tx.execute(
+        status -> {
+          var found =
+              db.query(
+                  "SELECT u.* FROM molecule_users u JOIN molecule_oauth o ON o.user_id=u.id WHERE o.provider=? AND o.subject=?",
+                  JdbcResourceStore::account,
+                  server,
+                  subject);
+          if (!found.isEmpty()) return found.getFirst().profile();
+          if (candidate.profile().email() != null && login(candidate.profile().email()).isPresent())
+            throw new org.springframework.dao.DuplicateKeyException("OAuth email collision");
+          create(candidate);
+          db.update(
+              "INSERT INTO molecule_oauth(provider,subject,user_id) VALUES(?,?,?)",
+              server,
+              subject,
+              candidate.profile().id());
+          return candidate.profile();
+        });
   }
 
   public Optional<Account> login(String identity) {

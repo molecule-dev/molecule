@@ -2624,7 +2624,8 @@
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/UserRoutes.java",
-      "java/spring-boot/src/main/java/dev/molecule/AuthThrottle.java"
+      "java/spring-boot/src/main/java/dev/molecule/AuthThrottle.java",
+      "java/spring-boot/src/main/java/dev/molecule/OAuthRoutes.java"
     ],
     "checks": [
       {
@@ -2649,6 +2650,16 @@
         "mode": "contract",
         "case": "publishedAuthThrottle",
         "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/OAuthRoutesTest.java",
+        "case": "publishedFlows"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/OAuthRoutesTest.java",
+        "case": "storedSubject"
       }
     ]
   },

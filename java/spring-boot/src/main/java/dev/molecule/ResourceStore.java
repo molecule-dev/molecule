@@ -11,6 +11,8 @@ public interface ResourceStore {
 
   void create(Account account);
 
+  Profile oauth(String server, String subject, Account candidate);
+
   Optional<Account> login(String identity);
 
   Optional<Account> session(String digest, long now);

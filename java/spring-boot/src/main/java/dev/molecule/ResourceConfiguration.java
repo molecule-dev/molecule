@@ -19,6 +19,7 @@ import org.springframework.security.crypto.password.*;
   BondConfiguration.class,
   ProviderConfiguration.class,
   UserRoutes.class,
+  OAuthRoutes.class,
   CommentRoutes.class,
   RealtimeConfiguration.class
 })
