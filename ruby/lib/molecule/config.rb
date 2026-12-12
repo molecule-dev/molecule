@@ -44,9 +44,7 @@ module Molecule
         provider.validate(schema)
       end
 
-      private
-
-      def number(text, default)
+      def number(text, default = nil)
         return 0 if text.empty?
         return default if text.include?('_')
         return Integer(text, 0) if text.match?(/\A0[xob]/i)

@@ -930,7 +930,7 @@
     "version": "1.1.0",
     "sha256": "a1e83c3b1cf85267b6923bd0b39686393b921a60e30702deaf15c14000fe96d5",
     "dependencies": ["@molecule/api-config", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-content-markdown": {
     "group": "bonds",
@@ -2439,7 +2439,7 @@
     "version": "1.0.3",
     "sha256": "dcc628bee8a6cd2c2cb576eeba0a8779cf77febce4b79e47307966fdab6f9a01",
     "dependencies": ["@molecule/api-sitemap"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-sms-capture": {
     "group": "bonds",
@@ -2487,7 +2487,7 @@
     "version": "1.0.2",
     "sha256": "ebf2fc8587cd3a2936b97119e4c0a4a62a812c144012d85ad82eda7166931212",
     "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-travel-amadeus": {
     "group": "bonds",

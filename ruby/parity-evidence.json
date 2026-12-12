@@ -3189,5 +3189,38 @@
         "case": "TotpTest#test_authenticator"
       }
     ]
+  },
+  "@molecule/api-config-env": {
+    "status": "verified",
+    "implementation": ["lib/molecule/config.rb", "lib/molecule/providers/config_env.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/config_env_test.rb",
+        "case": "ConfigEnvTest#test_environment"
+      }
+    ]
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/text_overlap.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/text_overlap_test.rb",
+        "case": "TextOverlapTest#test_attribution"
+      }
+    ]
+  },
+  "@molecule/api-sitemap-xml": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/xml_sitemap.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/xml_sitemap_test.rb",
+        "case": "XmlSitemapTest#test_xml"
+      }
+    ]
   }
 }
