@@ -15,6 +15,7 @@ class CoreTest < Minitest::Test
       check_missing(name, core, trace)
       check_calls(name, core, trace)
       check_replacement(name, core, trace)
+      check_unsupported(core, trace)
     ensure
       Molecule::Bond.unexpect_bond(name)
       Molecule::Bond.unbond(name)
@@ -22,6 +23,7 @@ class CoreTest < Minitest::Test
   end
 
   ALIASES = {
+    'getAllStatuses' => 'all_statuses',
     'setTenant' => 'select_tenant', 'getTenant' => 'tenant', 'getTenantMiddleware' => 'tenant_middleware',
     'setFlag' => 'save_flag', 'getAllFlags' => 'all_flags'
   }.freeze
@@ -79,6 +81,16 @@ class CoreTest < Minitest::Test
     return 'enabled?' if key == 'isEnabled'
 
     key.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
+  end
+
+  def check_unsupported(core, trace)
+    trace.fetch('unsupported').each do |call|
+      core.provider = Object.new
+      error = assert_raises(Molecule::Bond::ConfigurationError) do
+        core.public_send(ruby_method(call.fetch('key')), *call.fetch('args'))
+      end
+      assert_equal call.fetch('error'), error.message
+    end
   end
 
   def check_replacement(name, core, trace)

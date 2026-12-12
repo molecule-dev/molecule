@@ -1234,5 +1234,170 @@
         "case": "InterfacesTest#test_web_search"
       }
     ]
+  },
+  "@molecule/api-esign": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/esign.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_esign"
+      }
+    ]
+  },
+  "@molecule/api-external-auth": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/external_auth.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_external_auth"
+      }
+    ]
+  },
+  "@molecule/api-geolocation": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/geolocation.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_geolocation"
+      }
+    ]
+  },
+  "@molecule/api-image": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/image.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_image"
+      }
+    ]
+  },
+  "@molecule/api-pdf": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/pdf.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_pdf"
+      }
+    ]
+  },
+  "@molecule/api-scheduler": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/scheduler.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_scheduler"
+      }
+    ]
+  },
+  "@molecule/api-shipping": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/shipping.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_shipping"
+      }
+    ]
+  },
+  "@molecule/api-sms": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/sms.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_sms"
+      }
+    ]
+  },
+  "@molecule/api-video-meetings": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/video_meetings.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_video_meetings"
+      }
+    ]
+  },
+  "@molecule/api-video-rooms": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/video_rooms.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_video_rooms"
+      }
+    ]
+  },
+  "@molecule/api-webhook": {
+    "status": "verified",
+    "implementation": ["lib/molecule/core.rb", "lib/molecule/core/webhook.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/core_test.rb",
+        "case": "CoreTest#test_webhook"
+      }
+    ]
+  },
+  "@molecule/api-emails": {
+    "status": "verified",
+    "implementation": ["lib/molecule/emails.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/services_test.rb",
+        "case": "ServiceInterfacesTest#test_email"
+      }
+    ]
+  },
+  "@molecule/api-cache": {
+    "status": "verified",
+    "implementation": ["lib/molecule/cache.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/services_test.rb",
+        "case": "ServiceInterfacesTest#test_cache"
+      }
+    ]
+  },
+  "@molecule/api-config": {
+    "status": "verified",
+    "implementation": ["lib/molecule/config.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/services_test.rb",
+        "case": "ServiceInterfacesTest#test_config"
+      }
+    ]
+  },
+  "@molecule/api-activity": {
+    "status": "verified",
+    "implementation": ["lib/molecule/activity.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/services_test.rb",
+        "case": "ServiceInterfacesTest#test_activity"
+      }
+    ]
   }
 }

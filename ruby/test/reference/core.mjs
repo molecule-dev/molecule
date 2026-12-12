@@ -47,6 +47,23 @@ for (const file of await readdir(new URL('../../lib/molecule/core/', import.meta
   }
   bond.bond(name, {})
   trace.replaced = core.getProvider() !== provider
+  trace.unsupported = []
+  const optional = {
+    pdf: ['getMetadata', 'toImages'],
+    image: ['rotate', 'flip', 'flop'],
+    geolocation: ['autocomplete', 'getTimezone'],
+  }
+  for (const key of optional[name] ?? []) {
+    const args = Array(core[key].length).fill(null)
+    let error
+    try {
+      await core[key](...args)
+    } catch (reason) {
+      error = reason.message
+    }
+    if (!error) throw new Error('Expected optional capability rejection for ' + key)
+    trace.unsupported.push({ key, args, error })
+  }
   core.setProvider(null)
   trace.reset = core.hasProvider()
   bond.unexpectBond(name)
