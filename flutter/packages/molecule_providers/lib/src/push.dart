@@ -5,7 +5,7 @@ import 'package:molecule_http/molecule_http.dart';
 
 enum PushPlatform { web, ios, android }
 
-enum PushPermission { granted, denied, prompt }
+enum PushPermission { granted, denied, prompt, defaultStatus }
 
 enum PushFailure {
   permissionDenied,
@@ -15,7 +15,8 @@ enum PushFailure {
 }
 
 class PushToken {
-  const PushToken(this.platform, this.value);
+  const PushToken(this.platform, this.value, {this.timestamp});
+  final int? timestamp;
   final PushPlatform platform;
   final String value;
   Object? get subscription => switch (platform) {

@@ -15546,6 +15546,32 @@
       }
     ]
   },
+  "@molecule/app-push-capacitor": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/capacitor_push.dart",
+      "packages/molecule_providers/lib/src/push.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/capacitor_push_test.dart",
+        "case": "Capacitor push configures one channel, shares registration, releases errors and unregisters"
+      },
+      {
+        "path": "packages/molecule_providers/test/capacitor_push_test.dart",
+        "case": "Capacitor push times out during asynchronous listener setup and removes late handles"
+      },
+      {
+        "path": "packages/molecule_providers/test/capacitor_push_test.dart",
+        "case": "Capacitor push emits normalized actions, foreground deliveries and refreshed tokens, then detaches"
+      },
+      {
+        "path": "packages/molecule_providers/test/capacitor_push_test.dart",
+        "case": "Capacitor push schedules stable numeric IDs, cancels pending, filters delivered and clamps badges"
+      }
+    ],
+    "sourceSha256": "51dd6a0958fa416df8090a4eb82f411963fed5476b3134f0e953f7e5e0e4760f"
+  },
   "@molecule/app-pwa-default": {
     "status": "partial",
     "implementation": [
