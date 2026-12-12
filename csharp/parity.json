@@ -712,7 +712,15 @@
       "version": "1.0.4",
       "sourceSha256": "3044cb9c266f8070ea286c72f572f2b50e84fd77b9c95f1ea532f7fcf227e3c9",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedEmbeddingRequests",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EmbeddingClientTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/EmbeddingClients.cs"]
     },
     "@molecule/api-ai-embeddings-local": {
       "group": "bonds",
@@ -744,7 +752,15 @@
       "version": "1.0.7",
       "sourceSha256": "8e554c58c9c53e175519fe2e75a3273c4a4ba4ae6cfa9b1224e721e2a74ac00f",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedEmbeddingRequests",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/EmbeddingClientTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/EmbeddingClients.cs"]
     },
     "@molecule/api-ai-google": {
       "group": "bonds",
@@ -6241,7 +6257,15 @@
         "@molecule/api-locales-resource-course",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedCourseOperations",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/CourseTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/Courses.cs", "csharp/Molecule.Core/Database.cs"]
     },
     "@molecule/api-resource-device": {
       "group": "resources",
@@ -6558,7 +6582,18 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedOwnerScopedProjects",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ProjectRouteTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/ProjectRoutes.cs",
+        "csharp/Molecule.Utilities/Slugs.cs"
+      ]
     },
     "@molecule/api-resource-property": {
       "group": "resources",
@@ -6709,7 +6744,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedOwnerScopedTasks",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/TaskRouteTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/TaskValidation.cs",
+        "csharp/Molecule.Api/TaskRoutes.cs"
+      ]
     },
     "@molecule/api-resource-template": {
       "group": "resources",

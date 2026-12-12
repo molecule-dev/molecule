@@ -32,6 +32,8 @@ using (var scope = app.Services.CreateScope())
 app.MapGet("/health", () => new { status = "ok" });
 app.MapUsers();
 app.MapNotifications(injected);
+if (injected.Contains("@molecule/api-resource-project")) app.MapProjects();
+if (injected.Contains("@molecule/api-resource-task")) app.MapTasks();
 if (injected.Contains("@molecule/api-resource-device")) app.MapDevices();
 if (injected.Contains("@molecule/api-middleware-request-logging"))
   app.Use(app.Services.GetRequiredService<RequestTelemetry>().CreateRequestLoggingMiddleware().Invoke);

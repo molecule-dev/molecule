@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Molecule.Core\Molecule.Core.csproj" />
+    <ProjectReference Include="../Molecule.Utilities/Molecule.Utilities.csproj" />
   </ItemGroup>
 
   <ItemGroup>

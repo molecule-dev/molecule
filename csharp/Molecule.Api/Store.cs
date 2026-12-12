@@ -60,6 +60,8 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
     else if (await Database.EnsureCreatedAsync()) return;
     await EnsureDevices();
     await EnsureChannels();
+    await EnsureProjects();
+    await EnsureTasks();
     await EnsurePlans();
     await EnsureLinks();
     await EnsureRecovery();
@@ -84,6 +86,9 @@ public sealed partial class Store(DbContextOptions<Store> options) : DbContext(o
   }
   protected override void OnModelCreating(ModelBuilder builder)
   {
+    builder.Entity<TaskRecord>().HasOne<Account>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<ProjectDocument>().HasOne<Account>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+    builder.Entity<ProjectDocument>().HasIndex(row => row.Slug).IsUnique();
     builder.Entity<ChannelSettings>().HasOne<Account>().WithOne().HasForeignKey<ChannelSettings>(row => row.Id).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<AccountDevice>().HasOne<Session>().WithOne().HasForeignKey<AccountDevice>(device => device.Id).OnDelete(DeleteBehavior.Cascade);
     builder.Entity<AccountDevice>().HasIndex(device => device.UserId);

@@ -424,6 +424,17 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-embeddings-gemini": {
+    "checks": [
+      {
+        "case": "PublishedEmbeddingRequests",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/EmbeddingClientTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/EmbeddingClients.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-embeddings-molecule": {
     "checks": [
       {
@@ -433,6 +444,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedText.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-embeddings-openai": {
+    "checks": [
+      {
+        "case": "PublishedEmbeddingRequests",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/EmbeddingClientTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/EmbeddingClients.cs"],
     "status": "verified"
   },
   "@molecule/api-ai-image-generation": {
@@ -3044,6 +3066,17 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-course": {
+    "checks": [
+      {
+        "case": "PublishedCourseOperations",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/CourseTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Courses.cs", "csharp/Molecule.Core/Database.cs"],
+    "status": "verified"
+  },
   "@molecule/api-resource-device": {
     "checks": [
       {
@@ -3099,6 +3132,20 @@
     "implementation": ["csharp/Molecule.Api/NotificationRoutes.cs", "csharp/Molecule.Api/Store.cs"],
     "status": "verified"
   },
+  "@molecule/api-resource-project": {
+    "checks": [
+      {
+        "case": "PublishedOwnerScopedProjects",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ProjectRouteTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/ProjectRoutes.cs",
+      "csharp/Molecule.Utilities/Slugs.cs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-reaction": {
     "checks": [
       {
@@ -3111,6 +3158,20 @@
       "csharp/Molecule.Api/ResourceLinks.cs",
       "csharp/Molecule.Api/Store.cs",
       "csharp/Molecule.Api/Program.cs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-task": {
+    "checks": [
+      {
+        "case": "PublishedOwnerScopedTasks",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/TaskRouteTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/TaskValidation.cs",
+      "csharp/Molecule.Api/TaskRoutes.cs"
     ],
     "status": "partial"
   },

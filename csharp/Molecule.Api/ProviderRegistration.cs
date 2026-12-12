@@ -11,6 +11,7 @@ public static class ProviderRegistration
     services.AddHttpClient(string.Empty).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     var packages = config.GetSection("injected").Get<string[]>() ?? [];
     services.RegisterDataServices(config, packages);
+    services.AddSingleton(sp => new Courses(sp.GetRequiredService<DatabaseApi>(), e => e is Npgsql.PostgresException { SqlState: "23505" } or Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 } or MySqlConnector.MySqlException { Number: 1062 }));
     if (config.GetSection("PaymentPlans").Get<PaymentPlan[]>() is { Length: > 0 } plans)
     {
       services.AddBond<IPlanService>("plans", new PlanCatalog(plans));
@@ -196,6 +197,10 @@ public static class ProviderRegistration
           services.AddBondFactory<IOcr>("ocr", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-document-text-molecule":
           services.AddBondFactory<Molecule.Core.Delegates.IDocumentTextProvider>("document-text", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-ai-embeddings-openai":
+          services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => new OpenAiEmbeddings(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["OPENAI_API_KEY"] ?? "", config["OPENAI_BASE_URL"]))); break;
+        case "@molecule/api-ai-embeddings-gemini":
+          services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => new GeminiEmbeddings(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(string.IsNullOrEmpty(config["GOOGLE_AI_API_KEY"]) ? config["GEMINI_API_KEY"] ?? "" : config["GOOGLE_AI_API_KEY"]!, config["GOOGLE_AI_BASE_URL"]), sp.GetRequiredService<Secrets>())); break;
         case "@molecule/api-ai-embeddings-molecule":
           services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-ai-summarization-molecule":
