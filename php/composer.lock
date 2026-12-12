@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bb5e6f37cd631f3a3baa231809e86647",
+    "content-hash": "e9e2da6fbd3cce14149c4cc6e38cc4fd",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -58,8 +58,7 @@
                 "issues": "https://github.com/awslabs/aws-crt-php/issues",
                 "source": "https://github.com/awslabs/aws-crt-php/tree/v1.2.7"
             },
-            "time": "2024-10-18T22:15:13+00:00",
-            "published-time": "2024-10-23T18:30:53+00:00"
+            "time": "2024-10-18T22:15:13+00:00"
         },
         {
             "name": "aws/aws-sdk-php",
@@ -156,8 +155,7 @@
                 "issues": "https://github.com/aws/aws-sdk-php/issues",
                 "source": "https://github.com/aws/aws-sdk-php/tree/3.413.2"
             },
-            "time": "2026-12-10T19:04:36+00:00",
-            "published-time": "2026-12-10T19:12:10+00:00"
+            "time": "2026-12-10T19:04:36+00:00"
         },
         {
             "name": "bacon/bacon-qr-code",
@@ -212,8 +210,7 @@
                 "issues": "https://github.com/Bacon/BaconQrCode/issues",
                 "source": "https://github.com/Bacon/BaconQrCode/tree/v3.1.1"
             },
-            "time": "2026-04-05T21:06:35+00:00",
-            "published-time": "2026-04-05T21:07:28+00:00"
+            "time": "2026-04-05T21:06:35+00:00"
         },
         {
             "name": "brick/math",
@@ -273,8 +270,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-09-12T10:28:18+00:00",
-            "published-time": "2026-09-12T12:23:30+00:00"
+            "time": "2026-09-12T10:28:18+00:00"
         },
         {
             "name": "carbonphp/carbon-doctrine-types",
@@ -348,8 +344,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-06T14:11:38+00:00",
-            "published-time": "2026-09-06T14:15:00+00:00"
+            "time": "2026-09-06T14:11:38+00:00"
         },
         {
             "name": "casbin/casbin",
@@ -413,8 +408,7 @@
                     "type": "open_collective"
                 }
             ],
-            "time": "2026-11-16T15:47:07+00:00",
-            "published-time": "2026-11-16T15:48:26+00:00"
+            "time": "2026-11-16T15:47:07+00:00"
         },
         {
             "name": "dasprid/enum",
@@ -464,8 +458,7 @@
                 "issues": "https://github.com/DASPRiD/Enum/issues",
                 "source": "https://github.com/DASPRiD/Enum/tree/1.0.7"
             },
-            "time": "2025-09-16T12:23:56+00:00",
-            "published-time": "2025-09-16T12:25:04+00:00"
+            "time": "2025-09-16T12:23:56+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
@@ -540,8 +533,7 @@
                 "issues": "https://github.com/dflydev/dflydev-dot-access-data/issues",
                 "source": "https://github.com/dflydev/dflydev-dot-access-data/tree/v3.0.3"
             },
-            "time": "2024-07-08T12:26:09+00:00",
-            "published-time": "2024-07-08T12:27:13+00:00"
+            "time": "2024-07-08T12:26:09+00:00"
         },
         {
             "name": "doctrine/inflector",
@@ -631,8 +623,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-26T08:14:14+00:00",
-            "published-time": "2026-10-26T20:06:59+00:00"
+            "time": "2026-10-26T08:14:14+00:00"
         },
         {
             "name": "doctrine/lexer",
@@ -707,8 +698,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-01T06:59:29+00:00",
-            "published-time": "2026-10-01T07:01:28+00:00"
+            "time": "2026-10-01T06:59:29+00:00"
         },
         {
             "name": "dragonmantank/cron-expression",
@@ -772,8 +762,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-19T17:53:57+00:00",
-            "published-time": "2026-10-19T17:54:31+00:00"
+            "time": "2026-10-19T17:53:57+00:00"
         },
         {
             "name": "egulias/email-validator",
@@ -840,8 +829,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-22T16:52:20+00:00",
-            "published-time": "2026-11-22T22:05:57+00:00"
+            "time": "2026-11-22T16:52:20+00:00"
         },
         {
             "name": "firebase/php-jwt",
@@ -915,8 +903,7 @@
                 "issues": "https://github.com/googleapis/php-jwt/issues",
                 "source": "https://github.com/googleapis/php-jwt/tree/v7.3.0"
             },
-            "time": "2026-12-09T00:57:42+00:00",
-            "published-time": "2026-12-09T01:22:25+00:00"
+            "time": "2026-12-09T00:57:42+00:00"
         },
         {
             "name": "fruitcake/php-cors",
@@ -987,8 +974,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2025-12-03T09:33:47+00:00",
-            "published-time": "2025-12-03T09:37:01+00:00"
+            "time": "2025-12-03T09:33:47+00:00"
         },
         {
             "name": "graham-campbell/result-type",
@@ -1050,8 +1036,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-08-24T09:06:52+00:00",
-            "published-time": "2026-08-24T09:07:57+00:00"
+            "time": "2026-08-24T09:06:52+00:00"
         },
         {
             "name": "guzzlehttp/guzzle",
@@ -1178,8 +1163,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T17:25:11+00:00",
-            "published-time": "2026-12-10T17:26:21+00:00"
+            "time": "2026-12-10T17:25:11+00:00"
         },
         {
             "name": "guzzlehttp/promises",
@@ -1263,8 +1247,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-21T03:48:02+00:00",
-            "published-time": "2026-11-21T03:48:27+00:00"
+            "time": "2026-11-21T03:48:02+00:00"
         },
         {
             "name": "guzzlehttp/psr7",
@@ -1385,8 +1368,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-06T00:13:29+00:00",
-            "published-time": "2026-12-06T00:14:35+00:00"
+            "time": "2026-12-06T00:13:29+00:00"
         },
         {
             "name": "guzzlehttp/uri-template",
@@ -1472,8 +1454,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-08-24T17:13:02+00:00",
-            "published-time": "2026-08-24T17:13:22+00:00"
+            "time": "2026-08-24T17:13:02+00:00"
         },
         {
             "name": "jean85/pretty-package-versions",
@@ -1533,8 +1514,7 @@
                 "issues": "https://github.com/Jean85/pretty-package-versions/issues",
                 "source": "https://github.com/Jean85/pretty-package-versions/tree/2.1.1"
             },
-            "time": "2025-03-19T14:43:43+00:00",
-            "published-time": "2025-03-19T14:50:06+00:00"
+            "time": "2025-03-19T14:43:43+00:00"
         },
         {
             "name": "laravel/framework",
@@ -1767,8 +1747,7 @@
                 "issues": "https://github.com/laravel/framework/issues",
                 "source": "https://github.com/laravel/framework"
             },
-            "time": "2026-12-08T15:33:02+00:00",
-            "published-time": "2026-12-08T15:33:14+00:00"
+            "time": "2026-12-08T15:33:02+00:00"
         },
         {
             "name": "laravel/prompts",
@@ -1826,8 +1805,7 @@
             "support": {
                 "source": "https://github.com/laravel/prompts/tree/v0.3.29"
             },
-            "time": "2026-12-07T15:51:45+00:00",
-            "published-time": "2026-12-08T16:31:50+00:00"
+            "time": "2026-12-07T15:51:45+00:00"
         },
         {
             "name": "laravel/serializable-closure",
@@ -1888,8 +1866,7 @@
                 "issues": "https://github.com/laravel/serializable-closure/issues",
                 "source": "https://github.com/laravel/serializable-closure"
             },
-            "time": "2026-10-14T21:20:29+00:00",
-            "published-time": "2026-11-10T16:11:08+00:00"
+            "time": "2026-10-14T21:20:29+00:00"
         },
         {
             "name": "league/commonmark",
@@ -1996,8 +1973,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T23:24:15+00:00",
-            "published-time": "2026-12-10T23:24:35+00:00"
+            "time": "2026-12-10T23:24:15+00:00"
         },
         {
             "name": "league/config",
@@ -2079,8 +2055,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2022-12-11T20:36:23+00:00",
-            "published-time": "2022-12-11T20:36:45+00:00"
+            "time": "2022-12-11T20:36:23+00:00"
         },
         {
             "name": "league/flysystem",
@@ -2163,8 +2138,7 @@
                 "issues": "https://github.com/thephpleague/flysystem/issues",
                 "source": "https://github.com/thephpleague/flysystem/tree/3.36.0"
             },
-            "time": "2026-09-02T08:00:27+00:00",
-            "published-time": "2026-09-02T08:01:40+00:00"
+            "time": "2026-09-02T08:00:27+00:00"
         },
         {
             "name": "league/flysystem-local",
@@ -2213,8 +2187,7 @@
             "support": {
                 "source": "https://github.com/thephpleague/flysystem-local/tree/3.35.3"
             },
-            "time": "2026-08-12T13:29:21+00:00",
-            "published-time": "2026-08-22T12:57:18+00:00"
+            "time": "2026-08-12T13:29:21+00:00"
         },
         {
             "name": "league/mime-type-detection",
@@ -2270,8 +2243,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-07-09T11:49:27+00:00",
-            "published-time": "2026-07-09T11:50:09+00:00"
+            "time": "2026-07-09T11:49:27+00:00"
         },
         {
             "name": "league/uri",
@@ -2370,8 +2342,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-28T14:19:41+00:00",
-            "published-time": "2026-11-28T14:27:14+00:00"
+            "time": "2026-11-28T14:19:41+00:00"
         },
         {
             "name": "league/uri-interfaces",
@@ -2455,8 +2426,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-28T14:18:10+00:00",
-            "published-time": "2026-11-28T14:27:18+00:00"
+            "time": "2026-11-28T14:18:10+00:00"
         },
         {
             "name": "minishlink/web-push",
@@ -2534,8 +2504,7 @@
                 "issues": "https://github.com/web-push-libs/web-push-php/issues",
                 "source": "https://github.com/web-push-libs/web-push-php/tree/v11.0.1"
             },
-            "time": "2026-12-05T16:09:05+00:00",
-            "published-time": "2026-12-05T16:12:17+00:00"
+            "time": "2026-12-05T16:09:05+00:00"
         },
         {
             "name": "molecule/api-activity",
@@ -2674,6 +2643,64 @@
                 "Apache-2.0"
             ],
             "description": "Abstract unattended agent run interface — run a coding agent in an ephemeral, isolated environment and get artifacts back",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-runtime-claude-code",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-runtime-claude-code",
+                "reference": "714c436b6b0ac1585e51ced99cd2335ca269e746"
+            },
+            "require": {
+                "molecule/api-agent-run": "^0.1",
+                "molecule/api-ai-tools": "^0.1",
+                "molecule/api-code-sandbox": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Claude Code unattended agent runtime in ephemeral sandboxes for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-runtime-pi",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-runtime-pi",
+                "reference": "bdb6b7e28cf51823ecf706493372248d9feb9f55"
+            },
+            "require": {
+                "molecule/api-agent-run": "^0.1",
+                "molecule/api-ai-tools": "^0.1",
+                "molecule/api-code-sandbox": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pi provider-neutral unattended coding agent runtime for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3048,9 +3075,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/ai",
-                "reference": "cc94b80bbb5e90faae5b84a67a98e6b6fe954f5f"
+                "reference": "af978e19c5dd3ad4ffafa5a65b44262a903be444"
             },
             "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -3091,6 +3119,63 @@
                 "Apache-2.0"
             ],
             "description": "AI agents core interface — the swappable tool-calling agent contract (AIAgentsProvider + bond accessor); the default loop ships in @molecule/api-ai-agents-llm",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-agents-llm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-agents-llm",
+                "reference": "a2f7b0e1ca072f40361c0b049be2ed06a8f9a12d"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-agents": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default LLM-backed AI agents provider over the bonded AI chat provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-alibaba",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-alibaba",
+                "reference": "cc89696ac5848d896bb478f67e6b1b90cf3ad1a6"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Alibaba Qwen AI chat provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3211,6 +3296,202 @@
             }
         },
         {
+            "name": "molecule/api-ai-decisions-intern-decision",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions-intern-decision",
+                "reference": "7a9983578ff11304848b934d6c4c12c97f6cb7e9"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-ai-decisions": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Intern-Decision self-hosted AI decisions provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-decisions-jeff",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions-jeff",
+                "reference": "08549fa9270ed8e79a5e54388d08275ff912da51"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-ai-decisions": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Jeff self-hosted AI decisions provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-decisions-jev",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions-jev",
+                "reference": "4bb08bb16d58d9f648e52ae0f92cd94ca5b8971c"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-ai-decisions": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "TypeSafe Jev hosted AI decisions provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-decisions-kev",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions-kev",
+                "reference": "c7902bb17fc86cd82d97a7d4c752256e31cf7b01"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-decisions": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Kev AI decisions provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-decisions-laya",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions-laya",
+                "reference": "4bb3add67b7fc285e5e1b8ed9aa5c3a5ae669efa"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-decisions": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Laya AI decisions provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-decisions-liquid-d1",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions-liquid-d1",
+                "reference": "51a6e8cb020b0c3a9a41a16eda0a563a6e1222d8"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-decisions": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Liquid d1 AI decisions provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-decisions-llm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions-llm",
+                "reference": "b3c3bd00aa99c2f5c4bfaba76b7ecce429401e06"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-decisions": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "LLM-backed AI decisions provider over the bonded AI chat provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-decisions-molecule",
             "version": "0.1.0",
             "dist": {
@@ -3233,6 +3514,35 @@
                 "Apache-2.0"
             ],
             "description": "molecule.dev hosted AI decisions — typed choice/score/yes-no answers with probabilities, billed to your molecule project",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-deepseek",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-deepseek",
+                "reference": "bc3b7fd207fbb01abc2f71a23bff04991e8f7c39"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "DeepSeek AI chat provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3323,6 +3633,33 @@
             }
         },
         {
+            "name": "molecule/api-ai-embeddings-embeddinggemma",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-embeddings-embeddinggemma",
+                "reference": "66dc83387d8386f9a2e150c8d26480f5f479136a"
+            },
+            "require": {
+                "molecule/api-ai-embeddings": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "EmbeddingGemma 2 multimodal embeddings provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-embeddings-gemini",
             "version": "0.1.0",
             "dist": {
@@ -3344,6 +3681,33 @@
                 "Apache-2.0"
             ],
             "description": "Gemini API ai-embeddings provider for molecule.dev — hosted gemini-embedding-2: text, images, audio and video in one vector space (REST via fetch, zero dependencies)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-embeddings-local",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-embeddings-local",
+                "reference": "e8385d5a04f9ddf7843bfb0200b641c041b8d008"
+            },
+            "require": {
+                "molecule/api-ai-embeddings": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Local sentence-embeddings provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3404,6 +3768,35 @@
             }
         },
         {
+            "name": "molecule/api-ai-google",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-google",
+                "reference": "0990a8379c9cb71ba440cc0d9f8a070d09e93688"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Google Gemini AI chat provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-image-generation",
             "version": "0.1.0",
             "dist": {
@@ -3425,6 +3818,34 @@
                 "Apache-2.0"
             ],
             "description": "AI image-generation core interface — generate images from text prompts, with optional edit/image-to-image/upscale, via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-image-generation-minimax",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-image-generation-minimax",
+                "reference": "dfe5061af0f34768cf26c80f31e3dde76a9ca239"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-image-generation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MiniMax H3-Image generation provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3459,6 +3880,34 @@
             }
         },
         {
+            "name": "molecule/api-ai-image-generation-openai",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-image-generation-openai",
+                "reference": "43de9468377d7d915094db1242406741f9f50f3b"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-image-generation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OpenAI image generation provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-image-generation-pipeline",
             "version": "0.1.0",
             "dist": {
@@ -3481,6 +3930,120 @@
                 "Apache-2.0"
             ],
             "description": "Style + variations + prompt enhancement pipeline",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-image-generation-stability",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-image-generation-stability",
+                "reference": "9ec0ecab1b95caaa62831301048eacc2726138e1"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-image-generation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Stability AI image generation provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-image-generation-vllm-omni",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-image-generation-vllm-omni",
+                "reference": "97aa7fbf7f29400447294174401c18b3fc8c6dff"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-image-generation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "vLLM-Omni image generation provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-local",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-local",
+                "reference": "9e6fb623520429a3aa68465c212f4e3d33771228"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Local OpenAI-compatible AI chat provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-minimax",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-minimax",
+                "reference": "8180e638c007ab6426bdc7428fa1a2d09fec9699"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MiniMax AI chat provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3510,6 +4073,64 @@
                 "Apache-2.0"
             ],
             "description": "Classify + policy match + action + audit log",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-moonshot",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-moonshot",
+                "reference": "8978f7da5f012d68fb75960e29ed0ac28edd7e56"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Moonshot (Kimi) AI chat provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-openai",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-openai",
+                "reference": "4d58bca6796932f5c544085cb33a4b9cc970686b"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OpenAI AI chat provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3600,6 +4221,35 @@
             }
         },
         {
+            "name": "molecule/api-ai-rag-qa",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-rag-qa",
+                "reference": "8535794e74b947d8f243fb42acd98145db675744"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-ai-embeddings": "^0.1",
+                "molecule/api-ai-vector-store": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "RAG chunking, indexing, retrieval, and grounded Q&A pipeline for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-speech",
             "version": "0.1.0",
             "dist": {
@@ -3621,6 +4271,89 @@
                 "Apache-2.0"
             ],
             "description": "AI speech core interface — text-to-speech synthesis and speech-to-text transcription/translation via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-speech-audio8",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech-audio8",
+                "reference": "8dc65254e2ce0d7c647958387554b1bfcde88f47"
+            },
+            "require": {
+                "molecule/api-ai-speech": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Audio8-ASR-Infinite speech provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-speech-confucius4",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech-confucius4",
+                "reference": "335b3f07e15fd93fee1ea48d71c70f30943ef849"
+            },
+            "require": {
+                "illuminate/support": "^13.0",
+                "molecule/api-ai-speech": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Confucius4-R2T2 speech provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-speech-elevenlabs",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech-elevenlabs",
+                "reference": "7a7a95bc4431de0f2d0b3b5a2df739673d728fa6"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-speech": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "ElevenLabs text-to-speech provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3677,6 +4410,89 @@
                 "Apache-2.0"
             ],
             "description": "molecule.dev hosted speech provider — text-to-speech and transcription billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-speech-nemo-speech",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech-nemo-speech",
+                "reference": "708a700180439ce91503d66ba70f5edef68a2a43"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-speech": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "NeMo-Speech.cpp speech-to-text and diarization provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-speech-openai",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech-openai",
+                "reference": "81c7163f258c7ebf0826d9eeb7fbcdf3ff2f0e00"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-speech": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "OpenAI TTS and Whisper speech provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-speech-whistle",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-speech-whistle",
+                "reference": "58e1381d5bdc2bc629dbaed6f234f82064565f16"
+            },
+            "require": {
+                "molecule/api-ai-speech": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Whistle in-process speech-to-text provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3767,6 +4583,35 @@
             }
         },
         {
+            "name": "molecule/api-ai-tools",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-tools",
+                "reference": "8785fcd4ca4990e83cbb0395a0fafa6b0790252a"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-code-sandbox": "^0.1",
+                "php": "^8.4",
+                "symfony/process": "^7.0 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Shared AI agent tool set and execution backends for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-translation",
             "version": "0.1.0",
             "dist": {
@@ -3818,6 +4663,33 @@
                 "Apache-2.0"
             ],
             "description": "Amazon Translate provider for molecule.dev — text translation via AWS Translate",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-translation-bergamot",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-translation-bergamot",
+                "reference": "d7be3814f1ec85c6fae36f316db9a0264498a058"
+            },
+            "require": {
+                "molecule/api-ai-translation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Bergamot (Firefox Translations) AI translation provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3901,6 +4773,34 @@
                 "Apache-2.0"
             ],
             "description": "Language-model translation provider for molecule.dev — translates through any @molecule/api-ai model, hosted or self-hosted",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-translation-madlad",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-translation-madlad",
+                "reference": "f4953a1a7fe2b4f585a4c9573f962a054cef87bf"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-translation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MADLAD-400 AI translation provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4045,6 +4945,34 @@
             }
         },
         {
+            "name": "molecule/api-ai-vector-store-pinecone",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-vector-store-pinecone",
+                "reference": "c2338ca9dd933a16d06d29397a5fa61a65ec18fc"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-vector-store": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Pinecone AI vector store provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-video-generation",
             "version": "0.1.0",
             "dist": {
@@ -4066,6 +4994,176 @@
                 "Apache-2.0"
             ],
             "description": "AI video-generation core interface — generate short video clips with audio from text prompts and first-frame images, job-based, via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-video-generation-kandinsky",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-video-generation-kandinsky",
+                "reference": "2f4cdf0bd312885032b15487187354d3f9006474"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-video-generation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Kandinsky 6.0 video generation provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-video-generation-ltx",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-video-generation-ltx",
+                "reference": "fe8083ff823d246530d0dc09a87866497de85af0"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-video-generation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "LTX (Lightricks) video generation provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-video-generation-minimax",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-video-generation-minimax",
+                "reference": "50b849931eb2870ea8b89781c04e347ee76aa749"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-video-generation": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MiniMax H3 video generation provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-workflow-engine",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-workflow-engine",
+                "reference": "cbe925ab6aa467e02dce4cf2677f59f4e7aef02b"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Trigger, condition, action, HTTP, and AI prompt workflow engine for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-xai",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-xai",
+                "reference": "9b05ab2d8d8155600306e7697f320ad22537520a"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "xAI Grok AI chat provider for Molecule PHP.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-zhipu",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-zhipu",
+                "reference": "176502a3e3c1b1daedbd65c12a6400b71c6ac9ea"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "illuminate/support": "^13.0",
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Zhipu GLM AI chat provider for Molecule PHP.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4299,6 +5397,36 @@
             }
         },
         {
+            "name": "molecule/api-billing-routes",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/billing-routes",
+                "reference": "a300a3a65a92ec060961df96b200914d2f306f7b"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-payments": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Drop-in /billing/* HTTP routes (GET /tiers, GET /status, POST /checkout, POST /cancel, POST /portal) and defineTiers() helper",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-bond",
             "version": "0.1.0",
             "dist": {
@@ -4320,6 +5448,225 @@
                 "Apache-2.0"
             ],
             "description": "Provider wiring mechanism",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-bonds-default-express",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/bonds-default-express",
+                "reference": "9ab2363eb580e93b93a3484e5ed43c05571e5a12"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-analytics": "^0.1",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-cache": "^0.1",
+                "molecule/api-cache-memory": "^0.1",
+                "molecule/api-config": "^0.1",
+                "molecule/api-config-env": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-emails": "^0.1",
+                "molecule/api-emails-capture": "^0.1",
+                "molecule/api-error-tracking": "^0.1",
+                "molecule/api-error-tracking-console": "^0.1",
+                "molecule/api-geolocation": "^0.1",
+                "molecule/api-geolocation-nominatim": "^0.1",
+                "molecule/api-http": "^0.1",
+                "molecule/api-http-fetch": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-jwt": "^0.1",
+                "molecule/api-jwt-jsonwebtoken": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-middleware-body-parser-express": "^0.1",
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser-express": "^0.1",
+                "molecule/api-middleware-cors": "^0.1",
+                "molecule/api-middleware-cors-express": "^0.1",
+                "molecule/api-middleware-validation": "^0.1",
+                "molecule/api-password": "^0.1",
+                "molecule/api-password-bcrypt": "^0.1",
+                "molecule/api-payments": "^0.1",
+                "molecule/api-payments-capture": "^0.1",
+                "molecule/api-push-capture": "^0.1",
+                "molecule/api-push-notifications": "^0.1",
+                "molecule/api-queue": "^0.1",
+                "molecule/api-queue-memory": "^0.1",
+                "molecule/api-rate-limit": "^0.1",
+                "molecule/api-rate-limit-memory": "^0.1",
+                "molecule/api-resource-device": "^0.1",
+                "molecule/api-search": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "molecule/api-secrets-env": "^0.1",
+                "molecule/api-server-default-express": "^0.1",
+                "molecule/api-two-factor": "^0.1",
+                "molecule/api-two-factor-otplib": "^0.1",
+                "molecule/api-uploads": "^0.1",
+                "molecule/api-uploads-filesystem": "^0.1",
+                "molecule/api-webhook": "^0.1",
+                "molecule/api-webhook-http": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default Express-based API bond wirings and shared route/handler helpers for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-bonds-default-fastify",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/bonds-default-fastify",
+                "reference": "a9089a80220ceaa05cc8cc6b0a6442d9e3933be8"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-config": "^0.1",
+                "molecule/api-config-env": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-emails": "^0.1",
+                "molecule/api-emails-capture": "^0.1",
+                "molecule/api-jwt": "^0.1",
+                "molecule/api-jwt-webcrypto": "^0.1",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-middleware-body-parser-fastify": "^0.1",
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser-fastify": "^0.1",
+                "molecule/api-middleware-cors": "^0.1",
+                "molecule/api-middleware-cors-fastify": "^0.1",
+                "molecule/api-password": "^0.1",
+                "molecule/api-password-scrypt": "^0.1",
+                "molecule/api-rate-limit": "^0.1",
+                "molecule/api-rate-limit-memory": "^0.1",
+                "molecule/api-resource-device": "^0.1",
+                "molecule/api-server-default-fastify": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default middleware, user, device, and session bonds for a Molecule Fastify 5 API.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-bonds-default-hono",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/bonds-default-hono",
+                "reference": "be8fa46a3a8aa5fdc60ecb6d91f177cd8cf002b3"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-config": "^0.1",
+                "molecule/api-config-env": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-emails": "^0.1",
+                "molecule/api-emails-capture": "^0.1",
+                "molecule/api-jwt": "^0.1",
+                "molecule/api-jwt-webcrypto": "^0.1",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-middleware-body-parser-hono": "^0.1",
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser-hono": "^0.1",
+                "molecule/api-middleware-cors": "^0.1",
+                "molecule/api-middleware-cors-hono": "^0.1",
+                "molecule/api-password": "^0.1",
+                "molecule/api-password-scrypt": "^0.1",
+                "molecule/api-rate-limit": "^0.1",
+                "molecule/api-rate-limit-memory": "^0.1",
+                "molecule/api-resource-device": "^0.1",
+                "molecule/api-server-default-hono": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default middleware, user, device, and session bonds for a Molecule Hono API.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-bonds-default-nestjs",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/bonds-default-nestjs",
+                "reference": "bf621be2b1d4c6b7b7c68a2d24a824f22f8732c0"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-config": "^0.1",
+                "molecule/api-config-env": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-emails": "^0.1",
+                "molecule/api-emails-capture": "^0.1",
+                "molecule/api-jwt": "^0.1",
+                "molecule/api-jwt-webcrypto": "^0.1",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-middleware-body-parser-nestjs": "^0.1",
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser-nestjs": "^0.1",
+                "molecule/api-middleware-cors": "^0.1",
+                "molecule/api-middleware-cors-nestjs": "^0.1",
+                "molecule/api-password": "^0.1",
+                "molecule/api-password-scrypt": "^0.1",
+                "molecule/api-rate-limit": "^0.1",
+                "molecule/api-rate-limit-memory": "^0.1",
+                "molecule/api-resource-device": "^0.1",
+                "molecule/api-server-default-nestjs": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default middleware, user, device, and session bonds for a Molecule NestJS API.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4491,6 +5838,62 @@
             }
         },
         {
+            "name": "molecule/api-calendar-google",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/calendar-google",
+                "reference": "b9e02f887ac1503ef97e2b82fe3e84221842a404"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-calendar": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Google Calendar provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-calendar-microsoft",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/calendar-microsoft",
+                "reference": "91a583648b0da75a78cca60abfe7d5443f57cb41"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-calendar": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Microsoft Calendar provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-channel",
             "version": "0.1.0",
             "dist": {
@@ -4540,6 +5943,147 @@
                 "Apache-2.0"
             ],
             "description": "Channel capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-channel-discord",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/channel-discord",
+                "reference": "29d59e25d508a856c63c9977e7f119674939809b"
+            },
+            "require": {
+                "ext-sodium": "*",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-channel": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Discord channel provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-channel-messenger",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/channel-messenger",
+                "reference": "e4978adddee7ec03c1f7054e140d59c9b6b07a3e"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-channel": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Facebook Messenger channel provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-channel-slack",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/channel-slack",
+                "reference": "6d6806766440a1aa677acc84b2d6e84515fe71a2"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-channel": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Slack channel provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-channel-telegram",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/channel-telegram",
+                "reference": "324adaeb6a9ab2a86bd6e4ff6c86a93618540bad"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-channel": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Telegram channel provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-channel-whatsapp",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/channel-whatsapp",
+                "reference": "f305ae6188d4282cc8c0ce0af7c5e7f5a7411d4f"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-channel": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "WhatsApp Cloud API channel provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -4626,6 +6170,32 @@
             }
         },
         {
+            "name": "molecule/api-compliance-gdpr",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/compliance-gdpr",
+                "reference": "6814bc506985b472d6b6d889918af0fc930ae732"
+            },
+            "require": {
+                "molecule/api-compliance": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-config",
             "version": "0.1.0",
             "dist": {
@@ -4701,6 +6271,32 @@
                 "Apache-2.0"
             ],
             "description": "Content core interface: read a directory of front-matter markdown files into typed records (front matter, body, slug, path, draft), validating loudly; bond a provider for the parsing",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-content-markdown",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/content-markdown",
+                "reference": "e1b0ceed44448b0fe21c409354f24ba14f9e7d6a"
+            },
+            "require": {
+                "molecule/api-content": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -5150,6 +6746,33 @@
             }
         },
         {
+            "name": "molecule/api-drug-database-rxnorm",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/drug-database-rxnorm",
+                "reference": "31ee691ac75256384243877376903cd1eec0a403"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-drug-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-email-templates",
             "version": "0.1.0",
             "dist": {
@@ -5255,6 +6878,97 @@
                 "Apache-2.0"
             ],
             "description": "Inbound email-to-ticket bond (Mailgun Routes / SES Inbound) — sibling to outbound @molecule/api-emails-*.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails-inbound-agentmail",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails-inbound-agentmail",
+                "reference": "7bd8801e19d197253412564d345c667568b5e246"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-emails-inbound": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AgentMail inbound email provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails-inbound-mailgun",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails-inbound-mailgun",
+                "reference": "70c9a43566c49ca86c0b6302db09f178fb63d725"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-emails": "^0.1",
+                "molecule/api-emails-inbound": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Mailgun Routes inbound email provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-emails-inbound-ses",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/emails-inbound-ses",
+                "reference": "93ecb855e62441949483708a4e26d914e2e1237f"
+            },
+            "require": {
+                "ext-openssl": "*",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-emails": "^0.1",
+                "molecule/api-emails-inbound": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AWS SES inbound email provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -5491,6 +7205,36 @@
             }
         },
         {
+            "name": "molecule/api-entitlements",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/entitlements",
+                "reference": "190382b1ae57d7b938f069195ab3159b4a504d9e"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Tier-based entitlements core interface — typed tier registries, plan-key caching, and route-gating middleware",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-equity-prices",
             "version": "0.1.0",
             "dist": {
@@ -5512,6 +7256,90 @@
                 "Apache-2.0"
             ],
             "description": "Stock / ETF / fund price + fundamentals lookup interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-equity-prices-alpha-vantage",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/equity-prices-alpha-vantage",
+                "reference": "d03f82f77ee77926d8802b42c1cdcb40eafbfe6c"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-equity-prices": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Alpha Vantage equity-prices provider — quotes, historical bars, symbol search, and fundamentals from alphavantage.co.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-equity-prices-iex",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/equity-prices-iex",
+                "reference": "4d58e65640a0ac697766c908d29cec28e81945d0"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-equity-prices": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "IEX Cloud equity-prices provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-equity-prices-polygon",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/equity-prices-polygon",
+                "reference": "aadb10619d05c71f84e8b08579b3c6794e9623e6"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-equity-prices": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Polygon.io equity-prices provider — quotes, historical bars, symbol search, and fundamentals from polygon.io.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -5622,6 +7450,33 @@
                 "Apache-2.0"
             ],
             "description": "E-signature core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-esign-hellosign",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/esign-hellosign",
+                "reference": "80b6d8ad3b383929e9997a6adb78a2bbe4f0eb38"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-esign": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -5760,6 +7615,33 @@
                 "Apache-2.0"
             ],
             "description": "Flight search + offer pricing core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-flights-amadeus",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/flights-amadeus",
+                "reference": "586f65a736068065b7cf5bdc1b7ad0fc196b30d8"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-flights": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -6182,6 +8064,33 @@
             }
         },
         {
+            "name": "molecule/api-hotels-amadeus",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/hotels-amadeus",
+                "reference": "b427cbe34ff1215410c97165f4c6ab71859a9bc5"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-hotels": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-http",
             "version": "0.1.0",
             "dist": {
@@ -6401,6 +8310,33 @@
             }
         },
         {
+            "name": "molecule/api-import-export-csv",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/import-export-csv",
+                "reference": "f4f4105c73dbf190057cf2076c86ad45313ac627"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "molecule/api-import-export": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-instance-leadership",
             "version": "0.1.0",
             "dist": {
@@ -6562,6 +8498,35 @@
                 "Apache-2.0"
             ],
             "description": "KYC / identity verification core interface for molecule.dev — provider-neutral contract for Stripe Identity, Persona, Onfido, Sumsub.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-kyc-stripe-identity",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/kyc-stripe-identity",
+                "reference": "44f6f4159a3bdbf4a2efe9fae44e9b71e0b66368"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-kyc": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Stripe Identity KYC provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7621,6 +9586,36 @@
             }
         },
         {
+            "name": "molecule/api-middleware-body-parser-fastify",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-body-parser-fastify",
+                "reference": "cd7741edaf6626a1a989a677fd290a2d00040736"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-uploads": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Bounded JSON, URL-encoded, raw, and multipart body parsing for the Fastify server.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-middleware-body-parser-hono",
             "version": "0.1.0",
             "dist": {
@@ -7643,6 +9638,36 @@
                 "Apache-2.0"
             ],
             "description": "Bounded Fetch body parsing for the Hono server.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-body-parser-nestjs",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-body-parser-nestjs",
+                "reference": "2e08b211acd808e9a2a7b44a2bc677776326f7a9"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-uploads": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Bounded JSON, URL-encoded, raw, and multipart body parsing for the NestJS server.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7705,6 +9730,34 @@
             }
         },
         {
+            "name": "molecule/api-middleware-cookie-parser-fastify",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cookie-parser-fastify",
+                "reference": "54fcbefc870ced0183aa3aeeb423b8b26675cce6"
+            },
+            "require": {
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Express-compatible cookies and HMAC signatures for the Fastify server.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-middleware-cookie-parser-hono",
             "version": "0.1.0",
             "dist": {
@@ -7727,6 +9780,34 @@
                 "Apache-2.0"
             ],
             "description": "Express-compatible cookies and HMAC signatures for the Hono server.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-cookie-parser-nestjs",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cookie-parser-nestjs",
+                "reference": "0b36ae88cb41b70303b21619471da2ec5058b717"
+            },
+            "require": {
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Express-compatible cookies and HMAC signatures for the NestJS server.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7789,6 +9870,34 @@
             }
         },
         {
+            "name": "molecule/api-middleware-cors-fastify",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cors-fastify",
+                "reference": "1af596f0d54d722d6c16ed0b0a45b85bda6d0f1a"
+            },
+            "require": {
+                "molecule/api-middleware-cors": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Credentialed CORS middleware for the Fastify server.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-middleware-cors-hono",
             "version": "0.1.0",
             "dist": {
@@ -7811,6 +9920,34 @@
                 "Apache-2.0"
             ],
             "description": "Credentialed CORS middleware for the Hono server.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-cors-nestjs",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-cors-nestjs",
+                "reference": "1dcdc67936e51debab5976afb44b46ef62bc62a3"
+            },
+            "require": {
+                "molecule/api-middleware-cors": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Credentialed CORS middleware for the NestJS server.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7866,6 +10003,34 @@
                 "Apache-2.0"
             ],
             "description": "Zod-based request validation middleware (body, params, query) with structured 400 error responses.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-model-hosting",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/model-hosting",
+                "reference": "b8ab17c8e4bc1b39a2dde6675341c69b458911e6"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Model hosting core interface — run a container image serving a model on rented GPUs or CPUs, get back a URL and auth headers",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -7949,6 +10114,32 @@
                 "Apache-2.0"
             ],
             "description": "Multi-tenant data isolation core interface for molecule.dev — tenant lifecycle, context switching, and middleware integration",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-multi-tenancy-schema",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/multi-tenancy-schema",
+                "reference": "a3fa1b70c1e46a9df5f531363730b0c7990d1bca"
+            },
+            "require": {
+                "molecule/api-multi-tenancy": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8141,6 +10332,33 @@
                 "Apache-2.0"
             ],
             "description": "Nutrition + barcode lookup core interface (free-text search, barcode lookup, normalized per-100g + per-serving nutrition facts).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-nutrition-database-open-food-facts",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/nutrition-database-open-food-facts",
+                "reference": "cbb47e4a24ecc695fca000c9d448a5b2db95abe0"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-nutrition-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8639,6 +10857,35 @@
             }
         },
         {
+            "name": "molecule/api-paracrine-file",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/paracrine-file",
+                "reference": "c84fa1f136f19bd591b2690fb7497cabdd6e313e"
+            },
+            "require": {
+                "ext-pdo_sqlite": "*",
+                "molecule/api-paracrine": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "File/SQLite-backed paracrine store for @molecule/api-paracrine — transactional WAL mailbox with bounded claims, legacy JSON import, and CLI",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-password",
             "version": "0.1.0",
             "dist": {
@@ -8752,6 +10999,35 @@
             }
         },
         {
+            "name": "molecule/api-payments-apple",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/payments-apple",
+                "reference": "113eea6bbce0dbc30084af6c3dde3c6d78bb4e6d"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-payments": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Apple In-App Purchase payment provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-payments-capture",
             "version": "0.1.0",
             "dist": {
@@ -8773,6 +11049,125 @@
                 "Apache-2.0"
             ],
             "description": "In-memory payments provider for the dev, browser and offline profile — simulates a hosted-checkout vendor with no network calls: checkouts complete, subscriptions activate, refunds record, and signed webhook events can be built locally. Answers to the stripe name by default so app code is identical; production swaps the stripe bond in.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-payments-google",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/payments-google",
+                "reference": "6dbaef5324e64f77e81f5dd5c516fd34fe1e26b3"
+            },
+            "require": {
+                "firebase/php-jwt": "^7.0",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-payments": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Google Play payment provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-payments-paypal",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/payments-paypal",
+                "reference": "c882275c3e5d11962fc2dfbe9596336ac2885429"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-payments": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PayPal payment provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-payments-revenuecat",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/payments-revenuecat",
+                "reference": "5b9d66a6bcd4d782fce6cac587886c58937ccf61"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-payments": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "RevenueCat payment provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-payments-stripe",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/payments-stripe",
+                "reference": "25d98d695355c9ea9f9aedf38ae6cdd59a46baba"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-payments": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Stripe payment provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8937,6 +11332,62 @@
                 "Apache-2.0"
             ],
             "description": "Simple in-memory role-based permissions provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-process-lifecycle",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/process-lifecycle",
+                "reference": "581e2c51f1e9976f2cc95fd835a506222a9c2f35"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Process lifecycle core interface for molecule.dev — readiness, liveness, graceful drain, and ordered shutdown hooks",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-process-lifecycle-express",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/process-lifecycle-express",
+                "reference": "95609fb469229889e53895ab0118bc762fcb9a40"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-process-lifecycle": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Express/HTTP provider for @molecule/api-process-lifecycle — /health/live, /health/ready, request drain, and SIGTERM/SIGINT graceful shutdown",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -9612,6 +12063,66 @@
                 "Apache-2.0"
             ],
             "description": "Aggregate reporting core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-reporting-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/reporting-database",
+                "reference": "17e3115160de90052eed2abb9b36f5c7644ff6bb"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "molecule/api-reporting": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource",
+                "reference": "f085a4a4ef04fd20e4e8ef1a4f230facf6b86ec9"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-database": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "molecule/api-locales-resource": "^0.1",
+                "molecule/api-utilities-validation": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Base resource CRUD factories, wire-format adapters, schema helpers, tagged error responder, and route utilities",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -10495,6 +13006,143 @@
             }
         },
         {
+            "name": "molecule/api-server-default-express",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/server-default-express",
+                "reference": "27085a232a131886a7613e4bbb6216e0fd21c0ce"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-error-tracking": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "molecule/api-middleware-cors": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Default Express server factory for molecule.dev APIs",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-server-default-fastify",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/server-default-fastify",
+                "reference": "3334a55b46512284e291fabdd09eaa0244400e33"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-error-tracking": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser-fastify": "^0.1",
+                "molecule/api-middleware-cors": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Fastify 5 server, lifecycle manager, and adapter for Molecule resource handlers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-server-default-hono",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/server-default-hono",
+                "reference": "e50f2e0afed70c842c834801e820abcf158e928c"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-error-tracking": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser-hono": "^0.1",
+                "molecule/api-middleware-cors": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Hono Fetch server and adapter for Molecule resource handlers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-server-default-nestjs",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/server-default-nestjs",
+                "reference": "7597daac8e52e8505acd4b297232d677fe976886"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-error-tracking": "^0.1",
+                "molecule/api-logger": "^0.1",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser": "^0.1",
+                "molecule/api-middleware-cookie-parser-nestjs": "^0.1",
+                "molecule/api-middleware-cors": "^0.1",
+                "php": "^8.4",
+                "symfony/http-foundation": "^7.3 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "NestJS server, MoleculeModule DI container, lifecycle manager, and adapter for Molecule resource handlers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-shipping",
             "version": "0.1.0",
             "dist": {
@@ -10516,6 +13164,60 @@
                 "Apache-2.0"
             ],
             "description": "Carrier-agnostic shipping labels + tracking.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-shipping-easypost",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/shipping-easypost",
+                "reference": "801350756d8a0f64ebc99c08990a8e39a3822cab"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-shipping": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-shipping-shippo",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/shipping-shippo",
+                "reference": "6c416767f22b73d6f24e3a528b391e1bd2a42f54"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-shipping": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -10959,6 +13661,33 @@
             }
         },
         {
+            "name": "molecule/api-travel-amadeus",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/travel-amadeus",
+                "reference": "54946a28a66373235fe455571073472187e446b3"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-travel": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-two-factor",
             "version": "0.1.0",
             "dist": {
@@ -11211,6 +13940,94 @@
             }
         },
         {
+            "name": "molecule/api-uptime",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/uptime",
+                "reference": "069349c8adc07574c17208ecb3588b7924d3ab33"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "molecule/api-i18n": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Provider-agnostic uptime core interface — probe an http(s) URL for status, latency, redirects, and TLS certificate lifetime",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-uptime-fetch",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/uptime-fetch",
+                "reference": "5f7c77c6367ba1c539fc878f00c635fe04a946c2"
+            },
+            "require": {
+                "ext-curl": "*",
+                "ext-openssl": "*",
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-uptime": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "In-process uptime provider for @molecule/api-uptime — verified public dialing, manual redirect following, 1 MB body cap, and TLS certificate info",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-uptime-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/uptime-molecule",
+                "reference": "e99f972bdadf994b7119e4280ee2da6874da7966"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-http": "^0.1",
+                "molecule/api-secrets": "^0.1",
+                "molecule/api-uptime": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted uptime provider — probe URLs and schedule recurring monitors from molecule.dev infrastructure",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-utilities-validation",
             "version": "0.1.0",
             "dist": {
@@ -11264,6 +14081,33 @@
             }
         },
         {
+            "name": "molecule/api-video-meetings-zoom",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/video-meetings-zoom",
+                "reference": "a1e9c0bb60d0619653fc13442b3493de434f5ad5"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-video-meetings": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-video-rooms",
             "version": "0.1.0",
             "dist": {
@@ -11291,6 +14135,61 @@
             }
         },
         {
+            "name": "molecule/api-video-rooms-daily-co",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/video-rooms-daily-co",
+                "reference": "932175e9a7f6c1ef92126effb3c97d3129a8805f"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-video-rooms": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-video-rooms-livekit",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/video-rooms-livekit",
+                "reference": "da94960c8625bc5ef700b091c8089809b9f51210"
+            },
+            "require": {
+                "firebase/php-jwt": "^7.0",
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-video-rooms": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-wearable",
             "version": "0.1.0",
             "dist": {
@@ -11312,6 +14211,60 @@
                 "Apache-2.0"
             ],
             "description": "Wearable cloud-API ingestion core — normalized contract for Fitbit, Oura, Withings, and other consumer wearable providers (daily activity, sleep, heart-rate, weight).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-wearable-fitbit",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/wearable-fitbit",
+                "reference": "3b962d60bda40ae1948357e28041b45d17ec96a1"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-wearable": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-wearable-oura",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/wearable-oura",
+                "reference": "2f83f6f6e6d4a26e3362908056635bbbdcdfdfe3"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-wearable": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -11679,6 +14632,33 @@
             }
         },
         {
+            "name": "molecule/api-workflow-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/workflow-database",
+                "reference": "61fac0f180f497cb8edb0f1641e111faa4988679"
+            },
+            "require": {
+                "molecule/api-database": "^0.1",
+                "molecule/api-workflow": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\Providers\\": "src/Providers/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "monolog/monolog",
             "version": "3.13.0",
             "source": {
@@ -11781,8 +14761,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-16T10:43:05+00:00",
-            "published-time": "2026-11-16T10:45:37+00:00"
+            "time": "2026-11-16T10:43:05+00:00"
         },
         {
             "name": "mtdowling/jmespath.php",
@@ -11843,8 +14822,7 @@
                 "issues": "https://github.com/jmespath/jmespath.php/issues",
                 "source": "https://github.com/jmespath/jmespath.php/tree/2.11.0"
             },
-            "time": "2026-11-29T17:35:02+00:00",
-            "published-time": "2026-11-29T17:35:27+00:00"
+            "time": "2026-11-29T17:35:02+00:00"
         },
         {
             "name": "nesbot/carbon",
@@ -11950,8 +14928,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-02T10:25:43+00:00",
-            "published-time": "2026-12-02T10:36:48+00:00"
+            "time": "2026-12-02T10:25:43+00:00"
         },
         {
             "name": "nette/schema",
@@ -12018,8 +14995,7 @@
                 "issues": "https://github.com/nette/schema/issues",
                 "source": "https://github.com/nette/schema/tree/v1.4.0"
             },
-            "time": "2026-10-22T02:12:50+00:00",
-            "published-time": "2026-10-22T02:14:45+00:00"
+            "time": "2026-10-22T02:12:50+00:00"
         },
         {
             "name": "nette/utils",
@@ -12110,8 +15086,7 @@
                 "issues": "https://github.com/nette/utils/issues",
                 "source": "https://github.com/nette/utils/tree/v4.1.6"
             },
-            "time": "2026-10-20T17:07:56+00:00",
-            "published-time": "2026-10-20T17:48:30+00:00"
+            "time": "2026-10-20T17:07:56+00:00"
         },
         {
             "name": "nunomaduro/termwind",
@@ -12198,8 +15173,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-07T03:57:16+00:00",
-            "published-time": "2026-11-07T04:01:24+00:00"
+            "time": "2026-11-07T03:57:16+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",
@@ -12268,8 +15242,7 @@
                 "issues": "https://github.com/paragonie/constant_time_encoding/issues",
                 "source": "https://github.com/paragonie/constant_time_encoding"
             },
-            "time": "2026-11-18T13:55:22+00:00",
-            "published-time": "2026-11-18T13:55:46+00:00"
+            "time": "2026-11-18T13:55:22+00:00"
         },
         {
             "name": "php-amqplib/php-amqplib",
@@ -12350,8 +15323,7 @@
                 "issues": "https://github.com/php-amqplib/php-amqplib/issues",
                 "source": "https://github.com/php-amqplib/php-amqplib/tree/v3.8.0"
             },
-            "time": "2026-12-02T20:54:16+00:00",
-            "published-time": "2026-12-02T20:55:50+00:00"
+            "time": "2026-12-02T20:54:16+00:00"
         },
         {
             "name": "php-http/discovery",
@@ -12429,8 +15401,7 @@
                 "issues": "https://github.com/php-http/discovery/issues",
                 "source": "https://github.com/php-http/discovery/tree/1.21.0"
             },
-            "time": "2026-11-29T13:21:59+00:00",
-            "published-time": "2026-11-29T13:22:22+00:00"
+            "time": "2026-11-29T13:21:59+00:00"
         },
         {
             "name": "php-http/httplug",
@@ -12487,8 +15458,7 @@
                 "issues": "https://github.com/php-http/httplug/issues",
                 "source": "https://github.com/php-http/httplug/tree/2.4.1"
             },
-            "time": "2024-09-23T11:39:58+00:00",
-            "published-time": "2024-09-23T11:40:47+00:00"
+            "time": "2024-09-23T11:39:58+00:00"
         },
         {
             "name": "php-http/promise",
@@ -12540,8 +15510,7 @@
                 "issues": "https://github.com/php-http/promise/issues",
                 "source": "https://github.com/php-http/promise/tree/1.3.1"
             },
-            "time": "2024-03-15T13:55:21+00:00",
-            "published-time": "2024-03-15T13:55:45+00:00"
+            "time": "2024-03-15T13:55:21+00:00"
         },
         {
             "name": "phpoption/phpoption",
@@ -12616,8 +15585,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-08-24T00:54:40+00:00",
-            "published-time": "2026-08-24T01:09:05+00:00"
+            "time": "2026-08-24T00:54:40+00:00"
         },
         {
             "name": "phpseclib/phpseclib",
@@ -12733,8 +15701,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-20T07:41:04+00:00",
-            "published-time": "2026-11-20T07:46:17+00:00"
+            "time": "2026-11-20T07:41:04+00:00"
         },
         {
             "name": "posthog/posthog-php",
@@ -12792,8 +15759,7 @@
                 "issues": "https://github.com/PostHog/posthog-php/issues",
                 "source": "https://github.com/PostHog/posthog-php/tree/4.33.0"
             },
-            "time": "2026-12-04T20:19:32+00:00",
-            "published-time": "2026-12-04T20:19:39+00:00"
+            "time": "2026-12-04T20:19:32+00:00"
         },
         {
             "name": "psr/cache",
@@ -12842,8 +15808,7 @@
             "support": {
                 "source": "https://github.com/php-fig/cache/tree/3.0.0"
             },
-            "time": "2021-02-03T23:26:27+00:00",
-            "published-time": "2021-02-03T23:27:34+00:00"
+            "time": "2021-02-03T23:26:27+00:00"
         },
         {
             "name": "psr/clock",
@@ -12891,8 +15856,7 @@
                 "issues": "https://github.com/php-fig/clock/issues",
                 "source": "https://github.com/php-fig/clock/tree/1.0.0"
             },
-            "time": "2022-11-25T14:36:26+00:00",
-            "published-time": "2022-11-25T14:59:22+00:00"
+            "time": "2022-11-25T14:36:26+00:00"
         },
         {
             "name": "psr/container",
@@ -12945,8 +15909,7 @@
                 "issues": "https://github.com/php-fig/container/issues",
                 "source": "https://github.com/php-fig/container/tree/2.0.2"
             },
-            "time": "2021-11-05T16:47:00+00:00",
-            "published-time": "2021-11-05T16:53:27+00:00"
+            "time": "2021-11-05T16:47:00+00:00"
         },
         {
             "name": "psr/event-dispatcher",
@@ -12996,8 +15959,7 @@
                 "issues": "https://github.com/php-fig/event-dispatcher/issues",
                 "source": "https://github.com/php-fig/event-dispatcher/tree/1.0.0"
             },
-            "time": "2019-01-08T18:20:26+00:00",
-            "published-time": "2019-03-25T15:31:44+00:00"
+            "time": "2019-01-08T18:20:26+00:00"
         },
         {
             "name": "psr/http-client",
@@ -13049,8 +16011,7 @@
             "support": {
                 "source": "https://github.com/php-fig/http-client"
             },
-            "time": "2023-09-23T14:17:50+00:00",
-            "published-time": "2023-09-23T14:18:12+00:00"
+            "time": "2023-09-23T14:17:50+00:00"
         },
         {
             "name": "psr/http-factory",
@@ -13105,8 +16066,7 @@
             "support": {
                 "source": "https://github.com/php-fig/http-factory"
             },
-            "time": "2024-04-15T12:06:14+00:00",
-            "published-time": "2024-05-10T07:32:19+00:00"
+            "time": "2024-04-15T12:06:14+00:00"
         },
         {
             "name": "psr/http-message",
@@ -13159,8 +16119,7 @@
             "support": {
                 "source": "https://github.com/php-fig/http-message/tree/2.0"
             },
-            "time": "2023-04-04T09:54:51+00:00",
-            "published-time": "2023-04-04T09:55:35+00:00"
+            "time": "2023-04-04T09:54:51+00:00"
         },
         {
             "name": "psr/log",
@@ -13210,8 +16169,7 @@
             "support": {
                 "source": "https://github.com/php-fig/log/tree/3.0.2"
             },
-            "time": "2024-09-11T13:17:53+00:00",
-            "published-time": "2024-09-11T13:21:14+00:00"
+            "time": "2024-09-11T13:17:53+00:00"
         },
         {
             "name": "psr/simple-cache",
@@ -13262,8 +16220,7 @@
             "support": {
                 "source": "https://github.com/php-fig/simple-cache/tree/3.0.0"
             },
-            "time": "2021-10-29T13:26:27+00:00",
-            "published-time": "2021-10-29T13:27:19+00:00"
+            "time": "2021-10-29T13:26:27+00:00"
         },
         {
             "name": "ramsey/collection",
@@ -13339,8 +16296,7 @@
                 "issues": "https://github.com/ramsey/collection/issues",
                 "source": "https://github.com/ramsey/collection/tree/2.1.1"
             },
-            "time": "2025-03-22T05:38:12+00:00",
-            "published-time": "2025-03-22T05:39:22+00:00"
+            "time": "2025-03-22T05:38:12+00:00"
         },
         {
             "name": "ramsey/uuid",
@@ -13417,8 +16373,7 @@
                 "issues": "https://github.com/ramsey/uuid/issues",
                 "source": "https://github.com/ramsey/uuid/tree/4.10.0"
             },
-            "time": "2026-11-14T23:23:20+00:00",
-            "published-time": "2026-11-14T23:35:39+00:00"
+            "time": "2026-11-14T23:23:20+00:00"
         },
         {
             "name": "revolt/event-loop",
@@ -13490,8 +16445,7 @@
                 "issues": "https://github.com/revoltphp/event-loop/issues",
                 "source": "https://github.com/revoltphp/event-loop/tree/v1.1.0"
             },
-            "time": "2026-11-14T19:05:53+00:00",
-            "published-time": "2026-11-19T18:36:08+00:00"
+            "time": "2026-11-14T19:05:53+00:00"
         },
         {
             "name": "sentry/sentry",
@@ -13588,8 +16542,7 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-09T14:25:12+00:00",
-            "published-time": "2026-12-09T16:50:54+00:00"
+            "time": "2026-12-09T14:25:12+00:00"
         },
         {
             "name": "smalot/pdfparser",
@@ -13640,8 +16593,7 @@
                 "issues": "https://github.com/smalot/pdfparser/issues",
                 "source": "https://github.com/smalot/pdfparser/tree/v2.15.0"
             },
-            "time": "2026-12-07T11:19:25+00:00",
-            "published-time": "2026-12-07T11:25:04+00:00"
+            "time": "2026-12-07T11:19:25+00:00"
         },
         {
             "name": "spomky-labs/base64url",
@@ -13706,8 +16658,7 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2020-11-03T09:10:25+00:00",
-            "published-time": "2020-11-03T09:12:55+00:00"
+            "time": "2020-11-03T09:10:25+00:00"
         },
         {
             "name": "spomky-labs/pki-framework",
@@ -13806,8 +16757,7 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-05T22:21:51+00:00",
-            "published-time": "2026-12-05T22:27:39+00:00"
+            "time": "2026-12-05T22:21:51+00:00"
         },
         {
             "name": "symfony/cache",
@@ -13912,8 +16862,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00",
-            "published-time": "2026-12-10T12:19:05+00:00"
+            "time": "2026-12-10T11:05:09+00:00"
         },
         {
             "name": "symfony/cache-contracts",
@@ -13993,8 +16942,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-26T07:05:14+00:00",
-            "published-time": "2026-11-04T11:25:38+00:00"
+            "time": "2026-09-26T07:05:14+00:00"
         },
         {
             "name": "symfony/clock",
@@ -14071,8 +17019,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-12T14:32:11+00:00",
-            "published-time": "2026-11-28T12:13:22+00:00"
+            "time": "2026-10-12T14:32:11+00:00"
         },
         {
             "name": "symfony/console",
@@ -14172,8 +17119,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00",
-            "published-time": "2026-12-10T12:18:16+00:00"
+            "time": "2026-12-10T11:05:09+00:00"
         },
         {
             "name": "symfony/css-selector",
@@ -14242,8 +17188,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:03:41+00:00",
-            "published-time": "2026-12-10T12:17:37+00:00"
+            "time": "2026-12-10T11:03:41+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",
@@ -14314,8 +17259,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-16T14:15:10+00:00",
-            "published-time": "2026-11-04T11:25:34+00:00"
+            "time": "2026-09-16T14:15:10+00:00"
         },
         {
             "name": "symfony/error-handler",
@@ -14396,8 +17340,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-09T22:47:44+00:00",
-            "published-time": "2026-12-10T12:17:44+00:00"
+            "time": "2026-12-09T22:47:44+00:00"
         },
         {
             "name": "symfony/event-dispatcher",
@@ -14485,8 +17428,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-05T12:51:48+00:00",
-            "published-time": "2026-12-10T12:18:04+00:00"
+            "time": "2026-12-05T12:51:48+00:00"
         },
         {
             "name": "symfony/event-dispatcher-contracts",
@@ -14566,8 +17508,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-16T14:15:10+00:00",
-            "published-time": "2026-11-04T11:25:36+00:00"
+            "time": "2026-09-16T14:15:10+00:00"
         },
         {
             "name": "symfony/expression-language",
@@ -14635,8 +17576,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T08:24:23+00:00",
-            "published-time": "2026-12-10T12:18:11+00:00"
+            "time": "2026-12-10T08:24:23+00:00"
         },
         {
             "name": "symfony/filesystem",
@@ -14707,8 +17647,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-29T17:33:35+00:00",
-            "published-time": "2026-12-10T12:18:39+00:00"
+            "time": "2026-11-29T17:33:35+00:00"
         },
         {
             "name": "symfony/finder",
@@ -14776,8 +17715,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-09T22:47:44+00:00",
-            "published-time": "2026-12-10T12:17:45+00:00"
+            "time": "2026-12-09T22:47:44+00:00"
         },
         {
             "name": "symfony/http-foundation",
@@ -14859,8 +17797,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-09T23:05:45+00:00",
-            "published-time": "2026-12-10T12:18:28+00:00"
+            "time": "2026-12-09T23:05:45+00:00"
         },
         {
             "name": "symfony/http-kernel",
@@ -14983,8 +17920,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T12:16:16+00:00",
-            "published-time": "2026-12-10T12:19:38+00:00"
+            "time": "2026-12-10T12:16:16+00:00"
         },
         {
             "name": "symfony/mailer",
@@ -15074,8 +18010,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00",
-            "published-time": "2026-12-10T12:18:42+00:00"
+            "time": "2026-12-10T11:05:09+00:00"
         },
         {
             "name": "symfony/mime",
@@ -15168,8 +18103,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00",
-            "published-time": "2026-12-10T12:19:58+00:00"
+            "time": "2026-12-10T11:05:09+00:00"
         },
         {
             "name": "symfony/options-resolver",
@@ -15240,8 +18174,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-06T11:00:24+00:00",
-            "published-time": "2026-11-28T12:11:55+00:00"
+            "time": "2026-11-06T11:00:24+00:00"
         },
         {
             "name": "symfony/polyfill-ctype",
@@ -15324,8 +18257,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-04-10T16:19:22+00:00",
-            "published-time": "2026-04-26T14:44:50+00:00"
+            "time": "2026-04-10T16:19:22+00:00"
         },
         {
             "name": "symfony/polyfill-deepclone",
@@ -15412,8 +18344,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-05T08:29:24+00:00",
-            "published-time": "2026-12-05T15:40:29+00:00"
+            "time": "2026-12-05T08:29:24+00:00"
         },
         {
             "name": "symfony/polyfill-iconv",
@@ -15497,8 +18428,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-29T06:25:14+00:00",
-            "published-time": "2026-09-30T10:23:39+00:00"
+            "time": "2026-09-29T06:25:14+00:00"
         },
         {
             "name": "symfony/polyfill-intl-grapheme",
@@ -15580,8 +18510,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-05T12:29:26+00:00",
-            "published-time": "2026-12-05T15:40:28+00:00"
+            "time": "2026-12-05T12:29:26+00:00"
         },
         {
             "name": "symfony/polyfill-intl-idn",
@@ -15668,8 +18597,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-23T14:40:04+00:00",
-            "published-time": "2026-09-30T10:23:39+00:00"
+            "time": "2026-09-23T14:40:04+00:00"
         },
         {
             "name": "symfony/polyfill-intl-normalizer",
@@ -15754,8 +18682,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-23T22:02:09+00:00",
-            "published-time": "2026-09-30T10:23:47+00:00"
+            "time": "2026-09-23T22:02:09+00:00"
         },
         {
             "name": "symfony/polyfill-mbstring",
@@ -15840,8 +18767,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-05T12:29:41+00:00",
-            "published-time": "2026-12-05T15:40:28+00:00"
+            "time": "2026-12-05T12:29:41+00:00"
         },
         {
             "name": "symfony/polyfill-php80",
@@ -15925,8 +18851,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-25T15:50:05+00:00",
-            "published-time": "2026-09-30T10:23:35+00:00"
+            "time": "2026-09-25T15:50:05+00:00"
         },
         {
             "name": "symfony/polyfill-php82",
@@ -16006,8 +18931,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-25T15:50:05+00:00",
-            "published-time": "2026-09-30T10:23:32+00:00"
+            "time": "2026-09-25T15:50:05+00:00"
         },
         {
             "name": "symfony/polyfill-php83",
@@ -16087,8 +19011,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-05T12:29:41+00:00",
-            "published-time": "2026-12-05T15:40:21+00:00"
+            "time": "2026-12-05T12:29:41+00:00"
         },
         {
             "name": "symfony/polyfill-php84",
@@ -16168,8 +19091,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-23T22:01:09+00:00",
-            "published-time": "2026-09-30T10:23:33+00:00"
+            "time": "2026-09-23T22:01:09+00:00"
         },
         {
             "name": "symfony/polyfill-php85",
@@ -16249,8 +19171,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-30T15:20:09+00:00",
-            "published-time": "2026-11-15T14:20:22+00:00"
+            "time": "2026-10-30T15:20:09+00:00"
         },
         {
             "name": "symfony/polyfill-php86",
@@ -16330,8 +19251,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-05T12:28:43+00:00",
-            "published-time": "2026-12-05T15:40:21+00:00"
+            "time": "2026-12-05T12:28:43+00:00"
         },
         {
             "name": "symfony/polyfill-time",
@@ -16414,8 +19334,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-08-07T13:08:13+00:00",
-            "published-time": "2026-08-24T11:45:15+00:00"
+            "time": "2026-08-07T13:08:13+00:00"
         },
         {
             "name": "symfony/process",
@@ -16487,8 +19406,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-08T09:44:47+00:00",
-            "published-time": "2026-12-10T12:19:20+00:00"
+            "time": "2026-12-08T09:44:47+00:00"
         },
         {
             "name": "symfony/routing",
@@ -16578,8 +19496,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00",
-            "published-time": "2026-12-10T12:18:44+00:00"
+            "time": "2026-12-10T11:05:09+00:00"
         },
         {
             "name": "symfony/service-contracts",
@@ -16666,8 +19583,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-20T17:38:25+00:00",
-            "published-time": "2026-11-04T11:25:33+00:00"
+            "time": "2026-10-20T17:38:25+00:00"
         },
         {
             "name": "symfony/string",
@@ -16757,8 +19673,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-09T11:01:32+00:00",
-            "published-time": "2026-12-10T12:19:27+00:00"
+            "time": "2026-12-09T11:01:32+00:00"
         },
         {
             "name": "symfony/translation",
@@ -16857,8 +19772,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00",
-            "published-time": "2026-12-10T12:18:06+00:00"
+            "time": "2026-12-10T11:05:09+00:00"
         },
         {
             "name": "symfony/translation-contracts",
@@ -16940,8 +19854,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-03T08:17:19+00:00",
-            "published-time": "2026-11-04T11:25:31+00:00"
+            "time": "2026-10-03T08:17:19+00:00"
         },
         {
             "name": "symfony/uid",
@@ -17025,8 +19938,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-05T09:25:43+00:00",
-            "published-time": "2026-12-10T12:19:39+00:00"
+            "time": "2026-12-05T09:25:43+00:00"
         },
         {
             "name": "symfony/var-dumper",
@@ -17114,8 +20026,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-28T16:34:09+00:00",
-            "published-time": "2026-12-10T12:18:55+00:00"
+            "time": "2026-11-28T16:34:09+00:00"
         },
         {
             "name": "symfony/var-exporter",
@@ -17198,8 +20109,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-22T14:35:59+00:00",
-            "published-time": "2026-11-28T12:12:42+00:00"
+            "time": "2026-10-22T14:35:59+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
@@ -17254,8 +20164,7 @@
                 "issues": "https://github.com/tijsverkoyen/CssToInlineStyles/issues",
                 "source": "https://github.com/tijsverkoyen/CssToInlineStyles/tree/v2.4.0"
             },
-            "time": "2025-12-02T11:56:42+00:00",
-            "published-time": "2025-12-11T21:29:16+00:00"
+            "time": "2025-12-02T11:56:42+00:00"
         },
         {
             "name": "vinsaj9/scrypt",
@@ -17294,8 +20203,7 @@
             "support": {
                 "source": "https://github.com/vinsaj9/scrypt/tree/v1.4"
             },
-            "time": "2022-08-23T07:59:31+00:00",
-            "published-time": "2022-08-23T08:12:52+00:00"
+            "time": "2022-08-23T07:59:31+00:00"
         },
         {
             "name": "vlucas/phpdotenv",
@@ -17379,8 +20287,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-23T00:53:11+00:00",
-            "published-time": "2026-11-23T00:53:39+00:00"
+            "time": "2026-11-23T00:53:11+00:00"
         },
         {
             "name": "voku/portable-ascii",
@@ -17454,8 +20361,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-04-26T05:33:54+00:00",
-            "published-time": "2026-04-26T05:43:38+00:00"
+            "time": "2026-04-26T05:33:54+00:00"
         },
         {
             "name": "web-token/jwt-library",
@@ -17546,8 +20452,7 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-04T08:34:22+00:00",
-            "published-time": "2026-12-04T09:05:13+00:00"
+            "time": "2026-12-04T08:34:22+00:00"
         },
         {
             "name": "web-token/jwt-rsa15",
@@ -17610,8 +20515,7 @@
             "support": {
                 "source": "https://github.com/web-token/jwt-rsa15/tree/4.3.1"
             },
-            "time": "2026-08-29T19:33:34+00:00",
-            "published-time": "2026-12-04T09:05:13+00:00"
+            "time": "2026-08-29T19:33:34+00:00"
         },
         {
             "name": "web-token/jwt-unsecured",
@@ -17674,8 +20578,7 @@
             "support": {
                 "source": "https://github.com/web-token/jwt-unsecured/tree/4.3.1"
             },
-            "time": "2026-11-08T12:30:03+00:00",
-            "published-time": "2026-12-04T09:05:13+00:00"
+            "time": "2026-11-08T12:30:03+00:00"
         },
         {
             "name": "workerman/coroutine",
@@ -17715,8 +20618,7 @@
                 "issues": "https://github.com/workerman-php/coroutine/issues",
                 "source": "https://github.com/workerman-php/coroutine/tree/v1.1.7"
             },
-            "time": "2026-10-24T05:06:43+00:00",
-            "published-time": "2026-10-25T02:55:21+00:00"
+            "time": "2026-10-24T05:06:43+00:00"
         },
         {
             "name": "workerman/workerman",
@@ -17792,8 +20694,7 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-11-13T11:24:29+00:00",
-            "published-time": "2026-11-13T12:04:14+00:00"
+            "time": "2026-11-13T11:24:29+00:00"
         },
         {
             "name": "zordius/lightncandy",
@@ -17849,8 +20750,7 @@
                 "issues": "https://github.com/zordius/lightncandy/issues",
                 "source": "https://github.com/zordius/lightncandy/tree/v1.2.6"
             },
-            "time": "2021-07-11T04:52:41+00:00",
-            "published-time": "2021-07-11T04:56:07+00:00"
+            "time": "2021-07-11T04:52:41+00:00"
         }
     ],
     "packages-dev": [
@@ -17922,8 +20822,7 @@
                 "issues": "https://github.com/laravel/pint/issues",
                 "source": "https://github.com/laravel/pint"
             },
-            "time": "2026-11-11T16:45:13+00:00",
-            "published-time": "2026-11-11T16:45:39+00:00"
+            "time": "2026-11-11T16:45:13+00:00"
         },
         {
             "name": "myclabs/deep-copy",
@@ -17983,8 +20882,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-08-11T10:17:44+00:00",
-            "published-time": "2026-08-11T10:29:20+00:00"
+            "time": "2026-08-11T10:17:44+00:00"
         },
         {
             "name": "nikic/php-parser",
@@ -18041,8 +20939,7 @@
                 "issues": "https://github.com/nikic/PHP-Parser/issues",
                 "source": "https://github.com/nikic/PHP-Parser/tree/v5.10.0"
             },
-            "time": "2026-11-28T17:47:43+00:00",
-            "published-time": "2026-11-28T17:48:41+00:00"
+            "time": "2026-11-28T17:47:43+00:00"
         },
         {
             "name": "phar-io/manifest",
@@ -18109,8 +21006,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2024-03-03T12:33:53+00:00",
-            "published-time": "2024-03-03T12:39:44+00:00"
+            "time": "2024-03-03T12:33:53+00:00"
         },
         {
             "name": "phar-io/version",
@@ -18161,8 +21057,7 @@
                 "issues": "https://github.com/phar-io/version/issues",
                 "source": "https://github.com/phar-io/version/tree/3.2.1"
             },
-            "time": "2022-02-21T01:04:05+00:00",
-            "published-time": "2022-02-21T01:04:30+00:00"
+            "time": "2022-02-21T01:04:05+00:00"
         },
         {
             "name": "phpstan/phpstan",
@@ -18226,8 +21121,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00",
-            "published-time": "2026-12-04T09:28:08+00:00"
+            "time": "2026-12-04T09:27:29+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
@@ -18315,8 +21209,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-03T14:03:50+00:00",
-            "published-time": "2026-10-03T14:04:33+00:00"
+            "time": "2026-10-03T14:03:50+00:00"
         },
         {
             "name": "phpunit/php-file-iterator",
@@ -18389,8 +21282,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-08-25T14:40:53+00:00",
-            "published-time": "2026-08-25T14:41:57+00:00"
+            "time": "2026-08-25T14:40:53+00:00"
         },
         {
             "name": "phpunit/php-invoker",
@@ -18454,8 +21346,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2025-02-07T04:58:58+00:00",
-            "published-time": "2025-02-07T04:59:09+00:00"
+            "time": "2025-02-07T04:58:58+00:00"
         },
         {
             "name": "phpunit/php-text-template",
@@ -18527,8 +21418,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-10-03T04:51:29+00:00",
-            "published-time": "2026-10-03T04:54:39+00:00"
+            "time": "2026-10-03T04:51:29+00:00"
         },
         {
             "name": "phpunit/php-timer",
@@ -18588,8 +21478,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2025-02-07T04:59:38+00:00",
-            "published-time": "2025-02-07T04:59:52+00:00"
+            "time": "2025-02-07T04:59:38+00:00"
         },
         {
             "name": "phpunit/phpunit",
@@ -18679,8 +21568,7 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-12-08T13:04:50+00:00",
-            "published-time": "2026-12-08T13:06:53+00:00"
+            "time": "2026-12-08T13:04:50+00:00"
         },
         {
             "name": "sebastian/cli-parser",
@@ -18749,8 +21637,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-05-17T05:29:34+00:00",
-            "published-time": "2026-05-17T05:30:34+00:00"
+            "time": "2026-05-17T05:29:34+00:00"
         },
         {
             "name": "sebastian/comparator",
@@ -18842,8 +21729,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-05-21T04:45:25+00:00",
-            "published-time": "2026-05-21T04:45:36+00:00"
+            "time": "2026-05-21T04:45:25+00:00"
         },
         {
             "name": "sebastian/complexity",
@@ -18901,8 +21787,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2025-02-07T04:55:25+00:00",
-            "published-time": "2025-02-07T04:55:36+00:00"
+            "time": "2025-02-07T04:55:25+00:00"
         },
         {
             "name": "sebastian/diff",
@@ -18981,8 +21866,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-08-25T15:35:54+00:00",
-            "published-time": "2026-08-25T15:37:16+00:00"
+            "time": "2026-08-25T15:35:54+00:00"
         },
         {
             "name": "sebastian/environment",
@@ -19058,8 +21942,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-05-25T13:40:20+00:00",
-            "published-time": "2026-05-25T13:40:39+00:00"
+            "time": "2026-05-25T13:40:20+00:00"
         },
         {
             "name": "sebastian/exporter",
@@ -19149,8 +22032,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-05-20T04:37:17+00:00",
-            "published-time": "2026-05-20T04:37:31+00:00"
+            "time": "2026-05-20T04:37:17+00:00"
         },
         {
             "name": "sebastian/global-state",
@@ -19224,8 +22106,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-06-01T15:10:33+00:00",
-            "published-time": "2026-06-01T15:20:45+00:00"
+            "time": "2026-06-01T15:10:33+00:00"
         },
         {
             "name": "sebastian/lines-of-code",
@@ -19295,8 +22176,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-05-19T16:22:07+00:00",
-            "published-time": "2026-05-19T16:22:47+00:00"
+            "time": "2026-05-19T16:22:07+00:00"
         },
         {
             "name": "sebastian/object-enumerator",
@@ -19354,8 +22234,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2025-02-07T04:57:48+00:00",
-            "published-time": "2025-02-07T04:58:08+00:00"
+            "time": "2025-02-07T04:57:48+00:00"
         },
         {
             "name": "sebastian/object-reflector",
@@ -19411,8 +22290,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2025-02-07T04:58:17+00:00",
-            "published-time": "2025-02-07T04:58:28+00:00"
+            "time": "2025-02-07T04:58:17+00:00"
         },
         {
             "name": "sebastian/recursion-context",
@@ -19488,8 +22366,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2025-08-13T04:44:59+00:00",
-            "published-time": "2025-08-13T04:45:10+00:00"
+            "time": "2025-08-13T04:44:59+00:00"
         },
         {
             "name": "sebastian/type",
@@ -19558,8 +22435,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-05-20T06:45:45+00:00",
-            "published-time": "2026-05-20T06:50:13+00:00"
+            "time": "2026-05-20T06:45:45+00:00"
         },
         {
             "name": "sebastian/version",
@@ -19625,8 +22501,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-09T06:30:55+00:00",
-            "published-time": "2026-11-09T06:31:20+00:00"
+            "time": "2026-11-09T06:30:55+00:00"
         },
         {
             "name": "staabm/side-effects-detector",
@@ -19678,8 +22553,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2024-10-20T05:08:20+00:00",
-            "published-time": "2024-10-20T05:09:39+00:00"
+            "time": "2024-10-20T05:08:20+00:00"
         },
         {
             "name": "theseer/tokenizer",
@@ -19729,8 +22603,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2025-12-08T11:19:18+00:00",
-            "published-time": "2025-12-08T11:19:39+00:00"
+            "time": "2025-12-08T11:19:18+00:00"
         }
     ],
     "aliases": [],
@@ -19742,5 +22615,5 @@
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.11.0"
+    "plugin-api-version": "2.6.0"
 }

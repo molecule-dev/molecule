@@ -7,7 +7,16 @@ namespace Molecule\Providers;
 use GuzzleHttp\Client;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\ServiceProvider;
+use Molecule\AI\Alibaba;
 use Molecule\AI\Anthropic;
+use Molecule\AI\DeepSeek;
+use Molecule\AI\Google;
+use Molecule\AI\Local;
+use Molecule\AI\MiniMax;
+use Molecule\AI\Moonshot;
+use Molecule\AI\OpenAI;
+use Molecule\AI\XAI;
+use Molecule\AI\Zhipu;
 use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
 use Molecule\Core\ActivityCapture;
@@ -26,9 +35,15 @@ use Molecule\Middleware\Cors;
 use Molecule\Middleware\ExpressBodyParser;
 use Molecule\Middleware\ExpressCookies;
 use Molecule\Middleware\ExpressCors;
+use Molecule\Middleware\FastifyBodyParser;
+use Molecule\Middleware\FastifyCookies;
+use Molecule\Middleware\FastifyCors;
 use Molecule\Middleware\HonoBodyParser;
 use Molecule\Middleware\HonoCookies;
 use Molecule\Middleware\HonoCors;
+use Molecule\Middleware\NestBodyParser;
+use Molecule\Middleware\NestCookies;
+use Molecule\Middleware\NestCors;
 use Molecule\Middleware\RequestAnalytics;
 use Molecule\Middleware\RequestLogging;
 use Molecule\Weather\OpenMeteo;
@@ -52,10 +67,18 @@ final class ProviderServiceProvider extends ServiceProvider
             $bonds->bond('password', new Bcrypt);
         }
         foreach ($this->app->make('config')->get('bonds', []) as $package) {
-            if ($package === '@molecule/api-payments-capture') {
-                $capture = new PaymentsCapture(['webhookSecret' => env('PAYMENTS_CAPTURE_WEBHOOK_SECRET'), 'catalog' => $this->app->make('config')->get('payments.catalog', [])]);
-                $bonds->bond('payments', $capture->providerName, $capture);
-                $this->app->instance(PaymentsCapture::class, $capture);
+            $payment = match ($package) {
+                '@molecule/api-payments-capture' => new PaymentsCapture(['webhookSecret' => env('PAYMENTS_CAPTURE_WEBHOOK_SECRET'), 'catalog' => $this->app->make('config')->get('payments.catalog', [])]),
+                '@molecule/api-payments-apple' => new ApplePayments,
+                '@molecule/api-payments-google' => new GooglePayments,
+                '@molecule/api-payments-paypal' => new PayPalPayments(null, $bonds),
+                '@molecule/api-payments-revenuecat' => new RevenueCatPayments,
+                '@molecule/api-payments-stripe' => new StripePayments(null, $bonds),
+                default => null,
+            };
+            if ($payment !== null) {
+                $bonds->bond('payments', $payment->providerName, $payment);
+                $this->app->instance($payment::class, $payment);
 
                 continue;
             }
@@ -105,20 +128,26 @@ final class ProviderServiceProvider extends ServiceProvider
             }
             $adapter = match ($package) {
                 '@molecule/api-middleware-body-parser-express' => new ExpressBodyParser,
+                '@molecule/api-middleware-body-parser-fastify' => new FastifyBodyParser,
                 '@molecule/api-middleware-body-parser-hono' => new HonoBodyParser,
+                '@molecule/api-middleware-body-parser-nestjs' => new NestBodyParser,
                 '@molecule/api-middleware-cookie-parser-express' => new ExpressCookies,
+                '@molecule/api-middleware-cookie-parser-fastify' => new FastifyCookies,
                 '@molecule/api-middleware-cookie-parser-hono' => new HonoCookies,
+                '@molecule/api-middleware-cookie-parser-nestjs' => new NestCookies,
                 '@molecule/api-middleware-cors-express' => new ExpressCors,
+                '@molecule/api-middleware-cors-fastify' => new FastifyCors,
                 '@molecule/api-middleware-cors-hono' => new HonoCors,
+                '@molecule/api-middleware-cors-nestjs' => new NestCors,
                 default => null,
             };
             if ($adapter !== null) {
                 $this->app->instance($adapter::class, $adapter);
-                if ($adapter instanceof HonoBodyParser || $adapter instanceof ExpressBodyParser) {
+                if ($adapter instanceof HonoBodyParser || $adapter instanceof ExpressBodyParser || $adapter instanceof FastifyBodyParser || $adapter instanceof NestBodyParser) {
                     $parser = $this->app->make(BodyParser::class);
                     $parser->setBodyParser($adapter);
                     $parser->setJsonParserFactory($adapter->jsonParserFactory(...));
-                    if ($adapter instanceof ExpressBodyParser) {
+                    if ($adapter instanceof ExpressBodyParser || $adapter instanceof FastifyBodyParser || $adapter instanceof NestBodyParser) {
                         $parser->setUploadParserFactory($adapter->uploadParserFactory(...));
                     }
                 } elseif ($adapter instanceof CookieAdapter) {
@@ -133,10 +162,23 @@ final class ProviderServiceProvider extends ServiceProvider
 
                 continue;
             }
-            if ($package === '@molecule/api-ai-anthropic') {
-                $provider = new Anthropic(new Client, env('ANTHROPIC_API_KEY', ''), env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'));
-                $this->app->make(AI::class)->setProvider('anthropic', $provider);
-                $this->app->instance('molecule.ai.anthropic', $provider);
+            $aiProvider = match ($package) {
+                '@molecule/api-ai-anthropic' => ['anthropic', new Anthropic(new Client, env('ANTHROPIC_API_KEY', ''), env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'))],
+                '@molecule/api-ai-openai' => ['openai', new OpenAI(new Client, env('OPENAI_API_KEY'), env('OPENAI_BASE_URL'))],
+                '@molecule/api-ai-google' => ['google', new Google(new Client, env('GOOGLE_AI_API_KEY') ?: env('GEMINI_API_KEY'), env('GOOGLE_AI_BASE_URL'))],
+                '@molecule/api-ai-deepseek' => ['deepseek', new DeepSeek(new Client, env('DEEPSEEK_API_KEY'), env('DEEPSEEK_BASE_URL'))],
+                '@molecule/api-ai-xai' => ['xai', new XAI(new Client, env('XAI_API_KEY'), env('XAI_BASE_URL'))],
+                '@molecule/api-ai-alibaba' => ['alibaba', new Alibaba(new Client, env('ALIBABA_API_KEY') ?: env('DASHSCOPE_API_KEY'), env('ALIBABA_BASE_URL'))],
+                '@molecule/api-ai-minimax' => ['minimax', new MiniMax(new Client, env('MINIMAX_API_KEY'), env('MINIMAX_BASE_URL'))],
+                '@molecule/api-ai-moonshot' => ['moonshot', new Moonshot(new Client, env('MOONSHOT_API_KEY'), env('MOONSHOT_BASE_URL'))],
+                '@molecule/api-ai-zhipu' => ['zhipu', new Zhipu(new Client, env('ZHIPU_API_KEY'), env('ZHIPU_BASE_URL'))],
+                '@molecule/api-ai-local' => ['local', new Local(new Client, env('LOCAL_AI_API_KEY'), env('LOCAL_AI_BASE_URL'))],
+                default => null,
+            };
+            if ($aiProvider !== null) {
+                [$aiName, $provider] = $aiProvider;
+                $this->app->make(AI::class)->setProvider($aiName, $provider);
+                $this->app->instance('molecule.ai.'.$aiName, $provider);
 
                 continue;
             }
@@ -168,7 +210,54 @@ final class ProviderServiceProvider extends ServiceProvider
 
                 continue;
             }
+            if ($package === '@molecule/api-wearable-fitbit' || $package === '@molecule/api-wearable-oura') {
+                $wearableKey = $package === '@molecule/api-wearable-fitbit' ? 'fitbit' : 'oura';
+                $wearableCfg = $this->app->make('config')->get('wearable.'.$wearableKey);
+                if (is_array($wearableCfg) && isset($wearableCfg['redirectUri'], $wearableCfg['credentialsStore'])) {
+                    $wearable = $wearableKey === 'fitbit'
+                        ? new FitbitWearable($wearableCfg)
+                        : new OuraWearable($wearableCfg);
+                    $bonds->bond('wearable', $wearable->providerName, $wearable);
+                    $this->app->instance('molecule.wearable.'.$wearable->providerName, $wearable);
+                    $this->app->instance($wearable::class, $wearable);
+                }
+
+                continue;
+            }
             $binding = match ($package) {
+                '@molecule/api-calendar-google' => ['calendar', new GoogleCalendar],
+                '@molecule/api-calendar-microsoft' => ['calendar', new MicrosoftCalendar],
+                '@molecule/api-channel-discord' => ['channel', new DiscordChannel],
+                '@molecule/api-channel-messenger' => ['channel', new MessengerChannel],
+                '@molecule/api-channel-slack' => ['channel', new SlackChannel],
+                '@molecule/api-channel-telegram' => ['channel', new TelegramChannel],
+                '@molecule/api-channel-whatsapp' => ['channel', new WhatsAppChannel],
+                '@molecule/api-compliance-gdpr' => ['compliance', new GdprCompliance],
+                '@molecule/api-content-markdown' => ['content', new MarkdownContent],
+                '@molecule/api-drug-database-rxnorm' => ['drug-database', new RxNormDrugDatabase],
+                '@molecule/api-emails-inbound-agentmail' => ['emails-inbound', new AgentMailInbound],
+                '@molecule/api-emails-inbound-mailgun' => ['emails-inbound', new MailgunInbound($bonds)],
+                '@molecule/api-emails-inbound-ses' => ['emails-inbound', new SesInbound($bonds)],
+                '@molecule/api-equity-prices-alpha-vantage' => ['equity-prices', new AlphaVantageEquityPrices],
+                '@molecule/api-equity-prices-iex' => ['equity-prices', new IexEquityPrices],
+                '@molecule/api-equity-prices-polygon' => ['equity-prices', new PolygonEquityPrices],
+                '@molecule/api-esign-hellosign' => ['esign', new HelloSignEsign],
+                '@molecule/api-flights-amadeus' => ['flights', new AmadeusFlights],
+                '@molecule/api-hotels-amadeus' => ['hotels', new AmadeusHotels],
+                '@molecule/api-import-export-csv' => ['import-export', new CsvImportExport($bonds)],
+                '@molecule/api-kyc-stripe-identity' => ['kyc', new StripeIdentityKyc],
+                '@molecule/api-multi-tenancy-schema' => ['multi-tenancy', new SchemaMultiTenancy],
+                '@molecule/api-nutrition-database-open-food-facts' => ['nutrition-database', new OpenFoodFactsNutrition],
+                '@molecule/api-reporting-database' => ['reporting', new DatabaseReporting($bonds)],
+                '@molecule/api-shipping-easypost' => ['shipping', new EasyPostShipping],
+                '@molecule/api-shipping-shippo' => ['shipping', new ShippoShipping],
+                '@molecule/api-travel-amadeus' => ['travel', new AmadeusTravel],
+                '@molecule/api-video-meetings-zoom' => ['video-meetings', new ZoomVideoMeetings],
+                '@molecule/api-video-rooms-daily-co' => ['video-rooms', new DailyCoVideoRooms],
+                '@molecule/api-video-rooms-livekit' => ['video-rooms', new LiveKitVideoRooms],
+                '@molecule/api-workflow-database' => ['workflow', new DatabaseWorkflow($bonds)],
+                '@molecule/api-agent-runtime-claude-code' => ['agent-runtime', new ClaudeCodeAgentRuntime($bonds)],
+                '@molecule/api-agent-runtime-pi' => ['agent-runtime', new PiAgentRuntime($bonds)],
                 '@molecule/api-agent-transcript-autodetect' => ['agent-transcript', new AutoTranscript],
                 '@molecule/api-agent-transcript-gemini-cli' => ['agent-transcript', new GeminiTranscript],
                 '@molecule/api-agent-transcript-pi' => ['agent-transcript', new PiTranscript],
@@ -181,14 +270,44 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-agent-transcript-codex' => ['agent-transcript', new CodexTranscript],
                 '@molecule/api-agent-transcript-cursor' => ['agent-transcript', new CursorTranscript],
                 '@molecule/api-agent-transcript-aider' => ['agent-transcript', new AiderTranscript],
+                '@molecule/api-ai-agents-llm' => ['ai-agents', new LlmAgents($bonds)],
+                '@molecule/api-ai-decisions-llm' => ['ai-decisions', new LlmDecisions($bonds)],
+                '@molecule/api-ai-decisions-intern-decision' => ['ai-decisions', new InternDecisions],
+                '@molecule/api-ai-decisions-jeff' => ['ai-decisions', new JeffDecisions],
+                '@molecule/api-ai-decisions-jev' => ['ai-decisions', new JevDecisions],
+                '@molecule/api-ai-decisions-kev' => ['ai-decisions', new KevDecisions],
+                '@molecule/api-ai-decisions-laya' => ['ai-decisions', new LayaDecisions],
+                '@molecule/api-ai-decisions-liquid-d1' => ['ai-decisions', new LiquidD1Decisions],
+                '@molecule/api-ai-image-generation-openai' => ['ai-image-generation', new OpenAIImageGeneration(['apiKey' => env('OPENAI_API_KEY', ''), 'baseUrl' => env('OPENAI_BASE_URL')])],
+                '@molecule/api-ai-image-generation-minimax' => ['ai-image-generation', new MiniMaxImageGeneration(['apiKey' => env('MINIMAX_API_KEY', ''), 'baseUrl' => env('MINIMAX_BASE_URL')])],
+                '@molecule/api-ai-image-generation-stability' => ['ai-image-generation', new StabilityImageGeneration(['apiKey' => env('STABILITY_API_KEY', ''), 'baseUrl' => env('STABILITY_BASE_URL')])],
+                '@molecule/api-ai-image-generation-vllm-omni' => ['ai-image-generation', new VllmOmniImageGeneration(['apiKey' => env('VLLM_OMNI_API_KEY', ''), 'baseUrl' => env('VLLM_OMNI_BASE_URL')])],
+                '@molecule/api-ai-speech-openai' => ['ai-speech', new OpenAISpeech(['apiKey' => env('OPENAI_API_KEY', ''), 'baseUrl' => env('OPENAI_BASE_URL')])],
+                '@molecule/api-ai-speech-elevenlabs' => ['ai-speech', new ElevenLabsSpeech(['apiKey' => env('ELEVENLABS_API_KEY', ''), 'baseUrl' => env('ELEVENLABS_BASE_URL')])],
+                '@molecule/api-ai-speech-audio8' => ['ai-speech', new Audio8Speech],
+                '@molecule/api-ai-speech-confucius4' => ['ai-speech', new Confucius4Speech],
+                '@molecule/api-ai-speech-nemo-speech' => ['ai-speech', new NemoSpeech],
+                '@molecule/api-ai-speech-whistle' => ['ai-speech', new WhistleSpeech],
+                '@molecule/api-ai-translation-bergamot' => ['ai-translation', new BergamotTranslation],
+                '@molecule/api-ai-translation-madlad' => ['ai-translation', new MadladTranslation],
                 '@molecule/api-ai-translation-google' => ['ai-translation', new GoogleTranslation(['apiKey' => env('GOOGLE_TRANSLATE_API_KEY', ''), 'baseUrl' => env('GOOGLE_TRANSLATE_BASE_URL', 'https://translation.googleapis.com')])],
                 '@molecule/api-ai-translation-deepl' => ['ai-translation', new DeepLTranslation(['apiKey' => env('DEEPL_API_KEY', ''), 'baseUrl' => env('DEEPL_BASE_URL', '')])],
                 '@molecule/api-ai-embeddings-gemini' => ['ai-embeddings', new GeminiEmbeddings(['apiKey' => env('GOOGLE_AI_API_KEY') ?: env('GEMINI_API_KEY', ''), 'baseUrl' => env('GOOGLE_AI_BASE_URL')])],
                 '@molecule/api-ai-embeddings-openai' => ['ai-embeddings', new OpenAIEmbeddings(['apiKey' => env('OPENAI_API_KEY', ''), 'baseUrl' => env('OPENAI_BASE_URL')])],
                 '@molecule/api-ai-embeddings-molecule' => ['ai-embeddings', new HostedEmbeddings(['apiKey' => env('MOLECULE_API_KEY', ''), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ai-embeddings-local' => ['ai-embeddings', new LocalEmbeddings],
+                '@molecule/api-ai-embeddings-embeddinggemma' => ['ai-embeddings', new EmbeddingGemma],
                 '@molecule/api-ai-vector-store-memory' => ['ai-vector-store', new MemoryVectorStore],
                 '@molecule/api-ai-vector-store-chroma' => ['ai-vector-store', new Chroma(new Client, env('CHROMA_URL', 'http://localhost:8000'), apiKey: env('CHROMA_API_KEY'))],
                 '@molecule/api-ai-vector-store-pgvector' => ['ai-vector-store', new PgVector(fn () => $this->app->make('db')->connection('pgsql')->getPdo())],
+                '@molecule/api-ai-vector-store-pinecone' => ['ai-vector-store', new PineconeVectorStore(['apiKey' => env('PINECONE_API_KEY', ''), 'host' => env('PINECONE_HOST', '')])],
+                '@molecule/api-ai-video-generation-kandinsky' => ['ai-video-generation', new KandinskyVideoGeneration],
+                '@molecule/api-ai-video-generation-ltx' => ['ai-video-generation', new LtxVideoGeneration],
+                '@molecule/api-ai-video-generation-minimax' => ['ai-video-generation', new MiniMaxVideoGeneration(['apiKey' => env('MINIMAX_API_KEY', ''), 'baseUrl' => env('MINIMAX_BASE_URL')])],
+                '@molecule/api-paracrine-file' => ['paracrine', new FileParacrine],
+                '@molecule/api-process-lifecycle-express' => ['process-lifecycle', new ExpressProcessLifecycle],
+                '@molecule/api-uptime-fetch' => ['uptime', new FetchUptime],
+                '@molecule/api-uptime-molecule' => ['uptime', new HostedUptime(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-oauth-client-generic' => ['oauth-client', new GenericOAuth(new Client)],
                 '@molecule/api-queue-rabbitmq' => ['queue', new RabbitProvider],
                 '@molecule/api-jwt-jsonwebtoken' => ['jwt', new JsonWebToken],

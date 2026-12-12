@@ -516,4 +516,110 @@ final readonly class Users
     {
         return $this->session->revoke($request);
     }
+
+    /**
+     * Load public display columns for a collection of user IDs in a single query.
+     *
+     * @param  list<string>  $userIds
+     * @return array<string,array{id:string,username:?string,name:?string,bio:?string,avatar:?string}>
+     */
+    public static function getPublicProfiles(array $userIds, string $tableName = 'users'): array
+    {
+        $ids = array_values(array_unique($userIds));
+        if ($ids === []) {
+            return [];
+        }
+        $rows = DB::table($tableName)
+            ->select(['id', 'username', 'name', 'bio', 'avatar'])
+            ->whereIn('id', $ids)
+            ->get();
+        $profiles = [];
+        foreach ($rows as $row) {
+            $profiles[(string) $row->id] = [
+                'id' => (string) $row->id,
+                'username' => $row->username ?? null,
+                'name' => $row->name ?? null,
+                'bio' => $row->bio ?? null,
+                'avatar' => $row->avatar ?? null,
+            ];
+        }
+
+        return $profiles;
+    }
+
+    /**
+     * Idempotently provision a user account without creating a device or session.
+     *
+     * @param  array{props:array<string,mixed>,password?:string}  $input
+     * @return array<string,mixed>
+     */
+    public function provisionUser(array $input, string $tableName = 'users'): array
+    {
+        $locale = new Locales('@molecule/api-locales-user');
+        $rawProps = $input['props'];
+        $password = $input['password'] ?? null;
+        if ($password !== null) {
+            $length = strlen(mb_convert_encoding($password, 'UTF-16LE', 'UTF-8')) / 2;
+            if ($length < 8) {
+                return ['status' => 'failed', 'reason' => 'invalidPassword', 'errorKey' => 'user.error.passwordTooShort', 'error' => $locale->t('user.error.passwordTooShort', 'en', ['min' => 8])];
+            }
+            if ($length > 1024) {
+                return ['status' => 'failed', 'reason' => 'invalidPassword', 'errorKey' => 'user.error.passwordTooLong', 'error' => $locale->t('user.error.passwordTooLong', 'en', ['max' => 1024])];
+            }
+        }
+        $username = isset($rawProps['username']) && is_string($rawProps['username']) ? trim($rawProps['username']) : null;
+        if ($username === '') {
+            $username = null;
+        }
+        $email = isset($rawProps['email']) && is_string($rawProps['email']) ? mb_strtolower(trim($rawProps['email'])) : null;
+        if ($email === '') {
+            $email = null;
+        }
+        if ($username === null && $email === null) {
+            return ['status' => 'failed', 'reason' => 'identityRequired', 'errorKey' => 'user.error.identityRequired', 'error' => 'Provisioning needs a username or an email to identify the account.'];
+        }
+        if ($username !== null && (mb_strlen($username) > 255 || ! preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*$/D', $username))) {
+            return ['status' => 'failed', 'reason' => 'invalidUsername', 'errorKey' => 'user.error.usernameInvalid', 'error' => $locale->t('user.error.usernameInvalid', 'en')];
+        }
+        if ($email !== null && (mb_strlen($email) > 1023 || ! preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/D', $email))) {
+            return ['status' => 'failed', 'reason' => 'invalidProps', 'errorKey' => 'resource.error.unknownError', 'error' => $locale->t('user.error.emailInvalid', 'en')];
+        }
+        $byUsername = $username !== null ? DB::table($tableName)->where('username', $username)->first() : null;
+        $byEmail = $email !== null ? DB::table($tableName)->where('email', $email)->first() : null;
+        if ($byUsername !== null && $byEmail !== null && $byUsername->id !== $byEmail->id) {
+            return ['status' => 'failed', 'reason' => 'conflict', 'errorKey' => 'user.error.usernameEmailConflict', 'error' => 'The username and the email belong to two different existing accounts.'];
+        }
+        $existing = $byUsername ?? $byEmail;
+        if ($existing !== null) {
+            $id = (string) $existing->id;
+
+            return ['status' => 'existing', 'id' => $id, 'props' => $this->read($id), 'hasPassword' => ($existing->passwordHash ?? '') !== ''];
+        }
+        $hash = '';
+        if ($password !== null) {
+            try {
+                $hash = $this->passwords->hash($password);
+            } catch (\RangeException) {
+                return ['status' => 'failed', 'reason' => 'invalidPassword', 'errorKey' => 'user.error.passwordTooLong', 'error' => $locale->t('user.error.passwordTooLong', 'en', ['max' => 72])];
+            }
+        }
+        $id = (string) Str::uuid();
+        $now = now('UTC')->format('Y-m-d\TH:i:s.v\Z');
+        $row = [
+            'id' => $id,
+            'username' => $username,
+            'email' => $email,
+            'name' => isset($rawProps['name']) && is_string($rawProps['name']) ? mb_substr($rawProps['name'], 0, 255) : null,
+            'bio' => isset($rawProps['bio']) && is_string($rawProps['bio']) ? $rawProps['bio'] : null,
+            'avatar' => isset($rawProps['avatar']) && is_string($rawProps['avatar']) ? $rawProps['avatar'] : null,
+            'passwordHash' => $hash,
+            'createdAt' => $now,
+            'updatedAt' => $now,
+        ];
+        DB::transaction(static function () use ($tableName, $row): void {
+            DB::table($tableName)->insert($row);
+        });
+
+        return ['status' => 'created', 'id' => $id, 'props' => $this->read($id), 'hasPassword' => $hash !== ''];
+    }
 }

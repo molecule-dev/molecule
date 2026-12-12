@@ -1,6 +1,8 @@
 {
   "@molecule/api-activity": {
-    "implementation": ["php/packages/activity/src/Core/Activity.php"],
+    "implementation": [
+      "php/packages/activity/src/Core/Activity.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -23,7 +25,9 @@
     ]
   },
   "@molecule/api-activity-console": {
-    "implementation": ["php/packages/activity-console/src/Providers/ConsoleActivity.php"],
+    "implementation": [
+      "php/packages/activity-console/src/Providers/ConsoleActivity.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -33,7 +37,9 @@
     ]
   },
   "@molecule/api-activity-http": {
-    "implementation": ["php/packages/activity-http/src/Providers/HttpActivity.php"],
+    "implementation": [
+      "php/packages/activity-http/src/Providers/HttpActivity.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -55,6 +61,32 @@
       }
     ]
   },
+  "@molecule/api-agent-runtime-claude-code": {
+    "implementation": [
+      "php/packages/agent-runtime-claude-code/src/Providers/ClaudeCodeAgentRuntime.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AgentToolsRuntimesTest.php",
+        "case": "test_claude_code_agent_runtime_contract"
+      }
+    ]
+  },
+  "@molecule/api-agent-runtime-pi": {
+    "implementation": [
+      "php/packages/agent-runtime-pi/src/Providers/PiAgentRuntime.php",
+      "php/packages/agent-runtime-pi/src/Providers/PiEvents.php",
+      "php/packages/agent-runtime-pi/src/Providers/PiModels.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AgentToolsRuntimesTest.php",
+        "case": "test_pi_agent_runtime_contract"
+      }
+    ]
+  },
   "@molecule/api-agent-transcript": {
     "implementation": [
       "php/packages/agent-transcript/src/Core/AgentTranscript.php",
@@ -69,7 +101,9 @@
     ]
   },
   "@molecule/api-agent-transcript-aider": {
-    "implementation": ["php/packages/agent-transcript-aider/src/Providers/AiderTranscript.php"],
+    "implementation": [
+      "php/packages/agent-transcript-aider/src/Providers/AiderTranscript.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -79,7 +113,9 @@
     ]
   },
   "@molecule/api-agent-transcript-autodetect": {
-    "implementation": ["php/packages/agent-transcript-autodetect/src/Providers/AutoTranscript.php"],
+    "implementation": [
+      "php/packages/agent-transcript-autodetect/src/Providers/AutoTranscript.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -101,7 +137,9 @@
     ]
   },
   "@molecule/api-agent-transcript-cline": {
-    "implementation": ["php/packages/agent-transcript-cline/src/Providers/ClineTranscript.php"],
+    "implementation": [
+      "php/packages/agent-transcript-cline/src/Providers/ClineTranscript.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -111,7 +149,9 @@
     ]
   },
   "@molecule/api-agent-transcript-codex": {
-    "implementation": ["php/packages/agent-transcript-codex/src/Providers/CodexTranscript.php"],
+    "implementation": [
+      "php/packages/agent-transcript-codex/src/Providers/CodexTranscript.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -133,7 +173,9 @@
     ]
   },
   "@molecule/api-agent-transcript-cursor": {
-    "implementation": ["php/packages/agent-transcript-cursor/src/Providers/CursorTranscript.php"],
+    "implementation": [
+      "php/packages/agent-transcript-cursor/src/Providers/CursorTranscript.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -191,7 +233,9 @@
     ]
   },
   "@molecule/api-agent-transcript-pi": {
-    "implementation": ["php/packages/agent-transcript-pi/src/Providers/PiTranscript.php"],
+    "implementation": [
+      "php/packages/agent-transcript-pi/src/Providers/PiTranscript.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -201,7 +245,10 @@
     ]
   },
   "@molecule/api-ai": {
-    "implementation": ["php/packages/ai/src/Core/AI.php", "php/packages/ai/src/Core/NamedAI.php"],
+    "implementation": [
+      "php/packages/ai/src/Core/AI.php",
+      "php/packages/ai/src/Core/NamedAI.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -223,8 +270,35 @@
       }
     ]
   },
+  "@molecule/api-ai-agents-llm": {
+    "implementation": [
+      "php/packages/ai-agents-llm/src/Providers/AgentRunError.php",
+      "php/packages/ai-agents-llm/src/Providers/LlmAgents.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiPipelinesAgentsTest.php",
+        "case": "test_ai_agents_llm"
+      }
+    ]
+  },
+  "@molecule/api-ai-alibaba": {
+    "implementation": [
+      "php/packages/ai-alibaba/src/AI/Alibaba.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_alibaba"
+      }
+    ]
+  },
   "@molecule/api-ai-anthropic": {
-    "implementation": ["php/packages/ai-anthropic/src/AI/Anthropic.php"],
+    "implementation": [
+      "php/packages/ai-anthropic/src/AI/Anthropic.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -252,7 +326,9 @@
     ]
   },
   "@molecule/api-ai-classification-llm": {
-    "implementation": ["php/packages/ai-classification-llm/src/Providers/LlmClassifier.php"],
+    "implementation": [
+      "php/packages/ai-classification-llm/src/Providers/LlmClassifier.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -274,13 +350,111 @@
       }
     ]
   },
+  "@molecule/api-ai-decisions-intern-decision": {
+    "implementation": [
+      "php/packages/ai-decisions-intern-decision/src/Providers/InternDecisions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiDecisionsProvidersTest.php",
+        "case": "test_ai_decisions_intern_decision"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jeff": {
+    "implementation": [
+      "php/packages/ai-decisions-jeff/src/Providers/JeffDecisions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiDecisionsProvidersTest.php",
+        "case": "test_ai_decisions_jeff"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jev": {
+    "implementation": [
+      "php/packages/ai-decisions-jev/src/Providers/JevDecisions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiDecisionsProvidersTest.php",
+        "case": "test_ai_decisions_jev"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-kev": {
+    "implementation": [
+      "php/packages/ai-decisions-kev/src/Providers/KevDecisions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiDecisionsProvidersTest.php",
+        "case": "test_ai_decisions_kev"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-laya": {
+    "implementation": [
+      "php/packages/ai-decisions-laya/src/Providers/LayaDecisions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiDecisionsProvidersTest.php",
+        "case": "test_ai_decisions_laya"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-liquid-d1": {
+    "implementation": [
+      "php/packages/ai-decisions-liquid-d1/src/Providers/LiquidD1Decisions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiDecisionsProvidersTest.php",
+        "case": "test_ai_decisions_liquid_d1"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-llm": {
+    "implementation": [
+      "php/packages/ai-decisions-llm/src/Providers/LlmDecisions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiDecisionsProvidersTest.php",
+        "case": "test_ai_decisions_llm"
+      }
+    ]
+  },
   "@molecule/api-ai-decisions-molecule": {
-    "implementation": ["php/packages/ai-decisions-molecule/src/Providers/HostedDecisions.php"],
+    "implementation": [
+      "php/packages/ai-decisions-molecule/src/Providers/HostedDecisions.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/HostedTest.php",
         "case": "test_decisions"
+      }
+    ]
+  },
+  "@molecule/api-ai-deepseek": {
+    "implementation": [
+      "php/packages/ai-deepseek/src/AI/DeepSeek.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_deepseek"
       }
     ]
   },
@@ -323,6 +497,18 @@
       }
     ]
   },
+  "@molecule/api-ai-embeddings-embeddinggemma": {
+    "implementation": [
+      "php/packages/ai-embeddings-embeddinggemma/src/Providers/EmbeddingGemma.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiEmbeddingsVectorTranslationTest.php",
+        "case": "test_ai_embeddings_embeddinggemma"
+      }
+    ]
+  },
   "@molecule/api-ai-embeddings-gemini": {
     "implementation": [
       "php/packages/ai-embeddings-gemini/src/Providers/GeminiEmbeddings.php",
@@ -333,6 +519,18 @@
         "mode": "contract",
         "path": "php/tests/GeminiTest.php",
         "case": "test_gemini"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-local": {
+    "implementation": [
+      "php/packages/ai-embeddings-local/src/Providers/LocalEmbeddings.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiEmbeddingsVectorTranslationTest.php",
+        "case": "test_ai_embeddings_local"
       }
     ]
   },
@@ -366,6 +564,18 @@
       }
     ]
   },
+  "@molecule/api-ai-google": {
+    "implementation": [
+      "php/packages/ai-google/src/AI/Google.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_google"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation": {
     "implementation": [
       "php/packages/ai-image-generation/src/Core/AIImageGeneration.php",
@@ -379,8 +589,22 @@
       }
     ]
   },
+  "@molecule/api-ai-image-generation-minimax": {
+    "implementation": [
+      "php/packages/ai-image-generation-minimax/src/Providers/MiniMaxImageGeneration.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiImageVideoProvidersTest.php",
+        "case": "test_ai_image_generation_minimax"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation-molecule": {
-    "implementation": ["php/packages/ai-image-generation-molecule/src/Providers/HostedImages.php"],
+    "implementation": [
+      "php/packages/ai-image-generation-molecule/src/Providers/HostedImages.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -389,8 +613,22 @@
       }
     ]
   },
+  "@molecule/api-ai-image-generation-openai": {
+    "implementation": [
+      "php/packages/ai-image-generation-openai/src/Providers/OpenAIImageGeneration.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiImageVideoProvidersTest.php",
+        "case": "test_ai_image_generation_openai"
+      }
+    ]
+  },
   "@molecule/api-ai-image-generation-pipeline": {
-    "implementation": ["php/packages/ai-image-generation-pipeline/src/AI/ImagePipeline.php"],
+    "implementation": [
+      "php/packages/ai-image-generation-pipeline/src/AI/ImagePipeline.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -399,13 +637,87 @@
       }
     ]
   },
+  "@molecule/api-ai-image-generation-stability": {
+    "implementation": [
+      "php/packages/ai-image-generation-stability/src/Providers/StabilityImageGeneration.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiImageVideoProvidersTest.php",
+        "case": "test_ai_image_generation_stability"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-vllm-omni": {
+    "implementation": [
+      "php/packages/ai-image-generation-vllm-omni/src/Providers/VllmOmniImageGeneration.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiImageVideoProvidersTest.php",
+        "case": "test_ai_image_generation_vllm_omni"
+      }
+    ]
+  },
+  "@molecule/api-ai-local": {
+    "implementation": [
+      "php/packages/ai-local/src/AI/Local.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_local"
+      }
+    ]
+  },
+  "@molecule/api-ai-minimax": {
+    "implementation": [
+      "php/packages/ai-minimax/src/AI/MiniMax.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_minimax"
+      }
+    ]
+  },
   "@molecule/api-ai-moderation-pipeline": {
-    "implementation": ["php/packages/ai-moderation-pipeline/src/Core/ModerationPipeline.php"],
+    "implementation": [
+      "php/packages/ai-moderation-pipeline/src/Core/ModerationPipeline.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/ModerationPipelineTest.php",
         "case": "test_decisions"
+      }
+    ]
+  },
+  "@molecule/api-ai-moonshot": {
+    "implementation": [
+      "php/packages/ai-moonshot/src/AI/Moonshot.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_moonshot"
+      }
+    ]
+  },
+  "@molecule/api-ai-openai": {
+    "implementation": [
+      "php/packages/ai-openai/src/AI/OpenAI.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_openai"
       }
     ]
   },
@@ -436,12 +748,26 @@
     ]
   },
   "@molecule/api-ai-rag-llm": {
-    "implementation": ["php/packages/ai-rag-llm/src/Providers/LlmRag.php"],
+    "implementation": [
+      "php/packages/ai-rag-llm/src/Providers/LlmRag.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/RagTest.php",
         "case": "test_rag"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag-qa": {
+    "implementation": [
+      "php/packages/ai-rag-qa/src/AI/RagQa.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiPipelinesAgentsTest.php",
+        "case": "test_ai_rag_qa"
       }
     ]
   },
@@ -458,8 +784,46 @@
       }
     ]
   },
+  "@molecule/api-ai-speech-audio8": {
+    "implementation": [
+      "php/packages/ai-speech-audio8/src/Providers/Audio8Speech.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiSpeechProvidersTest.php",
+        "case": "test_ai_speech_audio8"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-confucius4": {
+    "implementation": [
+      "php/packages/ai-speech-confucius4/src/Providers/Confucius4Speech.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiSpeechProvidersTest.php",
+        "case": "test_ai_speech_confucius4"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-elevenlabs": {
+    "implementation": [
+      "php/packages/ai-speech-elevenlabs/src/Providers/ElevenLabsSpeech.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiSpeechProvidersTest.php",
+        "case": "test_ai_speech_elevenlabs"
+      }
+    ]
+  },
   "@molecule/api-ai-speech-llm": {
-    "implementation": ["php/packages/ai-speech-llm/src/Providers/LlmSpeech.php"],
+    "implementation": [
+      "php/packages/ai-speech-llm/src/Providers/LlmSpeech.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -469,12 +833,50 @@
     ]
   },
   "@molecule/api-ai-speech-molecule": {
-    "implementation": ["php/packages/ai-speech-molecule/src/Providers/HostedSpeech.php"],
+    "implementation": [
+      "php/packages/ai-speech-molecule/src/Providers/HostedSpeech.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/HostedTest.php",
         "case": "test_speech"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-nemo-speech": {
+    "implementation": [
+      "php/packages/ai-speech-nemo-speech/src/Providers/NemoSpeech.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiSpeechProvidersTest.php",
+        "case": "test_ai_speech_nemo_speech"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-openai": {
+    "implementation": [
+      "php/packages/ai-speech-openai/src/Providers/OpenAISpeech.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiSpeechProvidersTest.php",
+        "case": "test_ai_speech_openai"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-whistle": {
+    "implementation": [
+      "php/packages/ai-speech-whistle/src/Providers/WhistleSpeech.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiSpeechProvidersTest.php",
+        "case": "test_ai_speech_whistle"
       }
     ]
   },
@@ -492,7 +894,9 @@
     ]
   },
   "@molecule/api-ai-summarization-llm": {
-    "implementation": ["php/packages/ai-summarization-llm/src/Providers/LlmSummary.php"],
+    "implementation": [
+      "php/packages/ai-summarization-llm/src/Providers/LlmSummary.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -502,12 +906,34 @@
     ]
   },
   "@molecule/api-ai-summarization-molecule": {
-    "implementation": ["php/packages/ai-summarization-molecule/src/Providers/HostedSummary.php"],
+    "implementation": [
+      "php/packages/ai-summarization-molecule/src/Providers/HostedSummary.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/HostedTest.php",
         "case": "test_summary"
+      }
+    ]
+  },
+  "@molecule/api-ai-tools": {
+    "implementation": [
+      "php/packages/ai-tools/src/AITools/ExecutionBackend.php",
+      "php/packages/ai-tools/src/AITools/InputNormalizer.php",
+      "php/packages/ai-tools/src/AITools/LineDiff.php",
+      "php/packages/ai-tools/src/AITools/LocalBackend.php",
+      "php/packages/ai-tools/src/AITools/SystemPrompt.php",
+      "php/packages/ai-tools/src/AITools/ToolCatalog.php",
+      "php/packages/ai-tools/src/AITools/ToolInputError.php",
+      "php/packages/ai-tools/src/AITools/Toolkit.php",
+      "php/packages/ai-tools/src/AITools/Utilities.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AgentToolsRuntimesTest.php",
+        "case": "test_ai_tools_contract"
       }
     ]
   },
@@ -525,12 +951,26 @@
     ]
   },
   "@molecule/api-ai-translation-amazon": {
-    "implementation": ["php/packages/ai-translation-amazon/src/Providers/AmazonTranslate.php"],
+    "implementation": [
+      "php/packages/ai-translation-amazon/src/Providers/AmazonTranslate.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/AwsClientsTest.php",
         "case": "test_translate"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-bergamot": {
+    "implementation": [
+      "php/packages/ai-translation-bergamot/src/Providers/BergamotTranslation.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiEmbeddingsVectorTranslationTest.php",
+        "case": "test_ai_translation_bergamot"
       }
     ]
   },
@@ -561,7 +1001,9 @@
     ]
   },
   "@molecule/api-ai-translation-llm": {
-    "implementation": ["php/packages/ai-translation-llm/src/Providers/LlmTranslation.php"],
+    "implementation": [
+      "php/packages/ai-translation-llm/src/Providers/LlmTranslation.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -570,8 +1012,22 @@
       }
     ]
   },
+  "@molecule/api-ai-translation-madlad": {
+    "implementation": [
+      "php/packages/ai-translation-madlad/src/Providers/MadladTranslation.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiEmbeddingsVectorTranslationTest.php",
+        "case": "test_ai_translation_madlad"
+      }
+    ]
+  },
   "@molecule/api-ai-translation-molecule": {
-    "implementation": ["php/packages/ai-translation-molecule/src/Providers/HostedTranslation.php"],
+    "implementation": [
+      "php/packages/ai-translation-molecule/src/Providers/HostedTranslation.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -594,7 +1050,9 @@
     ]
   },
   "@molecule/api-ai-vector-store-chroma": {
-    "implementation": ["php/packages/ai-vector-store-chroma/src/Providers/Chroma.php"],
+    "implementation": [
+      "php/packages/ai-vector-store-chroma/src/Providers/Chroma.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -604,7 +1062,9 @@
     ]
   },
   "@molecule/api-ai-vector-store-memory": {
-    "implementation": ["php/packages/ai-vector-store-memory/src/Providers/MemoryVectorStore.php"],
+    "implementation": [
+      "php/packages/ai-vector-store-memory/src/Providers/MemoryVectorStore.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -614,12 +1074,26 @@
     ]
   },
   "@molecule/api-ai-vector-store-pgvector": {
-    "implementation": ["php/packages/ai-vector-store-pgvector/src/Providers/PgVector.php"],
+    "implementation": [
+      "php/packages/ai-vector-store-pgvector/src/Providers/PgVector.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/VectorTest.php",
         "case": "test_pgvector"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-pinecone": {
+    "implementation": [
+      "php/packages/ai-vector-store-pinecone/src/Providers/PineconeVectorStore.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiEmbeddingsVectorTranslationTest.php",
+        "case": "test_ai_vector_store_pinecone"
       }
     ]
   },
@@ -636,8 +1110,83 @@
       }
     ]
   },
+  "@molecule/api-ai-video-generation-kandinsky": {
+    "implementation": [
+      "php/packages/ai-video-generation-kandinsky/src/Providers/KandinskyVideoGeneration.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiImageVideoProvidersTest.php",
+        "case": "test_ai_video_generation_kandinsky"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation-ltx": {
+    "implementation": [
+      "php/packages/ai-video-generation-ltx/src/Providers/LtxVideoGeneration.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiImageVideoProvidersTest.php",
+        "case": "test_ai_video_generation_ltx"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation-minimax": {
+    "implementation": [
+      "php/packages/ai-video-generation-minimax/src/Providers/MiniMaxVideoGeneration.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiImageVideoProvidersTest.php",
+        "case": "test_ai_video_generation_minimax"
+      }
+    ]
+  },
+  "@molecule/api-ai-workflow-engine": {
+    "implementation": [
+      "php/packages/ai-workflow-engine/src/AI/SafeConditionEvaluator.php",
+      "php/packages/ai-workflow-engine/src/AI/WorkflowEngine.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiPipelinesAgentsTest.php",
+        "case": "test_ai_workflow_engine"
+      }
+    ]
+  },
+  "@molecule/api-ai-xai": {
+    "implementation": [
+      "php/packages/ai-xai/src/AI/XAI.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_xai"
+      }
+    ]
+  },
+  "@molecule/api-ai-zhipu": {
+    "implementation": [
+      "php/packages/ai-zhipu/src/AI/Zhipu.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AiChatProvidersTest.php",
+        "case": "test_ai_zhipu"
+      }
+    ]
+  },
   "@molecule/api-analytics": {
-    "implementation": ["php/packages/analytics/src/Core/Analytics.php"],
+    "implementation": [
+      "php/packages/analytics/src/Core/Analytics.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -647,7 +1196,9 @@
     ]
   },
   "@molecule/api-analytics-axiom": {
-    "implementation": ["php/packages/analytics-axiom/src/Providers/Axiom.php"],
+    "implementation": [
+      "php/packages/analytics-axiom/src/Providers/Axiom.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -657,7 +1208,9 @@
     ]
   },
   "@molecule/api-analytics-http": {
-    "implementation": ["php/packages/analytics-http/src/Providers/HttpAnalytics.php"],
+    "implementation": [
+      "php/packages/analytics-http/src/Providers/HttpAnalytics.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -667,7 +1220,9 @@
     ]
   },
   "@molecule/api-analytics-mixpanel": {
-    "implementation": ["php/packages/analytics-mixpanel/src/Providers/Mixpanel.php"],
+    "implementation": [
+      "php/packages/analytics-mixpanel/src/Providers/Mixpanel.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -677,7 +1232,9 @@
     ]
   },
   "@molecule/api-analytics-posthog": {
-    "implementation": ["php/packages/analytics-posthog/src/Providers/PostHog.php"],
+    "implementation": [
+      "php/packages/analytics-posthog/src/Providers/PostHog.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -725,6 +1282,19 @@
       }
     ]
   },
+  "@molecule/api-billing-routes": {
+    "implementation": [
+      "php/packages/billing-routes/src/Middleware/BillingRoutes.php",
+      "php/packages/billing-routes/src/Middleware/BillingTiers.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/BillingRoutesContractTest.php",
+        "case": "test_billing_routes_contract"
+      }
+    ]
+  },
   "@molecule/api-bond": {
     "implementation": [
       "php/packages/bond/src/Bonds.php",
@@ -750,6 +1320,32 @@
       }
     ]
   },
+  "@molecule/api-bonds-default-express": {
+    "implementation": [
+      "php/packages/bonds-default-express/src/Bonds/ExpressBillingRouter.php",
+      "php/packages/bonds-default-express/src/Bonds/ExpressDefaultBonds.php",
+      "php/packages/bonds-default-express/src/Bonds/ExpressHandlers.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServerAndBondsDefaultTest.php",
+        "case": "test_bonds_default_express"
+      }
+    ]
+  },
+  "@molecule/api-bonds-default-hono": {
+    "implementation": [
+      "php/packages/bonds-default-hono/src/Bonds/HonoDefaultBonds.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServerAndBondsDefaultTest.php",
+        "case": "test_bonds_default_hono"
+      }
+    ]
+  },
   "@molecule/api-breach-check": {
     "implementation": [
       "php/packages/breach-check/src/Utilities/BreachCheck.php",
@@ -764,7 +1360,9 @@
     ]
   },
   "@molecule/api-cache": {
-    "implementation": ["php/packages/cache/src/Core/Cache.php"],
+    "implementation": [
+      "php/packages/cache/src/Core/Cache.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -788,7 +1386,9 @@
     ]
   },
   "@molecule/api-cache-memory": {
-    "implementation": ["php/packages/cache-memory/src/Providers/MemoryCache.php"],
+    "implementation": [
+      "php/packages/cache-memory/src/Providers/MemoryCache.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -812,7 +1412,9 @@
     ]
   },
   "@molecule/api-calendar": {
-    "implementation": ["php/packages/calendar/src/Core/Calendar.php"],
+    "implementation": [
+      "php/packages/calendar/src/Core/Calendar.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -821,8 +1423,36 @@
       }
     ]
   },
+  "@molecule/api-calendar-google": {
+    "implementation": [
+      "php/packages/calendar-google/src/Providers/GoogleCalendar.php",
+      "php/packages/calendar-google/src/Providers/GoogleCalendarHttpException.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CalendarProvidersTest.php",
+        "case": "test_calendar_google"
+      }
+    ]
+  },
+  "@molecule/api-calendar-microsoft": {
+    "implementation": [
+      "php/packages/calendar-microsoft/src/Providers/MicrosoftCalendar.php",
+      "php/packages/calendar-microsoft/src/Providers/MicrosoftCalendarHttpException.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/CalendarProvidersTest.php",
+        "case": "test_calendar_microsoft"
+      }
+    ]
+  },
   "@molecule/api-channel": {
-    "implementation": ["php/packages/channel/src/Core/Channel.php"],
+    "implementation": [
+      "php/packages/channel/src/Core/Channel.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -832,7 +1462,9 @@
     ]
   },
   "@molecule/api-channel-capture": {
-    "implementation": ["php/packages/channel-capture/src/Providers/ChannelCapture.php"],
+    "implementation": [
+      "php/packages/channel-capture/src/Providers/ChannelCapture.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -841,8 +1473,70 @@
       }
     ]
   },
+  "@molecule/api-channel-discord": {
+    "implementation": [
+      "php/packages/channel-discord/src/Providers/DiscordChannel.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ChannelProvidersTest.php",
+        "case": "test_channel_discord"
+      }
+    ]
+  },
+  "@molecule/api-channel-messenger": {
+    "implementation": [
+      "php/packages/channel-messenger/src/Providers/MessengerChannel.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ChannelProvidersTest.php",
+        "case": "test_channel_messenger"
+      }
+    ]
+  },
+  "@molecule/api-channel-slack": {
+    "implementation": [
+      "php/packages/channel-slack/src/Providers/SlackChannel.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ChannelProvidersTest.php",
+        "case": "test_channel_slack"
+      }
+    ]
+  },
+  "@molecule/api-channel-telegram": {
+    "implementation": [
+      "php/packages/channel-telegram/src/Providers/TelegramChannel.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ChannelProvidersTest.php",
+        "case": "test_channel_telegram"
+      }
+    ]
+  },
+  "@molecule/api-channel-whatsapp": {
+    "implementation": [
+      "php/packages/channel-whatsapp/src/Providers/WhatsAppChannel.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ChannelProvidersTest.php",
+        "case": "test_channel_whatsapp"
+      }
+    ]
+  },
   "@molecule/api-ci-github-actions": {
-    "implementation": ["php/packages/ci-github-actions/src/CI/Actions.php"],
+    "implementation": [
+      "php/packages/ci-github-actions/src/CI/Actions.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -877,8 +1571,22 @@
       }
     ]
   },
+  "@molecule/api-compliance-gdpr": {
+    "implementation": [
+      "php/packages/compliance-gdpr/src/Providers/GdprCompliance.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DomainDataProvidersTest.php",
+        "case": "test_compliance_gdpr"
+      }
+    ]
+  },
   "@molecule/api-config": {
-    "implementation": ["php/packages/config/src/Core/Config.php"],
+    "implementation": [
+      "php/packages/config/src/Core/Config.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -888,7 +1596,9 @@
     ]
   },
   "@molecule/api-config-env": {
-    "implementation": ["php/packages/config-env/src/Providers/EnvConfig.php"],
+    "implementation": [
+      "php/packages/config-env/src/Providers/EnvConfig.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -898,7 +1608,9 @@
     ]
   },
   "@molecule/api-content": {
-    "implementation": ["php/packages/content/src/Core/Content.php"],
+    "implementation": [
+      "php/packages/content/src/Core/Content.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -907,8 +1619,23 @@
       }
     ]
   },
+  "@molecule/api-content-markdown": {
+    "implementation": [
+      "php/packages/content-markdown/src/Providers/ContentValidationError.php",
+      "php/packages/content-markdown/src/Providers/MarkdownContent.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DomainDataProvidersTest.php",
+        "case": "test_content_markdown"
+      }
+    ]
+  },
   "@molecule/api-content-moderation": {
-    "implementation": ["php/packages/content-moderation/src/Core/ContentModeration.php"],
+    "implementation": [
+      "php/packages/content-moderation/src/Core/ContentModeration.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -930,7 +1657,9 @@
     ]
   },
   "@molecule/api-content-moderation-openai": {
-    "implementation": ["php/packages/content-moderation-openai/src/Providers/OpenaiClassifier.php"],
+    "implementation": [
+      "php/packages/content-moderation-openai/src/Providers/OpenaiClassifier.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -940,7 +1669,9 @@
     ]
   },
   "@molecule/api-cron": {
-    "implementation": ["php/packages/cron/src/Core/Cron.php"],
+    "implementation": [
+      "php/packages/cron/src/Core/Cron.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1005,7 +1736,9 @@
     ]
   },
   "@molecule/api-database-mysql": {
-    "implementation": ["php/packages/database-mysql/src/Providers/MysqlStore.php"],
+    "implementation": [
+      "php/packages/database-mysql/src/Providers/MysqlStore.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1015,7 +1748,9 @@
     ]
   },
   "@molecule/api-database-postgresql": {
-    "implementation": ["php/packages/database-postgresql/src/Providers/PostgresStore.php"],
+    "implementation": [
+      "php/packages/database-postgresql/src/Providers/PostgresStore.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1025,7 +1760,9 @@
     ]
   },
   "@molecule/api-database-sqlite": {
-    "implementation": ["php/packages/database-sqlite/src/Providers/SqliteStore.php"],
+    "implementation": [
+      "php/packages/database-sqlite/src/Providers/SqliteStore.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1035,7 +1772,9 @@
     ]
   },
   "@molecule/api-deploy-rollout": {
-    "implementation": ["php/packages/deploy-rollout/src/Core/DeployRollout.php"],
+    "implementation": [
+      "php/packages/deploy-rollout/src/Core/DeployRollout.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1045,7 +1784,9 @@
     ]
   },
   "@molecule/api-deploy-target": {
-    "implementation": ["php/packages/deploy-target/src/Core/DeployTarget.php"],
+    "implementation": [
+      "php/packages/deploy-target/src/Core/DeployTarget.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1068,7 +1809,9 @@
     ]
   },
   "@molecule/api-document-text-molecule": {
-    "implementation": ["php/packages/document-text-molecule/src/Providers/HostedDocumentText.php"],
+    "implementation": [
+      "php/packages/document-text-molecule/src/Providers/HostedDocumentText.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1087,6 +1830,18 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-drug-database\""
+      }
+    ]
+  },
+  "@molecule/api-drug-database-rxnorm": {
+    "implementation": [
+      "php/packages/drug-database-rxnorm/src/Providers/RxNormDrugDatabase.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VideoWearableHealthEsignTest.php",
+        "case": "test_drug_database_rxnorm"
       }
     ]
   },
@@ -1127,7 +1882,9 @@
     ]
   },
   "@molecule/api-emails-capture": {
-    "implementation": ["php/packages/emails-capture/src/Providers/EmailCapture.php"],
+    "implementation": [
+      "php/packages/emails-capture/src/Providers/EmailCapture.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1137,7 +1894,9 @@
     ]
   },
   "@molecule/api-emails-inbound": {
-    "implementation": ["php/packages/emails-inbound/src/Core/EmailsInbound.php"],
+    "implementation": [
+      "php/packages/emails-inbound/src/Core/EmailsInbound.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1146,8 +1905,50 @@
       }
     ]
   },
+  "@molecule/api-emails-inbound-agentmail": {
+    "implementation": [
+      "php/packages/emails-inbound-agentmail/src/Providers/AgentMailInbound.php",
+      "php/packages/emails-inbound-agentmail/src/Providers/AgentMailInboundApiError.php",
+      "php/packages/emails-inbound-agentmail/src/Providers/AgentMailInboundUtilities.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/InboundEmailProvidersTest.php",
+        "case": "test_emails_inbound_agentmail"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-mailgun": {
+    "implementation": [
+      "php/packages/emails-inbound-mailgun/src/Providers/MailgunInbound.php",
+      "php/packages/emails-inbound-mailgun/src/Providers/MailgunInboundUtilities.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/InboundEmailProvidersTest.php",
+        "case": "test_emails_inbound_mailgun"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-ses": {
+    "implementation": [
+      "php/packages/emails-inbound-ses/src/Providers/SesInbound.php",
+      "php/packages/emails-inbound-ses/src/Providers/SesInboundUtilities.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/InboundEmailProvidersTest.php",
+        "case": "test_emails_inbound_ses"
+      }
+    ]
+  },
   "@molecule/api-emails-mailgun": {
-    "implementation": ["php/packages/emails-mailgun/src/Providers/Mailgun.php"],
+    "implementation": [
+      "php/packages/emails-mailgun/src/Providers/Mailgun.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1157,7 +1958,9 @@
     ]
   },
   "@molecule/api-emails-resend": {
-    "implementation": ["php/packages/emails-resend/src/Providers/ResendMail.php"],
+    "implementation": [
+      "php/packages/emails-resend/src/Providers/ResendMail.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1167,7 +1970,9 @@
     ]
   },
   "@molecule/api-emails-sendgrid": {
-    "implementation": ["php/packages/emails-sendgrid/src/Providers/SendGrid.php"],
+    "implementation": [
+      "php/packages/emails-sendgrid/src/Providers/SendGrid.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1177,7 +1982,9 @@
     ]
   },
   "@molecule/api-emails-sendmail": {
-    "implementation": ["php/packages/emails-sendmail/src/Providers/Sendmail.php"],
+    "implementation": [
+      "php/packages/emails-sendmail/src/Providers/Sendmail.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1214,7 +2021,9 @@
     ]
   },
   "@molecule/api-encryption-aes": {
-    "implementation": ["php/packages/encryption-aes/src/Providers/Aes.php"],
+    "implementation": [
+      "php/packages/encryption-aes/src/Providers/Aes.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1229,12 +2038,27 @@
     ]
   },
   "@molecule/api-encryption-webcrypto": {
-    "implementation": ["php/packages/encryption-webcrypto/src/Providers/WebCrypto.php"],
+    "implementation": [
+      "php/packages/encryption-webcrypto/src/Providers/WebCrypto.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/EncryptionTest.php",
         "case": "test_interop"
+      }
+    ]
+  },
+  "@molecule/api-entitlements": {
+    "implementation": [
+      "php/packages/entitlements/src/Core/Entitlements.php",
+      "php/packages/entitlements/src/Core/TierRegistry.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EntitlementsContractTest.php",
+        "case": "test_entitlements_contract"
       }
     ]
   },
@@ -1251,8 +2075,49 @@
       }
     ]
   },
+  "@molecule/api-equity-prices-alpha-vantage": {
+    "implementation": [
+      "php/packages/equity-prices-alpha-vantage/src/Providers/AlphaVantageEquityPrices.php",
+      "php/packages/equity-prices-alpha-vantage/src/Providers/AlphaVantageEquityPricesException.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EquityPricesProvidersTest.php",
+        "case": "test_equity_prices_alpha_vantage"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-iex": {
+    "implementation": [
+      "php/packages/equity-prices-iex/src/Providers/IexEquityPrices.php",
+      "php/packages/equity-prices-iex/src/Providers/IexEquityPricesException.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EquityPricesProvidersTest.php",
+        "case": "test_equity_prices_iex"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-polygon": {
+    "implementation": [
+      "php/packages/equity-prices-polygon/src/Providers/PolygonEquityPrices.php",
+      "php/packages/equity-prices-polygon/src/Providers/PolygonEquityPricesException.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EquityPricesProvidersTest.php",
+        "case": "test_equity_prices_polygon"
+      }
+    ]
+  },
   "@molecule/api-error-tracking": {
-    "implementation": ["php/packages/error-tracking/src/Core/ErrorTracking.php"],
+    "implementation": [
+      "php/packages/error-tracking/src/Core/ErrorTracking.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1262,7 +2127,9 @@
     ]
   },
   "@molecule/api-error-tracking-console": {
-    "implementation": ["php/packages/error-tracking-console/src/Providers/ConsoleTracker.php"],
+    "implementation": [
+      "php/packages/error-tracking-console/src/Providers/ConsoleTracker.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1272,7 +2139,9 @@
     ]
   },
   "@molecule/api-error-tracking-sentry": {
-    "implementation": ["php/packages/error-tracking-sentry/src/Providers/SentryTracker.php"],
+    "implementation": [
+      "php/packages/error-tracking-sentry/src/Providers/SentryTracker.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1294,8 +2163,22 @@
       }
     ]
   },
+  "@molecule/api-esign-hellosign": {
+    "implementation": [
+      "php/packages/esign-hellosign/src/Providers/HelloSignEsign.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VideoWearableHealthEsignTest.php",
+        "case": "test_esign_hellosign"
+      }
+    ]
+  },
   "@molecule/api-external-auth": {
-    "implementation": ["php/packages/external-auth/src/Core/ExternalAuth.php"],
+    "implementation": [
+      "php/packages/external-auth/src/Core/ExternalAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1305,7 +2188,9 @@
     ]
   },
   "@molecule/api-external-auth-supabase": {
-    "implementation": ["php/packages/external-auth-supabase/src/Providers/Supabase.php"],
+    "implementation": [
+      "php/packages/external-auth-supabase/src/Providers/Supabase.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1328,7 +2213,9 @@
     ]
   },
   "@molecule/api-feature-flags-database": {
-    "implementation": ["php/packages/feature-flags-database/src/Providers/DatabaseFlags.php"],
+    "implementation": [
+      "php/packages/feature-flags-database/src/Providers/DatabaseFlags.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1347,6 +2234,19 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-flights\""
+      }
+    ]
+  },
+  "@molecule/api-flights-amadeus": {
+    "implementation": [
+      "php/packages/flights-amadeus/src/Providers/AmadeusFlights.php",
+      "php/packages/flights-amadeus/src/Providers/AmadeusFlightsError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ShippingTravelProvidersTest.php",
+        "case": "test_flights_amadeus"
       }
     ]
   },
@@ -1390,7 +2290,9 @@
     ]
   },
   "@molecule/api-geolocation": {
-    "implementation": ["php/packages/geolocation/src/Core/Geolocation.php"],
+    "implementation": [
+      "php/packages/geolocation/src/Core/Geolocation.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1400,7 +2302,9 @@
     ]
   },
   "@molecule/api-geolocation-google": {
-    "implementation": ["php/packages/geolocation-google/src/Providers/GoogleMaps.php"],
+    "implementation": [
+      "php/packages/geolocation-google/src/Providers/GoogleMaps.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1410,7 +2314,9 @@
     ]
   },
   "@molecule/api-geolocation-mapbox": {
-    "implementation": ["php/packages/geolocation-mapbox/src/Providers/Mapbox.php"],
+    "implementation": [
+      "php/packages/geolocation-mapbox/src/Providers/Mapbox.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1420,7 +2326,9 @@
     ]
   },
   "@molecule/api-geolocation-molecule": {
-    "implementation": ["php/packages/geolocation-molecule/src/Providers/HostedGeolocation.php"],
+    "implementation": [
+      "php/packages/geolocation-molecule/src/Providers/HostedGeolocation.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1456,7 +2364,9 @@
     ]
   },
   "@molecule/api-git-provider": {
-    "implementation": ["php/packages/git-provider/src/Core/GitProvider.php"],
+    "implementation": [
+      "php/packages/git-provider/src/Core/GitProvider.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1530,6 +2440,19 @@
       }
     ]
   },
+  "@molecule/api-hotels-amadeus": {
+    "implementation": [
+      "php/packages/hotels-amadeus/src/Providers/AmadeusHotels.php",
+      "php/packages/hotels-amadeus/src/Providers/AmadeusHotelsError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ShippingTravelProvidersTest.php",
+        "case": "test_hotels_amadeus"
+      }
+    ]
+  },
   "@molecule/api-http": {
     "implementation": [
       "php/packages/http/src/Core/ClientContract.php",
@@ -1587,7 +2510,9 @@
     ]
   },
   "@molecule/api-i18n-simple": {
-    "implementation": ["php/packages/i18n-simple/src/Providers/SimpleI18n.php"],
+    "implementation": [
+      "php/packages/i18n-simple/src/Providers/SimpleI18n.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1597,7 +2522,9 @@
     ]
   },
   "@molecule/api-image": {
-    "implementation": ["php/packages/image/src/Core/Image.php"],
+    "implementation": [
+      "php/packages/image/src/Core/Image.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1607,7 +2534,9 @@
     ]
   },
   "@molecule/api-image-molecule": {
-    "implementation": ["php/packages/image-molecule/src/Providers/HostedImage.php"],
+    "implementation": [
+      "php/packages/image-molecule/src/Providers/HostedImage.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1629,8 +2558,23 @@
       }
     ]
   },
+  "@molecule/api-import-export-csv": {
+    "implementation": [
+      "php/packages/import-export-csv/src/Providers/CsvCodec.php",
+      "php/packages/import-export-csv/src/Providers/CsvImportExport.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DomainDataProvidersTest.php",
+        "case": "test_import_export_csv"
+      }
+    ]
+  },
   "@molecule/api-instance-leadership": {
-    "implementation": ["php/packages/instance-leadership/src/Core/InstanceLeadership.php"],
+    "implementation": [
+      "php/packages/instance-leadership/src/Core/InstanceLeadership.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1671,7 +2615,9 @@
     ]
   },
   "@molecule/api-jwt-jsonwebtoken": {
-    "implementation": ["php/packages/jwt-jsonwebtoken/src/Providers/JsonWebToken.php"],
+    "implementation": [
+      "php/packages/jwt-jsonwebtoken/src/Providers/JsonWebToken.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1681,7 +2627,9 @@
     ]
   },
   "@molecule/api-jwt-webcrypto": {
-    "implementation": ["php/packages/jwt-webcrypto/src/Providers/WebCryptoJwt.php"],
+    "implementation": [
+      "php/packages/jwt-webcrypto/src/Providers/WebCryptoJwt.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1691,7 +2639,9 @@
     ]
   },
   "@molecule/api-kyc": {
-    "implementation": ["php/packages/kyc/src/Core/Kyc.php"],
+    "implementation": [
+      "php/packages/kyc/src/Core/Kyc.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1700,8 +2650,22 @@
       }
     ]
   },
+  "@molecule/api-kyc-stripe-identity": {
+    "implementation": [
+      "php/packages/kyc-stripe-identity/src/Providers/StripeIdentityKyc.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PaymentsKycProvidersTest.php",
+        "case": "test_kyc_stripe_identity"
+      }
+    ]
+  },
   "@molecule/api-locales-ai": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1711,7 +2675,9 @@
     ]
   },
   "@molecule/api-locales-ai-anthropic": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1721,7 +2687,9 @@
     ]
   },
   "@molecule/api-locales-ai-conversation": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1731,7 +2699,9 @@
     ]
   },
   "@molecule/api-locales-analytics": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1741,7 +2711,9 @@
     ]
   },
   "@molecule/api-locales-body-parser": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1751,7 +2723,9 @@
     ]
   },
   "@molecule/api-locales-cache": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1761,7 +2735,9 @@
     ]
   },
   "@molecule/api-locales-code-sandbox": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1771,7 +2747,9 @@
     ]
   },
   "@molecule/api-locales-code-sandbox-docker": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1781,7 +2759,9 @@
     ]
   },
   "@molecule/api-locales-config": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1791,7 +2771,9 @@
     ]
   },
   "@molecule/api-locales-database": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1801,7 +2783,9 @@
     ]
   },
   "@molecule/api-locales-device": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1811,7 +2795,9 @@
     ]
   },
   "@molecule/api-locales-emails": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1821,7 +2807,9 @@
     ]
   },
   "@molecule/api-locales-monitoring": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1831,7 +2819,9 @@
     ]
   },
   "@molecule/api-locales-notifications": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1841,7 +2831,9 @@
     ]
   },
   "@molecule/api-locales-payment": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1851,7 +2843,9 @@
     ]
   },
   "@molecule/api-locales-payments-google": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1861,7 +2855,9 @@
     ]
   },
   "@molecule/api-locales-payments-stripe": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1871,7 +2867,9 @@
     ]
   },
   "@molecule/api-locales-product": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1881,7 +2879,9 @@
     ]
   },
   "@molecule/api-locales-project": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1891,7 +2891,9 @@
     ]
   },
   "@molecule/api-locales-property": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1901,7 +2903,9 @@
     ]
   },
   "@molecule/api-locales-queue": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1911,7 +2915,9 @@
     ]
   },
   "@molecule/api-locales-queue-rabbitmq": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1921,7 +2927,9 @@
     ]
   },
   "@molecule/api-locales-resource": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1931,7 +2939,9 @@
     ]
   },
   "@molecule/api-locales-resource-api-key": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1941,7 +2951,9 @@
     ]
   },
   "@molecule/api-locales-resource-course": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1951,7 +2963,9 @@
     ]
   },
   "@molecule/api-locales-resource-grade": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1961,7 +2975,9 @@
     ]
   },
   "@molecule/api-locales-resource-message": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1971,7 +2987,9 @@
     ]
   },
   "@molecule/api-locales-resource-version-history": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1981,7 +2999,9 @@
     ]
   },
   "@molecule/api-locales-scheduler": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -1991,7 +3011,9 @@
     ]
   },
   "@molecule/api-locales-secrets": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2001,7 +3023,9 @@
     ]
   },
   "@molecule/api-locales-secrets-doppler": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2011,7 +3035,9 @@
     ]
   },
   "@molecule/api-locales-status-page": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2021,7 +3047,9 @@
     ]
   },
   "@molecule/api-locales-tag": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2031,7 +3059,9 @@
     ]
   },
   "@molecule/api-locales-trash": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2041,7 +3071,9 @@
     ]
   },
   "@molecule/api-locales-uploads": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2051,7 +3083,9 @@
     ]
   },
   "@molecule/api-locales-user": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2061,7 +3095,9 @@
     ]
   },
   "@molecule/api-locales-user-payments": {
-    "implementation": ["php/packages/i18n/src/Catalogs/Locales.php"],
+    "implementation": [
+      "php/packages/i18n/src/Catalogs/Locales.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2071,7 +3107,9 @@
     ]
   },
   "@molecule/api-logger": {
-    "implementation": ["php/packages/logger/src/Core/Logger.php"],
+    "implementation": [
+      "php/packages/logger/src/Core/Logger.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2081,7 +3119,9 @@
     ]
   },
   "@molecule/api-logger-axiom": {
-    "implementation": ["php/packages/logger-axiom/src/Providers/AxiomLogger.php"],
+    "implementation": [
+      "php/packages/logger-axiom/src/Providers/AxiomLogger.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2091,7 +3131,9 @@
     ]
   },
   "@molecule/api-logger-console": {
-    "implementation": ["php/packages/logger-console/src/Providers/ConsoleLogger.php"],
+    "implementation": [
+      "php/packages/logger-console/src/Providers/ConsoleLogger.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2101,7 +3143,9 @@
     ]
   },
   "@molecule/api-logger-loglevel": {
-    "implementation": ["php/packages/logger-loglevel/src/Providers/Loglevel.php"],
+    "implementation": [
+      "php/packages/logger-loglevel/src/Providers/Loglevel.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2111,7 +3155,9 @@
     ]
   },
   "@molecule/api-logger-pino": {
-    "implementation": ["php/packages/logger-pino/src/Providers/Pino.php"],
+    "implementation": [
+      "php/packages/logger-pino/src/Providers/Pino.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2121,7 +3167,9 @@
     ]
   },
   "@molecule/api-logger-winston": {
-    "implementation": ["php/packages/logger-winston/src/Providers/Winston.php"],
+    "implementation": [
+      "php/packages/logger-winston/src/Providers/Winston.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2144,7 +3192,9 @@
     ]
   },
   "@molecule/api-middleware-analytics": {
-    "implementation": ["php/packages/middleware-analytics/src/Middleware/RequestAnalytics.php"],
+    "implementation": [
+      "php/packages/middleware-analytics/src/Middleware/RequestAnalytics.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2154,7 +3204,9 @@
     ]
   },
   "@molecule/api-middleware-body-parser": {
-    "implementation": ["php/packages/middleware-body-parser/src/Middleware/BodyParser.php"],
+    "implementation": [
+      "php/packages/middleware-body-parser/src/Middleware/BodyParser.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2189,7 +3241,9 @@
     ]
   },
   "@molecule/api-middleware-cookie-parser": {
-    "implementation": ["php/packages/middleware-cookie-parser/src/Middleware/CookieParser.php"],
+    "implementation": [
+      "php/packages/middleware-cookie-parser/src/Middleware/CookieParser.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2230,7 +3284,9 @@
     ]
   },
   "@molecule/api-middleware-cors": {
-    "implementation": ["php/packages/middleware-cors/src/Middleware/Cors.php"],
+    "implementation": [
+      "php/packages/middleware-cors/src/Middleware/Cors.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2271,7 +3327,9 @@
     ]
   },
   "@molecule/api-middleware-request-logging": {
-    "implementation": ["php/packages/middleware-request-logging/src/Middleware/RequestLogging.php"],
+    "implementation": [
+      "php/packages/middleware-request-logging/src/Middleware/RequestLogging.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2293,6 +3351,18 @@
       }
     ]
   },
+  "@molecule/api-model-hosting": {
+    "implementation": [
+      "php/packages/model-hosting/src/Core/ModelHosting.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ModelHostingContractTest.php",
+        "case": "test_model_hosting_contract"
+      }
+    ]
+  },
   "@molecule/api-monitoring": {
     "implementation": [
       "php/packages/monitoring/src/Core/Monitoring.php",
@@ -2307,7 +3377,9 @@
     ]
   },
   "@molecule/api-monitoring-default": {
-    "implementation": ["php/packages/monitoring-default/src/Providers/DefaultMonitoring.php"],
+    "implementation": [
+      "php/packages/monitoring-default/src/Providers/DefaultMonitoring.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2329,8 +3401,22 @@
       }
     ]
   },
+  "@molecule/api-multi-tenancy-schema": {
+    "implementation": [
+      "php/packages/multi-tenancy-schema/src/Providers/SchemaMultiTenancy.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DomainDataProvidersTest.php",
+        "case": "test_multi_tenancy_schema"
+      }
+    ]
+  },
   "@molecule/api-notification-center": {
-    "implementation": ["php/packages/notification-center/src/Core/NotificationCenter.php"],
+    "implementation": [
+      "php/packages/notification-center/src/Core/NotificationCenter.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2352,7 +3438,9 @@
     ]
   },
   "@molecule/api-notifications": {
-    "implementation": ["php/packages/notifications/src/Core/Notifications.php"],
+    "implementation": [
+      "php/packages/notifications/src/Core/Notifications.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2362,7 +3450,9 @@
     ]
   },
   "@molecule/api-notifications-preferences": {
-    "implementation": ["php/packages/notifications-preferences/src/TopicPreferences.php"],
+    "implementation": [
+      "php/packages/notifications-preferences/src/TopicPreferences.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2385,7 +3475,9 @@
     ]
   },
   "@molecule/api-notifications-webhook": {
-    "implementation": ["php/packages/notifications-webhook/src/Providers/WebhookNotifications.php"],
+    "implementation": [
+      "php/packages/notifications-webhook/src/Providers/WebhookNotifications.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2407,8 +3499,23 @@
       }
     ]
   },
+  "@molecule/api-nutrition-database-open-food-facts": {
+    "implementation": [
+      "php/packages/nutrition-database-open-food-facts/src/Providers/OpenFoodFactsNutrition.php",
+      "php/packages/nutrition-database-open-food-facts/src/Providers/OpenFoodFactsRateLimitedError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VideoWearableHealthEsignTest.php",
+        "case": "test_nutrition_database_open_food_facts"
+      }
+    ]
+  },
   "@molecule/api-oauth": {
-    "implementation": ["php/packages/oauth/src/Core/OAuthProvider.php"],
+    "implementation": [
+      "php/packages/oauth/src/Core/OAuthProvider.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2469,7 +3576,9 @@
     ]
   },
   "@molecule/api-oauth-client-generic": {
-    "implementation": ["php/packages/oauth-client-generic/src/Providers/GenericOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-client-generic/src/Providers/GenericOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2479,7 +3588,9 @@
     ]
   },
   "@molecule/api-oauth-discord": {
-    "implementation": ["php/packages/oauth-discord/src/Providers/DiscordOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-discord/src/Providers/DiscordOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2489,7 +3600,9 @@
     ]
   },
   "@molecule/api-oauth-facebook": {
-    "implementation": ["php/packages/oauth-facebook/src/Providers/FacebookOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-facebook/src/Providers/FacebookOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2499,7 +3612,9 @@
     ]
   },
   "@molecule/api-oauth-github": {
-    "implementation": ["php/packages/oauth-github/src/Providers/GitHubOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-github/src/Providers/GitHubOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2509,7 +3624,9 @@
     ]
   },
   "@molecule/api-oauth-gitlab": {
-    "implementation": ["php/packages/oauth-gitlab/src/Providers/GitLabOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-gitlab/src/Providers/GitLabOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2519,7 +3636,9 @@
     ]
   },
   "@molecule/api-oauth-google": {
-    "implementation": ["php/packages/oauth-google/src/Providers/GoogleOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-google/src/Providers/GoogleOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2529,7 +3648,9 @@
     ]
   },
   "@molecule/api-oauth-linkedin": {
-    "implementation": ["php/packages/oauth-linkedin/src/Providers/LinkedInOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-linkedin/src/Providers/LinkedInOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2552,7 +3673,9 @@
     ]
   },
   "@molecule/api-oauth-slack": {
-    "implementation": ["php/packages/oauth-slack/src/Providers/SlackOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-slack/src/Providers/SlackOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2562,7 +3685,9 @@
     ]
   },
   "@molecule/api-oauth-twitter": {
-    "implementation": ["php/packages/oauth-twitter/src/Providers/TwitterOAuth.php"],
+    "implementation": [
+      "php/packages/oauth-twitter/src/Providers/TwitterOAuth.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2585,7 +3710,9 @@
     ]
   },
   "@molecule/api-ocr-llm": {
-    "implementation": ["php/packages/ocr-llm/src/Providers/LlmOcr.php"],
+    "implementation": [
+      "php/packages/ocr-llm/src/Providers/LlmOcr.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2595,7 +3722,9 @@
     ]
   },
   "@molecule/api-ocr-molecule": {
-    "implementation": ["php/packages/ocr-molecule/src/Providers/HostedOcr.php"],
+    "implementation": [
+      "php/packages/ocr-molecule/src/Providers/HostedOcr.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2605,7 +3734,9 @@
     ]
   },
   "@molecule/api-ocr-textract": {
-    "implementation": ["php/packages/ocr-textract/src/Providers/TextractOcr.php"],
+    "implementation": [
+      "php/packages/ocr-textract/src/Providers/TextractOcr.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2615,12 +3746,32 @@
     ]
   },
   "@molecule/api-paracrine": {
-    "implementation": ["php/packages/paracrine/src/Core/Paracrine.php"],
+    "implementation": [
+      "php/packages/paracrine/src/Core/Paracrine.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/ServiceAdaptersTest.php",
         "case": "test_paracrine"
+      }
+    ]
+  },
+  "@molecule/api-paracrine-file": {
+    "implementation": [
+      "php/packages/paracrine-file/src/Providers/FileParacrine.php",
+      "php/packages/paracrine-file/src/Providers/ParacrineCli.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ParacrineFileContractTest.php",
+        "case": "test_paracrine_file_contract"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/ParacrineFileContractTest.php",
+        "case": "test_paracrine_file_cross_runtime_interop"
       }
     ]
   },
@@ -2651,7 +3802,9 @@
     ]
   },
   "@molecule/api-password-scrypt": {
-    "implementation": ["php/packages/password-scrypt/src/Providers/Scrypt.php"],
+    "implementation": [
+      "php/packages/password-scrypt/src/Providers/Scrypt.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2661,12 +3814,27 @@
     ]
   },
   "@molecule/api-payments": {
-    "implementation": ["php/packages/payments/src/Core/Payments.php"],
+    "implementation": [
+      "php/packages/payments/src/Core/Payments.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/ServiceAdaptersTest.php",
         "case": "test_payments"
+      }
+    ]
+  },
+  "@molecule/api-payments-apple": {
+    "implementation": [
+      "php/packages/payments-apple/src/Providers/AppleJws.php",
+      "php/packages/payments-apple/src/Providers/ApplePayments.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PaymentsKycProvidersTest.php",
+        "case": "test_payments_apple"
       }
     ]
   },
@@ -2684,8 +3852,61 @@
       }
     ]
   },
+  "@molecule/api-payments-google": {
+    "implementation": [
+      "php/packages/payments-google/src/Providers/GooglePayments.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PaymentsKycProvidersTest.php",
+        "case": "test_payments_google"
+      }
+    ]
+  },
+  "@molecule/api-payments-paypal": {
+    "implementation": [
+      "php/packages/payments-paypal/src/Providers/PayPalApiError.php",
+      "php/packages/payments-paypal/src/Providers/PayPalPayments.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PaymentsKycProvidersTest.php",
+        "case": "test_payments_paypal"
+      }
+    ]
+  },
+  "@molecule/api-payments-revenuecat": {
+    "implementation": [
+      "php/packages/payments-revenuecat/src/Providers/RevenueCatApiError.php",
+      "php/packages/payments-revenuecat/src/Providers/RevenueCatPayments.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PaymentsKycProvidersTest.php",
+        "case": "test_payments_revenuecat"
+      }
+    ]
+  },
+  "@molecule/api-payments-stripe": {
+    "implementation": [
+      "php/packages/payments-stripe/src/Providers/StripeApiError.php",
+      "php/packages/payments-stripe/src/Providers/StripePayments.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/PaymentsKycProvidersTest.php",
+        "case": "test_payments_stripe"
+      }
+    ]
+  },
   "@molecule/api-payroll-tax-us": {
-    "implementation": ["php/packages/payroll-tax-us/src/Utilities/PayrollTaxUs.php"],
+    "implementation": [
+      "php/packages/payroll-tax-us/src/Utilities/PayrollTaxUs.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2695,7 +3916,9 @@
     ]
   },
   "@molecule/api-pdf": {
-    "implementation": ["php/packages/pdf/src/Core/Pdf.php"],
+    "implementation": [
+      "php/packages/pdf/src/Core/Pdf.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2705,7 +3928,9 @@
     ]
   },
   "@molecule/api-pdf-molecule": {
-    "implementation": ["php/packages/pdf-molecule/src/Providers/HostedPdf.php"],
+    "implementation": [
+      "php/packages/pdf-molecule/src/Providers/HostedPdf.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2728,7 +3953,9 @@
     ]
   },
   "@molecule/api-permissions-casbin": {
-    "implementation": ["php/packages/permissions-casbin/src/Providers/CasbinPermissions.php"],
+    "implementation": [
+      "php/packages/permissions-casbin/src/Providers/CasbinPermissions.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2738,7 +3965,9 @@
     ]
   },
   "@molecule/api-permissions-custom": {
-    "implementation": ["php/packages/permissions-custom/src/Providers/CustomPermissions.php"],
+    "implementation": [
+      "php/packages/permissions-custom/src/Providers/CustomPermissions.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2747,8 +3976,38 @@
       }
     ]
   },
+  "@molecule/api-process-lifecycle": {
+    "implementation": [
+      "php/packages/process-lifecycle/src/Core/ProcessLifecycle.php",
+      "php/packages/process-lifecycle/src/Core/ProcessLifecycleProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ProcessLifecycleContractTest.php",
+        "case": "test_process_lifecycle_core"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle-express": {
+    "implementation": [
+      "php/packages/process-lifecycle-express/src/Providers/ExpressLifecycleHttp.php",
+      "php/packages/process-lifecycle-express/src/Providers/ExpressProcessLifecycle.php",
+      "php/packages/process-lifecycle-express/src/Providers/GracefulShutdown.php",
+      "php/packages/process-lifecycle-express/src/Providers/WarmupGate.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ProcessLifecycleContractTest.php",
+        "case": "test_process_lifecycle_express"
+      }
+    ]
+  },
   "@molecule/api-project-archive": {
-    "implementation": ["php/packages/project-archive/src/Core/ProjectArchive.php"],
+    "implementation": [
+      "php/packages/project-archive/src/Core/ProjectArchive.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2794,7 +4053,9 @@
     ]
   },
   "@molecule/api-push-capture": {
-    "implementation": ["php/packages/push-capture/src/Providers/PushCapture.php"],
+    "implementation": [
+      "php/packages/push-capture/src/Providers/PushCapture.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2830,7 +4091,9 @@
     ]
   },
   "@molecule/api-push-notifications-molecule": {
-    "implementation": ["php/packages/push-notifications-molecule/src/Providers/HostedPush.php"],
+    "implementation": [
+      "php/packages/push-notifications-molecule/src/Providers/HostedPush.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2852,7 +4115,9 @@
     ]
   },
   "@molecule/api-queue": {
-    "implementation": ["php/packages/queue/src/Core/Queue.php"],
+    "implementation": [
+      "php/packages/queue/src/Core/Queue.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2933,7 +4198,9 @@
     ]
   },
   "@molecule/api-rank-score": {
-    "implementation": ["php/packages/rank-score/src/Utilities/RankScore.php"],
+    "implementation": [
+      "php/packages/rank-score/src/Utilities/RankScore.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2955,8 +4222,22 @@
       }
     ]
   },
+  "@molecule/api-rate-limit-memory": {
+    "implementation": [
+      "php/packages/rate-limit-memory/src/Providers/MemoryRateLimit.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/LimitsTest.php",
+        "case": "test_memory"
+      }
+    ]
+  },
   "@molecule/api-rate-limit-redis": {
-    "implementation": ["php/packages/rate-limit-redis/src/Providers/RedisRateLimit.php"],
+    "implementation": [
+      "php/packages/rate-limit-redis/src/Providers/RedisRateLimit.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -2966,7 +4247,9 @@
     ]
   },
   "@molecule/api-realtime": {
-    "implementation": ["php/packages/realtime/src/Realtime/Realtime.php"],
+    "implementation": [
+      "php/packages/realtime/src/Realtime/Realtime.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3012,7 +4295,9 @@
     ]
   },
   "@molecule/api-recurring-schedule": {
-    "implementation": ["php/packages/recurring-schedule/src/Utilities/RecurringSchedule.php"],
+    "implementation": [
+      "php/packages/recurring-schedule/src/Utilities/RecurringSchedule.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3034,8 +4319,37 @@
       }
     ]
   },
+  "@molecule/api-reporting-database": {
+    "implementation": [
+      "php/packages/reporting-database/src/Providers/DatabaseReporting.php",
+      "php/packages/reporting-database/src/Providers/ReportingQueryBuilder.php",
+      "php/packages/reporting-database/src/Providers/ReportingScheduler.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DomainDataProvidersTest.php",
+        "case": "test_reporting_database"
+      }
+    ]
+  },
+  "@molecule/api-resource": {
+    "implementation": [
+      "php/packages/resource/src/Core/ResourceManager.php",
+      "php/packages/resource/src/Core/ResourceSchema.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ResourceContractTest.php",
+        "case": "test_resource_contract"
+      }
+    ]
+  },
   "@molecule/api-resource-address": {
-    "implementation": ["php/packages/resource-address/src/Addresses.php"],
+    "implementation": [
+      "php/packages/resource-address/src/Addresses.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3069,7 +4383,9 @@
     ]
   },
   "@molecule/api-resource-bookmark": {
-    "implementation": ["php/packages/resource-bookmark/src/Bookmarks.php"],
+    "implementation": [
+      "php/packages/resource-bookmark/src/Bookmarks.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3111,7 +4427,9 @@
     ]
   },
   "@molecule/api-resource-feature-flag": {
-    "implementation": ["php/packages/resource-feature-flag/src/FlagResource.php"],
+    "implementation": [
+      "php/packages/resource-feature-flag/src/FlagResource.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3121,7 +4439,9 @@
     ]
   },
   "@molecule/api-resource-follow": {
-    "implementation": ["php/packages/resource-follow/src/Follows.php"],
+    "implementation": [
+      "php/packages/resource-follow/src/Follows.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3131,7 +4451,9 @@
     ]
   },
   "@molecule/api-resource-notification": {
-    "implementation": ["php/packages/resource-notification/src/Notifications.php"],
+    "implementation": [
+      "php/packages/resource-notification/src/Notifications.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3141,7 +4463,9 @@
     ]
   },
   "@molecule/api-resource-product": {
-    "implementation": ["php/packages/resource-product/src/Products.php"],
+    "implementation": [
+      "php/packages/resource-product/src/Products.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3151,7 +4475,9 @@
     ]
   },
   "@molecule/api-resource-project": {
-    "implementation": ["php/packages/resource-project/src/Projects.php"],
+    "implementation": [
+      "php/packages/resource-project/src/Projects.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3161,7 +4487,9 @@
     ]
   },
   "@molecule/api-resource-property": {
-    "implementation": ["php/packages/resource-property/src/Properties.php"],
+    "implementation": [
+      "php/packages/resource-property/src/Properties.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3171,7 +4499,9 @@
     ]
   },
   "@molecule/api-resource-reaction": {
-    "implementation": ["php/packages/resource-reaction/src/Reactions.php"],
+    "implementation": [
+      "php/packages/resource-reaction/src/Reactions.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3193,8 +4523,52 @@
       }
     ]
   },
+  "@molecule/api-resource-user": {
+    "implementation": [
+      "php/packages/resource-user/src/Users.php",
+      "php/packages/resource-user/src/Session.php",
+      "php/packages/resource-user/src/OAuthLogin.php",
+      "php/packages/resource-user/src/Billing.php",
+      "php/packages/resource-user/src/AuthLimit.php",
+      "php/packages/resource-user/src/ResourceActions.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_signup_validation_matches_published_handlers"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_session_sources_against_published_middleware"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_profile_fields_match_published_handler"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_billing_routes_against_published_handlers"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_password_recovery"
+      },
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_user_provisioning_and_public_profiles"
+      }
+    ]
+  },
   "@molecule/api-scheduler": {
-    "implementation": ["php/packages/scheduler/src/Core/Scheduler.php"],
+    "implementation": [
+      "php/packages/scheduler/src/Core/Scheduler.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3258,7 +4632,9 @@
     ]
   },
   "@molecule/api-screenshots-molecule": {
-    "implementation": ["php/packages/screenshots-molecule/src/Providers/HostedScreenshots.php"],
+    "implementation": [
+      "php/packages/screenshots-molecule/src/Providers/HostedScreenshots.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3268,7 +4644,9 @@
     ]
   },
   "@molecule/api-search": {
-    "implementation": ["php/packages/search/src/Core/Search.php"],
+    "implementation": [
+      "php/packages/search/src/Core/Search.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3278,7 +4656,9 @@
     ]
   },
   "@molecule/api-search-meilisearch": {
-    "implementation": ["php/packages/search-meilisearch/src/Providers/Meilisearch.php"],
+    "implementation": [
+      "php/packages/search-meilisearch/src/Providers/Meilisearch.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3288,7 +4668,9 @@
     ]
   },
   "@molecule/api-search-postgres": {
-    "implementation": ["php/packages/search-postgres/src/Providers/PostgresSearch.php"],
+    "implementation": [
+      "php/packages/search-postgres/src/Providers/PostgresSearch.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3298,7 +4680,9 @@
     ]
   },
   "@molecule/api-search-sqlite": {
-    "implementation": ["php/packages/search-sqlite/src/Providers/SqliteSearch.php"],
+    "implementation": [
+      "php/packages/search-sqlite/src/Providers/SqliteSearch.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3308,7 +4692,9 @@
     ]
   },
   "@molecule/api-search-typesense": {
-    "implementation": ["php/packages/search-typesense/src/Providers/Typesense.php"],
+    "implementation": [
+      "php/packages/search-typesense/src/Providers/Typesense.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3332,7 +4718,9 @@
     ]
   },
   "@molecule/api-secrets-doppler": {
-    "implementation": ["php/packages/secrets-doppler/src/Providers/Doppler.php"],
+    "implementation": [
+      "php/packages/secrets-doppler/src/Providers/Doppler.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3342,7 +4730,9 @@
     ]
   },
   "@molecule/api-secrets-env": {
-    "implementation": ["php/packages/secrets-env/src/Providers/Environment.php"],
+    "implementation": [
+      "php/packages/secrets-env/src/Providers/Environment.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3357,7 +4747,9 @@
     ]
   },
   "@molecule/api-secrets-molecule": {
-    "implementation": ["php/packages/secrets-molecule/src/Providers/MoleculeVault.php"],
+    "implementation": [
+      "php/packages/secrets-molecule/src/Providers/MoleculeVault.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3367,12 +4759,45 @@
     ]
   },
   "@molecule/api-semantic-search": {
-    "implementation": ["php/packages/semantic-search/src/Core/SemanticSearch.php"],
+    "implementation": [
+      "php/packages/semantic-search/src/Core/SemanticSearch.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/RuntimeUtilityTest.php",
         "case": "test_semantic"
+      }
+    ]
+  },
+  "@molecule/api-server-default-express": {
+    "implementation": [
+      "php/packages/server-default-express/src/Server/ExpressLifecycle.php",
+      "php/packages/server-default-express/src/Server/ExpressNextError.php",
+      "php/packages/server-default-express/src/Server/ExpressResponse.php",
+      "php/packages/server-default-express/src/Server/ExpressRouter.php",
+      "php/packages/server-default-express/src/Server/ExpressServer.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServerAndBondsDefaultTest.php",
+        "case": "test_server_default_express"
+      }
+    ]
+  },
+  "@molecule/api-server-default-hono": {
+    "implementation": [
+      "php/packages/server-default-hono/src/Server/HonoNextError.php",
+      "php/packages/server-default-hono/src/Server/HonoResourceResponse.php",
+      "php/packages/server-default-hono/src/Server/HonoResourceRouter.php",
+      "php/packages/server-default-hono/src/Server/HonoServer.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ServerAndBondsDefaultTest.php",
+        "case": "test_server_default_hono"
       }
     ]
   },
@@ -3389,8 +4814,34 @@
       }
     ]
   },
+  "@molecule/api-shipping-easypost": {
+    "implementation": [
+      "php/packages/shipping-easypost/src/Providers/EasyPostShipping.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ShippingTravelProvidersTest.php",
+        "case": "test_shipping_easypost"
+      }
+    ]
+  },
+  "@molecule/api-shipping-shippo": {
+    "implementation": [
+      "php/packages/shipping-shippo/src/Providers/ShippoShipping.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ShippingTravelProvidersTest.php",
+        "case": "test_shipping_shippo"
+      }
+    ]
+  },
   "@molecule/api-sitemap": {
-    "implementation": ["php/packages/sitemap/src/Core/Sitemap.php"],
+    "implementation": [
+      "php/packages/sitemap/src/Core/Sitemap.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3400,7 +4851,9 @@
     ]
   },
   "@molecule/api-sitemap-xml": {
-    "implementation": ["php/packages/sitemap-xml/src/Providers/XmlSitemap.php"],
+    "implementation": [
+      "php/packages/sitemap-xml/src/Providers/XmlSitemap.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3410,7 +4863,9 @@
     ]
   },
   "@molecule/api-slug": {
-    "implementation": ["php/packages/slug/src/Utilities/Slug.php"],
+    "implementation": [
+      "php/packages/slug/src/Utilities/Slug.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3433,7 +4888,9 @@
     ]
   },
   "@molecule/api-sms-capture": {
-    "implementation": ["php/packages/sms-capture/src/Providers/SmsCapture.php"],
+    "implementation": [
+      "php/packages/sms-capture/src/Providers/SmsCapture.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3469,7 +4926,9 @@
     ]
   },
   "@molecule/api-spaced-repetition": {
-    "implementation": ["php/packages/spaced-repetition/src/Utilities/SpacedRepetition.php"],
+    "implementation": [
+      "php/packages/spaced-repetition/src/Utilities/SpacedRepetition.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3479,7 +4938,9 @@
     ]
   },
   "@molecule/api-stack-fingerprint": {
-    "implementation": ["php/packages/stack-fingerprint/src/Utilities/StackFingerprint.php"],
+    "implementation": [
+      "php/packages/stack-fingerprint/src/Utilities/StackFingerprint.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3489,7 +4950,9 @@
     ]
   },
   "@molecule/api-staging": {
-    "implementation": ["php/packages/staging/src/Core/Staging.php"],
+    "implementation": [
+      "php/packages/staging/src/Core/Staging.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3499,7 +4962,9 @@
     ]
   },
   "@molecule/api-staging-state": {
-    "implementation": ["php/packages/staging-state/src/Core/StagingState.php"],
+    "implementation": [
+      "php/packages/staging-state/src/Core/StagingState.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3509,7 +4974,9 @@
     ]
   },
   "@molecule/api-templating": {
-    "implementation": ["php/packages/templating/src/Core/Templating.php"],
+    "implementation": [
+      "php/packages/templating/src/Core/Templating.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3519,7 +4986,9 @@
     ]
   },
   "@molecule/api-templating-handlebars": {
-    "implementation": ["php/packages/templating-handlebars/src/Providers/Handlebars.php"],
+    "implementation": [
+      "php/packages/templating-handlebars/src/Providers/Handlebars.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3542,7 +5011,9 @@
     ]
   },
   "@molecule/api-text-provenance-overlap": {
-    "implementation": ["php/packages/text-provenance-overlap/src/Providers/Overlap.php"],
+    "implementation": [
+      "php/packages/text-provenance-overlap/src/Providers/Overlap.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3564,6 +5035,19 @@
       }
     ]
   },
+  "@molecule/api-travel-amadeus": {
+    "implementation": [
+      "php/packages/travel-amadeus/src/Providers/AmadeusTravel.php",
+      "php/packages/travel-amadeus/src/Providers/AmadeusTravelError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ShippingTravelProvidersTest.php",
+        "case": "test_travel_amadeus"
+      }
+    ]
+  },
   "@molecule/api-two-factor": {
     "implementation": [
       "php/packages/two-factor/src/Core/TwoFactor.php",
@@ -3578,7 +5062,9 @@
     ]
   },
   "@molecule/api-two-factor-otplib": {
-    "implementation": ["php/packages/two-factor-otplib/src/Providers/Totp.php"],
+    "implementation": [
+      "php/packages/two-factor-otplib/src/Providers/Totp.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3607,7 +5093,9 @@
     ]
   },
   "@molecule/api-uploads-encrypted": {
-    "implementation": ["php/packages/uploads-encrypted/src/Providers/EncryptedUploads.php"],
+    "implementation": [
+      "php/packages/uploads-encrypted/src/Providers/EncryptedUploads.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3617,7 +5105,9 @@
     ]
   },
   "@molecule/api-uploads-filesystem": {
-    "implementation": ["php/packages/uploads-filesystem/src/Providers/FilesystemUploads.php"],
+    "implementation": [
+      "php/packages/uploads-filesystem/src/Providers/FilesystemUploads.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3627,7 +5117,9 @@
     ]
   },
   "@molecule/api-uploads-mirror": {
-    "implementation": ["php/packages/uploads-mirror/src/Providers/MirrorUploads.php"],
+    "implementation": [
+      "php/packages/uploads-mirror/src/Providers/MirrorUploads.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3637,7 +5129,9 @@
     ]
   },
   "@molecule/api-uploads-s3": {
-    "implementation": ["php/packages/uploads-s3/src/Providers/S3Uploads.php"],
+    "implementation": [
+      "php/packages/uploads-s3/src/Providers/S3Uploads.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3647,7 +5141,9 @@
     ]
   },
   "@molecule/api-upstream-balancer": {
-    "implementation": ["php/packages/upstream-balancer/src/Core/UpstreamBalancer.php"],
+    "implementation": [
+      "php/packages/upstream-balancer/src/Core/UpstreamBalancer.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3657,12 +5153,64 @@
     ]
   },
   "@molecule/api-upstream-balancer-default": {
-    "implementation": ["php/packages/upstream-balancer-default/src/Providers/DefaultBalancer.php"],
+    "implementation": [
+      "php/packages/upstream-balancer-default/src/Providers/DefaultBalancer.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/HealthTest.php",
         "case": "test_balancer"
+      }
+    ]
+  },
+  "@molecule/api-uptime": {
+    "implementation": [
+      "php/packages/uptime/src/Core/PublicIp.php",
+      "php/packages/uptime/src/Core/Uptime.php",
+      "php/packages/uptime/src/Core/UptimeProvider.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UptimeContractTest.php",
+        "case": "test_uptime_core"
+      }
+    ]
+  },
+  "@molecule/api-uptime-fetch": {
+    "implementation": [
+      "php/packages/uptime-fetch/src/Providers/FetchUptime.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UptimeContractTest.php",
+        "case": "test_uptime_fetch"
+      }
+    ]
+  },
+  "@molecule/api-uptime-molecule": {
+    "implementation": [
+      "php/packages/uptime-molecule/src/Providers/HostedUptime.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UptimeContractTest.php",
+        "case": "test_uptime_molecule"
+      }
+    ]
+  },
+  "@molecule/api-utilities-validation": {
+    "implementation": [
+      "php/packages/utilities-validation/src/Utilities/Validation.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UtilityContractTest.php",
+        "case": "test_utilities_validation"
       }
     ]
   },
@@ -3679,6 +5227,18 @@
       }
     ]
   },
+  "@molecule/api-video-meetings-zoom": {
+    "implementation": [
+      "php/packages/video-meetings-zoom/src/Providers/ZoomVideoMeetings.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VideoWearableHealthEsignTest.php",
+        "case": "test_video_meetings_zoom"
+      }
+    ]
+  },
   "@molecule/api-video-rooms": {
     "implementation": [
       "php/packages/video-rooms/src/Core/VideoRooms.php",
@@ -3692,13 +5252,63 @@
       }
     ]
   },
+  "@molecule/api-video-rooms-daily-co": {
+    "implementation": [
+      "php/packages/video-rooms-daily-co/src/Providers/DailyCoVideoRooms.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VideoWearableHealthEsignTest.php",
+        "case": "test_video_rooms_daily_co"
+      }
+    ]
+  },
+  "@molecule/api-video-rooms-livekit": {
+    "implementation": [
+      "php/packages/video-rooms-livekit/src/Providers/LiveKitVideoRooms.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VideoWearableHealthEsignTest.php",
+        "case": "test_video_rooms_livekit"
+      }
+    ]
+  },
   "@molecule/api-wearable": {
-    "implementation": ["php/packages/wearable/src/Core/Wearable.php"],
+    "implementation": [
+      "php/packages/wearable/src/Core/Wearable.php"
+    ],
     "checks": [
       {
         "mode": "contract",
         "path": "php/tests/NamedTest.php",
         "case": "test_named_providers"
+      }
+    ]
+  },
+  "@molecule/api-wearable-fitbit": {
+    "implementation": [
+      "php/packages/wearable-fitbit/src/Providers/FitbitWearable.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VideoWearableHealthEsignTest.php",
+        "case": "test_wearable_fitbit"
+      }
+    ]
+  },
+  "@molecule/api-wearable-oura": {
+    "implementation": [
+      "php/packages/wearable-oura/src/Providers/OuraWearable.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VideoWearableHealthEsignTest.php",
+        "case": "test_wearable_oura"
       }
     ]
   },
@@ -3728,6 +5338,19 @@
       }
     ]
   },
+  "@molecule/api-weather-openweather": {
+    "implementation": [
+      "php/packages/weather/src/Weather/Forecast.php",
+      "php/packages/weather-openweather/src/Weather/OpenWeather.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/WeatherTest.php",
+        "case": "test_weather_forecasts with data set \"openweather\""
+      }
+    ]
+  },
   "@molecule/api-web-content": {
     "implementation": [
       "php/packages/web-content/src/Core/WebContent.php",
@@ -3742,7 +5365,9 @@
     ]
   },
   "@molecule/api-web-content-molecule": {
-    "implementation": ["php/packages/web-content-molecule/src/Providers/HostedWebContent.php"],
+    "implementation": [
+      "php/packages/web-content-molecule/src/Providers/HostedWebContent.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3778,7 +5403,9 @@
     ]
   },
   "@molecule/api-web-search-molecule": {
-    "implementation": ["php/packages/web-search-molecule/src/Providers/HostedWebSearch.php"],
+    "implementation": [
+      "php/packages/web-search-molecule/src/Providers/HostedWebSearch.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3801,7 +5428,9 @@
     ]
   },
   "@molecule/api-webhook-capture": {
-    "implementation": ["php/packages/webhook-capture/src/Providers/WebhookCapture.php"],
+    "implementation": [
+      "php/packages/webhook-capture/src/Providers/WebhookCapture.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3811,7 +5440,9 @@
     ]
   },
   "@molecule/api-webhook-http": {
-    "implementation": ["php/packages/webhook-http/src/Providers/HttpWebhook.php"],
+    "implementation": [
+      "php/packages/webhook-http/src/Providers/HttpWebhook.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3821,7 +5452,9 @@
     ]
   },
   "@molecule/api-webhook-queue": {
-    "implementation": ["php/packages/webhook-queue/src/Providers/QueueWebhook.php"],
+    "implementation": [
+      "php/packages/webhook-queue/src/Providers/QueueWebhook.php"
+    ],
     "checks": [
       {
         "mode": "contract",
@@ -3840,6 +5473,19 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-workflow\""
+      }
+    ]
+  },
+  "@molecule/api-workflow-database": {
+    "implementation": [
+      "php/packages/workflow-database/src/Providers/DatabaseWorkflow.php",
+      "php/packages/workflow-database/src/Providers/WorkflowGuardRejectedError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DomainDataProvidersTest.php",
+        "case": "test_workflow_database"
       }
     ]
   }

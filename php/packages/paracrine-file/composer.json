@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-paracrine-file",
+  "description": "File/SQLite-backed paracrine store for @molecule/api-paracrine — transactional WAL mailbox with bounded claims, legacy JSON import, and CLI",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "ext-pdo_sqlite": "*",
+    "molecule/api-paracrine": "^0.1",
+    "ramsey/uuid": "^4.7"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-translation-bergamot",
+  "version": "0.1.0",
+  "description": "Bergamot (Firefox Translations) AI translation provider for Molecule PHP.",
+  "license": "Apache-2.0",
+  "type": "library",
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  },
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-translation": "^0.1"
+  }
+}

@@ -3184,7 +3184,7 @@ jobs:
           export MINIO_ROOT_PASSWORD
           docker run -d --name php-minio -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD php-minio server /data
           trap 'docker stop php-minio' EXIT
-          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:9000/minio/health/ready
+          curl --retry 15 --retry-connrefused --retry-all-errors --retry-delay 1 --fail http://127.0.0.1:9000/minio/health/ready
           export DEPLOY_TARGET_S3_ACCESS_KEY_ID="$MINIO_ROOT_USER" DEPLOY_TARGET_S3_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
           python3 scripts/parity.py --check
           vendor/bin/phpunit integration

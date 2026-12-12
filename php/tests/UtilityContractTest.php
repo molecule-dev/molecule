@@ -96,7 +96,7 @@ final class UtilityContractTest extends TestCase
             self::assertSame($case['expected'], Validation::isEmail($case['input'], $case['strict']));
         }
         foreach ($reference['uuid'] as $case) {
-            self::assertSame($case['expected'], Validation::isLegacyUuid($case['input']));
+            self::assertSame($case['expected'], Validation::isUuid($case['input']));
         }
         $current = json_decode((string) file_get_contents(__DIR__.'/../data/utility-contracts.json'), true, flags: JSON_THROW_ON_ERROR);
         self::assertNotEmpty($current['validation']['uuid']);

@@ -1,0 +1,21 @@
+{
+  "name": "molecule/api-resource",
+  "description": "Base resource CRUD factories, wire-format adapters, schema helpers, tagged error responder, and route utilities",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "laravel/framework": "^13.0",
+    "molecule/api-bond": "^0.1",
+    "molecule/api-database": "^0.1",
+    "molecule/api-i18n": "^0.1",
+    "molecule/api-locales-resource": "^0.1",
+    "molecule/api-utilities-validation": "^0.1",
+    "ramsey/uuid": "^4.7"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

@@ -29,6 +29,7 @@ use Molecule\Providers\Totp;
 use Molecule\Providers\WebCryptoJwt;
 use Molecule\Session;
 use Molecule\TopicPreferences;
+use Molecule\Users;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -1265,5 +1266,50 @@ JS], __DIR__.'/published');
         app(CookieParser::class)->setCookieParser(new ExpressCookies);
         $req = Request::create('/api/users/me', 'GET', [], [], [], ['HTTP_COOKIE' => 'token='.$signup->json('accessToken'), 'HTTP_ORIGIN' => 'https://client.test']);
         TestResponse::fromBaseResponse($this->kernel->handle($req), $req)->assertOk()->assertHeader('Access-Control-Allow-Origin', 'https://client.test')->assertJsonPath('user.id', $signup->json('user.id'));
+    }
+
+    public function test_user_provisioning_and_public_profiles(): void
+    {
+        $node = new Process(['node', __DIR__.'/published/user-provisioning.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $ref = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $users = app(Users::class);
+        $shape = static fn (array $r): array => [
+            'status' => $r['status'],
+            'reason' => $r['reason'] ?? null,
+            'errorKey' => $r['errorKey'] ?? null,
+            'hasPassword' => $r['hasPassword'] ?? null,
+            'username' => $r['props']['username'] ?? null,
+            'email' => $r['props']['email'] ?? null,
+        ];
+        $missing = $users->provisionUser(['props' => []]);
+        $badUser = $users->provisionUser(['props' => ['username' => '!bad']]);
+        $shortPw = $users->provisionUser(['props' => ['username' => 'alice'], 'password' => 'short']);
+        $author = $users->provisionUser(['props' => ['username' => 'editor', 'name' => 'Editorial', 'bio' => 'Newsroom', 'avatar' => 'https://a.test/1.png']]);
+        $repeatAuthor = $users->provisionUser(['props' => ['username' => 'editor'], 'password' => 'ignored-password']);
+        $withPw = $users->provisionUser(['props' => ['username' => 'svc', 'email' => '  SVC@Example.Test ', 'name' => 'Service'], 'password' => 'strong-password-123']);
+        $conflict = $users->provisionUser(['props' => ['username' => 'editor', 'email' => 'svc@example.test']]);
+        $profiles = Users::getPublicProfiles([$author['id'], $withPw['id'], $author['id'], 'missing-id']);
+        $editorKeys = array_keys($profiles[$author['id']]);
+        sort($editorKeys);
+        $actual = [
+            'missing' => $shape($missing),
+            'badUser' => $shape($badUser),
+            'shortPw' => $shape($shortPw),
+            'author' => $shape($author),
+            'repeatAuthor' => $shape($repeatAuthor),
+            'sameAuthorId' => $author['id'] === $repeatAuthor['id'],
+            'withPw' => $shape($withPw),
+            'conflict' => $shape($conflict),
+            'profileCount' => count($profiles),
+            'editorProfile' => [
+                'username' => $profiles[$author['id']]['username'],
+                'name' => $profiles[$author['id']]['name'],
+                'bio' => $profiles[$author['id']]['bio'],
+                'avatar' => $profiles[$author['id']]['avatar'],
+                'keys' => $editorKeys,
+            ],
+            'emptyProfiles' => Users::getPublicProfiles([]),
+        ];
+        self::assertSame($ref, $actual);
     }
 }
