@@ -1792,7 +1792,7 @@
       "@molecule/api-oauth",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-oauth-facebook": {
     "group": "bonds",
@@ -1820,7 +1820,7 @@
       "@molecule/api-oauth",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-oauth-gitlab": {
     "group": "bonds",
@@ -1834,7 +1834,7 @@
       "@molecule/api-oauth",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-oauth-google": {
     "group": "bonds",
@@ -1862,7 +1862,7 @@
       "@molecule/api-oauth",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-oauth-microsoft": {
     "group": "bonds",
@@ -1890,7 +1890,7 @@
       "@molecule/api-oauth",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-oauth-twitter": {
     "group": "bonds",

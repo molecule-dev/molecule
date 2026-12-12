@@ -3422,5 +3422,100 @@
         "case": "TranscriptsTest#test_factories"
       }
     ]
+  },
+  "@molecule/api-oauth-github": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/oauth/base.rb",
+      "lib/molecule/providers/oauth/profiles.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_github"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_registration"
+      }
+    ]
+  },
+  "@molecule/api-oauth-gitlab": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/oauth/base.rb",
+      "lib/molecule/providers/oauth/profiles.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_gitlab"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_registration"
+      }
+    ]
+  },
+  "@molecule/api-oauth-discord": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/oauth/base.rb",
+      "lib/molecule/providers/oauth/profiles.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_discord"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_registration"
+      }
+    ]
+  },
+  "@molecule/api-oauth-slack": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/oauth/base.rb",
+      "lib/molecule/providers/oauth/openid.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_slack"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_registration"
+      }
+    ]
+  },
+  "@molecule/api-oauth-linkedin": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/oauth/base.rb",
+      "lib/molecule/providers/oauth/openid.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_linkedin"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_registration"
+      }
+    ]
   }
 }
