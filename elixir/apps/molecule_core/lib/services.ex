@@ -27,23 +27,10 @@ defmodule Molecule.Services do
   end
 
   def connection(request) do
-    if String.starts_with?(request[:url] || "", "https://") do
-      case URI.parse(System.get_env("HTTPS_PROXY", "")) do
-        %URI{scheme: "http", host: host, port: port} when is_binary(host) ->
-          tls =
-            case System.get_env("SSL_CERT_FILE") do
-              nil -> []
-              file -> [cacertfile: String.to_charlist(file)]
-            end
-
-          Keyword.put(request, :connect_options,
-            proxy: {:http, host, port, []},
-            transport_opts: tls
-          )
-
-        _ ->
-          request
-      end
+    if String.starts_with?(request[:url] || "", "https://") and
+         not Keyword.has_key?(request, :connect_options) and not Keyword.has_key?(request, :finch) and
+         not Keyword.has_key?(request, :plug) do
+      Molecule.ProxyAgent.connect(request)
     else
       request
     end

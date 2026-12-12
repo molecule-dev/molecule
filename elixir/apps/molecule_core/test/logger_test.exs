@@ -7,9 +7,12 @@ defmodule Molecule.LoggerTest do
     ref = Jason.decode!(json)
     old = System.get_env("LOG_LEVEL")
 
+    cached = :persistent_term.get({Logger, :level}, nil)
+    :persistent_term.erase({Logger, :level})
+
     on_exit(fn ->
       Molecule.Bond.unbond("logger")
-      :persistent_term.erase({Logger, :level})
+      if cached, do: Logger.set_level(cached), else: :persistent_term.erase({Logger, :level})
       if old, do: System.put_env("LOG_LEVEL", old), else: System.delete_env("LOG_LEVEL")
     end)
 

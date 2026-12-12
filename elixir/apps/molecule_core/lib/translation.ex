@@ -50,7 +50,14 @@ defmodule Molecule.AiTranslation.Protection do
       {chunks, originals, last} =
         Enum.reduce(matches, {[], %{}, 0}, fn [{at, size}], {out, orig, pos} ->
           i = map_size(orig)
-          tag = if kind == :google, do: "<span translate=\"no\">#{i}</span>", else: "<x>#{i}</x>"
+
+          tag =
+            case kind do
+              :llm -> "⟦#{i}⟧"
+              :google -> "<span translate=\"no\">#{i}</span>"
+              :deepl -> "<x>#{i}</x>"
+            end
+
           original = decode(binary_part(source, at, size), markup)
           {[out, binary_part(source, pos, at - pos), tag], Map.put(orig, i, original), at + size}
         end)

@@ -467,7 +467,15 @@
       "source": "packages/api/bonds/ai-classification/llm",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-classification", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published llm classification score ranking, usage, redaction and provider resolution",
+          "path": "elixir/apps/molecule_core/test/language_llm_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/language_llm.ex"]
     },
     "@molecule/api-ai-decisions": {
       "group": "core",
@@ -1257,7 +1265,18 @@
       "source": "packages/api/bonds/ai-translation/llm",
       "version": "1.1.3",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-translation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published llm translation prompts, protected token retries, batching and usage",
+          "path": "elixir/apps/molecule_core/test/language_llm_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/language_llm.ex",
+        "elixir/apps/molecule_core/lib/translation.ex"
+      ]
     },
     "@molecule/api-ai-translation-madlad": {
       "group": "bonds",
@@ -5916,7 +5935,23 @@
       "source": "packages/api/utilities/proxy-agent",
       "version": "1.1.2",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published proxy resolution, protocol selection, exclusions, pooling and reset",
+          "path": "elixir/apps/molecule_core/test/proxy_test.exs"
+        },
+        {
+          "mode": "local-live",
+          "case": "a live Finch request sends the absolute target through the selected local proxy",
+          "path": "elixir/apps/molecule_core/test/proxy_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/proxy.ex",
+        "elixir/apps/molecule_core/lib/services.ex"
+      ]
     },
     "@molecule/api-push-capture": {
       "group": "bonds",

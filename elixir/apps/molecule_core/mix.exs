@@ -33,6 +33,7 @@ defmodule MoleculeCore.MixProject do
       {:decimal, "~> 3.2"},
       {:eqrcode, "~> 0.3.0"},
       {:mint, "~> 1.11"},
+      {:finch, "~> 0.25.0"},
       {:req, "~> 0.7.5"},
       {:plug, "~> 1.20"},
       {:gen_smtp, "~> 1.2"},

@@ -4768,5 +4768,49 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-classification-llm": {
+    "implementation": ["elixir/apps/molecule_core/lib/language_llm.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published llm classification score ranking, usage, redaction and provider resolution",
+        "path": "elixir/apps/molecule_core/test/language_llm_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-translation-llm": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/language_llm.ex",
+      "elixir/apps/molecule_core/lib/translation.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published llm translation prompts, protected token retries, batching and usage",
+        "path": "elixir/apps/molecule_core/test/language_llm_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-proxy-agent": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/proxy.ex",
+      "elixir/apps/molecule_core/lib/services.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published proxy resolution, protocol selection, exclusions, pooling and reset",
+        "path": "elixir/apps/molecule_core/test/proxy_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "case": "a live Finch request sends the absolute target through the selected local proxy",
+        "path": "elixir/apps/molecule_core/test/proxy_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

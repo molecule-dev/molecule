@@ -46,6 +46,8 @@ defmodule MoleculeCore.Application do
           children ++
           [
             registry,
+            {Finch, name: Molecule.ProxyAgent.Pools},
+            Molecule.ProxyAgent,
             Supervisor.child_spec(
               {Molecule.I18n.Simple, [name: Molecule.I18n.Default, core: true]},
               id: Molecule.I18n.Default
