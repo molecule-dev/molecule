@@ -1,0 +1,53 @@
+{
+  "name": "@molecule/api-middleware-cookie-parser-fastify",
+  "version": "1.0.0",
+  "description": "Express-compatible cookies and HMAC signatures for the Fastify server.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "middleware",
+    "cookie",
+    "parser",
+    "fastify"
+  ],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "cookie": "2.0.2"
+  },
+  "peerDependencies": {
+    "@molecule/api-middleware-cookie-parser": "^1.0.3"
+  },
+  "devDependencies": {
+    "@molecule/api-middleware-cookie-parser": "1.0.3",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/middleware/cookie-parser-fastify"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-middleware-cookie-parser-fastify",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

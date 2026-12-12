@@ -1942,6 +1942,42 @@
         ]
       }
     },
+    "@molecule/api-bonds-default-fastify": {
+      "path": "packages/api/infrastructure/bonds-default-fastify",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-config",
+          "@molecule/api-config-env",
+          "@molecule/api-database",
+          "@molecule/api-emails",
+          "@molecule/api-emails-capture",
+          "@molecule/api-jwt-webcrypto",
+          "@molecule/api-jwt/session.js",
+          "@molecule/api-middleware-body-parser",
+          "@molecule/api-middleware-body-parser-fastify",
+          "@molecule/api-middleware-cookie-parser",
+          "@molecule/api-middleware-cookie-parser-fastify",
+          "@molecule/api-middleware-cors",
+          "@molecule/api-middleware-cors-fastify",
+          "@molecule/api-password",
+          "@molecule/api-password-scrypt",
+          "@molecule/api-rate-limit",
+          "@molecule/api-rate-limit-memory",
+          "@molecule/api-resource",
+          "@molecule/api-resource-device",
+          "@molecule/api-resource-device/mount.js",
+          "@molecule/api-resource-user",
+          "@molecule/api-resource-user/mount.js"
+        ]
+      }
+    },
     "@molecule/api-bonds-default-hono": {
       "path": "packages/api/infrastructure/bonds-default-hono",
       "runtimes": {
@@ -4882,6 +4918,36 @@
         ]
       }
     },
+    "@molecule/api-middleware-body-parser-fastify": {
+      "path": "packages/api/bonds/middleware/body-parser-fastify",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "stream"
+        ],
+        "nodeTypes": [
+          "http",
+          "stream"
+        ],
+        "globals": [
+          "Buffer"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-i18n",
+          "@molecule/api-middleware-body-parser"
+        ],
+        "externalImports": [
+          "busboy"
+        ]
+      }
+    },
     "@molecule/api-middleware-body-parser-hono": {
       "path": "packages/api/bonds/middleware/body-parser-hono",
       "runtimes": {
@@ -4927,6 +4993,26 @@
         ]
       }
     },
+    "@molecule/api-middleware-cookie-parser-fastify": {
+      "path": "packages/api/bonds/middleware/cookie-parser-fastify",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
+        "globals": [
+          "Buffer"
+        ],
+        "externalImports": [
+          "cookie"
+        ]
+      }
+    },
     "@molecule/api-middleware-cookie-parser-hono": {
       "path": "packages/api/bonds/middleware/cookie-parser-hono",
       "runtimes": {
@@ -4958,6 +5044,26 @@
     },
     "@molecule/api-middleware-cors-express": {
       "path": "packages/api/bonds/middleware/cors-express",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-middleware-cors"
+        ],
+        "externalImports": [
+          "cors"
+        ]
+      }
+    },
+    "@molecule/api-middleware-cors-fastify": {
+      "path": "packages/api/bonds/middleware/cors-fastify",
       "runtimes": {
         "node": "needs-validation",
         "bun": "needs-validation",
@@ -8271,6 +8377,44 @@
         ],
         "otherDeclaredDependencies": [
           "pem"
+        ]
+      }
+    },
+    "@molecule/api-server-default-fastify": {
+      "path": "packages/api/infrastructure/server-default-fastify",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "stream"
+        ],
+        "nodeTypes": [
+          "http",
+          "https",
+          "stream"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-error-tracking",
+          "@molecule/api-logger",
+          "@molecule/api-middleware-body-parser",
+          "@molecule/api-middleware-cookie-parser",
+          "@molecule/api-middleware-cookie-parser-fastify",
+          "@molecule/api-middleware-cors",
+          "@molecule/api-process-lifecycle"
+        ],
+        "externalImports": [
+          "fastify"
+        ],
+        "dynamicImports": [
+          "packages/api/infrastructure/server-default-fastify/src/server.ts"
         ]
       }
     },
