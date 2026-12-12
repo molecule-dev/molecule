@@ -235,7 +235,17 @@ pub(crate) fn without_thinking(qualified: &str) -> &str {
 }
 
 async fn capture(mut command: Command) -> Result<(bool, Vec<u8>), Error> {
-    let mut child = command.spawn().map_err(|_| Error::RuntimeUnavailable)?;
+    let mut attempts = 0u8;
+    let mut child = loop {
+        match command.spawn() {
+            Ok(child) => break child,
+            Err(err) if err.kind() == std::io::ErrorKind::ExecutableFileBusy && attempts < 5 => {
+                attempts += 1;
+                tokio::time::sleep(Duration::from_millis(10 * u64::from(attempts))).await;
+            }
+            Err(_) => return Err(Error::RuntimeUnavailable),
+        }
+    };
     let stdout = child.stdout.take().ok_or(Error::RuntimeUnavailable)?;
     let mut bytes = Vec::new();
     stdout

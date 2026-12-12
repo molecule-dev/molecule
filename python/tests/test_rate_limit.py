@@ -37,7 +37,7 @@ async def test_fixed_window_expiry_refund_and_bounded_admission():
     assert (await provider.check("first")).remaining == 3
     assert (await provider.consume("second", window_ms=1000, maximum=1)).allowed
     assert not (await provider.consume("second", maximum=1)).allowed
-    assert await provider.get_remaining("second") == 2
+    assert await provider.get_remaining("second") == 0
     now[0] += 1
     assert (await provider.consume("fresh")).allowed
     with pytest.raises(ValueError):
@@ -56,7 +56,7 @@ async def test_rate_limit_core_resolves_current_provider_and_validates_budget():
     limits.set_provider(first)
     assert limits.has_provider() and limits.get_provider() is first
     assert (await limits.consume("fixture", maximum=3)).remaining == 2
-    assert await limits.get_remaining("fixture") == 1
+    assert await limits.get_remaining("fixture") == 2
     await limits.refund("fixture")
     assert (await limits.check("fixture")).remaining == 2
     limits.configure(RateLimitOptions(2**53 - 1, 2))
@@ -183,6 +183,24 @@ console.log(JSON.stringify(output));
         ]
         for state in observations
     ] == json.loads(result.stdout)
+
+
+async def test_memory_rate_limit_honors_per_bucket_window_and_max_after_global_window():
+    now = [1000.0]
+    provider = MemoryRateLimit(
+        RateLimitOptions(60_000, 100), clock=lambda: now[0]
+    )
+    first = await provider.consume("long-window", 1, window_ms=900_000, maximum=5)
+    assert first.remaining == 4 and first.total == 5
+    now[0] += 61.0
+    checked = await provider.check("long-window")
+    assert checked.allowed and checked.total == 5 and checked.remaining == 4
+    assert await provider.get_remaining("long-window") == 4
+    await provider.refund("long-window")
+    after_refund = await provider.consume(
+        "long-window", 1, window_ms=900_000, maximum=5
+    )
+    assert after_refund.remaining == 4 and after_refund.total == 5
 
 
 async def test_redis_rate_limit_admits_only_the_shared_budget():

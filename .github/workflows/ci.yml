@@ -42,6 +42,128 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  ruby-parity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ruby
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+      rabbitmq:
+        image: rabbitmq:4.2-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: ruby
+          RABBITMQ_DEFAULT_PASS: ruby-conformance
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: ruby-conformance
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_MASTER_KEY: ruby-conformance
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: ruby-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: ruby-conformance
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - name: Install Ruby native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libffi-dev libicu-dev libpq-dev libsqlite3-dev libyaml-dev default-libmysqlclient-dev
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          working-directory: ruby
+          bundler-cache: true
+      - run: npm ci --ignore-scripts
+      - run: for script in scripts/*.mjs; do node "$script" --check; done
+      - run: bundle exec rubocop
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24.8'
+          cache: false
+      - name: Build the pinned MinIO server and run it inside Docker
+        run: |
+          go install github.com/minio/minio@RELEASE.2025-09-07T16-13-09Z
+          export MINIO_ROOT_USER="ruby-test-$(openssl rand -hex 6)"
+          export MINIO_ROOT_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$MINIO_ROOT_PASSWORD"
+          echo "DEPLOY_TARGET_S3_ACCESS_KEY_ID=$MINIO_ROOT_USER" >> "$GITHUB_ENV"
+          echo "DEPLOY_TARGET_S3_SECRET_ACCESS_KEY=$MINIO_ROOT_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name ruby-minio -p 127.0.0.1:9000:9000 \
+            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            -v "$(go env GOPATH)/bin/minio:/bin/minio:ro" \
+            --entrypoint /bin/minio debian:trixie-slim server /data
+          curl --retry 30 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:9000/minio/health/live
+      - name: Run Minitest contracts against npm and Docker
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ruby-conformance
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/ruby-conformance
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
+          RABBITMQ_URL: amqp://ruby:ruby-conformance@127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/%2F
+          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MEILISEARCH_API_KEY: ruby-conformance
+          TYPESENSE_HOST: 127.0.0.1
+          TYPESENSE_PORT: ${{ job.services.typesense.ports[8108] }}
+          TYPESENSE_API_KEY: ruby-conformance
+          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          DEPLOY_TARGET_S3_ENDPOINT: http://127.0.0.1:9000
+        run: bundle exec ruby test/run.rb
+
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -3044,6 +3166,118 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Check Go module metadata
         run: go mod tidy -diff
+
+  swift-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: swift
+        ports:
+          - 5432/tcp
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Verify the Swift toolchain supplied by ubuntu-latest
+        run: |
+          swift --version
+          swift package --version
+          swift format --version
+          swift --version | grep -Eq 'Swift version ([6-9]|[1-9][0-9]+)\.'
+          pkg-config --exists sqlite3 libcrypto zlib
+      - uses: actions/checkout@v7
+        with:
+          repository: molecule-dev/mlcl
+          ref: 715a8ddb49a8ceca69c070d4308a0c77cc3eb20c
+          path: mlcl
+          persist-credentials: false
+      - name: Install CLI and the published Socket.IO API bond
+        working-directory: mlcl
+        run: npm ci
+      - uses: ./mlcl/.github/actions/test-browser
+      - name: Verify and extract the optional Chromium replay bundle
+        run: |
+          (
+            cd "$RUNNER_TEMP"
+            npm pack --ignore-scripts --silent rrweb@1.1.3
+            echo "82dd99769a10b11a8b6fcb90f0cca05dcbdbd258688d7669a4b20550b0c1c8d3  rrweb-1.1.3.tgz" | sha256sum --check
+            tar -xzf rrweb-1.1.3.tgz package/dist/rrweb-all.min.js
+          )
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Prepare editor, Markdown and offline speech fixtures
+        run: |
+          node swift/Fixtures/install-content-fixtures.mjs "$RUNNER_TEMP/content-fixtures"
+          python3 -m pip install --require-hashes --only-binary=:all: -r swift/Fixtures/inference-requirements.txt
+          python3 swift/Fixtures/prepare-voice-inference.py "$RUNNER_TEMP/voice"
+      - name: Check formatting, build, test and reconcile evidence
+        working-directory: swift
+        env:
+          NODE_PATH: ${{ github.workspace }}/mlcl/node_modules
+          MOLECULE_TEST_BROWSER: '1'
+          MOLECULE_CONTENT_MODULES: ${{ runner.temp }}/content-fixtures/node_modules
+          MOLECULE_VOICE_FIXTURE_ROOT: ${{ runner.temp }}/voice
+          MOL_E2E_RRWEB: '1'
+          MOL_E2E_RRWEB_SCRIPT: ${{ runner.temp }}/package/dist/rrweb-all.min.js
+          MOLECULE_TEST_MLCL: ${{ github.workspace }}/mlcl
+        shell: bash
+        run: |
+          swift format lint --strict --recursive Package.swift Sources Tests
+          export MOLECULE_VOICE_PYTHON="$(command -v python3)"
+          export MOLECULE_VOICE_NODE="$(command -v node)"
+          swift build -Xswiftc -warnings-as-errors -Xswiftc -DMOLECULE_VOICE_INFERENCE
+          swift test -Xswiftc -warnings-as-errors -Xswiftc -DMOLECULE_VOICE_INFERENCE | tee "$RUNNER_TEMP/swift-tests.log"
+          python3 scripts/parity.py --check --reports "$RUNNER_TEMP/swift-tests.log"
+          node scripts/sync-theme.mjs --check
+          node scripts/sync-icons.mjs --check
+          node scripts/sync-class-map.mjs --check
+          node scripts/sync-tailwind.mjs --check
+          node scripts/sync-conformance.mjs --check
+          node scripts/verify-web-project.mjs --check
+          python3 scripts/sync-fonts.py --check
+          node scripts/sync-locales.mjs --check
+      - name: Test sessions against the standard Express scaffold
+        working-directory: mlcl
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/swift
+        run: |
+          npm run build
+          node scripts/verify-swift-frontend.mjs --contracts "$GITHUB_WORKSPACE/swift"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: swift-e2e-receipt
+          path: mlcl/swift-e2e-receipt.json
+          if-no-files-found: error
+
+  swift-parity-macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build SwiftUI and test Apple providers
+        working-directory: swift
+        run: |
+          set -eo pipefail
+          xcodebuild -version
+          swift build -Xswiftc -warnings-as-errors
+          swift test -Xswiftc -warnings-as-errors | tee "$RUNNER_TEMP/swift-apple-tests.log"
+          grep -E 'testEnvironmentFollowsSchemeAndExplicitSelection.*passed' "$RUNNER_TEMP/swift-apple-tests.log"
+          grep -E 'testNativeControlsAndAccountFormsLayOut.*passed' "$RUNNER_TEMP/swift-apple-tests.log"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: swift-apple-tests
+          path: ${{ runner.temp }}/swift-apple-tests.log
+          if-no-files-found: error
 
   kotlin-parity:
     runs-on: ubuntu-latest
