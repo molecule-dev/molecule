@@ -65,6 +65,56 @@
     "implementation": ["src/commonMain/kotlin/Registry.kt"],
     "status": "partial"
   },
+  "@molecule/app-bulk-action-toolbar-angular": {
+    "evidence": [
+      {
+        "case": "bulkActionsCanRunAndClearOnlyWithASelection",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-bulk-action-toolbar-react": {
+    "evidence": [
+      {
+        "case": "bulkActionsCanRunAndClearOnlyWithASelection",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-bulk-action-toolbar-solid": {
+    "evidence": [
+      {
+        "case": "bulkActionsCanRunAndClearOnlyWithASelection",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-bulk-action-toolbar-svelte": {
+    "evidence": [
+      {
+        "case": "bulkActionsCanRunAndClearOnlyWithASelection",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-bulk-action-toolbar-vue": {
+    "evidence": [
+      {
+        "case": "bulkActionsCanRunAndClearOnlyWithASelection",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "status": "partial"
+  },
   "@molecule/app-calendar": {
     "evidence": [
       {
@@ -94,6 +144,10 @@
       {
         "case": "editorKeepsUnsavedChangesAndPerFileCursor",
         "class": "dev.molecule.EditorTest"
+      },
+      {
+        "case": "editorTabsRetainUserEdits",
+        "class": "dev.molecule.ComponentsTest"
       }
     ],
     "implementation": [
@@ -2518,6 +2572,61 @@
     "sourceSha256": "2fd72b3fa585c9b9c04dc63e75b1b67cc4e3d9bb31cc9d38950cf26f57d62580",
     "status": "verified"
   },
+  "@molecule/app-pagination-bar-angular": {
+    "evidence": [
+      {
+        "case": "paginationEdgesAndSizeChanges",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "d577a29b85269eed9cbcdc585651dbd5e2ee7deb252691ac7c1c52d5fc6061a8",
+    "status": "verified"
+  },
+  "@molecule/app-pagination-bar-react": {
+    "evidence": [
+      {
+        "case": "paginationEdgesAndSizeChanges",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "9e44738eea5e13dc1d7a8131fa77ee8a173626bd8d9616e2d86c513429055520",
+    "status": "verified"
+  },
+  "@molecule/app-pagination-bar-solid": {
+    "evidence": [
+      {
+        "case": "paginationEdgesAndSizeChanges",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "5618ac1444ed34ee0b36bc41a345a8a3c661f854e2a36762368801e9021c20b9",
+    "status": "verified"
+  },
+  "@molecule/app-pagination-bar-svelte": {
+    "evidence": [
+      {
+        "case": "paginationEdgesAndSizeChanges",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "b47221de3e5df2ca76209bc855263721125bcc94b0de81e67d656b26729435dd",
+    "status": "verified"
+  },
+  "@molecule/app-pagination-bar-vue": {
+    "evidence": [
+      {
+        "case": "paginationEdgesAndSizeChanges",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "ff6e369c911a52ea208b02ea4a41e4c1da6c918642ff1ea20c686657bb96c0f5",
+    "status": "verified"
+  },
   "@molecule/app-presence-indicator-angular": {
     "evidence": [
       {
@@ -2753,6 +2862,10 @@
       {
         "case": "formattingSplitsOverlapsAndEscapesHtml",
         "class": "dev.molecule.EditorTest"
+      },
+      {
+        "case": "formatToolbarChangesOnlySelectedText",
+        "class": "dev.molecule.ComponentsTest"
       }
     ],
     "implementation": ["src/commonMain/kotlin/RichText.kt"],
@@ -2761,6 +2874,61 @@
   "@molecule/app-routing": {
     "implementation": ["src/commonMain/kotlin/Core.kt"],
     "status": "partial"
+  },
+  "@molecule/app-sort-picker-angular": {
+    "evidence": [
+      {
+        "case": "sortPickerReturnsOriginalTypedValues",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "1f3dc0782ab6bf3e2a109234aac618604c2e1a0e3a6e7808a5ff5975762f7711",
+    "status": "verified"
+  },
+  "@molecule/app-sort-picker-react": {
+    "evidence": [
+      {
+        "case": "sortPickerReturnsOriginalTypedValues",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "47c20c48fa1f952919fc1b212b746f71ca4ab83185dcee7e941311486a161fcf",
+    "status": "verified"
+  },
+  "@molecule/app-sort-picker-solid": {
+    "evidence": [
+      {
+        "case": "sortPickerReturnsOriginalTypedValues",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "26dce871ee69c55f7aabf74e7c09e6b585bb44e238f1b4f2a36ed92d1262a9c9",
+    "status": "verified"
+  },
+  "@molecule/app-sort-picker-svelte": {
+    "evidence": [
+      {
+        "case": "sortPickerReturnsOriginalTypedValues",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "08bd931518ee263ebbf3659a6303cb8a9861717db33d704f342b8fadf1d29f80",
+    "status": "verified"
+  },
+  "@molecule/app-sort-picker-vue": {
+    "evidence": [
+      {
+        "case": "sortPickerReturnsOriginalTypedValues",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "a73a4a54ee959bc0633975ee3c75c1e649147a9ca2753334dd742631a72ca63c",
+    "status": "verified"
   },
   "@molecule/app-sparkline-angular": {
     "evidence": [
@@ -2886,6 +3054,10 @@
       {
         "case": "stepperContract",
         "class": "dev.molecule.NavigationTest"
+      },
+      {
+        "case": "stepperAcceptsOnlyReachableSelections",
+        "class": "dev.molecule.ComponentsTest"
       }
     ],
     "implementation": ["src/commonMain/kotlin/Stepper.kt", "src/commonMain/kotlin/Registry.kt"],
@@ -2919,6 +3091,61 @@
       "src/jvmMain/kotlin/crypto/SecureStorage.kt"
     ],
     "status": "partial"
+  },
+  "@molecule/app-tab-filter-angular": {
+    "evidence": [
+      {
+        "case": "filterTabsRespectOverridesAndDisabledChoices",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "9cffbf0af291cb5e2459075ac33a2cca7967c269eea4cd41f858116d5bd3af41",
+    "status": "verified"
+  },
+  "@molecule/app-tab-filter-react": {
+    "evidence": [
+      {
+        "case": "filterTabsRespectOverridesAndDisabledChoices",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "be7961b65f399bf89e88f6d8765a1b3fa014274dbd33c6b565f735b0b40fbdc1",
+    "status": "verified"
+  },
+  "@molecule/app-tab-filter-solid": {
+    "evidence": [
+      {
+        "case": "filterTabsRespectOverridesAndDisabledChoices",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "7f11633a1baa374166ecfcbf3ada1ee6d40aa2b2412b196b19c9cfb1c2fd1ad2",
+    "status": "verified"
+  },
+  "@molecule/app-tab-filter-svelte": {
+    "evidence": [
+      {
+        "case": "filterTabsRespectOverridesAndDisabledChoices",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "35f3a1d75166b315adfb90ac7b1650cf67e62a939a0ee9489163f09c90a9b288",
+    "status": "verified"
+  },
+  "@molecule/app-tab-filter-vue": {
+    "evidence": [
+      {
+        "case": "filterTabsRespectOverridesAndDisabledChoices",
+        "class": "dev.molecule.TableControlsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
+    "sourceSha256": "a335d80f9a58c5ee5ed079b89df4644ea32b41ec2aedf06bad8c532a622a2d7a",
+    "status": "verified"
   },
   "@molecule/app-theme": {
     "evidence": [
@@ -3062,6 +3289,14 @@
       },
       {
         "case": "tableSortsBothDirections",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "modalActionsAndToastDismissal",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "userMenuFallsBackToEmailAndDispatchesBothActions",
         "class": "dev.molecule.ComponentsTest"
       }
     ],
