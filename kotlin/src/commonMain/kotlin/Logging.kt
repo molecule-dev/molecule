@@ -41,7 +41,7 @@ private val boundary = Regex("([a-z0-9])([A-Z])")
 private val acronym = Regex("([A-Z]+)([A-Z][a-z])")
 private val separators = Regex("[^a-z0-9]+")
 
-private fun sensitive(field: String): Boolean {
+internal fun sensitive(field: String): Boolean {
   val decoded = runCatching { field.decodeURLPart() }.getOrDefault(field)
   val compact = decoded.lowercase().replace(separators, "")
   if (compact in allowedFields) return false

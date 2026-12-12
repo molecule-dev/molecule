@@ -1950,4 +1950,334 @@ class ComponentsTest {
     compose.waitForIdle()
     assertEquals(1f, fraction())
   }
+
+  @Test fun authShellSharesOnlyTheSuppliedDraftAndRoutesBack() {
+    val draft = AuthFormState()
+    var path = ""
+    screen {
+      MoleculeAuthShell("Welcome", "Continue", draft, brand = { Text("Brand") }, footer = { Text("Terms") }, onBack = { path = it }) {
+        val form = LocalAuthForm.current
+        MoleculeInput("Contact", form.fields["email"].orEmpty()) { form.setField("email", it) }
+      }
+    }
+    compose.onNodeWithText("Brand").assertIsDisplayed()
+    compose.onNodeWithText("Terms").assertIsDisplayed()
+    compose.onNodeWithText("Contact").performTextInput("user@example.test")
+    compose.onNodeWithText("Back").performClick()
+    compose.runOnIdle {
+      assertEquals("user@example.test", draft.fields["email"])
+      assertEquals("/", path)
+    }
+  }
+
+  @Test fun signupModalBlocksUnsolvedCaptchaThenDeliversTheAuthenticatedAccount() {
+    val calls = mutableListOf<String>()
+    var solved by mutableStateOf(false)
+    var open by mutableStateOf(true)
+    val client =
+      AuthClient(
+        Transport { method, path, data, _ ->
+          calls.add("$method $path")
+          assertEquals("sam", data?.get("username")?.toString()?.trim('"'))
+          Reply(Json.parseToJsonElement("""{"user":{"id":"ok","name":"Sam"}}""").jsonObject)
+        },
+        true,
+      )
+    screen {
+      MoleculeAuthModal(open, client, {
+        open = false
+      }, AuthMode.Signup, onBeforeAuth = {
+        calls.add("before")
+      }, onAuthenticated = { calls.add(it.name) }, captcha = { Text("Challenge") }, captchaSolved = solved)
+    }
+    compose.onNodeWithText("Challenge").assertExists()
+    compose.onNodeWithText("Sign up").assertIsNotEnabled()
+    compose.onNodeWithText("Username").performTextInput(" sam ")
+    compose.onNodeWithText("Email").performTextInput("sam@example.test")
+    compose.onNodeWithText("Password").performTextInput("test entry")
+    compose.runOnIdle {
+      assertEquals(0, calls.size)
+      solved = true
+    }
+    compose.onNodeWithText("Sign up").performClick()
+    compose.waitUntil(5000) { !open }
+    compose.runOnIdle { assertEquals(listOf("before", "POST users", "Sam"), calls.toList()) }
+  }
+
+  @Test fun navigationPreservesBadgesDisablesActionsAndDispatchesFooterLinks() {
+    val items = listOf(NavItem("a", "Inbox", badge = { Text("3") }), NavItem("b", "Archive", disabled = true))
+    var active by mutableStateOf("a")
+    var route = ""
+    var area by mutableStateOf(0)
+    screen {
+      when (area) {
+        0 -> MoleculeTopNav(items, active, { active = it.id }, logo = { Text("Brand") }, right = { Text("Profile") })
+        1 -> MoleculeBottomNav(items, active, { active = it.id })
+        2 ->
+          MoleculeSideNav(emptyList(), active, {
+            active = it.id
+          }, listOf(NavGroup("g", items, "Mail")), header = { Text("Top") }, footer = { Text("End") })
+        else ->
+          MoleculeShellFooter(
+            listOf(FooterLink("Help", "/help"), FooterLink("Notes")),
+            { route = it },
+            copyright = { Text("Copyright") },
+          )
+      }
+    }
+    compose.onNodeWithText("Brand").assertIsDisplayed()
+    compose.onNodeWithText("Profile").assertIsDisplayed()
+    for (i in 0..2) {
+      compose.runOnIdle {
+        area = i
+        active = ""
+      }
+      compose.onNodeWithText("Archive").assertIsNotEnabled()
+      compose.onNodeWithText("3").assertExists()
+      compose.onNodeWithText("Inbox").performClick().assertIsSelected()
+    }
+    compose.onNodeWithText("Mail").assertIsDisplayed()
+    compose.onNodeWithText("End").assertIsDisplayed()
+    compose.runOnIdle { area = 3 }
+    compose.onNodeWithText("Notes").assertHasNoClickAction()
+    compose.onNodeWithText("Help").performClick()
+    compose.runOnIdle { assertEquals("/help", route) }
+  }
+
+  @Test fun pageChromeKeepsHeaderActionsAndHeroContentAccessible() {
+    var clicks = 0
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculePageHeader("Projects", "Overview", breadcrumbs = {
+          Text("Home")
+        }, actions = { TextButton({ clicks++ }) { Text("New") } }, meta = { Text("Stats") }, emphasize = true)
+        MoleculeHeroSection("Get started", "Setup", "Instructions", {
+          TextButton({ clicks++ }) { Text("Go") }
+        }, { Text("Later") }, { Text("Diagram") }, true)
+      }
+    }
+    for (label in listOf(
+      "Projects",
+      "Overview",
+      "Home",
+      "Stats",
+      "Get started",
+      "Setup",
+      "Instructions",
+      "Later",
+      "Diagram",
+    )) {
+      compose.onNodeWithText(label).assertIsDisplayed()
+    }
+    compose.onNodeWithText("New").performClick()
+    compose.onNodeWithText("Go").performClick()
+    compose.runOnIdle { assertEquals(2, clicks) }
+  }
+
+  @Test fun brandedHeaderSendsTheRightRouteAndPreservesActionSlots() {
+    val routes = mutableListOf<String>()
+    screen {
+      MoleculeAppHeader("Studio", {
+        routes.add(it)
+      }, brandTo = "/start", logo = {
+        Text("S")
+      }, links = listOf(NavItem("a", "Work", "/work"), NavItem("b", "Archive", disabled = true)), userMenu = {
+        Text("Me")
+      }, themeToggle = { Text("Dark") }, extraActions = { Text("Save") })
+    }
+    for (label in listOf("S", "Me", "Dark", "Save"))compose.onNodeWithText(label).assertIsDisplayed()
+    compose.onNodeWithText("Studio").performClick()
+    compose.onNodeWithText("Work").performClick()
+    compose.onNodeWithText("Archive").assertIsNotEnabled()
+    compose.runOnIdle { assertEquals(listOf("/start", "/work"), routes.toList()) }
+  }
+
+  @Test fun footerLazyLoadsOnlyTheChosenDocumentAndOffersLanguageAndRouteNavigation() {
+    var route by mutableStateOf(false)
+    val links = mutableListOf<String>()
+    val documents = mutableListOf<LegalDocument>()
+    var language = ""
+    screen {
+      MoleculeAppFooter("Studio", "/about", {
+        links.add(it)
+      }, { language = it.code }, version = "2.1.0", routeLegal = route, termsTo = "/legal") {
+        documents.add(it)
+        "Terms body"
+      }
+    }
+    compose.onNodeWithText("v2.1.0").assertIsDisplayed()
+    compose.onNodeWithText("About Studio").performClick()
+    compose.onNodeWithText("Terms of Service").performClick()
+    compose.waitUntil(5000) { compose.onAllNodesWithText("Terms body").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("Close").performClick()
+    compose.runOnIdle { route = true }
+    compose.onNodeWithText("Terms of Service").performClick()
+    compose.onNodeWithText("Privacy Policy").performClick()
+    compose.onNodeWithText("Language").performClick()
+    val first = runBlocking { languages().first() }
+    compose.onNodeWithText(first.name).performClick()
+    compose.runOnIdle {
+      assertEquals(listOf("/about", "/legal", "/privacy"), links.toList())
+      assertEquals(listOf(LegalDocument.Terms), documents.toList())
+      assertEquals(first.code, language)
+    }
+  }
+
+  @OptIn(kotlin.time.ExperimentalTime::class)
+  @Test
+  fun fileCardsExposeMetadataSelectionAndLongClickMenus() {
+    val now = kotlin.time.Instant.parse("2026-01-03T00:00:00Z")
+    val at = kotlin.time.Instant.parse("2026-01-02T00:00:00Z")
+    val item = FileSummary("a", "Info.txt", 1536, FileKind.Document, at)
+    var selected by mutableStateOf(false)
+    var context = ""
+    screen { MoleculeFileCard(item, selected, { selected = true }, { context = it.id }, false, { Text("Options") }, now) }
+    compose.onNodeWithText("1.5 KB").assertIsDisplayed()
+    compose.onNodeWithText("yesterday").assertIsDisplayed()
+    compose.onNodeWithText("Info.txt").performClick().assertIsSelected()
+    compose.onNodeWithText("Options").performSemanticsAction(SemanticsActions.OnLongClick)
+    compose.runOnIdle { assertEquals("a", context) }
+  }
+
+  @Test fun pickerAndDragEventsShareRejectionAndDisabledRules() {
+    val good = PickedFile("note.txt", 2, "text/plain") { byteArrayOf(1, 2) }
+    val bad = good.copy(name = "bad.bin", type = "application/octet-stream")
+    val accepted = mutableListOf<String>()
+    val rejected = mutableListOf<String>()
+    val drops = kotlinx.coroutines.flow.MutableSharedFlow<List<PickedFile>>(extraBufferCapacity = 1)
+    var disabled by mutableStateOf(false)
+    screen {
+      MoleculeFileDropzone(
+        FilePickerProvider {
+          listOf(bad, good)
+        },
+        { files ->
+          accepted.addAll(
+            files.map {
+              it.name
+            },
+          )
+        },
+        FilePickerOptions(".txt", multiple = true, maxSize = 3),
+        { files ->
+          rejected.addAll(
+            files.map {
+              it.name
+            },
+          )
+        },
+        disabled,
+        drops,
+      ) { Text("Choose") }
+    }
+    compose.onNodeWithText("Choose").performClick()
+    compose.waitUntil(5000) { accepted.size == 1 }
+    compose.runOnIdle { drops.tryEmit(listOf(good, bad.copy(name = "big.txt", size = 5))) }
+    compose.waitUntil(5000) { accepted.size == 2 }
+    compose.runOnIdle { disabled = true }
+    compose.onNodeWithText("Choose").assertIsNotEnabled()
+    compose.runOnIdle { drops.tryEmit(listOf(good)) }
+    compose.waitForIdle()
+    compose.runOnIdle {
+      assertEquals(listOf("note.txt", "note.txt"), accepted.toList())
+      assertEquals(listOf("bad.bin", "big.txt"), rejected.toList())
+    }
+  }
+
+  @OptIn(kotlin.time.ExperimentalTime::class)
+  @Test
+  fun agendaOffersAccessibleMoveAndResizeAlongsideViewSwitching() {
+    val start = kotlin.time.Instant.parse("2025-01-03T08:30:00Z")
+    val event = ScheduledEvent("a", "Review", start, start + kotlin.time.Duration.parse("30m"))
+    val agenda =
+      Agenda(
+        CalendarOptions(
+          listOf(event),
+          kotlinx.datetime.TimeZone.UTC,
+          kotlinx.datetime.LocalDate(2025, 1, 3),
+          CalendarView.Day,
+          editable = true,
+        ),
+      )
+    screen { MoleculeAgenda(agenda) }
+    compose.onNodeWithText("Move 15 min later").performClick()
+    compose.onNodeWithText("Extend by 15 min").performClick()
+    compose.runOnIdle {
+      assertEquals(start + kotlin.time.Duration.parse("15m"), agenda.events.single().start)
+      assertEquals(start + kotlin.time.Duration.parse("60m"), agenda.events.single().end)
+    }
+    compose.onNodeWithText("Week").performClick().assertIsSelected()
+    compose.runOnIdle { assertEquals(CalendarView.Week, agenda.view) }
+  }
+
+  @Test fun countdownUpdatesFromTheClockStopsAndReplacesTheExpiredSlot() {
+    var now = 0L
+    var target by mutableStateOf(5000L)
+    screen { MoleculeCountdown(target, tickMs = 50, expired = { Text("Finished") }, clock = { now }) }
+    compose.onNodeWithText("5s").assertIsDisplayed()
+    compose.runOnIdle { now = 6000L }
+    compose.waitUntil(5000) { compose.onAllNodesWithText("Finished").fetchSemanticsNodes().isNotEmpty() }
+    compose.runOnIdle { target = 10000L }
+    compose.onNodeWithText("4s").assertIsDisplayed()
+  }
+
+  @Test fun relativeLabelsUpdateWhenTheDateChanges() {
+    var date by mutableStateOf(86400000L)
+    screen { MoleculeRelativeTime(date, locale = "en-US", refreshMs = 0, clock = { 0L }) }
+    compose.onNodeWithText("tomorrow").assertIsDisplayed()
+    compose.runOnIdle { date = -86400000L }
+    compose.onNodeWithText("yesterday").assertIsDisplayed()
+  }
+
+  @Test fun joinCodeNormalizesPasteAndCompletesAgainOnlyAfterEditing() {
+    val completions = mutableListOf<String>()
+    var disabled by mutableStateOf(false)
+    screen { MoleculeJoinCode(length = 4, disabled = disabled, onComplete = { completions.add(it) }) }
+    compose.onNodeWithContentDescription("Join code character 1").performTextReplacement(" a-9x!2_")
+    compose.runOnIdle {
+      assertEquals(listOf("A9X2"), completions.toList())
+      disabled = true
+    }
+    compose.onNodeWithContentDescription("Join code character 4").assertIsNotEnabled()
+    compose.runOnIdle { disabled = false }
+    compose.onNodeWithContentDescription("Join code character 4").performTextReplacement("")
+    compose.waitForIdle()
+    compose.onNodeWithContentDescription("Join code character 4").performTextReplacement("2")
+    compose.runOnIdle {
+      assertEquals(listOf("A9X2", "A9X2"), completions.toList())
+      assertEquals("12", sanitizeCode("1éa2", JoinAlphabet.Numeric))
+      assertEquals("AZ", sanitizeCode("1éaZ2", JoinAlphabet.Letters))
+    }
+  }
+
+  @Test fun avatarsExposeAltTextAndOverflowAndUserChipOpensProfile() {
+    val people = listOf(AvatarPerson("Mia", "Owner"), AvatarPerson("Bo"), AvatarPerson("Ron"))
+    var opened = false
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeAvatarStack(people, max = 1)
+        MoleculeUserChip(people[1], onOpen = { opened = true }, subtitle = { Text("Engineer") }, trailing = { Text("Pro") })
+      }
+    }
+    compose.onNodeWithContentDescription("Owner").assertExists()
+    compose.onNodeWithContentDescription("+2 more").assertExists()
+    compose.onNodeWithContentDescription("Ron").assertDoesNotExist()
+    compose.onNodeWithText("Engineer").assertIsDisplayed()
+    compose.onNodeWithText("Pro").assertIsDisplayed()
+    compose.onNodeWithText("Bo").performClick()
+    compose.runOnIdle { assertEquals(true, opened) }
+  }
+
+  @Test fun reactionTogglesAndQuickPicksUseSeparateCallbacks() {
+    var toggle = ""
+    var added = ""
+    screen { MoleculeEmojiReactions(listOf(EmojiReaction("👍", 3, true)), { toggle = it }, listOf("🎉"), { added = it }) }
+    compose.onNodeWithContentDescription("👍 3 reactions").assertIsSelected().performClick()
+    compose.onNodeWithContentDescription("Add reaction").performClick()
+    compose.onNodeWithText("🎉").performClick()
+    compose.runOnIdle {
+      assertEquals("👍", toggle)
+      assertEquals("🎉", added)
+    }
+  }
 }

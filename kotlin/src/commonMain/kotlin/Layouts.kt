@@ -84,10 +84,12 @@ data class NavItem(
   val label: String,
   val to: String = id,
   val icon: ContentSlot? = null,
+  val badge: ContentSlot? = null,
+  val disabled: Boolean = false,
 )
 
 @Composable
-private fun NavigationLinks(
+internal fun NavigationLinks(
   items: List<NavItem>,
   active: (NavItem) -> Boolean,
   label: String,
@@ -98,7 +100,9 @@ private fun NavigationLinks(
   val gap = LocalTokens.current.gap
   val links: ContentSlot = {
     for (item in items) {
-      FilterChip(active(item), { onSelect(item) }, { Text(item.label) }, leadingIcon = item.icon)
+      FilterChip(active(item), {
+        onSelect(item)
+      }, { Text(item.label) }, leadingIcon = item.icon, trailingIcon = item.badge, enabled = !item.disabled)
     }
   }
   if (vertical) {

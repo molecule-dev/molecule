@@ -33,6 +33,7 @@ fun appRegistry(
   encryptedSessionStorage: Storage? = null,
 ) = registry(persistent, KtorTransport(client, base), cookies, encryptedSessionStorage?.let { NativeSession(it, base) }).apply {
   bond(Services.realtime, bundled(REALTIME_PROVIDER, "@molecule/app-realtime-ktor", RealtimeClient(client)))
+  bond(uploadProviderKey, UploadProvider { scope, options -> UploadQueue(scope, options, KtorUploadTransport(client)) })
 }
 
 fun registry(
@@ -43,6 +44,7 @@ fun registry(
 ) = Registry().apply {
   bond(Services.storage, storage(persistent))
   bond(Services.state, stateFactory())
+  bond(formKey, NativeForms)
   bond(Services.query, bundled(QUERY_PROVIDER, "@molecule/app-query-memory", MemoryQueries))
   bond(Services.logger, bundled(LOGGER_PROVIDER, "@molecule/app-logger-compose", LogProvider()))
   bond(Services.http, bundled(HTTP_PROVIDER, "@molecule/app-http-ktor", transport))

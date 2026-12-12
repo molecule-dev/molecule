@@ -3,11 +3,16 @@
 package dev.molecule
 
 import kotlinx.browser.document
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.get
+import org.w3c.dom.DragEvent
+import org.w3c.dom.Element
 import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.events.Event
 import org.w3c.files.File
 import org.w3c.files.FileReader
 import kotlin.coroutines.resume
@@ -52,3 +57,29 @@ object WebPicker : FilePickerProvider {
       input.click()
     }
 }
+
+/** Pass this flow to MoleculeFileDropzone for a dedicated Compose viewport. */
+fun webFileDrops(element: Element) =
+  callbackFlow<List<PickedFile>> {
+    val over: (Event) -> Unit =
+      { event ->
+        val transfer = (event as? DragEvent)?.dataTransfer
+        if (transfer != null && hasFiles(transfer)) event.preventDefault()
+      }
+    val drop: (Event) -> Unit =
+      { event ->
+        val files = (event as? DragEvent)?.dataTransfer?.files
+        if (files != null && files.length > 0) {
+          event.preventDefault()
+          trySend(List(files.length) { webFile(requireNotNull(files.item(it))) })
+        }
+      }
+    element.addEventListener("dragover", over)
+    element.addEventListener("drop", drop)
+    awaitClose {
+      element.removeEventListener("dragover", over)
+      element.removeEventListener("drop", drop)
+    }
+  }
+
+private fun hasFiles(transfer: JsAny): Boolean = js("transfer.types.includes('Files')")

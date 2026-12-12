@@ -66,11 +66,17 @@ Load the default vector collection once with `registry.setIconSet(moleculeIcons(
 
 The account shell uses its own restricted sign-in routes. For additional screens, obtain a `Navigation` instance with `registry.getProvider(navigationKey)`. Register named routes, subscribe to push, replace and pop events, or observe `location` in composition. A guard may allow, block or redirect navigation. A later navigation supersedes a pending guard. Install authorization guards explicitly when using route metadata, and enforce permissions in the API.
 
+## Forms and account views
+
+Use `MoleculeAuthShell` for a dedicated account page or `MoleculeAuthModal` for a sign-in prompt inside a private route. Pass your AuthClient and handle successful authentication in the host. Keep `FormController` scoped to the form. It tracks validation in progress and discards results from older edits. Use `update` with `keepDirty` when refreshing a record during editing. Call `destroy()` when leaving the form.
+
 ## Tables and schedules
 
 Use `MoleculeDataTableCard` for keyed rows with a title, optional actions, loading and empty states. Use `dataTableKey` for a typed table model with sorting, filtering, selection and pagination. Selection uses source indices so it survives sorting and page changes.
 
 `MoleculeMiniCalendar` accepts a controlled month or manages the visible month internally. `MoleculeClassSchedule` uses Sunday as weekday zero and minute offsets from midnight. Overlapping classes share a column in separate lanes. `MoleculeDayTimeline` accepts fractional hours such as `9.5` for 09:30.
+
+Use `MoleculeAgenda` with an `Agenda` controller for month, week, day and agenda views. Event ends are exclusive. Use the calendar’s time zone when translating local dates into instants across daylight saving transitions.
 
 ## Search, shortcuts and files
 
@@ -79,6 +85,10 @@ Use `registry.getProvider(clientSearchKey).createIndex(documents, options)` to i
 Attach `Modifier.moleculeShortcuts(provider, scope)` to a parent of the focused control. Dispose each registration when its owner leaves composition. Set `editable` when the user is entering text so shortcuts leave the input alone. Release pressed keys when the host loses focus.
 
 The Desktop, Android and Web hosts register `filePickerKey`. File selection returns metadata before reading the contents. Use `PickedFile.bytes(maxBytes)` to enforce the byte limit before uploading. The Android picker uses the system document chooser and skips documents without a reported size. Browser clipboard and playback operations can require a user gesture and permission.
+
+Pass `webFileDrops(element)` to the `drops` parameter of `MoleculeFileDropzone` on Web. Use the dedicated viewport element for that drop target. The flow removes both drag listeners when collection stops.
+
+For multipart uploads, configure `UploadDestination` with your server’s endpoint and set `FileValidation.maxSize` to a per-file byte limit. The Ktor transport reads files into memory. Pass accepted files to `UploadQueue.add`, call `upload()` for manual uploads and render progress with `MoleculeUploadQueue`. Call `destroy()` to cancel remaining work.
 
 ## Verification
 
