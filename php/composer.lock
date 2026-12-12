@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7b6fd5b1370bb9d9cff1835d63df8bdb",
+    "content-hash": "629f25bf7bce9fbc46dba58de6a6b6c8",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -6821,6 +6821,35 @@
                 "Apache-2.0"
             ],
             "description": "Body parser middleware interface (JSON and multipart)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-middleware-body-parser-express",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/middleware-body-parser-express",
+                "reference": "f460050b92d2ccb5746eef75c48370f635ac2dde"
+            },
+            "require": {
+                "ext-zlib": "*",
+                "molecule/api-middleware-body-parser": "^0.1",
+                "molecule/api-uploads": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Express body parser provider (JSON and multipart)",
             "transport-options": {
                 "symlink": true,
                 "relative": true

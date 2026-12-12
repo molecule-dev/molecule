@@ -4463,7 +4463,19 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/middleware-body-parser-express/src/Middleware/ExpressBodyParser.php",
+        "php/packages/middleware-body-parser-express/src/Middleware/JsonBodyError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ExpressBodyTest.php",
+          "case": "test_express"
+        }
+      ],
+      "composer": "molecule/api-middleware-body-parser-express"
     },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",

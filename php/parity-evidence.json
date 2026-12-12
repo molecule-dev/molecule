@@ -1920,6 +1920,19 @@
       }
     ]
   },
+  "@molecule/api-middleware-body-parser-express": {
+    "implementation": [
+      "php/packages/middleware-body-parser-express/src/Middleware/ExpressBodyParser.php",
+      "php/packages/middleware-body-parser-express/src/Middleware/JsonBodyError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/ExpressBodyTest.php",
+        "case": "test_express"
+      }
+    ]
+  },
   "@molecule/api-middleware-body-parser-hono": {
     "implementation": [
       "php/packages/middleware-body-parser-hono/src/Middleware/HonoBodyParser.php"

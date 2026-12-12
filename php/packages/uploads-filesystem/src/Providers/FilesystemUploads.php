@@ -46,6 +46,10 @@ final readonly class FilesystemUploads implements UploadStorage
         }
         try {
             $size = stream_copy_to_stream($stream, $out);
+            // Copying a zero-byte regular file may finish before PHP marks EOF.
+            if ($size === 0 && ! feof($stream) && fread($stream, 1) !== '') {
+                throw new RuntimeException('Upload was aborted.');
+            }
             if ($size === false || ! feof($stream) || ! fflush($out)) {
                 throw new RuntimeException('Upload was aborted.');
             }

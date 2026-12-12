@@ -1,0 +1,17 @@
+{
+  "name": "molecule/api-middleware-body-parser-express",
+  "description": "Express body parser provider (JSON and multipart)",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-middleware-body-parser": "^0.1",
+    "molecule/api-uploads": "^0.1",
+    "ext-zlib": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

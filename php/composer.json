@@ -176,6 +176,7 @@
     "molecule/api-media-streaming": "^0.1",
     "molecule/api-middleware-analytics": "^0.1",
     "molecule/api-middleware-body-parser": "^0.1",
+    "molecule/api-middleware-body-parser-express": "^0.1",
     "molecule/api-middleware-body-parser-hono": "^0.1",
     "molecule/api-middleware-cookie-parser": "^0.1",
     "molecule/api-middleware-cookie-parser-express": "^0.1",

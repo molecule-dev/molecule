@@ -22,6 +22,7 @@ use Molecule\Middleware\BodyParser;
 use Molecule\Middleware\CookieAdapter;
 use Molecule\Middleware\CookieParser;
 use Molecule\Middleware\Cors;
+use Molecule\Middleware\ExpressBodyParser;
 use Molecule\Middleware\ExpressCookies;
 use Molecule\Middleware\ExpressCors;
 use Molecule\Middleware\HonoBodyParser;
@@ -77,6 +78,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $adapter = match ($package) {
+                '@molecule/api-middleware-body-parser-express' => new ExpressBodyParser,
                 '@molecule/api-middleware-body-parser-hono' => new HonoBodyParser,
                 '@molecule/api-middleware-cookie-parser-express' => new ExpressCookies,
                 '@molecule/api-middleware-cookie-parser-hono' => new HonoCookies,
@@ -86,10 +88,13 @@ final class ProviderServiceProvider extends ServiceProvider
             };
             if ($adapter !== null) {
                 $this->app->instance($adapter::class, $adapter);
-                if ($adapter instanceof HonoBodyParser) {
+                if ($adapter instanceof HonoBodyParser || $adapter instanceof ExpressBodyParser) {
                     $parser = $this->app->make(BodyParser::class);
                     $parser->setBodyParser($adapter);
                     $parser->setJsonParserFactory($adapter->jsonParserFactory(...));
+                    if ($adapter instanceof ExpressBodyParser) {
+                        $parser->setUploadParserFactory($adapter->uploadParserFactory(...));
+                    }
                 } elseif ($adapter instanceof CookieAdapter) {
                     $parser = $this->app->make(CookieParser::class);
                     $parser->setCookieParser($adapter);
