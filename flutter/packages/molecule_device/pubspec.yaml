@@ -20,6 +20,7 @@ dependencies:
   image_picker: 1.2.4
   http: 1.7.0
   vibration: ^3.3.0
+  share_plus: ^13.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -26,3 +26,4 @@ export 'src/brand.dart';
 export 'src/strength.dart';
 export 'src/auth_shell.dart';
 export 'src/settings.dart';
+export 'src/sharing.dart';

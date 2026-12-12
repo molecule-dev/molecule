@@ -2668,35 +2668,90 @@
       "source": "packages/app/features/copy-link-field-angular",
       "sourceSha256": "18e64af0dd636b868088132dae0700c037d1d89cdd26f3a71874d46627539e44",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link selects all text, confirms successful writes and expires feedback"
+        },
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link suppresses failed and stale confirmations"
+        }
+      ]
     },
     "@molecule/app-copy-link-field-react": {
       "group": "features",
       "source": "packages/app/features/copy-link-field-react",
       "sourceSha256": "cba8466ba581ac0b6548dc370e08dfcc5891f77425e27dd26d640da3d6369947",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link selects all text, confirms successful writes and expires feedback"
+        },
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link suppresses failed and stale confirmations"
+        }
+      ]
     },
     "@molecule/app-copy-link-field-solid": {
       "group": "features",
       "source": "packages/app/features/copy-link-field-solid",
       "sourceSha256": "e58e41865690c6a24fdd624ef3bef7a5b2ae510e51097146f7407c97cee1628d",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link selects all text, confirms successful writes and expires feedback"
+        },
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link suppresses failed and stale confirmations"
+        }
+      ]
     },
     "@molecule/app-copy-link-field-svelte": {
       "group": "features",
       "source": "packages/app/features/copy-link-field-svelte",
       "sourceSha256": "a6a615d08ffd3f9a24fb64e18eff35870755119db2091a08a3a9ef8453577ffd",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link selects all text, confirms successful writes and expires feedback"
+        },
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link suppresses failed and stale confirmations"
+        }
+      ]
     },
     "@molecule/app-copy-link-field-vue": {
       "group": "features",
       "source": "packages/app/features/copy-link-field-vue",
       "sourceSha256": "9cdb126be50c50efa85704d39da6c450247a1de52e84adf7add4947e24cb9cdd",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link selects all text, confirms successful writes and expires feedback"
+        },
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "copy link suppresses failed and stale confirmations"
+        }
+      ]
     },
     "@molecule/app-countdown-angular": {
       "group": "features",
@@ -3589,35 +3644,70 @@
       "source": "packages/app/features/embed-snippet-angular",
       "sourceSha256": "769c89508dcf96947836a432f46314e7a537c58feb4bef538b1483866d0f2153",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "embed snippet substitutes only known placeholders and copies current controlled values"
+        }
+      ]
     },
     "@molecule/app-embed-snippet-react": {
       "group": "features",
       "source": "packages/app/features/embed-snippet-react",
       "sourceSha256": "43d110378a7922af96a55f9f9038265202379a47a726eedb592fa12870a990cd",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "embed snippet substitutes only known placeholders and copies current controlled values"
+        }
+      ]
     },
     "@molecule/app-embed-snippet-solid": {
       "group": "features",
       "source": "packages/app/features/embed-snippet-solid",
       "sourceSha256": "ae4503cecc052fd28150ff5def9ca1001d0c7e76aef9b072c87c9ae02ab18846",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "embed snippet substitutes only known placeholders and copies current controlled values"
+        }
+      ]
     },
     "@molecule/app-embed-snippet-svelte": {
       "group": "features",
       "source": "packages/app/features/embed-snippet-svelte",
       "sourceSha256": "f051102319aee5ac31bc116c7cb58fcd546970d21c46798004a3e948171a1320",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "embed snippet substitutes only known placeholders and copies current controlled values"
+        }
+      ]
     },
     "@molecule/app-embed-snippet-vue": {
       "group": "features",
       "source": "packages/app/features/embed-snippet-vue",
       "sourceSha256": "71df6af141f4fcfd0efed66cc28b2e5ef76c3f9ee706639825e65a07be9e198d",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "embed snippet substitutes only known placeholders and copies current controlled values"
+        }
+      ]
     },
     "@molecule/app-embeddable-chat-widget": {
       "group": "features",
@@ -12034,35 +12124,70 @@
       "source": "packages/app/features/safe-link-angular",
       "sourceSha256": "12f68ba4fc0d9110ce8519d429fbbd3bb39d8836db135eb2f796a7e1ff9ec5eb",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "safe link targets the top only for matching paths and trailing slashes"
+        }
+      ]
     },
     "@molecule/app-safe-link-react": {
       "group": "features",
       "source": "packages/app/features/safe-link-react",
       "sourceSha256": "5413e60a18634061c1de757ced7ceccdad0ea4371b10b226567f56ca87155c2b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "safe link targets the top only for matching paths and trailing slashes"
+        }
+      ]
     },
     "@molecule/app-safe-link-solid": {
       "group": "features",
       "source": "packages/app/features/safe-link-solid",
       "sourceSha256": "c07adc7b5b0f4b1e51f1d11f3b55a8bcd00adc72f7105e7017930493fdd4f8aa",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "safe link targets the top only for matching paths and trailing slashes"
+        }
+      ]
     },
     "@molecule/app-safe-link-svelte": {
       "group": "features",
       "source": "packages/app/features/safe-link-svelte",
       "sourceSha256": "d5896fc8fd38282cb18e58c43e6ec6d378d3abc8c96d6d508f5e685f2c2284cd",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "safe link targets the top only for matching paths and trailing slashes"
+        }
+      ]
     },
     "@molecule/app-safe-link-vue": {
       "group": "features",
       "source": "packages/app/features/safe-link-vue",
       "sourceSha256": "ca2d2723a3b4195953514dae99e8faa2681415c0d20796a666a7fc74d5ad9e9f",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "safe link targets the top only for matching paths and trailing slashes"
+        }
+      ]
     },
     "@molecule/app-screen-orientation": {
       "group": "native",
@@ -12413,7 +12538,18 @@
       "source": "packages/app/native/share",
       "sourceSha256": "91851a6883037fa1e45206f8313e3075cf39a2d592cb7aca65afdb22f38ffcfc",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_device/lib/src/share.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/share_test.dart",
+          "case": "share provider maps text, URL and named files and distinguishes cancellation from errors"
+        },
+        {
+          "path": "packages/molecule_device/test/share_test.dart",
+          "case": "share destinations encode query values without injecting parameters"
+        }
+      ]
     },
     "@molecule/app-share-capacitor": {
       "group": "bonds",
@@ -12427,35 +12563,70 @@
       "source": "packages/app/features/share-link-card-angular",
       "sourceSha256": "e6383a0cdbe8621032879d606c81aee611ac7a80d89798a09e2d1a4dd8c4e700",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "share card displays optional QR and controlled password switch with fallback label"
+        }
+      ]
     },
     "@molecule/app-share-link-card-react": {
       "group": "features",
       "source": "packages/app/features/share-link-card-react",
       "sourceSha256": "d41fb792ac6acfbe7e30640d19862cd480f75343085709068ca1703435ccba5c",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "share card displays optional QR and controlled password switch with fallback label"
+        }
+      ]
     },
     "@molecule/app-share-link-card-solid": {
       "group": "features",
       "source": "packages/app/features/share-link-card-solid",
       "sourceSha256": "f2d106588a17debc1cc7fc19295441888bfc8fc939de91aa29e7b1f2c53a4e74",
       "version": "1.2.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "share card displays optional QR and controlled password switch with fallback label"
+        }
+      ]
     },
     "@molecule/app-share-link-card-svelte": {
       "group": "features",
       "source": "packages/app/features/share-link-card-svelte",
       "sourceSha256": "363885c1b2b10205c7102d95b940b2793c58fb12f9261af2ea3e4a98bc20e0d0",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "share card displays optional QR and controlled password switch with fallback label"
+        }
+      ]
     },
     "@molecule/app-share-link-card-vue": {
       "group": "features",
       "source": "packages/app/features/share-link-card-vue",
       "sourceSha256": "820c15f73ffa390e17cc5d39c9add1f1e1517d461fe4a0515fecb0e673ed2a9d",
       "version": "1.2.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "share card displays optional QR and controlled password switch with fallback label"
+        }
+      ]
     },
     "@molecule/app-shell-layout-angular": {
       "group": "features",
@@ -12567,35 +12738,70 @@
       "source": "packages/app/features/social-share-buttons-angular",
       "sourceSha256": "7a147849cd72ceafdd7abb9502696b49ddf5d63f194fd5f42bbb5eecd8bb5cb6",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "social sharing targets encode links, support custom platform order and copy without launching"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-react": {
       "group": "features",
       "source": "packages/app/features/social-share-buttons-react",
       "sourceSha256": "bd5a1b0dece434ceda58e48a5dbe289d34f5ec3def5fdb7daad734b4615a8cb8",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "social sharing targets encode links, support custom platform order and copy without launching"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-solid": {
       "group": "features",
       "source": "packages/app/features/social-share-buttons-solid",
       "sourceSha256": "dcfa4220760964394aa4f1364fda4973b21202a08c619858f0f565b3c5419b8f",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "social sharing targets encode links, support custom platform order and copy without launching"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-svelte": {
       "group": "features",
       "source": "packages/app/features/social-share-buttons-svelte",
       "sourceSha256": "27bfc380e6d2bfd5837fc80e05334d065e1d0776c8f7ac458f649953d27ad602",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "social sharing targets encode links, support custom platform order and copy without launching"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-vue": {
       "group": "features",
       "source": "packages/app/features/social-share-buttons-vue",
       "sourceSha256": "99da1c919f3545f7c572b6b0a51c850ec9b4817e22c9ad19951d7b5227c94deb",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/sharing.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/sharing_test.dart",
+          "case": "social sharing targets encode links, support custom platform order and copy without launching"
+        }
+      ]
     },
     "@molecule/app-solid": {
       "group": "frameworks",

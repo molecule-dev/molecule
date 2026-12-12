@@ -6,3 +6,4 @@ export 'src/filesystem.dart';
 export 'src/platform.dart';
 export 'src/network.dart';
 export 'src/haptics.dart';
+export 'src/share.dart';
