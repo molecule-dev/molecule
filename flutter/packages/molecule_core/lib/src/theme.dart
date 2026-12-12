@@ -7,6 +7,98 @@ import 'tokens.dart';
 
 final _themes = jsonDecode(themeTokens) as List<dynamic>;
 
+Color _tokenColor(String input) {
+  final value = input.trim();
+  if (value.startsWith('#')) {
+    var hex = value.substring(1);
+    if (hex.length == 3 || hex.length == 4)
+      hex = hex.split('').map((s) => s + s).join();
+    if (hex.length == 8)
+      hex = hex.substring(6) + hex.substring(0, 6);
+    else if (hex.length == 6)
+      hex = 'ff$hex';
+    else {
+      throw FormatException('Invalid theme color', input);
+    }
+    return Color(int.parse(hex, radix: 16));
+  }
+  if (!value.startsWith('rgb'))
+    throw FormatException('Invalid theme color', input);
+  final parts = value
+      .substring(value.indexOf('(') + 1, value.length - 1)
+      .split(',')
+      .map(num.parse)
+      .toList();
+  return Color.fromRGBO(
+    parts[0].toInt(),
+    parts[1].toInt(),
+    parts[2].toInt(),
+    parts.length == 4 ? parts[3].toDouble() : 1,
+  );
+}
+
+Map<String, dynamic> _freeze(Map<String, dynamic> values) => Map.unmodifiable(
+  values.map((k, v) => MapEntry(k, v is Map<String, dynamic> ? _freeze(v) : v)),
+);
+Map<String, dynamic> _override(
+  Map<String, dynamic> original,
+  Map<String, dynamic> changes,
+) {
+  final next = {...original};
+  for (final MapEntry(:key, :value) in changes.entries) {
+    final old = next[key];
+    next[key] = old is Map<String, dynamic> && value is Map<String, dynamic>
+        ? _override(old, value)
+        : value;
+  }
+  return next;
+}
+
+/// Immutable named token set, including the complete upstream typography,
+/// sizing, motion, shadow and layer scales.
+class ThemeSpec {
+  ThemeSpec._(Map<String, dynamic> source, this.glass)
+    : tokens = _freeze(source);
+  factory ThemeSpec.standard(
+    Brightness brightness, {
+    bool glass = false,
+    Map<String, dynamic> overrides = const {},
+  }) {
+    final index = (brightness == Brightness.dark ? 1 : 0) + (glass ? 2 : 0);
+    return ThemeSpec._(_override(_themes[index], overrides), glass);
+  }
+  final Map<String, dynamic> tokens;
+  final bool glass;
+  String get name => tokens['name'];
+  Brightness get brightness => Brightness.values.byName(tokens['mode']);
+  Color color(String key) => _tokenColor(tokens['colors'][key]);
+  double pixels(String group, String key) =>
+      double.parse((tokens[group][key] as String).replaceFirst('px', ''));
+  double fontSize(String size, {double root = 16}) {
+    final raw = tokens['typography']['fontSize'][size] as String;
+    if (raw.endsWith('rem'))
+      return double.parse(raw.replaceFirst('rem', '')) * root;
+    return double.parse(raw.replaceFirst('px', ''));
+  }
+
+  FontWeight weight(String key) => FontWeight
+      .values[(tokens['typography']['fontWeight'][key] as int) ~/ 100 - 1];
+  Duration duration(String key) => Duration(
+    milliseconds: int.parse(
+      (tokens['transitions'][key] as String).split('ms').first,
+    ),
+  );
+  int layer(String name) => tokens['zIndex'][name];
+  ThemeSpec withOverrides(Map<String, dynamic> values) =>
+      ThemeSpec._(_override(tokens, values), glass);
+  ThemeData build() => MoleculeTheme.fromSpec(this);
+}
+
+ThemeSpec createLightTheme([Map<String, dynamic> overrides = const {}]) =>
+    ThemeSpec.standard(Brightness.light, overrides: overrides);
+ThemeSpec createDarkTheme([Map<String, dynamic> overrides = const {}]) =>
+    ThemeSpec.standard(Brightness.dark, overrides: overrides);
+
 class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
   const MoleculeTheme({
     required this.gap,
@@ -16,14 +108,18 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     required this.contentWidth,
     required this.formWidth,
     this.glass = false,
+    this.spec,
   });
   final bool glass;
+  final ThemeSpec? spec;
   final double gap, smallGap, largeGap, radius, contentWidth, formWidth;
   static MoleculeTheme of(BuildContext context) =>
       Theme.of(context).extension<MoleculeTheme>() ??
       _dimensions(_themes.first);
-  static ThemeData light({bool glass = false}) => _build(glass ? 2 : 0);
-  static ThemeData dark({bool glass = false}) => _build(glass ? 3 : 1);
+  static ThemeData light({bool glass = false}) =>
+      ThemeSpec.standard(Brightness.light, glass: glass).build();
+  static ThemeData dark({bool glass = false}) =>
+      ThemeSpec.standard(Brightness.dark, glass: glass).build();
   static MoleculeTheme _dimensions(Map<String, dynamic> data) {
     double px(String group, String name) =>
         double.parse((data[group][name] as String).replaceFirst('px', ''));
@@ -54,33 +150,16 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     final scheme = Theme.of(context).colorScheme;
     if (name == 'primary') return scheme.primary;
     if (name == 'error') return scheme.error;
-    final index = scheme.brightness == Brightness.dark ? 1 : 0;
-    final hex = _themes[index + (glass ? 2 : 0)]['colors'][name] as String;
-    return Color(int.parse('ff${hex.substring(1)}', radix: 16));
+    return (spec ?? ThemeSpec.standard(scheme.brightness, glass: glass)).color(
+      name,
+    );
   }
 
-  static ThemeData _build(int index) {
-    final data = _themes[index];
-    Color color(String key) {
-      final value = data['colors'][key] as String;
-      if (value.startsWith('#'))
-        return Color(int.parse('ff${value.substring(1)}', radix: 16));
-      final parts = value
-          .substring(5, value.length - 1)
-          .split(',')
-          .map(num.parse)
-          .toList();
-      return Color.fromRGBO(
-        parts[0].toInt(),
-        parts[1].toInt(),
-        parts[2].toInt(),
-        parts[3].toDouble(),
-      );
-    }
-
+  static ThemeData fromSpec(ThemeSpec source) {
+    final color = source.color;
     final scheme = ColorScheme.fromSeed(
       seedColor: color('primary'),
-      brightness: index.isOdd ? Brightness.dark : Brightness.light,
+      brightness: source.brightness,
       primary: color('primary'),
       secondary: color('secondary'),
       error: color('error'),
@@ -91,13 +170,16 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     return ThemeData(
       colorScheme: scheme,
       scaffoldBackgroundColor: color('background'),
-      extensions: [_dimensions(data).copyWith(glass: index >= 2)],
+      extensions: [
+        _dimensions(source.tokens).copyWith(glass: source.glass, spec: source),
+      ],
     );
   }
 
   @override
   MoleculeTheme copyWith({
     bool? glass,
+    ThemeSpec? spec,
     double? gap,
     double? smallGap,
     double? largeGap,
@@ -106,6 +188,7 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     double? formWidth,
   }) => MoleculeTheme(
     glass: glass ?? this.glass,
+    spec: spec ?? this.spec,
     gap: gap ?? this.gap,
     smallGap: smallGap ?? this.smallGap,
     largeGap: largeGap ?? this.largeGap,
@@ -118,6 +201,7 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     if (other == null) return this;
     return MoleculeTheme(
       glass: t < .5 ? glass : other.glass,
+      spec: t < .5 ? spec : other.spec,
       gap: lerpDouble(gap, other.gap, t)!,
       smallGap: lerpDouble(smallGap, other.smallGap, t)!,
       largeGap: lerpDouble(largeGap, other.largeGap, t)!,

@@ -16,3 +16,4 @@ export 'src/auto_tracking.dart';
 export 'src/search.dart';
 export 'src/search_query.dart';
 export 'src/shortcuts.dart';
+export 'src/theme_controller.dart';

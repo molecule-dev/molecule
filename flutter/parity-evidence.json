@@ -5007,37 +5007,108 @@
     ]
   },
   "@molecule/app-theme": {
-    "status": "partial",
-    "implementation": ["packages/molecule_core/lib/src/theme.dart"],
-    "sourceSha256": "fc6b922155b2c5d0c3161dfaf4e67792d29737283a0b04604062610eaa197966",
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/presentation.dart",
+      "packages/molecule_providers/lib/src/theme_controller.dart",
+      "packages/molecule_core/lib/src/theme.dart",
+      "packages/molecule_core/lib/src/tokens.dart"
+    ],
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme persistence, subscriptions and system fallback with glass true"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme persistence, subscriptions and system fallback with glass false"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "custom tokens merge recursively, remain immutable and drive the bonded theme"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme registry rejects missing and duplicate options, single mode is stable"
+      },
       {
         "path": "packages/molecule_core/test/core_test.dart",
         "case": "light dark and glass tokens"
       }
-    ]
+    ],
+    "sourceSha256": "fc6b922155b2c5d0c3161dfaf4e67792d29737283a0b04604062610eaa197966"
   },
   "@molecule/app-theme-css-variables": {
-    "status": "partial",
-    "implementation": ["packages/molecule_providers/lib/src/presentation.dart"],
-    "sourceSha256": "ab9963514f7f578a9c7b7ae725fb9045181b09ded0a3d7a78bbf4b4b848f36c3",
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/presentation.dart",
+      "packages/molecule_providers/lib/src/theme_controller.dart",
+      "packages/molecule_core/lib/src/theme.dart",
+      "packages/molecule_core/lib/src/tokens.dart"
+    ],
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme persistence, subscriptions and system fallback with glass true"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme persistence, subscriptions and system fallback with glass false"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "custom tokens merge recursively, remain immutable and drive the bonded theme"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme registry rejects missing and duplicate options, single mode is stable"
+      },
+      {
+        "path": "packages/molecule_core/test/core_test.dart",
+        "case": "light dark and glass tokens"
+      },
       {
         "path": "packages/molecule_providers/test/providers_test.dart",
         "case": "both theme bonds retain tokens across brightness changes"
       }
-    ]
+    ],
+    "sourceSha256": "ab9963514f7f578a9c7b7ae725fb9045181b09ded0a3d7a78bbf4b4b848f36c3"
   },
   "@molecule/app-theme-css-variables-liquid-glass": {
-    "status": "partial",
-    "implementation": ["packages/molecule_providers/lib/src/presentation.dart"],
-    "sourceSha256": "f9f836755c0f54869da819d039e9eec72b6a3386a301c20791432f3d293e5c0b",
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/presentation.dart",
+      "packages/molecule_providers/lib/src/theme_controller.dart",
+      "packages/molecule_core/lib/src/theme.dart",
+      "packages/molecule_core/lib/src/tokens.dart"
+    ],
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme persistence, subscriptions and system fallback with glass true"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme persistence, subscriptions and system fallback with glass false"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "custom tokens merge recursively, remain immutable and drive the bonded theme"
+      },
+      {
+        "path": "packages/molecule_providers/test/theme_test.dart",
+        "case": "theme registry rejects missing and duplicate options, single mode is stable"
+      },
+      {
+        "path": "packages/molecule_core/test/core_test.dart",
+        "case": "light dark and glass tokens"
+      },
       {
         "path": "packages/molecule_providers/test/providers_test.dart",
         "case": "both theme bonds retain tokens across brightness changes"
       }
-    ]
+    ],
+    "sourceSha256": "f9f836755c0f54869da819d039e9eec72b6a3386a301c20791432f3d293e5c0b"
   },
   "@molecule/app-time-slot-picker-angular": {
     "status": "verified",
