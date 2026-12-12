@@ -1,0 +1,476 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kodesandbakverskaffer is nie gekonfigureer nie. Koppel eers 'n code-sandbox-verskaffer."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "codeSandbox.error.noProvider": "የኮድ ሳንድቦክስ አቅራቢ አልተዋቀረም። መጀመሪያ የcode-sandbox አቅራቢ ያገናኙ።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "codeSandbox.error.noProvider": "لم يتم تكوين مزود صندوق الرمل. قم بربط مزود code-sandbox أولاً."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kod sandbox provayderi konfiqurasiya edilməyib. Əvvəlcə code-sandbox provayderi bağlayın."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "codeSandbox.error.noProvider": "Правайдар пясочніцы кода не наладжаны. Спачатку падключыце правайдар code-sandbox."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "codeSandbox.error.noProvider": "Доставчикът на код пясъчник не е конфигуриран. Първо свържете доставчик на code-sandbox."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "codeSandbox.error.noProvider": "কোড স্যান্ডবক্স প্রদানকারী কনফিগার করা হয়নি। প্রথমে একটি code-sandbox প্রদানকারী বন্ড করুন।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "codeSandbox.error.noProvider": "Provajder za kod sandbox nije konfigurisan. Prvo povežite code-sandbox provajdera."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "codeSandbox.error.noProvider": "El proveïdor de codi sandbox no està configurat. Primer vinculeu un proveïdor de code-sandbox."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "codeSandbox.error.noProvider": "Poskytovatel kódového sandboxu není nakonfigurován. Nejprve připojte poskytovatele code-sandbox."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "codeSandbox.error.noProvider": "Nid yw darparwr blwch tywod cod wedi'i ffurfweddu. Bondiwch ddarparwr code-sandbox yn gyntaf."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kodesandkasseudbyder er ikke konfigureret. Tilknyt en code-sandbox-udbyder først."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "codeSandbox.error.noProvider": "Code-Sandbox-Anbieter nicht konfiguriert. Binden Sie zuerst einen Code-Sandbox-Anbieter."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "codeSandbox.error.noProvider": "Ο πάροχος sandbox κώδικα δεν έχει ρυθμιστεί. Συνδέστε πρώτα έναν πάροχο code-sandbox."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "codeSandbox.error.noProvider": "Code sandbox provider not configured. Bond a code-sandbox provider first."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "codeSandbox.error.noProvider": "El proveedor de sandbox de código no está configurado. Vincule primero un proveedor de code-sandbox."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "codeSandbox.error.noProvider": "Koodi liivakasti pakkuja pole seadistatud. Siduge esmalt code-sandbox pakkuja."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kode sandbox hornitzailea ez dago konfiguratuta. Lehenik lotu code-sandbox hornitzaile bat."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "codeSandbox.error.noProvider": "ارائه‌دهنده جعبه شنی کد پیکربندی نشده است. ابتدا یک ارائه‌دهنده code-sandbox متصل کنید."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "codeSandbox.error.noProvider": "Koodihiekkalaatikon tarjoajaa ei ole määritetty. Sido code-sandbox-tarjoaja ensin."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "codeSandbox.error.noProvider": "Hindi naka-configure ang code sandbox provider. I-bond muna ang isang code-sandbox provider."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "codeSandbox.error.noProvider": "Le fournisseur de bac à sable de code n'est pas configuré. Liez d'abord un fournisseur code-sandbox."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "codeSandbox.error.noProvider": "Níl soláthraí bosca gainimh cód cumraithe. Ceangail soláthraí code-sandbox ar dtús."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "codeSandbox.error.noProvider": "O provedor de sandbox de código non está configurado. Vincule primeiro un provedor de code-sandbox."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "codeSandbox.error.noProvider": "કોડ સેન્ડબોક્સ પ્રદાતા ગોઠવાયેલ નથી. પહેલા code-sandbox પ્રદાતા બોન્ડ કરો."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "codeSandbox.error.noProvider": "Ba a saita mai ba da akwatin yashi na lambar ba. Da fari a haɗa mai ba da code-sandbox."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "codeSandbox.error.noProvider": "ספק ארגז חול קוד לא מוגדר. חבר ספק code-sandbox קודם."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "codeSandbox.error.noProvider": "कोड सैंडबॉक्स प्रदाता कॉन्फ़िगर नहीं किया गया है। पहले एक code-sandbox प्रदाता बॉन्ड करें।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "codeSandbox.error.noProvider": "Pružatelj sandbox okruženja za kod nije konfiguriran. Prvo povežite pružatelja code-sandbox."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "codeSandbox.error.noProvider": "A kód sandbox szolgáltató nincs konfigurálva. Először kössön be egy code-sandbox szolgáltatót."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "codeSandbox.error.noProvider": "Code sandbox matakararyn karganvorvatc che. Najkh kapek code-sandbox matakararyn."
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "codeSandbox.error.noProvider": "Penyedia sandbox kode belum dikonfigurasi. Hubungkan penyedia code-sandbox terlebih dahulu."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "codeSandbox.error.noProvider": "Onye na-enye sandbox koodu adighikota. Jiko onye na-enye code-sandbox na mbu."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "codeSandbox.error.noProvider": "Sandkassaveitandi fyrir koda er ekki stilltur. Tengdu code-sandbox veitanda fyrst."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "codeSandbox.error.noProvider": "Il provider della sandbox del codice non configurato. Collegare prima un provider code-sandbox."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "codeSandbox.error.noProvider": "コードサンドボックスプロバイダーが設定されていません。先にcode-sandboxプロバイダーをボンドしてください。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "codeSandbox.error.noProvider": "კოდის sandbox პროვაიდერი არ არის კონფიგურირებული. ჯერ დააკავშირეთ code-sandbox პროვაიდერი."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "codeSandbox.error.noProvider": "Код sandbox провайдері конфигурацияланбаған. Алдымен code-sandbox провайдерін байланыстырыңыз."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "codeSandbox.error.noProvider": "អ្នកផ្តល់ sandbox កូដមិនត្រូវបានកំណត់រចនាសម្ព័ន្ធទេ។ សូមភ្ជាប់អ្នកផ្តល់ code-sandbox ជាមុនសិន។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "codeSandbox.error.noProvider": "ಕೋಡ್ ಸ್ಯಾಂಡ್‌ಬಾಕ್ಸ್ ಪೂರೈಕೆದಾರನನ್ನು ಕಾನ್ಫಿಗರ್ ಮಾಡಿಲ್ಲ. ಮೊದಲು code-sandbox ಪೂರೈಕೆದಾರನನ್ನು ಬಾಂಡ್ ಮಾಡಿ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "codeSandbox.error.noProvider": "코드 샌드박스 프로바이더가 구성되지 않았습니다. 먼저 code-sandbox 프로바이더를 연결하세요."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "codeSandbox.error.noProvider": "Код sandbox провайдери конфигурацияланган эмес. Алгач code-sandbox провайдерин байланыштырыңыз."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "codeSandbox.error.noProvider": "ຜູ້ໃຫ້ບໍລິການ sandbox ລະຫັດບໍ່ໄດ້ຕັ້ງຄ່າ. ກະລຸນາເຊື່ອມຕໍ່ຜູ້ໃຫ້ບໍລິການ code-sandbox ກ່ອນ."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kodo sandbox teikikas nesukonfigiruotas. Pirmiausiai prijunkite code-sandbox teikikaa."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "codeSandbox.error.noProvider": "Koda smilskastes nodrosanatais nav konfigurits. Vispirms savienojiet code-sandbox nodrosanataju."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "codeSandbox.error.noProvider": "Провајдерот за код sandbox не е конфигуриран. Прво поврзете провајдер за code-sandbox."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "codeSandbox.error.noProvider": "കോഡ് സാന്‍ഡ്ബോക്സ് പ്രൊവൈഡര്‍ കോണ്‍ഫിഗര്‍ ചെയ്തിട്ടില്ല. ആദ്യം ഒരു code-sandbox പ്രൊവൈഡര്‍ ബോണ്ട് ചെയ്യുക."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "codeSandbox.error.noProvider": "Кодын sandbox нийлүүлэгч тохируулагдаагүй байна. Эхлээд code-sandbox нийлүүлэгчийг холбоно уу."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "codeSandbox.error.noProvider": "कोड सँडबॉक्स प्रदाता कॉन्फिगर केलेला नाही. प्रथम code-sandbox प्रदाता बाँड करा."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "codeSandbox.error.noProvider": "Pembekal sandbox kod tidak dikonfigurasi. Ikatan pembekal code-sandbox terlebih dahulu."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "codeSandbox.error.noProvider": "Il-fornitur tas-sandbox tal-kodici mhux ikkonfigurat. Qabbad fornitur ta' code-sandbox l-ewwel."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "codeSandbox.error.noProvider": "Code sandbox provider ကို configure မလုပ်ရသေးပါ။ code-sandbox provider ကို အရင် bond လုပ်ပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kodesandkasseleverandor er ikke konfigurert. Koble til en code-sandbox-leverandor forst."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "codeSandbox.error.noProvider": "कोड स्यान्डबक्स प्रदायक कन्फिगर गरिएको छैन। पहिले code-sandbox प्रदायक बन्ड गर्नुहोस्।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "codeSandbox.error.noProvider": "Code sandbox-provider is niet geconfigureerd. Koppel eerst een code-sandbox-provider."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "codeSandbox.error.noProvider": "ਕੋਡ ਸੈਂਡਬਾਕਸ ਪ੍ਰਦਾਤਾ ਕੌਂਫਿਗਰ ਨਹੀਂ ਕੀਤਾ ਗਿਆ। ਪਹਿਲਾਂ code-sandbox ਪ੍ਰਦਾਤਾ ਬਾਂਡ ਕਰੋ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "codeSandbox.error.noProvider": "Dostawca piaskownicy kodu nie jest skonfigurowany. Najpierw podlacz dostawce code-sandbox."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "codeSandbox.error.noProvider": "O provedor de sandbox de codigo nao esta configurado. Vincule um provedor code-sandbox primeiro."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "codeSandbox.error.noProvider": "Furnizorul sandbox de cod nu este configurat. Conectati mai intai un furnizor code-sandbox."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "codeSandbox.error.noProvider": "Провайдер песочницы кода не настроен. Сначала подключите провайдер code-sandbox."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "codeSandbox.error.noProvider": "කේත sandbox සැපයුම්කරු වින්‍යාස කර නැත. පළමුව code-sandbox සැපයුම්කරුවෙකු බැඳීම් කරන්න."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "codeSandbox.error.noProvider": "Poskytovatel kodoveho sandboxu nie je nakonfigurovany. Najprv pripojte poskytovatela code-sandbox."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "codeSandbox.error.noProvider": "Ponudnik peskovnika za kodo ni konfiguriran. Najprej povez ponudnika code-sandbox."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "codeSandbox.error.noProvider": "Ofruesi i sandbox te kodit nuk eshte konfiguruar. Lidhni nje ofrues code-sandbox fillimisht."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "codeSandbox.error.noProvider": "Provajder sandbox okruzenja za kod nije konfigurisan. Prvo povezite code-sandbox provajdera."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kodsandladeleverantor ar inte konfigurerad. Anslut en code-sandbox-leverantor forst."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "codeSandbox.error.noProvider": "Mtoa huduma wa sandbox ya msimbo haijasanidiwa. Unganisha mtoa huduma wa code-sandbox kwanza."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "codeSandbox.error.noProvider": "குறியீடு சாண்ட்பாக்ஸ் வழங்குநர் கட்டமைக்கப்படவில்லை. முதலில் code-sandbox வழங்குநரை இணைக்கவும்."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "codeSandbox.error.noProvider": "కోడ్ శాండ్‌బాక్స్ ప్రొవైడర్ కాన్ఫిగర్ చేయబడలేదు. ముందుగా code-sandbox ప్రొవైడర్‌ను బాండ్ చేయండి."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "codeSandbox.error.noProvider": "ยังไม่ได้กำหนดค่าผู้ให้บริการ code sandbox เชื่อมต่อผู้ให้บริการ code-sandbox ก่อน"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kod sandbox saglayicisi yapilandirilmamis. Once bir code-sandbox saglayicisi baglayiniz."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "codeSandbox.error.noProvider": "Провайдер пісочниці коду не налаштований. Спочатку підключіть провайдер code-sandbox."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "codeSandbox.error.noProvider": "کوڈ سینڈ باکس فراہم کنندہ ترتیب نہیں دیا گیا۔ پہلے code-sandbox فراہم کنندہ کو بانڈ کریں۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "codeSandbox.error.noProvider": "Kod sandbox provayderi sozlanmagan. Avval code-sandbox provayderini ulang."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "codeSandbox.error.noProvider": "Nha cung cap sandbox ma chua duoc cau hinh. Hay ket noi nha cung cap code-sandbox truoc."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "codeSandbox.error.noProvider": "Olupese sandbox koodu ko ti ni atunto. So olupese code-sandbox kan ni akoko."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "codeSandbox.error.noProvider": "代码沙箱提供程序未配置。请先绑定一个 code-sandbox 提供程序。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "codeSandbox.error.noProvider": "程式碼沙箱提供者未設定。請先綁定一個 code-sandbox 提供者。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "codeSandbox.error.noProvider": "Umhlinzeki we-sandbox yekhodi awulungisiwe. Xhumanisa umhlinzeki we-code-sandbox kuqala."
+    }
+  }
+}

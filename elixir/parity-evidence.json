@@ -1,0 +1,531 @@
+{
+  "@molecule/api-bond": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/bond.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "singleton and named operations match published api-bond",
+        "path": "elixir/apps/molecule_core/test/molecule_core_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/ai.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for ai",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-anthropic": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/ai-anthropic.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for ai-anthropic",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-conversation": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/ai-conversation.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for ai-conversation",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-analytics": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/analytics.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for analytics",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-body-parser": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/body-parser.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for body-parser",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-cache": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/cache.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for cache",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/code-sandbox.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for code-sandbox",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox-docker": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/code-sandbox-docker.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for code-sandbox-docker",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-config": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/config.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for config",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-database": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/database.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for database",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-device": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/device.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for device",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-emails": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/emails.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for emails",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-monitoring": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/monitoring.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for monitoring",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-notifications": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/notifications.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for notifications",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-payment": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/payment.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for payment",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-google": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/payments-google.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for payments-google",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-stripe": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/payments-stripe.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for payments-stripe",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-product": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/product.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for product",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-project": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/project.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for project",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-property": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/property.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for property",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/queue.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for queue",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue-rabbitmq": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/queue-rabbitmq.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for queue-rabbitmq",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-api-key": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-api-key.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-api-key",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-course": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-course.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-course",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-grade": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-grade.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-grade",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-message": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-message.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-message",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-version-history": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/resource-version-history.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for resource-version-history",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-scheduler": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/scheduler.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for scheduler",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/secrets.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for secrets",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets-doppler": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/secrets-doppler.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for secrets-doppler",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-status-page": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/status-page.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for status-page",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-tag": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/tag.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for tag",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-trash": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/trash.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for trash",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-uploads": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/uploads.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for uploads",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-user": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/user.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for user",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-locales-user-payments": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/locales.ex",
+      "elixir/apps/molecule_core/priv/locales/user-payments.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published locale exports for user-payments",
+        "path": "elixir/apps/molecule_core/test/locales_test.exs"
+      }
+    ]
+  }
+}

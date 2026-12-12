@@ -1,0 +1,1345 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "trash.error.alreadyResolved": "Weggegooide item is reeds herstel of permanent verwyder",
+      "trash.error.countFailed": "Kon nie weggegooide items tel nie",
+      "trash.error.listFailed": "Kon nie weggegooide items lys nie",
+      "trash.error.missingId": "Asblik-ID word vereis",
+      "trash.error.missingResource": "Hulpbrontipe en -ID word vereis",
+      "trash.error.notFound": "Weggegooide item nie gevind nie",
+      "trash.error.noRestoreHandler": "Geen herstelhanteerder is vir hierdie hulpbrontipe geregistreer nie",
+      "trash.error.purgeFailed": "Kon nie weggegooide item permanent verwyder nie",
+      "trash.error.readFailed": "Kon nie weggegooide item lees nie",
+      "trash.error.restoreFailed": "Kon nie weggegooide item herstel nie",
+      "trash.error.trashFailed": "Kon nie item weggooi nie",
+      "trash.error.validationFailed": "Validering het misluk"
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "trash.error.alreadyResolved": "የተጣለ ንጥል ቀድሞውኑ ተመልሷል ወይም ተወግዷል",
+      "trash.error.countFailed": "የተጣሉ ንጥሎችን መቁጠር አልተሳካም",
+      "trash.error.listFailed": "የተጣሉ ንጥሎችን መዘርዘር አልተሳካም",
+      "trash.error.missingId": "የቆሻሻ መጣያ መለያ ያስፈልጋል",
+      "trash.error.missingResource": "የሀብት ዓይነት እና መለያ ያስፈልጋል",
+      "trash.error.notFound": "የተጣለ ንጥል አልተገኘም",
+      "trash.error.noRestoreHandler": "ለዚህ የሀብት ዓይነት ምንም የመመለሻ ተቆጣጣሪ አልተመዘገበም",
+      "trash.error.purgeFailed": "የተጣለ ንጥል ማስወገድ አልተሳካም",
+      "trash.error.readFailed": "የተጣለ ንጥል ማንበብ አልተሳካም",
+      "trash.error.restoreFailed": "የተጣለ ንጥል መመለስ አልተሳካም",
+      "trash.error.trashFailed": "ንጥል መጣል አልተሳካም",
+      "trash.error.validationFailed": "ማረጋገጥ አልተሳካም"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "trash.error.alreadyResolved": "تمت استعادة العنصر المحذوف أو إزالته نهائيًا بالفعل",
+      "trash.error.countFailed": "فشل عد العناصر المحذوفة",
+      "trash.error.listFailed": "فشل سرد العناصر المحذوفة",
+      "trash.error.missingId": "معرّف سلة المهملات مطلوب",
+      "trash.error.missingResource": "نوع المورد ومعرّفه مطلوبان",
+      "trash.error.notFound": "العنصر المحذوف غير موجود",
+      "trash.error.noRestoreHandler": "لم يتم تسجيل أي معالج استعادة لنوع المورد هذا",
+      "trash.error.purgeFailed": "فشل الإزالة النهائية للعنصر المحذوف",
+      "trash.error.readFailed": "فشل قراءة العنصر المحذوف",
+      "trash.error.restoreFailed": "فشل استعادة العنصر المحذوف",
+      "trash.error.trashFailed": "فشل نقل العنصر إلى سلة المهملات",
+      "trash.error.validationFailed": "فشل التحقق"
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "trash.error.alreadyResolved": "Silinmiş element artıq bərpa edilib və ya tamamilə silinib",
+      "trash.error.countFailed": "Silinmiş elementləri saymaq alınmadı",
+      "trash.error.listFailed": "Silinmiş elementləri siyahıya almaq alınmadı",
+      "trash.error.missingId": "Zibil qutusu identifikatoru tələb olunur",
+      "trash.error.missingResource": "Resurs növü və identifikatoru tələb olunur",
+      "trash.error.notFound": "Silinmiş element tapılmadı",
+      "trash.error.noRestoreHandler": "Bu resurs növü üçün heç bir bərpa işləyicisi qeydiyyatdan keçməyib",
+      "trash.error.purgeFailed": "Silinmiş elementi tamamilə silmək alınmadı",
+      "trash.error.readFailed": "Silinmiş elementi oxumaq alınmadı",
+      "trash.error.restoreFailed": "Silinmiş elementi bərpa etmək alınmadı",
+      "trash.error.trashFailed": "Elementi zibil qutusuna atmaq alınmadı",
+      "trash.error.validationFailed": "Doğrulama alınmadı"
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "trash.error.alreadyResolved": "Выдалены элемент ужо адноўлены або выдалены назаўжды",
+      "trash.error.countFailed": "Не ўдалося падлічыць выдаленыя элементы",
+      "trash.error.listFailed": "Не ўдалося атрымаць спіс выдаленых элементаў",
+      "trash.error.missingId": "Патрабуецца ідэнтыфікатар сметніцы",
+      "trash.error.missingResource": "Патрабуюцца тып і ідэнтыфікатар рэсурсу",
+      "trash.error.notFound": "Выдалены элемент не знойдзены",
+      "trash.error.noRestoreHandler": "Для гэтага тыпу рэсурсу не зарэгістраваны апрацоўшчык аднаўлення",
+      "trash.error.purgeFailed": "Не ўдалося выдаліць элемент назаўжды",
+      "trash.error.readFailed": "Не ўдалося прачытаць выдалены элемент",
+      "trash.error.restoreFailed": "Не ўдалося аднавіць выдалены элемент",
+      "trash.error.trashFailed": "Не ўдалося перамясціць элемент у сметніцу",
+      "trash.error.validationFailed": "Праверка не ўдалася"
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "trash.error.alreadyResolved": "Изтритият елемент вече е възстановен или премахнат окончателно",
+      "trash.error.countFailed": "Преброяването на изтритите елементи е неуспешно",
+      "trash.error.listFailed": "Извеждането на изтритите елементи е неуспешно",
+      "trash.error.missingId": "Изисква се идентификатор на кошчето",
+      "trash.error.missingResource": "Изискват се тип и идентификатор на ресурса",
+      "trash.error.notFound": "Изтритият елемент не е намерен",
+      "trash.error.noRestoreHandler": "За този тип ресурс не е регистриран манипулатор за възстановяване",
+      "trash.error.purgeFailed": "Окончателното премахване на изтрития елемент е неуспешно",
+      "trash.error.readFailed": "Четенето на изтрития елемент е неуспешно",
+      "trash.error.restoreFailed": "Възстановяването на изтрития елемент е неуспешно",
+      "trash.error.trashFailed": "Преместването на елемента в кошчето е неуспешно",
+      "trash.error.validationFailed": "Проверката е неуспешна"
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "trash.error.alreadyResolved": "মুছে ফেলা আইটেমটি ইতিমধ্যে পুনরুদ্ধার বা স্থায়ীভাবে মুছে ফেলা হয়েছে",
+      "trash.error.countFailed": "মুছে ফেলা আইটেম গণনা ব্যর্থ হয়েছে",
+      "trash.error.listFailed": "মুছে ফেলা আইটেম তালিকাভুক্ত করা ব্যর্থ হয়েছে",
+      "trash.error.missingId": "ট্র্যাশ আইডি প্রয়োজন",
+      "trash.error.missingResource": "রিসোর্স টাইপ এবং আইডি প্রয়োজন",
+      "trash.error.notFound": "মুছে ফেলা আইটেম পাওয়া যায়নি",
+      "trash.error.noRestoreHandler": "এই রিসোর্স টাইপের জন্য কোনো পুনরুদ্ধার হ্যান্ডলার নিবন্ধিত নেই",
+      "trash.error.purgeFailed": "মুছে ফেলা আইটেম স্থায়ীভাবে মুছে ফেলা ব্যর্থ হয়েছে",
+      "trash.error.readFailed": "মুছে ফেলা আইটেম পড়া ব্যর্থ হয়েছে",
+      "trash.error.restoreFailed": "মুছে ফেলা আইটেম পুনরুদ্ধার ব্যর্থ হয়েছে",
+      "trash.error.trashFailed": "আইটেম ট্র্যাশে সরানো ব্যর্থ হয়েছে",
+      "trash.error.validationFailed": "যাচাইকরণ ব্যর্থ হয়েছে"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "trash.error.alreadyResolved": "Obrisana stavka je već vraćena ili trajno uklonjena",
+      "trash.error.countFailed": "Brojanje obrisanih stavki nije uspjelo",
+      "trash.error.listFailed": "Listanje obrisanih stavki nije uspjelo",
+      "trash.error.missingId": "Potreban je ID smeća",
+      "trash.error.missingResource": "Potrebni su tip i ID resursa",
+      "trash.error.notFound": "Obrisana stavka nije pronađena",
+      "trash.error.noRestoreHandler": "Za ovaj tip resursa nije registriran rukovatelj za vraćanje",
+      "trash.error.purgeFailed": "Trajno uklanjanje obrisane stavke nije uspjelo",
+      "trash.error.readFailed": "Čitanje obrisane stavke nije uspjelo",
+      "trash.error.restoreFailed": "Vraćanje obrisane stavke nije uspjelo",
+      "trash.error.trashFailed": "Premještanje stavke u smeće nije uspjelo",
+      "trash.error.validationFailed": "Validacija nije uspjela"
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "trash.error.alreadyResolved": "L'element eliminat ja s'ha restaurat o purgat",
+      "trash.error.countFailed": "No s'han pogut comptar els elements eliminats",
+      "trash.error.listFailed": "No s'han pogut llistar els elements eliminats",
+      "trash.error.missingId": "Cal l'identificador de la paperera",
+      "trash.error.missingResource": "Calen el tipus i l'identificador del recurs",
+      "trash.error.notFound": "Element eliminat no trobat",
+      "trash.error.noRestoreHandler": "No hi ha cap gestor de restauració registrat per a aquest tipus de recurs",
+      "trash.error.purgeFailed": "No s'ha pogut purgar l'element eliminat",
+      "trash.error.readFailed": "No s'ha pogut llegir l'element eliminat",
+      "trash.error.restoreFailed": "No s'ha pogut restaurar l'element eliminat",
+      "trash.error.trashFailed": "No s'ha pogut moure l'element a la paperera",
+      "trash.error.validationFailed": "La validació ha fallat"
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "trash.error.alreadyResolved": "Smazaná položka již byla obnovena nebo trvale odstraněna",
+      "trash.error.countFailed": "Nepodařilo se spočítat smazané položky",
+      "trash.error.listFailed": "Nepodařilo se vypsat smazané položky",
+      "trash.error.missingId": "Je vyžadováno ID koše",
+      "trash.error.missingResource": "Je vyžadován typ a ID prostředku",
+      "trash.error.notFound": "Smazaná položka nebyla nalezena",
+      "trash.error.noRestoreHandler": "Pro tento typ prostředku není zaregistrován žádný obslužný program obnovení",
+      "trash.error.purgeFailed": "Nepodařilo se trvale odstranit smazanou položku",
+      "trash.error.readFailed": "Nepodařilo se přečíst smazanou položku",
+      "trash.error.restoreFailed": "Nepodařilo se obnovit smazanou položku",
+      "trash.error.trashFailed": "Nepodařilo se přesunout položku do koše",
+      "trash.error.validationFailed": "Ověření selhalo"
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "trash.error.alreadyResolved": "Mae r eitem a daflwyd eisoes wedi i hadfer neu i dileu n barhaol",
+      "trash.error.countFailed": "Methwyd cyfrif eitemau a daflwyd",
+      "trash.error.listFailed": "Methwyd rhestru eitemau a daflwyd",
+      "trash.error.missingId": "Mae angen ID y bin sbwriel",
+      "trash.error.missingResource": "Mae angen math ac ID yr adnodd",
+      "trash.error.notFound": "Ni chafwyd hyd i r eitem a daflwyd",
+      "trash.error.noRestoreHandler": "Nid oes triniwr adfer wedi i gofrestru ar gyfer y math hwn o adnodd",
+      "trash.error.purgeFailed": "Methwyd dileu r eitem a daflwyd yn barhaol",
+      "trash.error.readFailed": "Methwyd darllen yr eitem a daflwyd",
+      "trash.error.restoreFailed": "Methwyd adfer yr eitem a daflwyd",
+      "trash.error.trashFailed": "Methwyd taflu r eitem",
+      "trash.error.validationFailed": "Methodd y dilysu"
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "trash.error.alreadyResolved": "Det slettede element er allerede gendannet eller fjernet permanent",
+      "trash.error.countFailed": "Kunne ikke tælle slettede elementer",
+      "trash.error.listFailed": "Kunne ikke vise slettede elementer",
+      "trash.error.missingId": "Papirkurv-ID er påkrævet",
+      "trash.error.missingResource": "Ressourcetype og -ID er påkrævet",
+      "trash.error.notFound": "Slettet element ikke fundet",
+      "trash.error.noRestoreHandler": "Der er ikke registreret nogen gendannelseshåndtering for denne ressourcetype",
+      "trash.error.purgeFailed": "Kunne ikke fjerne slettet element permanent",
+      "trash.error.readFailed": "Kunne ikke læse slettet element",
+      "trash.error.restoreFailed": "Kunne ikke gendanne slettet element",
+      "trash.error.trashFailed": "Kunne ikke flytte element til papirkurven",
+      "trash.error.validationFailed": "Validering mislykkedes"
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "trash.error.alreadyResolved": "Das gelöschte Element wurde bereits wiederhergestellt oder endgültig entfernt",
+      "trash.error.countFailed": "Gelöschte Elemente konnten nicht gezählt werden",
+      "trash.error.listFailed": "Gelöschte Elemente konnten nicht aufgelistet werden",
+      "trash.error.missingId": "Papierkorb-ID ist erforderlich",
+      "trash.error.missingResource": "Ressourcentyp und -ID sind erforderlich",
+      "trash.error.notFound": "Gelöschtes Element nicht gefunden",
+      "trash.error.noRestoreHandler": "Für diesen Ressourcentyp ist kein Wiederherstellungs-Handler registriert",
+      "trash.error.purgeFailed": "Gelöschtes Element konnte nicht endgültig entfernt werden",
+      "trash.error.readFailed": "Gelöschtes Element konnte nicht gelesen werden",
+      "trash.error.restoreFailed": "Gelöschtes Element konnte nicht wiederhergestellt werden",
+      "trash.error.trashFailed": "Element konnte nicht in den Papierkorb verschoben werden",
+      "trash.error.validationFailed": "Validierung fehlgeschlagen"
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "trash.error.alreadyResolved": "Το διαγραμμένο στοιχείο έχει ήδη επαναφερθεί ή διαγραφεί οριστικά",
+      "trash.error.countFailed": "Αποτυχία καταμέτρησης διαγραμμένων στοιχείων",
+      "trash.error.listFailed": "Αποτυχία προβολής διαγραμμένων στοιχείων",
+      "trash.error.missingId": "Απαιτείται αναγνωριστικό κάδου απορριμμάτων",
+      "trash.error.missingResource": "Απαιτούνται τύπος και αναγνωριστικό πόρου",
+      "trash.error.notFound": "Το διαγραμμένο στοιχείο δεν βρέθηκε",
+      "trash.error.noRestoreHandler": "Δεν έχει καταχωριστεί χειριστής επαναφοράς για αυτόν τον τύπο πόρου",
+      "trash.error.purgeFailed": "Αποτυχία οριστικής διαγραφής διαγραμμένου στοιχείου",
+      "trash.error.readFailed": "Αποτυχία ανάγνωσης διαγραμμένου στοιχείου",
+      "trash.error.restoreFailed": "Αποτυχία επαναφοράς διαγραμμένου στοιχείου",
+      "trash.error.trashFailed": "Αποτυχία μετακίνησης στοιχείου στον κάδο απορριμμάτων",
+      "trash.error.validationFailed": "Η επικύρωση απέτυχε"
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "trash.error.alreadyResolved": "Trashed item has already been restored or purged",
+      "trash.error.countFailed": "Failed to count trashed items",
+      "trash.error.listFailed": "Failed to list trashed items",
+      "trash.error.missingId": "Trash ID is required",
+      "trash.error.missingResource": "Resource type and ID are required",
+      "trash.error.notFound": "Trashed item not found",
+      "trash.error.noRestoreHandler": "No restore handler is registered for this resource type",
+      "trash.error.purgeFailed": "Failed to purge trashed item",
+      "trash.error.readFailed": "Failed to read trashed item",
+      "trash.error.restoreFailed": "Failed to restore trashed item",
+      "trash.error.trashFailed": "Failed to trash item",
+      "trash.error.validationFailed": "Validation failed"
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "trash.error.alreadyResolved": "El elemento eliminado ya se ha restaurado o purgado",
+      "trash.error.countFailed": "No se pudieron contar los elementos eliminados",
+      "trash.error.listFailed": "No se pudieron listar los elementos eliminados",
+      "trash.error.missingId": "Se requiere el ID de la papelera",
+      "trash.error.missingResource": "Se requieren el tipo y el ID del recurso",
+      "trash.error.notFound": "Elemento eliminado no encontrado",
+      "trash.error.noRestoreHandler": "No hay ningún controlador de restauración registrado para este tipo de recurso",
+      "trash.error.purgeFailed": "No se pudo purgar el elemento eliminado",
+      "trash.error.readFailed": "No se pudo leer el elemento eliminado",
+      "trash.error.restoreFailed": "No se pudo restaurar el elemento eliminado",
+      "trash.error.trashFailed": "No se pudo mover el elemento a la papelera",
+      "trash.error.validationFailed": "La validación falló"
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "trash.error.alreadyResolved": "Kustutatud üksus on juba taastatud või jäädavalt eemaldatud",
+      "trash.error.countFailed": "Kustutatud üksuste loendamine ebaõnnestus",
+      "trash.error.listFailed": "Kustutatud üksuste loendamine ebaõnnestus",
+      "trash.error.missingId": "Prügikasti ID on nõutav",
+      "trash.error.missingResource": "Ressursi tüüp ja ID on nõutavad",
+      "trash.error.notFound": "Kustutatud üksust ei leitud",
+      "trash.error.noRestoreHandler": "Selle ressursitüübi jaoks pole registreeritud taastamiskäsitlejat",
+      "trash.error.purgeFailed": "Kustutatud üksuse jäädav eemaldamine ebaõnnestus",
+      "trash.error.readFailed": "Kustutatud üksuse lugemine ebaõnnestus",
+      "trash.error.restoreFailed": "Kustutatud üksuse taastamine ebaõnnestus",
+      "trash.error.trashFailed": "Üksuse prügikasti teisaldamine ebaõnnestus",
+      "trash.error.validationFailed": "Valideerimine ebaõnnestus"
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "trash.error.alreadyResolved": "Ezabatutako elementua dagoeneko leheneratu edo behin betiko ezabatu da",
+      "trash.error.countFailed": "Ezin izan dira ezabatutako elementuak zenbatu",
+      "trash.error.listFailed": "Ezin izan dira ezabatutako elementuak zerrendatu",
+      "trash.error.missingId": "Zakarrontziaren IDa behar da",
+      "trash.error.missingResource": "Baliabidearen mota eta IDa behar dira",
+      "trash.error.notFound": "Ez da ezabatutako elementua aurkitu",
+      "trash.error.noRestoreHandler": "Ez dago leheneratze-kudeatzailerik erregistratuta baliabide mota honetarako",
+      "trash.error.purgeFailed": "Ezin izan da ezabatutako elementua behin betiko ezabatu",
+      "trash.error.readFailed": "Ezin izan da ezabatutako elementua irakurri",
+      "trash.error.restoreFailed": "Ezin izan da ezabatutako elementua leheneratu",
+      "trash.error.trashFailed": "Ezin izan da elementua zakarrontzira eraman",
+      "trash.error.validationFailed": "Balidazioak huts egin du"
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "trash.error.alreadyResolved": "مورد حذف‌شده قبلاً بازیابی یا برای همیشه پاک شده است",
+      "trash.error.countFailed": "شمارش موارد حذف‌شده ناموفق بود",
+      "trash.error.listFailed": "فهرست کردن موارد حذف‌شده ناموفق بود",
+      "trash.error.missingId": "شناسه سطل زباله الزامی است",
+      "trash.error.missingResource": "نوع و شناسه منبع الزامی است",
+      "trash.error.notFound": "مورد حذف‌شده یافت نشد",
+      "trash.error.noRestoreHandler": "هیچ کنترل‌کننده بازیابی برای این نوع منبع ثبت نشده است",
+      "trash.error.purgeFailed": "پاک کردن دائمی مورد حذف‌شده ناموفق بود",
+      "trash.error.readFailed": "خواندن مورد حذف‌شده ناموفق بود",
+      "trash.error.restoreFailed": "بازیابی مورد حذف‌شده ناموفق بود",
+      "trash.error.trashFailed": "انتقال مورد به سطل زباله ناموفق بود",
+      "trash.error.validationFailed": "اعتبارسنجی ناموفق بود"
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "trash.error.alreadyResolved": "Roskakoriin siirretty kohde on jo palautettu tai poistettu pysyvästi",
+      "trash.error.countFailed": "Roskakorin kohteiden laskeminen epäonnistui",
+      "trash.error.listFailed": "Roskakorin kohteiden listaaminen epäonnistui",
+      "trash.error.missingId": "Roskakorin tunnus vaaditaan",
+      "trash.error.missingResource": "Resurssin tyyppi ja tunnus vaaditaan",
+      "trash.error.notFound": "Roskakorin kohdetta ei löytynyt",
+      "trash.error.noRestoreHandler": "Tälle resurssityypille ei ole rekisteröity palautuskäsittelijää",
+      "trash.error.purgeFailed": "Roskakorin kohteen pysyvä poistaminen epäonnistui",
+      "trash.error.readFailed": "Roskakorin kohteen lukeminen epäonnistui",
+      "trash.error.restoreFailed": "Roskakorin kohteen palauttaminen epäonnistui",
+      "trash.error.trashFailed": "Kohteen siirtäminen roskakoriin epäonnistui",
+      "trash.error.validationFailed": "Vahvistus epäonnistui"
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "trash.error.alreadyResolved": "Ang itinapong item ay naibalik na o permanenteng natanggal na",
+      "trash.error.countFailed": "Nabigong bilangin ang mga itinapong item",
+      "trash.error.listFailed": "Nabigong ilista ang mga itinapong item",
+      "trash.error.missingId": "Kailangan ang Trash ID",
+      "trash.error.missingResource": "Kailangan ang uri at ID ng resource",
+      "trash.error.notFound": "Hindi nakita ang itinapong item",
+      "trash.error.noRestoreHandler": "Walang restore handler na nakarehistro para sa uri ng resource na ito",
+      "trash.error.purgeFailed": "Nabigong permanenteng tanggalin ang itinapong item",
+      "trash.error.readFailed": "Nabigong basahin ang itinapong item",
+      "trash.error.restoreFailed": "Nabigong ibalik ang itinapong item",
+      "trash.error.trashFailed": "Nabigong itapon ang item",
+      "trash.error.validationFailed": "Nabigo ang pagpapatunay"
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "trash.error.alreadyResolved": "L'élément supprimé a déjà été restauré ou purgé",
+      "trash.error.countFailed": "Échec du comptage des éléments supprimés",
+      "trash.error.listFailed": "Échec de la liste des éléments supprimés",
+      "trash.error.missingId": "L'identifiant de la corbeille est requis",
+      "trash.error.missingResource": "Le type et l'identifiant de la ressource sont requis",
+      "trash.error.notFound": "Élément supprimé introuvable",
+      "trash.error.noRestoreHandler": "Aucun gestionnaire de restauration n'est enregistré pour ce type de ressource",
+      "trash.error.purgeFailed": "Échec de la purge de l'élément supprimé",
+      "trash.error.readFailed": "Échec de la lecture de l'élément supprimé",
+      "trash.error.restoreFailed": "Échec de la restauration de l'élément supprimé",
+      "trash.error.trashFailed": "Échec du déplacement de l'élément vers la corbeille",
+      "trash.error.validationFailed": "La validation a échoué"
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "trash.error.alreadyResolved": "Tá an mhír a scriosadh athchóirithe nó glanta go buan cheana féin",
+      "trash.error.countFailed": "Theip ar mhíreanna scriosta a chomhaireamh",
+      "trash.error.listFailed": "Theip ar mhíreanna scriosta a liostáil",
+      "trash.error.missingId": "Tá aitheantas an bhruscair riachtanach",
+      "trash.error.missingResource": "Tá cineál agus aitheantas na hacmhainne riachtanach",
+      "trash.error.notFound": "Mír scriosta gan aimsiú",
+      "trash.error.noRestoreHandler": "Níl aon láimhseálaí athchóirithe cláraithe don chineál acmhainne seo",
+      "trash.error.purgeFailed": "Theip ar an mír scriosta a ghlanadh go buan",
+      "trash.error.readFailed": "Theip ar an mír scriosta a léamh",
+      "trash.error.restoreFailed": "Theip ar an mír scriosta a athchóiriú",
+      "trash.error.trashFailed": "Theip ar an mír a chur sa bhruscar",
+      "trash.error.validationFailed": "Theip ar an bhfíorú"
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "trash.error.alreadyResolved": "O elemento eliminado xa foi restaurado ou purgado",
+      "trash.error.countFailed": "Non se puideron contar os elementos eliminados",
+      "trash.error.listFailed": "Non se puideron listar os elementos eliminados",
+      "trash.error.missingId": "Requírese o ID do lixo",
+      "trash.error.missingResource": "Requírense o tipo e o ID do recurso",
+      "trash.error.notFound": "Elemento eliminado non atopado",
+      "trash.error.noRestoreHandler": "Non hai ningún xestor de restauración rexistrado para este tipo de recurso",
+      "trash.error.purgeFailed": "Non se puido purgar o elemento eliminado",
+      "trash.error.readFailed": "Non se puido ler o elemento eliminado",
+      "trash.error.restoreFailed": "Non se puido restaurar o elemento eliminado",
+      "trash.error.trashFailed": "Non se puido mover o elemento ao lixo",
+      "trash.error.validationFailed": "A validación fallou"
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "trash.error.alreadyResolved": "કાઢી નાખેલ આઇટમ પહેલેથી જ પુનઃસ્થાપિત અથવા કાયમ માટે દૂર કરવામાં આવી છે",
+      "trash.error.countFailed": "કાઢી નાખેલ આઇટમ ગણવામાં નિષ્ફળ",
+      "trash.error.listFailed": "કાઢી નાખેલ આઇટમની યાદી બનાવવામાં નિષ્ફળ",
+      "trash.error.missingId": "ટ્રેશ ID જરૂરી છે",
+      "trash.error.missingResource": "સંસાધન પ્રકાર અને ID જરૂરી છે",
+      "trash.error.notFound": "કાઢી નાખેલ આઇટમ મળી નથી",
+      "trash.error.noRestoreHandler": "આ સંસાધન પ્રકાર માટે કોઈ પુનઃસ્થાપન હેન્ડલર નોંધાયેલ નથી",
+      "trash.error.purgeFailed": "કાઢી નાખેલ આઇટમ કાયમ માટે દૂર કરવામાં નિષ્ફળ",
+      "trash.error.readFailed": "કાઢી નાખેલ આઇટમ વાંચવામાં નિષ્ફળ",
+      "trash.error.restoreFailed": "કાઢી નાખેલ આઇટમ પુનઃસ્થાપિત કરવામાં નિષ્ફળ",
+      "trash.error.trashFailed": "આઇટમ ટ્રેશમાં ખસેડવામાં નિષ્ફળ",
+      "trash.error.validationFailed": "ચકાસણી નિષ્ફળ"
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "trash.error.alreadyResolved": "An riga an dawo da abun da aka zubar ko an share shi gaba ɗaya",
+      "trash.error.countFailed": "An kasa ƙidaya abubuwan da aka zubar",
+      "trash.error.listFailed": "An kasa lissafa abubuwan da aka zubar",
+      "trash.error.missingId": "Ana buƙatar ID na kwandon shara",
+      "trash.error.missingResource": "Ana buƙatar nau'in albarkatu da ID",
+      "trash.error.notFound": "Ba a sami abun da aka zubar ba",
+      "trash.error.noRestoreHandler": "Babu mai sarrafa dawowa da aka yi rajista don wannan nau'in albarkatu",
+      "trash.error.purgeFailed": "An kasa share abun da aka zubar gaba ɗaya",
+      "trash.error.readFailed": "An kasa karanta abun da aka zubar",
+      "trash.error.restoreFailed": "An kasa dawo da abun da aka zubar",
+      "trash.error.trashFailed": "An kasa zuba abun",
+      "trash.error.validationFailed": "Tabbatarwa ta gaza"
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "trash.error.alreadyResolved": "הפריט שנמחק כבר שוחזר או הוסר לצמיתות",
+      "trash.error.countFailed": "ספירת הפריטים שנמחקו נכשלה",
+      "trash.error.listFailed": "הצגת רשימת הפריטים שנמחקו נכשלה",
+      "trash.error.missingId": "נדרש מזהה אשפה",
+      "trash.error.missingResource": "נדרשים סוג ומזהה משאב",
+      "trash.error.notFound": "הפריט שנמחק לא נמצא",
+      "trash.error.noRestoreHandler": "לא רשום מטפל שחזור עבור סוג משאב זה",
+      "trash.error.purgeFailed": "הסרה לצמיתות של הפריט שנמחק נכשלה",
+      "trash.error.readFailed": "קריאת הפריט שנמחק נכשלה",
+      "trash.error.restoreFailed": "שחזור הפריט שנמחק נכשל",
+      "trash.error.trashFailed": "העברת הפריט לאשפה נכשלה",
+      "trash.error.validationFailed": "האימות נכשל"
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "trash.error.alreadyResolved": "हटाई गई आइटम पहले ही पुनर्स्थापित या स्थायी रूप से हटा दी गई है",
+      "trash.error.countFailed": "हटाई गई आइटम गिनने में विफल",
+      "trash.error.listFailed": "हटाई गई आइटम सूचीबद्ध करने में विफल",
+      "trash.error.missingId": "ट्रैश ID आवश्यक है",
+      "trash.error.missingResource": "संसाधन प्रकार और ID आवश्यक हैं",
+      "trash.error.notFound": "हटाई गई आइटम नहीं मिली",
+      "trash.error.noRestoreHandler": "इस संसाधन प्रकार के लिए कोई पुनर्स्थापना हैंडलर पंजीकृत नहीं है",
+      "trash.error.purgeFailed": "हटाई गई आइटम स्थायी रूप से हटाने में विफल",
+      "trash.error.readFailed": "हटाई गई आइटम पढ़ने में विफल",
+      "trash.error.restoreFailed": "हटाई गई आइटम पुनर्स्थापित करने में विफल",
+      "trash.error.trashFailed": "आइटम को ट्रैश में ले जाने में विफल",
+      "trash.error.validationFailed": "सत्यापन विफल"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "trash.error.alreadyResolved": "Izbrisana stavka već je vraćena ili trajno uklonjena",
+      "trash.error.countFailed": "Brojanje izbrisanih stavki nije uspjelo",
+      "trash.error.listFailed": "Popisivanje izbrisanih stavki nije uspjelo",
+      "trash.error.missingId": "Potreban je ID smeća",
+      "trash.error.missingResource": "Potrebni su vrsta i ID resursa",
+      "trash.error.notFound": "Izbrisana stavka nije pronađena",
+      "trash.error.noRestoreHandler": "Za ovu vrstu resursa nije registriran rukovatelj za vraćanje",
+      "trash.error.purgeFailed": "Trajno uklanjanje izbrisane stavke nije uspjelo",
+      "trash.error.readFailed": "Čitanje izbrisane stavke nije uspjelo",
+      "trash.error.restoreFailed": "Vraćanje izbrisane stavke nije uspjelo",
+      "trash.error.trashFailed": "Premještanje stavke u smeće nije uspjelo",
+      "trash.error.validationFailed": "Provjera valjanosti nije uspjela"
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "trash.error.alreadyResolved": "A törölt elemet már visszaállították vagy véglegesen eltávolították",
+      "trash.error.countFailed": "Nem sikerült megszámolni a törölt elemeket",
+      "trash.error.listFailed": "Nem sikerült listázni a törölt elemeket",
+      "trash.error.missingId": "A kuka azonosítója kötelező",
+      "trash.error.missingResource": "Az erőforrás típusa és azonosítója kötelező",
+      "trash.error.notFound": "A törölt elem nem található",
+      "trash.error.noRestoreHandler": "Ehhez az erőforrástípushoz nincs regisztrálva visszaállítási kezelő",
+      "trash.error.purgeFailed": "Nem sikerült véglegesen eltávolítani a törölt elemet",
+      "trash.error.readFailed": "Nem sikerült beolvasni a törölt elemet",
+      "trash.error.restoreFailed": "Nem sikerült visszaállítani a törölt elemet",
+      "trash.error.trashFailed": "Nem sikerült a kukába helyezni az elemet",
+      "trash.error.validationFailed": "Az ellenőrzés sikertelen"
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "trash.error.alreadyResolved": "Ջնջված տարրն արդեն վերականգնվել կամ ընդմիշտ ջնջվել է",
+      "trash.error.countFailed": "Չհաջողվեց հաշվել ջնջված տարրերը",
+      "trash.error.listFailed": "Չհաջողվեց ցուցակագրել ջնջված տարրերը",
+      "trash.error.missingId": "Պահանջվում է աղբարկղի նույնականացուցիչ",
+      "trash.error.missingResource": "Պահանջվում են ռեսուրսի տեսակը և նույնականացուցիչը",
+      "trash.error.notFound": "Ջնջված տարրը չի գտնվել",
+      "trash.error.noRestoreHandler": "Այս ռեսուրսի տեսակի համար վերականգնման մշակիչ գրանցված չէ",
+      "trash.error.purgeFailed": "Չհաջողվեց ընդմիշտ ջնջել ջնջված տարրը",
+      "trash.error.readFailed": "Չհաջողվեց կարդալ ջնջված տարրը",
+      "trash.error.restoreFailed": "Չհաջողվեց վերականգնել ջնջված տարրը",
+      "trash.error.trashFailed": "Չհաջողվեց տարրը տեղափոխել աղբարկղ",
+      "trash.error.validationFailed": "Վավերացումը ձախողվեց"
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "trash.error.alreadyResolved": "Item yang dibuang sudah dipulihkan atau dihapus permanen",
+      "trash.error.countFailed": "Gagal menghitung item yang dibuang",
+      "trash.error.listFailed": "Gagal menampilkan daftar item yang dibuang",
+      "trash.error.missingId": "ID sampah diperlukan",
+      "trash.error.missingResource": "Tipe dan ID sumber daya diperlukan",
+      "trash.error.notFound": "Item yang dibuang tidak ditemukan",
+      "trash.error.noRestoreHandler": "Tidak ada penangan pemulihan yang terdaftar untuk tipe sumber daya ini",
+      "trash.error.purgeFailed": "Gagal menghapus permanen item yang dibuang",
+      "trash.error.readFailed": "Gagal membaca item yang dibuang",
+      "trash.error.restoreFailed": "Gagal memulihkan item yang dibuang",
+      "trash.error.trashFailed": "Gagal memindahkan item ke sampah",
+      "trash.error.validationFailed": "Validasi gagal"
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "trash.error.alreadyResolved": "Ihe a tụfuru emeghachilarị ma ọ bụ hichapụ kpamkpam",
+      "trash.error.countFailed": "Ọgụgụ ihe ndị a tụfuru emeghị nke ọma",
+      "trash.error.listFailed": "Ndepụta ihe ndị a tụfuru emeghị nke ọma",
+      "trash.error.missingId": "Achọrọ ID mkpọmkpọ ebe",
+      "trash.error.missingResource": "Achọrọ ụdị akụrụngwa na ID",
+      "trash.error.notFound": "Achọtaghị ihe a tụfuru",
+      "trash.error.noRestoreHandler": "Enweghị onye njikwa mweghachi edebanyere aha maka ụdị akụrụngwa a",
+      "trash.error.purgeFailed": "Ihichapụ kpamkpam ihe a tụfuru emeghị nke ọma",
+      "trash.error.readFailed": "Ịgụ ihe a tụfuru emeghị nke ọma",
+      "trash.error.restoreFailed": "Iweghachi ihe a tụfuru emeghị nke ọma",
+      "trash.error.trashFailed": "Ịtụfu ihe emeghị nke ọma",
+      "trash.error.validationFailed": "Nkwado emeghị nke ọma"
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "trash.error.alreadyResolved": "Eyddur hlutur hefur þegar verið endurheimtur eða fjarlægður varanlega",
+      "trash.error.countFailed": "Mistókst að telja eydda hluti",
+      "trash.error.listFailed": "Mistókst að lista eydda hluti",
+      "trash.error.missingId": "Auðkenni ruslafötu er nauðsynlegt",
+      "trash.error.missingResource": "Tegund og auðkenni tilfangs eru nauðsynleg",
+      "trash.error.notFound": "Eyddur hlutur fannst ekki",
+      "trash.error.noRestoreHandler": "Enginn endurheimtarþjónn er skráður fyrir þessa tegund tilfangs",
+      "trash.error.purgeFailed": "Mistókst að fjarlægja eyddan hlut varanlega",
+      "trash.error.readFailed": "Mistókst að lesa eyddan hlut",
+      "trash.error.restoreFailed": "Mistókst að endurheimta eyddan hlut",
+      "trash.error.trashFailed": "Mistókst að setja hlut í ruslið",
+      "trash.error.validationFailed": "Staðfesting mistókst"
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "trash.error.alreadyResolved": "L'elemento eliminato è già stato ripristinato o eliminato definitivamente",
+      "trash.error.countFailed": "Impossibile contare gli elementi eliminati",
+      "trash.error.listFailed": "Impossibile elencare gli elementi eliminati",
+      "trash.error.missingId": "L'ID del cestino è obbligatorio",
+      "trash.error.missingResource": "Il tipo e l'ID della risorsa sono obbligatori",
+      "trash.error.notFound": "Elemento eliminato non trovato",
+      "trash.error.noRestoreHandler": "Nessun gestore di ripristino registrato per questo tipo di risorsa",
+      "trash.error.purgeFailed": "Impossibile eliminare definitivamente l'elemento eliminato",
+      "trash.error.readFailed": "Impossibile leggere l'elemento eliminato",
+      "trash.error.restoreFailed": "Impossibile ripristinare l'elemento eliminato",
+      "trash.error.trashFailed": "Impossibile spostare l'elemento nel cestino",
+      "trash.error.validationFailed": "Convalida non riuscita"
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "trash.error.alreadyResolved": "ゴミ箱内のアイテムはすでに復元または完全削除されています",
+      "trash.error.countFailed": "ゴミ箱内のアイテム数を取得できませんでした",
+      "trash.error.listFailed": "ゴミ箱内のアイテムの一覧を取得できませんでした",
+      "trash.error.missingId": "ゴミ箱 ID が必要です",
+      "trash.error.missingResource": "リソースタイプと ID が必要です",
+      "trash.error.notFound": "ゴミ箱内のアイテムが見つかりません",
+      "trash.error.noRestoreHandler": "このリソースタイプの復元ハンドラーが登録されていません",
+      "trash.error.purgeFailed": "ゴミ箱内のアイテムを完全に削除できませんでした",
+      "trash.error.readFailed": "ゴミ箱内のアイテムを読み取れませんでした",
+      "trash.error.restoreFailed": "ゴミ箱内のアイテムを復元できませんでした",
+      "trash.error.trashFailed": "アイテムをゴミ箱に移動できませんでした",
+      "trash.error.validationFailed": "検証に失敗しました"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "trash.error.alreadyResolved": "წაშლილი ელემენტი უკვე აღდგენილია ან სამუდამოდ წაშლილია",
+      "trash.error.countFailed": "წაშლილი ელემენტების დათვლა ვერ მოხერხდა",
+      "trash.error.listFailed": "წაშლილი ელემენტების ჩამოთვლა ვერ მოხერხდა",
+      "trash.error.missingId": "საჭიროა ნაგვის ურნის იდენტიფიკატორი",
+      "trash.error.missingResource": "საჭიროა რესურსის ტიპი და იდენტიფიკატორი",
+      "trash.error.notFound": "წაშლილი ელემენტი ვერ მოიძებნა",
+      "trash.error.noRestoreHandler": "ამ რესურსის ტიპისთვის აღდგენის დამმუშავებელი არ არის რეგისტრირებული",
+      "trash.error.purgeFailed": "წაშლილი ელემენტის სამუდამოდ წაშლა ვერ მოხერხდა",
+      "trash.error.readFailed": "წაშლილი ელემენტის წაკითხვა ვერ მოხერხდა",
+      "trash.error.restoreFailed": "წაშლილი ელემენტის აღდგენა ვერ მოხერხდა",
+      "trash.error.trashFailed": "ელემენტის ნაგვის ურნაში გადატანა ვერ მოხერხდა",
+      "trash.error.validationFailed": "ვალიდაცია ვერ მოხერხდა"
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "trash.error.alreadyResolved": "Жойылған элемент бұрыннан қалпына келтірілген немесе біржола өшірілген",
+      "trash.error.countFailed": "Жойылған элементтерді санау сәтсіз аяқталды",
+      "trash.error.listFailed": "Жойылған элементтерді тізімдеу сәтсіз аяқталды",
+      "trash.error.missingId": "Себет идентификаторы қажет",
+      "trash.error.missingResource": "Ресурс түрі мен идентификаторы қажет",
+      "trash.error.notFound": "Жойылған элемент табылмады",
+      "trash.error.noRestoreHandler": "Бұл ресурс түрі үшін қалпына келтіру өңдеушісі тіркелмеген",
+      "trash.error.purgeFailed": "Жойылған элементті біржола өшіру сәтсіз аяқталды",
+      "trash.error.readFailed": "Жойылған элементті оқу сәтсіз аяқталды",
+      "trash.error.restoreFailed": "Жойылған элементті қалпына келтіру сәтсіз аяқталды",
+      "trash.error.trashFailed": "Элементті себетке жылжыту сәтсіз аяқталды",
+      "trash.error.validationFailed": "Тексеру сәтсіз аяқталды"
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "trash.error.alreadyResolved": "ធាតុដែលបានបោះចោលត្រូវបានស្ដារ ឬលុបជាអចិន្ត្រៃយ៍រួចហើយ",
+      "trash.error.countFailed": "បរាជ័យក្នុងការរាប់ធាតុដែលបានបោះចោល",
+      "trash.error.listFailed": "បរាជ័យក្នុងការរាយធាតុដែលបានបោះចោល",
+      "trash.error.missingId": "ត្រូវការលេខសម្គាល់ធុងសំរាម",
+      "trash.error.missingResource": "ត្រូវការប្រភេទ និងលេខសម្គាល់ធនធាន",
+      "trash.error.notFound": "រកមិនឃើញធាតុដែលបានបោះចោល",
+      "trash.error.noRestoreHandler": "មិនមានកម្មវិធីគ្រប់គ្រងការស្ដារត្រូវបានចុះឈ្មោះសម្រាប់ប្រភេទធនធាននេះទេ",
+      "trash.error.purgeFailed": "បរាជ័យក្នុងការលុបធាតុដែលបានបោះចោលជាអចិន្ត្រៃយ៍",
+      "trash.error.readFailed": "បរាជ័យក្នុងការអានធាតុដែលបានបោះចោល",
+      "trash.error.restoreFailed": "បរាជ័យក្នុងការស្ដារធាតុដែលបានបោះចោល",
+      "trash.error.trashFailed": "បរាជ័យក្នុងការផ្លាស់ទីធាតុទៅធុងសំរាម",
+      "trash.error.validationFailed": "ការផ្ទៀងផ្ទាត់បានបរាជ័យ"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "trash.error.alreadyResolved": "ಅಳಿಸಿದ ಐಟಂ ಈಗಾಗಲೇ ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ ಅಥವಾ ಶಾಶ್ವತವಾಗಿ ತೆಗೆದುಹಾಕಲಾಗಿದೆ",
+      "trash.error.countFailed": "ಅಳಿಸಿದ ಐಟಂಗಳನ್ನು ಎಣಿಸಲು ವಿಫಲವಾಗಿದೆ",
+      "trash.error.listFailed": "ಅಳಿಸಿದ ಐಟಂಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ",
+      "trash.error.missingId": "ಟ್ರ್ಯಾಶ್ ID ಅಗತ್ಯವಿದೆ",
+      "trash.error.missingResource": "ಸಂಪನ್ಮೂಲ ಪ್ರಕಾರ ಮತ್ತು ID ಅಗತ್ಯವಿದೆ",
+      "trash.error.notFound": "ಅಳಿಸಿದ ಐಟಂ ಕಂಡುಬಂದಿಲ್ಲ",
+      "trash.error.noRestoreHandler": "ಈ ಸಂಪನ್ಮೂಲ ಪ್ರಕಾರಕ್ಕೆ ಯಾವುದೇ ಮರುಸ್ಥಾಪನೆ ಹ್ಯಾಂಡ್ಲರ್ ನೋಂದಾಯಿಸಲಾಗಿಲ್ಲ",
+      "trash.error.purgeFailed": "ಅಳಿಸಿದ ಐಟಂ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ತೆಗೆದುಹಾಕಲು ವಿಫಲವಾಗಿದೆ",
+      "trash.error.readFailed": "ಅಳಿಸಿದ ಐಟಂ ಓದಲು ವಿಫಲವಾಗಿದೆ",
+      "trash.error.restoreFailed": "ಅಳಿಸಿದ ಐಟಂ ಮರುಸ್ಥಾಪಿಸಲು ವಿಫಲವಾಗಿದೆ",
+      "trash.error.trashFailed": "ಐಟಂ ಅನ್ನು ಟ್ರ್ಯಾಶ್‌ಗೆ ಸರಿಸಲು ವಿಫಲವಾಗಿದೆ",
+      "trash.error.validationFailed": "ಮೌಲ್ಯೀಕರಣ ವಿಫಲವಾಗಿದೆ"
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "trash.error.alreadyResolved": "휴지통 항목이 이미 복원되었거나 영구 삭제되었습니다",
+      "trash.error.countFailed": "휴지통 항목 수를 세지 못했습니다",
+      "trash.error.listFailed": "휴지통 항목 목록을 가져오지 못했습니다",
+      "trash.error.missingId": "휴지통 ID가 필요합니다",
+      "trash.error.missingResource": "리소스 유형과 ID가 필요합니다",
+      "trash.error.notFound": "휴지통 항목을 찾을 수 없습니다",
+      "trash.error.noRestoreHandler": "이 리소스 유형에 대해 등록된 복원 핸들러가 없습니다",
+      "trash.error.purgeFailed": "휴지통 항목을 영구 삭제하지 못했습니다",
+      "trash.error.readFailed": "휴지통 항목을 읽지 못했습니다",
+      "trash.error.restoreFailed": "휴지통 항목을 복원하지 못했습니다",
+      "trash.error.trashFailed": "항목을 휴지통으로 이동하지 못했습니다",
+      "trash.error.validationFailed": "유효성 검사에 실패했습니다"
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "trash.error.alreadyResolved": "Өчүрүлгөн нерсе мурунтан эле калыбына келтирилген же биротоло өчүрүлгөн",
+      "trash.error.countFailed": "Өчүрүлгөн нерселерди эсептөө ишке ашкан жок",
+      "trash.error.listFailed": "Өчүрүлгөн нерселерди тизмелөө ишке ашкан жок",
+      "trash.error.missingId": "Себет идентификатору талап кылынат",
+      "trash.error.missingResource": "Ресурстун түрү жана идентификатору талап кылынат",
+      "trash.error.notFound": "Өчүрүлгөн нерсе табылган жок",
+      "trash.error.noRestoreHandler": "Бул ресурс түрү үчүн калыбына келтирүү иштеткичи катталган эмес",
+      "trash.error.purgeFailed": "Өчүрүлгөн нерсени биротоло өчүрүү ишке ашкан жок",
+      "trash.error.readFailed": "Өчүрүлгөн нерсени окуу ишке ашкан жок",
+      "trash.error.restoreFailed": "Өчүрүлгөн нерсени калыбына келтирүү ишке ашкан жок",
+      "trash.error.trashFailed": "Нерсени себетке жылдыруу ишке ашкан жок",
+      "trash.error.validationFailed": "Текшерүү ишке ашкан жок"
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "trash.error.alreadyResolved": "ລາຍການທີ່ຖືກລຶບໄດ້ຖືກກູ້ຄືນ ຫຼື ລຶບຖາວອນແລ້ວ",
+      "trash.error.countFailed": "ນັບລາຍການທີ່ຖືກລຶບບໍ່ສຳເລັດ",
+      "trash.error.listFailed": "ສະແດງລາຍການທີ່ຖືກລຶບບໍ່ສຳເລັດ",
+      "trash.error.missingId": "ຕ້ອງການ ID ຖັງຂີ້ເຫຍື້ອ",
+      "trash.error.missingResource": "ຕ້ອງການປະເພດ ແລະ ID ຂອງຊັບພະຍາກອນ",
+      "trash.error.notFound": "ບໍ່ພົບລາຍການທີ່ຖືກລຶບ",
+      "trash.error.noRestoreHandler": "ບໍ່ມີຕົວຈັດການການກູ້ຄືນທີ່ລົງທະບຽນສຳລັບປະເພດຊັບພະຍາກອນນີ້",
+      "trash.error.purgeFailed": "ລຶບລາຍການທີ່ຖືກລຶບຖາວອນບໍ່ສຳເລັດ",
+      "trash.error.readFailed": "ອ່ານລາຍການທີ່ຖືກລຶບບໍ່ສຳເລັດ",
+      "trash.error.restoreFailed": "ກູ້ຄືນລາຍການທີ່ຖືກລຶບບໍ່ສຳເລັດ",
+      "trash.error.trashFailed": "ຍ້າຍລາຍການໄປຖັງຂີ້ເຫຍື້ອບໍ່ສຳເລັດ",
+      "trash.error.validationFailed": "ການກວດສອບບໍ່ສຳເລັດ"
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "trash.error.alreadyResolved": "Ištrintas elementas jau atkurtas arba visam laikui pašalintas",
+      "trash.error.countFailed": "Nepavyko suskaičiuoti ištrintų elementų",
+      "trash.error.listFailed": "Nepavyko išvardyti ištrintų elementų",
+      "trash.error.missingId": "Reikalingas šiukšliadėžės ID",
+      "trash.error.missingResource": "Reikalingas ištekliaus tipas ir ID",
+      "trash.error.notFound": "Ištrintas elementas nerastas",
+      "trash.error.noRestoreHandler": "Šiam ištekliaus tipui neužregistruotas atkūrimo tvarkyklė",
+      "trash.error.purgeFailed": "Nepavyko visam laikui pašalinti ištrinto elemento",
+      "trash.error.readFailed": "Nepavyko perskaityti ištrinto elemento",
+      "trash.error.restoreFailed": "Nepavyko atkurti ištrinto elemento",
+      "trash.error.trashFailed": "Nepavyko perkelti elemento į šiukšliadėžę",
+      "trash.error.validationFailed": "Patvirtinimas nepavyko"
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "trash.error.alreadyResolved": "Izdzēstais vienums jau ir atjaunots vai neatgriezeniski noņemts",
+      "trash.error.countFailed": "Neizdevās saskaitīt izdzēstos vienumus",
+      "trash.error.listFailed": "Neizdevās uzskaitīt izdzēstos vienumus",
+      "trash.error.missingId": "Nepieciešams miskastes ID",
+      "trash.error.missingResource": "Nepieciešams resursa tips un ID",
+      "trash.error.notFound": "Izdzēstais vienums nav atrasts",
+      "trash.error.noRestoreHandler": "Šim resursa tipam nav reģistrēts atjaunošanas apstrādātājs",
+      "trash.error.purgeFailed": "Neizdevās neatgriezeniski noņemt izdzēsto vienumu",
+      "trash.error.readFailed": "Neizdevās nolasīt izdzēsto vienumu",
+      "trash.error.restoreFailed": "Neizdevās atjaunot izdzēsto vienumu",
+      "trash.error.trashFailed": "Neizdevās pārvietot vienumu uz miskasti",
+      "trash.error.validationFailed": "Validācija neizdevās"
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "trash.error.alreadyResolved": "Избришаната ставка веќе е вратена или трајно отстранета",
+      "trash.error.countFailed": "Не успеа броењето на избришаните ставки",
+      "trash.error.listFailed": "Не успеа прикажувањето на избришаните ставки",
+      "trash.error.missingId": "Потребен е идентификатор на корпата",
+      "trash.error.missingResource": "Потребни се тип и идентификатор на ресурсот",
+      "trash.error.notFound": "Избришаната ставка не е пронајдена",
+      "trash.error.noRestoreHandler": "За овој тип ресурс не е регистриран ракувач за враќање",
+      "trash.error.purgeFailed": "Не успеа трајното отстранување на избришаната ставка",
+      "trash.error.readFailed": "Не успеа читањето на избришаната ставка",
+      "trash.error.restoreFailed": "Не успеа враќањето на избришаната ставка",
+      "trash.error.trashFailed": "Не успеа преместувањето на ставката во корпата",
+      "trash.error.validationFailed": "Потврдувањето не успеа"
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "trash.error.alreadyResolved": "ഇല്ലാതാക്കിയ ഇനം ഇതിനകം പുനഃസ്ഥാപിച്ചു അല്ലെങ്കിൽ സ്ഥിരമായി നീക്കം ചെയ്തു",
+      "trash.error.countFailed": "ഇല്ലാതാക്കിയ ഇനങ്ങൾ എണ്ണുന്നതിൽ പരാജയപ്പെട്ടു",
+      "trash.error.listFailed": "ഇല്ലാതാക്കിയ ഇനങ്ങൾ പട്ടികപ്പെടുത്തുന്നതിൽ പരാജയപ്പെട്ടു",
+      "trash.error.missingId": "ട്രാഷ് ID ആവശ്യമാണ്",
+      "trash.error.missingResource": "ഉറവിട തരവും ID-യും ആവശ്യമാണ്",
+      "trash.error.notFound": "ഇല്ലാതാക്കിയ ഇനം കണ്ടെത്തിയില്ല",
+      "trash.error.noRestoreHandler": "ഈ ഉറവിട തരത്തിന് പുനഃസ്ഥാപന ഹാൻഡ്‌ലർ രജിസ്റ്റർ ചെയ്തിട്ടില്ല",
+      "trash.error.purgeFailed": "ഇല്ലാതാക്കിയ ഇനം സ്ഥിരമായി നീക്കം ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു",
+      "trash.error.readFailed": "ഇല്ലാതാക്കിയ ഇനം വായിക്കുന്നതിൽ പരാജയപ്പെട്ടു",
+      "trash.error.restoreFailed": "ഇല്ലാതാക്കിയ ഇനം പുനഃസ്ഥാപിക്കുന്നതിൽ പരാജയപ്പെട്ടു",
+      "trash.error.trashFailed": "ഇനം ട്രാഷിലേക്ക് നീക്കുന്നതിൽ പരാജയപ്പെട്ടു",
+      "trash.error.validationFailed": "സാധൂകരണം പരാജയപ്പെട്ടു"
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "trash.error.alreadyResolved": "Устгасан зүйлийг аль хэдийн сэргээсэн эсвэл бүрмөсөн устгасан",
+      "trash.error.countFailed": "Устгасан зүйлсийг тоолж чадсангүй",
+      "trash.error.listFailed": "Устгасан зүйлсийг жагсааж чадсангүй",
+      "trash.error.missingId": "Хогийн савны ID шаардлагатай",
+      "trash.error.missingResource": "Нөөцийн төрөл ба ID шаардлагатай",
+      "trash.error.notFound": "Устгасан зүйл олдсонгүй",
+      "trash.error.noRestoreHandler": "Энэ нөөцийн төрөлд сэргээх боловсруулагч бүртгэгдээгүй байна",
+      "trash.error.purgeFailed": "Устгасан зүйлийг бүрмөсөн устгаж чадсангүй",
+      "trash.error.readFailed": "Устгасан зүйлийг уншиж чадсангүй",
+      "trash.error.restoreFailed": "Устгасан зүйлийг сэргээж чадсангүй",
+      "trash.error.trashFailed": "Зүйлийг хогийн сав руу зөөж чадсангүй",
+      "trash.error.validationFailed": "Баталгаажуулалт амжилтгүй боллоо"
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "trash.error.alreadyResolved": "हटवलेली आयटम आधीच पुनर्संचयित किंवा कायमची काढून टाकली आहे",
+      "trash.error.countFailed": "हटवलेल्या आयटम मोजण्यात अयशस्वी",
+      "trash.error.listFailed": "हटवलेल्या आयटमची यादी करण्यात अयशस्वी",
+      "trash.error.missingId": "ट्रॅश ID आवश्यक आहे",
+      "trash.error.missingResource": "संसाधन प्रकार आणि ID आवश्यक आहेत",
+      "trash.error.notFound": "हटवलेली आयटम सापडली नाही",
+      "trash.error.noRestoreHandler": "या संसाधन प्रकारासाठी कोणताही पुनर्संचयन हँडलर नोंदणीकृत नाही",
+      "trash.error.purgeFailed": "हटवलेली आयटम कायमची काढून टाकण्यात अयशस्वी",
+      "trash.error.readFailed": "हटवलेली आयटम वाचण्यात अयशस्वी",
+      "trash.error.restoreFailed": "हटवलेली आयटम पुनर्संचयित करण्यात अयशस्वी",
+      "trash.error.trashFailed": "आयटम ट्रॅशमध्ये हलवण्यात अयशस्वी",
+      "trash.error.validationFailed": "प्रमाणीकरण अयशस्वी"
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "trash.error.alreadyResolved": "Item yang dibuang telah pun dipulihkan atau dipadamkan secara kekal",
+      "trash.error.countFailed": "Gagal mengira item yang dibuang",
+      "trash.error.listFailed": "Gagal menyenaraikan item yang dibuang",
+      "trash.error.missingId": "ID tong sampah diperlukan",
+      "trash.error.missingResource": "Jenis dan ID sumber diperlukan",
+      "trash.error.notFound": "Item yang dibuang tidak dijumpai",
+      "trash.error.noRestoreHandler": "Tiada pengendali pemulihan didaftarkan untuk jenis sumber ini",
+      "trash.error.purgeFailed": "Gagal memadamkan item yang dibuang secara kekal",
+      "trash.error.readFailed": "Gagal membaca item yang dibuang",
+      "trash.error.restoreFailed": "Gagal memulihkan item yang dibuang",
+      "trash.error.trashFailed": "Gagal mengalihkan item ke tong sampah",
+      "trash.error.validationFailed": "Pengesahan gagal"
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "trash.error.alreadyResolved": "L-element imwarrab diġà ġie rrestawrat jew imneħħi għal kollox",
+      "trash.error.countFailed": "Ma rnexxiex jingħaddu l-elementi mwarrba",
+      "trash.error.listFailed": "Ma rnexxiex jiġu elenkati l-elementi mwarrba",
+      "trash.error.missingId": "Hija meħtieġa l-ID taż-żibel",
+      "trash.error.missingResource": "Huma meħtieġa t-tip u l-ID tar-riżors",
+      "trash.error.notFound": "L-element imwarrab ma nstabx",
+      "trash.error.noRestoreHandler": "L-ebda handler ta' restawr mhux irreġistrat għal dan it-tip ta' riżors",
+      "trash.error.purgeFailed": "Ma rnexxiex jitneħħa għal kollox l-element imwarrab",
+      "trash.error.readFailed": "Ma rnexxiex jinqara l-element imwarrab",
+      "trash.error.restoreFailed": "Ma rnexxiex jiġi rrestawrat l-element imwarrab",
+      "trash.error.trashFailed": "Ma rnexxiex jiġi mwarrab l-element",
+      "trash.error.validationFailed": "Il-validazzjoni falliet"
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "trash.error.alreadyResolved": "ဖျက်ထားသော အရာသည် ပြန်လည်ရယူပြီး သို့မဟုတ် အပြီးတိုင် ဖယ်ရှားပြီးဖြစ်သည်",
+      "trash.error.countFailed": "ဖျက်ထားသော အရာများ ရေတွက်ရန် မအောင်မြင်ပါ",
+      "trash.error.listFailed": "ဖျက်ထားသော အရာများ စာရင်းပြုစုရန် မအောင်မြင်ပါ",
+      "trash.error.missingId": "အမှိုက်ပုံး ID လိုအပ်သည်",
+      "trash.error.missingResource": "အရင်းအမြစ်အမျိုးအစားနှင့် ID လိုအပ်သည်",
+      "trash.error.notFound": "ဖျက်ထားသော အရာ မတွေ့ပါ",
+      "trash.error.noRestoreHandler": "ဤအရင်းအမြစ်အမျိုးအစားအတွက် ပြန်လည်ရယူရေး ကိုင်တွယ်သူ မှတ်ပုံတင်ထားခြင်း မရှိပါ",
+      "trash.error.purgeFailed": "ဖျက်ထားသော အရာကို အပြီးတိုင် ဖယ်ရှားရန် မအောင်မြင်ပါ",
+      "trash.error.readFailed": "ဖျက်ထားသော အရာကို ဖတ်ရန် မအောင်မြင်ပါ",
+      "trash.error.restoreFailed": "ဖျက်ထားသော အရာကို ပြန်လည်ရယူရန် မအောင်မြင်ပါ",
+      "trash.error.trashFailed": "အရာကို အမှိုက်ပုံးသို့ ရွှေ့ရန် မအောင်မြင်ပါ",
+      "trash.error.validationFailed": "အတည်ပြုခြင်း မအောင်မြင်ပါ"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "trash.error.alreadyResolved": "Det slettede elementet er allerede gjenopprettet eller fjernet permanent",
+      "trash.error.countFailed": "Kunne ikke telle slettede elementer",
+      "trash.error.listFailed": "Kunne ikke liste slettede elementer",
+      "trash.error.missingId": "Papirkurv-ID er påkrevd",
+      "trash.error.missingResource": "Ressurstype og -ID er påkrevd",
+      "trash.error.notFound": "Slettet element ikke funnet",
+      "trash.error.noRestoreHandler": "Ingen gjenopprettingsbehandler er registrert for denne ressurstypen",
+      "trash.error.purgeFailed": "Kunne ikke fjerne det slettede elementet permanent",
+      "trash.error.readFailed": "Kunne ikke lese det slettede elementet",
+      "trash.error.restoreFailed": "Kunne ikke gjenopprette det slettede elementet",
+      "trash.error.trashFailed": "Kunne ikke flytte elementet til papirkurven",
+      "trash.error.validationFailed": "Validering mislyktes"
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "trash.error.alreadyResolved": "मेटाइएको वस्तु पहिले नै पुनर्स्थापित वा स्थायी रूपमा हटाइएको छ",
+      "trash.error.countFailed": "मेटाइएका वस्तुहरू गणना गर्न असफल",
+      "trash.error.listFailed": "मेटाइएका वस्तुहरू सूचीबद्ध गर्न असफल",
+      "trash.error.missingId": "ट्रयास ID आवश्यक छ",
+      "trash.error.missingResource": "स्रोत प्रकार र ID आवश्यक छन्",
+      "trash.error.notFound": "मेटाइएको वस्तु फेला परेन",
+      "trash.error.noRestoreHandler": "यो स्रोत प्रकारका लागि कुनै पुनर्स्थापना ह्यान्डलर दर्ता गरिएको छैन",
+      "trash.error.purgeFailed": "मेटाइएको वस्तु स्थायी रूपमा हटाउन असफल",
+      "trash.error.readFailed": "मेटाइएको वस्तु पढ्न असफल",
+      "trash.error.restoreFailed": "मेटाइएको वस्तु पुनर्स्थापना गर्न असफल",
+      "trash.error.trashFailed": "वस्तुलाई ट्रयासमा सार्न असफल",
+      "trash.error.validationFailed": "प्रमाणीकरण असफल"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "trash.error.alreadyResolved": "Het verwijderde item is al hersteld of permanent verwijderd",
+      "trash.error.countFailed": "Kan verwijderde items niet tellen",
+      "trash.error.listFailed": "Kan verwijderde items niet weergeven",
+      "trash.error.missingId": "Prullenbak-ID is vereist",
+      "trash.error.missingResource": "Brontype en -ID zijn vereist",
+      "trash.error.notFound": "Verwijderd item niet gevonden",
+      "trash.error.noRestoreHandler": "Er is geen herstelhandler geregistreerd voor dit brontype",
+      "trash.error.purgeFailed": "Kan verwijderd item niet permanent verwijderen",
+      "trash.error.readFailed": "Kan verwijderd item niet lezen",
+      "trash.error.restoreFailed": "Kan verwijderd item niet herstellen",
+      "trash.error.trashFailed": "Kan item niet naar de prullenbak verplaatsen",
+      "trash.error.validationFailed": "Validatie mislukt"
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "trash.error.alreadyResolved": "ਮਿਟਾਈ ਗਈ ਆਈਟਮ ਪਹਿਲਾਂ ਹੀ ਮੁੜ ਬਹਾਲ ਜਾਂ ਪੱਕੇ ਤੌਰ ਤੇ ਹਟਾ ਦਿੱਤੀ ਗਈ ਹੈ",
+      "trash.error.countFailed": "ਮਿਟਾਈਆਂ ਆਈਟਮਾਂ ਗਿਣਨ ਵਿੱਚ ਅਸਫਲ",
+      "trash.error.listFailed": "ਮਿਟਾਈਆਂ ਆਈਟਮਾਂ ਸੂਚੀਬੱਧ ਕਰਨ ਵਿੱਚ ਅਸਫਲ",
+      "trash.error.missingId": "ਟ੍ਰੈਸ਼ ID ਲੋੜੀਂਦਾ ਹੈ",
+      "trash.error.missingResource": "ਸਰੋਤ ਕਿਸਮ ਅਤੇ ID ਲੋੜੀਂਦੇ ਹਨ",
+      "trash.error.notFound": "ਮਿਟਾਈ ਗਈ ਆਈਟਮ ਨਹੀਂ ਮਿਲੀ",
+      "trash.error.noRestoreHandler": "ਇਸ ਸਰੋਤ ਕਿਸਮ ਲਈ ਕੋਈ ਮੁੜ ਬਹਾਲੀ ਹੈਂਡਲਰ ਰਜਿਸਟਰ ਨਹੀਂ ਹੈ",
+      "trash.error.purgeFailed": "ਮਿਟਾਈ ਗਈ ਆਈਟਮ ਪੱਕੇ ਤੌਰ ਤੇ ਹਟਾਉਣ ਵਿੱਚ ਅਸਫਲ",
+      "trash.error.readFailed": "ਮਿਟਾਈ ਗਈ ਆਈਟਮ ਪੜ੍ਹਨ ਵਿੱਚ ਅਸਫਲ",
+      "trash.error.restoreFailed": "ਮਿਟਾਈ ਗਈ ਆਈਟਮ ਮੁੜ ਬਹਾਲ ਕਰਨ ਵਿੱਚ ਅਸਫਲ",
+      "trash.error.trashFailed": "ਆਈਟਮ ਨੂੰ ਟ੍ਰੈਸ਼ ਵਿੱਚ ਲਿਜਾਣ ਵਿੱਚ ਅਸਫਲ",
+      "trash.error.validationFailed": "ਪੁਸ਼ਟੀਕਰਨ ਅਸਫਲ"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "trash.error.alreadyResolved": "Usunięty element został już przywrócony lub trwale usunięty",
+      "trash.error.countFailed": "Nie udało się policzyć usuniętych elementów",
+      "trash.error.listFailed": "Nie udało się wyświetlić listy usuniętych elementów",
+      "trash.error.missingId": "Wymagany jest identyfikator kosza",
+      "trash.error.missingResource": "Wymagane są typ i identyfikator zasobu",
+      "trash.error.notFound": "Nie znaleziono usuniętego elementu",
+      "trash.error.noRestoreHandler": "Nie zarejestrowano programu obsługi przywracania dla tego typu zasobu",
+      "trash.error.purgeFailed": "Nie udało się trwale usunąć usuniętego elementu",
+      "trash.error.readFailed": "Nie udało się odczytać usuniętego elementu",
+      "trash.error.restoreFailed": "Nie udało się przywrócić usuniętego elementu",
+      "trash.error.trashFailed": "Nie udało się przenieść elementu do kosza",
+      "trash.error.validationFailed": "Walidacja nie powiodła się"
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "trash.error.alreadyResolved": "O item descartado já foi restaurado ou removido permanentemente",
+      "trash.error.countFailed": "Falha ao contar itens descartados",
+      "trash.error.listFailed": "Falha ao listar itens descartados",
+      "trash.error.missingId": "O ID da lixeira é obrigatório",
+      "trash.error.missingResource": "O tipo e o ID do recurso são obrigatórios",
+      "trash.error.notFound": "Item descartado não encontrado",
+      "trash.error.noRestoreHandler": "Nenhum manipulador de restauração registrado para este tipo de recurso",
+      "trash.error.purgeFailed": "Falha ao remover permanentemente o item descartado",
+      "trash.error.readFailed": "Falha ao ler o item descartado",
+      "trash.error.restoreFailed": "Falha ao restaurar o item descartado",
+      "trash.error.trashFailed": "Falha ao mover o item para a lixeira",
+      "trash.error.validationFailed": "A validação falhou"
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "trash.error.alreadyResolved": "Elementul șters a fost deja restaurat sau eliminat definitiv",
+      "trash.error.countFailed": "Nu s-au putut număra elementele șterse",
+      "trash.error.listFailed": "Nu s-au putut lista elementele șterse",
+      "trash.error.missingId": "Este necesar ID-ul coșului de gunoi",
+      "trash.error.missingResource": "Sunt necesare tipul și ID-ul resursei",
+      "trash.error.notFound": "Elementul șters nu a fost găsit",
+      "trash.error.noRestoreHandler": "Nu există niciun handler de restaurare înregistrat pentru acest tip de resursă",
+      "trash.error.purgeFailed": "Nu s-a putut elimina definitiv elementul șters",
+      "trash.error.readFailed": "Nu s-a putut citi elementul șters",
+      "trash.error.restoreFailed": "Nu s-a putut restaura elementul șters",
+      "trash.error.trashFailed": "Nu s-a putut muta elementul în coșul de gunoi",
+      "trash.error.validationFailed": "Validarea a eșuat"
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "trash.error.alreadyResolved": "Удалённый элемент уже восстановлен или удалён безвозвратно",
+      "trash.error.countFailed": "Не удалось подсчитать удалённые элементы",
+      "trash.error.listFailed": "Не удалось получить список удалённых элементов",
+      "trash.error.missingId": "Требуется идентификатор корзины",
+      "trash.error.missingResource": "Требуются тип и идентификатор ресурса",
+      "trash.error.notFound": "Удалённый элемент не найден",
+      "trash.error.noRestoreHandler": "Для этого типа ресурса не зарегистрирован обработчик восстановления",
+      "trash.error.purgeFailed": "Не удалось безвозвратно удалить удалённый элемент",
+      "trash.error.readFailed": "Не удалось прочитать удалённый элемент",
+      "trash.error.restoreFailed": "Не удалось восстановить удалённый элемент",
+      "trash.error.trashFailed": "Не удалось переместить элемент в корзину",
+      "trash.error.validationFailed": "Проверка не пройдена"
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "trash.error.alreadyResolved": "මකා දැමූ අයිතමය දැනටමත් ප්‍රතිස්ථාපනය කර ඇත හෝ ස්ථිරවම ඉවත් කර ඇත",
+      "trash.error.countFailed": "මකා දැමූ අයිතම ගණන් කිරීමට අසමත් විය",
+      "trash.error.listFailed": "මකා දැමූ අයිතම ලැයිස්තුගත කිරීමට අසමත් විය",
+      "trash.error.missingId": "කුණු කූඩ ID අවශ්‍යයි",
+      "trash.error.missingResource": "සම්පත් වර්ගය සහ ID අවශ්‍යයි",
+      "trash.error.notFound": "මකා දැමූ අයිතමය හමු නොවීය",
+      "trash.error.noRestoreHandler": "මෙම සම්පත් වර්ගය සඳහා ප්‍රතිස්ථාපන හසුරුවන්නෙකු ලියාපදිංචි කර නැත",
+      "trash.error.purgeFailed": "මකා දැමූ අයිතමය ස්ථිරවම ඉවත් කිරීමට අසමත් විය",
+      "trash.error.readFailed": "මකා දැමූ අයිතමය කියවීමට අසමත් විය",
+      "trash.error.restoreFailed": "මකා දැමූ අයිතමය ප්‍රතිස්ථාපනය කිරීමට අසමත් විය",
+      "trash.error.trashFailed": "අයිතමය කුණු කූඩයට ගෙන යාමට අසමත් විය",
+      "trash.error.validationFailed": "වලංගුකරණය අසමත් විය"
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "trash.error.alreadyResolved": "Odstránená položka už bola obnovená alebo natrvalo odstránená",
+      "trash.error.countFailed": "Nepodarilo sa spočítať odstránené položky",
+      "trash.error.listFailed": "Nepodarilo sa vypísať odstránené položky",
+      "trash.error.missingId": "Vyžaduje sa ID koša",
+      "trash.error.missingResource": "Vyžaduje sa typ a ID zdroja",
+      "trash.error.notFound": "Odstránená položka sa nenašla",
+      "trash.error.noRestoreHandler": "Pre tento typ zdroja nie je zaregistrovaný žiadny obslužný program obnovenia",
+      "trash.error.purgeFailed": "Nepodarilo sa natrvalo odstrániť odstránenú položku",
+      "trash.error.readFailed": "Nepodarilo sa prečítať odstránenú položku",
+      "trash.error.restoreFailed": "Nepodarilo sa obnoviť odstránenú položku",
+      "trash.error.trashFailed": "Nepodarilo sa presunúť položku do koša",
+      "trash.error.validationFailed": "Overenie zlyhalo"
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "trash.error.alreadyResolved": "Izbrisani element je že obnovljen ali trajno odstranjen",
+      "trash.error.countFailed": "Izbrisanih elementov ni bilo mogoče prešteti",
+      "trash.error.listFailed": "Izbrisanih elementov ni bilo mogoče izpisati",
+      "trash.error.missingId": "Zahtevan je ID koša",
+      "trash.error.missingResource": "Zahtevana sta vrsta in ID vira",
+      "trash.error.notFound": "Izbrisanega elementa ni bilo mogoče najti",
+      "trash.error.noRestoreHandler": "Za to vrsto vira ni registriranega upravljalnika za obnovitev",
+      "trash.error.purgeFailed": "Izbrisanega elementa ni bilo mogoče trajno odstraniti",
+      "trash.error.readFailed": "Izbrisanega elementa ni bilo mogoče prebrati",
+      "trash.error.restoreFailed": "Izbrisanega elementa ni bilo mogoče obnoviti",
+      "trash.error.trashFailed": "Elementa ni bilo mogoče premakniti v koš",
+      "trash.error.validationFailed": "Preverjanje ni uspelo"
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "trash.error.alreadyResolved": "Artikulli i hedhur është rikthyer ose pastruar tashmë",
+      "trash.error.countFailed": "Numërimi i artikujve të hedhur dështoi",
+      "trash.error.listFailed": "Listimi i artikujve të hedhur dështoi",
+      "trash.error.missingId": "Kërkohet ID-ja e koshit",
+      "trash.error.missingResource": "Kërkohen lloji dhe ID-ja e burimit",
+      "trash.error.notFound": "Artikulli i hedhur nuk u gjet",
+      "trash.error.noRestoreHandler": "Asnjë trajtues rikthimi nuk është regjistruar për këtë lloj burimi",
+      "trash.error.purgeFailed": "Pastrimi i përhershëm i artikullit të hedhur dështoi",
+      "trash.error.readFailed": "Leximi i artikullit të hedhur dështoi",
+      "trash.error.restoreFailed": "Rikthimi i artikullit të hedhur dështoi",
+      "trash.error.trashFailed": "Lëvizja e artikullit në kosh dështoi",
+      "trash.error.validationFailed": "Vleftësimi dështoi"
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "trash.error.alreadyResolved": "Избрисана ставка је већ враћена или трајно уклоњена",
+      "trash.error.countFailed": "Бројање избрисаних ставки није успело",
+      "trash.error.listFailed": "Излиставање избрисаних ставки није успело",
+      "trash.error.missingId": "Потребан је ID корпе",
+      "trash.error.missingResource": "Потребни су тип и ID ресурса",
+      "trash.error.notFound": "Избрисана ставка није пронађена",
+      "trash.error.noRestoreHandler": "За овај тип ресурса није регистрован руковалац за враћање",
+      "trash.error.purgeFailed": "Трајно уклањање избрисане ставке није успело",
+      "trash.error.readFailed": "Читање избрисане ставке није успело",
+      "trash.error.restoreFailed": "Враћање избрисане ставке није успело",
+      "trash.error.trashFailed": "Премештање ставке у корпу није успело",
+      "trash.error.validationFailed": "Провера није успела"
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "trash.error.alreadyResolved": "Det borttagna objektet har redan återställts eller rensats permanent",
+      "trash.error.countFailed": "Det gick inte att räkna borttagna objekt",
+      "trash.error.listFailed": "Det gick inte att lista borttagna objekt",
+      "trash.error.missingId": "Papperskorgs-ID krävs",
+      "trash.error.missingResource": "Resurstyp och ID krävs",
+      "trash.error.notFound": "Borttaget objekt hittades inte",
+      "trash.error.noRestoreHandler": "Ingen återställningshanterare är registrerad för den här resurstypen",
+      "trash.error.purgeFailed": "Det gick inte att rensa det borttagna objektet permanent",
+      "trash.error.readFailed": "Det gick inte att läsa det borttagna objektet",
+      "trash.error.restoreFailed": "Det gick inte att återställa det borttagna objektet",
+      "trash.error.trashFailed": "Det gick inte att flytta objektet till papperskorgen",
+      "trash.error.validationFailed": "Valideringen misslyckades"
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "trash.error.alreadyResolved": "Kipengele kilichotupwa tayari kimerejeshwa au kimeondolewa kabisa",
+      "trash.error.countFailed": "Imeshindwa kuhesabu vipengele vilivyotupwa",
+      "trash.error.listFailed": "Imeshindwa kuorodhesha vipengele vilivyotupwa",
+      "trash.error.missingId": "Kitambulisho cha pipa la taka kinahitajika",
+      "trash.error.missingResource": "Aina na kitambulisho cha rasilimali vinahitajika",
+      "trash.error.notFound": "Kipengele kilichotupwa hakijapatikana",
+      "trash.error.noRestoreHandler": "Hakuna kishughulikia urejeshaji kilichosajiliwa kwa aina hii ya rasilimali",
+      "trash.error.purgeFailed": "Imeshindwa kuondoa kabisa kipengele kilichotupwa",
+      "trash.error.readFailed": "Imeshindwa kusoma kipengele kilichotupwa",
+      "trash.error.restoreFailed": "Imeshindwa kurejesha kipengele kilichotupwa",
+      "trash.error.trashFailed": "Imeshindwa kuhamisha kipengele kwenye pipa la taka",
+      "trash.error.validationFailed": "Uthibitishaji umeshindwa"
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "trash.error.alreadyResolved": "நீக்கப்பட்ட உருப்படி ஏற்கனவே மீட்டமைக்கப்பட்டது அல்லது நிரந்தரமாக அகற்றப்பட்டது",
+      "trash.error.countFailed": "நீக்கப்பட்ட உருப்படிகளை எண்ண முடியவில்லை",
+      "trash.error.listFailed": "நீக்கப்பட்ட உருப்படிகளைப் பட்டியலிட முடியவில்லை",
+      "trash.error.missingId": "குப்பை ID தேவை",
+      "trash.error.missingResource": "வள வகை மற்றும் ID தேவை",
+      "trash.error.notFound": "நீக்கப்பட்ட உருப்படி கண்டறியப்படவில்லை",
+      "trash.error.noRestoreHandler": "இந்த வள வகைக்கு மீட்டமைப்பு கையாளி பதிவு செய்யப்படவில்லை",
+      "trash.error.purgeFailed": "நீக்கப்பட்ட உருப்படியை நிரந்தரமாக அகற்ற முடியவில்லை",
+      "trash.error.readFailed": "நீக்கப்பட்ட உருப்படியைப் படிக்க முடியவில்லை",
+      "trash.error.restoreFailed": "நீக்கப்பட்ட உருப்படியை மீட்டமைக்க முடியவில்லை",
+      "trash.error.trashFailed": "உருப்படியை குப்பைக்கு நகர்த்த முடியவில்லை",
+      "trash.error.validationFailed": "சரிபார்ப்பு தோல்வியடைந்தது"
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "trash.error.alreadyResolved": "తొలగించిన అంశం ఇప్పటికే పునరుద్ధరించబడింది లేదా శాశ్వతంగా తీసివేయబడింది",
+      "trash.error.countFailed": "తొలగించిన అంశాలను లెక్కించడం విఫలమైంది",
+      "trash.error.listFailed": "తొలగించిన అంశాలను జాబితా చేయడం విఫలమైంది",
+      "trash.error.missingId": "ట్రాష్ ID అవసరం",
+      "trash.error.missingResource": "వనరు రకం మరియు ID అవసరం",
+      "trash.error.notFound": "తొలగించిన అంశం కనుగొనబడలేదు",
+      "trash.error.noRestoreHandler": "ఈ వనరు రకానికి పునరుద్ధరణ హ్యాండ్లర్ నమోదు కాలేదు",
+      "trash.error.purgeFailed": "తొలగించిన అంశాన్ని శాశ్వతంగా తీసివేయడం విఫలమైంది",
+      "trash.error.readFailed": "తొలగించిన అంశాన్ని చదవడం విఫలమైంది",
+      "trash.error.restoreFailed": "తొలగించిన అంశాన్ని పునరుద్ధరించడం విఫలమైంది",
+      "trash.error.trashFailed": "అంశాన్ని ట్రాష్‌కు తరలించడం విఫలమైంది",
+      "trash.error.validationFailed": "ధ్రువీకరణ విఫలమైంది"
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "trash.error.alreadyResolved": "รายการที่ถูกลบได้รับการกู้คืนหรือลบถาวรไปแล้ว",
+      "trash.error.countFailed": "นับรายการที่ถูกลบไม่สำเร็จ",
+      "trash.error.listFailed": "แสดงรายการที่ถูกลบไม่สำเร็จ",
+      "trash.error.missingId": "ต้องระบุ ID ถังขยะ",
+      "trash.error.missingResource": "ต้องระบุประเภทและ ID ของทรัพยากร",
+      "trash.error.notFound": "ไม่พบรายการที่ถูกลบ",
+      "trash.error.noRestoreHandler": "ไม่มีตัวจัดการการกู้คืนที่ลงทะเบียนไว้สำหรับทรัพยากรประเภทนี้",
+      "trash.error.purgeFailed": "ลบรายการที่ถูกลบอย่างถาวรไม่สำเร็จ",
+      "trash.error.readFailed": "อ่านรายการที่ถูกลบไม่สำเร็จ",
+      "trash.error.restoreFailed": "กู้คืนรายการที่ถูกลบไม่สำเร็จ",
+      "trash.error.trashFailed": "ย้ายรายการไปยังถังขยะไม่สำเร็จ",
+      "trash.error.validationFailed": "การตรวจสอบไม่สำเร็จ"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "trash.error.alreadyResolved": "Çöpe taşınan öğe zaten geri yüklendi veya kalıcı olarak kaldırıldı",
+      "trash.error.countFailed": "Çöpe taşınan öğeler sayılamadı",
+      "trash.error.listFailed": "Çöpe taşınan öğeler listelenemedi",
+      "trash.error.missingId": "Çöp kutusu kimliği gerekli",
+      "trash.error.missingResource": "Kaynak türü ve kimliği gerekli",
+      "trash.error.notFound": "Çöpe taşınan öğe bulunamadı",
+      "trash.error.noRestoreHandler": "Bu kaynak türü için kayıtlı bir geri yükleme işleyicisi yok",
+      "trash.error.purgeFailed": "Çöpe taşınan öğe kalıcı olarak kaldırılamadı",
+      "trash.error.readFailed": "Çöpe taşınan öğe okunamadı",
+      "trash.error.restoreFailed": "Çöpe taşınan öğe geri yüklenemedi",
+      "trash.error.trashFailed": "Öğe çöp kutusuna taşınamadı",
+      "trash.error.validationFailed": "Doğrulama başarısız oldu"
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "trash.error.alreadyResolved": "Видалений елемент уже відновлено або остаточно вилучено",
+      "trash.error.countFailed": "Не вдалося підрахувати видалені елементи",
+      "trash.error.listFailed": "Не вдалося отримати список видалених елементів",
+      "trash.error.missingId": "Потрібен ідентифікатор кошика",
+      "trash.error.missingResource": "Потрібні тип і ідентифікатор ресурсу",
+      "trash.error.notFound": "Видалений елемент не знайдено",
+      "trash.error.noRestoreHandler": "Для цього типу ресурсу не зареєстровано обробник відновлення",
+      "trash.error.purgeFailed": "Не вдалося остаточно вилучити видалений елемент",
+      "trash.error.readFailed": "Не вдалося прочитати видалений елемент",
+      "trash.error.restoreFailed": "Не вдалося відновити видалений елемент",
+      "trash.error.trashFailed": "Не вдалося перемістити елемент у кошик",
+      "trash.error.validationFailed": "Перевірку не пройдено"
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "trash.error.alreadyResolved": "ردی میں ڈالی گئی آئٹم پہلے ہی بحال یا مستقل طور پر ہٹا دی گئی ہے",
+      "trash.error.countFailed": "ردی میں ڈالی گئی آئٹمز شمار کرنے میں ناکام",
+      "trash.error.listFailed": "ردی میں ڈالی گئی آئٹمز کی فہرست بنانے میں ناکام",
+      "trash.error.missingId": "ردی کی ٹوکری کا ID درکار ہے",
+      "trash.error.missingResource": "وسائل کی قسم اور ID درکار ہیں",
+      "trash.error.notFound": "ردی میں ڈالی گئی آئٹم نہیں ملی",
+      "trash.error.noRestoreHandler": "اس وسائل کی قسم کے لیے کوئی بحالی ہینڈلر رجسٹرڈ نہیں ہے",
+      "trash.error.purgeFailed": "ردی میں ڈالی گئی آئٹم مستقل طور پر ہٹانے میں ناکام",
+      "trash.error.readFailed": "ردی میں ڈالی گئی آئٹم پڑھنے میں ناکام",
+      "trash.error.restoreFailed": "ردی میں ڈالی گئی آئٹم بحال کرنے میں ناکام",
+      "trash.error.trashFailed": "آئٹم کو ردی کی ٹوکری میں منتقل کرنے میں ناکام",
+      "trash.error.validationFailed": "توثیق ناکام"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "trash.error.alreadyResolved": "O'chirilgan element allaqachon tiklangan yoki butunlay o'chirilgan",
+      "trash.error.countFailed": "O'chirilgan elementlarni sanab bo'lmadi",
+      "trash.error.listFailed": "O'chirilgan elementlarni ro'yxatga olib bo'lmadi",
+      "trash.error.missingId": "Savat identifikatori talab qilinadi",
+      "trash.error.missingResource": "Resurs turi va identifikatori talab qilinadi",
+      "trash.error.notFound": "O'chirilgan element topilmadi",
+      "trash.error.noRestoreHandler": "Ushbu resurs turi uchun tiklash ishlovchisi ro'yxatdan o'tkazilmagan",
+      "trash.error.purgeFailed": "O'chirilgan elementni butunlay o'chirib bo'lmadi",
+      "trash.error.readFailed": "O'chirilgan elementni o'qib bo'lmadi",
+      "trash.error.restoreFailed": "O'chirilgan elementni tiklab bo'lmadi",
+      "trash.error.trashFailed": "Elementni savatga ko'chirib bo'lmadi",
+      "trash.error.validationFailed": "Tekshiruv muvaffaqiyatsiz tugadi"
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "trash.error.alreadyResolved": "Mục đã xóa đã được khôi phục hoặc xóa vĩnh viễn",
+      "trash.error.countFailed": "Không thể đếm các mục đã xóa",
+      "trash.error.listFailed": "Không thể liệt kê các mục đã xóa",
+      "trash.error.missingId": "Cần có ID thùng rác",
+      "trash.error.missingResource": "Cần có loại và ID tài nguyên",
+      "trash.error.notFound": "Không tìm thấy mục đã xóa",
+      "trash.error.noRestoreHandler": "Không có trình xử lý khôi phục nào được đăng ký cho loại tài nguyên này",
+      "trash.error.purgeFailed": "Không thể xóa vĩnh viễn mục đã xóa",
+      "trash.error.readFailed": "Không thể đọc mục đã xóa",
+      "trash.error.restoreFailed": "Không thể khôi phục mục đã xóa",
+      "trash.error.trashFailed": "Không thể chuyển mục vào thùng rác",
+      "trash.error.validationFailed": "Xác thực không thành công"
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "trash.error.alreadyResolved": "A ti dá ohun tí a sọnù padà tàbí pa á rẹ́ pátápátá",
+      "trash.error.countFailed": "Kíkà àwọn ohun tí a sọnù kùnà",
+      "trash.error.listFailed": "Àkójọ àwọn ohun tí a sọnù kùnà",
+      "trash.error.missingId": "A nílò ID àpótí ìdọ̀tí",
+      "trash.error.missingResource": "A nílò irú ohun-àmúṣọrọ̀ àti ID",
+      "trash.error.notFound": "A kò rí ohun tí a sọnù",
+      "trash.error.noRestoreHandler": "Kò sí olùdarí ìmúpadà tí a forúkọ sílẹ̀ fún irú ohun-àmúṣọrọ̀ yìí",
+      "trash.error.purgeFailed": "Píparẹ́ ohun tí a sọnù pátápátá kùnà",
+      "trash.error.readFailed": "Kíkà ohun tí a sọnù kùnà",
+      "trash.error.restoreFailed": "Mímú ohun tí a sọnù padà kùnà",
+      "trash.error.trashFailed": "Sísọ ohun náà sínú àpótí ìdọ̀tí kùnà",
+      "trash.error.validationFailed": "Ìfọwọ́sí kùnà"
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "trash.error.alreadyResolved": "回收站项目已被还原或永久删除",
+      "trash.error.countFailed": "无法统计回收站项目数量",
+      "trash.error.listFailed": "无法列出回收站项目",
+      "trash.error.missingId": "需要回收站 ID",
+      "trash.error.missingResource": "需要资源类型和 ID",
+      "trash.error.notFound": "未找到回收站项目",
+      "trash.error.noRestoreHandler": "未为此资源类型注册还原处理程序",
+      "trash.error.purgeFailed": "无法永久删除回收站项目",
+      "trash.error.readFailed": "无法读取回收站项目",
+      "trash.error.restoreFailed": "无法还原回收站项目",
+      "trash.error.trashFailed": "无法将项目移至回收站",
+      "trash.error.validationFailed": "验证失败"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "trash.error.alreadyResolved": "資源回收筒項目已被還原或永久刪除",
+      "trash.error.countFailed": "無法統計資源回收筒項目數量",
+      "trash.error.listFailed": "無法列出資源回收筒項目",
+      "trash.error.missingId": "需要資源回收筒 ID",
+      "trash.error.missingResource": "需要資源類型和 ID",
+      "trash.error.notFound": "找不到資源回收筒項目",
+      "trash.error.noRestoreHandler": "未為此資源類型註冊還原處理常式",
+      "trash.error.purgeFailed": "無法永久刪除資源回收筒項目",
+      "trash.error.readFailed": "無法讀取資源回收筒項目",
+      "trash.error.restoreFailed": "無法還原資源回收筒項目",
+      "trash.error.trashFailed": "無法將項目移至資源回收筒",
+      "trash.error.validationFailed": "驗證失敗"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "trash.error.alreadyResolved": "Into elahliwe isivele ibuyiselwe noma isuswe unomphela",
+      "trash.error.countFailed": "Yehlulekile ukubala izinto ezilahliwe",
+      "trash.error.listFailed": "Yehlulekile ukubhala uhlu lwezinto ezilahliwe",
+      "trash.error.missingId": "I-ID yedoti iyadingeka",
+      "trash.error.missingResource": "Uhlobo lwensiza ne-ID kuyadingeka",
+      "trash.error.notFound": "Into elahliwe ayitholakalanga",
+      "trash.error.noRestoreHandler": "Akukho mphathi wokubuyisela obhalisiwe walolu hlobo lwensiza",
+      "trash.error.purgeFailed": "Yehlulekile ukususa unomphela into elahliwe",
+      "trash.error.readFailed": "Yehlulekile ukufunda into elahliwe",
+      "trash.error.restoreFailed": "Yehlulekile ukubuyisela into elahliwe",
+      "trash.error.trashFailed": "Yehlulekile ukususa into iye kudoti",
+      "trash.error.validationFailed": "Ukuqinisekiswa kwehlulekile"
+    }
+  }
+}

@@ -1,0 +1,555 @@
+{
+  "af": {
+    "export": "af",
+    "messages": {
+      "analytics.error.noProvider": "Analise-verskaffer is nie gekonfigureer nie. Roep eers setProvider() aan.",
+      "analytics.error.noGroupSupport": "Analise-verskaffer ondersteun nie group() nie."
+    }
+  },
+  "am": {
+    "export": "am",
+    "messages": {
+      "analytics.error.noProvider": "የትንተና አቅራቢ አልተዋቀረም። መጀመሪያ setProvider() ይደውሉ።",
+      "analytics.error.noGroupSupport": "የትንተና አቅራቢ group() ን አይደግፍም።"
+    }
+  },
+  "ar": {
+    "export": "ar",
+    "messages": {
+      "analytics.error.noProvider": "لم يتم تكوين مزود التحليلات. استدعِ setProvider() أولاً.",
+      "analytics.error.noGroupSupport": "مزود التحليلات لا يدعم group()."
+    }
+  },
+  "az": {
+    "export": "az",
+    "messages": {
+      "analytics.error.noProvider": "Analitika provayderi konfiqurasiya edilməyib. Əvvəlcə setProvider() çağırın.",
+      "analytics.error.noGroupSupport": "Analitika provayderi group() dəstəkləmir."
+    }
+  },
+  "be": {
+    "export": "be",
+    "messages": {
+      "analytics.error.noProvider": "Пастаўшчык аналітыкі не наладжаны. Спачатку выклічце setProvider().",
+      "analytics.error.noGroupSupport": "Пастаўшчык аналітыкі не падтрымлівае group()."
+    }
+  },
+  "bg": {
+    "export": "bg",
+    "messages": {
+      "analytics.error.noProvider": "Доставчикът на анализи не е конфигуриран. Първо извикайте setProvider().",
+      "analytics.error.noGroupSupport": "Доставчикът на анализи не поддържа group()."
+    }
+  },
+  "bn": {
+    "export": "bn",
+    "messages": {
+      "analytics.error.noProvider": "অ্যানালিটিক্স প্রদানকারী কনফিগার করা হয়নি। প্রথমে setProvider() কল করুন।",
+      "analytics.error.noGroupSupport": "অ্যানালিটিক্স প্রদানকারী group() সমর্থন করে না।"
+    }
+  },
+  "bs": {
+    "export": "bs",
+    "messages": {
+      "analytics.error.noProvider": "Provajder analitike nije konfigurisan. Prvo pozovite setProvider().",
+      "analytics.error.noGroupSupport": "Provajder analitike ne podržava group()."
+    }
+  },
+  "ca": {
+    "export": "ca",
+    "messages": {
+      "analytics.error.noProvider": "El proveïdor d'analítiques no està configurat. Crideu primer setProvider().",
+      "analytics.error.noGroupSupport": "El proveïdor d'analítiques no admet group()."
+    }
+  },
+  "cs": {
+    "export": "cs",
+    "messages": {
+      "analytics.error.noProvider": "Poskytovatel analytiky není nakonfigurován. Nejprve zavolejte setProvider().",
+      "analytics.error.noGroupSupport": "Poskytovatel analytiky nepodporuje group()."
+    }
+  },
+  "cy": {
+    "export": "cy",
+    "messages": {
+      "analytics.error.noProvider": "Nid yw darparwr dadansoddeg wedi'i ffurfweddu. Galwch setProvider() yn gyntaf.",
+      "analytics.error.noGroupSupport": "Nid yw darparwr dadansoddeg yn cefnogi group()."
+    }
+  },
+  "da": {
+    "export": "da",
+    "messages": {
+      "analytics.error.noProvider": "Analyseudbyder er ikke konfigureret. Kald setProvider() først.",
+      "analytics.error.noGroupSupport": "Analyseudbyder understøtter ikke group()."
+    }
+  },
+  "de": {
+    "export": "de",
+    "messages": {
+      "analytics.error.noProvider": "Analyse-Anbieter nicht konfiguriert. Rufen Sie zuerst setProvider() auf.",
+      "analytics.error.noGroupSupport": "Analyse-Anbieter unterstützt group() nicht."
+    }
+  },
+  "el": {
+    "export": "el",
+    "messages": {
+      "analytics.error.noProvider": "Ο πάροχος αναλυτικών δεν έχει ρυθμιστεί. Καλέστε πρώτα setProvider().",
+      "analytics.error.noGroupSupport": "Ο πάροχος αναλυτικών δεν υποστηρίζει group()."
+    }
+  },
+  "en": {
+    "export": "en",
+    "messages": {
+      "analytics.error.noProvider": "Analytics provider not configured. Call setProvider() first.",
+      "analytics.error.noGroupSupport": "Analytics provider does not support group()."
+    }
+  },
+  "es": {
+    "export": "es",
+    "messages": {
+      "analytics.error.noProvider": "Proveedor de analíticas no configurado. Llame primero a setProvider().",
+      "analytics.error.noGroupSupport": "El proveedor de analíticas no admite group()."
+    }
+  },
+  "et": {
+    "export": "et",
+    "messages": {
+      "analytics.error.noProvider": "Analüütika pakkuja pole seadistatud. Kutsuge esmalt setProvider().",
+      "analytics.error.noGroupSupport": "Analüütika pakkuja ei toeta group()."
+    }
+  },
+  "eu": {
+    "export": "eu",
+    "messages": {
+      "analytics.error.noProvider": "Analitika hornitzailea ez dago konfiguratuta. Lehenik setProvider() deitu.",
+      "analytics.error.noGroupSupport": "Analitika hornitzaileak ez du group() onartzen."
+    }
+  },
+  "fa": {
+    "export": "fa",
+    "messages": {
+      "analytics.error.noProvider": "ارائه‌دهنده تحلیل پیکربندی نشده است. ابتدا setProvider() را فراخوانی کنید.",
+      "analytics.error.noGroupSupport": "ارائه‌دهنده تحلیل از group() پشتیبانی نمی‌کند."
+    }
+  },
+  "fi": {
+    "export": "fi",
+    "messages": {
+      "analytics.error.noProvider": "Analytiikkapalveluntarjoajaa ei ole määritetty. Kutsu ensin setProvider().",
+      "analytics.error.noGroupSupport": "Analytiikkapalveluntarjoaja ei tue group()-funktiota."
+    }
+  },
+  "fil": {
+    "export": "fil",
+    "messages": {
+      "analytics.error.noProvider": "Hindi naka-configure ang analytics provider. Tumawag muna ng setProvider().",
+      "analytics.error.noGroupSupport": "Hindi sinusuportahan ng analytics provider ang group()."
+    }
+  },
+  "fr": {
+    "export": "fr",
+    "messages": {
+      "analytics.error.noProvider": "Le fournisseur d'analytique n'est pas configuré. Appelez d'abord setProvider().",
+      "analytics.error.noGroupSupport": "Le fournisseur d'analytique ne prend pas en charge group()."
+    }
+  },
+  "ga": {
+    "export": "ga",
+    "messages": {
+      "analytics.error.noProvider": "Níl soláthraí anailísíochta cumraithe. Glaoigh ar setProvider() ar dtús.",
+      "analytics.error.noGroupSupport": "Ní thacaíonn soláthraí anailísíochta le group()."
+    }
+  },
+  "gl": {
+    "export": "gl",
+    "messages": {
+      "analytics.error.noProvider": "O provedor de analíticas non está configurado. Chame primeiro a setProvider().",
+      "analytics.error.noGroupSupport": "O provedor de analíticas non admite group()."
+    }
+  },
+  "gu": {
+    "export": "gu",
+    "messages": {
+      "analytics.error.noProvider": "એનાલિટિક્સ પ્રદાતા ગોઠવાયેલ નથી. પહેલા setProvider() કૉલ કરો.",
+      "analytics.error.noGroupSupport": "એનાલિટિક્સ પ્રદાતા group() ને સમર્થન આપતું નથી."
+    }
+  },
+  "ha": {
+    "export": "ha",
+    "messages": {
+      "analytics.error.noProvider": "Ba a saita mai ba da bincike ba. Da fari a kira setProvider().",
+      "analytics.error.noGroupSupport": "Mai ba da bincike bai goyi bayan group() ba."
+    }
+  },
+  "he": {
+    "export": "he",
+    "messages": {
+      "analytics.error.noProvider": "ספק אנליטיקה לא מוגדר. קרא ל-setProvider() תחילה.",
+      "analytics.error.noGroupSupport": "ספק אנליטיקה אינו תומך ב-group()."
+    }
+  },
+  "hi": {
+    "export": "hi",
+    "messages": {
+      "analytics.error.noProvider": "एनालिटिक्स प्रदाता कॉन्फ़िगर नहीं है। पहले setProvider() कॉल करें।",
+      "analytics.error.noGroupSupport": "एनालिटिक्स प्रदाता group() का समर्थन नहीं करता।"
+    }
+  },
+  "hr": {
+    "export": "hr",
+    "messages": {
+      "analytics.error.noProvider": "Pružatelj analitike nije konfiguriran. Prvo pozovite setProvider().",
+      "analytics.error.noGroupSupport": "Pružatelj analitike ne podržava group()."
+    }
+  },
+  "hu": {
+    "export": "hu",
+    "messages": {
+      "analytics.error.noProvider": "Az analitika szolgáltató nincs konfigurálva. Először hívja meg a setProvider() függvényt.",
+      "analytics.error.noGroupSupport": "Az analitika szolgáltató nem támogatja a group() függvényt."
+    }
+  },
+  "hy": {
+    "export": "hy",
+    "messages": {
+      "analytics.error.noProvider": "Անալիտիկայի մատակարարը կազմաձևված չէ։ Նախ կանչեք setProvider()։",
+      "analytics.error.noGroupSupport": "Անալիտիկայի մատակարարը չի աջակցում group()։"
+    }
+  },
+  "id": {
+    "export": "id",
+    "messages": {
+      "analytics.error.noProvider": "Penyedia analitik belum dikonfigurasi. Panggil setProvider() terlebih dahulu.",
+      "analytics.error.noGroupSupport": "Penyedia analitik tidak mendukung group()."
+    }
+  },
+  "ig": {
+    "export": "ig",
+    "messages": {
+      "analytics.error.noProvider": "Ahazighị onye na-enye nyocha. Kpọọ setProvider() na mbụ.",
+      "analytics.error.noGroupSupport": "Onye na-enye nyocha anaghị akwado group()."
+    }
+  },
+  "is": {
+    "export": "is",
+    "messages": {
+      "analytics.error.noProvider": "Greiningarþjónustuaðili er ekki stilltur. Kallaðu á setProvider() fyrst.",
+      "analytics.error.noGroupSupport": "Greiningarþjónustuaðili styður ekki group()."
+    }
+  },
+  "it": {
+    "export": "it",
+    "messages": {
+      "analytics.error.noProvider": "Provider di analisi non configurato. Chiamare prima setProvider().",
+      "analytics.error.noGroupSupport": "Il provider di analisi non supporta group()."
+    }
+  },
+  "ja": {
+    "export": "ja",
+    "messages": {
+      "analytics.error.noProvider": "アナリティクスプロバイダーが設定されていません。先にsetProvider()を呼び出してください。",
+      "analytics.error.noGroupSupport": "アナリティクスプロバイダーはgroup()をサポートしていません。"
+    }
+  },
+  "ka": {
+    "export": "ka",
+    "messages": {
+      "analytics.error.noProvider": "ანალიტიკის პროვაიდერი არ არის კონფიგურირებული. ჯერ გამოიძახეთ setProvider().",
+      "analytics.error.noGroupSupport": "ანალიტიკის პროვაიდერი არ უჭერს მხარს group()-ს."
+    }
+  },
+  "kk": {
+    "export": "kk",
+    "messages": {
+      "analytics.error.noProvider": "Аналитика провайдері конфигурацияланбаған. Алдымен setProvider() шақырыңыз.",
+      "analytics.error.noGroupSupport": "Аналитика провайдері group() қолдамайды."
+    }
+  },
+  "km": {
+    "export": "km",
+    "messages": {
+      "analytics.error.noProvider": "អ្នកផ្តល់វិភាគមិនត្រូវបានកំណត់រចនាសម្ព័ន្ធទេ។ ហៅ setProvider() មុនសិន។",
+      "analytics.error.noGroupSupport": "អ្នកផ្តល់វិភាគមិនគាំទ្រ group() ទេ។"
+    }
+  },
+  "kn": {
+    "export": "kn",
+    "messages": {
+      "analytics.error.noProvider": "ಅನಾಲಿಟಿಕ್ಸ್ ಒದಗಿಸುವವರನ್ನು ಕಾನ್ಫಿಗರ್ ಮಾಡಲಾಗಿಲ್ಲ. ಮೊದಲು setProvider() ಅನ್ನು ಕರೆಯಿರಿ.",
+      "analytics.error.noGroupSupport": "ಅನಾಲಿಟಿಕ್ಸ್ ಒದಗಿಸುವವರು group() ಅನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ."
+    }
+  },
+  "ko": {
+    "export": "ko",
+    "messages": {
+      "analytics.error.noProvider": "애널리틱스 제공자가 구성되지 않았습니다. 먼저 setProvider()를 호출하세요.",
+      "analytics.error.noGroupSupport": "애널리틱스 제공자가 group()을 지원하지 않습니다."
+    }
+  },
+  "ky": {
+    "export": "ky",
+    "messages": {
+      "analytics.error.noProvider": "Аналитика провайдери конфигурацияланган эмес. Адегенде setProvider() чакырыңыз.",
+      "analytics.error.noGroupSupport": "Аналитика провайдери group() колдобойт."
+    }
+  },
+  "lo": {
+    "export": "lo",
+    "messages": {
+      "analytics.error.noProvider": "ຜູ້ໃຫ້ບໍລິການວິເຄາະຍັງບໍ່ໄດ້ຕັ້ງຄ່າ. ໂທຫາ setProvider() ກ່ອນ.",
+      "analytics.error.noGroupSupport": "ຜູ້ໃຫ້ບໍລິການວິເຄາະບໍ່ຮອງຮັບ group()."
+    }
+  },
+  "lt": {
+    "export": "lt",
+    "messages": {
+      "analytics.error.noProvider": "Analitikos tiekėjas nesukonfigūruotas. Pirmiausia iškvieskite setProvider().",
+      "analytics.error.noGroupSupport": "Analitikos tiekėjas nepalaiko group()."
+    }
+  },
+  "lv": {
+    "export": "lv",
+    "messages": {
+      "analytics.error.noProvider": "Analītikas pakalpojumu sniedzējs nav konfigurēts. Vispirms izsauciet setProvider().",
+      "analytics.error.noGroupSupport": "Analītikas pakalpojumu sniedzējs neatbalsta group()."
+    }
+  },
+  "mk": {
+    "export": "mk",
+    "messages": {
+      "analytics.error.noProvider": "Провајдерот за аналитика не е конфигуриран. Прво повикајте setProvider().",
+      "analytics.error.noGroupSupport": "Провајдерот за аналитика не поддржува group()."
+    }
+  },
+  "ml": {
+    "export": "ml",
+    "messages": {
+      "analytics.error.noProvider": "അനലിറ്റിക്സ് ദാതാവ് കോൺഫിഗർ ചെയ്തിട്ടില്ല. ആദ്യം setProvider() വിളിക്കുക.",
+      "analytics.error.noGroupSupport": "അനലിറ്റിക്സ് ദാതാവ് group() പിന്തുണയ്ക്കുന്നില്ല."
+    }
+  },
+  "mn": {
+    "export": "mn",
+    "messages": {
+      "analytics.error.noProvider": "Аналитик нийлүүлэгч тохируулагдаагүй байна. Эхлээд setProvider() дуудна уу.",
+      "analytics.error.noGroupSupport": "Аналитик нийлүүлэгч group() дэмждэггүй."
+    }
+  },
+  "mr": {
+    "export": "mr",
+    "messages": {
+      "analytics.error.noProvider": "अ‍ॅनालिटिक्स प्रदाता कॉन्फिगर केलेला नाही. प्रथम setProvider() कॉल करा.",
+      "analytics.error.noGroupSupport": "अ‍ॅनालिटिक्स प्रदाता group() ला समर्थन देत नाही."
+    }
+  },
+  "ms": {
+    "export": "ms",
+    "messages": {
+      "analytics.error.noProvider": "Pembekal analitik tidak dikonfigurasi. Panggil setProvider() terlebih dahulu.",
+      "analytics.error.noGroupSupport": "Pembekal analitik tidak menyokong group()."
+    }
+  },
+  "mt": {
+    "export": "mt",
+    "messages": {
+      "analytics.error.noProvider": "Il-fornitur tal-analitika mhux ikkonfigurat. Sejjah setProvider() l-ewwel.",
+      "analytics.error.noGroupSupport": "Il-fornitur tal-analitika ma jappoggjiax group()."
+    }
+  },
+  "my": {
+    "export": "my",
+    "messages": {
+      "analytics.error.noProvider": "ခွဲခြမ်းစိတ်ဖြာမှု ပံ့ပိုးသူ ပြင်ဆင်သတ်မှတ်ထားခြင်းမရှိပါ။ အရင် setProvider() ကိုခေါ်ပါ။",
+      "analytics.error.noGroupSupport": "ခွဲခြမ်းစိတ်ဖြာမှု ပံ့ပိုးသူသည် group() ကို ပံ့ပိုးမပေးပါ။"
+    }
+  },
+  "nb": {
+    "export": "nb",
+    "messages": {
+      "analytics.error.noProvider": "Analyseleverandør er ikke konfigurert. Kall setProvider() først.",
+      "analytics.error.noGroupSupport": "Analyseleverandør støtter ikke group()."
+    }
+  },
+  "ne": {
+    "export": "ne",
+    "messages": {
+      "analytics.error.noProvider": "एनालिटिक्स प्रदायक कन्फिगर गरिएको छैन। पहिले setProvider() कल गर्नुहोस्।",
+      "analytics.error.noGroupSupport": "एनालिटिक्स प्रदायकले group() समर्थन गर्दैन।"
+    }
+  },
+  "nl": {
+    "export": "nl",
+    "messages": {
+      "analytics.error.noProvider": "Analyseprovider is niet geconfigureerd. Roep eerst setProvider() aan.",
+      "analytics.error.noGroupSupport": "Analyseprovider ondersteunt group() niet."
+    }
+  },
+  "pa": {
+    "export": "pa",
+    "messages": {
+      "analytics.error.noProvider": "ਐਨਾਲਿਟਿਕਸ ਪ੍ਰਦਾਤਾ ਕੌਂਫਿਗਰ ਨਹੀਂ ਕੀਤਾ ਗਿਆ। ਪਹਿਲਾਂ setProvider() ਕਾਲ ਕਰੋ।",
+      "analytics.error.noGroupSupport": "ਐਨਾਲਿਟਿਕਸ ਪ੍ਰਦਾਤਾ group() ਨੂੰ ਸਮਰਥਨ ਨਹੀਂ ਕਰਦਾ।"
+    }
+  },
+  "pl": {
+    "export": "pl",
+    "messages": {
+      "analytics.error.noProvider": "Dostawca analityki nie jest skonfigurowany. Najpierw wywołaj setProvider().",
+      "analytics.error.noGroupSupport": "Dostawca analityki nie obsługuje group()."
+    }
+  },
+  "pt": {
+    "export": "pt",
+    "messages": {
+      "analytics.error.noProvider": "Provedor de analítica não configurado. Chame setProvider() primeiro.",
+      "analytics.error.noGroupSupport": "O provedor de analítica não suporta group()."
+    }
+  },
+  "ro": {
+    "export": "ro",
+    "messages": {
+      "analytics.error.noProvider": "Furnizorul de analiză nu este configurat. Apelați mai întâi setProvider().",
+      "analytics.error.noGroupSupport": "Furnizorul de analiză nu suportă group()."
+    }
+  },
+  "ru": {
+    "export": "ru",
+    "messages": {
+      "analytics.error.noProvider": "Провайдер аналитики не настроен. Сначала вызовите setProvider().",
+      "analytics.error.noGroupSupport": "Провайдер аналитики не поддерживает group()."
+    }
+  },
+  "si": {
+    "export": "si",
+    "messages": {
+      "analytics.error.noProvider": "විශ්ලේෂණ සැපයුම්කරු වින්‍යාස කර නැත. පළමුව setProvider() අමතන්න.",
+      "analytics.error.noGroupSupport": "විශ්ලේෂණ සැපයුම්කරු group() සඳහා සහය නොදක්වයි."
+    }
+  },
+  "sk": {
+    "export": "sk",
+    "messages": {
+      "analytics.error.noProvider": "Poskytovateľ analytiky nie je nakonfigurovaný. Najprv zavolajte setProvider().",
+      "analytics.error.noGroupSupport": "Poskytovateľ analytiky nepodporuje group()."
+    }
+  },
+  "sl": {
+    "export": "sl",
+    "messages": {
+      "analytics.error.noProvider": "Ponudnik analitike ni konfiguriran. Najprej pokličite setProvider().",
+      "analytics.error.noGroupSupport": "Ponudnik analitike ne podpira group()."
+    }
+  },
+  "sq": {
+    "export": "sq",
+    "messages": {
+      "analytics.error.noProvider": "Ofruesi i analitikës nuk është konfiguruar. Thirrni fillimisht setProvider().",
+      "analytics.error.noGroupSupport": "Ofruesi i analitikës nuk mbështet group()."
+    }
+  },
+  "sr": {
+    "export": "sr",
+    "messages": {
+      "analytics.error.noProvider": "Провајдер аналитике није конфигурисан. Прво позовите setProvider().",
+      "analytics.error.noGroupSupport": "Провајдер аналитике не подржава group()."
+    }
+  },
+  "sv": {
+    "export": "sv",
+    "messages": {
+      "analytics.error.noProvider": "Analysleverantör är inte konfigurerad. Anropa setProvider() först.",
+      "analytics.error.noGroupSupport": "Analysleverantör stöder inte group()."
+    }
+  },
+  "sw": {
+    "export": "sw",
+    "messages": {
+      "analytics.error.noProvider": "Mtoa huduma wa uchambuzi hajasanidiwa. Piga setProvider() kwanza.",
+      "analytics.error.noGroupSupport": "Mtoa huduma wa uchambuzi hauaungi mkono group()."
+    }
+  },
+  "ta": {
+    "export": "ta",
+    "messages": {
+      "analytics.error.noProvider": "பகுப்பாய்வு வழங்குநர் கட்டமைக்கப்படவில்லை. முதலில் setProvider() ஐ அழைக்கவும்.",
+      "analytics.error.noGroupSupport": "பகுப்பாய்வு வழங்குநர் group() ஐ ஆதரிக்கவில்லை."
+    }
+  },
+  "te": {
+    "export": "te",
+    "messages": {
+      "analytics.error.noProvider": "అనలిటిక్స్ ప్రొవైడర్ కాన్ఫిగర్ చేయబడలేదు. ముందుగా setProvider() కాల్ చేయండి.",
+      "analytics.error.noGroupSupport": "అనలిటిక్స్ ప్రొవైడర్ group() ను సపోర్ట్ చేయదు."
+    }
+  },
+  "th": {
+    "export": "th",
+    "messages": {
+      "analytics.error.noProvider": "ยังไม่ได้กำหนดค่าผู้ให้บริการวิเคราะห์ เรียก setProvider() ก่อน",
+      "analytics.error.noGroupSupport": "ผู้ให้บริการวิเคราะห์ไม่รองรับ group()"
+    }
+  },
+  "tr": {
+    "export": "tr",
+    "messages": {
+      "analytics.error.noProvider": "Analitik sağlayıcı yapılandırılmamış. Önce setProvider() çağırın.",
+      "analytics.error.noGroupSupport": "Analitik sağlayıcı group() desteklemiyor."
+    }
+  },
+  "uk": {
+    "export": "uk",
+    "messages": {
+      "analytics.error.noProvider": "Постачальник аналітики не налаштований. Спочатку викличте setProvider().",
+      "analytics.error.noGroupSupport": "Постачальник аналітики не підтримує group()."
+    }
+  },
+  "ur": {
+    "export": "ur",
+    "messages": {
+      "analytics.error.noProvider": "تجزیاتی فراہم کنندہ ترتیب نہیں دیا گیا۔ پہلے setProvider() کال کریں۔",
+      "analytics.error.noGroupSupport": "تجزیاتی فراہم کنندہ group() کی حمایت نہیں کرتا۔"
+    }
+  },
+  "uz": {
+    "export": "uz",
+    "messages": {
+      "analytics.error.noProvider": "Analitika provayder sozlanmagan. Avval setProvider() ni chaqiring.",
+      "analytics.error.noGroupSupport": "Analitika provayder group() ni qo'llab-quvvatlamaydi."
+    }
+  },
+  "vi": {
+    "export": "vi",
+    "messages": {
+      "analytics.error.noProvider": "Nhà cung cấp phân tích chưa được cấu hình. Hãy gọi setProvider() trước.",
+      "analytics.error.noGroupSupport": "Nhà cung cấp phân tích không hỗ trợ group()."
+    }
+  },
+  "yo": {
+    "export": "yo",
+    "messages": {
+      "analytics.error.noProvider": "A ko tunto olupese itupalẹ. Pe setProvider() ni akọkọ.",
+      "analytics.error.noGroupSupport": "Olupese itupalẹ ko ṣe atilẹyin group()."
+    }
+  },
+  "zh": {
+    "export": "zh",
+    "messages": {
+      "analytics.error.noProvider": "分析提供者未配置。请先调用 setProvider()。",
+      "analytics.error.noGroupSupport": "分析提供者不支持 group()。"
+    }
+  },
+  "zh-TW": {
+    "export": "zhTW",
+    "messages": {
+      "analytics.error.noProvider": "分析提供者未設定。請先呼叫 setProvider()。",
+      "analytics.error.noGroupSupport": "分析提供者不支援 group()。"
+    }
+  },
+  "zu": {
+    "export": "zu",
+    "messages": {
+      "analytics.error.noProvider": "Umhlinzeki wokuhlaziya akasetwanga. Shayela setProvider() kuqala.",
+      "analytics.error.noGroupSupport": "Umhlinzeki wokuhlaziya akasekeli group()."
+    }
+  }
+}

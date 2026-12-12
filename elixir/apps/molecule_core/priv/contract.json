@@ -1,0 +1,2640 @@
+{
+  "slug": [
+    {
+      "text": "Café au lait: a how-to!",
+      "options": {},
+      "expected": "cafe-au-lait-a-how-to"
+    },
+    {
+      "text": "  Straße über Øresund  ",
+      "options": {},
+      "expected": "strasse-uber-oresund"
+    },
+    {
+      "text": "Hello   World",
+      "options": {},
+      "expected": "hello-world"
+    },
+    {
+      "text": "!!!",
+      "options": {},
+      "expected": ""
+    },
+    {
+      "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+      "options": {
+        "maxLength": 22
+      },
+      "expected": "word-word-word-word"
+    },
+    {
+      "text": "A B C",
+      "options": {
+        "separator": "_"
+      },
+      "expected": "a_b_c"
+    },
+    {
+      "text": "Æsir þorn Œuvre Đoro łódź ı",
+      "options": {},
+      "expected": "aesir-thorn-oeuvre-doro-lodz-i"
+    },
+    {
+      "text": "Ｆｕｌｌｗｉｄｔｈ １２３",
+      "options": {},
+      "expected": "fullwidth-123"
+    },
+    {
+      "text": "First second third",
+      "options": {
+        "separator": "💡",
+        "maxLength": 15
+      },
+      "expected": "first💡second"
+    },
+    {
+      "text": "Title with a longword",
+      "options": {
+        "maxLength": 3
+      },
+      "expected": "tit"
+    }
+  ],
+  "rank": [
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 1.4019771551962001
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.20130610648966218
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -0.0024837938280999187
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -0.00002339345132765468
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -0.2871745887492588
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -0.10881882041201552
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -0.00015773004123277644
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -1.740751351642599e-7
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 31.956042392660436
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 3.890948381264119
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 1.095272505103306
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 1.095272505103306
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -2.925098040014257
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -2.925098040014257
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.08
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.08
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -10.2
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -10.2
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 2.481241237375587
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 2.481241237375587
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.7997482743426642
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.7997482743426642
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 1.124048901241884e-17
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 1.124048901241884e-17
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.3265153287134098
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.3265153287134098
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.9491972993291733
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.9491972993291733
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 2.2
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 2.2
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 12
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 12
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 20.8
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 20.8
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.08246924442330589
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.01184153567586248
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.0024837938280999187
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.00002339345132765468
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.2871745887492588
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.10881882041201552
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.00015773004123277644
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 1.740751351642599e-7
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.06671407597632659
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.008123065514121333
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 18
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 18
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -7
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -7
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 480
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 480
+    }
+  ],
+  "review": [
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 0,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.7000000000000002,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 1,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.96,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 2,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.1799999999999997,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 3,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.36,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 4,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.5,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 5,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 0,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.8000000000000003,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 1,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.06,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 2,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.2800000000000002,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 3,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.46,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-14T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 4,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.6,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-14T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 5,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.7,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-14T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 0,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.7000000000000002,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 1,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.96,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 2,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.1799999999999997,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 3,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.36,
+        "interval_days": 14,
+        "repetitions": 3,
+        "lapses": 0,
+        "next_review": "2026-03-22T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 4,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.5,
+        "interval_days": 15,
+        "repetitions": 3,
+        "lapses": 0,
+        "next_review": "2026-03-23T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 5,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.6,
+        "interval_days": 16,
+        "repetitions": 3,
+        "lapses": 0,
+        "next_review": "2026-03-24T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 0,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.3,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 4,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 1,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.3,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 4,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 2,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.3,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 4,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 3,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.3,
+        "interval_days": 46,
+        "repetitions": 6,
+        "lapses": 3,
+        "next_review": "2026-04-23T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 4,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.35,
+        "interval_days": 47,
+        "repetitions": 6,
+        "lapses": 3,
+        "next_review": "2026-04-24T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 5,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.4500000000000002,
+        "interval_days": 51,
+        "repetitions": 6,
+        "lapses": 3,
+        "next_review": "2026-04-28T07:30:00.000Z"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "kind": "multi-choice",
+        "payload": {
+          "correctIndices": [1],
+          "optionCount": 4
+        },
+        "points": 10
+      },
+      "answer": [1],
+      "options": {},
+      "expected": {
+        "is_correct": true,
+        "points_earned": 10,
+        "explanation": "correct"
+      }
+    },
+    {
+      "question": {
+        "kind": "multi-choice",
+        "payload": {
+          "correctIndices": [1, 3],
+          "optionCount": 6,
+          "allowPartial": true
+        },
+        "points": 6,
+        "timeLimitMs": 2000
+      },
+      "answer": [1, 2, 2, -1, 1.5, 100],
+      "options": {
+        "elapsedMs": 1000
+      },
+      "expected": {
+        "is_correct": false,
+        "points_earned": 1.875,
+        "explanation": "partial"
+      }
+    },
+    {
+      "question": {
+        "kind": "true-false",
+        "payload": {
+          "correct": false
+        },
+        "timeLimitMs": 1000
+      },
+      "answer": false,
+      "options": {
+        "elapsedMs": 0
+      },
+      "expected": {
+        "is_correct": true,
+        "points_earned": 1.5,
+        "explanation": "correct"
+      }
+    },
+    {
+      "question": {
+        "kind": "type-answer",
+        "payload": {
+          "acceptedAnswers": ["Café   au lait"]
+        }
+      },
+      "answer": "  CAFE AU LAIT ",
+      "options": {},
+      "expected": {
+        "is_correct": true,
+        "points_earned": 1,
+        "explanation": "correct"
+      }
+    },
+    {
+      "question": {
+        "kind": "type-answer",
+        "payload": {
+          "acceptedAnswers": ["colour"],
+          "match": {
+            "maxEditDistance": 1
+          }
+        }
+      },
+      "answer": "color",
+      "options": {},
+      "expected": {
+        "is_correct": true,
+        "points_earned": 1,
+        "explanation": "correct.fuzzy"
+      }
+    },
+    {
+      "question": {
+        "kind": "type-answer",
+        "payload": {
+          "acceptedAnswers": ["a"],
+          "match": {
+            "maxEditDistance": 1
+          }
+        }
+      },
+      "answer": "🙃",
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0,
+        "explanation": "incorrect"
+      }
+    },
+    {
+      "question": {
+        "kind": "fill-blank",
+        "payload": {
+          "blanks": [
+            {
+              "acceptedAnswers": ["Estonia"]
+            },
+            {
+              "acceptedAnswers": ["Tallinn"]
+            }
+          ]
+        },
+        "points": 4
+      },
+      "answer": [" estonia "],
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 2,
+        "explanation": "partial"
+      }
+    },
+    {
+      "question": {
+        "kind": "fill-blank",
+        "payload": {
+          "blanks": [
+            {
+              "acceptedAnswers": ["Estonia"]
+            },
+            {
+              "acceptedAnswers": ["Tallinn"]
+            }
+          ],
+          "allowPartial": false
+        }
+      },
+      "answer": ["estonia", "another"],
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0,
+        "explanation": "incorrect"
+      }
+    },
+    {
+      "question": {
+        "kind": "numeric",
+        "payload": {
+          "correct": 42,
+          "tolerance": 0.125
+        }
+      },
+      "answer": 42.125,
+      "options": {},
+      "expected": {
+        "is_correct": true,
+        "points_earned": 1,
+        "explanation": "correct"
+      }
+    },
+    {
+      "question": {
+        "kind": "numeric",
+        "payload": {
+          "correct": 42,
+          "tolerance": 0.125
+        }
+      },
+      "answer": 42.126,
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0,
+        "explanation": "numeric.outOfTolerance"
+      }
+    },
+    {
+      "question": {
+        "kind": "matching",
+        "payload": {
+          "pairs": {
+            "a": "letter",
+            "b": "word"
+          }
+        }
+      },
+      "answer": {
+        "a": "letter"
+      },
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0.5,
+        "explanation": "partial"
+      }
+    },
+    {
+      "question": {
+        "kind": "matching",
+        "payload": {
+          "pairs": {
+            "a": "letter"
+          },
+          "allowPartial": false
+        }
+      },
+      "answer": {
+        "a": "word"
+      },
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0,
+        "explanation": "incorrect"
+      }
+    }
+  ],
+  "recurrence": [
+    {
+      "rule": {
+        "frequency": "DAILY",
+        "startDate": "2000-01-01T10:30:00Z"
+      },
+      "window": {
+        "start": "2026-03-07T00:00:00Z",
+        "end": "2026-03-12T00:00:00Z"
+      },
+      "options": {
+        "maxOccurrences": 3
+      },
+      "expanded": [
+        "2026-03-07T10:30:00.000Z",
+        "2026-03-08T10:30:00.000Z",
+        "2026-03-09T10:30:00.000Z"
+      ],
+      "next": "2026-03-07T10:30:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "DAILY",
+        "startDate": "2026-03-07T10:30:00+02:00",
+        "interval": 2,
+        "until": "2026-03-11T08:30:00Z"
+      },
+      "window": {
+        "start": "2026-03-07T00:00:00Z",
+        "end": "2026-03-12T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-03-07T08:30:00.000Z",
+        "2026-03-09T08:30:00.000Z",
+        "2026-03-11T08:30:00.000Z"
+      ],
+      "next": "2026-03-07T08:30:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "WEEKLY",
+        "startDate": "2026-01-07T09:00:00Z",
+        "interval": 2,
+        "byDay": ["FR", "MO", "WE"],
+        "count": 6
+      },
+      "window": {
+        "start": "2026-01-08T00:00:00Z",
+        "end": "2026-02-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-21T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z"
+      ],
+      "next": "2026-01-09T09:00:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "WEEKLY",
+        "startDate": "2026-01-04T20:30:00Z",
+        "count": 4
+      },
+      "window": {
+        "start": "2026-01-04T20:30:00Z",
+        "end": "2026-01-25T20:30:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-01-04T20:30:00.000Z",
+        "2026-01-11T20:30:00.000Z",
+        "2026-01-18T20:30:00.000Z"
+      ],
+      "next": "2026-01-04T20:30:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "MONTHLY",
+        "startDate": "2026-01-31T11:45:00Z",
+        "count": 5
+      },
+      "window": {
+        "start": "2026-01-01T00:00:00Z",
+        "end": "2026-08-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-01-31T11:45:00.000Z",
+        "2026-03-31T11:45:00.000Z",
+        "2026-05-31T11:45:00.000Z",
+        "2026-07-31T11:45:00.000Z"
+      ],
+      "next": "2026-01-31T11:45:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "MONTHLY",
+        "startDate": "2026-01-01T11:45:00Z",
+        "byMonthDay": [-1, 1],
+        "byDay": ["MO", "FR"]
+      },
+      "window": {
+        "start": "2026-03-01T00:00:00Z",
+        "end": "2026-09-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-05-01T11:45:00.000Z",
+        "2026-06-01T11:45:00.000Z",
+        "2026-07-31T11:45:00.000Z",
+        "2026-08-31T11:45:00.000Z"
+      ],
+      "next": "2026-05-01T11:45:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "YEARLY",
+        "startDate": "2024-02-29T11:45:00Z",
+        "count": 4
+      },
+      "window": {
+        "start": "2024-01-01T00:00:00Z",
+        "end": "2037-01-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2024-02-29T11:45:00.000Z",
+        "2028-02-29T11:45:00.000Z",
+        "2032-02-29T11:45:00.000Z",
+        "2036-02-29T11:45:00.000Z"
+      ],
+      "next": "2024-02-29T11:45:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "YEARLY",
+        "startDate": "2026-01-01T11:45:00Z",
+        "byMonth": [4, 2],
+        "byMonthDay": [1, -1],
+        "count": 5
+      },
+      "window": {
+        "start": "2026-01-01T00:00:00Z",
+        "end": "2028-01-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-02-01T11:45:00.000Z",
+        "2026-02-28T11:45:00.000Z",
+        "2026-04-01T11:45:00.000Z",
+        "2026-04-30T11:45:00.000Z",
+        "2027-02-01T11:45:00.000Z"
+      ],
+      "next": "2026-02-01T11:45:00.000Z"
+    }
+  ],
+  "stack": [
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 17 not found",
+        "stack": "TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "Object.load",
+          "file": "file:///tmp/first/app/src/cache.abc123def.js",
+          "line": 17,
+          "column": 4,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "c8c7991f0182b8be1e9ed70ae8dd25eeecba8181"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 17 not found",
+        "stack": "TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "Object.load",
+          "file": "file:///tmp/first/app/src/cache.abc123def.js",
+          "line": 17,
+          "column": 4,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "f63580e307f6b91394b22a5ab3806ce1c81f8cdc"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 17 not found",
+        "stack": "TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "Object.load",
+          "file": "file:///tmp/first/app/src/cache.abc123def.js",
+          "line": 17,
+          "column": 4,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "9a118d41ee191f72f7c84b55c477cf5ae5bb1373"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 42 not found",
+        "stack": "TypeError: fixture\n    at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)\n    at node:internal/module:4:2"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "Module.load",
+          "file": "C:\\work\\src\\cache-aaaa1234.js",
+          "line": 72,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "c8c7991f0182b8be1e9ed70ae8dd25eeecba8181"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 42 not found",
+        "stack": "TypeError: fixture\n    at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)\n    at node:internal/module:4:2"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "Module.load",
+          "file": "C:\\work\\src\\cache-aaaa1234.js",
+          "line": 72,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "2917b5fa83390eb36ef03cad30aa7d4725da2a8f"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 42 not found",
+        "stack": "TypeError: fixture\n    at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)\n    at node:internal/module:4:2"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "Module.load",
+          "file": "C:\\work\\src\\cache-aaaa1234.js",
+          "line": 72,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "08600ee88f8450f9ba20c9940473ac658ba511de"
+    },
+    {
+      "input": {
+        "type": "RangeError",
+        "message": "fixture only"
+      },
+      "options": {},
+      "frames": [],
+      "expected": "ad4a69c16463d6753026eebd976da9e80919fa5d"
+    },
+    {
+      "input": {
+        "type": "RangeError",
+        "message": "fixture only"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [],
+      "expected": "9607002474d841745b603fd804f2b569174bed67"
+    },
+    {
+      "input": {
+        "type": "RangeError",
+        "message": "fixture only"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [],
+      "expected": "ad4a69c16463d6753026eebd976da9e80919fa5d"
+    },
+    {
+      "input": {
+        "type": "SyntaxError",
+        "stack": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "eval",
+          "file": "<anonymous>",
+          "line": 1,
+          "column": 1,
+          "isEval": true,
+          "isNative": false,
+          "raw": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "",
+          "isEval": false,
+          "isNative": false,
+          "raw": "at <anonymous>"
+        }
+      ],
+      "expected": "ac6d11962a43a0fc3ee77bc029663afb981cbd19"
+    },
+    {
+      "input": {
+        "type": "SyntaxError",
+        "stack": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "eval",
+          "file": "<anonymous>",
+          "line": 1,
+          "column": 1,
+          "isEval": true,
+          "isNative": false,
+          "raw": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "",
+          "isEval": false,
+          "isNative": false,
+          "raw": "at <anonymous>"
+        }
+      ],
+      "expected": "7d178c7e7a39f7adffde8e72b648905362e62b5c"
+    },
+    {
+      "input": {
+        "type": "SyntaxError",
+        "stack": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "eval",
+          "file": "<anonymous>",
+          "line": 1,
+          "column": 1,
+          "isEval": true,
+          "isNative": false,
+          "raw": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "",
+          "isEval": false,
+          "isNative": false,
+          "raw": "at <anonymous>"
+        }
+      ],
+      "expected": "7d1a32d47e8ff75e58d37a10358857e46128243d"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "stack": "load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "load",
+          "file": "https://example.test/assets/app.js?t=8",
+          "line": 5,
+          "column": 8,
+          "isEval": false,
+          "isNative": false,
+          "raw": "load@https://example.test/assets/app.js?t=8:5:8"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "file:///src/app.ts",
+          "line": 2,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "@file:///src/app.ts:2:1"
+        },
+        {
+          "function": "<unknown>",
+          "file": "unknown fixture frame",
+          "isEval": false,
+          "isNative": false,
+          "raw": "unknown fixture frame"
+        }
+      ],
+      "expected": "b9d67fba2e08b71b74f060a8e85143ccece4c407"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "stack": "load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "load",
+          "file": "https://example.test/assets/app.js?t=8",
+          "line": 5,
+          "column": 8,
+          "isEval": false,
+          "isNative": false,
+          "raw": "load@https://example.test/assets/app.js?t=8:5:8"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "file:///src/app.ts",
+          "line": 2,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "@file:///src/app.ts:2:1"
+        },
+        {
+          "function": "<unknown>",
+          "file": "unknown fixture frame",
+          "isEval": false,
+          "isNative": false,
+          "raw": "unknown fixture frame"
+        }
+      ],
+      "expected": "facc03194c56ce8a5a0851ba10e2872067b3b51a"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "stack": "load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "load",
+          "file": "https://example.test/assets/app.js?t=8",
+          "line": 5,
+          "column": 8,
+          "isEval": false,
+          "isNative": false,
+          "raw": "load@https://example.test/assets/app.js?t=8:5:8"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "file:///src/app.ts",
+          "line": 2,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "@file:///src/app.ts:2:1"
+        },
+        {
+          "function": "<unknown>",
+          "file": "unknown fixture frame",
+          "isEval": false,
+          "isNative": false,
+          "raw": "unknown fixture frame"
+        }
+      ],
+      "expected": "86e5e3f4eb8bde28c903ad3df4e52ed1b463478d"
+    },
+    {
+      "input": {
+        "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "fn",
+          "file": "/app/node_modules/@scope/package@3.2.1/lib/x.js",
+          "line": 1,
+          "column": 2,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+        }
+      ],
+      "expected": "8764ab00fd981b456f2b94ae5fcc9d26d3fae1d9"
+    },
+    {
+      "input": {
+        "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "fn",
+          "file": "/app/node_modules/@scope/package@3.2.1/lib/x.js",
+          "line": 1,
+          "column": 2,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+        }
+      ],
+      "expected": "8764ab00fd981b456f2b94ae5fcc9d26d3fae1d9"
+    },
+    {
+      "input": {
+        "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "fn",
+          "file": "/app/node_modules/@scope/package@3.2.1/lib/x.js",
+          "line": 1,
+          "column": 2,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+        }
+      ],
+      "expected": "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e"
+    }
+  ],
+  "groups": [
+    {
+      "fingerprint": "c8c7991f0182b8be1e9ed70ae8dd25eeecba8181",
+      "count": 2,
+      "sampleError": {
+        "type": "TypeError",
+        "message": "User 17 not found",
+        "stack": "TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2"
+      }
+    },
+    {
+      "fingerprint": "ad4a69c16463d6753026eebd976da9e80919fa5d",
+      "count": 1,
+      "sampleError": {
+        "type": "RangeError",
+        "message": "fixture only"
+      }
+    },
+    {
+      "fingerprint": "ac6d11962a43a0fc3ee77bc029663afb981cbd19",
+      "count": 1,
+      "sampleError": {
+        "type": "SyntaxError",
+        "stack": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>"
+      }
+    },
+    {
+      "fingerprint": "b9d67fba2e08b71b74f060a8e85143ccece4c407",
+      "count": 1,
+      "sampleError": {
+        "type": "TypeError",
+        "stack": "load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame"
+      }
+    },
+    {
+      "fingerprint": "8764ab00fd981b456f2b94ae5fcc9d26d3fae1d9",
+      "count": 1,
+      "sampleError": {
+        "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+      }
+    }
+  ],
+  "validation": {
+    "uuid": [
+      {
+        "input": "00000000-0000-0000-0000-000000000000",
+        "expected": true
+      },
+      {
+        "input": "a1234567-B123-4ABC-A456-a123456789ab",
+        "expected": true
+      },
+      {
+        "input": "01234567-0123-7000-8000-0123456789ab",
+        "expected": false
+      },
+      {
+        "input": "01234567-0123-5000-7000-0123456789ab",
+        "expected": false
+      },
+      {
+        "input": "01234567-0123-5000-8000-0123456789ab\n",
+        "expected": false
+      },
+      {
+        "input": "012345670123500080000123456789ab",
+        "expected": false
+      },
+      {
+        "input": "",
+        "expected": false
+      }
+    ],
+    "email": [
+      {
+        "input": "a@b.c",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "a@b.c",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "Alice.Bob+test@sub.example.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "Alice.Bob+test@sub.example.test",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "\"quoted@local\"@example.test",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "\"quoted@local\"@example.test",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "\"\"@example.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "\"\"@example.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "\"x\ny\"@example.test",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "\"x\ny\"@example.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice..bob@example.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice..bob@example.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@[192.0.2.1]",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice@[192.0.2.1]",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "alice@[999.1.1.1",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice@[999.1.1.1",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "alice@192.0.2.1]",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice@192.0.2.1]",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "zoë@exämple.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "zoë@exämple.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice﻿@example.test",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice﻿@example.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@example.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice@example.test",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "alice@example.test\n",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice@example.test\n",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@.example",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice@.example",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@example.",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice@example.",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@example.test@other.test",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice@example.test@other.test",
+        "strict": true,
+        "expected": false
+      }
+    ]
+  },
+  "breach": [
+    {
+      "input": "elixir-contract",
+      "prefix": "16345",
+      "suffix": "E843C47E8FA077ADDE5DD5892DAF13396BF",
+      "cases": [
+        {
+          "body": "other:3\r\ne843c47e8fa077adde5dd5892daf13396bf: 108junk\r\n",
+          "expected": 108
+        },
+        {
+          "body": "E843C47E8FA077ADDE5DD5892DAF13396BF:0",
+          "expected": 0
+        },
+        {
+          "body": "E843C47E8FA077ADDE5DD5892DAF13396BF:-1",
+          "expected": 0
+        },
+        {
+          "body": "bad line",
+          "expected": 0
+        }
+      ]
+    },
+    {
+      "input": "elixir-café🔐",
+      "prefix": "43840",
+      "suffix": "6777AC5622963A29DA993ACADF2FBDE9A83",
+      "cases": [
+        {
+          "body": "other:3\r\n6777ac5622963a29da993acadf2fbde9a83: 108junk\r\n",
+          "expected": 108
+        },
+        {
+          "body": "6777AC5622963A29DA993ACADF2FBDE9A83:0",
+          "expected": 0
+        },
+        {
+          "body": "6777AC5622963A29DA993ACADF2FBDE9A83:-1",
+          "expected": 0
+        },
+        {
+          "body": "bad line",
+          "expected": 0
+        }
+      ]
+    },
+    {
+      "input": "elixir-\u0000fixture",
+      "prefix": "BF5AB",
+      "suffix": "F17CF4E99964BCF22E736465A67DE242BA5",
+      "cases": [
+        {
+          "body": "other:3\r\nf17cf4e99964bcf22e736465a67de242ba5: 108junk\r\n",
+          "expected": 108
+        },
+        {
+          "body": "F17CF4E99964BCF22E736465A67DE242BA5:0",
+          "expected": 0
+        },
+        {
+          "body": "F17CF4E99964BCF22E736465A67DE242BA5:-1",
+          "expected": 0
+        },
+        {
+          "body": "bad line",
+          "expected": 0
+        }
+      ]
+    }
+  ],
+  "animation": [
+    {
+      "track": [],
+      "samples": [
+        [-1, null],
+        [0, null],
+        [0.25, null],
+        [0.5, null],
+        [0.75, null],
+        [1, null],
+        [1.5, null],
+        [2, null]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 1,
+          "value": "blue"
+        }
+      ],
+      "samples": [
+        [-1, "blue"],
+        [0, "blue"],
+        [0.25, "blue"],
+        [0.5, "blue"],
+        [0.75, "blue"],
+        [1, "blue"],
+        [1.5, "blue"],
+        [2, "blue"]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 0,
+          "value": 0,
+          "easing": "linear"
+        },
+        {
+          "time": 1,
+          "value": 8
+        }
+      ],
+      "samples": [
+        [-1, 0],
+        [0, 0],
+        [0.25, 2],
+        [0.5, 4],
+        [0.75, 6],
+        [1, 8],
+        [1.5, 8],
+        [2, 8]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 0,
+          "value": 0,
+          "easing": "step"
+        },
+        {
+          "time": 1,
+          "value": 8
+        }
+      ],
+      "samples": [
+        [-1, 0],
+        [0, 0],
+        [0.25, 0],
+        [0.5, 0],
+        [0.75, 0],
+        [1, 8],
+        [1.5, 8],
+        [2, 8]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 0,
+          "value": 0,
+          "easing": "ease-in"
+        },
+        {
+          "time": 1,
+          "value": 8
+        }
+      ],
+      "samples": [
+        [-1, 0],
+        [0, 0],
+        [0.25, 0.5],
+        [0.5, 2],
+        [0.75, 4.5],
+        [1, 8],
+        [1.5, 8],
+        [2, 8]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 0,
+          "value": 0,
+          "easing": "ease-out"
+        },
+        {
+          "time": 1,
+          "value": 8
+        }
+      ],
+      "samples": [
+        [-1, 0],
+        [0, 0],
+        [0.25, 3.5],
+        [0.5, 6],
+        [0.75, 7.5],
+        [1, 8],
+        [1.5, 8],
+        [2, 8]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 0,
+          "value": 0,
+          "easing": "ease-in-out"
+        },
+        {
+          "time": 1,
+          "value": 8
+        }
+      ],
+      "samples": [
+        [-1, 0],
+        [0, 0],
+        [0.25, 1],
+        [0.5, 4],
+        [0.75, 7],
+        [1, 8],
+        [1.5, 8],
+        [2, 8]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 0,
+          "value": "#f00"
+        },
+        {
+          "time": 1,
+          "value": "#0000ff00"
+        }
+      ],
+      "samples": [
+        [-1, "#f00"],
+        [0, "#f00"],
+        [0.25, "#bf0040bf"],
+        [0.5, "#80008080"],
+        [0.75, "#4000bf40"],
+        [1, "#0000ff00"],
+        [1.5, "#0000ff00"],
+        [2, "#0000ff00"]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 0,
+          "value": "red"
+        },
+        {
+          "time": 1,
+          "value": "blue"
+        }
+      ],
+      "samples": [
+        [-1, "red"],
+        [0, "red"],
+        [0.25, "red"],
+        [0.5, "blue"],
+        [0.75, "blue"],
+        [1, "blue"],
+        [1.5, "blue"],
+        [2, "blue"]
+      ]
+    },
+    {
+      "track": [
+        {
+          "time": 0,
+          "value": 2
+        },
+        {
+          "time": 1,
+          "value": "auto"
+        },
+        {
+          "time": 1,
+          "value": 4
+        },
+        {
+          "time": 2,
+          "value": 8
+        }
+      ],
+      "samples": [
+        [-1, 2],
+        [0, 2],
+        [0.25, 2],
+        [0.5, 2],
+        [0.75, 2],
+        [1, "auto"],
+        [1.5, 6],
+        [2, 8]
+      ]
+    }
+  ]
+}

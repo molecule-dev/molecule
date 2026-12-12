@@ -42,6 +42,30 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  elixir-parity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: elixir
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '27'
+          elixir-version: '1.18.4'
+      - run: npm ci --prefix reference --ignore-scripts
+      - run: mix deps.get --check-locked
+      - run: mix format --check-formatted
+      - run: mix compile --warnings-as-errors
+      - name: Check generated data and run ExUnit with published npm contracts
+        run: |
+          for script in scripts/*.mjs; do
+            node "$script" --check
+          done
+
   changes:
     runs-on: ubuntu-latest
     outputs:
