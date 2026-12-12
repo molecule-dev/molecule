@@ -1028,6 +1028,34 @@
     ],
     "sourceSha256": "e3e5bcab8c55025c0868e483b43b2704053cd8b7640da22d8794c93a62a3ea48"
   },
+  "@molecule/app-country-flags": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/symbols.dart",
+      "packages/molecule_core/lib/src/flags.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/symbols_test.dart",
+        "case": "country flags resolve all curated regions, fallback, size and replacement"
+      }
+    ],
+    "sourceSha256": "24b066e0986e232741e11ab3fd95c45c3bd88dfbf887418a14d9ba1cdfc53226"
+  },
+  "@molecule/app-country-flags-country-flag-icons": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/symbols.dart",
+      "packages/molecule_core/lib/src/flags.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/symbols_test.dart",
+        "case": "country flags resolve all curated regions, fallback, size and replacement"
+      }
+    ],
+    "sourceSha256": "9d03aafe0cf748953a82dee50cd5374acf2304fbffa141485c074452a43a8582"
+  },
   "@molecule/app-currency-display-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/values.dart"],
@@ -1969,6 +1997,44 @@
       }
     ],
     "sourceSha256": "fbee4d279b990057b08254ef80220d2dae7a9ff7ec23f380f0641d5d45d0f5b8"
+  },
+  "@molecule/app-icons": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/symbols.dart",
+      "packages/molecule_core/lib/src/icons.dart",
+      "packages/molecule_core/lib/src/icon_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/symbols_test.dart",
+        "case": "icon registry enforces missing providers, lookup and encoded path attributes"
+      },
+      {
+        "path": "packages/molecule_ui/test/symbols_test.dart",
+        "case": "icon library renders each synced SVG with semantic label and requested dimensions"
+      }
+    ],
+    "sourceSha256": "c0ac8b0bc75389ad1d0f06bd11070f62052c7fae256052c78b0c1b1c942bb978"
+  },
+  "@molecule/app-icons-molecule": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/symbols.dart",
+      "packages/molecule_core/lib/src/icons.dart",
+      "packages/molecule_core/lib/src/icon_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/symbols_test.dart",
+        "case": "icon registry enforces missing providers, lookup and encoded path attributes"
+      },
+      {
+        "path": "packages/molecule_ui/test/symbols_test.dart",
+        "case": "icon library renders each synced SVG with semantic label and requested dimensions"
+      }
+    ],
+    "sourceSha256": "6a2388d7e9ea3691fd89f1fc90edeb257115250a7038fb337a55735a854ad85f"
   },
   "@molecule/app-kanban": {
     "status": "verified",
