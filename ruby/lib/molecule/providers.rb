@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'providers/passwords'
+require_relative 'providers/upload_factories'
 require_relative 'providers/cache'
 require_relative 'providers/redis_rate_limit'
 require_relative 'providers/memory_cache'
@@ -25,6 +26,10 @@ module Molecule
   module Providers
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
+      'uploads-filesystem' => [:uploads, -> { UploadFactories.build(:filesystem) }],
+      'uploads-mirror' => [:uploads, -> { UploadFactories.build(:mirror) }],
+      'uploads-s3' => [:uploads, -> { UploadFactories.build(:s3) }],
+      'uploads-encrypted' => [:uploads, -> { UploadFactories.build(:encrypted) }],
       'ai-vector-store-memory' => [:'ai-vector-store', -> { Vector::Memory.new }],
       'ai-vector-store-pgvector' => [:'ai-vector-store', -> { Vector::Pgvector.new }],
       'ai-vector-store-chroma' => [:'ai-vector-store', -> { Vector::Chroma.new }],

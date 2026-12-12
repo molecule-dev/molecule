@@ -2517,7 +2517,7 @@
       "@molecule/api-secrets",
       "@molecule/api-uploads"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-upstream-balancer-default": {
     "group": "bonds",

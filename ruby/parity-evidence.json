@@ -2799,5 +2799,21 @@
         "case": "MirrorUploadsTest#test_failures"
       }
     ]
+  },
+  "@molecule/api-uploads-s3": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/uploads/s3.rb", "lib/molecule/uploads.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/s3_uploads_test.rb",
+        "case": "S3UploadsTest#test_minio"
+      },
+      {
+        "mode": "local-live",
+        "path": "test/live/s3_uploads_test.rb",
+        "case": "S3UploadsTest#test_scope"
+      }
+    ]
   }
 }
