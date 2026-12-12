@@ -12,3 +12,8 @@ for (const name of [
   const script = fileURLToPath(new URL(`../../rust/scripts/sync-${name}.mjs`, import.meta.url))
   execFileSync(process.execPath, [script, ...process.argv.slice(2)], { stdio: 'inherit' })
 }
+
+// The Go generator extracts both literal resource declarations and mounted routers.
+// ResourceLinkTests compare these routes with the actual ASP.NET Core endpoints.
+const routes = fileURLToPath(new URL('../../go/scripts/sync-resource-routes.mjs', import.meta.url))
+execFileSync(process.execPath, [routes, ...process.argv.slice(2)], { stdio: 'inherit' })

@@ -34,6 +34,7 @@ if (injected.Contains("@molecule/api-middleware-request-logging"))
 if (injected.Contains("@molecule/api-middleware-analytics"))
   app.Use(app.Services.GetRequiredService<RequestTelemetry>().CreateAnalyticsMiddleware().Invoke);
 if (injected.Contains("@molecule/api-resource-comment")) app.MapComments();
+app.MapResourceLinks(injected);
 if (injected.Contains("@molecule/api-realtime-ws")) app.MapRooms();
 app.Run();
 

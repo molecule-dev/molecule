@@ -24,12 +24,13 @@ public sealed class Session
   public DateTime Expires { get; set; }
 }
 
-public sealed class Store(DbContextOptions<Store> options) : DbContext(options)
+public sealed partial class Store(DbContextOptions<Store> options) : DbContext(options)
 {
   public DbSet<Account> Accounts => Set<Account>();
   public DbSet<Session> Sessions => Set<Session>();
   public DbSet<Comment> Comments => Set<Comment>();
   public DbSet<CommentNumber> CommentNumbers => Set<CommentNumber>();
+  public DbSet<ResourceLink> ResourceLinks => Set<ResourceLink>();
   public async Task InitializeAsync(bool comments)
   {
     if (Database.IsNpgsql())
@@ -43,6 +44,7 @@ public sealed class Store(DbContextOptions<Store> options) : DbContext(options)
       }
     }
     else if (await Database.EnsureCreatedAsync()) return;
+    await EnsureLinks();
     if (!comments) return;
     // Projects scaffolded before numbering already have a Comments table.
     if (Database.IsSqlite())
@@ -66,6 +68,7 @@ public sealed class Store(DbContextOptions<Store> options) : DbContext(options)
     builder.Entity<Account>().HasIndex(a => a.Username).IsUnique();
     builder.Entity<Account>().Property(a => a.PasswordHash).IsConcurrencyToken();
     builder.Entity<Session>().HasIndex(s => s.Digest).IsUnique();
+    builder.Entity<ResourceLink>().HasIndex(r => new { r.Kind, r.UserId, r.TargetType, r.TargetId, r.Subkey }).IsUnique();
     builder.Entity<CommentNumber>().HasKey(n => n.Number);
     builder.Entity<CommentNumber>().HasIndex(n => n.CommentId).IsUnique();
   }

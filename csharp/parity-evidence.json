@@ -1814,6 +1814,21 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-resource-bookmark": {
+    "checks": [
+      {
+        "case": "PublishedResourceLinkResponses",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ResourceLinkTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/ResourceLinks.cs",
+      "csharp/Molecule.Api/Store.cs",
+      "csharp/Molecule.Api/Program.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-resource-comment": {
     "checks": [
       {
@@ -1831,6 +1846,36 @@
       "csharp/Molecule.Api/Comments.cs",
       "csharp/Molecule.Api/CommentContracts.cs",
       "csharp/Molecule.Api/Store.cs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-follow": {
+    "checks": [
+      {
+        "case": "PublishedResourceLinkResponses",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ResourceLinkTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/ResourceLinks.cs",
+      "csharp/Molecule.Api/Store.cs",
+      "csharp/Molecule.Api/Program.cs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-resource-reaction": {
+    "checks": [
+      {
+        "case": "PublishedResourceLinkResponses",
+        "mode": "local-live",
+        "path": "csharp/Molecule.Tests/ResourceLinkTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/ResourceLinks.cs",
+      "csharp/Molecule.Api/Store.cs",
+      "csharp/Molecule.Api/Program.cs"
     ],
     "status": "partial"
   },

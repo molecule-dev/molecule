@@ -5169,7 +5169,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedResourceLinkResponses",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ResourceLinkTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/ResourceLinks.cs",
+        "csharp/Molecule.Api/Store.cs",
+        "csharp/Molecule.Api/Program.cs"
+      ]
     },
     "@molecule/api-resource-cart": {
       "group": "resources",
@@ -5301,7 +5313,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedResourceLinkResponses",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ResourceLinkTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/ResourceLinks.cs",
+        "csharp/Molecule.Api/Store.cs",
+        "csharp/Molecule.Api/Program.cs"
+      ]
     },
     "@molecule/api-resource-forum-thread": {
       "group": "resources",
@@ -5524,7 +5548,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedResourceLinkResponses",
+          "mode": "local-live",
+          "path": "csharp/Molecule.Tests/ResourceLinkTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/ResourceLinks.cs",
+        "csharp/Molecule.Api/Store.cs",
+        "csharp/Molecule.Api/Program.cs"
+      ]
     },
     "@molecule/api-resource-readings": {
       "group": "resources",

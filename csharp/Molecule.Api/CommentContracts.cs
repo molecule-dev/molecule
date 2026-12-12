@@ -62,7 +62,7 @@ public static partial class Comments
     failure = errors.Count == 0 ? null : Results.BadRequest(new { error = string.Join(", ", errors), errorKey = "comment.error.validationFailed" });
     return failure == null ? new(body, parent, author) : null;
   }
-  private static int QueryInt(HttpRequest request, string key, int fallback)
+  internal static int QueryInt(HttpRequest request, string key, int fallback)
   {
     var match = Regex.Match(request.Query[key].ToString(), @"^\s*([+-]?[0-9]+)");
     if (!match.Success) return fallback;
