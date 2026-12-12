@@ -5699,7 +5699,35 @@
       "source": "packages/app/bonds/data-table/tanstack",
       "sourceSha256": "e3335c2d41dd35d008dd9c4ece69f4c263914af3913aa395d1d17229be302237",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_features/test/tanstack_chrome.dart",
+          "case": "TanStack sorts natural strings and numeric ranges while preserving original selections"
+        },
+        {
+          "path": "packages/molecule_features/test/tanstack_chrome.dart",
+          "case": "TanStack combines initial sorting with Dart comparisons, predicates and new columns"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_features/lib/src/data_table.dart",
+        "packages/molecule_features/lib/web_tanstack.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/table_test.dart",
+          "case": "external table engine reuses source indices for filtering, paging and selection"
+        },
+        {
+          "path": "packages/molecule_features/test/table_test.dart",
+          "case": "table keeps original row indices through multi-sort, filters, pages and replacement"
+        },
+        {
+          "path": "packages/molecule_features/test/table_test.dart",
+          "case": "table renders cells, pages, sorts, selects and cancels pending filters"
+        }
+      ]
     },
     "@molecule/app-data-table-ui-angular": {
       "group": "features",

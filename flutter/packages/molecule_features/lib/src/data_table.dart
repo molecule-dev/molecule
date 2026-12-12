@@ -81,10 +81,20 @@ class MemoryTables implements DataTableProvider {
       TableModel<T>(options);
 }
 
+/// Engines return source indices so arbitrary Dart objects stay local.
+typedef TableIndices = ({List<int> filtered, List<int> sorted});
+typedef TableEngine<T> = TableIndices Function(
+  List<T> data,
+  List<ColumnDef<T>> columns,
+  List<SortOrder> sorting,
+  Map<String, Object?> filters,
+);
+
 /// Selections reference the original data indices regardless of visible sort order.
 class TableModel<T> extends ChangeNotifier {
-  TableModel(this.options)
-    : _data = List.of(options.data),
+  TableModel(this.options, {TableEngine<T>? engine})
+    : _engine = engine,
+      _data = List.of(options.data),
       _columns = List.of(options.columns),
       _sort = List.of(options.sorting),
       _filters = Map.of(options.filters),
@@ -95,6 +105,17 @@ class TableModel<T> extends ChangeNotifier {
     _clamp();
   }
   final TableOptions<T> options;
+  final TableEngine<T>? _engine;
+  TableIndices? _projection;
+  TableIndices get _indices => _projection ??= _engine!(
+    List.unmodifiable(_data),
+    columns,
+    getSorting(),
+    getFilters(),
+  );
+  List<Indexed<T>> _rows(Iterable<int> ids) => [
+    for (final i in ids) (index: i, row: _data[i]),
+  ];
   List<T> _data;
   List<ColumnDef<T>> _columns;
   final List<SortOrder> _sort;
@@ -129,10 +150,12 @@ class TableModel<T> extends ChangeNotifier {
     return true;
   }
 
-  List<Indexed<T>> get filtered => [
-    for (final (i, row) in _data.indexed)
-      if (_matches(row)) (index: i, row: row),
-  ];
+  List<Indexed<T>> get filtered => _engine != null
+      ? _rows(_indices.filtered)
+      : [
+          for (final (i, row) in _data.indexed)
+            if (_matches(row)) (index: i, row: row),
+        ];
   List<T> getFilteredRows() => filtered.map((e) => e.row).toList();
   PageState getPagination() {
     final n = _filters.isEmpty ? _data.length : filtered.length;
@@ -147,8 +170,9 @@ class TableModel<T> extends ChangeNotifier {
 
   void _clamp() =>
       _page = _page.clamp(0, math.max(0, getPagination().pageCount - 1));
-  void _changed() {
+  void _changed({bool project = true}) {
     if (_closed) throw StateError('Table is closed');
+    if (project) _projection = null;
     _clamp();
     notifyListeners();
     options.onStateChange?.call(this);
@@ -156,14 +180,14 @@ class TableModel<T> extends ChangeNotifier {
 
   void setPage(int value) {
     _page = value;
-    _changed();
+    _changed(project: false);
   }
 
   void setPageSize(int value) {
     if (value <= 0) throw ArgumentError.value(value, 'pageSize');
     _page = (_page * getPagination().pageSize) ~/ value;
     _size = value;
-    _changed();
+    _changed(project: false);
   }
 
   int _compare(Indexed<T> a, Indexed<T> b) {
@@ -191,8 +215,8 @@ class TableModel<T> extends ChangeNotifier {
   }
 
   List<Indexed<T>> get visible {
-    final rows = filtered;
-    if (_sort.isNotEmpty) rows.sort(_compare);
+    final rows = _engine == null ? filtered : _rows(_indices.sorted);
+    if (_engine == null && _sort.isNotEmpty) rows.sort(_compare);
     final size = _size;
     return size == null ? rows : rows.skip(_page * size).take(size).toList();
   }
@@ -256,12 +280,12 @@ class TableModel<T> extends ChangeNotifier {
     RangeError.checkValidIndex(i, _data);
     if (!options.multi) _selected.clear();
     _selected.add(i);
-    _changed();
+    _changed(project: false);
   }
 
   void deselectRow(int i) {
     _selected.remove(i);
-    _changed();
+    _changed(project: false);
   }
 
   void toggleRow(int i) =>
@@ -270,12 +294,12 @@ class TableModel<T> extends ChangeNotifier {
     _selected
       ..clear()
       ..addAll(filtered.map((e) => e.index));
-    _changed();
+    _changed(project: false);
   }
 
   void clearSelection() {
     _selected.clear();
-    _changed();
+    _changed(project: false);
   }
 
   void setData(List<T> rows) {
@@ -295,6 +319,7 @@ class TableModel<T> extends ChangeNotifier {
   void dispose() {
     if (_closed) return;
     _closed = true;
+    _projection = null;
     _cancel();
     _selected.clear();
     _data.clear();

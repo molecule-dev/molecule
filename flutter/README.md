@@ -63,6 +63,9 @@ browser_reports="$(mktemp -d)"
   footnote=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies['marked-footnote']")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "marked@$marked" "marked-footnote@$footnote"
   node test/marked.mjs "$tmp/node_modules" "$browser_reports/marked.jsonl"
+  table=$(node -p "require('../../../packages/app/bonds/data-table/tanstack/package.json').dependencies['@tanstack/table-core']")
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "@tanstack/table-core@$table"
+  node test/tanstack.mjs "$tmp/node_modules" "$browser_reports/tanstack.jsonl"
   leaflet=$(node -p "require('../../../packages/app/bonds/maps/leaflet/package.json').dependencies.leaflet")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "leaflet@$leaflet"
   node test/leaflet.mjs "$tmp/node_modules" "$browser_reports/leaflet.jsonl"
@@ -106,6 +109,12 @@ entry to the same named widget test where the contracts match. Styling hooks
 use the Flutter theme, slot content uses widgets and accessible names use the
 semantics tree. A verified native equivalent covers the public behavior in
 Flutter. It does not expose a JavaScript framework adapter or an HTML DOM.
+
+For TanStack sorting and filtering on the web, load the TableCore UMD
+bundle from the version used above before binding `TanStackTables()` from
+`package:molecule_features/web_tanstack.dart` to `dataTable`. Use scalar cell
+accessors. Dart keeps the original row objects, selection and pagination.
+Set `naturalSort: true` for names containing numbers in small string datasets.
 
 The optional features library accepts caller-owned chart data, editor and
 video controllers, map tile sources and a bounded multipart upload client.

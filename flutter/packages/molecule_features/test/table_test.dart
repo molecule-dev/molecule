@@ -29,6 +29,39 @@ final columns = [
 ];
 
 void main() {
+  test('external table engine reuses source indices for filtering, paging and selection', () {
+    var runs = 0;
+    final model = TableModel<Person>(
+      TableOptions(data: data, columns: columns, pageSize: 1, multi: true),
+      engine: (rows, defs, sort, filters) {
+        runs++;
+        expect(defs.first.id, 'name');
+        final ids = [
+          for (final (i, row) in rows.indexed)
+            if (filters.isEmpty || row.score == filters['score']) i,
+        ];
+        return (
+          filtered: ids,
+          sorted: sort.isEmpty ? ids : ids.reversed.toList(),
+        );
+      },
+    );
+    addTearDown(model.destroy);
+    model.setSort('name', SortDirection.desc);
+    expect(model.getRows(), [data.last]);
+    expect(model.visible.single.index, 3);
+    expect(runs, 1);
+    model.setFilter('score', 4);
+    expect(model.getFilteredRows(), [data[0], data[2]]);
+    expect(model.getRows(), [data[2]]);
+    model.selectAll();
+    expect(model.getSelectedIndices(), [0, 2]);
+    model.setPage(1);
+    expect(model.getRows(), [data[0]]);
+    model.setData([data[2]]);
+    expect(model.getSelectedIndices(), isEmpty);
+    expect(model.getRows(), [data[2]]);
+  });
   test('table keeps original row indices through multi-sort, filters, pages and replacement', () {
     bond(dataTable, const MemoryTables());
     addTearDown(reset);

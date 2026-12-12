@@ -3124,6 +3124,9 @@ jobs:
           footnote=$(node -p "require('../../../packages/app/bonds/markdown/marked/package.json').dependencies['marked-footnote']")
           npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "marked@$marked" "marked-footnote@$footnote"
           node test/marked.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/marked.jsonl"
+          table=$(node -p "require('../../../packages/app/bonds/data-table/tanstack/package.json').dependencies['@tanstack/table-core']")
+          npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "@tanstack/table-core@$table"
+          node test/tanstack.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/tanstack.jsonl"
           leaflet=$(node -p "require('../../../packages/app/bonds/maps/leaflet/package.json').dependencies.leaflet")
           npm install --prefix "$RUNNER_TEMP/hls" --ignore-scripts --no-audit --no-fund "leaflet@$leaflet"
           node test/leaflet.mjs "$RUNNER_TEMP/hls/node_modules" "$RUNNER_TEMP/browser-reports/leaflet.jsonl"
