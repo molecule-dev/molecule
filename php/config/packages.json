@@ -138,6 +138,7 @@
   "@molecule/api-two-factor",
   "@molecule/api-uploads",
   "@molecule/api-uploads-filesystem",
+  "@molecule/api-uploads-s3",
   "@molecule/api-video-meetings",
   "@molecule/api-video-rooms",
   "@molecule/api-wearable",

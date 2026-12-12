@@ -6230,7 +6230,16 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/uploads-s3/src/Providers/S3Uploads.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/S3UploadsTest.php",
+          "case": "test_s3"
+        }
+      ],
+      "composer": "molecule/api-uploads-s3"
     },
     "@molecule/api-upstream-balancer": {
       "group": "core",

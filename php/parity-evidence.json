@@ -1545,6 +1545,16 @@
       }
     ]
   },
+  "@molecule/api-uploads-s3": {
+    "implementation": ["php/packages/uploads-s3/src/Providers/S3Uploads.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/S3UploadsTest.php",
+        "case": "test_s3"
+      }
+    ]
+  },
   "@molecule/api-utilities-validation": {
     "implementation": ["php/src/Utilities/Validation.php"],
     "checks": [

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "59335beb7602788443a58c8d9cf77318",
+    "content-hash": "d08546497055a5ea6247eb7371c75cdc",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5345,6 +5345,35 @@
                 "Apache-2.0"
             ],
             "description": "File system upload provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-uploads-s3",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/uploads-s3",
+                "reference": "d1a07202226efd6fec4084d6cd2f5a3f1fbe9cb2"
+            },
+            "require": {
+                "aws/aws-sdk-php": "^3.350",
+                "guzzlehttp/psr7": "^2.7 || ^3.0",
+                "molecule/api-uploads": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AWS S3 upload provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

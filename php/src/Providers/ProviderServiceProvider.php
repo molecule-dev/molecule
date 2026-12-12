@@ -31,6 +31,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $binding = match ($package) {
+                '@molecule/api-uploads-s3' => ['uploads', S3Uploads::fromEnv()],
                 '@molecule/api-uploads-filesystem' => ['uploads', new FilesystemUploads(env('FILE_UPLOAD_PATH', storage_path('app/uploads')))],
                 '@molecule/api-geolocation-mapbox' => ['geolocation', new Mapbox(new Client, env('MAPBOX_ACCESS_TOKEN', ''))],
                 '@molecule/api-web-search-brave' => ['web-search', new BraveWebSearch(new Client, env('BRAVE_SEARCH_API_KEY', ''))],
