@@ -96,6 +96,14 @@
     "@molecule/api-instance-leadership-postgresql": "1.1.3",
     "@molecule/api-rate-limit": "1.1.1",
     "@molecule/api-rate-limit-memory": "1.1.1",
-    "@molecule/api-rate-limit-redis": "1.1.0"
+    "@molecule/api-rate-limit-redis": "1.1.0",
+    "@molecule/api-analytics": "1.1.2",
+    "@molecule/api-logger": "1.0.3",
+    "@molecule/api-logger-console": "1.0.2",
+    "@molecule/api-logger-loglevel": "1.0.3",
+    "@molecule/api-cache": "1.1.3",
+    "@molecule/api-cache-memory": "1.0.5",
+    "@molecule/api-cache-redis": "1.1.3",
+    "@molecule/api-cache-memcached": "1.1.3"
   }
 }

@@ -10,6 +10,22 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.logger")
+  @ConditionalOnMissingBean
+  Logging.Logger logger(Environment env) {
+    return switch (env.getRequiredProperty("molecule.logger")) {
+      case "console" -> Logging.consoleLogger();
+      case "loglevel" -> new Logging.LogLevel().provider();
+      default -> throw new IllegalArgumentException("Unknown logger bond");
+    };
+  }
+
+  @Bean
+  BondConfiguration.Registration loggerRegistration(ObjectProvider<Logging.Logger> logger) {
+    return registry -> logger.ifAvailable(value -> registry.bond("logger", value));
+  }
+
+  @Bean
   @ConditionalOnMissingBean
   RateLimit.Limiter rateLimit(Environment env) {
     return switch (env.getProperty("molecule.rate-limit", "memory")) {
@@ -31,8 +47,9 @@ public class ProviderConfiguration {
   @ConditionalOnProperty(name = "molecule.cache")
   @ConditionalOnMissingBean
   Cache cache(Environment env) throws IOException {
-    var prefix = env.getProperty("CACHE_KEY_PREFIX", "");
+    var prefix = env.getProperty("CACHE_KEY_PREFIX", "molecule:");
     return switch (env.getRequiredProperty("molecule.cache")) {
+      case "memory" -> new MemoryCache();
       case "redis" -> Caches.redis(URI.create(env.getRequiredProperty("REDIS_URL")), prefix);
       case "memcached" -> Caches.memcached(env.getRequiredProperty("MEMCACHED_SERVERS"), prefix);
       default -> throw new IllegalArgumentException("Unknown cache bond");
@@ -64,7 +81,7 @@ public class ProviderConfiguration {
 
   @Bean
   @ConditionalOnProperty(name = "molecule.analytics")
-  @ConditionalOnMissingBean
+  @ConditionalOnMissingBean(Analytics.Sink.class)
   RemoteBonds.Analytics analytics(Environment env, RemoteBonds.Transport transport) {
     return RemoteBonds.analytics(env.getRequiredProperty("molecule.analytics"), env, transport);
   }
@@ -80,7 +97,7 @@ public class ProviderConfiguration {
   BondConfiguration.Registration providers(
       ObjectProvider<Cache> cache,
       ObjectProvider<MessageQueue> queue,
-      ObjectProvider<RemoteBonds.Analytics> analytics,
+      ObjectProvider<Analytics.Sink> analytics,
       ObjectProvider<RemoteBonds.Emails> emails,
       RemoteBonds.Secrets secrets) {
     return registry -> {

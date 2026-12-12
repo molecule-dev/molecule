@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.*;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.*;
 import net.spy.memcached.AddrUtil;
 import net.spy.memcached.MemcachedClient;
@@ -33,11 +33,56 @@ public final class Caches {
       }
 
       public void set(String key, JsonNode value, int seconds) {
-        if (seconds == 0) client.set(prefix + key, value.toString());
-        else client.setex(prefix + key, seconds, value.toString());
+        set(key, value, new Options(seconds, null));
+      }
+
+      private void put(String key, String value, int seconds) {
+        if (seconds == 0) client.set(key, value);
+        else client.setex(key, seconds, value);
+      }
+
+      private void detach(String key) {
+        String index = prefix + "_tags:" + key;
+        var tags = decode(client.get(index));
+        if (tags.isEmpty()) return;
+        for (var tag : tags.get()) client.srem(prefix + "_tag:" + tag.asText(), key);
+        client.del(index);
+      }
+
+      public void set(String key, JsonNode value, Options options) {
+        int ttl = options.ttl() == null ? 0 : options.ttl();
+        detach(key);
+        put(prefix + key, value.toString(), ttl);
+        if (!options.tags().isEmpty()) {
+          for (String tag : options.tags()) client.sadd(prefix + "_tag:" + tag, key);
+          put(prefix + "_tags:" + key, JSON.valueToTree(options.tags()).toString(), ttl);
+        }
+      }
+
+      public void invalidateTag(String tag) {
+        String index = prefix + "_tag:" + tag;
+        for (String key : client.smembers(index)) delete(key);
+        client.del(index);
+      }
+
+      public void clear() {
+        if (prefix.isEmpty())
+          throw new IllegalStateException("A cache namespace is required for clear");
+        var params = new redis.clients.jedis.params.ScanParams().match(prefix + "*").count(200);
+        String cursor = "0";
+        do {
+          var result = client.scan(cursor, params);
+          cursor = result.getCursor();
+          var keys =
+              result.getResult().stream()
+                  .filter(key -> key.startsWith(prefix))
+                  .toArray(String[]::new);
+          if (keys.length > 0) client.unlink(keys);
+        } while (!cursor.equals("0"));
       }
 
       public boolean delete(String key) {
+        detach(key);
         return client.del(prefix + key) > 0;
       }
 
@@ -50,20 +95,126 @@ public final class Caches {
   public static Cache memcached(String servers, String prefix) throws IOException {
     var client = new MemcachedClient(AddrUtil.getAddresses(servers.replace(',', ' ')));
     return new Cache() {
-      public Optional<JsonNode> get(String key) {
-        return decode((String) client.get(prefix + key));
+      private final String versionKey = prefix + "__version__";
+      private long version, readAt;
+      private final net.spy.memcached.transcoders.Transcoder<String> strings =
+          new net.spy.memcached.transcoders.Transcoder<>() {
+            public boolean asyncDecode(net.spy.memcached.CachedData value) {
+              return false;
+            }
+
+            public int getMaxSize() {
+              return net.spy.memcached.CachedData.MAX_SIZE;
+            }
+
+            public String decode(net.spy.memcached.CachedData value) {
+              // The npm memcached transport escapes each physical line break in tag logs.
+              return new String(value.getData(), java.nio.charset.StandardCharsets.UTF_8)
+                  .replace("\\\n", "\n")
+                  .replace("\\\r", "\r");
+            }
+
+            public net.spy.memcached.CachedData encode(String text) {
+              return new net.spy.memcached.CachedData(
+                  0,
+                  text.replace("\n", "\\\n")
+                      .replace("\r", "\\\r")
+                      .getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                  getMaxSize());
+            }
+          };
+
+      private synchronized String namespace() {
+        long now = System.currentTimeMillis();
+        if (version == 0 || now - readAt >= 30000) {
+          var raw = client.get(versionKey, strings);
+          if (raw == null) {
+            await(client.add(versionKey, 0, "1", strings));
+            raw = client.get(versionKey, strings);
+          }
+          try {
+            version = Math.max(1, Long.parseLong(raw));
+          } catch (NumberFormatException malformed) {
+            version = 1;
+          }
+          readAt = now;
+        }
+        return prefix + "v" + version + ":";
       }
 
-      public void set(String key, JsonNode value, int seconds) {
-        if (seconds < 0) throw new IllegalArgumentException("Negative TTL");
-        var expiry =
-            seconds > 2592000 ? Math.toIntExact(Instant.now().getEpochSecond() + seconds) : seconds;
-        if (!await(client.set(prefix + key, expiry, value.toString())))
+      public synchronized void clear() {
+        namespace();
+        long next = client.incr(versionKey, 1);
+        if (next < 0) {
+          next = version + 1;
+          await(client.add(versionKey, 0, Long.toString(next), strings));
+        }
+        version = next;
+        readAt = System.currentTimeMillis();
+      }
+
+      private void write(String key, int expiry, String data) {
+        if (!await(client.set(key, expiry, data, strings)))
           throw new IllegalStateException("Cache write rejected");
       }
 
+      public Optional<JsonNode> get(String key) {
+        return decode(client.get(namespace() + key, strings));
+      }
+
+      private void detach(String ns, String key) {
+        String reverse = ns + "_tags:" + key;
+        String tags = client.get(reverse, strings);
+        if (tags == null) return;
+        for (String tag : tags.lines().toList()) {
+          String index = ns + "_tag:" + tag;
+          String members = client.get(index, strings);
+          if (members == null) continue;
+          var filtered = members.lines().filter(line -> !line.equals(ns + key)).toList();
+          if (filtered.isEmpty()) await(client.delete(index));
+          else write(index, 0, String.join("\n", filtered) + "\n");
+        }
+        await(client.delete(reverse));
+      }
+
+      public void set(String key, JsonNode value, int seconds) {
+        set(key, value, new Options(seconds, null));
+      }
+
+      public void set(String key, JsonNode value, Options options) {
+        int seconds = options.ttl() == null ? 0 : options.ttl();
+        if (seconds < 0) throw new IllegalArgumentException("Negative TTL");
+        int expiry =
+            seconds > 2592000 ? Math.toIntExact(Instant.now().getEpochSecond() + seconds) : seconds;
+        String ns = namespace();
+        detach(ns, key);
+        write(ns + key, expiry, value.toString());
+        if (!options.tags().isEmpty()) {
+          for (String tag : options.tags()) {
+            String index = ns + "_tag:" + tag;
+            String member = ns + key + "\n";
+            if (!await(client.append(index, member, strings))
+                && !await(client.add(index, 0, member, strings))
+                && !await(client.append(index, member, strings)))
+              throw new IllegalStateException("Tag index write failed");
+          }
+          write(ns + "_tags:" + key, expiry, String.join("\n", options.tags()) + "\n");
+        }
+      }
+
+      public void invalidateTag(String tag) {
+        String ns = namespace(), index = ns + "_tag:" + tag;
+        String raw = client.get(index, strings);
+        if (raw != null)
+          for (String full : raw.lines().toList())
+            if (full.startsWith(ns)) await(client.delete(full));
+        await(client.delete(index));
+      }
+
       public boolean delete(String key) {
-        return await(client.delete(prefix + key));
+        String ns = namespace();
+        detach(ns, key);
+        return await(client.delete(ns + key));
       }
 
       public void close() {

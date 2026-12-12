@@ -16,7 +16,67 @@ public final class BondRegistry {
 
   private final Map<Key, Object> providers = new LinkedHashMap<>();
   private final Set<String> expected = new LinkedHashSet<>();
-  private boolean strict;
+  private boolean strict, verbose;
+
+  public record Config(boolean strict, boolean verbose) {}
+
+  public synchronized Config config() {
+    return new Config(strict, verbose);
+  }
+
+  public synchronized void configure(Boolean strict, Boolean verbose) {
+    if (strict != null) this.strict = strict;
+    if (verbose != null) this.verbose = verbose;
+  }
+
+  public boolean isBonded(String type) {
+    return isBonded(type, null);
+  }
+
+  public synchronized boolean isBonded(String type, String name) {
+    return providers.containsKey(new Key(type, name));
+  }
+
+  public Logging.Logger getLogger() {
+    return getLogger(Logging.CONSOLE, System.getenv("LOG_LEVEL"));
+  }
+
+  public Logging.Logger getLogger(Logging.Logger fallback, String minimum) {
+    return (level, args) -> {
+      var registered = get("logger", Logging.Logger.class);
+      if (registered.isPresent()) registered.get().log(level, args);
+      else if (level.compareTo(Logging.Level.parse(minimum)) >= 0) fallback.log(level, args);
+    };
+  }
+
+  public Analytics.Sink getAnalytics() {
+    return new Analytics.Sink() {
+      private final Analytics.Sink fallback =
+          new Analytics.Sink() {
+            public void identify(Analytics.User user) {}
+
+            public void track(Analytics.Event event) {}
+
+            public void page(Analytics.Page page) {}
+          };
+
+      private Analytics.Sink current() {
+        return get("analytics", Analytics.Sink.class).orElse(fallback);
+      }
+
+      public void identify(Analytics.User user) throws java.io.IOException {
+        current().identify(user);
+      }
+
+      public void track(Analytics.Event event) throws java.io.IOException {
+        current().track(event);
+      }
+
+      public void page(Analytics.Page page) throws java.io.IOException {
+        current().page(page);
+      }
+    };
+  }
 
   public synchronized void strict(boolean enabled) {
     strict = enabled;

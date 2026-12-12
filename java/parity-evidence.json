@@ -310,11 +310,23 @@
       }
     ]
   },
+  "@molecule/api-analytics": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Analytics.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
   "@molecule/api-analytics-mixpanel": {
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/AnalyticsTransport.java"
     ],
     "checks": [
       {
@@ -328,7 +340,8 @@
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
-      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/AnalyticsTransport.java"
     ],
     "checks": [
       {
@@ -349,6 +362,11 @@
         "mode": "contract",
         "case": "publishedRegistryContract",
         "path": "java/core/src/test/java/dev/molecule/BondRegistryTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
       }
     ]
   },
@@ -363,17 +381,50 @@
       }
     ]
   },
+  "@molecule/api-cache": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/CacheService.java",
+      "java/core/src/main/java/dev/molecule/Cache.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMemoryCache",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CacheTest.java"
+      }
+    ]
+  },
   "@molecule/api-cache-memcached": {
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/Caches.java",
-      "java/spring-boot/src/main/java/dev/molecule/Cache.java"
+      "java/core/src/main/java/dev/molecule/Cache.java"
     ],
     "checks": [
       {
         "mode": "local-live",
         "case": "liveCaches",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "exchangeWithPublishedCaches",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CacheTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cache-memory": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/MemoryCache.java",
+      "java/core/src/main/java/dev/molecule/Cache.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMemoryCache",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CacheTest.java"
       }
     ]
   },
@@ -381,13 +432,18 @@
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/Caches.java",
-      "java/spring-boot/src/main/java/dev/molecule/Cache.java"
+      "java/core/src/main/java/dev/molecule/Cache.java"
     ],
     "checks": [
       {
         "mode": "local-live",
         "case": "liveCaches",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "exchangeWithPublishedCaches",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CacheTest.java"
       }
     ]
   },
@@ -1117,6 +1173,39 @@
         "mode": "contract",
         "case": "allPublishedDictionaries",
         "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-logger": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Logging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-logger-console": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Logging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-logger-loglevel": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Logging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
       }
     ]
   },

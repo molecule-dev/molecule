@@ -49,11 +49,9 @@ public final class Activity {
     this(
         registry,
         (message, id, type, error) ->
-            System.getLogger(Activity.class.getName())
-                .log(
-                    System.Logger.Level.WARNING,
-                    message + " eventId=" + id + " eventType=" + type,
-                    error));
+            registry
+                .getLogger()
+                .warn(message, java.util.Map.of("eventId", id, "eventType", type, "error", error)));
   }
 
   public void setSink(Sink sink) {

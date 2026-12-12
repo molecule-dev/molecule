@@ -16,9 +16,11 @@ public final class RemoteBonds {
     Optional<String> get(String key) throws IOException;
   }
 
-  @FunctionalInterface
-  public interface Analytics {
-    void track(String name, String userId, Map<String, Object> properties) throws IOException;
+  public interface Analytics extends dev.molecule.Analytics.Sink {
+    default void track(String name, String userId, Map<String, Object> properties)
+        throws IOException {
+      track(new dev.molecule.Analytics.Event(name, properties, null, userId, null));
+    }
   }
 
   public record Email(String from, String to, String subject, String text) {}
@@ -100,35 +102,7 @@ public final class RemoteBonds {
   }
 
   public static Analytics analytics(String provider, Environment env, Transport transport) {
-    return switch (provider) {
-      case "posthog" ->
-          (name, user, props) ->
-              transport.request(
-                  URI.create("https://us.i.posthog.com/capture/"),
-                  null,
-                  Map.of(
-                      "api_key",
-                      env.getRequiredProperty("POSTHOG_API_KEY"),
-                      "event",
-                      name,
-                      "distinct_id",
-                      user,
-                      "properties",
-                      props));
-      case "mixpanel" ->
-          (name, user, props) -> {
-            var data = new LinkedHashMap<>(props);
-            data.put("distinct_id", user);
-            data.put("token", env.getRequiredProperty("MIXPANEL_TOKEN"));
-            var result =
-                transport.request(
-                    URI.create("https://api.mixpanel.com/track"),
-                    null,
-                    List.of(Map.of("event", name, "properties", data)));
-            if (result.asInt() != 1) throw new IOException("Mixpanel rejected event");
-          };
-      default -> throw new IllegalArgumentException("Unknown analytics bond");
-    };
+    return new AnalyticsTransport(provider, env, transport);
   }
 
   public static Emails emails(String provider, Environment env, Transport transport) {
