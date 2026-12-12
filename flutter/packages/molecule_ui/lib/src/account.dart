@@ -3,6 +3,9 @@ import 'package:molecule_core/molecule_core.dart';
 
 import 'auth_shell.dart';
 import 'controls.dart';
+import 'oauth.dart';
+
+part 'auth_modal.dart';
 
 typedef ErrorLabel = String Function(Object error);
 typedef LoginAction = Future<bool> Function(
@@ -90,6 +93,10 @@ typedef _Read = String Function(_Field field);
 /// field to the existing group without losing the original login credentials.
 class _AccountForm extends StatefulWidget {
   const _AccountForm({
+    super.key,
+    this.canSubmit = true,
+    this.optionalName = false,
+    this.emailFocus,
     required this.fields,
     required this.action,
     required this.submit,
@@ -104,7 +111,8 @@ class _AccountForm extends StatefulWidget {
   final ErrorLabel errorLabel;
   final Map<_Field, String> initial;
   final String? success;
-  final bool newAccount;
+  final bool newAccount, canSubmit, optionalName;
+  final FocusNode? emailFocus;
 
   @override
   State<_AccountForm> createState() => _AccountFormState();
@@ -153,7 +161,7 @@ class _AccountFormState extends State<_AccountForm> {
   }
 
   Future<void> _submit() async {
-    if (_pending) return;
+    if (_pending || !widget.canSubmit) return;
     if (!_key.currentState!.validate()) {
       setState(() => _showValidation = true);
       return;
@@ -205,10 +213,18 @@ class _AccountFormState extends State<_AccountForm> {
             for (final field in fields)
               Input(
                 key: ValueKey(field),
-                label: field.label,
+                label: widget.optionalName && field == _Field.name
+                    ? t(
+                        "auth.modal.optionalName",
+                        defaultValue: "Name (optional)",
+                      )
+                    : field.label,
+                focusNode: field == _Field.email ? widget.emailFocus : null,
                 enabled: !_pending,
                 obscure: field.secret,
-                validator: field.validate,
+                validator: widget.optionalName && field == _Field.name
+                    ? null
+                    : field.validate,
                 controller: _controllers.putIfAbsent(
                   field,
                   () => TextEditingController(text: widget.initial[field]),
@@ -245,7 +261,11 @@ class _AccountFormState extends State<_AccountForm> {
               ),
             if (_success && widget.success != null)
               Semantics(liveRegion: true, child: Text(widget.success!)),
-            Button(label: widget.submit, onPressed: _submit, busy: _pending),
+            Button(
+              label: widget.submit,
+              onPressed: widget.canSubmit ? _submit : null,
+              busy: _pending,
+            ),
           ],
         ),
       ),

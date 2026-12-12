@@ -788,6 +788,126 @@
     ],
     "sourceSha256": "f4c2d993f44ddb15a5840244710e3318ae2b9a50dec164aade04f860c2ee655e"
   },
+  "@molecule/app-auth-modal-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/account.dart",
+      "packages/molecule_ui/lib/src/auth_modal.dart",
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/oauth.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth link routing distinguishes same-origin account links and refreshes after upgrade return"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal gates signup on captcha and waits for refresh and success display"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal keeps email across mode switches and handles a two-factor challenge"
+      }
+    ],
+    "sourceSha256": "6bbdbd824cca6cb6f6f05cf359e5204806a8c901bf96f130cade4af1e4586bb1"
+  },
+  "@molecule/app-auth-modal-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/account.dart",
+      "packages/molecule_ui/lib/src/auth_modal.dart",
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/oauth.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth link routing distinguishes same-origin account links and refreshes after upgrade return"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal gates signup on captcha and waits for refresh and success display"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal keeps email across mode switches and handles a two-factor challenge"
+      }
+    ],
+    "sourceSha256": "044ec56b9efea59d82b6adb287ca23d369ab7d00fd6eccbf8150dc02ff65c94a"
+  },
+  "@molecule/app-auth-modal-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/account.dart",
+      "packages/molecule_ui/lib/src/auth_modal.dart",
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/oauth.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth link routing distinguishes same-origin account links and refreshes after upgrade return"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal gates signup on captcha and waits for refresh and success display"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal keeps email across mode switches and handles a two-factor challenge"
+      }
+    ],
+    "sourceSha256": "1cabcedc397be0483097f4dee316ab86d6d1c4b558ce05a849765058ac43e4fc"
+  },
+  "@molecule/app-auth-modal-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/account.dart",
+      "packages/molecule_ui/lib/src/auth_modal.dart",
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/oauth.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth link routing distinguishes same-origin account links and refreshes after upgrade return"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal gates signup on captcha and waits for refresh and success display"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal keeps email across mode switches and handles a two-factor challenge"
+      }
+    ],
+    "sourceSha256": "814092ee749603078b15bdf25e17991600f02f9d7d6665ffdf1885213b3d106c"
+  },
+  "@molecule/app-auth-modal-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/account.dart",
+      "packages/molecule_ui/lib/src/auth_modal.dart",
+      "packages/molecule_ui/lib/src/auth_shell.dart",
+      "packages/molecule_ui/lib/src/oauth.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth link routing distinguishes same-origin account links and refreshes after upgrade return"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal gates signup on captcha and waits for refresh and success display"
+      },
+      {
+        "path": "packages/molecule_ui/test/auth_modal_test.dart",
+        "case": "auth modal keeps email across mode switches and handles a two-factor challenge"
+      }
+    ],
+    "sourceSha256": "08db87dbfcaf3629bfaa388956adbd7021e4759d329b562f4fa284f07f9fd6c1"
+  },
   "@molecule/app-auth-shell-angular": {
     "status": "verified",
     "implementation": [
@@ -917,6 +1037,76 @@
       }
     ],
     "sourceSha256": "a0e22a02c5789d6ec741a17373bac91d52630a0396690d8a49dab1047bc5a0f8"
+  },
+  "@molecule/app-auth-ui-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "auth OAuth divider and safe error alert recover after a successful redirect"
+      }
+    ],
+    "sourceSha256": "a2c65a8103fc632df3960d371bcf388d673d5ab7645f46f3d667fd7bcc059dbe"
+  },
+  "@molecule/app-auth-ui-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "auth OAuth divider and safe error alert recover after a successful redirect"
+      }
+    ],
+    "sourceSha256": "bdb23f116c4d783540fdc0dbb8528e94d52eff2cf2526f26749a25a8f1eccb92"
+  },
+  "@molecule/app-auth-ui-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "auth OAuth divider and safe error alert recover after a successful redirect"
+      }
+    ],
+    "sourceSha256": "cf9aa029b217e89d9fda13188fe6777a072bc14807c5d81c124852e10531d165"
+  },
+  "@molecule/app-auth-ui-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "auth OAuth divider and safe error alert recover after a successful redirect"
+      }
+    ],
+    "sourceSha256": "980195b5782c761fa7ed17093f637ac104d814fc19474048fb699b6fc36b3245"
+  },
+  "@molecule/app-auth-ui-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "auth OAuth divider and safe error alert recover after a successful redirect"
+      }
+    ],
+    "sourceSha256": "4f6a3310cce26073e58d736f0f517f68dba20b7f59b146d126ac361d5da4dbe6"
   },
   "@molecule/app-avatar-stack-angular": {
     "status": "verified",
@@ -6794,6 +6984,166 @@
       }
     ],
     "sourceSha256": "fc1afd5e21a8fb295e4febe7705c6e0c2c2ec638eefa70ae4c4f67720263e2a7"
+  },
+  "@molecule/app-oauth-buttons-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons deduplicate, label unknown providers and lock all choices until success"
+      },
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons wrap into a grid, honor columns, stretch vertically and hide empty groups"
+      }
+    ],
+    "sourceSha256": "deee618697bfa3cc24c9779524501325c1f5c84efadb6f9c16dfcbbbe132b645"
+  },
+  "@molecule/app-oauth-buttons-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons deduplicate, label unknown providers and lock all choices until success"
+      },
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons wrap into a grid, honor columns, stretch vertically and hide empty groups"
+      }
+    ],
+    "sourceSha256": "5ba3bce2ef4eb734111f08f4eee52aea1c092d74c192cc1838e9841d426a09af"
+  },
+  "@molecule/app-oauth-buttons-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons deduplicate, label unknown providers and lock all choices until success"
+      },
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons wrap into a grid, honor columns, stretch vertically and hide empty groups"
+      }
+    ],
+    "sourceSha256": "7cfcfa7187053452d84f26de013844fd111baf2af8a5b3b168961508f9e7f520"
+  },
+  "@molecule/app-oauth-buttons-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons deduplicate, label unknown providers and lock all choices until success"
+      },
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons wrap into a grid, honor columns, stretch vertically and hide empty groups"
+      }
+    ],
+    "sourceSha256": "016ac502df2d0ff01e337eca196fd3974a366341eeb6b8c0dff302f0eb1348bc"
+  },
+  "@molecule/app-oauth-buttons-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons deduplicate, label unknown providers and lock all choices until success"
+      },
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth buttons wrap into a grid, honor columns, stretch vertically and hide empty groups"
+      }
+    ],
+    "sourceSha256": "17a51bc4c9bed9bb816f95ca4b8d4d5adf4232caa3f5b202f62bca8047dc10bc"
+  },
+  "@molecule/app-oauth-logos-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth logos render each branded and monochrome SVG, including X and fallback"
+      }
+    ],
+    "sourceSha256": "41949305065c546ebd40688aee5751bc47c9f360f5c894ce90d12c742dec0b69"
+  },
+  "@molecule/app-oauth-logos-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth logos render each branded and monochrome SVG, including X and fallback"
+      }
+    ],
+    "sourceSha256": "8ca99486c2e55ecb63f2d49192d0cf23afa898a0fb2de3a39cf165cd49fd5cc4"
+  },
+  "@molecule/app-oauth-logos-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth logos render each branded and monochrome SVG, including X and fallback"
+      }
+    ],
+    "sourceSha256": "c6a5818eb9171cbb4af87349f41e0a7b9e6566c147edf0147c58a85d62f6b3a6"
+  },
+  "@molecule/app-oauth-logos-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth logos render each branded and monochrome SVG, including X and fallback"
+      }
+    ],
+    "sourceSha256": "4becd85553757dcbb74f84177c3d6ada6ac39bfda9e65f9a98d94febca5a2ddc"
+  },
+  "@molecule/app-oauth-logos-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/oauth.dart",
+      "packages/molecule_ui/lib/src/oauth_tokens.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/oauth_test.dart",
+        "case": "OAuth logos render each branded and monochrome SVG, including X and fallback"
+      }
+    ],
+    "sourceSha256": "a24ff0d51e62f51dd87c4f03ac9d1c3e60cb3268c3d9e36ab81684dd51433de9"
   },
   "@molecule/app-page-chrome-angular": {
     "status": "verified",

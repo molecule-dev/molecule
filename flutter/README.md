@@ -15,6 +15,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --no-pub
 node scripts/sync-theme.mjs --check
 node scripts/sync-icons.mjs --check
+node scripts/sync-oauth.mjs --check
 node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 node scripts/sync-formats.mjs --check
