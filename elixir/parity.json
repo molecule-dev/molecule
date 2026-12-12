@@ -1657,7 +1657,7 @@
     "@molecule/api-bonds-default-fastify": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -1719,7 +1719,7 @@
     "@molecule/api-bonds-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -4629,7 +4629,7 @@
     "@molecule/api-middleware-body-parser-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -4659,7 +4659,7 @@
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -4704,7 +4704,7 @@
     "@molecule/api-middleware-cookie-parser-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
       "status": "unported"
     },
@@ -4729,7 +4729,7 @@
     "@molecule/api-middleware-cookie-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": ["@molecule/api-middleware-cookie-parser"],
       "status": "unported"
     },
@@ -4787,7 +4787,7 @@
     "@molecule/api-middleware-cors-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": ["@molecule/api-middleware-cors"],
       "status": "unported"
     },
@@ -4812,7 +4812,7 @@
     "@molecule/api-middleware-cors-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": ["@molecule/api-middleware-cors"],
       "status": "unported"
     },
@@ -6053,14 +6053,20 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": ["@molecule/api-rate-limit"],
-      "status": "verified",
+      "status": "partial",
+      "pendingPublication": { "source": "1.1.2", "npm": "1.1.1" },
       "evidence": [
         {
           "mode": "contract",
           "case": "published memory cost, refund, reset, override limits and Plug response contracts",
           "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+        },
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/window_test.exs",
+          "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
         }
       ],
       "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"]
@@ -6214,7 +6220,7 @@
     "@molecule/api-resource": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -6222,7 +6228,8 @@
         "@molecule/api-locales-resource",
         "@molecule/api-utilities-validation"
       ],
-      "status": "verified",
+      "status": "partial",
+      "pendingPublication": { "source": "1.7.0", "npm": "1.6.0" },
       "evidence": [
         {
           "mode": "contract",
@@ -6243,6 +6250,11 @@
           "mode": "contract",
           "case": "published resource field selection, partial inputs and response schemas",
           "path": "elixir/apps/molecule_core/test/resource_test.exs"
+        },
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/window_test.exs",
+          "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
         }
       ],
       "implementation": [
@@ -6851,7 +6863,20 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published tag administration, stable slugs, ranked usage, owner checks and cascade deletion",
+          "path": "elixir/apps/molecule_web/test/tag_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/tags.ex",
+        "elixir/apps/molecule_core/lib/resource.ex",
+        "elixir/apps/molecule_web/lib/tag_controller.ex",
+        "elixir/apps/molecule_web/lib/router.ex"
+      ]
     },
     "@molecule/api-resource-task": {
       "group": "resources",
@@ -7290,7 +7315,7 @@
     "@molecule/api-server-default-fastify": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
@@ -7322,7 +7347,7 @@
     "@molecule/api-server-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
@@ -7958,14 +7983,20 @@
     "@molecule/api-utilities-validation": {
       "group": "utilities",
       "source": "packages/api/utilities/validation",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [],
-      "status": "verified",
+      "status": "partial",
+      "pendingPublication": { "source": "1.0.5", "npm": "1.0.4" },
       "evidence": [
         {
           "mode": "contract",
           "case": "published validation helpers preserve schema transforms and indexed issue paths",
           "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+        },
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/window_test.exs",
+          "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
         }
       ],
       "implementation": ["elixir/apps/molecule_core/lib/validation.ex"]

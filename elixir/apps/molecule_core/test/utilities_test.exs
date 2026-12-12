@@ -60,7 +60,7 @@ defmodule Molecule.UtilitiesTest do
     for [v, normal, strict, uuid] <- ref["values"] do
       assert Validation.email?(v) == normal
       assert Validation.email?(v, true) == strict
-      assert Validation.uuid?(v) == uuid
+      assert Validation.uuid?(v, :v1_0_4) == uuid
     end
 
     data = %{name: " Alice ", tags: ["hello"], extra: 1}

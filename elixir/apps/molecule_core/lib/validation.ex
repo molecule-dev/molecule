@@ -45,6 +45,13 @@ defmodule Molecule.Validation do
   def uuid?(v),
     do:
       Regex.match?(
+        ~r/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-8][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}|ffffffff-ffff-ffff-ffff-ffffffffffff)\z/i,
+        v
+      )
+
+  def uuid?(v, :v1_0_4),
+    do:
+      Regex.match?(
         ~r/^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}\z/i,
         v
       )

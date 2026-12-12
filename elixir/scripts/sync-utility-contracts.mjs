@@ -329,6 +329,8 @@ const groups = groupErrors(errors)
 
 const validation = {
   uuid: [
+    'ffffffff-ffff-ffff-ffff-ffffffffffff',
+    ...'0123456789ABCDEF'.split('').map((v) => '00000000-0000-' + v + '000-8000-000000000000'),
     '00000000-0000-0000-0000-000000000000',
     'a1234567-B123-4ABC-A456-a123456789ab',
     '01234567-0123-7000-8000-0123456789ab',

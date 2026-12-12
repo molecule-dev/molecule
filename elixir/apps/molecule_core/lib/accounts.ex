@@ -158,10 +158,16 @@ defmodule Molecule.Accounts do
   end
 
   def authenticate(token) do
-    with {:ok, uid, did, iat} <- Session.verify(token),
+    with {:ok, user, device, claims} <- authenticate_claims(token),
+         do: {:ok, user, device, claims["iat"]}
+  end
+
+  def authenticate_claims(token) do
+    with {:ok, %{"userId" => uid, "deviceId" => did} = claims} <-
+           Session.verify_claims(token, Molecule.JWT.provider!()),
          %Device{} = device <- repo().get_by(Device, id: did, user_id: uid),
          %User{} = user <- repo().get(User, uid) do
-      {:ok, user, device, iat}
+      {:ok, user, device, claims}
     else
       _ -> :error
     end

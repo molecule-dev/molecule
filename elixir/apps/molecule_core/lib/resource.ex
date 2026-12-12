@@ -317,11 +317,11 @@ defmodule Molecule.Resource.Route do
     end
   end
 
-  def rate_limit(conn, scope, actor \\ nil) do
+  def rate_limit(conn, scope, actor \\ nil, limits \\ []) do
     ip = if conn.remote_ip, do: to_string(:inet.ntoa(conn.remote_ip)), else: "unknown"
     client = if actor in [nil, ""], do: "ip:" <> ip, else: "actor:" <> actor
 
-    case consume("resource:" <> scope <> ":" <> client) do
+    case consume("resource:" <> scope <> ":" <> client, limits) do
       nil ->
         conn
 
@@ -348,8 +348,14 @@ defmodule Molecule.Resource.Route do
     end
   end
 
-  defp consume(key) do
-    if RateLimit.has_provider?(), do: RateLimit.consume(key)
+  defp consume(key, limits) do
+    if RateLimit.has_provider?(),
+      do:
+        RateLimit.consume(
+          key,
+          Keyword.get(limits, :cost, 1),
+          Keyword.take(limits, [:window_ms, :max])
+        )
   rescue
     _ -> nil
   catch

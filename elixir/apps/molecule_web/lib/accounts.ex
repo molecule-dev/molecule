@@ -94,8 +94,10 @@ defmodule MoleculeWeb.Security do
     conn = fetch_cookies(conn)
     header = header_token(conn)
 
-    case Accounts.authenticate(header || conn.req_cookies[cookie(conn)]) do
-      {:ok, user, device, iat} ->
+    case Accounts.authenticate_claims(header || conn.req_cookies[cookie(conn)]) do
+      {:ok, user, device, claims} ->
+        iat = claims["iat"]
+
         if conn.path_params["id"] && conn.path_params["id"] != user.id &&
              String.starts_with?(conn.request_path, "/api/users/") do
           deny(conn, 403)
@@ -110,7 +112,11 @@ defmodule MoleculeWeb.Security do
               conn
             end
 
-          conn |> assign(:user, user) |> assign(:device, device) |> assign(:header_token, header)
+          conn
+          |> assign(:session_claims, Map.take(claims, ~w(isAdmin role roles permissions)))
+          |> assign(:user, user)
+          |> assign(:device, device)
+          |> assign(:header_token, header)
         end
 
       :error ->

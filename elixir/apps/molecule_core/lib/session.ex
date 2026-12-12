@@ -44,14 +44,19 @@ defmodule Molecule.Session do
   end
 
   def verify(token, keys \\ Molecule.JWT.provider!()) do
+    with {:ok, claims} <- verify_claims(token, keys),
+         do: {:ok, claims["userId"], claims["deviceId"], claims["iat"]}
+  end
+
+  def verify_claims(token, keys) do
     now = System.system_time(:second)
 
-    with {:ok, %{"userId" => uid, "deviceId" => did, "exp" => exp, "iat" => iat}} <-
+    with {:ok, %{"userId" => uid, "deviceId" => did, "exp" => exp, "iat" => iat} = claims} <-
            Molecule.JWT.verify(token, keys),
          true <-
            is_binary(uid) and is_binary(did) and is_integer(exp) and is_integer(iat) and
              iat <= now and exp > now do
-      {:ok, uid, did, iat}
+      {:ok, claims}
     else
       _ -> :error
     end

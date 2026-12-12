@@ -50,7 +50,19 @@ for (const path of globSync(patterns, { cwd: root }).sort()) {
         port.checks.length,
       name,
     )
-    assert.equal(reference[name], version, name)
+    if (port.pendingPublication) {
+      assert.equal(port.status, 'partial', name)
+      assert.equal(version, port.pendingPublication.source, name)
+      assert.equal(reference[name], port.pendingPublication.npm, name)
+      assert.notEqual(reference[name], version, name)
+      assert.equal(
+        read('elixir/reference/node_modules/' + name + '/package.json').version,
+        reference[name],
+        name,
+      )
+    } else {
+      assert.equal(reference[name], version, name)
+    }
     for (const file of port.implementation) {
       assert(
         /^elixir\/apps\/[\w-]+\/(lib|priv)\/[\w/-]+\.(ex|json)$/.test(file) &&
@@ -71,6 +83,7 @@ for (const path of globSync(patterns, { cwd: root }).sort()) {
     version,
     dependencies,
     status: port?.status ?? 'unported',
+    pendingPublication: port?.pendingPublication,
     evidence: port?.checks,
     implementation: port?.implementation,
   }

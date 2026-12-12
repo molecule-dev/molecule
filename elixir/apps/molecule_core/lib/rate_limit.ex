@@ -125,7 +125,6 @@ defmodule Molecule.RateLimit.Server do
      %{
        config: @default,
        buckets: %{},
-       serial: 0,
        redis: redis,
        prefix: if(redis, do: opts[:key_prefix] || "rl:", else: ""),
        open: (opts[:fail_mode] || System.get_env("REDIS_RATE_LIMIT_FAIL_MODE")) == "open"
@@ -173,7 +172,7 @@ defmodule Molecule.RateLimit.Server do
         if(s.config[:key_prefix] in ["", nil], do: key, else: s.config[:key_prefix] <> ":" <> key)
 
     now = System.system_time(:millisecond)
-    if s.redis, do: redis(s, op, name, cost, c, now), else: memory(s, op, name, cost, c, now)
+    if s.redis, do: redis(s, op, name, cost, c, now), else: memory(s, op, name, cost, opts, now)
   end
 
   defp result(:remaining, _, count, c, _, _), do: max(0, c[:max] - count)
@@ -193,13 +192,13 @@ defmodule Molecule.RateLimit.Server do
 
   defp memory(s, :reset, key, _, _, _), do: {:ok, %{s | buckets: Map.delete(s.buckets, key)}}
 
-  defp memory(s, :refund, key, cost, c, now) do
+  defp memory(s, :refund, key, cost, _, now) do
     case s.buckets[key] do
-      {start, n, id} when n > 0 ->
+      {start, n, config} when n > 0 ->
         cond do
-          now - start >= c[:window_ms] -> {:ok, s}
-          n <= cost -> memory(s, :reset, key, 0, c, now)
-          true -> {:ok, put_in(s, [:buckets, key], {start, n - cost, id})}
+          now - start >= config[:window_ms] -> {:ok, s}
+          n <= cost -> memory(s, :reset, key, 0, [], now)
+          true -> {:ok, put_in(s, [:buckets, key], {start, n - cost, config})}
         end
 
       _ ->
@@ -207,35 +206,40 @@ defmodule Molecule.RateLimit.Server do
     end
   end
 
-  defp memory(s, op, key, cost, c, now) do
-    window = c[:window_ms]
-
-    {start, n, id, s} =
+  defp memory(s, op, key, cost, opts, now) do
+    {start, n, config, s} =
       case s.buckets[key] do
-        {start, n, id} when now - start < window ->
-          {start, n, id, s}
-
-        _ ->
-          s = %{s | buckets: Map.delete(s.buckets, key)}
-
-          if map_size(s.buckets) >= 10000 do
-            {oldest, {time, _, _}} = Enum.min_by(s.buckets, fn {_, {_, _, id}} -> id end)
-
-            if now - time < window,
-              do: {time, c[:max], s.serial, s},
-              else: {now, 0, s.serial, %{s | buckets: Map.delete(s.buckets, oldest)}}
+        {start, n, config} ->
+          if now - start < config[:window_ms] do
+            {start, n, limits(config, opts), s}
           else
-            {now, 0, s.serial, s}
+            {now, 0, limits(s.config, opts), %{s | buckets: Map.delete(s.buckets, key)}}
           end
+
+        nil ->
+          new_bucket(s, limits(s.config, opts), now)
       end
 
-    allowed = n + cost <= c[:max]
+    allowed = n + cost <= config[:max]
 
     if op == :consume and allowed do
-      next = put_in(s, [:buckets, key], {start, n + cost, id})
-      {result(op, true, n + cost, c, start, now), %{next | serial: s.serial + 1}}
+      next = put_in(s, [:buckets, key], {start, n + cost, config})
+      {result(op, true, n + cost, config, start, now), next}
     else
-      {result(op, allowed, n, c, start, now), s}
+      {result(op, allowed, n, config, start, now), s}
+    end
+  end
+
+  defp new_bucket(s, c, now) when map_size(s.buckets) < 10000, do: {now, 0, c, s}
+
+  defp new_bucket(s, c, now) do
+    {key, {start, _, old}} =
+      Enum.min_by(s.buckets, fn {_, {t, _, config}} -> t + config[:window_ms] end)
+
+    if now - start >= old[:window_ms] do
+      {now, 0, c, %{s | buckets: Map.delete(s.buckets, key)}}
+    else
+      {start, c[:max], Keyword.put(c, :window_ms, old[:window_ms]), s}
     end
   end
 

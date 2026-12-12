@@ -2596,9 +2596,18 @@
         "mode": "contract",
         "case": "published validation helpers preserve schema transforms and indexed issue paths",
         "path": "elixir/apps/molecule_core/test/utilities_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/window_test.exs",
+        "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
       }
     ],
-    "status": "verified"
+    "status": "partial",
+    "pendingPublication": {
+      "source": "1.0.5",
+      "npm": "1.0.4"
+    }
   },
   "@molecule/api-staging-state": {
     "implementation": ["elixir/apps/molecule_core/lib/staging_state.ex"],
@@ -2946,9 +2955,18 @@
         "mode": "contract",
         "case": "published memory cost, refund, reset, override limits and Plug response contracts",
         "path": "elixir/apps/molecule_core/test/rate_limit_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/window_test.exs",
+        "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
       }
     ],
-    "status": "verified"
+    "status": "partial",
+    "pendingPublication": {
+      "source": "1.1.2",
+      "npm": "1.1.1"
+    }
   },
   "@molecule/api-rate-limit-redis": {
     "implementation": ["elixir/apps/molecule_core/lib/rate_limit.ex"],
@@ -3648,9 +3666,18 @@
         "mode": "contract",
         "case": "published resource field selection, partial inputs and response schemas",
         "path": "elixir/apps/molecule_core/test/resource_test.exs"
+      },
+      {
+        "mode": "contract",
+        "path": "elixir/apps/molecule_core/test/window_test.exs",
+        "case": "main route limits, bucket overrides and RFC 9562 UUIDs"
       }
     ],
-    "status": "verified"
+    "status": "partial",
+    "pendingPublication": {
+      "source": "1.7.0",
+      "npm": "1.6.0"
+    }
   },
   "@molecule/api-resource-bookmark": {
     "implementation": [
@@ -4595,5 +4622,21 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-resource-tag": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/tags.ex",
+      "elixir/apps/molecule_core/lib/resource.ex",
+      "elixir/apps/molecule_web/lib/tag_controller.ex",
+      "elixir/apps/molecule_web/lib/router.ex"
+    ],
+    "status": "verified",
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published tag administration, stable slugs, ranked usage, owner checks and cascade deletion",
+        "path": "elixir/apps/molecule_web/test/tag_test.exs"
+      }
+    ]
   }
 }
