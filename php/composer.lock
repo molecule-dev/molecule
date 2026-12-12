@@ -7539,7 +7539,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/resource-user",
-                "reference": "2f174d230fef75f2e42b064b19df493961040909"
+                "reference": "3fb398d48eaea5b0e009fe1f6125d3c056ef837b"
             },
             "require": {
                 "ext-mbstring": "*",
@@ -7548,7 +7548,9 @@
                 "molecule/api-i18n": "^0.1",
                 "molecule/api-jwt": "^0.1",
                 "molecule/api-locales-user": "^0.1",
+                "molecule/api-locales-user-payments": "^0.1",
                 "molecule/api-password": "^0.1",
+                "molecule/api-payments": "^0.1",
                 "molecule/api-resource-device": "^0.1",
                 "molecule/api-two-factor": "^0.1",
                 "php": "^8.4"

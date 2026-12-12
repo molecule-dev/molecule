@@ -45,6 +45,13 @@ if (! Schema::hasColumn('users', 'oauthServer')) {
         $table->unique(['oauthServer', 'oauthId']);
     });
 }
+if (! Schema::hasColumn('users', 'planKey')) {
+    Schema::table('users', static function (Blueprint $table): void {
+        $table->string('planKey')->nullable();
+        $table->string('planExpiresAt')->nullable();
+        $table->boolean('planAutoRenews')->nullable();
+    });
+}
 if (! Schema::hasTable('devices')) {
     Schema::create('devices', static function (Blueprint $table): void {
         $table->uuid('id')->primary();

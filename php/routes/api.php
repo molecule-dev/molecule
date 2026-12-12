@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Molecule\AuthLimit;
+use Molecule\Billing;
 use Molecule\Bonds;
 use Molecule\Catalogs\ModelController;
 use Molecule\Comments;
@@ -18,6 +19,7 @@ Route::post('users/reset-password', [Users::class, 'resetPassword'])->middleware
 Route::post('users/log-in', [Users::class, 'login'])->middleware(AuthLimit::class);
 Route::get('users/oauth/{provider}', [OAuthLogin::class, 'authorize'])->middleware(AuthLimit::class);
 Route::post('users/log-in/oauth', [OAuthLogin::class, 'login'])->middleware(AuthLimit::class);
+Route::post('users/payment-notification/{provider}', [Billing::class, 'notify']);
 Route::post('users/logout', [Users::class, 'logout'])->middleware(Session::class);
 Route::middleware(Session::class)->group(static function (): void {
     Route::get('users/me', [Users::class, 'me']);
@@ -32,6 +34,11 @@ Route::middleware(Session::class)->group(static function (): void {
     Route::patch('users/{id}', [Users::class, 'update'])->middleware(AuthLimit::class.':email');
     Route::post('users/{id}/verify-two-factor', [Users::class, 'verifyTwoFactor'])->middleware(AuthLimit::class.':2fa');
     Route::patch('users/{id}/password', [Users::class, 'password'])->middleware(AuthLimit::class.':credential-change');
+    Route::middleware(AuthLimit::class.':billing')->group(static function (): void {
+        Route::patch('users/{id}/plan', [Billing::class, 'change']);
+        Route::match(['get', 'post'], 'users/{id}/verify-payment/{provider}', [Billing::class, 'verify']);
+        Route::post('users/{id}/billing-portal/{provider}', [Billing::class, 'portal']);
+    });
     Route::get('ai/models', ModelController::class);
 });
 

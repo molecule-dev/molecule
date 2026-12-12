@@ -43,7 +43,14 @@ final readonly class Users
     /** @return array<string,mixed> */
     private function read(string $id): array
     {
-        return (array) DB::table('users')->select(['id', 'name', 'email', 'username', 'avatar', 'bio', 'createdAt', 'updatedAt'])->where('id', $id)->firstOrFail();
+        $user = (array) DB::table('users')->select(['id', 'name', 'email', 'username', 'avatar', 'bio', 'createdAt', 'updatedAt', 'planKey', 'planExpiresAt', 'planAutoRenews'])->where('id', $id)->firstOrFail();
+        if ($user['planKey'] === null) {
+            unset($user['planKey'],$user['planAutoRenews'],$user['planExpiresAt']);
+        } elseif (isset($user['planAutoRenews'])) {
+            $user['planAutoRenews'] = (bool) $user['planAutoRenews'];
+        }
+
+        return $user;
     }
 
     public function create(Request $request): JsonResponse

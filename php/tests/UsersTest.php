@@ -59,9 +59,9 @@ final class UsersTest extends TestCase
      * @param  array<string,string>  $cookies
      * @return TestResponse<Response>
      */
-    private function send(string $method, string $path, array $data = [], array $cookies = [], string $origin = 'http://localhost'): TestResponse
+    private function send(string $method, string $path, array $data = [], array $cookies = [], string $origin = 'http://localhost', bool $signed = false): TestResponse
     {
-        $request = Request::create('/api/users'.$path, $method, [], $cookies, [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => $origin], json_encode($data, JSON_THROW_ON_ERROR));
+        $request = Request::create('/api/users'.$path, $method, [], $cookies, [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => $origin, 'HTTP_X_FIXTURE' => $signed ? 'verified' : ''], json_encode($data, JSON_THROW_ON_ERROR));
 
         return TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
     }
@@ -548,6 +548,155 @@ JS], __DIR__.'/published');
         DB::table('users')->where('id', $id)->delete();
         $created = $login()->assertOk()->assertJsonPath('props.username', 'user')->assertJsonMissingPath('props.passwordHash');
         self::assertNotSame($id, $created->json('props.id'));
+    }
+
+    public function test_billing_routes_against_published_handlers(): void
+    {
+        $signup = $this->send('POST', '', ['email' => 'plan@example.test', 'password' => bin2hex(random_bytes(12))])->assertCreated();
+        $id = $signup->json('user.id');
+        $cookies = ['token' => $signup->json('accessToken')];
+        $node = new Process(['node', __DIR__.'/published/billing.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $node->setInput(json_encode(compact('id'), JSON_THROW_ON_ERROR))->mustRun();
+        $ref = json_decode($node->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $registry = app(Bonds::class);
+        $registry->bond('plans', new class($ref['plans'])
+        {
+            /** @param list<array<string,string>> $plans */
+            public function __construct(private array $plans) {}
+
+            /** @return array<string,string>|null */
+            public function findPlan(string $key): ?array
+            {
+                return array_find($this->plans, static fn ($p) => $p['planKey'] === $key);
+            }
+
+            /** @return array<string,string>|null */
+            public function findPlanByProductId(string $key): ?array
+            {
+                return array_find($this->plans, static fn ($p) => ($p['platformProductId'] ?? null) === $key);
+            }
+        });
+        $gateway = new class($ref['verified'])
+        {
+            /** @var list<array<string,mixed>> */
+            public array $calls = [];
+
+            /** @param array<string,mixed> $verified */
+            public function __construct(private array $verified) {}
+
+            /** @param array<string,mixed> $options
+             * @return array<string,string> */
+            public function updateSubscription(array $options): array
+            {
+                $this->calls[] = $options;
+
+                return ['checkoutUrl' => 'https://pay.invalid/session'];
+            }
+
+            /** @return array<string,string> */
+            public function createPortalSession(): array
+            {
+                return ['id' => 'example', 'url' => 'https://pay.invalid/portal'];
+            }
+
+            /** @return array<string,mixed>|null */
+            public function verifySubscription(string $ref): ?array
+            {
+                return match ($ref) {
+                    'valid' => $this->verified,'foreign' => ['data' => ['customerId' => 'other']] + $this->verified,default => null
+                };
+            }
+
+            /** @return array<string,mixed>|null */
+            public function handleWebhookEvent(Request $request): ?array
+            {
+                return $request->header('x-fixture') === 'verified' ? $request->json()->all() : null;
+            }
+        };
+        $registry->bond('payments', 'pay', $gateway);
+        $registry->bond('payments', 'store', new class($ref['verified'])
+        {
+            /** @param array<string,mixed> $verified */
+            public function __construct(private array $verified) {}
+
+            /** @return array<string,mixed>|null */
+            public function verifyReceipt(string $receipt, string $product): ?array
+            {
+                return $receipt === 'valid' ? ['productId' => $product, 'transactionId' => 'storeTx'] + $this->verified : null;
+            }
+
+            /** @param array<string,mixed> $body
+             * @return array<string,mixed> */
+            public function parseNotification(array $body): array
+            {
+                return $body;
+            }
+        });
+        $registry->bond('paymentRecords', new class
+        {
+            /** @var array<string,array<string,mixed>> */
+            private array $data = [];
+
+            /** @return array<string,mixed>|null */
+            public function findByCustomerData(string $provider, string $key, string $value): ?array
+            {
+                return array_find($this->data, static fn ($row) => $row['platformKey'] === $provider && ($row['data'][$key] ?? null) === $value);
+            }
+
+            public function findByUserId(): null
+            {
+                return null;
+            }
+
+            /** @return array<string,mixed>|null */
+            public function findByTransaction(string $platform, string $tx): ?array
+            {
+                return $this->data[$platform.$tx] ?? null;
+            }
+
+            /** @param array<string,mixed> $input */
+            public function store(array $input): void
+            {
+                $this->data[$input['platformKey'].$input['transactionId']] = $input;
+            }
+        });
+        self::assertCount(18, $ref['rows']);
+        foreach ($ref['rows'] as $row) {
+            $want = $row['response'];
+            $path = match ($row['name']) {
+                'billingPortal' => 'billing-portal/'.$row['provider'],
+                'verifyPayment' => 'verify-payment/'.$row['provider'],
+                default => 'plan',
+            };
+            $method = $path === 'plan' ? 'PATCH' : ($row['query'] ? 'GET' : 'POST');
+            $url = '/'.$id.'/'.$path.($row['query'] ? '?'.http_build_query($row['query']) : '');
+            $response = $this->send($method, $url, $row['body'], $cookies)->assertStatus($want['statusCode']);
+            if (isset($want['body']['props']['updatedAt'])) {
+                self::assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/', $response->json('props.updatedAt'));
+                $want['body']['props']['updatedAt'] = $response->json('props.updatedAt');
+            }
+            $response->assertExactJson($want['body']);
+        }
+        self::assertSame($ref['calls'], $gateway->calls);
+        $secondary = $this->send('POST', '', ['email' => 'other@example.test', 'password' => bin2hex(random_bytes(12))])->assertCreated();
+        $this->send('POST', '/'.$secondary->json('user.id').'/verify-payment/store', ['receipt' => 'valid', 'planKey' => 'app'], ['token' => $secondary->json('accessToken')])->assertForbidden()->assertJsonPath('errorKey', 'user.payment.transactionAlreadyClaimed');
+        $this->send('POST', '/payment-notification/pay', [])->assertStatus(400)->assertExactJson(['error' => 'Invalid webhook event']);
+        $event = ['type' => 'revoked', 'transactionId' => 'storeTx'];
+        $this->send('POST', '/payment-notification/store', $event)->assertUnauthorized();
+        $user = DB::table('users')->where('id', $id);
+        self::assertSame('pro', $user->value('planKey'));
+        $secret = bin2hex(random_bytes(20));
+        $_SERVER['PAYMENT_NOTIFICATION_SECRET'] = $_ENV['PAYMENT_NOTIFICATION_SECRET'] = $secret;
+        $this->send('POST', '/payment-notification/store?secret='.$secret, $event)->assertOk()->assertContent('OK');
+        self::assertSame('', $user->value('planKey'));
+        $subscription = ['customerId' => 'owner', 'productId' => 'p1', 'autoRenews' => true];
+        foreach (['past_due' => '', 'active' => 'pro'] as $status => $expected) {
+            $this->send('POST', '/payment-notification/pay', ['type' => 'updated', 'subscription' => ['status' => $status] + $subscription], signed: true)->assertOk()->assertContent('OK');
+            self::assertSame($expected, $user->value('planKey'));
+        }
+        $this->send('GET', '/'.$id, [], $cookies)->assertOk()->assertJsonPath('props.planKey', 'pro')->assertJsonPath('props.planAutoRenews', true);
+        $registry->unbond('paymentRecords');
+        $this->send('POST', '/'.$id.'/verify-payment/store', ['receipt' => 'valid', 'planKey' => 'app'], $cookies)->assertStatus(503)->assertJsonPath('errorKey', 'user.payment.verificationNotConfigured');
     }
 
     public function test_password_recovery(): void
