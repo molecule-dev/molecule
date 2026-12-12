@@ -79,6 +79,7 @@
     "@molecule/api-emails": "1.0.4",
     "@molecule/api-emails-capture": "1.0.5",
     "@molecule/api-emails-inbound": "1.0.7",
+    "@molecule/api-emails-inbound-mailgun": "1.0.6",
     "@molecule/api-emails-mailgun": "1.0.12",
     "@molecule/api-emails-sendgrid": "1.0.9",
     "@molecule/api-encryption": "1.1.4",

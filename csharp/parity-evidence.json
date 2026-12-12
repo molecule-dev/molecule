@@ -903,6 +903,21 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-emails-inbound-mailgun": {
+    "checks": [
+      {
+        "case": "PublishedMailgunInbound",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/InboundTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Core/MailgunInbound.cs",
+      "csharp/Molecule.Core/InboundEmails.cs",
+      "csharp/Molecule.Core/Emails.cs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-emails-mailgun": {
     "checks": [
       {

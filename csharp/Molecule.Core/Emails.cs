@@ -7,7 +7,7 @@ public sealed record EmailAddress(string Address, string? Name = null)
 public sealed record EmailAttachment(string Filename, object Content, string? ContentType = null, string? Encoding = null, string? Cid = null);
 public sealed record EmailMessage(EmailAddress From, EmailAddress[] To, string Subject, string? Text = null,
     string? Html = null, EmailAddress[]? Cc = null, EmailAddress[]? Bcc = null, EmailAddress? ReplyTo = null,
-    EmailAttachment[]? Attachments = null, string? SubjectKey = null, string? TextKey = null, string? HtmlKey = null);
+    EmailAttachment[]? Attachments = null, string? SubjectKey = null, string? TextKey = null, string? HtmlKey = null, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Headers = null);
 public sealed record EmailSendResult(string[] Accepted, string[] Rejected, string? MessageId = null, string? Response = null);
 public sealed class Emails(Bonds bonds)
 {

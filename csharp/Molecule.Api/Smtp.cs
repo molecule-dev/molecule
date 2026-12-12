@@ -115,7 +115,7 @@ public sealed class SmtpSession : IEmailTransport, IDisposable
   }
   public Task Verify(CancellationToken cancel = default) => Run(_ => Task.FromResult(true), cancel);
   public Task SendAsync(Mail mail, CancellationToken cancel = default) => SendMail(new(mail.From, [mail.To], mail.Subject, mail.Text), null, cancel);
-  public Task<EmailSendResult> SendMail(EmailMessage message) => SendMail(message, null);
+  public Task<EmailSendResult> SendMail(EmailMessage message) => SendMail(message, message.Headers?.ToDictionary(p => p.Key, p => new[] { p.Value }));
   public Task<EmailSendResult> SendMail(EmailMessage message, IReadOnlyDictionary<string, string[]>? headers, CancellationToken cancel = default) => Run(async client =>
   {
     using var mime = new MimeMessage { Subject = message.Subject, MessageId = MimeUtils.GenerateMessageId() };

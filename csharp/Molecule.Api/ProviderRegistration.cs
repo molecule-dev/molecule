@@ -109,6 +109,8 @@ public static class ProviderRegistration
         case "@molecule/api-emails-capture":
           services.AddBondFactory<IEmailTransport>("email", sp => new EmailCapture(sp.GetRequiredService<Activity>(), sp.GetRequiredService<Bonds>()));
           break;
+        case "@molecule/api-emails-inbound-mailgun":
+          services.AddBondFactory<IInboundEmail>("emails-inbound", sp => new MailgunInbound(sp.GetRequiredService<Emails>(), sp.GetRequiredService<Secrets>(), config, sp.GetService<TimeProvider>() ?? TimeProvider.System)); break;
         case "@molecule/api-emails-mailgun":
           services.AddBondFactory<IEmailTransport>("email", sp => ActivatorUtilities.CreateInstance<Mailgun>(sp));
           break;

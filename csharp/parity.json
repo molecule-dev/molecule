@@ -2359,7 +2359,19 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMailgunInbound",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/InboundTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Core/MailgunInbound.cs",
+        "csharp/Molecule.Core/InboundEmails.cs",
+        "csharp/Molecule.Core/Emails.cs"
+      ]
     },
     "@molecule/api-emails-inbound-ses": {
       "group": "bonds",
