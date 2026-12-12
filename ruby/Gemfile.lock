@@ -337,6 +337,7 @@ DEPENDENCIES
   aws-sdk-s3 (~> 1.200)
   bcrypt (~> 3.1)
   bunny (~> 2.24)
+  connection_pool (~> 3.0)
   dalli (~> 3.2)
   faye-websocket (~> 0.12)
   jwt (~> 3.1)

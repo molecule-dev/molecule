@@ -2364,5 +2364,59 @@
         "path": "test/database_test.rb"
       }
     ]
+  },
+  "@molecule/api-database-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/database.rb",
+      "lib/molecule/database/guards.rb",
+      "lib/molecule/providers/sql/store.rb",
+      "lib/molecule/providers/sql/statement.rb",
+      "lib/molecule/providers/sql/drivers.rb",
+      "lib/molecule/providers/sql/pool.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/sql_test.rb",
+        "case": "SqlTest#test_postgresql"
+      }
+    ]
+  },
+  "@molecule/api-database-mysql": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/database.rb",
+      "lib/molecule/database/guards.rb",
+      "lib/molecule/providers/sql/store.rb",
+      "lib/molecule/providers/sql/statement.rb",
+      "lib/molecule/providers/sql/drivers.rb",
+      "lib/molecule/providers/sql/pool.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/sql_test.rb",
+        "case": "SqlTest#test_mysql"
+      }
+    ]
+  },
+  "@molecule/api-database-sqlite": {
+    "status": "partial",
+    "implementation": [
+      "lib/molecule/database.rb",
+      "lib/molecule/database/guards.rb",
+      "lib/molecule/providers/sql/store.rb",
+      "lib/molecule/providers/sql/statement.rb",
+      "lib/molecule/providers/sql/drivers.rb",
+      "lib/molecule/providers/sql/pool.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/sql_test.rb",
+        "case": "SqlTest#test_sqlite"
+      }
+    ]
   }
 }

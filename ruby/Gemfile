@@ -6,6 +6,7 @@ gemspec
 gem 'aws-sdk-s3', '~> 1.200'
 gem 'bcrypt', '~> 3.1'
 gem 'bunny', '~> 2.24'
+gem 'connection_pool', '~> 3.0'
 gem 'dalli', '~> 3.2'
 gem 'faye-websocket', '~> 0.12'
 gem 'jwt', '~> 3.1'

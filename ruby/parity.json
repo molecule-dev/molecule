@@ -1021,7 +1021,7 @@
       "@molecule/api-database",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-database-pglite": {
     "group": "bonds",
@@ -1047,7 +1047,7 @@
       "@molecule/api-database",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-database-sqlite": {
     "group": "bonds",
@@ -1060,7 +1060,7 @@
       "@molecule/api-database",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-deploy-rollout-default": {
     "group": "bonds",
