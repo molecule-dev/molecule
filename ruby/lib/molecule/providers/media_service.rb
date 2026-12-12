@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require 'securerandom'
-require_relative '../../http'
+require_relative '../http'
 
 module Molecule
   module Providers
-    module Speech
+    module Media
       # Preserve part order, repeated field names and binary file data.
       class Form
         def initialize
@@ -41,16 +41,19 @@ module Molecule
         private
 
         def call_api(path, body: nil, &stream)
-          4.times do |attempt|
+          (retries + 1).times do |attempt|
             response = exchange(path, body, stream)
             status = response.fetch(:status)
             return response if (200..299).cover?(status)
 
-            failed(response) unless attempt < 3 && self.class::RETRY.include?(status)
+            failed(response) unless attempt < retries && self.class::RETRY.include?(status)
             delay = response.dig(:headers, 'retry-after')
-            @sleeper.call(delay.to_s.empty? ? 2**attempt : delay.to_i.clamp(0, 60))
+            @sleeper.call(retry_delay(delay, attempt))
           end
         end
+
+        def retries = 3
+        def retry_delay(delay, attempt) = delay.to_s.empty? ? 2**attempt : delay.to_i.clamp(0, 60)
 
         def exchange(path, body, stream)
           options = { responseType: 'text', headers: headers(body), redirect: 'manual', timeout: 120_000 }

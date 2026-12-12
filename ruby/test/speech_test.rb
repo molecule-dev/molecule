@@ -5,7 +5,11 @@ require 'open3'
 require 'timeout'
 require_relative '../lib/molecule/providers'
 
+require_relative 'reference/media_form'
+
 class SpeechTest < Minitest::Test
+  include MediaForm
+
   Speech = Molecule::Providers::Speech
   raw, status = Open3.capture2('node', File.join(__dir__, 'reference/speech.mjs'))
   raise 'Published speech providers unavailable' unless status.success?
@@ -89,16 +93,6 @@ class SpeechTest < Minitest::Test
     when Array then payload.pack('C*')
     when String then payload
     else JSON.generate(payload)
-    end
-  end
-
-  def decode_form(body, content_type)
-    boundary = content_type.split('boundary=').last
-    body.split("--#{boundary}")[1...-1].map do |part|
-      headers, data = part.delete_suffix("\r\n").split("\r\n\r\n", 2)
-      name = headers[/name="([^"]+)"/, 1]
-      filename = headers[/filename="([^"]+)"/, 1]
-      filename ? [name, filename, headers[/Content-Type: (.+)/, 1], data.bytes] : [name, data]
     end
   end
 

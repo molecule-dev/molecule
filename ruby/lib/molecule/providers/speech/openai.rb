@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-require_relative 'service'
+require_relative '../media_service'
 
 module Molecule
   module Providers
     module Speech
       # OpenAI audio endpoints accept JSON for synthesis and multipart uploads for recognition.
-      class OpenAI < Service
+      class OpenAI < Media::Service
         LABEL = 'OpenAI Speech'
         PREFIX = 'OPENAI'
         URL = 'https://api.openai.com'
@@ -29,7 +29,7 @@ module Molecule
         private
 
         def headers(body)
-          type = body.is_a?(Form) ? body.content_type : 'application/json'
+          type = body.is_a?(Media::Form) ? body.content_type : 'application/json'
           { 'authorization' => "Bearer #{@key}", 'content-type' => type }
         end
 
@@ -51,7 +51,7 @@ module Molecule
         end
 
         def audio_form(params, format, transcribe)
-          form = Form.new
+          form = Media::Form.new
           audio = params.fetch(:audio)
           form.add('file', audio.is_a?(Array) ? audio.pack('C*') : audio, filename: params[:filename] || 'audio.wav')
           form.add('model', params[:model] || @config[:defaultSTTModel] || 'whisper-1')

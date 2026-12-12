@@ -368,7 +368,7 @@
       "@molecule/api-bond",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "partial"
   },
   "@molecule/api-ai-image-generation-molecule": {
     "group": "bonds",
@@ -384,7 +384,7 @@
     "version": "1.0.4",
     "sha256": "38b365a330aa028fe9f2aa447ee1ce2d2b6eb52b6d06118ca6318ba7a804799e",
     "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-image-generation-stability": {
     "group": "bonds",
@@ -392,7 +392,7 @@
     "version": "1.0.5",
     "sha256": "ca412d796fbeb29f9439c2d7a12f446189d0a7476936de4e4cf5a4f152a8b792",
     "dependencies": ["@molecule/api-ai-image-generation", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ai-image-generation-vllm-omni": {
     "group": "bonds",

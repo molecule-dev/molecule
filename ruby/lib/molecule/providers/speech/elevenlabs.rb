@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-require_relative 'service'
+require_relative '../media_service'
 
 module Molecule
   module Providers
     module Speech
       # Text-to-speech, live byte streaming and the voice catalog.
-      class ElevenLabs < Service
+      class ElevenLabs < Media::Service
         LABEL = 'ElevenLabs'
         PREFIX = 'ELEVENLABS'
         URL = 'https://api.elevenlabs.io'

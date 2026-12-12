@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require_relative 'images/openai'
+require_relative 'images/minimax'
+require_relative 'images/stability'
 require_relative 'speech/openai'
 require_relative 'speech/elevenlabs'
 require_relative 'embeddings/openai'
@@ -9,6 +12,9 @@ module Molecule
   # Register media adapters lazily alongside the managed service adapters.
   module Providers
     MEDIA_FACTORIES = {
+      'ai-image-generation-minimax' => [:'ai-image-generation', -> { Images::MiniMax.new }],
+      'ai-image-generation-stability' => [:'ai-image-generation', -> { Images::Stability.new }],
+      'ai-image-generation-openai' => [:'ai-image-generation', -> { Images::OpenAI.new }],
       'ai-embeddings-openai' => [:'ai-embeddings', -> { Embeddings::OpenAI.new }],
       'ai-embeddings-gemini' => [:'ai-embeddings', -> { Embeddings::Gemini.new }],
       'ai-speech-openai' => [:'ai-speech', -> { Speech::OpenAI.new }],

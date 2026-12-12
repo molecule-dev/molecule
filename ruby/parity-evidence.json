@@ -4838,7 +4838,7 @@
   "@molecule/api-ai-speech-openai": {
     "status": "verified",
     "implementation": [
-      "lib/molecule/providers/speech/service.rb",
+      "lib/molecule/providers/media_service.rb",
       "lib/molecule/providers/speech/openai.rb",
       "lib/molecule/http.rb"
     ],
@@ -4853,7 +4853,7 @@
   "@molecule/api-ai-speech-elevenlabs": {
     "status": "verified",
     "implementation": [
-      "lib/molecule/providers/speech/service.rb",
+      "lib/molecule/providers/media_service.rb",
       "lib/molecule/providers/speech/elevenlabs.rb",
       "lib/molecule/http.rb"
     ],
@@ -4867,6 +4867,45 @@
         "mode": "local-live",
         "path": "test/speech_test.rb",
         "case": "SpeechTest#test_live_stream"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-openai": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/media_service.rb",
+      "lib/molecule/providers/images/openai.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/image_providers_test.rb",
+        "case": "ImageProvidersTest#test_openai"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-stability": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/media_service.rb",
+      "lib/molecule/providers/images/stability.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/image_providers_test.rb",
+        "case": "ImageProvidersTest#test_stability"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-minimax": {
+    "status": "partial",
+    "implementation": ["lib/molecule/providers/images/minimax.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/image_providers_test.rb",
+        "case": "ImageProvidersTest#test_minimax"
       }
     ]
   }
