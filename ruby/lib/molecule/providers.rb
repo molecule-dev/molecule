@@ -14,6 +14,9 @@ require_relative 'providers/xml_sitemap'
 require_relative 'providers/csv/provider'
 require_relative 'providers/http_axios'
 require_relative 'providers/payments_capture'
+require_relative 'providers/geo'
+require_relative 'providers/hosted/web_search'
+require_relative 'providers/brave'
 require_relative 'providers/git'
 require_relative 'registries/git_provider'
 require_relative 'providers/upload_factories'
@@ -41,6 +44,9 @@ module Molecule
   module Providers
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
+      'web-search-brave' => [:'web-search', -> { Brave.new }],
+      'web-search-molecule' => [:'web-search', -> { Hosted::WebSearch.new }],
+      **Geo::FACTORIES,
       'oauth-facebook' => [:oauth, -> { OAuth::Facebook.new }],
       'oauth-twitter' => [:oauth, -> { OAuth::Twitter.new }],
       'oauth-github' => [:oauth, -> { OAuth::GitHub.new }],

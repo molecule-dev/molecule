@@ -3722,5 +3722,101 @@
         "case": "IntlTest#test_simple"
       }
     ]
+  },
+  "@molecule/api-geolocation-google": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/geo/base.rb",
+      "lib/molecule/providers/geo/google.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/geo_test.rb",
+        "case": "GeoTest#test_google"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-mapbox": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/geo/base.rb",
+      "lib/molecule/providers/geo/mapbox.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/geo_test.rb",
+        "case": "GeoTest#test_mapbox"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-photon": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/geo/base.rb",
+      "lib/molecule/providers/geo/photon.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/geo_test.rb",
+        "case": "GeoTest#test_photon"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-nominatim": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/geo/base.rb",
+      "lib/molecule/providers/geo/nominatim.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/geo_test.rb",
+        "case": "GeoTest#test_nominatim"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/geo/base.rb",
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/maps.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_test.rb",
+        "case": "HostedTest#test_geolocation"
+      }
+    ]
+  },
+  "@molecule/api-web-search-molecule": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/hosted/service.rb",
+      "lib/molecule/providers/hosted/web_search.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_test.rb",
+        "case": "HostedTest#test_web_search"
+      }
+    ]
+  },
+  "@molecule/api-web-search-brave": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/brave.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/hosted_test.rb",
+        "case": "HostedTest#test_brave"
+      }
+    ]
   }
 }
