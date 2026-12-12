@@ -83,3 +83,22 @@ Use `app(\Molecule\Core\Permissions::class)` to manage roles and check access. T
 ## Hosted services
 
 The hosted Molecule providers read `MOLECULE_API_KEY` and optionally `MOLECULE_SERVICES_URL`. Give the project key the relevant broker scope. Use HTTPS for public endpoints. Local development also accepts HTTP on loopback and private networks. For example, after injecting `@molecule/api-ai-summarization-molecule`, call `app(\Molecule\Core\AISummarization::class)->requireProvider()->summarize(['text' => $text, 'format' => 'tldr'])`. The contract suite compares published npm packages with fixture transports. A pass on those tests provides no live billing or account entitlement check.
+
+## Database archives
+
+Inject `@molecule/api-project-archive-external-state-sqlite`, `@molecule/api-project-archive-external-state-mysql` or `@molecule/api-project-archive-external-state-postgresql`. The providers coexist under the keys `sqlite`, `mysql` and `postgresql`. Configure each project's allowed sources in Laravel. Supply SQLite file paths or connection URLs from trusted configuration. A missing project entry prevents capture and restore. An explicit empty list means the project has no databases of that kind.
+
+```php
+config(['archive.sqlite' => ['demo' => [database_path('demo.sqlite')]]]);
+$archives = app(\Molecule\Core\ProjectArchive::class);
+$provider = $archives->getExternalStateProvider('sqlite');
+$capture = $provider->capture(['projectId' => 'demo', 'workDir' => $privateTempDirectory]);
+```
+
+Use a fresh private work directory per operation. Only restore trusted dumps to isolated destinations. Restores run the database client's SQL and can replace existing data. Install the matching clients on the PHP worker's PATH. SQLite uses `sqlite3`, MySQL uses `mysqldump` and `mysql`, and PostgreSQL uses `pg_dump` and `pg_restore`. The integration tests create randomly named databases on loopback. For Docker services set `MOLECULE_PG_CONTAINER` and `MOLECULE_MYSQL_CONTAINER` to the service container names and run the following commands from `php/` with the test URLs configured.
+
+```sh
+tools=$(mktemp -d)
+bash integration/archive-tools.sh "$tools"
+PATH="$tools:$PATH" vendor/bin/phpunit integration/ArchiveLiveTest.php
+```

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7399806de5b7d858011fd74ac00113db",
+    "content-hash": "dfbb2f85801c2102760ae4080ae6e974",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4816,6 +4816,34 @@
             }
         },
         {
+            "name": "molecule/api-document-text-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/document-text-molecule",
+                "reference": "a842373f31a37b11f015d230205e2d9a10382239"
+            },
+            "require": {
+                "molecule/api-document-text": "^0.1",
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted document text — extract the text of a PDF document, billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-drug-database",
             "version": "0.1.0",
             "dist": {
@@ -7853,6 +7881,34 @@
             }
         },
         {
+            "name": "molecule/api-ocr-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ocr-molecule",
+                "reference": "ddffe08cb50273bcf4caad0abf12fcb5a14a96d1"
+            },
+            "require": {
+                "molecule/api-http": "^0.1",
+                "molecule/api-ocr": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted OCR provider — text extraction from images billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-paracrine",
             "version": "0.1.0",
             "dist": {
@@ -8102,11 +8158,12 @@
             "dist": {
                 "type": "path",
                 "url": "packages/project-archive",
-                "reference": "96c15dc4f5bd6c9ee26c1713ff5692791e3ce886"
+                "reference": "b6b0a814d3f0d3e7a5d1ebeb23b40e3f892bcb74"
             },
             "require": {
                 "molecule/api-bond": "^0.1",
-                "php": "^8.4"
+                "php": "^8.4",
+                "symfony/process": "^7.4 || ^8.0"
             },
             "type": "library",
             "autoload": {
@@ -8118,6 +8175,87 @@
                 "Apache-2.0"
             ],
             "description": "Project archive core interface — pack a dormant project (source + database dump) into a verified artifact in cold storage and restore it on demand, via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-project-archive-external-state-mysql",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive-external-state-mysql",
+                "reference": "f7fe31ed0b57d4ffa2979bff8c7223adc3c201ac"
+            },
+            "require": {
+                "molecule/api-project-archive": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "MySQL external-state capture for project archives — mysqldump (routines, triggers, events) out, mysql client back in; refuses truncated dumps; env-only credentials.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-project-archive-external-state-postgresql",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive-external-state-postgresql",
+                "reference": "6e59b92ceca4c05c33fdd90bdea0e4e94afe32f7"
+            },
+            "require": {
+                "molecule/api-project-archive": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Back up and restore a project's PostgreSQL database as part of a project archive — captures it with pg_dump --format=custom into an archive part and puts it back with pg_restore, proving the dump decodes in full before the caller is allowed to destroy the original.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-project-archive-external-state-sqlite",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/project-archive-external-state-sqlite",
+                "reference": "9f7c15fe28aba49eb07749e0c513147e9399a3a4"
+            },
+            "require": {
+                "molecule/api-project-archive": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "SQLite external-state capture for project archives — sqlite3 .dump SQL snapshot into the archive (consistent on a live database), replayed on restore.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8692,6 +8830,34 @@
                 "Apache-2.0"
             ],
             "description": "Screenshot capture core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-screenshots-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/screenshots-molecule",
+                "reference": "d90f2c78786874a476cf3ff24b87afafeba4e7a3"
+            },
+            "require": {
+                "molecule/api-http": "^0.1",
+                "molecule/api-screenshots": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted screenshot capture — URL or HTML to image, billed to your molecule project, no vendor account",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -9737,6 +9903,34 @@
                 "Apache-2.0"
             ],
             "description": "Abstract web content interface — fetch a page or extract readable content (markdown/text) — bond Readability or molecule.dev’s hosted service",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-web-content-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/web-content-molecule",
+                "reference": "22cebc1e159be11e8bf99de112f8b457a967dee3"
+            },
+            "require": {
+                "molecule/api-http": "^0.1",
+                "molecule/api-web-content": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted web content — fetch a page or extract readable content, billed to your molecule project, no vendor account",
             "transport-options": {
                 "symlink": true,
                 "relative": true

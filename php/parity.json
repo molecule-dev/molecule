@@ -1771,6 +1771,38 @@
       ],
       "status": "unported"
     },
+    "@molecule/api-bonds-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-fastify",
+      "version": "1.0.0",
+      "digest": "9640cee41acabaaa330238988b38834252906d81f67af0b26e1770fa9ef34346",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-fastify",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-fastify",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-fastify"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-bonds-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-hono",
@@ -2574,7 +2606,18 @@
       "version": "1.1.1",
       "digest": "4e4a6604e23b88c15e59acbe8d857d70664331120750ef0abae8f921deb6cfc9",
       "dependencies": ["@molecule/api-document-text", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/document-text-molecule/src/Providers/HostedDocumentText.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedPagesTest.php",
+          "case": "test_documenttext"
+        }
+      ],
+      "composer": "molecule/api-document-text-molecule"
     },
     "@molecule/api-document-text-pdfjs": {
       "group": "bonds",
@@ -4544,6 +4587,19 @@
       ],
       "composer": "molecule/api-middleware-body-parser-express"
     },
+    "@molecule/api-middleware-body-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-fastify",
+      "version": "1.0.0",
+      "digest": "8e97b79092bdd17ab4986f9eec997ed0f78358863167f1a9a157740e3f425fb0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-body-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
@@ -4618,6 +4674,14 @@
       ],
       "composer": "molecule/api-middleware-cookie-parser-express"
     },
+    "@molecule/api-middleware-cookie-parser-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-fastify",
+      "version": "1.0.0",
+      "digest": "7f05cc1cb767d7f643735a5b63d07e175d35ab89d82100cb4884b6777de9cd15",
+      "dependencies": ["@molecule/api-middleware-cookie-parser"],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cookie-parser-hono": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-hono",
@@ -4682,6 +4746,14 @@
         }
       ],
       "composer": "molecule/api-middleware-cors-express"
+    },
+    "@molecule/api-middleware-cors-fastify": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-fastify",
+      "version": "1.0.0",
+      "digest": "99cc858eee780e2325a0f6f94baca22a1b144f4aa45393d0ea1cb8f990fa72b6",
+      "dependencies": ["@molecule/api-middleware-cors"],
+      "status": "unported"
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
@@ -5360,7 +5432,16 @@
       "version": "1.1.4",
       "digest": "2064a6510335a54dc0b5176b0e157f499636442ef7695ed35b3f7a71ed8b252c",
       "dependencies": ["@molecule/api-ocr", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ocr-molecule/src/Providers/HostedOcr.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedPagesTest.php",
+          "case": "test_ocr"
+        }
+      ],
+      "composer": "molecule/api-ocr-molecule"
     },
     "@molecule/api-ocr-teleocr": {
       "group": "bonds",
@@ -5745,7 +5826,18 @@
       "version": "1.0.5",
       "digest": "0f473352eb01dcc13a5215268f000b0682d85b93ced43dae98f45dd8e74692d5",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/project-archive-external-state-mysql/src/Providers/MysqlArchive.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ArchiveSqlTest.php",
+          "case": "test_mysql"
+        }
+      ],
+      "composer": "molecule/api-project-archive-external-state-mysql"
     },
     "@molecule/api-project-archive-external-state-pglite": {
       "group": "bonds",
@@ -5761,7 +5853,18 @@
       "version": "1.0.5",
       "digest": "f4b690a50a657b1f06e0771be62eae0e83919b2af42f09b62adda4089cc2866e",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/project-archive-external-state-postgresql/src/Providers/PostgresqlArchive.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ArchiveSqlTest.php",
+          "case": "test_postgresql"
+        }
+      ],
+      "composer": "molecule/api-project-archive-external-state-postgresql"
     },
     "@molecule/api-project-archive-external-state-sqlite": {
       "group": "bonds",
@@ -5769,7 +5872,18 @@
       "version": "1.0.4",
       "digest": "e6c6375f5676d18735abee1f32101310744e81a7918f2651e24f8c335b8bdf00",
       "dependencies": ["@molecule/api-project-archive"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/project-archive-external-state-sqlite/src/Providers/SqliteArchive.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/ArchiveSqlTest.php",
+          "case": "test_sqlite"
+        }
+      ],
+      "composer": "molecule/api-project-archive-external-state-sqlite"
     },
     "@molecule/api-project-archive-object-storage": {
       "group": "bonds",
@@ -6971,7 +7085,16 @@
       "version": "1.1.3",
       "digest": "80bd8d90d92cb5cee7dc50705638343fe31d84fe5fea1d5a1bd774c5bf00e138",
       "dependencies": ["@molecule/api-screenshots", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/screenshots-molecule/src/Providers/HostedScreenshots.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedPagesTest.php",
+          "case": "test_screenshots"
+        }
+      ],
+      "composer": "molecule/api-screenshots-molecule"
     },
     "@molecule/api-screenshots-puppeteer": {
       "group": "bonds",
@@ -7165,6 +7288,24 @@
         "@molecule/api-process-lifecycle",
         "@molecule/api-process-lifecycle-express",
         "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-server-default-fastify": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-fastify",
+      "version": "1.0.0",
+      "digest": "b3c65fc6e462123de452eb72cb2f2c5df2c934769def7535daa0a8054cea693d",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-fastify",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-process-lifecycle",
+        "@molecule/api-resource"
       ],
       "status": "unported"
     },
@@ -7997,7 +8138,16 @@
       "version": "1.1.2",
       "digest": "68768955029d39e29c20b36f90b224d3085dd09aea8f147d294bc6170ca4edd6",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-web-content"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/web-content-molecule/src/Providers/HostedWebContent.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HostedPagesTest.php",
+          "case": "test_webcontent"
+        }
+      ],
+      "composer": "molecule/api-web-content-molecule"
     },
     "@molecule/api-web-content-readability": {
       "group": "bonds",

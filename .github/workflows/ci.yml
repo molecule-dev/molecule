@@ -3122,6 +3122,18 @@ jobs:
           extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, redis, memcached, sockets, mbstring, curl, bcmath, xml, zip, pcntl, intl
           tools: composer:v2
           coverage: none
+      - name: Install archive clients matching the database services
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/php-archive.XXXXXX")
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --output "$fixture/sqlite.zip" https://sqlite.org/2025/sqlite-tools-linux-x64-3500400.zip
+          echo "2c61fe3f6bfcf4ab0cad6c4edf1fa1cae93bbb816b744bef52a4bdde5bf7bf38  $fixture/sqlite.zip" | sha256sum --check
+          unzip -q "$fixture/sqlite.zip" sqlite3 -d "$fixture"
+          chmod +x "$fixture/sqlite3"
+          bash integration/archive-tools.sh "$fixture"
+          echo "$fixture" >> "$GITHUB_PATH"
+          echo "MOLECULE_PG_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
+          echo "MOLECULE_MYSQL_CONTAINER=${{ job.services.mysql.id }}" >> "$GITHUB_ENV"
       - name: Install runtime and published npm references
         run: |
           composer validate --strict

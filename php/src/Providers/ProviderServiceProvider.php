@@ -16,6 +16,7 @@ use Molecule\Core\DataStore;
 use Molecule\Core\GitProvider;
 use Molecule\Core\Jwt;
 use Molecule\Core\Logger;
+use Molecule\Core\ProjectArchive;
 use Molecule\Core\StreamEncryption;
 use Molecule\Core\UploadStorage;
 use Molecule\Middleware\BodyParser;
@@ -51,6 +52,24 @@ final class ProviderServiceProvider extends ServiceProvider
             $bonds->bond('password', new Bcrypt);
         }
         foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            if (str_starts_with($package, '@molecule/api-project-archive-external-state-')) {
+                $kind = substr($package, strlen('@molecule/api-project-archive-external-state-'));
+                $resolve = function (string $id) use ($kind): array {
+                    $projects = $this->app->make('config')->get('archive.'.$kind, []);
+
+                    return $projects[$id] ?? throw new \LogicException("No $kind archive sources configured for this project.");
+                };
+                $archive = match ($kind) {
+                    'sqlite' => new SqliteArchive($resolve),
+                    'postgresql' => new PostgresqlArchive($resolve),
+                    'mysql' => new MysqlArchive($resolve),
+                    default => throw new \LogicException("Unknown external state provider $kind"),
+                };
+                $this->app->make(ProjectArchive::class)->setExternalStateProvider($archive);
+                $this->app->instance($archive::class, $archive);
+
+                continue;
+            }
             $notification = match ($package) {
                 '@molecule/api-notifications-webhook' => new WebhookNotifications(env('NOTIFICATIONS_WEBHOOK_URL'), env('NOTIFICATIONS_WEBHOOK_SECRET')),
                 '@molecule/api-notifications-slack' => new SlackNotifications(env('NOTIFICATIONS_SLACK_WEBHOOK_URL')),
@@ -173,6 +192,10 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-ai-translation-molecule' => ['ai-translation', new HostedTranslation(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-ai-summarization-molecule' => ['ai-summarization', new HostedSummary(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-ai-image-generation-molecule' => ['ai-image-generation', new HostedImages(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-web-content-molecule' => ['web-content', new HostedWebContent(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-screenshots-molecule' => ['screenshots', new HostedScreenshots(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-document-text-molecule' => ['document-text', new HostedDocumentText(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
+                '@molecule/api-ocr-molecule' => ['ocr', new HostedOcr(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-web-search-molecule' => ['web-search', new HostedWebSearch(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],
                 '@molecule/api-geolocation-google' => ['geolocation', new GoogleMaps(['apiKey' => env('GOOGLE_MAPS_API_KEY'), 'baseUrl' => env('GOOGLE_MAPS_BASE_URL')])],
                 '@molecule/api-geolocation-molecule' => ['geolocation', new HostedGeolocation(['apiKey' => env('MOLECULE_API_KEY'), 'servicesUrl' => env('MOLECULE_SERVICES_URL')])],

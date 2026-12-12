@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-document-text-molecule",
+  "description": "molecule.dev hosted document text — extract the text of a PDF document, billed to your molecule project, no vendor account",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-document-text": "^0.1",
+    "molecule/api-http": "^0.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}
