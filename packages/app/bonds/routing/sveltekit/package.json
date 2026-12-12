@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-routing-sveltekit",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "SvelteKit client router provider for @molecule/app-routing",
   "type": "module",
   "main": "dist/index.js",
@@ -50,7 +50,7 @@
     "@molecule/app-bond": "1.1.0",
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.1",
-    "@molecule/app-svelte": "4.0.3",
+    "@molecule/app-svelte": "4.0.4",
     "@sveltejs/kit": "3.2.0",
     "@sveltejs/package": "3.0.2",
     "@sveltejs/vite-plugin-svelte": "7.3.1",

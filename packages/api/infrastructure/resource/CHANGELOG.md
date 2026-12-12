@@ -1,5 +1,11 @@
 # @molecule/api-resource
 
+## 1.7.0
+
+### Minor Changes
+
+- Accept optional per-route `{ windowMs, max, cost }` overrides in `rateLimitResourceRoute()`.
+
 ## 1.6.0
 
 ### Minor Changes
