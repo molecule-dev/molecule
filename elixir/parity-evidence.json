@@ -1011,5 +1011,350 @@
         "path": "elixir/apps/molecule_core/test/breach_test.exs"
       }
     ]
+  },
+  "@molecule/api-agent-transcript": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published agent-transcript core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-audit": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published audit core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-compliance": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published compliance core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published crypto-prices core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-document-text": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published document-text core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-drug-database": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published drug-database core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published equity-prices core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published feature-flags core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-flights": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published flights core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published fx-rates core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-hotels": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published hotels core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-import-export": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published import-export core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-media-streaming": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published media-streaming core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published nutrition-database core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-oauth-client": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published oauth-client core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-permissions": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published permissions core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-reporting": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published reporting core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-screenshots": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published screenshots core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-text-provenance": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published text-provenance core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-travel": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published travel core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-weather": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published weather core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-web-content": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published web-content core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-workflow": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published workflow core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
   }
 }

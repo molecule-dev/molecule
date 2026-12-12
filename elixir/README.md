@@ -3,7 +3,7 @@
 The Mix umbrella contains a supervised provider registry and API catalogs in
 `molecule_core` and a Phoenix endpoint with Bandit in `molecule_web`.
 
-Use OTP 27, Elixir 1.18 and Node 24.22.3. Start Redis, Memcached, RabbitMQ and Mailpit on the default loopback ports for the parity checks. From this directory run
+Use OTP 27, Elixir 1.18 and Node 24.22.3. For the parity checks, start the services defined by the [elixir-parity job](../.github/workflows/ci.yml). The suite uses PostgreSQL with pgvector, MySQL, Redis, Memcached, RabbitMQ, Mailpit, Meilisearch, Typesense, Chroma and MinIO. From this directory run
 
 ```sh
 npm ci --prefix reference --ignore-scripts
@@ -30,3 +30,22 @@ authenticated model catalogs for OpenAI, xAI, Moonshot, DeepSeek, Alibaba
 and Zhipu. Each requires its corresponding API key. Configure `HTTPS_PROXY`
 and `SSL_CERT_FILE` when the environment uses a trusted corporate proxy.
 The Anthropic contract uses a fixed local response and the published npm adapter.
+
+## Provider interfaces
+
+For core packages that delegate every operation to a provider, the TypeScript
+drift check records argument order, optional parameters, callback names and
+missing-provider errors. The Elixir compiler turns those contracts into
+behaviours and public functions. Add an expectation for each required category
+during startup and validate after all providers have been registered.
+
+```elixir
+Molecule.Weather.expect()
+Molecule.Weather.set_provider(MyApp.Weather, timeout: 5000)
+Molecule.Bond.validate!()
+Molecule.Weather.get_forecast(location, 3)
+```
+
+The implementation module declares `@behaviour Molecule.Weather` and accepts
+the registration options before the operation arguments. The core interface and
+each adapter have separate manifest entries and test evidence.

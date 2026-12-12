@@ -1,0 +1,509 @@
+{
+  "agent-transcript": {
+    "error": "Agent transcript reader not configured. Call setProvider() first.",
+    "methods": [
+      { "name": "canReadTranscript", "operation": "detect", "params": ["input"], "required": 1 },
+      { "name": "readTranscript", "operation": "read", "params": ["input"], "required": 1 }
+    ]
+  },
+  "audit": {
+    "error": "Audit provider not configured. Bond one first using bond('audit', provider).",
+    "methods": [
+      { "name": "log", "operation": "log", "params": ["entry"], "required": 1 },
+      { "name": "query", "operation": "query", "params": ["options"], "required": 1 },
+      {
+        "name": "auditExport",
+        "operation": "export",
+        "params": ["options", "format"],
+        "required": 2
+      }
+    ]
+  },
+  "compliance": {
+    "error": "Compliance provider not configured. Call setProvider() first.",
+    "methods": [
+      {
+        "name": "exportUserData",
+        "operation": "exportUserData",
+        "params": ["userId", "format"],
+        "required": 1
+      },
+      {
+        "name": "deleteUserData",
+        "operation": "deleteUserData",
+        "params": ["userId", "options"],
+        "required": 1
+      },
+      { "name": "getConsent", "operation": "getConsent", "params": ["userId"], "required": 1 },
+      {
+        "name": "setConsent",
+        "operation": "setConsent",
+        "params": ["userId", "consent"],
+        "required": 2
+      },
+      {
+        "name": "getDataProcessingLog",
+        "operation": "getDataProcessingLog",
+        "params": ["userId"],
+        "required": 1
+      }
+    ]
+  },
+  "crypto-prices": {
+    "error": "Crypto-prices provider not configured. Bond one first using bond('crypto-prices', provider).",
+    "methods": [
+      { "name": "listCoins", "operation": "listCoins", "params": ["options"], "required": 0 },
+      {
+        "name": "getPrice",
+        "operation": "getPrice",
+        "params": ["id", "vsCurrency"],
+        "required": 1
+      },
+      {
+        "name": "getHistorical",
+        "operation": "getHistorical",
+        "params": ["id", "days", "vsCurrency"],
+        "required": 2
+      },
+      {
+        "name": "listSupportedSymbols",
+        "operation": "listSupportedSymbols",
+        "params": [],
+        "required": 0
+      },
+      {
+        "name": "getMarketStats",
+        "operation": "getMarketStats",
+        "params": ["id", "vsCurrency"],
+        "required": 1
+      }
+    ]
+  },
+  "document-text": {
+    "error": "Document text provider not configured. Call setProvider() first.",
+    "methods": [
+      {
+        "name": "extractDocumentText",
+        "operation": "extract",
+        "params": ["input", "options"],
+        "required": 1
+      }
+    ]
+  },
+  "drug-database": {
+    "error": "Drug-database provider not configured. Bond one first using bond('drug-database', provider).",
+    "methods": [
+      { "name": "searchDrug", "operation": "searchDrug", "params": ["query"], "required": 1 },
+      { "name": "getDrug", "operation": "getDrug", "params": ["id"], "required": 1 },
+      {
+        "name": "checkInteractions",
+        "operation": "checkInteractions",
+        "params": ["drugIds"],
+        "required": 1
+      },
+      { "name": "getNDCs", "operation": "getNDCs", "params": ["drugId"], "required": 1 }
+    ]
+  },
+  "equity-prices": {
+    "error": "Equity-prices provider not configured. Call setProvider() first.",
+    "methods": [
+      { "name": "getQuote", "operation": "getQuote", "params": ["symbol"], "required": 1 },
+      {
+        "name": "getHistorical",
+        "operation": "getHistorical",
+        "params": ["symbol", "range"],
+        "required": 2
+      },
+      {
+        "name": "getFundamentals",
+        "operation": "getFundamentals",
+        "params": ["symbol"],
+        "required": 1
+      },
+      { "name": "searchSymbol", "operation": "searchSymbol", "params": ["query"], "required": 1 },
+      {
+        "name": "listSupportedExchanges",
+        "operation": "listSupportedExchanges",
+        "params": [],
+        "required": 0
+      }
+    ]
+  },
+  "feature-flags": {
+    "error": "Feature flag provider not configured. Bond one first using bond('feature-flags', provider).",
+    "methods": [
+      {
+        "name": "isEnabled",
+        "operation": "isEnabled",
+        "params": ["flag", "context"],
+        "required": 1
+      },
+      { "name": "getFlag", "operation": "getFlag", "params": ["flag"], "required": 1 },
+      { "name": "setFlag", "operation": "setFlag", "params": ["flag"], "required": 1 },
+      { "name": "getAllFlags", "operation": "getAllFlags", "params": [], "required": 0 },
+      { "name": "deleteFlag", "operation": "deleteFlag", "params": ["flag"], "required": 1 },
+      {
+        "name": "evaluateForUser",
+        "operation": "evaluateForUser",
+        "params": ["userId", "flags"],
+        "required": 1
+      }
+    ]
+  },
+  "flights": {
+    "error": "Flights provider not configured. Bond one first using bond('flights', provider).",
+    "methods": [
+      {
+        "name": "searchFlights",
+        "operation": "searchFlights",
+        "params": ["options"],
+        "required": 1
+      },
+      { "name": "getOffer", "operation": "getOffer", "params": ["offerId"], "required": 1 },
+      { "name": "priceOffer", "operation": "priceOffer", "params": ["offerId"], "required": 1 }
+    ]
+  },
+  "fx-rates": {
+    "error": "FX-rates provider not configured. Call setProvider() first.",
+    "methods": [
+      {
+        "name": "getRate",
+        "operation": "getRate",
+        "params": ["from", "to", "options"],
+        "required": 2
+      },
+      {
+        "name": "getDailyRates",
+        "operation": "getDailyRates",
+        "params": ["options"],
+        "required": 0
+      },
+      {
+        "name": "convert",
+        "operation": "convert",
+        "params": ["amountMinor", "from", "to", "options"],
+        "required": 3
+      },
+      {
+        "name": "listSupportedCurrencies",
+        "operation": "listSupportedCurrencies",
+        "params": [],
+        "required": 0
+      }
+    ]
+  },
+  "hotels": {
+    "error": "Hotels provider not configured. Bond one first using bond('hotels', provider).",
+    "methods": [
+      {
+        "name": "searchHotels",
+        "operation": "searchHotels",
+        "params": ["criteria"],
+        "required": 1
+      },
+      {
+        "name": "getHotelOffers",
+        "operation": "getHotelOffers",
+        "params": ["hotelId", "criteria"],
+        "required": 2
+      },
+      {
+        "name": "bookHotel",
+        "operation": "bookHotel",
+        "params": ["offerId", "guestInfo"],
+        "required": 2
+      }
+    ]
+  },
+  "import-export": {
+    "error": "ImportExport provider not configured. Bond one first using bond('import-export', provider).",
+    "methods": [
+      {
+        "name": "importCSV",
+        "operation": "importCSV",
+        "params": ["table", "data", "options"],
+        "required": 2
+      },
+      {
+        "name": "importJSON",
+        "operation": "importJSON",
+        "params": ["table", "data", "options"],
+        "required": 2
+      },
+      {
+        "name": "exportCSV",
+        "operation": "exportCSV",
+        "params": ["table", "query"],
+        "required": 1
+      },
+      {
+        "name": "exportJSON",
+        "operation": "exportJSON",
+        "params": ["table", "query"],
+        "required": 1
+      },
+      {
+        "name": "exportExcel",
+        "operation": "exportExcel",
+        "params": ["table", "query"],
+        "required": 1
+      },
+      { "name": "getJobStatus", "operation": "getJobStatus", "params": ["jobId"], "required": 1 }
+    ]
+  },
+  "media-streaming": {
+    "error": "Media streaming provider not configured. Bond one first using bond('media-streaming', provider).",
+    "methods": [
+      {
+        "name": "createStream",
+        "operation": "createStream",
+        "params": ["input", "options"],
+        "required": 1
+      },
+      {
+        "name": "transcode",
+        "operation": "transcode",
+        "params": ["input", "profiles"],
+        "required": 2
+      },
+      {
+        "name": "generateManifest",
+        "operation": "generateManifest",
+        "params": ["segments", "options"],
+        "required": 1
+      },
+      {
+        "name": "getSegment",
+        "operation": "getSegment",
+        "params": ["streamId", "segmentIndex"],
+        "required": 2
+      }
+    ]
+  },
+  "nutrition-database": {
+    "error": "Nutrition-database provider not configured. Bond one first using bond('nutrition-database', provider).",
+    "methods": [
+      {
+        "name": "searchFood",
+        "operation": "searchFood",
+        "params": ["query", "options"],
+        "required": 1
+      },
+      {
+        "name": "getFoodByBarcode",
+        "operation": "getFoodByBarcode",
+        "params": ["barcode"],
+        "required": 1
+      },
+      { "name": "getFood", "operation": "getFood", "params": ["id"], "required": 1 }
+    ]
+  },
+  "oauth-client": {
+    "error": "OAuth client provider not configured. Bond one first using bond('oauth-client', provider).",
+    "methods": [
+      {
+        "name": "getAuthorizationUrl",
+        "operation": "getAuthorizationUrl",
+        "params": ["config", "options"],
+        "required": 1
+      },
+      {
+        "name": "getToken",
+        "operation": "getToken",
+        "params": ["config", "code", "options"],
+        "required": 2
+      },
+      {
+        "name": "refreshToken",
+        "operation": "refreshToken",
+        "params": ["config", "token"],
+        "required": 2
+      },
+      {
+        "name": "request",
+        "operation": "request",
+        "params": ["tokens", "url", "options"],
+        "required": 2
+      },
+      {
+        "name": "revokeToken",
+        "operation": "revokeToken",
+        "params": ["config", "token"],
+        "required": 2
+      }
+    ]
+  },
+  "permissions": {
+    "error": "Permissions provider not configured. Bond one first using bond('permissions', provider).",
+    "methods": [
+      {
+        "name": "can",
+        "operation": "can",
+        "params": ["subject", "action", "resource", "context"],
+        "required": 3
+      },
+      {
+        "name": "assign",
+        "operation": "assign",
+        "params": ["subject", "role", "scope"],
+        "required": 2
+      },
+      {
+        "name": "revoke",
+        "operation": "revoke",
+        "params": ["subject", "role", "scope"],
+        "required": 2
+      },
+      { "name": "getRoles", "operation": "getRoles", "params": ["subject"], "required": 1 },
+      { "name": "createRole", "operation": "createRole", "params": ["role"], "required": 1 },
+      { "name": "deleteRole", "operation": "deleteRole", "params": ["roleId"], "required": 1 },
+      {
+        "name": "getPermissions",
+        "operation": "getPermissions",
+        "params": ["role"],
+        "required": 1
+      },
+      {
+        "name": "addPermission",
+        "operation": "addPermission",
+        "params": ["role", "permission"],
+        "required": 2
+      },
+      {
+        "name": "removePermission",
+        "operation": "removePermission",
+        "params": ["role", "permissionId"],
+        "required": 2
+      }
+    ]
+  },
+  "reporting": {
+    "error": "Reporting provider not configured. Call setProvider() first.",
+    "methods": [
+      { "name": "aggregate", "operation": "aggregate", "params": ["query"], "required": 1 },
+      { "name": "timeSeries", "operation": "timeSeries", "params": ["query"], "required": 1 },
+      {
+        "name": "exportReport",
+        "operation": "export",
+        "params": ["query", "format"],
+        "required": 2
+      },
+      { "name": "scheduleReport", "operation": "schedule", "params": ["report"], "required": 1 },
+      {
+        "name": "cancelSchedule",
+        "operation": "cancelSchedule",
+        "params": ["scheduleId"],
+        "required": 1
+      }
+    ]
+  },
+  "screenshots": {
+    "error": "Screenshot provider not configured. Call setProvider() first.",
+    "methods": [
+      { "name": "capture", "operation": "capture", "params": ["source", "options"], "required": 1 }
+    ]
+  },
+  "text-provenance": {
+    "error": "Text provenance provider not configured. Bond one first using bond('text-provenance', provider).",
+    "methods": [
+      { "name": "attributeText", "operation": "attribute", "params": ["input"], "required": 1 }
+    ]
+  },
+  "travel": {
+    "error": "Travel provider not configured. Bond one first using bond('travel', provider).",
+    "methods": [
+      {
+        "name": "searchTripOptions",
+        "operation": "searchTripOptions",
+        "params": ["options"],
+        "required": 1
+      },
+      {
+        "name": "searchActivities",
+        "operation": "searchActivities",
+        "params": ["options"],
+        "required": 1
+      },
+      { "name": "searchCars", "operation": "searchCars", "params": ["options"], "required": 1 }
+    ]
+  },
+  "weather": {
+    "error": "Weather provider not configured. Bond one first using bond('weather', provider).",
+    "methods": [
+      { "name": "getCurrent", "operation": "getCurrent", "params": ["location"], "required": 1 },
+      {
+        "name": "getForecast",
+        "operation": "getForecast",
+        "params": ["location", "days"],
+        "required": 1
+      },
+      {
+        "name": "getHourly",
+        "operation": "getHourly",
+        "params": ["location", "hours"],
+        "required": 1
+      }
+    ]
+  },
+  "web-content": {
+    "error": "Web content provider not configured. Call setProvider() first.",
+    "methods": [
+      {
+        "name": "fetchContent",
+        "operation": "fetch",
+        "params": ["source", "options"],
+        "required": 1
+      },
+      {
+        "name": "extractContent",
+        "operation": "extract",
+        "params": ["source", "options"],
+        "required": 1
+      }
+    ]
+  },
+  "workflow": {
+    "error": "Workflow provider not configured. Bond one first using bond('workflow', provider).",
+    "methods": [
+      {
+        "name": "createWorkflow",
+        "operation": "createWorkflow",
+        "params": ["definition"],
+        "required": 1
+      },
+      {
+        "name": "getWorkflow",
+        "operation": "getWorkflow",
+        "params": ["workflowId"],
+        "required": 1
+      },
+      { "name": "listWorkflows", "operation": "listWorkflows", "params": [], "required": 0 },
+      {
+        "name": "startInstance",
+        "operation": "startInstance",
+        "params": ["workflowId", "data"],
+        "required": 1
+      },
+      {
+        "name": "getInstance",
+        "operation": "getInstance",
+        "params": ["instanceId"],
+        "required": 1
+      },
+      {
+        "name": "transition",
+        "operation": "transition",
+        "params": ["instanceId", "action", "data"],
+        "required": 2
+      },
+      { "name": "getState", "operation": "getState", "params": ["instanceId"], "required": 1 },
+      { "name": "getHistory", "operation": "getHistory", "params": ["instanceId"], "required": 1 },
+      {
+        "name": "getAvailableActions",
+        "operation": "getAvailableActions",
+        "params": ["instanceId"],
+        "required": 1
+      }
+    ]
+  }
+}

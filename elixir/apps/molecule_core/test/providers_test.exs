@@ -1,0 +1,78 @@
+defmodule Molecule.ProvidersTest do
+  use ExUnit.Case
+  alias Molecule.{Provider, Bond}
+
+  defmodule Recorder do
+    # Implement each distinct callback once, including callbacks shared between behaviours.
+    contracts = Molecule.Provider.contracts()
+
+    callbacks =
+      for {_, c} <- contracts,
+          m <- c["methods"],
+          uniq: true,
+          do: {m["operation"], length(m["params"])}
+
+    for {op, n} <- callbacks do
+      args = Macro.generate_arguments(n, __MODULE__)
+
+      def unquote(Molecule.Provider.function(op))(id, unquote_splicing(args)) do
+        if id == :fail, do: raise("upstream failure")
+        %{"operation" => unquote(op), "args" => [unquote_splicing(args)], "id" => id}
+      end
+    end
+  end
+
+  setup_all do
+    {json, 0} = System.cmd("node", [Path.expand("../../../reference/providers.mjs", __DIR__)])
+    %{published: Jason.decode!(json)}
+  end
+
+  for {type, contract} <- Provider.contracts() do
+    @type_name type
+    @api Provider.module(type)
+    @methods contract["methods"]
+    test "published #{@type_name} core dispatch, replacement, optional arguments and failures", %{
+      published: published
+    } do
+      type = @type_name
+      ref = Map.fetch!(published, type)
+
+      on_exit(fn ->
+        Bond.unexpect(type)
+        Bond.unbond_all(type)
+      end)
+
+      refute @api.has_provider?()
+      @api.expect()
+      assert_raise ArgumentError, ref["missing"], &@api.provider!/0
+      assert_raise ArgumentError, ~r/Missing required bond providers/, &Bond.validate!/0
+      assert length(@api.behaviour_info(:callbacks)) == length(@methods)
+
+      for id <- ["one", "two"] do
+        :ok = @api.set_provider(Recorder, id)
+        assert :ok = Bond.validate!()
+        assert @api.has_provider?()
+        assert @api.provider!() == {Recorder, id}
+        rows = Enum.filter(ref["rows"], &(&1["id"] == id))
+        assert MapSet.new(rows, & &1["name"]) == MapSet.new(@methods, & &1["name"])
+
+        for row <- rows do
+          assert apply(@api, Provider.function(row["name"]), row["args"]) == row["result"]
+        end
+      end
+
+      @api.set_provider(Recorder, :fail)
+
+      for m <- @methods do
+        args = List.duplicate(nil, m["required"])
+
+        assert_raise RuntimeError, "upstream failure", fn ->
+          apply(@api, Provider.function(m["name"]), args)
+        end
+      end
+
+      assert Bond.unbond(type)
+      refute @api.has_provider?()
+    end
+  end
+end
