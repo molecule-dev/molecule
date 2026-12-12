@@ -2,7 +2,14 @@ import { setClient } from '@molecule/api-http'
 const name = process.argv[2]
 const prefix = 'OAUTH_' + name.toUpperCase() + '_'
 const config = { CLIENT_ID: 'fixture-client', CLIENT_SECRET: 'fixture-secret' }
-for (const key of ['CLIENT_ID', 'CLIENT_SECRET', 'USER_URL', 'TOKEN_URL', 'AUTHORIZE_URL']) {
+for (const key of [
+  'CLIENT_ID',
+  'CLIENT_SECRET',
+  'USER_URL',
+  'TOKEN_URL',
+  'AUTHORIZE_URL',
+  'EMAILS_URL',
+]) {
   delete process.env[prefix + key]
   if (config[key]) process.env[prefix + key] = config[key]
 }
@@ -73,20 +80,50 @@ const profiles = [
   },
   { id: 'minimal', sub: 'minimal' },
 ]
+if (['github', 'gitlab'].includes(name))
+  profiles.push(
+    {
+      id: 42,
+      login: 'octo',
+      username: 'runner',
+      bio: 'Bio',
+      avatar_url: 'https://example.test/a',
+      email: 'account@example.test',
+      confirmed_at: '2024-02-29T13:13:14.001+01:00',
+    },
+    { id: 1, email: 'bad@example.test', confirmed_at: '2025-02-29T13:13:14Z' },
+  )
 const valid = [200, { access_token: 'fixture-token' }]
 const wrap = (data) => (name === 'twitter' ? { data } : data)
-const replies = profiles.flatMap((p) => [valid, [200, wrap(p)]])
+const addresses = [
+  [403, {}],
+  [200, []],
+  [200, [{ email: 'bad@example.test', verified: false, primary: true }]],
+  [
+    200,
+    [
+      { email: 'alt@example.test', verified: true },
+      { email: 'primary@example.test', verified: true, primary: true },
+    ],
+  ],
+  [200, [{ email: 'only@example.test', verified: true }]],
+]
+const replies = profiles.flatMap((p, i) => [
+  valid,
+  [200, wrap(p)],
+  ...(name === 'github' ? [addresses[i]] : []),
+])
 replies.push(
   [200, {}],
-  [400, { error: 'invalid_grant' }],
+  name === 'github' ? [200, { error: 'bad_verification_code' }] : [400, { error: 'invalid_grant' }],
   valid,
-  [200, wrap({ id: 42, sub: 42 })],
+  [200, wrap({ id: ['github', 'gitlab'].includes(name) ? -1 : 42, sub: 42 })],
   [200, { access_token: 'not valid' }],
 )
 responses.push(...replies)
 const verify = () => provider.verify('fixture-code', 'fixture-verifier', options.redirectUri)
 const results = []
-for (let i = 0; i < 5; i++) results.push(await verify())
+for (let i = 0; i < profiles.length + 2; i++) results.push(await verify())
 const errors = [await failure(verify), await failure(verify)]
 console.log(
   JSON.stringify({ config, options, url, stateError, replies, results, errors, requests }),

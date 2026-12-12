@@ -10,6 +10,12 @@ use Throwable;
 
 abstract class OAuthProvider
 {
+    protected bool $stateFirst {get => false; }
+
+    protected bool $numericId {get => false; }
+
+    protected bool $responseType {get => true; }
+
     protected bool $pkce {get => true; }
 
     protected bool $grant {get => true; }
@@ -37,7 +43,7 @@ abstract class OAuthProvider
     /** @param array<string,string> $config */
     public function __construct(private readonly ClientInterface $http, #[\SensitiveParameter] private readonly array $config = []) {}
 
-    private function option(string $name, string $fallback = ''): string
+    protected function option(string $name, string $fallback = ''): string
     {
         return $this->config[$name] ?? (env('OAUTH_'.strtoupper($this->serverName).'_'.$name) ?: $fallback);
     }
@@ -86,7 +92,12 @@ abstract class OAuthProvider
         if (($options['redirectUri'] ?? '') !== '') {
             $params['redirect_uri'] = $options['redirectUri'];
         }
-        $params['response_type'] = 'code';
+        if ($this->responseType) {
+            $params['response_type'] = 'code';
+        }
+        if ($this->stateFirst) {
+            $params['state'] = $options['state'];
+        }
         $params['scope'] = $this->scope;
         $params['state'] = $options['state'];
         if ($this->pkce && ($options['codeChallenge'] ?? '') !== '') {
@@ -124,6 +135,25 @@ abstract class OAuthProvider
     /** @param array<string,string> $headers
      * @return array<string,mixed>|null */
     private function fetch(string $url, #[\SensitiveParameter] array $headers, #[\SensitiveParameter] ?string $body = null): ?array
+    {
+        $json = $this->requestJson($url, $headers, $body);
+        if ($json === null) {
+            return null;
+        }
+        $record = [];
+        foreach ($json as $key => $value) {
+            if (! is_string($key)) {
+                throw new RuntimeException('Invalid OAuth response.');
+            }
+            $record[$key] = $value;
+        }
+
+        return $record;
+    }
+
+    /** @param array<string,string> $headers
+     * @return array<array-key,mixed>|null */
+    protected function requestJson(string $url, #[\SensitiveParameter] array $headers, #[\SensitiveParameter] ?string $body = null): ?array
     {
         if (! self::validEndpoint($url)) {
             throw new RuntimeException('OAuth endpoint requires HTTP or HTTPS');
@@ -185,12 +215,20 @@ abstract class OAuthProvider
         $url = $this->option('USER_URL', $this->user);
         $data = $this->unwrap($this->fetch($this->userUrl($url), ['authorization' => 'Bearer '.$token]) ?? []);
         $id = $data[$this->subject ? 'sub' : 'id'] ?? null;
+        if ($this->numericId && is_int($id) && $id > 0 && $id <= 9007199254740991) {
+            $id = (string) $id;
+        }
         if (! is_string($id) || trim($id) === '') {
             throw new RuntimeException($this->label.' profile has no valid user ID');
         }
-        $email = self::text($data['email'] ?? null);
+        $email = $this->resolveEmail(self::text($data['email'] ?? null), $token);
 
         return array_filter($this->profile($data, $id, $email) + ['email' => $email, 'oauthServer' => $this->serverName, 'oauthId' => $id, 'oauthData' => $data], static fn ($v) => $v !== null);
+    }
+
+    protected function resolveEmail(?string $public, #[\SensitiveParameter] string $token): ?string
+    {
+        return $public;
     }
 
     protected static function text(mixed $value): ?string

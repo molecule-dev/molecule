@@ -1272,6 +1272,26 @@
       }
     ]
   },
+  "@molecule/api-oauth-github": {
+    "implementation": ["php/packages/oauth-github/src/Providers/GitHubOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_github"
+      }
+    ]
+  },
+  "@molecule/api-oauth-gitlab": {
+    "implementation": ["php/packages/oauth-gitlab/src/Providers/GitLabOAuth.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/OAuthTest.php",
+        "case": "test_gitlab"
+      }
+    ]
+  },
   "@molecule/api-oauth-google": {
     "implementation": ["php/packages/oauth-google/src/Providers/GoogleOAuth.php"],
     "checks": [

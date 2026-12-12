@@ -42,6 +42,8 @@ final class ProviderServiceProvider extends ServiceProvider
             $oauth = match ($package) {
                 '@molecule/api-oauth-discord' => new DiscordOAuth(new Client),
                 '@molecule/api-oauth-facebook' => new FacebookOAuth(new Client),
+                '@molecule/api-oauth-github' => new GitHubOAuth(new Client),
+                '@molecule/api-oauth-gitlab' => new GitLabOAuth(new Client),
                 '@molecule/api-oauth-google' => new GoogleOAuth(new Client),
                 '@molecule/api-oauth-linkedin' => new LinkedInOAuth(new Client),
                 '@molecule/api-oauth-slack' => new SlackOAuth(new Client),

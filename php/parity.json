@@ -4165,7 +4165,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-github/src/Providers/GitHubOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_github"
+        }
+      ],
+      "composer": "molecule/api-oauth-github"
     },
     "@molecule/api-oauth-gitlab": {
       "group": "bonds",
@@ -4179,7 +4188,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/oauth-gitlab/src/Providers/GitLabOAuth.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/OAuthTest.php",
+          "case": "test_gitlab"
+        }
+      ],
+      "composer": "molecule/api-oauth-gitlab"
     },
     "@molecule/api-oauth-google": {
       "group": "bonds",

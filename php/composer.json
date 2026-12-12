@@ -113,6 +113,8 @@
     "molecule/api-oauth-client-generic": "^0.1",
     "molecule/api-oauth-discord": "^0.1",
     "molecule/api-oauth-facebook": "^0.1",
+    "molecule/api-oauth-github": "^0.1",
+    "molecule/api-oauth-gitlab": "^0.1",
     "molecule/api-oauth-google": "^0.1",
     "molecule/api-oauth-linkedin": "^0.1",
     "molecule/api-oauth-slack": "^0.1",

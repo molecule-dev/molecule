@@ -16,6 +16,16 @@ use Symfony\Component\Process\Process;
 
 final class OAuthTest extends TestCase
 {
+    public function test_github(): void
+    {
+        $this->compare('github', Providers\GitHubOAuth::class);
+    }
+
+    public function test_gitlab(): void
+    {
+        $this->compare('gitlab', Providers\GitLabOAuth::class);
+    }
+
     public function test_google(): void
     {
         $this->compare('google', Providers\GoogleOAuth::class);

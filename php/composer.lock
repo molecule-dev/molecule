@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "fe60a884f405779e2a262889c96ca379",
+    "content-hash": "9dc9f7c17aede1e90560dcba6ffd86ca",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4880,6 +4880,60 @@
                 "Apache-2.0"
             ],
             "description": "Facebook OAuth provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-github",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-github",
+                "reference": "80543a24d29c725586a29bf6a11370b015a57378"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "GitHub OAuth provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-oauth-gitlab",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/oauth-gitlab",
+                "reference": "80c8c5ab44e009cf08e149e554fe395248bcbf00"
+            },
+            "require": {
+                "molecule/api-oauth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "GitLab OAuth provider for molecule.dev.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
