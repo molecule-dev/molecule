@@ -1687,7 +1687,7 @@
     "version": "1.0.3",
     "sha256": "bec77f882d363bad08c137ea4eee4d5dfe2feb012032ef51534c029195bec8bb",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-monitoring"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-multi-tenancy-schema": {
     "group": "bonds",
@@ -3162,7 +3162,7 @@
     "version": "1.0.3",
     "sha256": "5470f37c0ab4e046e16d16dab228ca5cb3dd2614b092f9fa07b290ceb5fb91fa",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-multi-tenancy": {
     "group": "core",

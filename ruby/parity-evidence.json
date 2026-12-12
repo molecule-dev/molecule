@@ -2848,5 +2848,37 @@
         "case": "NotificationCenterTest#test_operations"
       }
     ]
+  },
+  "@molecule/api-monitoring": {
+    "status": "verified",
+    "implementation": ["lib/molecule/monitoring.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/monitoring_test.rb",
+        "case": "MonitoringTest#test_registry"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/monitoring_test.rb",
+        "case": "MonitoringTest#test_health"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/monitoring_test.rb",
+        "case": "MonitoringTest#test_http"
+      }
+    ]
+  },
+  "@molecule/api-monitoring-default": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/monitoring.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/monitoring_test.rb",
+        "case": "MonitoringTest#test_health"
+      }
+    ]
   }
 }
