@@ -232,6 +232,7 @@ defmodule MoleculeWeb.Upload.S3 do
   @behaviour MoleculeWeb.Upload
   alias Molecule.Uploads.S3
   alias Molecule.Uploads
+  def name, do: "s3"
   @id ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/
   def config_from_env(env \\ System.get_env()) do
     pick = fn keys, default ->

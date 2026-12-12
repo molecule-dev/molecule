@@ -4337,5 +4337,20 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-feed-rss-parser": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/feed_parser.ex",
+      "elixir/apps/molecule_core/lib/feed.ex",
+      "elixir/apps/molecule_core/lib/podcast.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published feed detection, RSS, Atom, JSON and RDF normalization, generated ids, enclosures and HTML filtering",
+        "path": "elixir/apps/molecule_core/test/feed_parser_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

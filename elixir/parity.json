@@ -3023,7 +3023,19 @@
       "source": "packages/api/utilities/feed-rss-parser",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published feed detection, RSS, Atom, JSON and RDF normalization, generated ids, enclosures and HTML filtering",
+          "path": "elixir/apps/molecule_core/test/feed_parser_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/feed_parser.ex",
+        "elixir/apps/molecule_core/lib/feed.ex",
+        "elixir/apps/molecule_core/lib/podcast.ex"
+      ]
     },
     "@molecule/api-flights": {
       "group": "core",
