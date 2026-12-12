@@ -34,6 +34,65 @@ defmodule Molecule.QueueTest do
     end
   end
 
+  @tag :live
+  test "RabbitMQ preserves subscriptions and queue options across connection and channel loss, rejecting stale receipts" do
+    alias Molecule.Queue.RabbitMQ
+    pid = start_supervised!({RabbitMQ, url: "amqp://guest:guest@127.0.0.1:5672"})
+    Queue.set_provider(RabbitMQ, pid)
+    assert :ok = RabbitMQ.ping(pid)
+    name = "recover-" <> Ecto.UUID.generate()
+    q = Queue.create_queue(name, message_retention_seconds: 45)
+    Queue.publish(q, %{body: "redelivered"})
+    [old] = Queue.receive_many(q)
+    assert :ok = AMQP.Channel.close(:sys.get_state(pid).channel)
+    wait_for_recovery(pid, 100)
+    assert :ok = RabbitMQ.ping(pid)
+    [new] = Queue.receive_many(q)
+    assert old.id == new.id
+    assert {:error, :stale_receipt} = Queue.ack(old)
+    assert :ok = Queue.ack(new)
+    owner = self()
+    cancel = Queue.subscribe(q, fn row -> send(owner, {:got, row.body}) end)
+    Queue.publish(q, %{body: "first"})
+    assert_receive {:got, "first"}, 3000
+    wait_for_ack(pid, 100)
+    assert :ok = AMQP.Connection.close(:sys.get_state(pid).connection)
+    wait_for_recovery(pid, 100)
+    assert :ok = RabbitMQ.ping(pid)
+    Queue.publish(q, %{body: "second"})
+    assert_receive {:got, "second"}, 3000
+    wait_for_ack(pid, 100)
+    assert :ok = cancel.()
+    assert :ok = Queue.delete_queue(name)
+    assert :ok = Queue.delete_queue(name)
+    assert :ok = Queue.close()
+    assert {:error, :disconnected} = RabbitMQ.ping(pid)
+    assert :sys.get_state(pid).timer == nil
+    refute_received {:got, _}
+  end
+
+  defp wait_for_recovery(_, 0), do: flunk("RabbitMQ did not reconnect")
+
+  defp wait_for_recovery(pid, n) do
+    case :sys.get_state(pid).channel do
+      nil ->
+        Process.sleep(40)
+        wait_for_recovery(pid, n - 1)
+
+      ch ->
+        if !Process.alive?(ch.pid), do: wait_for_recovery(pid, n - 1)
+    end
+  end
+
+  defp wait_for_ack(_, 0), do: flunk("Delivery was not acknowledged")
+
+  defp wait_for_ack(pid, n) do
+    if MapSet.size(:sys.get_state(pid).leased) > 0 do
+      Process.sleep(10)
+      wait_for_ack(pid, n - 1)
+    end
+  end
+
   defp exercise(name) do
     value = %{"value" => [42, nil, true]}
     assert {:ok, id} = Queue.send_message(name, value)

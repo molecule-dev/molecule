@@ -1676,7 +1676,7 @@
     ]
   },
   "@molecule/api-queue-rabbitmq": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
     "checks": [
       {
@@ -1688,6 +1688,11 @@
         "mode": "local-live",
         "case": "published rabbitmq batch delivery, receipts, subscriptions and administration",
         "path": "elixir/apps/molecule_core/test/queue_contract_test.exs"
+      },
+      {
+        "mode": "local-live",
+        "path": "elixir/apps/molecule_core/test/queue_test.exs",
+        "case": "RabbitMQ preserves subscriptions and queue options across connection and channel loss, rejecting stale receipts"
       }
     ]
   },

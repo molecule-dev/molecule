@@ -380,33 +380,110 @@ defmodule Molecule.Queue.RabbitMQ do
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
   @impl true
   def init(opts) do
-    with {:ok, connection} <- Connection.open(Keyword.fetch!(opts, :url)),
-         {:ok, channel} <- Channel.open(connection) do
-      Process.monitor(channel.pid)
-      :ok = AMQP.Confirm.select(channel)
-      {:ok, %{connection: connection, channel: channel, queues: [], leased: MapSet.new()}}
-    else
-      {:error, _} -> {:stop, :broker_unavailable}
+    s = %{
+      url: Keyword.fetch!(opts, :url),
+      connection: nil,
+      channel: nil,
+      queues: [],
+      leased: MapSet.new(),
+      timer: nil,
+      attempt: 0,
+      closed: false
+    }
+
+    {:ok, connect(s)}
+  end
+
+  def ping(pid), do: GenServer.call(pid, :ping)
+
+  def register_lifecycle(pid) do
+    Molecule.Lifecycle.register(:readiness, %{
+      name: "rabbitmq",
+      critical: false,
+      timeout_ms: 2500,
+      description: "The broker accepts queue declarations",
+      check: fn -> ping(pid) end
+    })
+
+    Molecule.Lifecycle.register(:shutdown, %{name: "rabbitmq", run: fn -> manage(pid, :close) end})
+  end
+
+  defp connect(s) do
+    case Connection.open(s.url) do
+      {:ok, conn} ->
+        try do
+          {:ok, ch} = Channel.open(conn)
+          :ok = AMQP.Confirm.select(ch)
+          for {name, opts} <- s.queues, do: declare(ch, name, opts)
+          Process.monitor(ch.pid)
+          Process.monitor(conn.pid)
+          %{s | channel: ch, connection: conn, attempt: 0, timer: nil}
+        catch
+          _, _ ->
+            close_connection(conn)
+            retry(s)
+        end
+
+      _ ->
+        retry(s)
+    end
+  catch
+    _, _ -> retry(s)
+  end
+
+  defp close_connection(nil), do: :ok
+
+  defp close_connection(conn) do
+    if Process.alive?(conn.pid), do: Connection.close(conn)
+  catch
+    _, _ -> :ok
+  end
+
+  defp retry(s) do
+    close_connection(s.connection)
+    delay = min(30000, 1000 * Integer.pow(2, min(s.attempt, 5)))
+
+    %{
+      s
+      | connection: nil,
+        channel: nil,
+        leased: MapSet.new(),
+        timer: Process.send_after(self(), :retry, delay),
+        attempt: s.attempt + 1
+    }
+  end
+
+  @impl true
+  def handle_info(:retry, %{closed: false, channel: nil} = s), do: {:noreply, connect(s)}
+
+  def handle_info({:DOWN, _, :process, pid, _}, %{closed: false} = s)
+      when pid == s.channel.pid or pid == s.connection.pid,
+      do: {:noreply, retry(s)}
+
+  def handle_info(_, s), do: {:noreply, s}
+  @impl true
+  def terminate(_, s), do: close_connection(s.connection)
+
+  defp call(pid, msg) do
+    case GenServer.call(pid, msg, 15000) do
+      {:broker_error, reason} -> raise "RabbitMQ #{reason}"
+      value -> value
     end
   end
 
   @impl true
-  def handle_info({:DOWN, _, :process, _, _}, state), do: {:stop, :channel_closed, state}
+  def open(pid, name, opts), do: call(pid, {:open, name, opts})
   @impl true
-  def terminate(_, s), do: Connection.close(s.connection)
-  @impl true
-  def open(pid, name, opts), do: GenServer.call(pid, {:open, name, opts})
-  @impl true
-  def manage(pid, op), do: GenServer.call(pid, op)
+  def manage(pid, op), do: call(pid, op)
   @impl true
   def publish(pid, name, msg),
-    do: GenServer.call(pid, {:publish, name, Jason.encode!(msg.body), Map.drop(msg, [:body])})
+    do: call(pid, {:publish, name, Jason.encode!(msg.body), Map.drop(msg, [:body])})
 
   @impl true
   def send_message(pid, name, body), do: {:ok, publish(pid, open(pid, name, []), %{body: body})}
   @impl true
   def take(pid, name, opts),
-    do: GenServer.call(pid, {:take, name, Keyword.get(opts, :max_messages, 10)})
+    do: call(pid, {:take, name, Keyword.get(opts, :max_messages, 10)})
 
   @impl true
   def receive_message(pid, name) do
@@ -417,7 +494,7 @@ defmodule Molecule.Queue.RabbitMQ do
   end
 
   @impl true
-  def settle(pid, receipt, action), do: GenServer.call(pid, {:settle, receipt, action})
+  def settle(pid, receipt, action), do: call(pid, {:settle, receipt, action})
 
   defp declare(channel, name, opts) do
     args =
@@ -439,7 +516,65 @@ defmodule Molecule.Queue.RabbitMQ do
   end
 
   @impl true
-  def handle_call({:open, name, opts}, _, s) do
+  def handle_call(:list, _, s), do: {:reply, Enum.map(s.queues, &elem(&1, 0)), s}
+
+  def handle_call(:close, _, s) do
+    if s.timer, do: Process.cancel_timer(s.timer)
+    close_connection(s.connection)
+
+    {:reply, :ok,
+     %{
+       s
+       | closed: true,
+         connection: nil,
+         channel: nil,
+         timer: nil,
+         queues: [],
+         leased: MapSet.new()
+     }}
+  end
+
+  def handle_call(:ping, _, %{channel: nil} = s), do: {:reply, {:error, :disconnected}, s}
+
+  def handle_call({:settle, _, _}, _, %{channel: nil} = s),
+    do: {:reply, {:error, :stale_receipt}, s}
+
+  def handle_call({:take, _, _}, _, %{closed: true} = s), do: {:reply, :closed, s}
+  def handle_call(_, _, %{closed: true} = s), do: {:reply, {:broker_error, :closed}, s}
+  def handle_call({:take, _, _}, _, %{channel: nil} = s), do: {:reply, [], s}
+
+  def handle_call({:open, name, opts}, _, %{channel: nil} = s) do
+    opts = if opts == [], do: options(s, name), else: opts
+    {:reply, name, %{s | queues: List.keystore(s.queues, name, 0, {name, opts})}}
+  end
+
+  def handle_call(_, _, %{channel: nil} = s), do: {:reply, {:broker_error, :disconnected}, s}
+
+  def handle_call(op, from, s) do
+    operation(op, from, s)
+  catch
+    _, _ ->
+      reply =
+        case op do
+          {:take, _, _} -> []
+          {:settle, _, _} -> {:error, :stale_receipt}
+          :ping -> {:error, :disconnected}
+          _ -> {:broker_error, :operation_failed}
+        end
+
+      {:reply, reply, retry(s)}
+  end
+
+  defp options(s, name), do: elem(List.keyfind(s.queues, name, 0, {name, []}), 1)
+
+  defp operation(:ping, _, s) do
+    {:ok, _} =
+      Queue.declare(s.channel, "molecule:readiness-probe", durable: false, auto_delete: true)
+
+    {:reply, :ok, s}
+  end
+
+  defp operation({:open, name, opts}, _, s) do
     if !List.keymember?(s.queues, name, 0) or opts != [] do
       declare(s.channel, name, opts)
       {:reply, name, %{s | queues: List.keystore(s.queues, name, 0, {name, opts})}}
@@ -448,26 +583,21 @@ defmodule Molecule.Queue.RabbitMQ do
     end
   end
 
-  def handle_call(:list, _, s), do: {:reply, Enum.map(s.queues, &elem(&1, 0)), s}
-
-  def handle_call(:close, _, s) do
-    for {_, tag, _} <- s.leased, do: Basic.nack(s.channel, tag, requeue: true)
-    {:reply, :ok, %{s | queues: [], leased: MapSet.new()}}
-  end
-
-  def handle_call({:delete, name}, _, s) do
+  defp operation({:delete, name}, _, s) do
+    declare(s.channel, name, options(s, name))
     {:ok, _} = Queue.delete(s.channel, name)
     {:reply, :ok, %{s | queues: List.keydelete(s.queues, name, 0)}}
   end
 
-  def handle_call({:size, name}, _, s), do: {:reply, Queue.message_count(s.channel, name), s}
+  defp operation({:size, name}, _, s), do: {:reply, Queue.message_count(s.channel, name), s}
 
-  def handle_call({:purge, name}, _, s) do
+  defp operation({:purge, name}, _, s) do
     {:ok, _} = Queue.purge(s.channel, name)
     {:reply, :ok, s}
   end
 
-  def handle_call({:publish, name, body, msg}, _, s) do
+  defp operation({:publish, name, body, msg}, _, s) do
+    declare(s.channel, name, options(s, name))
     id = msg[:id] || Ecto.UUID.generate()
     seconds = msg[:delaySeconds] || 0
 
@@ -498,7 +628,7 @@ defmodule Molecule.Queue.RabbitMQ do
     {:reply, id, s}
   end
 
-  def handle_call({:take, name, max}, _, s) do
+  defp operation({:take, name, max}, _, s) do
     if List.keymember?(s.queues, name, 0) do
       rows =
         Enum.reduce_while(1..max//1, [], fn _, acc ->
@@ -542,8 +672,8 @@ defmodule Molecule.Queue.RabbitMQ do
     end
   end
 
-  def handle_call({:settle, {pid, tag, redelivered} = receipt, action}, _, s)
-      when pid == s.channel.pid do
+  defp operation({:settle, {pid, tag, redelivered} = receipt, action}, _, s)
+       when pid == s.channel.pid do
     if MapSet.member?(s.leased, receipt) do
       case action do
         :ack -> Basic.ack(s.channel, tag)
@@ -554,7 +684,7 @@ defmodule Molecule.Queue.RabbitMQ do
     {:reply, :ok, %{s | leased: MapSet.delete(s.leased, receipt)}}
   end
 
-  def handle_call({:settle, _, _}, _, s), do: {:reply, {:error, :stale_receipt}, s}
+  defp operation({:settle, _, _}, _, s), do: {:reply, {:error, :stale_receipt}, s}
   defp decode_headers(rows), do: Map.new(rows, fn {k, t, v} -> {k, decode_value({t, v})} end)
   defp decode_value({:array, values}), do: Enum.map(values, &decode_value/1)
   defp decode_value({:table, rows}), do: decode_headers(rows)
