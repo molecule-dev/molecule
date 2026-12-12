@@ -23,7 +23,7 @@ const emails = [
   { email: 'second@example.test', verified: true },
   { primary: true, email: 'main@example.test', verified: true },
 ]
-for (const id of ['github', 'gitlab', 'discord', 'slack', 'linkedin']) {
+for (const id of ['github', 'gitlab', 'discord', 'slack', 'linkedin', 'facebook', 'twitter']) {
   const prefix = 'OAUTH_' + id.toUpperCase() + '_'
   for (const key of Object.keys(process.env)) if (key.startsWith(prefix)) delete process.env[key]
   const provider = await import('@molecule/api-oauth-' + id)
@@ -53,6 +53,35 @@ for (const id of ['github', 'gitlab', 'discord', 'slack', 'linkedin']) {
     [
       token,
       {
+        ...user,
+        profile_image_url: 'https://test.example/p_normal.png',
+        description: 'description',
+        picture: { data: { url: 'photo' } },
+      },
+      emails,
+    ],
+    [token, { ...user, picture: { data: { is_silhouette: true, url: 'hidden' } } }, emails],
+    [{ httpError: { status: 400, data: { error: 'invalid_grant' } } }],
+    [
+      {
+        httpError: {
+          status: 400,
+          data: { error: 'invalid_request', error_description: 'invalid authorization code' },
+        },
+      },
+    ],
+    [
+      {
+        httpError: {
+          status: 400,
+          data: { error: { type: 'OAuthException', code: 100, error_subcode: 36007 } },
+        },
+      },
+    ],
+    [{ httpError: { status: 401, data: { error: 'invalid_grant' } } }],
+    [
+      token,
+      {
         sub: 's',
         given_name: 'First',
         family_name: 'Last',
@@ -69,11 +98,15 @@ for (const id of ['github', 'gitlab', 'discord', 'slack', 'linkedin']) {
     [token, { id: '   ' }],
     [token, { id: 'a', email: 'test@example.test' }, []],
   ]) {
+    if (id === 'twitter' && answers[1]) answers[1] = { data: answers[1] }
     const calls = []
     const queue = [...answers]
     const respond = async (...args) => {
       calls.push(args)
-      return { data: queue.shift() }
+      const data = queue.shift()
+      if (data?.httpError)
+        throw Object.assign(new Error('provider error'), { response: data.httpError })
+      return { data }
     }
     setClient({ get: respond, post: respond })
     let value

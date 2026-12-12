@@ -3,6 +3,8 @@
 require_relative 'providers/passwords'
 require_relative 'providers/oauth/profiles'
 require_relative 'providers/oauth/openid'
+require_relative 'oauth'
+require_relative 'providers/oauth/social'
 require_relative 'providers/transcripts/autodetect'
 require_relative 'providers/http_fetch'
 require_relative 'providers/config_env'
@@ -38,6 +40,8 @@ module Molecule
   module Providers
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
+      'oauth-facebook' => [:oauth, -> { OAuth::Facebook.new }],
+      'oauth-twitter' => [:oauth, -> { OAuth::Twitter.new }],
       'oauth-github' => [:oauth, -> { OAuth::GitHub.new }],
       'oauth-gitlab' => [:oauth, -> { OAuth::GitLab.new }],
       'oauth-discord' => [:oauth, -> { OAuth::Discord.new }],
@@ -127,7 +131,7 @@ module Molecule
     end
 
     def self.install_instance(slot, instance)
-      return Bond.bond(slot, instance.server_name, instance) if slot == :oauth
+      return Molecule::OAuth.register(instance) if slot == :oauth
       return GitProvider.register(instance) if slot == :'git-provider'
       return Bond.bond(slot, instance.name, instance) if slot == :notifications
 

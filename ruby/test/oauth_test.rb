@@ -6,7 +6,35 @@ require_relative '../lib/molecule/providers'
 require_relative '../lib/molecule/providers/oauth/profiles'
 require_relative '../lib/molecule/providers/oauth/openid'
 
+# Normalization of the published TypeScript declarations for comparison with Ruby types.
+module OAuthDeclarations
+  private
+
+  def declarations
+    raw, status = Open3.capture2('node', File.join(__dir__, 'reference/oauth-types.mjs'))
+    assert status.success?
+    JSON.parse(raw, symbolize_names: true)
+  end
+
+  def expected_fields
+    names = { String => 'string', Hash => 'Record<string, unknown>', [TrueClass, FalseClass] => 'boolean' }
+    Molecule::OAuth::USER_FIELDS.to_h do |name, type|
+      [name, [names.fetch(type), !Molecule::OAuth::REQUIRED.include?(name)]]
+    end
+  end
+
+  def check_signature(types)
+    verifier = '(code: string, codeVerifier?: string, redirectUri?: string) => Promise<OAuthUserProps | null>'
+    assert_equal verifier, types.fetch(:OAuthVerifier)
+    assert_equal '(params: OAuthAuthorizeUrlParams) => string | null', types.fetch(:OAuthAuthorizeUrlBuilder)
+    assert_equal %i[req opt opt], Molecule::Providers::OAuth::GitHub.new.method(:verify).parameters.map(&:first)
+    assert_equal %i[keyreq key key key], Molecule::Providers::OAuth::GitHub.new.method(:get_authorize_url).parameters.map(&:first)
+  end
+end
+
 class OAuthTest < Minitest::Test
+  include OAuthDeclarations
+
   OAuth = Molecule::Providers::OAuth
   raw, _, status = Open3.capture3('node', File.join(__dir__, 'reference/oauth.mjs'))
   raise 'Published OAuth providers unavailable' unless status.success?
@@ -30,8 +58,20 @@ class OAuthTest < Minitest::Test
     @calls << args
     value = @queue.shift
     raise value if value.is_a?(Exception)
+    if value.is_a?(Hash) && value[:httpError]
+      raise Molecule::HTTP::Error.new('provider error', request: {}, response: value[:httpError])
+    end
 
     { data: value }
+  end
+
+  def test_interface
+    types = declarations
+    assert_equal expected_fields, types.fetch(:OAuthUserProps)
+    assert_equal %i[serverName verify getAuthorizeUrl], types.fetch(:OAuthProviderConfig).keys
+    assert_equal %i[redirectUri state codeChallenge codeChallengeMethod], types.fetch(:OAuthAuthorizeUrlParams).keys
+    check_signature(types)
+    check_flow
   end
 
   def test_registration
@@ -39,6 +79,8 @@ class OAuthTest < Minitest::Test
     REF.each_key { |key| assert_equal key.to_s, Molecule::Bond.get(:oauth, key.to_s).server_name }
   end
 
+  def test_facebook = exercise(OAuth::Facebook)
+  def test_twitter = exercise(OAuth::Twitter)
   def test_github = exercise(OAuth::GitHub)
   def test_gitlab = exercise(OAuth::GitLab)
   def test_discord = exercise(OAuth::Discord)
@@ -46,6 +88,25 @@ class OAuthTest < Minitest::Test
   def test_linkedin = exercise(OAuth::LinkedIn)
 
   private
+
+  def check_flow
+    ref = REF.fetch(:github)
+    Molecule::OAuth.register(OAuth::GitHub.new(env: ref.fetch(:env).transform_keys(&:to_s)))
+    assert_equal ref[:urls][1], Molecule::OAuth.authorize('github', **PROOF)
+    verify_profile(ref[:tests].first)
+  end
+
+  def verify_profile(test)
+    @calls = []
+    @queue = test[:answers].dup
+    assert_equal test[:value], Molecule::OAuth.verify('github', *test[:args])
+    check_invalid(test[:value])
+  end
+
+  def check_invalid(profile)
+    profile.each_key { |key| refute Molecule::OAuth.valid?(profile.merge(key => nil)) }
+    Molecule::OAuth::REQUIRED.each { |key| refute Molecule::OAuth.valid?(profile.except(key)) }
+  end
 
   def exercise(klass)
     provider = klass.new(env: {})

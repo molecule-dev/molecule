@@ -73,7 +73,7 @@ module Molecule
         end
 
         def verify(code, verifier, redirect)
-          @secrets = [@provider.setting('CLIENT_SECRET'), code, verifier]
+          @secrets = [code, verifier, *@provider.sensitive]
           token = exchange(code, verifier, redirect)
           return unless token
 
@@ -113,7 +113,10 @@ module Molecule
 
         def handle_error(error)
           response = error.response if error.respond_to?(:response)
-          return missing(response[:data][:error]) if rejected?(response)
+          if rejected?(response)
+            @provider.report(@operation, 'OAuthGrantRejected')
+            return nil
+          end
 
           @provider.report(@operation, @failure)
           raise Error.new(sanitize(error.message), response&.dig(:status)), cause: nil
@@ -122,7 +125,7 @@ module Molecule
         def rejected?(response)
           @operation == 'exchangeCodeForTokens' && @provider.rejection == 'invalid_grant' &&
             response&.dig(:status) == 400 && response[:data].is_a?(Hash) &&
-            @provider.rejected_code?(response[:data][:error])
+            @provider.rejected_response?(response[:data])
         end
 
         def sanitize(message)
@@ -151,6 +154,9 @@ module Molecule
         def endpoint(key) = setting(key) || self.class::URLS.fetch(key)
         def rejection = 'invalid_grant'
         def rejected_code?(value) = value == rejection
+        def rejected_response?(data) = rejected_code?(data[:error])
+        def sensitive = [setting('CLIENT_SECRET')]
+        def token_headers = FORM.dup
         def access_token(data) = data[:access_token]
         def verify(code, verifier = nil, redirect = nil) = Exchange.new(self).verify(code, verifier, redirect)
 
@@ -171,7 +177,7 @@ module Molecule
         def request_token(code, verifier, redirect)
           params = token_params(code, verifier, redirect)
           body = URI.encode_www_form(params.select { |_, value| present(value) })
-          Molecule::HTTP.post(endpoint('TOKEN_URL'), body, **OPTIONS, headers: FORM.dup).fetch(:data)
+          Molecule::HTTP.post(endpoint('TOKEN_URL'), body, **OPTIONS, headers: token_headers).fetch(:data)
         end
 
         def user_info(token) = fetch('USER_URL', token)

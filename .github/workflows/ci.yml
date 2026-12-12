@@ -141,7 +141,7 @@ jobs:
             -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
             -v "$(go env GOPATH)/bin/minio:/bin/minio:ro" \
             --entrypoint /bin/minio debian:trixie-slim server /data
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:9000/minio/health/live
+          curl --retry 30 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:9000/minio/health/live
       - name: Run Minitest contracts against npm and Docker
         env:
           MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ruby-conformance

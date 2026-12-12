@@ -3517,5 +3517,54 @@
         "case": "OAuthTest#test_registration"
       }
     ]
+  },
+  "@molecule/api-oauth-facebook": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/oauth/base.rb",
+      "lib/molecule/providers/oauth/social.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_facebook"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_registration"
+      }
+    ]
+  },
+  "@molecule/api-oauth-twitter": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/oauth/base.rb",
+      "lib/molecule/providers/oauth/social.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_twitter"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_registration"
+      }
+    ]
+  },
+  "@molecule/api-oauth": {
+    "status": "verified",
+    "implementation": ["lib/molecule/oauth.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/oauth_test.rb",
+        "case": "OAuthTest#test_interface"
+      }
+    ]
   }
 }

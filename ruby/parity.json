@@ -1806,7 +1806,7 @@
       "@molecule/api-oauth",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-oauth-github": {
     "group": "bonds",
@@ -1904,7 +1904,7 @@
       "@molecule/api-oauth",
       "@molecule/api-secrets"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ocr-llm": {
     "group": "bonds",
@@ -3239,7 +3239,7 @@
     "version": "1.1.2",
     "sha256": "612933ce15cd3fb0a583bdcd1a5fd9a5da56a6f2e27c7410476a7ef972b52239",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-ocr": {
     "group": "core",
