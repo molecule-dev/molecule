@@ -89,10 +89,12 @@ const out = {}
 
   const hbsProv = tplHbs.createProvider({ helpers: { shout: (s) => String(s).toUpperCase() } })
   hbsProv.registerPartial('greet', 'Hi {{name}}')
-  const hbsOut = await hbsProv.render(
-    '{{> greet}} {{#if ok}}{{shout tag}}{{/if}} {{{raw}}}',
-    { name: '<b>Ada</b>', ok: true, tag: 'go', raw: '<i>ok</i>' },
-  )
+  const hbsOut = await hbsProv.render('{{> greet}} {{#if ok}}{{shout tag}}{{/if}} {{{raw}}}', {
+    name: '<b>Ada</b>',
+    ok: true,
+    tag: 'go',
+    raw: '<i>ok</i>',
+  })
   const hbsComp = await hbsProv.compile('Hello {{who}}')
   const hbsCompOut = await hbsProv.renderCompiled(hbsComp, { who: 'World' })
 
@@ -121,9 +123,19 @@ const out = {}
     jimp: { fmts: jimpFmts, webpErr: jimpWebpErr },
     sharp: { hasCreate: sharpHasCreate },
     hls: { m3u8, master, badComp: hlsBadComp, badIdx: hlsBadIdx },
-    pdfkit: { isPdf: pdfBuf.subarray(0, 5).toString('utf8') === '%PDF-', pages: pdfPages, mergedPages: pdfMergedPages },
+    pdfkit: {
+      isPdf: pdfBuf.subarray(0, 5).toString('utf8') === '%PDF-',
+      pages: pdfPages,
+      mergedPages: pdfMergedPages,
+    },
     pdfPupp: { dpiErr: puppDpiErr, qualErr: puppQualErr },
-    shotPupp: { limits: shotPupp.SCREENSHOT_LIMITS, dims: shotDims, bothErr: shotBothErr, budgetErr: shotBudgetErr, badUrlErr: shotBadUrlErr },
+    shotPupp: {
+      limits: shotPupp.SCREENSHOT_LIMITS,
+      dims: shotDims,
+      bothErr: shotBothErr,
+      budgetErr: shotBudgetErr,
+      badUrlErr: shotBadUrlErr,
+    },
     hbs: { out: hbsOut, compOut: hbsCompOut },
     mjml: { hasHtml: mjmlOut.includes('<!doctype html>') && mjmlOut.includes('Hi Ada') },
     readability: {
@@ -171,7 +183,9 @@ const out = {}
   }
   const svgRes = await canvasRender.renderCanvasDocument(canvasDoc, { format: 'svg' })
   const pdfRes = await canvasRender.renderCanvasDocument(canvasDoc, { format: 'pdf' })
-  const canvasBadFmt = await catchMsg(() => canvasRender.renderCanvasDocument(canvasDoc, { format: 'bmp' }))
+  const canvasBadFmt = await catchMsg(() =>
+    canvasRender.renderCanvasDocument(canvasDoc, { format: 'bmp' }),
+  )
 
   const pptxName = exportPptx.sanitizeFilename('Q4: Sales / Report?')
   const pptxMimePng = exportPptx.sniffImageMime(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]))
@@ -196,10 +210,7 @@ const out = {}
     imgComp.parseCssColor('transparent'),
     imgComp.parseCssColor('nope'),
   ]
-  const compMeta = [
-    imgComp.contentTypeForFormat('jpeg'),
-    imgComp.extensionForFormat('jpeg'),
-  ]
+  const compMeta = [imgComp.contentTypeForFormat('jpeg'), imgComp.extensionForFormat('jpeg')]
 
   const vidArgs = videoRender.buildFfmpegArgs({
     jobId: 'vrj_0123456789abcdef',
@@ -287,8 +298,12 @@ const out = {}
     dbRemote.isMutating('/* c */ INSERT INTO t VALUES (1)'),
   ]
   const dbQuote = dbRemote.quoteIdentifier('my"table')
-  const dbSchemeErr = await catchMsg(() => dbRemote.serverTarget('socket:///var/run/pg', 'postgresql'))
-  const dbPrivErr = await catchMsg(() => dbRemote.serverTarget('postgresql://u:p@127.0.0.1:5432/db', 'postgresql'))
+  const dbSchemeErr = await catchMsg(() =>
+    dbRemote.serverTarget('socket:///var/run/pg', 'postgresql'),
+  )
+  const dbPrivErr = await catchMsg(() =>
+    dbRemote.serverTarget('postgresql://u:p@127.0.0.1:5432/db', 'postgresql'),
+  )
   const dbSqlNoRoots = await catchMsg(() => dbRemote.sqliteFileWithin('/tmp/a.db', []))
 
   const sh = new formula.Sheet()
@@ -311,13 +326,24 @@ const out = {}
   const imapFlat = imap.flattenBodyStructure({
     childNodes: [
       { part: '1', type: 'text/plain', size: 12 },
-      { part: '2', type: 'application/pdf', disposition: 'attachment', dispositionParameters: { filename: 'inv.pdf' }, size: 42 },
+      {
+        part: '2',
+        type: 'application/pdf',
+        disposition: 'attachment',
+        dispositionParameters: { filename: 'inv.pdf' },
+        size: 42,
+      },
     ],
   })
   const imapHasAtt = imap.detectHasAttachments({
     childNodes: [
       { part: '1', type: 'text/plain' },
-      { part: '2', type: 'application/pdf', disposition: 'attachment', dispositionParameters: { filename: 'inv.pdf' } },
+      {
+        part: '2',
+        type: 'application/pdf',
+        disposition: 'attachment',
+        dispositionParameters: { filename: 'inv.pdf' },
+      },
     ],
   })
 
@@ -336,7 +362,9 @@ const out = {}
 
   const oeProv = oembedPkg.findProvider('https://youtu.be/abc123')
   const oeEndpoint = oembedPkg.buildProviderEndpoint(oeProv, 'https://youtu.be/abc123', 640, 360)
-  const oeSan = oembedPkg.sanitizeHtml('<iframe src="https://ok"></iframe><script>alert(1)</script><a href="javascript:evil()" onclick="x()">hi</a>')
+  const oeSan = oembedPkg.sanitizeHtml(
+    '<iframe src="https://ok"></iframe><script>alert(1)</script><a href="javascript:evil()" onclick="x()">hi</a>',
+  )
 
   const oaDoc = openapi.defineOpenApi({ info: { title: 'Demo API', version: '1.0.0' } })
   const oaOp = openapi.routeToOperation({
@@ -349,17 +377,29 @@ const out = {}
         type: 'object',
         required: ['name'],
         additionalProperties: false,
-        properties: { name: { type: 'string', minLength: 1 }, count: { type: 'integer', minimum: 0 } },
+        properties: {
+          name: { type: 'string', minLength: 1 },
+          count: { type: 'integer', minimum: 0 },
+        },
       },
     },
     response: { 201: { type: 'object', properties: { ok: { type: 'boolean' } } } },
   })
   openapi.addRouteToDoc(oaDoc, { method: 'post', path: '/items/:id' }, oaOp)
-  const oaOk = openapi.validateRequest(oaOp, { params: { id: 'ab' }, body: { name: 'pen', count: 3 } })
+  const oaOk = openapi.validateRequest(oaOp, {
+    params: { id: 'ab' },
+    body: { name: 'pen', count: 3 },
+  })
   const oaBad = openapi.validateRequest(oaOp, { params: { id: 'a' }, body: { extra: 1 } })
 
   out.netFormulaOpenApi = {
-    dbRemote: { mut: dbMut, quote: dbQuote, schemeErr: dbSchemeErr, privErr: dbPrivErr, sqlNoRoots: dbSqlNoRoots },
+    dbRemote: {
+      mut: dbMut,
+      quote: dbQuote,
+      schemeErr: dbSchemeErr,
+      privErr: dbPrivErr,
+      sqlNoRoots: dbSqlNoRoots,
+    },
     formula: {
       b1: sh.getValue('B1'),
       b2: sh.getValue('B2'),
@@ -369,9 +409,20 @@ const out = {}
       colLet: fColLet,
     },
     gitWs: { skip: gwSkip, reasons: gwReasons, mismatches: gwMismatches },
-    imap: { hdrs: imapHdrs, flatLen: imapFlat.length, textKind: imap.classifyTextPart(imapFlat[0]), attFlag: imap.isAttachmentPart(imapFlat[1]), hasAtt: imapHasAtt },
+    imap: {
+      hdrs: imapHdrs,
+      flatLen: imapFlat.length,
+      textKind: imap.classifyTextPart(imapFlat[0]),
+      attFlag: imap.isAttachmentPart(imapFlat[1]),
+      hasAtt: imapHasAtt,
+    },
     linkPrev: { ua: linkPrev.DEFAULT_USER_AGENT, priv: lpPriv, parsed: lpParsed },
-    oembed: { ua: oembedPkg.DEFAULT_USER_AGENT, provName: oeProv?.name, endpoint: oeEndpoint, san: oeSan },
+    oembed: {
+      ua: oembedPkg.DEFAULT_USER_AGENT,
+      provName: oeProv?.name,
+      endpoint: oeEndpoint,
+      san: oeSan,
+    },
     openapi: {
       ver: oaDoc.openapi,
       pathKeys: Object.keys(oaDoc.paths),

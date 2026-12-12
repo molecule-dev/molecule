@@ -2137,7 +2137,15 @@
         "@molecule/api-workflow",
         "@molecule/api-workflow-database"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/server_defaults_test.exs",
+          "case": "published express and hono default bonds and server wiring match npm contracts"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_web/lib/server_defaults.ex"]
     },
     "@molecule/api-bonds-default-fastify": {
       "group": "infrastructure",
@@ -2199,7 +2207,15 @@
         "@molecule/api-resource-user",
         "@molecule/api-server-default-hono"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/server_defaults_test.exs",
+          "case": "published express and hono default bonds and server wiring match npm contracts"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_web/lib/server_defaults.ex"]
     },
     "@molecule/api-bonds-default-nestjs": {
       "group": "infrastructure",
@@ -7531,7 +7547,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource": {
       "group": "infrastructure",
@@ -7589,7 +7613,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-address": {
       "group": "resources",
@@ -7629,7 +7661,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-ai-models": {
       "group": "resources",
@@ -7664,7 +7704,15 @@
         "@molecule/api-locales-resource-api-key",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "1-8. Platform resources (api-key, device-auth-token, feature-flag, firmware, share, status-page, version-history, trash) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_platform.ex"]
     },
     "@molecule/api-resource-article": {
       "group": "resources",
@@ -7680,7 +7728,15 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-booking": {
       "group": "resources",
@@ -7692,7 +7748,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-bookmark": {
       "group": "resources",
@@ -7729,7 +7793,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-comment": {
       "group": "resources",
@@ -7771,7 +7843,15 @@
         "@molecule/api-locales-resource-course",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-resource-device": {
       "group": "resources",
@@ -7804,7 +7884,15 @@
       "source": "packages/api/resources/device-auth-token",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-database", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "1-8. Platform resources (api-key, device-auth-token, feature-flag, firmware, share, status-page, version-history, trash) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_platform.ex"]
     },
     "@molecule/api-resource-event-type": {
       "group": "resources",
@@ -7816,7 +7904,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-feature-flag": {
       "group": "resources",
@@ -7828,7 +7924,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "1-8. Platform resources (api-key, device-auth-token, feature-flag, firmware, share, status-page, version-history, trash) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_platform.ex"]
     },
     "@molecule/api-resource-firmware": {
       "group": "resources",
@@ -7842,7 +7946,15 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "1-8. Platform resources (api-key, device-auth-token, feature-flag, firmware, share, status-page, version-history, trash) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_platform.ex"]
     },
     "@molecule/api-resource-follow": {
       "group": "resources",
@@ -7880,7 +7992,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-grade": {
       "group": "resources",
@@ -7894,7 +8014,15 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-resource-inventory": {
       "group": "resources",
@@ -7906,7 +8034,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-invoice": {
       "group": "resources",
@@ -7918,7 +8054,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-journal-entry": {
       "group": "resources",
@@ -7932,7 +8076,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-medication": {
       "group": "resources",
@@ -7944,7 +8096,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-resource-meeting": {
       "group": "resources",
@@ -7956,7 +8116,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-resource-message": {
       "group": "resources",
@@ -7970,7 +8138,15 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-notification": {
       "group": "resources",
@@ -8001,7 +8177,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-payment": {
       "group": "resources",
@@ -8015,7 +8199,15 @@
         "@molecule/api-payments",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-payment-method": {
       "group": "resources",
@@ -8030,7 +8222,15 @@
         "@molecule/api-resource",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-product": {
       "group": "resources",
@@ -8045,7 +8245,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-project": {
       "group": "resources",
@@ -8060,7 +8268,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-resource-property": {
       "group": "resources",
@@ -8074,7 +8290,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-reaction": {
       "group": "resources",
@@ -8110,7 +8334,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-resource-review": {
       "group": "resources",
@@ -8149,7 +8381,15 @@
         "@molecule/api-resource",
         "@molecule/api-resource-property"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "19-29. Commerce resources (booking, cart, event-type, inventory, invoice, order, payment, payment-method, product, property, room-type) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_commerce.ex"]
     },
     "@molecule/api-resource-share": {
       "group": "resources",
@@ -8161,7 +8401,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "1-8. Platform resources (api-key, device-auth-token, feature-flag, firmware, share, status-page, version-history, trash) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_platform.ex"]
     },
     "@molecule/api-resource-status-page": {
       "group": "resources",
@@ -8175,7 +8423,15 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "1-8. Platform resources (api-key, device-auth-token, feature-flag, firmware, share, status-page, version-history, trash) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_platform.ex"]
     },
     "@molecule/api-resource-subscriber": {
       "group": "resources",
@@ -8188,7 +8444,15 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-tag": {
       "group": "resources",
@@ -8228,7 +8492,15 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-resource-template": {
       "group": "resources",
@@ -8240,7 +8512,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-resource-thread": {
       "group": "resources",
@@ -8252,7 +8532,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-user": {
       "group": "resources",
@@ -8338,7 +8626,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "1-8. Platform resources (api-key, device-auth-token, feature-flag, firmware, share, status-page, version-history, trash) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_platform.ex"]
     },
     "@molecule/api-resource-wiki-page": {
       "group": "resources",
@@ -8352,7 +8648,15 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "9-18. Engagement resources (reputation, activity-feed, ai-conversation, article, forum-thread, message, thread, subscriber, wiki-page, journal-entry) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_engagement.ex"]
     },
     "@molecule/api-resource-workspace": {
       "group": "resources",
@@ -8365,7 +8669,15 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "30-38. Productivity resources (course, grade, medication, meeting, project, readings, task, template, workspace) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_productivity.ex"]
     },
     "@molecule/api-scheduler": {
       "group": "core",
@@ -8726,7 +9038,15 @@
         "@molecule/api-process-lifecycle-express",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/server_defaults_test.exs",
+          "case": "published express and hono default bonds and server wiring match npm contracts"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_web/lib/server_defaults.ex"]
     },
     "@molecule/api-server-default-fastify": {
       "group": "infrastructure",
@@ -8758,7 +9078,15 @@
         "@molecule/api-middleware-cors",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/server_defaults_test.exs",
+          "case": "published express and hono default bonds and server wiring match npm contracts"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_web/lib/server_defaults.ex"]
     },
     "@molecule/api-server-default-nestjs": {
       "group": "infrastructure",
@@ -9194,7 +9522,15 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_core/test/wave_f_resources_test.exs",
+          "case": "1-8. Platform resources (api-key, device-auth-token, feature-flag, firmware, share, status-page, version-history, trash) match npm"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/resources_platform.ex"]
     },
     "@molecule/api-travel": {
       "group": "core",

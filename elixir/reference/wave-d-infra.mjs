@@ -133,13 +133,26 @@ const out = {}
   const flyDur = drFly.parseFlyDurationMs('1m30s')
   const flyMachines = drFly.parseFlyMachineList(
     JSON.stringify([
-      { id: '0123456789abcd', state: 'started', instance_id: 'v1', config: { image: 'reg/app:1', services: [{ checks: [{ grace_period: '15s' }] }] } },
+      {
+        id: '0123456789abcd',
+        state: 'started',
+        instance_id: 'v1',
+        config: { image: 'reg/app:1', services: [{ checks: [{ grace_period: '15s' }] }] },
+      },
     ]),
   )
   const homo = drFly.assertHomogeneousFlyMachines(flyMachines, 'my-app')
   const sigCmd = drSandbox.sigtermNodeProcessesCommand(5000)
-  const s3Mime = [dtS3.contentTypeFor('/index.html'), dtS3.contentTypeFor('/app.wasm'), dtS3.contentTypeFor('/data.unknown')]
-  const s3Invalid = [Boolean(dtS3.invalidSitePath('no-slash')), Boolean(dtS3.invalidSitePath('/a/../b')), dtS3.invalidSitePath('/ok.js')]
+  const s3Mime = [
+    dtS3.contentTypeFor('/index.html'),
+    dtS3.contentTypeFor('/app.wasm'),
+    dtS3.contentTypeFor('/data.unknown'),
+  ]
+  const s3Invalid = [
+    Boolean(dtS3.invalidSitePath('no-slash')),
+    Boolean(dtS3.invalidSitePath('/a/../b')),
+    dtS3.invalidSitePath('/ok.js'),
+  ]
   const stgArt = stgCompose.generateApiDeploymentArtifacts({ port: 4000 })
   const userFix = testingPkg.createUserFixture({ name: 'Ada' })
   const mockSeed = mockSrv.seedFromPath('blog', '/api/posts')
@@ -168,7 +181,9 @@ const out = {}
   const d1MissingErr = await catchMsg(() => dbD1.createPool({}))
   const duckCaps = supportOf(dbDuckdb.sqlCapabilities)
   const duckDdl = dbDuckdb.translateDdlToDuckdb
-    ? dbDuckdb.translateDdlToDuckdb('CREATE UNIQUE INDEX idx_u ON "t" ("email") WHERE "deleted" IS NULL;')
+    ? dbDuckdb.translateDdlToDuckdb(
+        'CREATE UNIQUE INDEX idx_u ON "t" ("email") WHERE "deleted" IS NULL;',
+      )
     : null
   const mdMissingErr = await catchMsg(() => {
     const prev = process.env.MOTHERDUCK_TOKEN
@@ -182,7 +197,10 @@ const out = {}
   out.dbEngines = {
     d1: { missingErr: Boolean(d1MissingErr), caps: supportOf(dbD1.sqlCapabilities) },
     duckdb: { caps: duckCaps, duckDdl },
-    motherduck: { missingErr: Boolean(mdMissingErr), caps: supportOf(dbMotherduck.sqlCapabilities) },
+    motherduck: {
+      missingErr: Boolean(mdMissingErr),
+      caps: supportOf(dbMotherduck.sqlCapabilities),
+    },
     pglite: { caps: supportOf(dbPglite.sqlCapabilities) },
   }
 }
@@ -214,7 +232,12 @@ const out = {}
     projectId: 'proj-1',
     createdAt: '2026-04-01T00:00:00.000Z',
     parts: [
-      { path: 'src/index.ts', content: Buffer.from('export const x = 1\n'), mode: 0o644, kind: 'code' },
+      {
+        path: 'src/index.ts',
+        content: Buffer.from('export const x = 1\n'),
+        mode: 0o644,
+        kind: 'code',
+      },
     ],
   })
   const restored = await arch.restore({ projectId: 'proj-1', storageId: archived.storageId })
@@ -232,7 +255,11 @@ const out = {}
     d1Kind: paD1.KIND,
     duckdbKind: paDuckdb.KIND,
     motherduckKind: paMotherduck.KIND,
-    mysql: { kind: paMysql.KIND, database: mysqlConn.database, hasPwdEnv: Boolean(mysqlConn.env?.MYSQL_PWD) },
+    mysql: {
+      kind: paMysql.KIND,
+      database: mysqlConn.database,
+      hasPwdEnv: Boolean(mysqlConn.env?.MYSQL_PWD),
+    },
     pg: { kind: paPg.KIND, database: pgConn.database, pgHost: pgConn.env?.PGHOST },
     sqliteKind: paSqlite.KIND,
     pglite: { kind: paPglite.KIND, dumpFormat: paPglite.DUMP_FORMAT },
@@ -241,23 +268,40 @@ const out = {}
 
 // 29-35. Queues, Cron, Scheduler
 {
-  const badCronUrl = await catchMsg(() => cronBullmq.createProvider({ connection: { url: 'http://bad' } }))
+  const badCronUrl = await catchMsg(() =>
+    cronBullmq.createProvider({ connection: { url: 'http://bad' } }),
+  )
   const nc = cronNode.createProvider()
   const badCronExpr = await catchMsg(() => nc.schedule('bad', 'not-a-cron', () => {}))
   let ncRuns = 0
-  const ncId = await nc.schedule('demo', '0 * * * *', () => { ncRuns++ }, { maxRuns: 1 })
+  const ncId = await nc.schedule(
+    'demo',
+    '0 * * * *',
+    () => {
+      ncRuns++
+    },
+    { maxRuns: 1 },
+  )
   await nc.runNow(ncId)
   const ncLimitErr = await catchMsg(() => nc.runNow(ncId))
   await nc.close()
 
   const cf = schedCf.createProvider()
   let cfRuns = 0
-  cf.schedule({ name: 't1', intervalMs: 1000, handler: () => { cfRuns++ } })
+  cf.schedule({
+    name: 't1',
+    intervalMs: 1000,
+    handler: () => {
+      cfRuns++
+    },
+  })
   cf.start()
   const cfStatuses = await cf.runDueTasks()
 
   const sd = schedDef.createProvider({ staggerMs: 0 })
-  const badInterval = await catchMsg(() => sd.schedule({ name: 'bad', intervalMs: 0, handler: () => {} }))
+  const badInterval = await catchMsg(() =>
+    sd.schedule({ name: 'bad', intervalMs: 0, handler: () => {} }),
+  )
   sd.stop()
 
   const pgKey = schedPg.advisoryKeyForTask ? schedPg.advisoryKeyForTask('nightly-rollup') : null
@@ -323,7 +367,10 @@ const out = {}
   const casP = permCasbin.createProvider()
   await casP.createRole({ name: 'editor', permissions: [{ action: 'write', resource: 'post' }] })
   await casP.assign('alice', 'editor')
-  const casCan = [await casP.can('alice', 'write', 'post'), await casP.can('alice', 'delete', 'post')]
+  const casCan = [
+    await casP.can('alice', 'write', 'post'),
+    await casP.can('alice', 'delete', 'post'),
+  ]
   const casAbacErr = await catchMsg(() =>
     casP.addPermission('editor', { action: 'edit', resource: 'post', conditions: { owner: true } }),
   )
@@ -336,7 +383,12 @@ const out = {}
     sEs: { esTextFilterErr },
     sPgHasCreate: typeof sPg.createProvider === 'function',
     sSqliteHasCreate: typeof sSqlite.createProvider === 'function',
-    gdpr: { hasProfile: Boolean(exp.data.profile), delStatus: del.status, delCats: del.deletedCategories, retCats: del.retainedCategories },
+    gdpr: {
+      hasProfile: Boolean(exp.data.profile),
+      delStatus: del.status,
+      delCats: del.deletedCategories,
+      retCats: del.retainedCategories,
+    },
     contentMd: { slug: parsedMd.slug, title: parsedMd.title, body: parsedMd.body },
     mtSchema: { outsideErr: Boolean(outsideErr), insideVal },
     paracrine: paraResult,
