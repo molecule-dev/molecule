@@ -5970,7 +5970,27 @@
       "source": "packages/app/features/e2e-fixtures-default",
       "sourceSha256": "6a6cffc153684e00b65ed06ce1fe0fd51aa586a2b8e4a2276b7a00da52500041",
       "version": "1.2.9",
-      "status": "unported"
+      "status": "partial",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_providers/test/fixtures_chromium.dart",
+          "case": "Shared fixtures install the synced runtime, enforce strict targets and recover after reload"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_providers/lib/src/e2e_runtime.dart",
+        "packages/molecule_providers/lib/e2e_fixtures.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_providers/test/e2e_fixtures_test.dart",
+          "case": "Shared fixtures preserve locator chains, retry transient reads and close after success"
+        },
+        {
+          "path": "packages/molecule_providers/test/e2e_fixtures_test.dart",
+          "case": "Shared fixtures fail on console and page errors and close on assertion failure"
+        }
+      ]
     },
     "@molecule/app-e2e-playwright": {
       "group": "bonds",

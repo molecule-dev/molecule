@@ -19,6 +19,7 @@ node scripts/sync-oauth.mjs --check
 node scripts/sync-badges.mjs --check
 node scripts/sync-effects.mjs --check
 node scripts/sync-margin-notes.mjs --check
+node scripts/sync-e2e.mjs --check
 node scripts/sync-fonts.mjs --check
 node scripts/sync-locales.mjs --check
 node scripts/sync-formats.mjs --check
@@ -54,7 +55,7 @@ browser_reports="$(mktemp -d)"
   version=$(node -p "require('../../../packages/app/bonds/e2e/playwright/package.json').devDependencies['@playwright/test']")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "playwright@$version"
   "$tmp/node_modules/.bin/playwright" install chromium --only-shell
-  NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$browser_reports/playwright.jsonl" test/playwright_chromium.dart
+  NODE_PATH="$tmp/node_modules" flutter test --no-pub --file-reporter="json:$browser_reports/playwright.jsonl" test/playwright_chromium.dart test/fixtures_chromium.dart
 )
 python3 scripts/parity.py --check --browser-reports "$browser_reports"
 ```
