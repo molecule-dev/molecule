@@ -393,6 +393,7 @@ const DEFAULT_MAX_FIELD_BYTES: number
 | Provider              | Package                                        |
 | --------------------- | ---------------------------------------------- |
 | Body Parser (Express) | `@molecule/api-middleware-body-parser-express` |
+| Body Parser (Fastify) | `@molecule/api-middleware-body-parser-fastify` |
 | Body Parser (Hono)    | `@molecule/api-middleware-body-parser-hono`    |
 | Body Parser (NestJS)  | `@molecule/api-middleware-body-parser-nestjs`  |
 
