@@ -204,7 +204,8 @@ final class ActivityTests: XCTestCase {
         AnyView(MoleculeMessageList([post], userID: "one")),
         AnyView(MoleculeMessageComposer(draft: .constant(.init("Hi"))) { _ in }),
         AnyView(MoleculeMessagePreview(.init(name: "Ana", preview: "Hello", timestamp: "Now"))),
-        AnyView(MoleculeTypingIndicator().environment(\.accessibilityReduceMotion, true)),
+        AnyView(MoleculeTypingIndicator(animate: false)),
+        AnyView(MoleculeTypingIndicator()),
         AnyView(
           MoleculeNotificationFeed(
             .init([

@@ -10,7 +10,7 @@ import XCTest
 final class InteractionTests: XCTestCase {
   @MainActor private final class Log {
     var values: [String] = []
-    var events: [DragSession.Event] = []
+    var events: [MoleculeFeatures.DragSession.Event] = []
     weak var tour: GuidedTour?
   }
   @MainActor func testCommandPalette() async throws {
@@ -378,7 +378,7 @@ final class InteractionTests: XCTestCase {
     let target = provider.createDroppable("inbox", accept: ["image"], disabled: false) { data, id in
       log.values.append("\(id):\(data as? Int ?? -1)")
     }
-    let other = DragSession()
+    let other = MoleculeFeatures.DragSession()
     XCTAssertTrue(session.begin(source))
     XCTAssertFalse(other.begin(source))
     XCTAssertTrue(source.isDragging)
@@ -532,10 +532,10 @@ final class InteractionTests: XCTestCase {
       _ = MoleculeTreeView(TextTree(.init([.init("a", label: "A")]))).body
       let virtual = VirtualViewport(.init(count: 10, estimateSize: { _ in 20 }))
       _ = MoleculeVirtualScroll(virtual) { item in Text(String(item.index)) }.body
-      let source = DragSession.Source("item")
-      let target = DragSession.Target("target") { _, _ in }
+      let source = MoleculeFeatures.DragSession.Source("item")
+      let target = MoleculeFeatures.DragSession.Target("target") { _, _ in }
       _ =
-        MoleculeDragDrop(DragSession()) {
+        MoleculeDragDrop(MoleculeFeatures.DragSession()) {
           MoleculeDraggable(source) { Text("Source") }
           MoleculeDroppable(target) { Text("Destination") }
         }.body

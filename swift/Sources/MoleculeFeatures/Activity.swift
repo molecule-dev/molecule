@@ -922,13 +922,18 @@ public struct DiscussionThread: Sendable {
     @Environment(\.moleculeTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let pulse: TypingPulse
-    public init(_ pulse: TypingPulse = .init()) { self.pulse = pulse }
+    private let animate: Bool
+    public init(_ pulse: TypingPulse = .init(), animate: Bool = true) {
+      self.pulse = pulse
+      self.animate = animate
+    }
     public var body: some View {
       if pulse.visible {
         let diameter = max(0, pulse.dotSize ?? theme.spacing)
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        let paused = reduceMotion || !animate
+        TimelineView(.animation(paused: paused)) { context in
           let scales = pulse.scales(
-            at: context.date.timeIntervalSinceReferenceDate, reducedMotion: reduceMotion)
+            at: context.date.timeIntervalSinceReferenceDate, reducedMotion: paused)
           HStack(spacing: theme.spacing) {
             ForEach(scales.indices, id: \.self) { i in
               Circle().fill(theme.color("textSecondary")).frame(width: diameter, height: diameter)
