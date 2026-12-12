@@ -42,7 +42,36 @@ public final class JdbcResourceStore extends JdbcDatabase
 
   @Override
   protected String physicalTable(String table) {
-    return "users".equals(table) ? "molecule_users" : table;
+    return switch (table) {
+      case "users" -> "molecule_users";
+      case "comments" -> "molecule_thread_comments";
+      case "comment_numbers" -> "molecule_comment_numbers";
+      default -> table;
+    };
+  }
+
+  void installComments() {
+    db.execute(
+        """
+ CREATE TABLE IF NOT EXISTS molecule_thread_comments (
+ id TEXT PRIMARY KEY, "resourceType" TEXT NOT NULL, "resourceId" TEXT NOT NULL, "userId" TEXT,
+ "authorName" TEXT, "parentId" TEXT REFERENCES molecule_thread_comments(id) ON DELETE CASCADE,
+ body TEXT NOT NULL, "editedAt" TEXT, "createdAt" TEXT NOT NULL, "updatedAt" TEXT NOT NULL)
+ """);
+    db.execute(
+        """
+ CREATE TABLE IF NOT EXISTS molecule_comment_numbers (
+ number INT PRIMARY KEY NOT NULL CHECK(number>0),
+ "commentId" TEXT UNIQUE NOT NULL REFERENCES molecule_thread_comments(id) ON DELETE CASCADE)
+ """);
+    db.execute(
+        """
+ CREATE INDEX IF NOT EXISTS molecule_thread_resource ON molecule_thread_comments("resourceType","resourceId","createdAt")
+ """);
+    db.execute(
+        """
+ CREATE INDEX IF NOT EXISTS molecule_thread_parent ON molecule_thread_comments("parentId")
+ """);
   }
 
   public void checkConnection() {

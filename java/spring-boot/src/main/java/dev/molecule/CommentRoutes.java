@@ -1,89 +1,219 @@
 package dev.molecule;
 
-import dev.molecule.ResourceStore.Comment;
-import jakarta.servlet.http.HttpServletRequest;
+import dev.molecule.Comments.*;
+import jakarta.servlet.http.*;
 import java.util.*;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.*;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
-    name = "molecule.comments",
-    havingValue = "true")
+@ConditionalOnProperty(name = "molecule.comments", havingValue = "true")
 @RestController
 @RequestMapping("/api")
 public class CommentRoutes {
-  private final ResourceStore store;
+  private final Comments comments;
   private final UserRoutes auth;
-  private final Map<String, Integer> counts = new HashMap<>();
-  private long window;
+  private final RateLimit.Limiter limiter;
 
-  public CommentRoutes(BondRegistry registry, UserRoutes auth) {
-    this.store = registry.require("database", ResourceStore.class);
+  @Bean
+  @ConditionalOnMissingBean(Comments.class)
+  static Comments commentService(BondRegistry registry, ObjectProvider<Profiles> profiles) {
+    if (registry.require("datastore", Database.Store.class) instanceof JdbcResourceStore store)
+      store.installComments();
+    return new Comments(
+        new Database(registry), java.time.Clock.systemUTC(), profiles.getIfAvailable());
+  }
+
+  public CommentRoutes(Comments comments, UserRoutes auth, RateLimit.Limiter limiter) {
+    this.comments = comments;
     this.auth = auth;
+    this.limiter = limiter;
   }
 
-  private synchronized int remaining(String id) {
-    long minute = System.currentTimeMillis() / 60000;
-    if (window != minute) {
-      counts.clear();
-      window = minute;
+  private String viewer(HttpServletRequest request) {
+    var account = auth.current(request);
+    return account == null ? null : account.profile().id();
+  }
+
+  private static ResponseEntity<?> error(int code, String key, String message) {
+    return ResponseEntity.status(code).body(Map.of("error", message, "errorKey", key));
+  }
+
+  private static ResponseEntity<?> missing() {
+    return error(404, "resource.error.notFound", "Not found.");
+  }
+
+  private static ResponseEntity<?> invalidResource() {
+    return error(400, "comment.error.missingResource", "Resource type and ID are required");
+  }
+
+  private static boolean valid(String kind, String target) {
+    return kind.matches("[a-zA-Z][a-zA-Z0-9_-]{0,63}") && !target.isBlank();
+  }
+
+  private ResponseEntity<?> authorize(
+      HttpServletRequest req, HttpServletResponse res, String user, String scope) {
+    String actor = user == null ? "ip:" + req.getRemoteAddr() : "actor:" + user;
+    try {
+      var result = limiter.consume("resource:comment:" + scope + ":" + actor, 1, null);
+      result.headers().forEach(res::setHeader);
+      if (!result.allowed())
+        return error(
+            429, "rateLimit.error.tooManyRequests", "Too many requests. Please try again later.");
+    } catch (RuntimeException failure) {
+      System.getLogger(CommentRoutes.class.getName())
+          .log(
+              System.Logger.Level.ERROR,
+              "Rate limit could not be checked for resource route",
+              failure);
     }
-    return 100 - counts.merge(id, 1, Integer::sum);
+    return user == null ? error(401, "resource.error.unauthorized", "Unauthorized.") : null;
   }
 
-  private static ResponseEntity<?> unauthorized() {
-    return ResponseEntity.status(401).body(Map.of("error", "Unauthorized."));
+  private static ResponseEntity<?> validation(IllegalArgumentException ex) {
+    return error(400, "comment.error.validationFailed", ex.getMessage());
   }
 
-  public record Content(String body) {}
-
-  @PostMapping(value = "/project/{target}/comments", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @PostMapping("/{kind}/{target}/comments")
   public ResponseEntity<?> create(
-      HttpServletRequest request,
+      HttpServletRequest req,
+      HttpServletResponse res,
+      @PathVariable("kind") String kind,
       @PathVariable("target") String target,
-      @RequestBody Content content) {
-    var user = auth.current(request);
-    if (user == null) return unauthorized();
-    var id = user.profile().id();
-    int left = remaining(id);
-    if (left < 0) return ResponseEntity.status(429).header("RateLimit-Remaining", "0").build();
-    if (content.body() == null || content.body().isBlank())
-      return ResponseEntity.badRequest().build();
-    var c = new Comment(UUID.randomUUID().toString(), id, "project", target, content.body());
-    store.insert(c);
-    return ResponseEntity.status(201).header("RateLimit-Remaining", Integer.toString(left)).body(c);
+      @RequestBody(required = false) Object body)
+      throws Exception {
+    var user = viewer(req);
+    var denial = authorize(req, res, user, "create");
+    if (denial != null) return denial;
+    if (!valid(kind, target)) return invalidResource();
+    Input input;
+    try {
+      input = Comments.validate(body, true);
+    } catch (IllegalArgumentException ex) {
+      return validation(ex);
+    }
+    try {
+      return ResponseEntity.status(201)
+          .body(comments.createComment(kind, target.strip(), user, input));
+    } catch (Denied denied) {
+      return missing();
+    }
   }
 
-  @GetMapping("/project/{target}/comments/count")
+  private static final Pattern INTEGER = Pattern.compile("^[+-]?[0-9]+");
+
+  private static int parameter(String value, int fallback, int min, int max) {
+    var m = INTEGER.matcher(Objects.toString(value, "").stripLeading());
+    if (!m.find()) return fallback;
+    try {
+      return Math.clamp(Long.parseLong(m.group()), min, max);
+    } catch (NumberFormatException overflow) {
+      return m.group().startsWith("-") ? min : max;
+    }
+  }
+
+  private static int limit(HttpServletRequest request) {
+    return parameter(request.getParameter("limit"), 20, 1, 100);
+  }
+
+  private static int offset(HttpServletRequest request) {
+    return parameter(request.getParameter("offset"), 0, 0, Integer.MAX_VALUE);
+  }
+
+  @GetMapping("/{kind}/{target}/comments")
+  public ResponseEntity<?> list(
+      HttpServletRequest req,
+      @PathVariable("kind") String kind,
+      @PathVariable("target") String target)
+      throws Exception {
+    if (!valid(kind, target)) return invalidResource();
+    if (!comments.canAccessCommentResource(kind, target.strip(), "read", viewer(req)))
+      return missing();
+    return ResponseEntity.ok(
+        comments.getCommentsByResource(
+            kind, target.strip(), limit(req), offset(req), req.getParameter("order")));
+  }
+
+  @GetMapping("/{kind}/{target}/comments/count")
   public ResponseEntity<?> count(
-      HttpServletRequest request, @PathVariable("target") String target) {
-    if (auth.current(request) == null) return unauthorized();
-    return ResponseEntity.ok(Map.of("count", store.count("project", target)));
+      HttpServletRequest req,
+      @PathVariable("kind") String kind,
+      @PathVariable("target") String target)
+      throws Exception {
+    if (!valid(kind, target)) return invalidResource();
+    if (!comments.canAccessCommentResource(kind, target.strip(), "read", viewer(req)))
+      return missing();
+    return ResponseEntity.ok(Map.of("count", comments.getCommentCount(kind, target.strip())));
+  }
+
+  private Optional<Map<String, Object>> visible(String id, String user) throws Exception {
+    return comments
+        .getCommentById(id)
+        .filter(
+            c ->
+                comments.canAccessCommentResource(
+                    (String) c.get("resourceType"), (String) c.get("resourceId"), "read", user));
   }
 
   @GetMapping("/comments/{id}")
-  public ResponseEntity<?> read(HttpServletRequest request, @PathVariable("id") String id) {
-    if (auth.current(request) == null) return unauthorized();
-    return ResponseEntity.of(store.comment(id));
+  public ResponseEntity<?> read(HttpServletRequest req, @PathVariable("id") String id)
+      throws Exception {
+    var row = visible(id, viewer(req));
+    return row.isPresent() ? ResponseEntity.ok(row.get()) : missing();
   }
 
-  @PutMapping(value = "/comments/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @GetMapping("/comments/{id}/replies")
+  public ResponseEntity<?> replies(HttpServletRequest req, @PathVariable("id") String id)
+      throws Exception {
+    if (visible(id, viewer(req)).isEmpty()) return missing();
+    return ResponseEntity.ok(
+        comments.getReplies(id, limit(req), offset(req), req.getParameter("order")));
+  }
+
+  @PutMapping("/comments/{id}")
   public ResponseEntity<?> edit(
-      HttpServletRequest request, @PathVariable("id") String id, @RequestBody Content content) {
-    var user = auth.current(request);
-    if (user == null) return unauthorized();
-    if (content.body() == null || content.body().isBlank())
-      return ResponseEntity.badRequest().build();
-    if (!store.edit(id, user.profile().id(), content.body()))
-      return ResponseEntity.notFound().build();
-    return ResponseEntity.of(store.comment(id));
+      HttpServletRequest req,
+      HttpServletResponse res,
+      @PathVariable("id") String id,
+      @RequestBody(required = false) Object body)
+      throws Exception {
+    var user = viewer(req);
+    var denial = authorize(req, res, user, "mutate");
+    if (denial != null) return denial;
+    Input input;
+    try {
+      input = Comments.validate(body, false);
+    } catch (IllegalArgumentException ex) {
+      return validation(ex);
+    }
+    var found = visible(id, user);
+    if (found.isEmpty()) return missing();
+    if (!user.equals(found.get().get("userId")))
+      return error(403, "comment.error.forbidden", "Only the comment author can edit this comment");
+    var row = comments.updateComment(id, user, input.body());
+    return row.isPresent() ? ResponseEntity.ok(row.get()) : missing();
   }
 
   @DeleteMapping("/comments/{id}")
-  public ResponseEntity<?> remove(HttpServletRequest request, @PathVariable("id") String id) {
-    var user = auth.current(request);
-    if (user == null) return unauthorized();
-    if (!store.delete(id, user.profile().id())) return ResponseEntity.notFound().build();
-    return ResponseEntity.noContent().build();
+  public ResponseEntity<?> delete(
+      HttpServletRequest req, HttpServletResponse res, @PathVariable("id") String id)
+      throws Exception {
+    var user = viewer(req);
+    var denial = authorize(req, res, user, "mutate");
+    if (denial != null) return denial;
+    var existing = visible(id, user);
+    if (existing.isEmpty()) return missing();
+    var row = existing.get();
+    if (!user.equals(row.get("userId"))
+        && !comments.canAccessCommentResource(
+            (String) row.get("resourceType"), (String) row.get("resourceId"), "moderate", user))
+      return error(
+          403,
+          "comment.error.forbidden",
+          "Only the comment author or resource owner can delete this comment");
+    return comments.deleteComment(id, user) ? ResponseEntity.noContent().build() : missing();
   }
 }

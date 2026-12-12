@@ -50,11 +50,11 @@ public final class ValidationMiddleware {
     return errors == null ? Map.of("error", message) : Map.of("error", message, "errors", errors);
   }
 
-  private static final Pattern UUID =
+  static final Pattern UUID =
       Pattern.compile(
           "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff");
 
-  private static String type(Object value) {
+  static String type(Object value) {
     if (value == null) return "null";
     if (value instanceof String) return "string";
     if (value instanceof List<?>) return "array";

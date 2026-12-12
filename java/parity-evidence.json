@@ -2393,7 +2393,11 @@
   },
   "@molecule/api-resource-comment": {
     "status": "partial",
-    "implementation": ["java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java"],
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java",
+      "java/core/src/main/java/dev/molecule/Comments.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
     "checks": [
       {
         "mode": "client-e2e",
@@ -2402,6 +2406,16 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48963728556",
         "runtimeCommit": "d29e9d75597c1e5351a5d0f826fdcfab7e008a44",
         "receipt": "java/evidence/chromium-48963728556.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "publishedCommentRouter",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CommentContractTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresCommentRouter",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CommentContractTest.java"
       }
     ]
   },
