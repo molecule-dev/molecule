@@ -87,10 +87,35 @@ public class ProviderConfiguration {
   }
 
   @Bean
-  @ConditionalOnProperty(name = "molecule.emails")
-  @ConditionalOnMissingBean
-  RemoteBonds.Emails emails(Environment env, RemoteBonds.Transport transport) {
-    return RemoteBonds.emails(env.getRequiredProperty("molecule.emails"), env, transport);
+  BondConfiguration.Registration messaging(
+      Environment env,
+      RemoteBonds.Transport http,
+      ObjectProvider<Emails.Transport> mail,
+      ObjectProvider<Sms.Provider> sms,
+      ObjectProvider<Activity.Sink> sink) {
+    return registry -> {
+      sink.ifAvailable(value -> new Activity(registry).setSink(value));
+      var capture = new Capture(registry);
+      var provider = mail.getIfAvailable();
+      var selection = env.getProperty("molecule.emails");
+      if (provider == null && selection != null)
+        provider =
+            selection.equals("capture")
+                ? capture.email(null)
+                : RemoteBonds.emails(selection, env, http);
+      if (provider != null) {
+        registry.bond("email", provider);
+        registry.bond("emails", provider);
+      }
+      var text = sms.getIfAvailable();
+      var smsSelection = env.getProperty("molecule.sms");
+      if (text == null && smsSelection != null)
+        text =
+            smsSelection.equals("capture")
+                ? capture.sms(null)
+                : new SmsBonds(smsSelection, env, SmsBonds.http());
+      if (text != null) new Sms(registry).setProvider(text);
+    };
   }
 
   @Bean
@@ -98,17 +123,11 @@ public class ProviderConfiguration {
       ObjectProvider<Cache> cache,
       ObjectProvider<MessageQueue> queue,
       ObjectProvider<Analytics.Sink> analytics,
-      ObjectProvider<RemoteBonds.Emails> emails,
       RemoteBonds.Secrets secrets) {
     return registry -> {
       cache.ifAvailable(value -> registry.bond("cache", value));
       queue.ifAvailable(value -> registry.bond("queue", value));
       analytics.ifAvailable(value -> registry.bond("analytics", value));
-      emails.ifAvailable(
-          value -> {
-            registry.bond("email", value);
-            registry.bond("emails", value);
-          });
       registry.bond("secrets", secrets);
     };
   }

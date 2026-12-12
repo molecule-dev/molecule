@@ -558,6 +558,17 @@
       }
     ]
   },
+  "@molecule/api-emails-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Capture.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCapture",
+        "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+      }
+    ]
+  },
   "@molecule/api-emails-resend": {
     "status": "partial",
     "implementation": [
@@ -597,6 +608,38 @@
         "mode": "contract",
         "case": "publishedDelegation",
         "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FeatureFlags.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSqlite",
+        "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "publishedPostgres",
+        "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags-database": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DatabaseFlags.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSqlite",
+        "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "publishedPostgres",
+        "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
       }
     ]
   },
@@ -1273,13 +1316,26 @@
       }
     ]
   },
-  "@molecule/api-queue-memory": {
-    "status": "partial",
-    "implementation": [
-      "java/spring-boot/src/main/java/dev/molecule/Queues.java",
-      "java/spring-boot/src/main/java/dev/molecule/MessageQueue.java"
-    ],
+  "@molecule/api-queue": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/QueueService.java"],
     "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedQueue",
+        "path": "java/core/src/test/java/dev/molecule/QueueTest.java"
+      }
+    ]
+  },
+  "@molecule/api-queue-memory": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MemoryQueues.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedQueue",
+        "path": "java/core/src/test/java/dev/molecule/QueueTest.java"
+      },
       {
         "mode": "contract",
         "case": "localQueue",
@@ -1291,13 +1347,18 @@
     "status": "partial",
     "implementation": [
       "java/spring-boot/src/main/java/dev/molecule/Queues.java",
-      "java/spring-boot/src/main/java/dev/molecule/MessageQueue.java"
+      "java/core/src/main/java/dev/molecule/MessageQueue.java"
     ],
     "checks": [
       {
         "mode": "local-live",
         "case": "rabbitRedelivery",
         "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "exchangeWithPublishedRabbit",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RabbitTest.java"
       }
     ]
   },
@@ -1491,6 +1552,50 @@
         "mode": "contract",
         "case": "slugCandidates",
         "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sms": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Sms.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCapture",
+        "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sms-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Capture.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCapture",
+        "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sms-twilio": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/SmsBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSms",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SmsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sms-vonage": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/SmsBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSms",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SmsTest.java"
       }
     ]
   },

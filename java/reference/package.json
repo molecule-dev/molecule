@@ -104,6 +104,16 @@
     "@molecule/api-cache": "1.1.3",
     "@molecule/api-cache-memory": "1.0.5",
     "@molecule/api-cache-redis": "1.1.3",
-    "@molecule/api-cache-memcached": "1.1.3"
+    "@molecule/api-cache-memcached": "1.1.3",
+    "@molecule/api-queue": "1.1.2",
+    "@molecule/api-queue-memory": "1.0.6",
+    "@molecule/api-queue-rabbitmq": "1.1.4",
+    "@molecule/api-feature-flags": "1.0.4",
+    "@molecule/api-feature-flags-database": "1.0.3",
+    "@molecule/api-sms": "1.0.4",
+    "@molecule/api-sms-capture": "1.0.4",
+    "@molecule/api-emails-capture": "1.0.5",
+    "@molecule/api-sms-vonage": "1.0.3",
+    "@molecule/api-sms-twilio": "1.0.3"
   }
 }

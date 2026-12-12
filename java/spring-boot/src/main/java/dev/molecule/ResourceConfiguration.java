@@ -20,6 +20,21 @@ import org.springframework.security.crypto.password.*;
 })
 public class ResourceConfiguration {
   @Bean
+  @ConditionalOnMissingBean(FeatureFlags.Provider.class)
+  @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+      name = "molecule.feature-flags",
+      havingValue = "database")
+  DatabaseFlags flags(DataSource source) {
+    return new DatabaseFlags(source);
+  }
+
+  @Bean
+  BondConfiguration.Registration flagRegistration(
+      org.springframework.beans.factory.ObjectProvider<FeatureFlags.Provider> flags) {
+    return registry -> flags.ifAvailable(value -> new FeatureFlags(registry).setProvider(value));
+  }
+
+  @Bean
   @ConditionalOnMissingBean
   DataSource database(Environment env) {
     var source = new DriverManagerDataSource();

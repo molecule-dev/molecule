@@ -42,7 +42,9 @@ Inject `BondRegistry` and call `registry.require("clock", Clock.class)` from Jav
 | `molecule.cache`                         | `memory`, `memcached` or `redis`                                                      |
 | `molecule.queue`                         | `memory` or `rabbitmq`                                                                |
 | `molecule.secrets`                       | `env` or `doppler`                                                                    |
-| `molecule.emails`                        | `sendgrid` or `resend`                                                                |
+| `molecule.sms`                           | `capture`, `twilio` or `vonage`                                                       |
+| `molecule.feature-flags`                 | `database`                                                                            |
+| `molecule.emails`                        | `capture`, `sendgrid` or `resend`                                                     |
 | `molecule.analytics`                     | `mixpanel` or `posthog`                                                               |
 | `molecule.search`                        | `meilisearch` or `typesense`                                                          |
 | `molecule.ai`                            | `alibaba`, `anthropic`, `deepseek`, `minimax`, `moonshot`, `openai`, `xai` or `zhipu` |

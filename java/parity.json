@@ -1919,7 +1919,15 @@
       "source": "packages/api/bonds/emails/capture",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-activity", "@molecule/api-analytics", "@molecule/api-emails"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedCapture",
+          "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Capture.java"]
     },
     "@molecule/api-emails-inbound": {
       "group": "core",
@@ -2172,14 +2180,40 @@
       "source": "packages/api/core/feature-flags",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSqlite",
+          "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "publishedPostgres",
+          "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/FeatureFlags.java"]
     },
     "@molecule/api-feature-flags-database": {
       "group": "bonds",
       "source": "packages/api/bonds/feature-flags/database",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-database", "@molecule/api-feature-flags"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSqlite",
+          "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "publishedPostgres",
+          "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/DatabaseFlags.java"]
     },
     "@molecule/api-feed-podcast": {
       "group": "utilities",
@@ -4122,25 +4156,35 @@
       "source": "packages/api/core/queue",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedQueue",
+          "path": "java/core/src/test/java/dev/molecule/QueueTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/QueueService.java"]
     },
     "@molecule/api-queue-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/queue/memory",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue"],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedQueue",
+          "path": "java/core/src/test/java/dev/molecule/QueueTest.java"
+        },
         {
           "mode": "contract",
           "case": "localQueue",
           "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
         }
       ],
-      "implementation": [
-        "java/spring-boot/src/main/java/dev/molecule/Queues.java",
-        "java/spring-boot/src/main/java/dev/molecule/MessageQueue.java"
-      ]
+      "implementation": ["java/core/src/main/java/dev/molecule/MemoryQueues.java"]
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
@@ -4158,11 +4202,16 @@
           "mode": "local-live",
           "case": "rabbitRedelivery",
           "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+        },
+        {
+          "mode": "local-live",
+          "case": "exchangeWithPublishedRabbit",
+          "path": "java/spring-boot/src/test/java/dev/molecule/RabbitTest.java"
         }
       ],
       "implementation": [
         "java/spring-boot/src/main/java/dev/molecule/Queues.java",
-        "java/spring-boot/src/main/java/dev/molecule/MessageQueue.java"
+        "java/core/src/main/java/dev/molecule/MessageQueue.java"
       ]
     },
     "@molecule/api-queue-redis": {
@@ -5275,28 +5324,60 @@
       "source": "packages/api/core/sms",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedCapture",
+          "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Sms.java"]
     },
     "@molecule/api-sms-capture": {
       "group": "bonds",
       "source": "packages/api/bonds/sms/capture",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-activity", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedCapture",
+          "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/Capture.java"]
     },
     "@molecule/api-sms-twilio": {
       "group": "bonds",
       "source": "packages/api/bonds/sms/twilio",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-logger", "@molecule/api-secrets", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSms",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SmsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SmsBonds.java"]
     },
     "@molecule/api-sms-vonage": {
       "group": "bonds",
       "source": "packages/api/bonds/sms/vonage",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSms",
+          "path": "java/spring-boot/src/test/java/dev/molecule/SmsTest.java"
+        }
+      ],
+      "implementation": ["java/spring-boot/src/main/java/dev/molecule/SmsBonds.java"]
     },
     "@molecule/api-smtp": {
       "group": "utilities",
