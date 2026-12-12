@@ -17458,6 +17458,31 @@
     ],
     "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc"
   },
+  "@molecule/app-storage-localstorage": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/local_storage.dart",
+      "packages/molecule_providers/lib/src/storage_browser.dart",
+      "packages/molecule_providers/lib/src/storage_memory.dart",
+      "packages/molecule_providers/lib/src/preferences.dart",
+      "packages/molecule_providers/lib/src/storage.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/local_storage_test.dart",
+        "case": "Browser storage values support batch access, key codecs and prefix isolation"
+      },
+      {
+        "path": "packages/molecule_providers/test/local_storage_test.dart",
+        "case": "Browser storage reports corrupt data as null and localizes quota errors"
+      },
+      {
+        "path": "packages/molecule_providers/test/local_storage_test.dart",
+        "case": "Browser storage falls back to isolated memory on non-browser targets"
+      }
+    ],
+    "sourceSha256": "b56236814c87344630b40cb108d885cf06228441ab0408423f76bc7a57f186f8"
+  },
   "@molecule/app-storefront-chrome-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/chrome.dart"],

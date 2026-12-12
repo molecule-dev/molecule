@@ -36,3 +36,4 @@ export 'src/iap.dart';
 export 'src/version.dart';
 export 'src/update_banner.dart';
 export 'src/service_worker.dart';
+export 'src/local_storage.dart';
