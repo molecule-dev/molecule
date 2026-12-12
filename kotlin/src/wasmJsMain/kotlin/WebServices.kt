@@ -2,12 +2,10 @@
 
 package dev.molecule
 import kotlinx.browser.window
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.await
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import org.w3c.dom.events.Event
 import org.w3c.dom.events.EventTarget
 import kotlin.js.Promise
@@ -121,9 +119,16 @@ object WebHaptics : HapticsProvider {
   }
 }
 
-fun installBrowserServices(registry: Registry) {
+fun installBrowserServices(
+  registry: Registry,
+  host: org.w3c.dom.Window = window,
+) {
   registry.bond(geolocationKey, WebLocation)
+  registry.bond(shareKey, browserShare())
+  registry.bond(deviceKey, WebDeviceInfo())
+  registry.bond(badgeKey, browserBadge())
   registry.bond(NativeServices.network, WebNetwork)
   registry.bond(NativeServices.haptics, WebHaptics)
-  MainScope().launch { WebBattery.open()?.let { registry.bond(NativeServices.battery, it) } }
+  registry.get(lifecycleKey)?.close()
+  registry.bond(lifecycleKey, browserLifecycle(registry, host))
 }

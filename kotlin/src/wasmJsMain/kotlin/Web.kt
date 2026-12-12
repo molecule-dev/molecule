@@ -43,7 +43,6 @@ fun main() {
   val client = moleculeHttpClient()
   val services = appRegistry(WebStorage, client, window.location.origin + "/api", true)
   services.bond(platformKey, PlatformInfo(Platform.Web, userAgent = window.navigator.userAgent))
-  installBrowserServices(services)
   services.bond(Device.audio, WebAudio)
   services.bond(Device.clipboard, WebClipboard)
   services.bond(filePickerKey, WebPicker)
@@ -63,6 +62,8 @@ fun main() {
     val destination = if (incoming is AccountLink.Reset) "/reset-password" else "/login"
     window.history.replaceState(null, "", "/#$destination")
   }
+
+  installBrowserServices(services)
 
   fun path() = window.location.hash.removePrefix("#")
   val router = Router(path()) { if (path() != it) window.location.hash = it }

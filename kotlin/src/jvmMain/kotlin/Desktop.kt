@@ -1,7 +1,7 @@
 package dev.molecule
-
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import kotlinx.coroutines.cancel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.prefs.Preferences
@@ -61,13 +61,39 @@ fun main() {
   services.bond(filePickerKey, DesktopPicker)
   services.bond(Device.audio, DesktopAudio)
   services.bond(Device.clipboard, DesktopClipboard)
+  val hostScope = kotlinx.coroutines.MainScope()
+  val lifecycle = AppLifecycle(services, hostScope, launchInfo = LaunchInfo(true))
+  lifecycle.onClose { hostScope.cancel() }
+  services.bond(lifecycleKey, lifecycle)
   val router = Router("/login") {}
   application {
     Window(onCloseRequest = {
+      lifecycle.terminate()
+      lifecycle.close()
       database.close()
       client.close()
       exitApplication()
     }, title = "Molecule") {
+      androidx.compose.runtime.DisposableEffect(window) {
+        val host = window
+        val listener =
+          object : java.awt.event.WindowAdapter() {
+            override fun windowActivated(e: java.awt.event.WindowEvent) = lifecycle.transition(AppState.Active)
+
+            override fun windowDeactivated(e: java.awt.event.WindowEvent) {
+              if (lifecycle.state != AppState.Background) lifecycle.transition(AppState.Inactive)
+            }
+
+            override fun windowIconified(e: java.awt.event.WindowEvent) = lifecycle.transition(AppState.Background)
+
+            override fun windowDeiconified(e: java.awt.event.WindowEvent) {
+              lifecycle.transition(if (host.isActive) AppState.Active else AppState.Inactive)
+            }
+          }
+        lifecycle.transition(if (host.isActive) AppState.Active else AppState.Inactive)
+        host.addWindowListener(listener)
+        onDispose { host.removeWindowListener(listener) }
+      }
       MoleculeApp(services, router, false)
     }
   }

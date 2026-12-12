@@ -1,4 +1,5 @@
 package dev.molecule
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
@@ -2279,5 +2280,406 @@ class ComponentsTest {
       assertEquals("👍", toggle)
       assertEquals("🎉", added)
     }
+  }
+
+  @Test fun inboxActionsDoNotOpenTheThreadAndUnreadClears() {
+    var starred by mutableStateOf(false)
+    var opened by mutableStateOf(false)
+    var selected = false
+    screen {
+      MoleculeInboxRow(AvatarPerson("Jane"), "Plan", preview = {
+        Text("Today")
+      }, timestamp = { Text("4pm") }, unread = !opened, starred = starred, hasAttachment = true, selection = {
+        androidx.compose.material3.TextButton({
+          selected =
+            true
+        }) { Text("Select") }
+      }, labels = { Text("Work") }, onOpen = { opened = true }, onToggleStar = { starred = it })
+    }
+    compose.onNodeWithText("Select").performClick()
+    compose.onNodeWithContentDescription("Star").performClick()
+    compose.onNodeWithContentDescription("Unstar").assertExists()
+    compose.onNodeWithContentDescription("Unread").assertExists()
+    compose.onNodeWithText("Has attachment").assertExists()
+    compose.runOnIdle {
+      assertEquals(true, selected)
+      assertEquals(false, opened)
+    }
+    compose.onNodeWithText("Plan").performClick()
+    compose.onNodeWithContentDescription("Unread").assertDoesNotExist()
+    compose.runOnIdle { assertEquals(true, opened) }
+  }
+
+  @Test fun messagePreviewShowsFullCountAndActiveSelection() {
+    var read by mutableStateOf(false)
+    screen {
+      MoleculeMessagePreview("Jane Doe", "Plan", "Now", if (read)0 else 132, Presence.Away, active = read, channelIcon = {
+        Text("Team")
+      }, onOpen = {
+        read =
+          true
+      })
+    }
+    compose.onNodeWithContentDescription("132 unread").assertExists()
+    compose.onNodeWithText("Team").assertExists()
+    compose.onNodeWithText("Plan").performClick()
+    compose.onNodeWithText("Jane Doe").assertIsSelected()
+    compose.onNodeWithContentDescription("132 unread").assertDoesNotExist()
+  }
+
+  @Test fun notificationCenterRetriesKeepsRowsAndHidesEmptyActions() {
+    var empty by mutableStateOf(false)
+    val actions = mutableListOf<String>()
+    val item =
+      NotificationItem("n", { Text("Invite") }, { Text("New") }, { Text("Now") }, { Text("Group") }, onClick = { actions.add("open") })
+    screen {
+      MoleculeNotificationCenter(if (empty)emptyList() else listOf(item), onMarkAllRead = { actions.add("mark") }, onViewAll = {
+        actions.add("all")
+        empty =
+          true
+      }, lastError = Exception("internal"), onRetry = { actions.add("retry") })
+    }
+    compose.onNodeWithText("Could not load notifications.").assertIsDisplayed()
+    compose.onNodeWithText("internal").assertDoesNotExist()
+    compose.onNodeWithText("Retry").performClick()
+    compose.onNodeWithText("Invite").performClick()
+    compose.onNodeWithText("Mark all as read").performClick()
+    compose.onNodeWithText("View all").performClick()
+    compose.onNodeWithText("No notifications").assertIsDisplayed()
+    compose.onNodeWithText("Mark all as read").assertDoesNotExist()
+    compose.onNodeWithText("View all").assertDoesNotExist()
+    compose.runOnIdle { assertEquals(listOf("retry", "open", "mark", "all"), actions) }
+  }
+
+  @Test fun logViewerTogglesIndependentlyAndMasksSecrets() {
+    val row =
+      LogRow(
+        "x",
+        "Now",
+        LogSeverity.Fatal,
+        "Failed",
+        "Api",
+        "123",
+        kotlinx.serialization.json.Json
+          .parseToJsonElement("""{"password":"private","id":9}"""),
+      )
+    val actions = mutableListOf<Pair<String, Boolean>>()
+    screen {
+      MoleculeLogViewer(
+        listOf(
+          row,
+          row.copy(
+            id = "y",
+            level = LogSeverity.Trace,
+            message = "Done",
+            traceId = "456",
+            data = kotlinx.serialization.json.JsonPrimitive("OK"),
+          ),
+        ),
+      ) { id, open ->
+        actions.add(id to open)
+      }
+    }
+    compose.onNodeWithText("Trace 123").assertDoesNotExist()
+    compose.onNodeWithText("Failed").performClick()
+    compose.onNodeWithText("Done").performClick()
+    compose.onNodeWithText("Trace 123").assertIsDisplayed()
+    compose.onNodeWithText("[REDACTED]", substring = true).assertIsDisplayed()
+    compose.onNodeWithText("private", substring = true).assertDoesNotExist()
+    compose.onNodeWithText("Failed").performClick()
+    compose.onNodeWithText("Trace 123").assertDoesNotExist()
+    compose.onNodeWithText("Trace 456").assertIsDisplayed()
+    compose.onNodeWithText("OK").assertIsDisplayed()
+    compose.runOnIdle { assertEquals(listOf("x" to true, "y" to true, "x" to false), actions) }
+  }
+
+  @Test fun notificationsPagePaginatesFiltersNavigatesAndReconcilesUncertainWrites() {
+    val requests = mutableListOf<String>()
+    var href = ""
+    val api =
+      NotificationsApi(
+        Transport { method, path, _, token ->
+          check(token == "session")
+          requests.add("$method $path")
+          if (method == "POST")throw RequestFailure(503)
+          val index = if ("offset=1" in path)2 else 1
+          val status = "type=mention" in path
+          val data =
+            if (status) {
+              """{"items":[],"total":0}"""
+            } else {
+              """{"items":[{"id":"note","title":"Alert $index","type":"system","body":"Hi","read":false,
+ "createdAt":"2026-02-01T00:00:00Z","data":{"href":"/alerts/$index"}}],"total":2}"""
+            }
+          Reply(
+            kotlinx.serialization.json.Json
+              .parseToJsonElement(data) as kotlinx.serialization.json.JsonObject,
+          )
+        },
+      ) { "session" }
+    screen { MoleculeNotificationsPage(api, pageSize = 1) { href = it } }
+    compose.onNodeWithText("Page 1 of 2").assertIsDisplayed()
+    compose.onNodeWithText("Previous").assertIsNotEnabled()
+    compose.onNodeWithText("Next").performClick()
+    compose.onNodeWithText("Next").assertIsNotEnabled()
+    compose.onNodeWithText("Alert 2").performClick()
+    compose.onNodeWithText("Unread").performClick()
+    compose.onNodeWithText("Page 1 of 2").assertIsDisplayed()
+    compose.onNodeWithText("Mark 1 as read").performClick()
+    compose.onNodeWithText("Alert 1").assertIsDisplayed()
+    compose.onNodeWithText("Mentions").performClick().assertIsSelected()
+    compose.onNodeWithText("You’re all caught up").assertIsDisplayed()
+    compose.runOnIdle {
+      assertEquals("/alerts/2", href)
+      assertEquals(
+        listOf(
+          "GET notifications?limit=1&offset=0",
+          "GET notifications?limit=1&offset=1",
+          "GET notifications?limit=1&offset=0&read=false",
+          "POST notifications/read-all",
+          "GET notifications?limit=1&offset=0&read=false",
+          "GET notifications?limit=1&offset=0&type=mention",
+        ),
+        requests,
+      )
+    }
+  }
+
+  @Test fun activityTimelinePreservesOrderAndWrapsRowsWithKindOverrides() {
+    var target: String? = null
+    val first =
+      TimelineEventData("1", "invite", {
+        Text("Invite")
+      }, { Text("Joined") }, meta = { Text("Yesterday") }, href = "/member", footer = { Text("Details") })
+    val second = TimelineEventData("2", "other", { Text("Second") })
+    screen {
+      MoleculeActivityTimeline(
+        listOf(first, second),
+        mapOf(
+          "invite" to
+            TimelineTone(icon = {
+              Text("Member")
+            }),
+        ),
+        TimelineTone(icon = { Text("Fallback") }),
+        { event, content ->
+          androidx.compose.material3.TextButton({
+            target =
+              event.href
+          }) { content() }
+        },
+        header = { Text("History") },
+        footer = { Text("End") },
+      )
+    }
+    compose.onNodeWithText("Member").assertExists()
+    compose.onNodeWithText("Fallback").assertExists()
+    compose.onNodeWithText("Yesterday").assertExists()
+    compose.onNodeWithText("Details").assertExists()
+    val positions =
+      listOf("History", "Invite", "Second", "End").map {
+        compose
+          .onNodeWithText(it)
+          .fetchSemanticsNode()
+          .boundsInRoot.top
+      }
+    kotlin.test.assertTrue(positions.zipWithNext().all { it.first < it.second })
+    compose.onNodeWithText("Invite").performClick()
+    compose.runOnIdle { assertEquals("/member", target) }
+  }
+
+  @Test fun shareLinksOpenEncodedTargetsAndCopyOnlyTheOriginal() {
+    val opened = mutableListOf<String>()
+    val clipboard =
+      object : Clipboard {
+        var value = ""
+
+        override suspend fun write(value: String) {
+          this.value = value
+        }
+
+        override suspend fun read() = value
+      }
+    screen { MoleculeSocialShareButtons("https://example.test/a?b=1", clipboard, "A + B") { opened.add(it) } }
+    compose.onNodeWithContentDescription("LinkedIn").performClick()
+    compose.onNodeWithContentDescription("Copy").performClick()
+    compose.onNodeWithText("Copied!").assertIsDisplayed()
+    compose.runOnIdle {
+      assertEquals(listOf("https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fexample.test%2Fa%3Fb%3D1"), opened)
+      assertEquals("https://example.test/a?b=1", clipboard.value)
+    }
+  }
+
+  @Test fun floatingActionsKeepIndependentLabelsNotificationsAndNavigation() {
+    var route = ""
+    var help = false
+    screen {
+      androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier
+          .fillMaxSize(),
+      ) {
+        MoleculeFloatingActionButton("Create", { Text("+") }, { route = "/create" }, position = androidx.compose.ui.Alignment.TopStart)
+        MoleculeHelpButton(onClick = { help = true }, hasNotification = true)
+      }
+    }
+    compose.onNodeWithContentDescription("Unread").assertExists()
+    compose.onNodeWithContentDescription("Help").performClick()
+    compose.runOnIdle {
+      assertEquals(true, help)
+      assertEquals("", route)
+    }
+    compose.onNodeWithContentDescription("Create").performClick()
+    compose.runOnIdle { assertEquals("/create", route) }
+  }
+
+  @Test fun swatchesReportValuesAndExposeControlledSelectionAndPreview() {
+    var color by mutableStateOf("a")
+    screen {
+      val scheme = androidx.compose.material3.MaterialTheme.colorScheme
+      MoleculeColorSwatchPicker(listOf(ColorSwatch("a", scheme.secondary, "Shade A"), ColorSwatch("b", scheme.primary, "Shade B")), color, {
+        color = it
+      }, preview = { Text("Preview $color") }, label = "Choose")
+    }
+    compose.onNodeWithContentDescription("Shade A").assertIsSelected()
+    compose.onNodeWithContentDescription("Shade B").performClick().assertIsSelected()
+    compose.onNodeWithText("Preview b").assertIsDisplayed()
+  }
+
+  @Test fun heroMetricLoadingAndRightSlotPrecedenceFollowTheRecord() {
+    var loading by mutableStateOf(true)
+    screen {
+      MoleculeHeroMetricCard("Active", "180", unit = {
+        Text("users")
+      }, trend = HeroMetricTrend(Trend.Up, "4%"), subtitle = {
+        Text("Today")
+      }, progressRing = { Text("Ring") }, icon = { Text("Icon") }, loading = loading, onClick = {
+        loading =
+          false
+      })
+    }
+    compose.onNodeWithText("180").assertDoesNotExist()
+    compose.onNodeWithText("Icon").assertDoesNotExist()
+    compose.onNodeWithText("Ring").assertIsDisplayed()
+    compose.onNodeWithText("Loading metric…").performClick()
+    compose.onNodeWithText("180").assertIsDisplayed()
+    compose.onNodeWithText("users").assertIsDisplayed()
+    compose.onNodeWithText("▲ 4%").assertIsDisplayed()
+    compose.onNodeWithText("Today").assertIsDisplayed()
+  }
+
+  @Test fun tickerFormatsPercentInLocaleAndOmitsInvalidValues() {
+    var value by mutableStateOf(-1.25)
+    screen {
+      MoleculeTickerRow("ACME", "52", changePct = value, locale = "de-DE", sparkline = { Text("Plot") }, onClick = { value = Double.NaN })
+    }
+    compose.onNodeWithText("-1,25", substring = true).assertIsDisplayed()
+    compose.onNodeWithContentDescription("Down").assertExists()
+    compose.onNodeWithText("Plot").assertIsDisplayed()
+    compose.onNodeWithText("ACME").performClick()
+    compose.onNodeWithContentDescription("Down").assertDoesNotExist()
+    compose.onNodeWithText("NaN", substring = true).assertDoesNotExist()
+  }
+
+  @Test fun compactContactHidesMethodsAndRowActionsRemainIndependent() {
+    val links = mutableListOf<String>()
+    var compact by mutableStateOf(false)
+    val contact =
+      ContactFields(AvatarPerson("Nina"), "name@example.test", "555", role = {
+        Text("Engineer")
+      }, company = { Text("Studio") }, address = { Text("City") })
+    screen {
+      MoleculeContactDisplay(contact, layout = if (compact)ContactLayout.Compact else ContactLayout.Row, onClick = {
+        compact = true
+      }) { links.add(it) }
+    }
+    compose.onNodeWithText("name@example.test").performClick()
+    compose.onNodeWithText("555").performClick()
+    compose.onNodeWithText("City").assertExists()
+    compose.onNodeWithText("Nina").performClick()
+    compose.onNodeWithText("name@example.test").assertDoesNotExist()
+    compose.onNodeWithText("City").assertDoesNotExist()
+    compose.onNodeWithText("Studio").assertExists()
+    compose.onNodeWithText("Engineer").assertExists()
+    compose.runOnIdle { assertEquals(listOf("mailto:name@example.test", "tel:555"), links) }
+  }
+
+  @Test fun authorLinksUseExactHandlesAndFollowIsControlled() {
+    val links = mutableListOf<String>()
+    var following by mutableStateOf(false)
+    val author =
+      AuthorBio(
+        "1",
+        AvatarPerson("Ana"),
+        "Bio",
+        "/profile",
+        mapOf(AuthorSocial.Mastodon to "@ana@host.test", AuthorSocial.GitHub to "@ana"),
+      )
+    screen { MoleculeAuthorBioCard(author, following = following, onFollow = { following = it }) { links.add(it) } }
+    compose.onNodeWithText("Ana").performClick()
+    compose.onNodeWithContentDescription("Ana on Mastodon").performClick()
+    compose.onNodeWithContentDescription("Ana on GitHub").performClick()
+    compose.onNodeWithText("Follow").performClick()
+    compose.onNodeWithText("Following").assertIsSelected()
+    compose.runOnIdle {
+      assertEquals(listOf("/profile", "https://host.test/@ana", "https://github.com/ana"), links)
+      assertEquals("https://example.test", AuthorSocial.Website.resolve("//example.test"))
+      assertEquals("http://site.test/user", AuthorSocial.LinkedIn.resolve(" http://site.test/user "))
+    }
+  }
+
+  @Test fun relatedRowsKeepTheOriginalIndexAndOfferEmptyNavigation() {
+    var selected = ""
+    var items by mutableStateOf(listOf("A", "B"))
+    screen {
+      MoleculeRelatedItemsCard("Links", items, onItemClick = {
+        item,
+        index,
+        ->
+        selected = "$item$index"
+      }, emptyState = { Text("Empty") }, viewAll = {
+        items =
+          emptyList()
+      }) { value, _ -> Text(value) }
+    }
+    compose.onNodeWithText("B").performClick()
+    compose.onNodeWithText("View all").performClick()
+    compose.onNodeWithText("Empty").assertIsDisplayed()
+    compose.onNodeWithText("A").assertDoesNotExist()
+    compose.runOnIdle { assertEquals("B1", selected) }
+  }
+
+  @Test fun vendorShowsReviewCountAndIndependentActions() {
+    val events = mutableListOf<String>()
+    screen {
+      MoleculeVendorCard(AvatarPerson("Studio"), rating = 4.66, reviewCount = 7, memberSince = {
+        Text("2024")
+      }, badges = {
+        Text("Pro")
+      }, actions = { androidx.compose.material3.TextButton({ events.add("save") }) { Text("Save") } }, onClick = { events.add("open") })
+    }
+    compose.onNodeWithContentDescription("Rated 4.7 out of 5").assertExists()
+    compose.onNodeWithText("(7)").assertExists()
+    compose.onNodeWithText("Save").performClick()
+    compose.onNodeWithText("Pro").performClick()
+    compose.runOnIdle { assertEquals(listOf("save", "open"), events) }
+  }
+
+  @Test fun integrationActionsLockDuringConnection() {
+    var pending by mutableStateOf(false)
+    screen {
+      MoleculeIntegrationCard(
+        "Calendar",
+        status = if (pending)IntegrationStatus.Pending else IntegrationStatus.Disconnected,
+        action =
+          IntegrationAction("Connect", loading = pending) {
+            pending =
+              true
+          },
+      )
+    }
+    compose.onNodeWithText("Not connected").assertIsDisplayed()
+    compose.onNodeWithText("Connect").performClick()
+    compose.onNodeWithText("Connecting…").assertIsDisplayed()
+    compose.onNodeWithContentDescription("Connect").assertIsNotEnabled()
   }
 }

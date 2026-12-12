@@ -27,3 +27,16 @@ internal actual fun localizedNumber(
   }
   return formatter.format(amount).toString()
 }
+
+internal actual fun localizedTickerPercent(
+  amount: Double,
+  locale: String,
+): String =
+  NumberFormatter
+    .withLocale(
+      Locale.forLanguageTag(locale),
+    ).unit(com.ibm.icu.util.NoUnit.PERCENT)
+    .precision(Precision.fixedFraction(2))
+    .roundingMode(RoundingMode.HALF_UP)
+    .format(amount)
+    .toString()

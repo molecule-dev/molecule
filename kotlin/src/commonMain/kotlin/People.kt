@@ -37,7 +37,7 @@ data class AvatarPerson(
 enum class AvatarSize { ExtraSmall, Small, Medium, Large }
 
 @Composable
-private fun PersonAvatar(
+internal fun PersonAvatar(
   person: AvatarPerson,
   size: AvatarSize,
 ) {

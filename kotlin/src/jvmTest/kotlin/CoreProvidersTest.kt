@@ -9,6 +9,9 @@ class CoreProvidersTest {
     val client = moleculeHttpClient()
     try {
       val services = appRegistry(MemoryStorage(), client, "https://example.test/api", false)
+      assertSame(composeCalendar, services.getProvider(calendarKey))
+      assertSame(NativeForms, services.getProvider(formKey))
+      assertTrue(services.isBonded(uploadProviderKey))
       assertSame(MemoryQueries, services.getProvider(Services.query))
       assertSame(ComposeMarkdown, services.getProvider(markdownKey))
       assertSame(composeMaps, services.getProvider(mapKey))

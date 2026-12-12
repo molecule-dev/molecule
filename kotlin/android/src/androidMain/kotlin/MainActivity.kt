@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 
 private class AndroidStorage(
   private val prefs: SharedPreferences,
@@ -46,14 +47,29 @@ class SessionModel(
       bond(Persistence.secure, secure)
       bond(platformKey, PlatformInfo(Platform.Android, BuildConfig.DEBUG, !BuildConfig.DEBUG, appVersion = BuildConfig.VERSION_NAME))
       bond(Device.audio, AndroidAudio)
+      bond(shareKey, androidShare(application))
       bond(NativeServices.battery, AndroidBattery(application))
       bond(NativeServices.network, AndroidNetwork(application))
       bond(NativeServices.haptics, AndroidHaptics(application))
       bond(Device.clipboard, AndroidClipboard(application))
     }
+  private var lifecycleSignals: AppLifecycle? = null
+
+  fun lifecycleFor(
+    url: String?,
+    coldStart: Boolean,
+  ): AppLifecycle =
+    lifecycleSignals ?: AppLifecycle(services, viewModelScope, AppState.Inactive, LaunchInfo(coldStart, url)).also {
+      lifecycleSignals = it
+      services.bond(lifecycleKey, it)
+      it.observeDevices()
+    }
+
   val router = Router("/login") {}
 
   override fun onCleared() {
+    lifecycleSignals?.terminate()
+    lifecycleSignals?.close()
     database.close()
     client.close()
     super.onCleared()
@@ -63,8 +79,37 @@ class SessionModel(
 class MainActivity : ComponentActivity() {
   private val session by viewModels<SessionModel>()
 
+  private lateinit var signals: AppLifecycle
+
+  override fun onResume() {
+    super.onResume()
+    signals.transition(AppState.Active)
+  }
+
+  override fun onPause() {
+    signals.transition(AppState.Inactive)
+    super.onPause()
+  }
+
+  override fun onStop() {
+    signals.transition(AppState.Background)
+    super.onStop()
+  }
+
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    intent.dataString?.let { signals.openUrl(it) }
+  }
+
+  override fun onTrimMemory(level: Int) {
+    super.onTrimMemory(level)
+    if (::signals.isInitialized && level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) signals.warnMemory()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    signals = session.lifecycleFor(intent?.dataString, savedInstanceState == null)
     session.services.setProvider(filePickerKey, AndroidFilePicker(this))
     setContent {
       Box(Modifier.safeDrawingPadding()) {

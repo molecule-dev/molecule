@@ -13,6 +13,14 @@ Desktop registers SQLite for local records and blobs. The preferences provider k
 
 The Android host registers battery and power-saving updates, connectivity changes, and vibration patterns through `NativeServices`. Connectivity monitoring and haptic feedback use the normal Android network-state and vibration permissions.
 
+## Lifecycle and sharing
+
+Resolve `lifecycleKey` from the host registry. Desktop reports window activation and minimization. Android reports activity transitions, new intents and memory warnings. Web reports visibility, page and hash changes. The observer methods return disposal functions. Call them when leaving the screen. The host owns the lifecycle provider. Termination events are best effort because an operating system may kill the process without a callback.
+
+The Web host registers `deviceKey` for screen, browser and feature detection. Screen dimensions are read on demand. Call `refresh()` after capabilities change. Avoid using the user agent for authorization. The Web badge provider exposes browser support and the last badge count it successfully wrote during this session.
+
+Use `shareKey` on Web or Android from a user action. Call `canShareContent` first. The default total file limit is 32 MiB. Android grants the selected recipient temporary read access to copies in the app’s private share cache. It prunes copies older than a day on the next share. A successful Android result reports that the chooser opened. The recipient controls final delivery. In browsers, sharing requires a secure context and a supported user gesture. For social links, pass the host’s external URL opener to `MoleculeSocialShareButtons`.
+
 ## Browser account links
 
 Serve the app shell at `/reset-password` and `/oauth/:provider` as well as `/`. Keep the `/api` proxy ahead of this fallback. The web host removes the query string with `history.replaceState` before rendering the form. Password recovery links populate the token field. Reset tokens and OAuth codes stay out of preferences.
@@ -69,6 +77,10 @@ The account shell uses its own restricted sign-in routes. For additional screens
 ## Forms and account views
 
 Use `MoleculeAuthShell` for a dedicated account page or `MoleculeAuthModal` for a sign-in prompt inside a private route. Pass your AuthClient and handle successful authentication in the host. Keep `FormController` scoped to the form. It tracks validation in progress and discards results from older edits. Use `update` with `keepDirty` when refreshing a record during editing. Call `destroy()` when leaving the form.
+
+## Messages and notifications
+
+Use `MoleculeInboxRow` to keep selection, starring and opening a conversation independent. `MoleculeNotificationCenter` accepts a caller-owned list and renders it during retry. For a paginated feed, pass `NotificationsApi` to `MoleculeNotificationsPage`. Its default paths are relative to the transport’s API base. Your backend must provide the list and mark-all-read endpoints. Validate each notification destination in the host navigation callback.
 
 ## Tables and schedules
 

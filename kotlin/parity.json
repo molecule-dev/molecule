@@ -216,35 +216,90 @@
       "source": "packages/app/features/activity-timeline-angular",
       "sourceSha256": "ab67987f3492ff2c91f51264d5eafe78ae0e4c26de02c9be30b9b89c024e2094",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ActivityTimeline.kt",
+        "src/commonMain/kotlin/Glyphs.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "activityTimelinePreservesOrderAndWrapsRowsWithKindOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-activity-timeline-react": {
       "group": "features",
       "source": "packages/app/features/activity-timeline-react",
       "sourceSha256": "6c11237a0d68116bc0c5975b0d3360c3fdb106883bd67983d32d45ee019dee1f",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ActivityTimeline.kt",
+        "src/commonMain/kotlin/Glyphs.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "activityTimelinePreservesOrderAndWrapsRowsWithKindOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-activity-timeline-solid": {
       "group": "features",
       "source": "packages/app/features/activity-timeline-solid",
       "sourceSha256": "16be2014b7b6ef5188468cf32f49a6b7cbb161fe2f820398eb5f8326f7443e85",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ActivityTimeline.kt",
+        "src/commonMain/kotlin/Glyphs.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "activityTimelinePreservesOrderAndWrapsRowsWithKindOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-activity-timeline-svelte": {
       "group": "features",
       "source": "packages/app/features/activity-timeline-svelte",
       "sourceSha256": "2e9ba5089b7f9c63e0e49eecad0128a59b6906ead5d7c8b22aefe0e3f73145ae",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ActivityTimeline.kt",
+        "src/commonMain/kotlin/Glyphs.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "activityTimelinePreservesOrderAndWrapsRowsWithKindOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-activity-timeline-vue": {
       "group": "features",
       "source": "packages/app/features/activity-timeline-vue",
       "sourceSha256": "9f3227bb0b4a5a3121b2cc2b4a852f97b352e02c3f549653808e5f059b5cf88e",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ActivityTimeline.kt",
+        "src/commonMain/kotlin/Glyphs.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "activityTimelinePreservesOrderAndWrapsRowsWithKindOverrides",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-address-display-angular": {
       "group": "features",
@@ -1537,35 +1592,90 @@
       "source": "packages/app/features/author-bio-card-angular",
       "sourceSha256": "54209bad42b9c708d04aee362f27fe303c1f72962646c62cc7df61a1c7292edf",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "authorLinksUseExactHandlesAndFollowIsControlled",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-author-bio-card-react": {
       "group": "features",
       "source": "packages/app/features/author-bio-card-react",
       "sourceSha256": "04346d9c13115ed27f3a8f3219f24516d825294940c335d04164e24fe568b3bc",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "authorLinksUseExactHandlesAndFollowIsControlled",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-author-bio-card-solid": {
       "group": "features",
       "source": "packages/app/features/author-bio-card-solid",
       "sourceSha256": "b979ef07c212034bc42d89ea22c6fc6ae85f23658f05bd62227fe7267c5d463c",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "authorLinksUseExactHandlesAndFollowIsControlled",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-author-bio-card-svelte": {
       "group": "features",
       "source": "packages/app/features/author-bio-card-svelte",
       "sourceSha256": "7962eedd0a5f25b38de6023f3f542e2264719118896021108e84ad905528aa82",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "authorLinksUseExactHandlesAndFollowIsControlled",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-author-bio-card-vue": {
       "group": "features",
       "source": "packages/app/features/author-bio-card-vue",
       "sourceSha256": "ca4a61bfc3394f4388ba14c24fc35f1f759ce0ec89d30d74ad07809a7ba6297a",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "authorLinksUseExactHandlesAndFollowIsControlled",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-angular": {
       "group": "features",
@@ -1642,7 +1752,23 @@
       "source": "packages/app/native/badge",
       "sourceSha256": "4ad90b72ce25dd8b1493b46f1bf34a97ca2181db59e0cc0fff1ea96eeb211df5",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/AppBadge.kt", "src/wasmJsMain/kotlin/WebBadge.kt"],
+      "evidence": [
+        {
+          "case": "failedAndConcurrentWritesNeverLoseTheLastAcknowledgedBadge",
+          "class": "dev.molecule.AppBadgeTest"
+        },
+        {
+          "case": "permissionPromptDenialUnsupportedAndPollingCleanup",
+          "class": "dev.molecule.AppBadgeTest"
+        },
+        {
+          "case": "capabilityMatchesTheBrowserAndClearRemovesTheLocalCount",
+          "class": "dev.molecule.WebBadgeTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-badge-capacitor": {
       "group": "bonds",
@@ -2072,7 +2198,8 @@
         "src/commonMain/kotlin/Calendar.kt",
         "src/commonMain/kotlin/Agenda.kt",
         "src/commonMain/kotlin/Core.kt",
-        "src/commonMain/kotlin/MiniCalendar.kt"
+        "src/commonMain/kotlin/MiniCalendar.kt",
+        "src/commonMain/kotlin/Bonds.kt"
       ],
       "evidence": [
         {
@@ -2094,6 +2221,10 @@
         {
           "case": "agendaOffersAccessibleMoveAndResizeAlongsideViewSwitching",
           "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "applicationBindsItsSelectedQueryRoutingAndTransportServices",
+          "class": "dev.molecule.CoreProvidersTest"
         }
       ]
     },
@@ -2947,35 +3078,85 @@
       "source": "packages/app/features/color-swatch-picker-angular",
       "sourceSha256": "923be086cce62637019c122ad2dd88e98a3ea2fd95a270f485ed400fbe7ba69f",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "swatchesReportValuesAndExposeControlledSelectionAndPreview",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-color-swatch-picker-react": {
       "group": "features",
       "source": "packages/app/features/color-swatch-picker-react",
       "sourceSha256": "61792e51c6db4ded8b26bc827a48641e1cebe7a47fae18f86dba535af31e64ba",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "swatchesReportValuesAndExposeControlledSelectionAndPreview",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-color-swatch-picker-solid": {
       "group": "features",
       "source": "packages/app/features/color-swatch-picker-solid",
       "sourceSha256": "b26153dd9fa2ab61b24ad596b1474309fc5df9be0e6bdc2720651564be0b9c7c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "swatchesReportValuesAndExposeControlledSelectionAndPreview",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-color-swatch-picker-svelte": {
       "group": "features",
       "source": "packages/app/features/color-swatch-picker-svelte",
       "sourceSha256": "dcb809157a529eb7579877e589a25ecbdce339e06d56dfabca5a5f71f723a47a",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "swatchesReportValuesAndExposeControlledSelectionAndPreview",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-color-swatch-picker-vue": {
       "group": "features",
       "source": "packages/app/features/color-swatch-picker-vue",
       "sourceSha256": "ac148d9b059f656ccf91da025227ce08a1695d5ebc98abaf6e6827cc03e38546",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "swatchesReportValuesAndExposeControlledSelectionAndPreview",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-command-palette": {
       "group": "core",
@@ -3091,35 +3272,90 @@
       "source": "packages/app/features/contact-display-angular",
       "sourceSha256": "0c92e9fabf087cc097b23465e01e184ea095b66b66e43ca93f77aa8109da434f",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "compactContactHidesMethodsAndRowActionsRemainIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-contact-display-react": {
       "group": "features",
       "source": "packages/app/features/contact-display-react",
       "sourceSha256": "44fd74389a766daab55fbdd7976e0fe51772e82b9d50d4ffd5164e21a99e93d7",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "compactContactHidesMethodsAndRowActionsRemainIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-contact-display-solid": {
       "group": "features",
       "source": "packages/app/features/contact-display-solid",
       "sourceSha256": "7839a58a102b445e55d48db65460bc40f2c8510c014d66059a42cbdbdced493b",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "compactContactHidesMethodsAndRowActionsRemainIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-contact-display-svelte": {
       "group": "features",
       "source": "packages/app/features/contact-display-svelte",
       "sourceSha256": "246c2e4f086bbc74edde0633860cedafa7523e29e68722569385b9ce0e3afb86",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "compactContactHidesMethodsAndRowActionsRemainIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-contact-display-vue": {
       "group": "features",
       "source": "packages/app/features/contact-display-vue",
       "sourceSha256": "617d013b53e4b36949901b22fa7ae61b4ef21b47dcd9f2014bbd097d76a963b1",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "compactContactHidesMethodsAndRowActionsRemainIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-contact-form-angular": {
       "group": "features",
@@ -4065,7 +4301,26 @@
       "source": "packages/app/core/device",
       "sourceSha256": "1ffd75cb63eba2c7991db16886dd8ddfed1ef69a415c48d19d7961e5c576e086",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/DeviceInfo.kt",
+        "src/wasmJsMain/kotlin/WebDeviceInfo.kt"
+      ],
+      "evidence": [
+        {
+          "case": "iosBrowserTokensWinOverSafariAndMacCompatibilityMarkers",
+          "class": "dev.molecule.DeviceInfoTest"
+        },
+        {
+          "case": "operaEdgeAndroidTabletAndDesktopClassificationMatchUpstream",
+          "class": "dev.molecule.DeviceInfoTest"
+        },
+        {
+          "case": "browserDeviceUsesLiveScreenAndInvalidatesCapabilityAndHardwareCaches",
+          "class": "dev.molecule.WebDeviceInfoTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-device-calendar": {
       "group": "native",
@@ -5556,7 +5811,8 @@
         "src/commonMain/kotlin/UploadClient.kt",
         "src/commonMain/kotlin/UploadQueue.kt",
         "src/commonMain/kotlin/FilePicker.kt",
-        "src/commonMain/kotlin/Core.kt"
+        "src/commonMain/kotlin/Core.kt",
+        "src/commonMain/kotlin/Bonds.kt"
       ],
       "evidence": [
         {
@@ -5574,6 +5830,10 @@
         {
           "case": "patchSendsCustomHeadersMultipartFieldsAndParsesServerResult",
           "class": "dev.molecule.UploadTransportTest"
+        },
+        {
+          "case": "applicationBindsItsSelectedQueryRoutingAndTransportServices",
+          "class": "dev.molecule.CoreProvidersTest"
         }
       ]
     },
@@ -5701,35 +5961,85 @@
       "source": "packages/app/features/floating-action-button-angular",
       "sourceSha256": "5b446fe3fb67a08d789cb3b2775e28715e0345fd0dd03773ed51f1f9a710a3f4",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-floating-action-button-react": {
       "group": "features",
       "source": "packages/app/features/floating-action-button-react",
       "sourceSha256": "1e778264393c66ffb442120b8d79d0a151687f8d41b42571bcd196a4673146e0",
       "version": "4.0.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-floating-action-button-solid": {
       "group": "features",
       "source": "packages/app/features/floating-action-button-solid",
       "sourceSha256": "4b7403662b7d195b151df9cec847ed1751895b410877ec646db46b5787f8c94c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-floating-action-button-svelte": {
       "group": "features",
       "source": "packages/app/features/floating-action-button-svelte",
       "sourceSha256": "748c17fd0d8c41e03736bdc6ecd611ee17f37c5aea0f9159ee0ae8acd705ae0c",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-floating-action-button-vue": {
       "group": "features",
       "source": "packages/app/features/floating-action-button-vue",
       "sourceSha256": "3a5099363e54a793292f5c4a53b39b9836b9fbaef19ce2709f9ccd86444e2b64",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-angular": {
       "group": "features",
@@ -6382,7 +6692,8 @@
       "implementation": [
         "src/commonMain/kotlin/Foundations.kt",
         "src/commonMain/kotlin/FormController.kt",
-        "src/commonMain/kotlin/Core.kt"
+        "src/commonMain/kotlin/Core.kt",
+        "src/commonMain/kotlin/Bonds.kt"
       ],
       "evidence": [
         {
@@ -6404,6 +6715,10 @@
         {
           "case": "validationUsesInterpolatedBoundsAndVisibleFallbacks",
           "class": "dev.molecule.FormControllerTest"
+        },
+        {
+          "case": "applicationBindsItsSelectedQueryRoutingAndTransportServices",
+          "class": "dev.molecule.CoreProvidersTest"
         }
       ]
     },
@@ -6830,70 +7145,170 @@
       "source": "packages/app/features/help-button-angular",
       "sourceSha256": "462bc1c273ac9a620de291d117648ddba31a9118e0b4397d492527603e6c53a2",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-help-button-react": {
       "group": "features",
       "source": "packages/app/features/help-button-react",
       "sourceSha256": "cc1c53bd7b0e99b4dae11d8171a407cff8dbdaa7911a5af864328df5edac28bb",
       "version": "4.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-help-button-solid": {
       "group": "features",
       "source": "packages/app/features/help-button-solid",
       "sourceSha256": "377aa90db90f4612f6baac75afba67df42381a86840123a58dbaae23d238a740",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-help-button-svelte": {
       "group": "features",
       "source": "packages/app/features/help-button-svelte",
       "sourceSha256": "f588dbd93c7b0d62871974bf4a3b14cc8a1e4001c9c3ff5af636b0cea499cf81",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-help-button-vue": {
       "group": "features",
       "source": "packages/app/features/help-button-vue",
       "sourceSha256": "12124afe2cadd934e00d7c0ad4ae2a1f0deb2ef206e7e0b9d619a84ac27b0416",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/FloatingButtons.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "floatingActionsKeepIndependentLabelsNotificationsAndNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-angular": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-angular",
       "sourceSha256": "ebbe9b107e1b6890fe37c7724161b93f12680ee0a4a27b2768c522c47863bd14",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "heroMetricLoadingAndRightSlotPrecedenceFollowTheRecord",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-react": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-react",
       "sourceSha256": "3af1a26607fd0665ab9c4f325a09f20526959df8a982a01e55aba1db98f01ed5",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "heroMetricLoadingAndRightSlotPrecedenceFollowTheRecord",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-solid": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-solid",
       "sourceSha256": "6cad2cd9e6d3e779de4fe339d99d44ade976d6e5c5922aa35fd1de29b33871cb",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "heroMetricLoadingAndRightSlotPrecedenceFollowTheRecord",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-svelte": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-svelte",
       "sourceSha256": "cba312fb06c37f576465bf0833dada6b2009577345d5ec20687ed56066c184dc",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "heroMetricLoadingAndRightSlotPrecedenceFollowTheRecord",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-hero-metric-card-vue": {
       "group": "features",
       "source": "packages/app/features/hero-metric-card-vue",
       "sourceSha256": "097e6503e553a27a7a5e1643dde54cc38c477af8aa282e37a1a6392582f01d98",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "heroMetricLoadingAndRightSlotPrecedenceFollowTheRecord",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-home-page-angular": {
       "group": "features",
@@ -7239,35 +7654,90 @@
       "source": "packages/app/features/inbox-row-angular",
       "sourceSha256": "e526e4b4aaf4f51747fa7ae38c890897014b7c8dc71dadde1ed7484eaeb47efa",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "inboxActionsDoNotOpenTheThreadAndUnreadClears",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-inbox-row-react": {
       "group": "features",
       "source": "packages/app/features/inbox-row-react",
       "sourceSha256": "1e11f92854c36c1ed8feca97ccb9c00b7eb94d3397690676f8f661c5dc639593",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "inboxActionsDoNotOpenTheThreadAndUnreadClears",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-inbox-row-solid": {
       "group": "features",
       "source": "packages/app/features/inbox-row-solid",
       "sourceSha256": "f7659e23df3235593a0b561e6a7594ad39334ae0a5fae4dbe4b01599eb0dc0e4",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "inboxActionsDoNotOpenTheThreadAndUnreadClears",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-inbox-row-svelte": {
       "group": "features",
       "source": "packages/app/features/inbox-row-svelte",
       "sourceSha256": "a55e174ba63d329197636f771cff09df4632cb1655dbbdfdb0ecfe6cdf0d290a",
       "version": "1.1.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "inboxActionsDoNotOpenTheThreadAndUnreadClears",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-inbox-row-vue": {
       "group": "features",
       "source": "packages/app/features/inbox-row-vue",
       "sourceSha256": "cbd84607c6b95b8295b555d083bf115ed52586924cfc3256ed807c1b35176408",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "inboxActionsDoNotOpenTheThreadAndUnreadClears",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-info-display-angular": {
       "group": "features",
@@ -7436,35 +7906,90 @@
       "source": "packages/app/features/integration-card-angular",
       "sourceSha256": "bef3b8b005b9061b3f8e9ef8df498fc6f508bf24a4d1fffaafa9df456e8ad521",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "integrationActionsLockDuringConnection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-integration-card-react": {
       "group": "features",
       "source": "packages/app/features/integration-card-react",
       "sourceSha256": "2e61bba9cee88c19f308ca615c9e73cba4b8232ed92461fe476acbfec4144db5",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "integrationActionsLockDuringConnection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-integration-card-solid": {
       "group": "features",
       "source": "packages/app/features/integration-card-solid",
       "sourceSha256": "8f3216d581fef32f3c92d386653d56e42a851cbc6b85eb17af92cbda050800cb",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "integrationActionsLockDuringConnection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-integration-card-svelte": {
       "group": "features",
       "source": "packages/app/features/integration-card-svelte",
       "sourceSha256": "65d7b8aa7cf100f9297598662437fd8b2014984f3d9bbd6c2c90dea802320a64",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "integrationActionsLockDuringConnection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-integration-card-vue": {
       "group": "features",
       "source": "packages/app/features/integration-card-vue",
       "sourceSha256": "d9df093063bf5732d735fa5e04c6994dce9d72e7bea48f2da278d1b308e289b8",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "integrationActionsLockDuringConnection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-job-listing-row-angular": {
       "group": "features",
@@ -8057,7 +8582,26 @@
       "source": "packages/app/native/lifecycle",
       "sourceSha256": "e74cb01308dc11e69ef7819848d20f5b67a28150dbe6c2d105338f276040b3ea",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/AppLifecycle.kt",
+        "src/commonMain/kotlin/NativeServices.kt",
+        "src/jvmMain/kotlin/Desktop.kt",
+        "android/src/androidMain/kotlin/MainActivity.kt",
+        "src/wasmJsMain/kotlin/WebServices.kt",
+        "src/wasmJsMain/kotlin/WebLifecycle.kt"
+      ],
+      "evidence": [
+        {
+          "case": "deviceEventsTransitionsUnsubscribeAndDisposalAreBoundToHost",
+          "class": "dev.molecule.AppLifecycleTest"
+        },
+        {
+          "case": "visibilityUrlMemoryAndTerminationListenersDetachTogether",
+          "class": "dev.molecule.WebLifecycleTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-lifecycle-capacitor": {
       "group": "bonds",
@@ -10922,35 +11466,85 @@
       "source": "packages/app/features/log-viewer-angular",
       "sourceSha256": "9f341de61a002a32e2ed70592bbe612f158c47dadee72aee95ae889e3268cd39",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Logging.kt"
+      ],
+      "evidence": [
+        {
+          "case": "logViewerTogglesIndependentlyAndMasksSecrets",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-log-viewer-react": {
       "group": "features",
       "source": "packages/app/features/log-viewer-react",
       "sourceSha256": "0104700165926774560ecce98fd52c1f4178de35cb02f4acba4a5c552cce70d9",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Logging.kt"
+      ],
+      "evidence": [
+        {
+          "case": "logViewerTogglesIndependentlyAndMasksSecrets",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-log-viewer-solid": {
       "group": "features",
       "source": "packages/app/features/log-viewer-solid",
       "sourceSha256": "d85d7dbfaa8655db471b1e872296a79e40f0e0a8d90295e6106689b717e9cf01",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Logging.kt"
+      ],
+      "evidence": [
+        {
+          "case": "logViewerTogglesIndependentlyAndMasksSecrets",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-log-viewer-svelte": {
       "group": "features",
       "source": "packages/app/features/log-viewer-svelte",
       "sourceSha256": "7cd13afb60c84b8f822a978591ea2751b170f2c9dc7fe2b19f79e7c9489c0a03",
       "version": "1.1.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Logging.kt"
+      ],
+      "evidence": [
+        {
+          "case": "logViewerTogglesIndependentlyAndMasksSecrets",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-log-viewer-vue": {
       "group": "features",
       "source": "packages/app/features/log-viewer-vue",
       "sourceSha256": "d51c2c831eb5940903be3eb894d6787539d15951d0b6d675c3414f871f462bba",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Logging.kt"
+      ],
+      "evidence": [
+        {
+          "case": "logViewerTogglesIndependentlyAndMasksSecrets",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-logger": {
       "group": "core",
@@ -11442,35 +12036,90 @@
       "source": "packages/app/features/message-preview-angular",
       "sourceSha256": "a62db7ccba214e8cc768cd648ca940a9bdf7ddeb8fc4a13487b90b0066acbe19",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "messagePreviewShowsFullCountAndActiveSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-preview-react": {
       "group": "features",
       "source": "packages/app/features/message-preview-react",
       "sourceSha256": "1a5ab44974f950f06b1e3d8d67ebfc12a3bac7938524f83ccd87d6cf06f2c011",
       "version": "4.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "messagePreviewShowsFullCountAndActiveSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-preview-solid": {
       "group": "features",
       "source": "packages/app/features/message-preview-solid",
       "sourceSha256": "c1954c21cdcb3b1fc0a10be4eb567cfd36bcaa323325213e4a190d0b7ed39bbf",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "messagePreviewShowsFullCountAndActiveSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-preview-svelte": {
       "group": "features",
       "source": "packages/app/features/message-preview-svelte",
       "sourceSha256": "6376129b3ae02fb6be4196d56986db4ef61ad2add784b476a79deffefc264e15",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "messagePreviewShowsFullCountAndActiveSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-preview-vue": {
       "group": "features",
       "source": "packages/app/features/message-preview-vue",
       "sourceSha256": "1d0e4825f62613d61a07973ae9fbd0f494d600c284c276a75cb48dd480e37aad",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Mail.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "messagePreviewShowsFullCountAndActiveSelection",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-mind-map-canvas-angular": {
       "group": "features",
@@ -12049,7 +12698,17 @@
       "source": "packages/app/features/notification-center-angular",
       "sourceSha256": "fdf933bf2debeb7ca9b863fad5788ccfbca464f4aaf9d67a30455a2734b75a31",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationCenterRetriesKeepsRowsAndHidesEmptyActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notification-center-default": {
       "group": "bonds",
@@ -12084,28 +12743,68 @@
       "source": "packages/app/features/notification-center-react",
       "sourceSha256": "fa85693a299b553e552b51bd04e306d9955d72149277f582cf180dcc1c5a6315",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationCenterRetriesKeepsRowsAndHidesEmptyActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notification-center-solid": {
       "group": "features",
       "source": "packages/app/features/notification-center-solid",
       "sourceSha256": "c5c8ad4aa5b681254ca0f1b7b1dd8fd44a4c1856eed36ec4835c28c2f713c7f7",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationCenterRetriesKeepsRowsAndHidesEmptyActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notification-center-svelte": {
       "group": "features",
       "source": "packages/app/features/notification-center-svelte",
       "sourceSha256": "369ca2544600883a14a2367b2ad16c81a7848e392914192c81bed5df76c5a6a3",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationCenterRetriesKeepsRowsAndHidesEmptyActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notification-center-vue": {
       "group": "features",
       "source": "packages/app/features/notification-center-vue",
       "sourceSha256": "81597faeeb90b930d897e5d7bf39b95453a6e75b640fb546f77409af8e50fd19",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MessagePanels.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationCenterRetriesKeepsRowsAndHidesEmptyActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notification-feed-angular": {
       "group": "features",
@@ -12182,35 +12881,90 @@
       "source": "packages/app/features/notifications-page-angular",
       "sourceSha256": "c5aebc2a21b4a79189a4899d822fdd5dea8a5d8d4f2e4e29ba42160fdafe2596",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/NotificationsPage.kt",
+        "src/commonMain/kotlin/Feeds.kt",
+        "src/commonMain/kotlin/Auth.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationsPagePaginatesFiltersNavigatesAndReconcilesUncertainWrites",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notifications-page-react": {
       "group": "features",
       "source": "packages/app/features/notifications-page-react",
       "sourceSha256": "db2697847b321e963b13841bbc25db2ca456ab52812cf58934fad21928e0553f",
       "version": "4.3.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/NotificationsPage.kt",
+        "src/commonMain/kotlin/Feeds.kt",
+        "src/commonMain/kotlin/Auth.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationsPagePaginatesFiltersNavigatesAndReconcilesUncertainWrites",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notifications-page-solid": {
       "group": "features",
       "source": "packages/app/features/notifications-page-solid",
       "sourceSha256": "ce727aa5cc13740b18dec02b34edb52a3101e52f116ddf9b9cfedba7eb55205d",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/NotificationsPage.kt",
+        "src/commonMain/kotlin/Feeds.kt",
+        "src/commonMain/kotlin/Auth.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationsPagePaginatesFiltersNavigatesAndReconcilesUncertainWrites",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notifications-page-svelte": {
       "group": "features",
       "source": "packages/app/features/notifications-page-svelte",
       "sourceSha256": "80c4efc2f1a6c7f6b6b98a9b7d71b38f7929735654f3225aaaad3609864b164b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/NotificationsPage.kt",
+        "src/commonMain/kotlin/Feeds.kt",
+        "src/commonMain/kotlin/Auth.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationsPagePaginatesFiltersNavigatesAndReconcilesUncertainWrites",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-notifications-page-vue": {
       "group": "features",
       "source": "packages/app/features/notifications-page-vue",
       "sourceSha256": "1d437252073d90b50259eda32e5faeaf64a26b956590bd5bffe887ad68414d4a",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/NotificationsPage.kt",
+        "src/commonMain/kotlin/Feeds.kt",
+        "src/commonMain/kotlin/Auth.kt"
+      ],
+      "evidence": [
+        {
+          "case": "notificationsPagePaginatesFiltersNavigatesAndReconcilesUncertainWrites",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-now-playing-bar-angular": {
       "group": "features",
@@ -14026,35 +14780,90 @@
       "source": "packages/app/features/related-items-card-angular",
       "sourceSha256": "1669f5f514d918c350b3c2dcc2358f6edc41db87684f9b34cf7f3c1146df2350",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "relatedRowsKeepTheOriginalIndexAndOfferEmptyNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-related-items-card-react": {
       "group": "features",
       "source": "packages/app/features/related-items-card-react",
       "sourceSha256": "d324e42276b8ad3696e1433ae9c67ddbdd357a92d7dfde798bbf25ddce354bee",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "relatedRowsKeepTheOriginalIndexAndOfferEmptyNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-related-items-card-solid": {
       "group": "features",
       "source": "packages/app/features/related-items-card-solid",
       "sourceSha256": "48be09290df1a47c8668f3827b426347783423ba2521820a02e716681a2a0018",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "relatedRowsKeepTheOriginalIndexAndOfferEmptyNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-related-items-card-svelte": {
       "group": "features",
       "source": "packages/app/features/related-items-card-svelte",
       "sourceSha256": "36d4555337130c1e73cfb0ec9e0dad030aa2b522da01ab058f8c5c177dc8b3c1",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "relatedRowsKeepTheOriginalIndexAndOfferEmptyNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-related-items-card-vue": {
       "group": "features",
       "source": "packages/app/features/related-items-card-vue",
       "sourceSha256": "9530679a1da020b3620af082dcc792b0daf3dcb88166a6dcb29722644b958a69",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "relatedRowsKeepTheOriginalIndexAndOfferEmptyNavigation",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-relative-time-angular": {
       "group": "features",
@@ -14919,7 +15728,28 @@
       "source": "packages/app/native/share",
       "sourceSha256": "91851a6883037fa1e45206f8313e3075cf39a2d592cb7aca65afdb22f38ffcfc",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/NativeShare.kt",
+        "src/commonMain/kotlin/Social.kt",
+        "src/wasmJsMain/kotlin/WebShare.kt",
+        "android/src/androidMain/kotlin/AndroidShare.kt"
+      ],
+      "evidence": [
+        {
+          "case": "shareOnlyReadsValidatedBoundedFilesAndPropagatesCancellation",
+          "class": "dev.molecule.NativeShareTest"
+        },
+        {
+          "case": "socialLinksEncodeReservedCharactersAndUnicodeExactlyOnce",
+          "class": "dev.molecule.NativeShareTest"
+        },
+        {
+          "case": "shareUsesActualBrowserFileBytesAndRejectsUnsupportedContent",
+          "class": "dev.molecule.WebShareTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-share-capacitor": {
       "group": "bonds",
@@ -15193,35 +16023,90 @@
       "source": "packages/app/features/social-share-buttons-angular",
       "sourceSha256": "7a147849cd72ceafdd7abb9502696b49ddf5d63f194fd5f42bbb5eecd8bb5cb6",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Social.kt", "src/commonMain/kotlin/Device.kt"],
+      "evidence": [
+        {
+          "case": "shareLinksOpenEncodedTargetsAndCopyOnlyTheOriginal",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "socialLinksEncodeReservedCharactersAndUnicodeExactlyOnce",
+          "class": "dev.molecule.NativeShareTest"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-react": {
       "group": "features",
       "source": "packages/app/features/social-share-buttons-react",
       "sourceSha256": "bd5a1b0dece434ceda58e48a5dbe289d34f5ec3def5fdb7daad734b4615a8cb8",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Social.kt", "src/commonMain/kotlin/Device.kt"],
+      "evidence": [
+        {
+          "case": "shareLinksOpenEncodedTargetsAndCopyOnlyTheOriginal",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "socialLinksEncodeReservedCharactersAndUnicodeExactlyOnce",
+          "class": "dev.molecule.NativeShareTest"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-solid": {
       "group": "features",
       "source": "packages/app/features/social-share-buttons-solid",
       "sourceSha256": "dcfa4220760964394aa4f1364fda4973b21202a08c619858f0f565b3c5419b8f",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Social.kt", "src/commonMain/kotlin/Device.kt"],
+      "evidence": [
+        {
+          "case": "shareLinksOpenEncodedTargetsAndCopyOnlyTheOriginal",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "socialLinksEncodeReservedCharactersAndUnicodeExactlyOnce",
+          "class": "dev.molecule.NativeShareTest"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-svelte": {
       "group": "features",
       "source": "packages/app/features/social-share-buttons-svelte",
       "sourceSha256": "01ca6f38864af6d1e0fbbb3ea8230b25cf5af38101dbc3f1cf9875d80908bc92",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Social.kt", "src/commonMain/kotlin/Device.kt"],
+      "evidence": [
+        {
+          "case": "shareLinksOpenEncodedTargetsAndCopyOnlyTheOriginal",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "socialLinksEncodeReservedCharactersAndUnicodeExactlyOnce",
+          "class": "dev.molecule.NativeShareTest"
+        }
+      ]
     },
     "@molecule/app-social-share-buttons-vue": {
       "group": "features",
       "source": "packages/app/features/social-share-buttons-vue",
       "sourceSha256": "2c52f5fdcb821e4034ab2100078905697efd32670b1bf2244060f3448d017472",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/Social.kt", "src/commonMain/kotlin/Device.kt"],
+      "evidence": [
+        {
+          "case": "shareLinksOpenEncodedTargetsAndCopyOnlyTheOriginal",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "socialLinksEncodeReservedCharactersAndUnicodeExactlyOnce",
+          "class": "dev.molecule.NativeShareTest"
+        }
+      ]
     },
     "@molecule/app-solid": {
       "group": "frameworks",
@@ -16513,35 +17398,95 @@
       "source": "packages/app/features/ticker-row-angular",
       "sourceSha256": "8c4b945b2ea378f4945aa0239917371f6c32d2216ae1de6adbabdea6be05e107",
       "version": "1.1.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/MoneyJvm.kt",
+        "src/wasmJsMain/kotlin/MoneyWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "tickerFormatsPercentInLocaleAndOmitsInvalidValues",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-ticker-row-react": {
       "group": "features",
       "source": "packages/app/features/ticker-row-react",
       "sourceSha256": "dc39065c069583504ead1d26a6d4a045290c3c75d9a5d8c218abfbc72b50fb31",
       "version": "4.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/MoneyJvm.kt",
+        "src/wasmJsMain/kotlin/MoneyWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "tickerFormatsPercentInLocaleAndOmitsInvalidValues",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-ticker-row-solid": {
       "group": "features",
       "source": "packages/app/features/ticker-row-solid",
       "sourceSha256": "b007ab88a6eada6bbbfe945a4ceaed77debc55fffa9b20d5fe40e3fa0171fda6",
       "version": "1.1.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/MoneyJvm.kt",
+        "src/wasmJsMain/kotlin/MoneyWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "tickerFormatsPercentInLocaleAndOmitsInvalidValues",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-ticker-row-svelte": {
       "group": "features",
       "source": "packages/app/features/ticker-row-svelte",
       "sourceSha256": "1c8298ee20dbf182729b62a112b7e19273f33a20c9e874c4eac57d548c5f1244",
       "version": "1.1.7",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/MoneyJvm.kt",
+        "src/wasmJsMain/kotlin/MoneyWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "tickerFormatsPercentInLocaleAndOmitsInvalidValues",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-ticker-row-vue": {
       "group": "features",
       "source": "packages/app/features/ticker-row-vue",
       "sourceSha256": "de38be7eecd696eb3f3dcc435f9b2482b7b0ee77ece5306fe8f1af5c9e79fcfc",
       "version": "1.1.6",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/MetricRows.kt",
+        "src/commonMain/kotlin/Indicators.kt",
+        "src/jvmMain/kotlin/dates/MoneyJvm.kt",
+        "src/wasmJsMain/kotlin/MoneyWeb.kt"
+      ],
+      "evidence": [
+        {
+          "case": "tickerFormatsPercentInLocaleAndOmitsInvalidValues",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-time-slot-picker-angular": {
       "group": "features",
@@ -17128,35 +18073,90 @@
       "source": "packages/app/features/vendor-card-angular",
       "sourceSha256": "e6658eaa577573a6515d15785942b38c69a22f2057bdc930b2751f0ebad61975",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "vendorShowsReviewCountAndIndependentActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vendor-card-react": {
       "group": "features",
       "source": "packages/app/features/vendor-card-react",
       "sourceSha256": "7da9e960039e64378f31307b3ec7999441a8e984514c2564430d1c92c88fdc03",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "vendorShowsReviewCountAndIndependentActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vendor-card-solid": {
       "group": "features",
       "source": "packages/app/features/vendor-card-solid",
       "sourceSha256": "8346f3cd0d0c49a0986a0faf4819635c6fa4366080bdab7ce7199aa7ab187637",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "vendorShowsReviewCountAndIndependentActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vendor-card-svelte": {
       "group": "features",
       "source": "packages/app/features/vendor-card-svelte",
       "sourceSha256": "64e8f7ab3ed782d2fcd7b8459be6b176033d625ab69605642429dba3bebbb048",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "vendorShowsReviewCountAndIndependentActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-vendor-card-vue": {
       "group": "features",
       "source": "packages/app/features/vendor-card-vue",
       "sourceSha256": "dddac52ca40e303465367a7ecd6848a35ab7ffa555703d12ec26b7ecf62949c8",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/ProfileCards.kt",
+        "src/commonMain/kotlin/People.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "vendorShowsReviewCountAndIndependentActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-version": {
       "group": "core",
