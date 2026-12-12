@@ -1586,6 +1586,16 @@
       }
     ]
   },
+  "@molecule/api-image-molecule": {
+    "implementation": ["php/packages/image-molecule/src/Providers/HostedImage.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/BinaryServiceTest.php",
+        "case": "test_image"
+      }
+    ]
+  },
   "@molecule/api-import-export": {
     "implementation": [
       "php/packages/import-export/src/Core/ImportExport.php",
@@ -2661,6 +2671,16 @@
       }
     ]
   },
+  "@molecule/api-pdf-molecule": {
+    "implementation": ["php/packages/pdf-molecule/src/Providers/HostedPdf.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/BinaryServiceTest.php",
+        "case": "test_pdf"
+      }
+    ]
+  },
   "@molecule/api-permissions": {
     "implementation": [
       "php/packages/permissions/src/Core/Permissions.php",
@@ -2878,6 +2898,16 @@
         "mode": "contract",
         "path": "php/tests/RealtimeTest.php",
         "case": "test_live_presence_against_published_provider"
+      }
+    ]
+  },
+  "@molecule/api-recurring-schedule": {
+    "implementation": ["php/packages/recurring-schedule/src/Utilities/RecurringSchedule.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EventUtilitiesTest.php",
+        "case": "test_schedule"
       }
     ]
   },
@@ -3135,6 +3165,16 @@
       }
     ]
   },
+  "@molecule/api-secrets-molecule": {
+    "implementation": ["php/packages/secrets-molecule/src/Providers/MoleculeVault.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/MoleculeVaultTest.php",
+        "case": "test_vault"
+      }
+    ]
+  },
   "@molecule/api-semantic-search": {
     "implementation": ["php/packages/semantic-search/src/Core/SemanticSearch.php"],
     "checks": [
@@ -3247,6 +3287,16 @@
       }
     ]
   },
+  "@molecule/api-stack-fingerprint": {
+    "implementation": ["php/packages/stack-fingerprint/src/Utilities/StackFingerprint.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EventUtilitiesTest.php",
+        "case": "test_stack"
+      }
+    ]
+  },
   "@molecule/api-staging": {
     "implementation": ["php/packages/staging/src/Core/Staging.php"],
     "checks": [
@@ -3274,6 +3324,16 @@
         "mode": "contract",
         "path": "php/tests/CoreTest.php",
         "case": "test_published_service with data set \"@molecule/api-templating\""
+      }
+    ]
+  },
+  "@molecule/api-templating-handlebars": {
+    "implementation": ["php/packages/templating-handlebars/src/Providers/Handlebars.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HandlebarsTest.php",
+        "case": "test_handlebars"
       }
     ]
   },

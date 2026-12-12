@@ -126,3 +126,7 @@ The current TypeScript memory limiter and UUID validator have newer behavior tha
 ## Feature flags
 
 Inject `@molecule/api-feature-flags-database` and use `Molecule\Core\FeatureFlags` to evaluate runtime flags. The Laravel binding uses `runtime_flags` for this provider. The separate `@molecule/api-resource-feature-flag` resource mounts at `/api/flags` and stores owner-scoped records and targeting rules in `feature_flags` and `feature_flag_targeting_rules`. These packages use different models. Creating an owner-scoped record does not publish it to the runtime evaluator.
+
+## Templates and hosted services
+
+Compile only trusted Handlebars templates. LightnCandy compiles them to PHP. Pass untrusted values as data and keep escaping enabled. The hosted image, PDF, vault and Resend comparisons use fixture transports. Sendmail tests capture MIME locally. These checks do not deliver email, modify a remote vault or incur hosted rendering charges.

@@ -3704,7 +3704,16 @@
       "version": "1.1.1",
       "digest": "db82b9aa988169788cdd38ebbdc87d3f7670086e5b0fcccea2222e55b04d17ed",
       "dependencies": ["@molecule/api-image", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/image-molecule/src/Providers/HostedImage.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/BinaryServiceTest.php",
+          "case": "test_image"
+        }
+      ],
+      "composer": "molecule/api-image-molecule"
     },
     "@molecule/api-image-sharp": {
       "group": "bonds",
@@ -5869,7 +5878,16 @@
       "version": "1.1.2",
       "digest": "e1d97d6005df29851d90bb6864891b492a442171e41c38e5f5f8461cf1877535",
       "dependencies": ["@molecule/api-pdf", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/pdf-molecule/src/Providers/HostedPdf.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/BinaryServiceTest.php",
+          "case": "test_pdf"
+        }
+      ],
+      "composer": "molecule/api-pdf-molecule"
     },
     "@molecule/api-pdf-pdfkit": {
       "group": "bonds",
@@ -6415,7 +6433,16 @@
       "version": "1.0.4",
       "digest": "7423ec622dcdb655a1bf338a53c38f0cf93c444302c5598f6e148d4edc0f5b7e",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/recurring-schedule/src/Utilities/RecurringSchedule.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EventUtilitiesTest.php",
+          "case": "test_schedule"
+        }
+      ],
+      "composer": "molecule/api-recurring-schedule"
     },
     "@molecule/api-reporting": {
       "group": "core",
@@ -7488,7 +7515,16 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/secrets-molecule/src/Providers/MoleculeVault.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/MoleculeVaultTest.php",
+          "case": "test_vault"
+        }
+      ],
+      "composer": "molecule/api-secrets-molecule"
     },
     "@molecule/api-semantic-search": {
       "group": "utilities",
@@ -7771,7 +7807,16 @@
       "version": "1.0.4",
       "digest": "42cf461da6ac984188d0cfd48a52efb7f59c44e2bdd5c4077f576687f5f6fa30",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/stack-fingerprint/src/Utilities/StackFingerprint.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EventUtilitiesTest.php",
+          "case": "test_stack"
+        }
+      ],
+      "composer": "molecule/api-stack-fingerprint"
     },
     "@molecule/api-staging": {
       "group": "core",
@@ -7851,7 +7896,16 @@
       "version": "1.0.5",
       "digest": "f21f9557a6783c45c6d16ac123974d4eafc815656e0f1167e19011856b61c0d8",
       "dependencies": ["@molecule/api-templating"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/templating-handlebars/src/Providers/Handlebars.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HandlebarsTest.php",
+          "case": "test_handlebars"
+        }
+      ],
+      "composer": "molecule/api-templating-handlebars"
     },
     "@molecule/api-templating-mjml": {
       "group": "bonds",

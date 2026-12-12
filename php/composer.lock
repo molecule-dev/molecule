@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ebc91534cd16e04c4cd016c1601214c3",
+    "content-hash": "db2c7aa94c474f2d3fdfc9f64eee860f",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -6152,6 +6152,34 @@
             }
         },
         {
+            "name": "molecule/api-image-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/image-molecule",
+                "reference": "b7bad15314eca0f8fedc937a779cf55bfd8806b0"
+            },
+            "require": {
+                "molecule/api-http": "^0.1",
+                "molecule/api-image": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted image transformation — resize/crop/rotate/optimize/convert billed to your molecule project",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-import-export",
             "version": "0.1.0",
             "dist": {
@@ -8580,6 +8608,35 @@
             }
         },
         {
+            "name": "molecule/api-pdf-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/pdf-molecule",
+                "reference": "979f9c4b299a7456fc395b009f5cf20be8f6fe29"
+            },
+            "require": {
+                "molecule/api-http": "^0.1",
+                "molecule/api-pdf": "^0.1",
+                "php": "^8.4",
+                "smalot/pdfparser": "^2.12"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "molecule.dev hosted PDF — HTML-to-PDF rendering, merge and watermark billed to your molecule project, no vendor account",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-permissions",
             "version": "0.1.0",
             "dist": {
@@ -9102,6 +9159,32 @@
                 "Apache-2.0"
             ],
             "description": "Raw WebSocket (ws) realtime provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-recurring-schedule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/recurring-schedule",
+                "reference": "a3e1d5312d8a96ddc1907eec0bc83d23c66cffed"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "RRULE-style schedule engine: next-occurrence and expand-occurrences-in-window for recurring events (daily/weekly/monthly/yearly with interval, byday/bymonthday, count/until termination).",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -9747,6 +9830,34 @@
             }
         },
         {
+            "name": "molecule/api-secrets-molecule",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/secrets-molecule",
+                "reference": "822045393aac1aedb5841fe1dda948b800e95012"
+            },
+            "require": {
+                "illuminate/http": "^13.0",
+                "molecule/api-secrets": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Managed per-app secrets vault + credential-broker seam for molecule.dev-hosted backends",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-semantic-search",
             "version": "0.1.0",
             "dist": {
@@ -10022,6 +10133,32 @@
             }
         },
         {
+            "name": "molecule/api-stack-fingerprint",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/stack-fingerprint",
+                "reference": "ce7113115c86b2b856523985d01eb4188321e36e"
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Error stack-trace fingerprinting (group similar errors) via SHA-1 of normalized frames. Pure functions: input = error stack + metadata, output = stable fingerprint hash + grouping key.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-staging",
             "version": "0.1.0",
             "dist": {
@@ -10097,6 +10234,34 @@
                 "Apache-2.0"
             ],
             "description": "Template rendering core interface for molecule.dev — compile, render, helpers, and partials",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-templating-handlebars",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/templating-handlebars",
+                "reference": "66f82116f9d2a3b6752ecf6fa6d45473ffb683c5"
+            },
+            "require": {
+                "molecule/api-templating": "^0.1",
+                "php": "^8.4",
+                "zordius/lightncandy": "^1.2.6"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Handlebars template provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -12471,6 +12636,58 @@
             },
             "time": "2026-11-14T19:05:53+00:00",
             "published-time": "2026-11-19T18:36:08+00:00"
+        },
+        {
+            "name": "smalot/pdfparser",
+            "version": "v2.15.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/smalot/pdfparser.git",
+                "reference": "5554d3d8e075332e591b6f16923ebc8bc0823e07"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/smalot/pdfparser/zipball/5554d3d8e075332e591b6f16923ebc8bc0823e07",
+                "reference": "5554d3d8e075332e591b6f16923ebc8bc0823e07",
+                "shasum": ""
+            },
+            "require": {
+                "ext-iconv": "*",
+                "ext-zlib": "*",
+                "php": ">=7.1",
+                "symfony/polyfill-mbstring": "^1.18"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-0": {
+                    "Smalot\\PdfParser\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "LGPL-3.0"
+            ],
+            "authors": [
+                {
+                    "name": "Sebastien MALOT",
+                    "email": "sebastien@malot.fr"
+                }
+            ],
+            "description": "Pdf parser library. Can read and extract information from pdf file.",
+            "homepage": "https://www.pdfparser.org",
+            "keywords": [
+                "extract",
+                "parse",
+                "parser",
+                "pdf",
+                "text"
+            ],
+            "support": {
+                "issues": "https://github.com/smalot/pdfparser/issues",
+                "source": "https://github.com/smalot/pdfparser/tree/v2.15.0"
+            },
+            "time": "2026-12-07T11:19:25+00:00",
+            "published-time": "2026-12-07T11:25:04+00:00"
         },
         {
             "name": "symfony/cache",
@@ -16084,6 +16301,63 @@
             ],
             "time": "2026-11-13T11:24:29+00:00",
             "published-time": "2026-11-13T12:04:14+00:00"
+        },
+        {
+            "name": "zordius/lightncandy",
+            "version": "v1.2.6",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/zordius/lightncandy.git",
+                "reference": "b451f73e8b5c73e62e365997ba3c993a0376b72a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/zordius/lightncandy/zipball/b451f73e8b5c73e62e365997ba3c993a0376b72a",
+                "reference": "b451f73e8b5c73e62e365997ba3c993a0376b72a",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=7.1.0"
+            },
+            "require-dev": {
+                "phpunit/phpunit": ">=7"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "1.2.5-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "LightnCandy\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Zordius Chen",
+                    "email": "zordius@gmail.com"
+                }
+            ],
+            "description": "An extremely fast PHP implementation of handlebars ( http://handlebarsjs.com/ ) and mustache ( http://mustache.github.io/ ).",
+            "homepage": "https://github.com/zordius/lightncandy",
+            "keywords": [
+                "handlebars",
+                "logicless",
+                "mustache",
+                "php",
+                "template"
+            ],
+            "support": {
+                "issues": "https://github.com/zordius/lightncandy/issues",
+                "source": "https://github.com/zordius/lightncandy/tree/v1.2.6"
+            },
+            "time": "2021-07-11T04:52:41+00:00",
+            "published-time": "2021-07-11T04:56:07+00:00"
         }
     ],
     "packages-dev": [
