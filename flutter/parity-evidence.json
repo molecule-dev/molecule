@@ -7396,6 +7396,25 @@
     ],
     "sourceSha256": "c6025b127345fdb3121bb9a643c9c48a5df99f307543e4a778c8d7dd2dc24e35"
   },
+  "@molecule/app-maps": {
+    "status": "partial",
+    "implementation": ["packages/molecule_features/lib/src/maps.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/maps_test.dart",
+        "case": "maps measure spherical distance, centers and inclusive bounds"
+      },
+      {
+        "path": "packages/molecule_features/test/maps_test.dart",
+        "case": "maps project, zoom, fit and animate with cancellable movement events"
+      },
+      {
+        "path": "packages/molecule_features/test/maps_test.dart",
+        "case": "maps display vector shapes, editable marker, popup and PNG capture"
+      }
+    ],
+    "sourceSha256": "bffb46d77b2088f824ecac280cd7d5abfd16f5cb9186a527b6465ea343f83097"
+  },
   "@molecule/app-markdown": {
     "status": "partial",
     "implementation": ["packages/molecule_features/lib/src/content.dart"],

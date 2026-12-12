@@ -11568,7 +11568,22 @@
       "source": "packages/app/features/maps",
       "sourceSha256": "bffb46d77b2088f824ecac280cd7d5abfd16f5cb9186a527b6465ea343f83097",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_features/lib/src/maps.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/maps_test.dart",
+          "case": "maps measure spherical distance, centers and inclusive bounds"
+        },
+        {
+          "path": "packages/molecule_features/test/maps_test.dart",
+          "case": "maps project, zoom, fit and animate with cancellable movement events"
+        },
+        {
+          "path": "packages/molecule_features/test/maps_test.dart",
+          "case": "maps display vector shapes, editable marker, popup and PNG capture"
+        }
+      ]
     },
     "@molecule/app-maps-leaflet": {
       "group": "bonds",
