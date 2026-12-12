@@ -4444,7 +4444,7 @@
     "@molecule/api-bonds-default-fastify": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -4566,7 +4566,7 @@
     "@molecule/api-bonds-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -12874,7 +12874,7 @@
     "@molecule/api-middleware-body-parser-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -12916,7 +12916,7 @@
     "@molecule/api-middleware-body-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -13041,7 +13041,7 @@
     "@molecule/api-middleware-cookie-parser-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -13085,7 +13085,7 @@
     "@molecule/api-middleware-cookie-parser-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -13203,7 +13203,7 @@
     "@molecule/api-middleware-cors-fastify": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -13271,7 +13271,7 @@
     "@molecule/api-middleware-cors-nestjs": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -17250,7 +17250,7 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
@@ -17758,7 +17758,7 @@
     "@molecule/api-resource": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -22071,7 +22071,7 @@
     "@molecule/api-server-default-fastify": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-fastify",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
@@ -22173,7 +22173,7 @@
     "@molecule/api-server-default-nestjs": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-nestjs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-error-tracking",
@@ -23672,7 +23672,7 @@
     "@molecule/api-utilities-validation": {
       "group": "utilities",
       "source": "packages/api/utilities/validation",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [],
       "status": "verified",
       "evidence": [

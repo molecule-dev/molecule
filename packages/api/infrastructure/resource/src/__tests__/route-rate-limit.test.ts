@@ -81,4 +81,28 @@ describe('rateLimitResourceRoute', () => {
     ])
     expect(next).toHaveBeenCalledTimes(3)
   })
+
+  it('forwards optional per-route windowMs, max, and cost overrides to limiter.consume', async () => {
+    const consume = vi.fn().mockResolvedValue({
+      allowed: true,
+      total: 600,
+      remaining: 598,
+      resetAt: new Date(60_000),
+    })
+    bond('rate-limit', { consume })
+    const { response: res } = response({ session: { userId: 'u1' } })
+    const next = vi.fn()
+
+    await rateLimitResourceRoute('mail:write', getUserId, {
+      windowMs: 60_000,
+      max: 600,
+      cost: 2,
+    })(request, res, next)
+
+    expect(consume).toHaveBeenCalledWith('resource:mail:write:actor:u1', 2, {
+      windowMs: 60_000,
+      max: 600,
+    })
+    expect(next).toHaveBeenCalledTimes(1)
+  })
 })

@@ -42,7 +42,7 @@
     "@molecule/api-payments": "1.2.4",
     "@molecule/api-payments-stripe": "1.2.15",
     "@molecule/api-rate-limit": "1.1.1",
-    "@molecule/api-resource": "1.6.0",
+    "@molecule/api-resource": "1.7.0",
     "@types/node": "26.6.5",
     "stripe": "22.4.0",
     "typescript": "6.0.3",

@@ -72,6 +72,8 @@ def inventory(passed, check):
                 claim = claims.pop(name)
                 if claim["status"] not in ("partial", "verified") or not claim["implementation"]:
                     raise ValueError(name)
+                if len(set(claim["implementation"])) != len(claim["implementation"]):
+                    raise ValueError(f"{name}: duplicate implementation")
                 for path in claim["implementation"]:
                     target = (HERE / path).resolve()
                     if (target.suffix != ".kt" or not target.is_file()
@@ -82,6 +84,7 @@ def inventory(passed, check):
                         raise ValueError("Verified packages require --reports build/test-results/jvmTest")
                     if not claim["evidence"] or claim["sourceSha256"] != entry["sourceSha256"]:
                         raise ValueError(f"{name}: missing or outdated evidence")
+                seen = set()
                 for test in claim.get("evidence", []):
                     key = (test["class"], test["case"])
                     if not key[0].startswith("dev.molecule.") or not key[1]:
@@ -90,6 +93,9 @@ def inventory(passed, check):
                         if test["target"] != "wasmJs":
                             raise ValueError(f"{name}: unknown evidence target")
                         key += ("wasmJs",)
+                    if key in seen:
+                        raise ValueError(f"{name}: duplicate evidence {key}")
+                    seen.add(key)
                     if passed is not None and key not in passed:
                         raise ValueError(f"{name}: no passing result for {key}")
                 entry.update(status=claim["status"], implementation=claim["implementation"],

@@ -39,6 +39,14 @@ class EvidenceGateTest(unittest.TestCase):
         self.save(self.here / "parity-evidence.json", {self.name: self.claim})
         return parity.inventory(passed, True)["packages"][self.name]["status"]
 
+    def test_repeated_paths_and_test_cases_are_rejected(self):
+        for field in ("implementation", "evidence"):
+            with self.subTest(field=field):
+                self.claim[field].append(self.claim[field][0])
+                with self.assertRaisesRegex(ValueError, "duplicate " + field):
+                    self.check({self.test})
+                self.claim[field].pop()
+
     def test_inventory_and_source_drift(self):
         self.assertEqual(self.check({self.test}), "verified")
         (self.package / "src").mkdir()

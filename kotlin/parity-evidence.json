@@ -40,7 +40,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "ea08b1602721ba5c9608b2ae09db900ad03a561a73f780d734e92cee5fe471f8",
+    "sourceSha256": "134dbfcf9b66668fe32c917a40c6c8adeea474529c6b8692377b2d7f86aa041d",
     "status": "verified"
   },
   "@molecule/app-achievement-card-vue": {
@@ -51,7 +51,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "eb2121bb2127ce8166058b2bc3b2cdd4c5cb889a771e60b98f2f62246af5bf5f",
+    "sourceSha256": "5bb6cdca3fca3a7d0ecd579e8fba3386b6600578d90a78fa1fe1745e80fdeec4",
     "status": "verified"
   },
   "@molecule/app-action-menu-angular": {
@@ -145,7 +145,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "07141bd658dcc67349eed4bacb823588f0335c2e5eda001e8aeb5bb8bf811e48",
+    "sourceSha256": "afb7e41df59a2ecf570d84129d85be47f37d85c2c8d35f911a80dd85aea9e8e6",
     "status": "verified"
   },
   "@molecule/app-activity-feed-vue": {
@@ -156,7 +156,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "12f3b55d4490f01d9f76831f806eb1bc1a73a8edc9209f71a3c2410da37d1ed3",
+    "sourceSha256": "9cd268daad4b8849e77066cc840f0e6261c3b406d80d33c5197055cf352d60a8",
     "status": "verified"
   },
   "@molecule/app-address-display-angular": {
@@ -200,7 +200,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "20e9e3c8b7f07a93aaa5428ccd21d2bca3b67c577008394579be0239bb1a0103",
+    "sourceSha256": "cfdcc94667f8028ebe02a4cde84df01d301b30e6b4fc1dbadfc9ee00aba2714b",
     "status": "verified"
   },
   "@molecule/app-address-display-vue": {
@@ -211,7 +211,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "ed1f0757cd61f585316d418124c842b98554aa2cd47ea5d958cc21f57b90f510",
+    "sourceSha256": "279a763e9550ff5d68460fdc507ca799b9883cdae51d895d8077903f82d5da88",
     "status": "verified"
   },
   "@molecule/app-adjustment-slider-angular": {
@@ -357,7 +357,7 @@
       "src/jvmMain/kotlin/dates/MoneyJvm.kt",
       "src/wasmJsMain/kotlin/MoneyWeb.kt"
     ],
-    "sourceSha256": "cf2c0e3669d3ad3dc7aaf779bd961e8d0c35f39cbba4ed05ad53ff9390a0c832",
+    "sourceSha256": "959b2d0ae562521f55203abf6a01b5a231d73f0a76a2c39656ea6288ebecdc53",
     "status": "verified"
   },
   "@molecule/app-amount-input-vue": {
@@ -381,7 +381,7 @@
       "src/jvmMain/kotlin/dates/MoneyJvm.kt",
       "src/wasmJsMain/kotlin/MoneyWeb.kt"
     ],
-    "sourceSha256": "452e0a3f81b36dd102b55446482f5ffdb44d0ceb6d84831d208933715b57ab0f",
+    "sourceSha256": "b585776120116cf559bac6b4309d250451635d7561bdd94b7cef8f3294c047c3",
     "status": "verified"
   },
   "@molecule/app-analytics": {
@@ -602,7 +602,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "98f24f63ce002f5447a4647cb3c253337c3e3f8b3067735b4cea11ddfbf6e7e8",
+    "sourceSha256": "b4494325780a7015a501fe3bf758df47c6afc5e6727b41ba4aedea19d28991b1",
     "status": "verified"
   },
   "@molecule/app-audit-log-row-vue": {
@@ -613,7 +613,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "34f5cbdf9847fca5342564c91382355d388eac4e8261efb2df456cfe35fb2603",
+    "sourceSha256": "ef3d348ab45f413266e4ebae3837118b1b2af367be0f10e52211bbeb80603529",
     "status": "verified"
   },
   "@molecule/app-auth": {
@@ -714,7 +714,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Icons.kt"],
-    "sourceSha256": "fbb20c52e2903565545a1aa3d8942aab9ba42144ca36c900e47000e68a333172",
+    "sourceSha256": "9360469bbfd334f941925ef4d520692af423761314bcfb18b1259ab111be5bc4",
     "status": "verified"
   },
   "@molecule/app-auth-brand-header-vue": {
@@ -725,7 +725,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Icons.kt"],
-    "sourceSha256": "f4c2d993f44ddb15a5840244710e3318ae2b9a50dec164aade04f860c2ee655e",
+    "sourceSha256": "335a26bee41fc218cd408fd81d8ec4f523c0a626891c097007935ec91585a770",
     "status": "verified"
   },
   "@molecule/app-auth-modal-angular": {
@@ -999,7 +999,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/People.kt"],
-    "sourceSha256": "a2898977628539c01e9fa57fe7da94925b834b7cc57f90c1a7fbe4417fc8ab68",
+    "sourceSha256": "bd49b9d3212ef7ddeca5f1b7a204899a8e6e9610444fa5a4cead89f4ef9e709c",
     "status": "verified"
   },
   "@molecule/app-avatar-stack-vue": {
@@ -1010,7 +1010,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/People.kt"],
-    "sourceSha256": "81b0e42aae64c170db24507317210aac116716ac7601ea6d905ce6b13f3fb7db",
+    "sourceSha256": "8a69549a4fec6c795b0ab7a96f964aee508b21a28dfe91c83300275c535474a4",
     "status": "verified"
   },
   "@molecule/app-battery": {
@@ -1101,7 +1101,7 @@
       "src/commonMain/kotlin/ScoreCards.kt",
       "src/commonMain/kotlin/Indicators.kt"
     ],
-    "sourceSha256": "a76ab64a9de83fdc97deadace5618dccec962f94266f0e861e13f0d35bf57a90",
+    "sourceSha256": "a01c83883ac7136c7e5bceeb6ba59d1c35268a8f093496b7a8cbe1d6f6b514b5",
     "status": "verified"
   },
   "@molecule/app-bias-indicator-vue": {
@@ -1119,7 +1119,7 @@
       "src/commonMain/kotlin/ScoreCards.kt",
       "src/commonMain/kotlin/Indicators.kt"
     ],
-    "sourceSha256": "2fac4ba8c476e9ebc23e2f17ca1a468e9940e31f86d4112df710c13a1e57d6c8",
+    "sourceSha256": "28a386dd2e6bf6b6526854949df7ac986a27fc3e9b2e73977fd316589e6299f0",
     "status": "verified"
   },
   "@molecule/app-bond": {
@@ -1190,7 +1190,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Disclosure.kt"],
-    "sourceSha256": "7094d8877178a63b0dcd9d4f1bd4b649ee2ded2d2ef54bfbaa35cdb305ed60b1",
+    "sourceSha256": "ec916b962ef22ecd7ae131d1d7a0ea319fc0679f3d1aca3a16cf3622e0f715f6",
     "status": "verified"
   },
   "@molecule/app-breadcrumb-vue": {
@@ -1201,7 +1201,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Disclosure.kt"],
-    "sourceSha256": "97230db65181510c3c5958771c6f878e57c4ba8f2d57496770326ecc98964d9b",
+    "sourceSha256": "a82a26939557d0be0a9a16e091775218f5aff5544cbe3b91c7152e20e8c111e0",
     "status": "verified"
   },
   "@molecule/app-bulk-action-toolbar-angular": {
@@ -1342,7 +1342,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Charts.kt", "src/commonMain/kotlin/Components.kt"],
-    "sourceSha256": "47e86cae5eaad20964a61968dfdfc83b45f375ee71422f1cd220ed17202d6761",
+    "sourceSha256": "787b37354984f1a8e9832e75086cb6c96d4588735002faa88e4778655b0f1041",
     "status": "verified"
   },
   "@molecule/app-chart-wrapper-vue": {
@@ -1357,7 +1357,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Charts.kt", "src/commonMain/kotlin/Components.kt"],
-    "sourceSha256": "f6c54650cfc357f6fac8b249d3262c8e604db6a71dfa6a0626440ded1404aa5a",
+    "sourceSha256": "5deb8967848451f9037453f5a42f954d525b25bffc6dde382e12f360eefe0492",
     "status": "verified"
   },
   "@molecule/app-charts": {
@@ -1427,7 +1427,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Disclosure.kt"],
-    "sourceSha256": "1dde1ca78f75189ba51f24cd614f30a1d909146a25d07ea44fa84535ed838251",
+    "sourceSha256": "74ee1ef168763a4049ef68a79c128ff96e99426d862b9b18f976bf7a09ef0503",
     "status": "verified"
   },
   "@molecule/app-checklist-vue": {
@@ -1438,7 +1438,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Disclosure.kt"],
-    "sourceSha256": "45258432e0e0dbf9bdba9f6639caf56d85fb4f2304617cca1d3db1afadceaeba",
+    "sourceSha256": "2c8b7012c31bbd44920df63f42465586664a391546f1dffc992cd130479ffeb3",
     "status": "verified"
   },
   "@molecule/app-class-schedule-angular": {
@@ -1514,7 +1514,7 @@
       "src/jvmMain/kotlin/dates/CalendarJava.kt",
       "src/wasmJsMain/kotlin/CalendarWeb.kt"
     ],
-    "sourceSha256": "f2d9ddd9accb4dd11ab18ed9894935d903a39ed8538d6e5c2e6366a5597b37de",
+    "sourceSha256": "c92cd048f4d91c408fdc318b1a6ffae9e11d55ba1960205bbd3468cd09132828",
     "status": "verified"
   },
   "@molecule/app-class-schedule-vue": {
@@ -1533,7 +1533,7 @@
       "src/jvmMain/kotlin/dates/CalendarJava.kt",
       "src/wasmJsMain/kotlin/CalendarWeb.kt"
     ],
-    "sourceSha256": "8bfe7c76c3f63bddfbc0996c2ebfe2ec5647b362eb84a7ac0f7f17d5a02844ff",
+    "sourceSha256": "cf25606008da2a12b6ed5caee59cd8e48b7d9fdd90071f2dca9c199ac4eb2e0a",
     "status": "verified"
   },
   "@molecule/app-client-search": {
@@ -1615,7 +1615,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/CopyControls.kt", "src/commonMain/kotlin/Device.kt"],
-    "sourceSha256": "6f244699a00430f97866d7bd33331501392bdee4bc400f8c95ad69e96f463dbd",
+    "sourceSha256": "68701cfb124563d63247122272de6ea8a0df86be2f3fa63b6ede42ae81b14428",
     "status": "verified"
   },
   "@molecule/app-code-block-vue": {
@@ -1626,7 +1626,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/CopyControls.kt", "src/commonMain/kotlin/Device.kt"],
-    "sourceSha256": "8d66f386a8259e74a85f5653ba9861c18463dde3da4d9322e72a743651b870fe",
+    "sourceSha256": "f60ea8a3fa3701aa6b896d985f1c75223661479eb97d91589752cb4d277289d9",
     "status": "verified"
   },
   "@molecule/app-code-editor": {
@@ -1703,7 +1703,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Disclosure.kt"],
-    "sourceSha256": "d8b121b79fcb56cf39062a09f122dc3a154149dd4c8592ec51dfd29bc17cc82f",
+    "sourceSha256": "475d30f288d1bbc04583e31ac102db278423570447b07d98946845e26ac9b605",
     "status": "verified"
   },
   "@molecule/app-collapsible-section-vue": {
@@ -1718,7 +1718,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Disclosure.kt"],
-    "sourceSha256": "ae5fba7868c0fd84c5235d96631372104daf0aae34bc9273e8744e1c35ed42a3",
+    "sourceSha256": "d4d9876ab0734dd2c15d82e7c1d84c7d2ca5773498d0d8aceca16d23835b99de",
     "status": "verified"
   },
   "@molecule/app-color-picker": {
@@ -1822,7 +1822,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "8ef349f8d98abef7d86be199dade25a4fef17ae630047f71379a28fe8bc52887",
+    "sourceSha256": "8d1fa2871fb08eb296163d966b47db11180ec48ba00e71a76800b7d85f1f9fbc",
     "status": "verified"
   },
   "@molecule/app-comparison-row-vue": {
@@ -1833,7 +1833,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "dff3e85e080f618d43d0bae4fb5b6172ffab40af20c738a715fedc04cab62065",
+    "sourceSha256": "eb6e6ce2b90c47fcc2f0c3786d1e13138174b73bd43436b7f8bc391e3ad85cb3",
     "status": "verified"
   },
   "@molecule/app-cookie-banner-angular": {
@@ -1877,7 +1877,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Consent.kt"],
-    "sourceSha256": "abb0a06a480a5f0258753e1921b5b67b888a343a0a5b5dc7c57c8ff95b3756ad",
+    "sourceSha256": "2904188f46f5632fca5e956b87aa19897ea4378ccdd4b3a62515fdf88df293db",
     "status": "verified"
   },
   "@molecule/app-cookie-banner-vue": {
@@ -1888,7 +1888,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Consent.kt"],
-    "sourceSha256": "682ea968ac1bc6d9b94fe57af7144fdc91b5014e33cda6d8f1b65d9d1fcdec6d",
+    "sourceSha256": "69d368184196f0e9be9b23cdd547aff09d2821b917abdc274fcca439301e12d9",
     "status": "verified"
   },
   "@molecule/app-copy-link-field-angular": {
@@ -1932,7 +1932,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/CopyControls.kt", "src/commonMain/kotlin/Device.kt"],
-    "sourceSha256": "a6a615d08ffd3f9a24fb64e18eff35870755119db2091a08a3a9ef8453577ffd",
+    "sourceSha256": "3352def9c9c5eadaa6bd434401ccf5b80e152bcc72a3e55470ce667e0f6f2cb5",
     "status": "verified"
   },
   "@molecule/app-copy-link-field-vue": {
@@ -1943,7 +1943,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/CopyControls.kt", "src/commonMain/kotlin/Device.kt"],
-    "sourceSha256": "9cdb126be50c50efa85704d39da6c450247a1de52e84adf7add4947e24cb9cdd",
+    "sourceSha256": "45c8b1beb8e39f9277830bb399debf1bfc42183fe8f93fe2462145e6e7fc5cb3",
     "status": "verified"
   },
   "@molecule/app-countdown-angular": {
@@ -2019,7 +2019,7 @@
       "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
       "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
     ],
-    "sourceSha256": "2ba59f2cd522c514765c10611db8ced304dfda9c8071200ed4e3beda942e559f",
+    "sourceSha256": "aae02a3ab7b99726e1bc0b2caea2ba72b3cc1ef642d232186ecd8c79b0b86014",
     "status": "verified"
   },
   "@molecule/app-countdown-vue": {
@@ -2038,7 +2038,7 @@
       "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
       "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
     ],
-    "sourceSha256": "e3e5bcab8c55025c0868e483b43b2704053cd8b7640da22d8794c93a62a3ea48",
+    "sourceSha256": "e72c8d66ed359827d5700b0500e497b0171049c3e256d945784ab67812954bf9",
     "status": "verified"
   },
   "@molecule/app-country-flags": {
@@ -2175,7 +2175,7 @@
       "src/jvmMain/kotlin/dates/MoneyJvm.kt",
       "src/wasmJsMain/kotlin/MoneyWeb.kt"
     ],
-    "sourceSha256": "a21d0384f45ddbf881f490173dcf7f067279a8162a3a6158170affe190fe93c4",
+    "sourceSha256": "fb76f77c81789bbff81a14fa05306e46d81f9604b10ca0c338dcf860a1e93243",
     "status": "verified"
   },
   "@molecule/app-currency-display-vue": {
@@ -2199,7 +2199,7 @@
       "src/jvmMain/kotlin/dates/MoneyJvm.kt",
       "src/wasmJsMain/kotlin/MoneyWeb.kt"
     ],
-    "sourceSha256": "d108be8dcd7ef6922c560b934d15cdfc152274b3855f54f5645358ba77880e5f",
+    "sourceSha256": "e01e16f0b1efd02f1bd3c7b9a57307f840f1a2467013d790b9d28580fb764c83",
     "status": "verified"
   },
   "@molecule/app-danger-zone-angular": {
@@ -2243,7 +2243,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Actions.kt"],
-    "sourceSha256": "53999c399b394aefe81f7b2ec4d734fead90b22fd9e6da7f8cb39faba4e47eb0",
+    "sourceSha256": "cabe9d9cf5ab518ecf80d0f2183140f8b8cbf61c6f10d7331519f4885624fbe2",
     "status": "verified"
   },
   "@molecule/app-danger-zone-vue": {
@@ -2254,7 +2254,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Actions.kt"],
-    "sourceSha256": "1c5a2987d108cce189b3bfc8fbfa3bcbe76e492887d485c3d990ee80f759d6f3",
+    "sourceSha256": "adfc922157cedd958bac416c582599493f185b1f24b47f567133dea4e36fa54f",
     "status": "verified"
   },
   "@molecule/app-data-table": {
@@ -2346,7 +2346,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/TableCard.kt", "src/commonMain/kotlin/DataTable.kt"],
-    "sourceSha256": "75aab0c88e566fc721181bdf976ecb89eff4ed24beb02236b85bcaf0aecd124c",
+    "sourceSha256": "4e7dedc2d4ad28ceafb435c257e5fa53018d8b49abe6bea32fb785aca2c96c08",
     "status": "verified"
   },
   "@molecule/app-data-table-ui-vue": {
@@ -2361,7 +2361,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/TableCard.kt", "src/commonMain/kotlin/DataTable.kt"],
-    "sourceSha256": "34dd77b8eeac00b7ec44bce145d3e920d502e260fb0cd5e38800e622397e77bf",
+    "sourceSha256": "33c39c498096314814626f85d013a25c5f0d279f380c6ee37a7748eb189f517b",
     "status": "verified"
   },
   "@molecule/app-date-range-picker": {
@@ -2452,7 +2452,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Schedule.kt"],
-    "sourceSha256": "df7c8fae2cc4464105261b4ce85b0fa8d9d9ffa13b26caaeae9b1f14974390e6",
+    "sourceSha256": "82b15b97cbbb57962ab766c846984df0170f823a4007c4545190bed0d69f3915",
     "status": "verified"
   },
   "@molecule/app-day-timeline-vue": {
@@ -2467,7 +2467,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Schedule.kt"],
-    "sourceSha256": "71e289893f6ff204ae2762b2b429ee2c963defefa8fe66017e8ec68210f29534",
+    "sourceSha256": "99ec7f3011c0e067e45842ee8f31ee5e3c7883a8ca9a977e24a1bd2c268f90d5",
     "status": "verified"
   },
   "@molecule/app-detail-page-layout-angular": {
@@ -2511,7 +2511,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "d1f83a410b4dc7033f74a643f5199b01935b837bac85eed19cb4090d4bd5e2dc",
+    "sourceSha256": "5e745b00a803b5e473e47077942a608b543149fb0e4fe1e4511f98906a9052ce",
     "status": "verified"
   },
   "@molecule/app-detail-page-layout-vue": {
@@ -2522,7 +2522,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "2905454f1f23522813bbed5269399930b9098325937520efe441a2ad09a3514b",
+    "sourceSha256": "dffed97d03e13bd7460748a318c8fc3f96165d835f0784ec9b5ea31048a90c94",
     "status": "verified"
   },
   "@molecule/app-emoji-reactions-angular": {
@@ -2566,7 +2566,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/People.kt"],
-    "sourceSha256": "ac603d25f1e2cb3daa1bc65fadf1ad3a413e778dab7527145d515e5258f44ae7",
+    "sourceSha256": "155abd691b9c7a44aff97aad07c9afd763963475729d0a0e50b4fe49e9b16d80",
     "status": "verified"
   },
   "@molecule/app-emoji-reactions-vue": {
@@ -2577,7 +2577,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/People.kt"],
-    "sourceSha256": "ae722ea2654a1c2fb43c28499a11886ebc9ecf2e4dff758e4ee51bbe769ea776",
+    "sourceSha256": "0e1db838d5f0b1cef859206db5219e8ff221df472af617b8c8c68c0a2f681d62",
     "status": "verified"
   },
   "@molecule/app-empty-state-angular": {
@@ -2621,7 +2621,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "7b1d542e3983508644649920b3f804965a6e72e87729cef7622aa6b5fcce847c",
+    "sourceSha256": "5433aa832310d4aad0b31341d1d6164e873267e47c484ab8643a9ed224830985",
     "status": "verified"
   },
   "@molecule/app-empty-state-vue": {
@@ -2632,7 +2632,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/DisplayCards.kt"],
-    "sourceSha256": "e21a87333cd8d53fee51dd10a8da2281afe725a674f3814c55e89acf898314ba",
+    "sourceSha256": "defd5af03e6ae5f7b964c9c1e1885c61e158cfaeaf1c92901dcbe03c2e12b5ac",
     "status": "verified"
   },
   "@molecule/app-feature-audio-waveform-angular": {
@@ -2676,7 +2676,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Playback.kt"],
-    "sourceSha256": "912ae91f3f09dac27ced72fa964d589db6b2bc7977ff8fc5a63c2ecf5c6771f6",
+    "sourceSha256": "abb2305e3aba19a325615977622207693fc6da497e8608890c9a07f5e3c8641c",
     "status": "verified"
   },
   "@molecule/app-feature-audio-waveform-vue": {
@@ -2687,7 +2687,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Playback.kt"],
-    "sourceSha256": "910c3e8916a26e44cff47433cd86d93cffd05fc48833517ed21feac641a322f6",
+    "sourceSha256": "dedc5bd1446bdbcbd24116ee198877108296eff41692d1f2bafdfa077e03f837",
     "status": "verified"
   },
   "@molecule/app-feature-chapter-list-angular": {
@@ -2731,7 +2731,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Playback.kt"],
-    "sourceSha256": "08145ddfea05a46229bb77ee5b3404f130f00b0eab8f49d432dd43ad6da6636f",
+    "sourceSha256": "cf04829eceab538a9bfcfe5be02ec2e55219ee2483b83fa5851bddd7ac12f063",
     "status": "verified"
   },
   "@molecule/app-feature-chapter-list-vue": {
@@ -2742,7 +2742,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Playback.kt"],
-    "sourceSha256": "99935fed62233cc881b89e5dce6661fb85fed350f5ca00ff78e073bc37179d84",
+    "sourceSha256": "a151f17446ee8eeb19347e78fddaff6a607c7a3fb0592fc61d35db0c50423fe8",
     "status": "verified"
   },
   "@molecule/app-feature-flag-row-angular": {
@@ -2786,7 +2786,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
-    "sourceSha256": "b0800d427d06c8852c2cd912a5f55a499769decb82bb2bbb6b809f959d47479f",
+    "sourceSha256": "f3fc48f41985423673d5e7d466d2e3b10184c3f18b98464e7dbffc3fa5cc7933",
     "status": "verified"
   },
   "@molecule/app-feature-flag-row-vue": {
@@ -2797,7 +2797,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
-    "sourceSha256": "f5554efaecf8f952c3769d28dec782efa68c46bd717bb0364bfb630e4780dc51",
+    "sourceSha256": "d9e54ab058308c23cd600cc0b92b74ddf2f0957e905eda7e7c597a58f7529354",
     "status": "verified"
   },
   "@molecule/app-feature-transport-bar-angular": {
@@ -2841,7 +2841,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Playback.kt"],
-    "sourceSha256": "fa121e239e11c15aa3e521771cfe7122294c555493231542b2eb5eb0d540633c",
+    "sourceSha256": "3c1962a56261b3a591c2ff27d75abf0be3396deefd3312be6c3d849e8b23e24d",
     "status": "verified"
   },
   "@molecule/app-feature-transport-bar-vue": {
@@ -2852,7 +2852,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Playback.kt"],
-    "sourceSha256": "c2f4f0797fe8390d11d08964e36d8bb271f5763f3e62a04eb228e1e90434b8c0",
+    "sourceSha256": "0375827741bc741c556367e618bc1b5479b255c09eb015a5ed0976d9c77ade81",
     "status": "verified"
   },
   "@molecule/app-feature-video-scrubber-angular": {
@@ -2896,7 +2896,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Scrubber.kt"],
-    "sourceSha256": "ccc61b580693c32416641dfd727b23aab0f9ac1791d269cba044e54c1e0f372a",
+    "sourceSha256": "2a171d83b15a91cdf89654ec381407aba297bb362d3e0e5abeae2ba3097e7500",
     "status": "verified"
   },
   "@molecule/app-feature-video-scrubber-vue": {
@@ -2907,7 +2907,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Scrubber.kt"],
-    "sourceSha256": "c495441bcbff6db12ff85121b6a6d81f8e28b5b7bc8d264f9938b3187a7caa5e",
+    "sourceSha256": "8b516e991a6f9f83813890545459cd16c79986f5b2e4868b6faf0ffd5de81a8a",
     "status": "verified"
   },
   "@molecule/app-file-card-angular": {
@@ -2951,7 +2951,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/FileCards.kt", "src/commonMain/kotlin/Glyphs.kt"],
-    "sourceSha256": "e8ce706e2aec44b19d213aa7bb533f31dd63efdaea59e08e0cff0919c3908d31",
+    "sourceSha256": "d5a574419c89f93abb1b35c7d4fbc1b18e06069be0eb60527114ba176d936ace",
     "status": "verified"
   },
   "@molecule/app-file-card-vue": {
@@ -2962,7 +2962,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/FileCards.kt", "src/commonMain/kotlin/Glyphs.kt"],
-    "sourceSha256": "a190168a21d9df20e7b2906a6c4dbcd292bb01090ad05eea8ebd9a573462ab5e",
+    "sourceSha256": "16ece5d756df98d3002c422de9901db92f3c651331ac3627e989241538ddf6d6",
     "status": "verified"
   },
   "@molecule/app-file-dropzone-angular": {
@@ -3172,7 +3172,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Study.kt"],
-    "sourceSha256": "cb935f25b94ae599addc60ab560ca10f1af2b11fe29c66867525d5c4ae440a23",
+    "sourceSha256": "f622e63f021a5b57a3e805506629a82daafc752024fdc06f725884602830351a",
     "status": "verified"
   },
   "@molecule/app-flashcard-card-vue": {
@@ -3183,7 +3183,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Study.kt"],
-    "sourceSha256": "41b8cbe52a2b7c0eabcdee0e50b1f6beaa7ff939572bb6a80f94f02bb3309249",
+    "sourceSha256": "4f9d25d9387b472acb79744c4bb33fdbc6e1d890d632d695f26b6ed01d2f2e5d",
     "status": "verified"
   },
   "@molecule/app-fonts": {
@@ -3661,7 +3661,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Branding.kt", "src/commonMain/kotlin/Components.kt"],
-    "sourceSha256": "9a63b8895928e8aeebbd26587d362e5c109fe23637b0f69e23e1cd00bcfd96aa",
+    "sourceSha256": "15cbb09279630cd7a126576059e5908760a8b4b5232c7883c0abeb60e589a91e",
     "status": "verified"
   },
   "@molecule/app-footer-vue": {
@@ -3672,7 +3672,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Branding.kt", "src/commonMain/kotlin/Components.kt"],
-    "sourceSha256": "accf31490fe4f4aad730cc3250a119b979e3eb5e2588a410f6a2af7d7a15b560",
+    "sourceSha256": "3cd3e44c04978df69d50d321494b0a26a2362784ab624bbe8768753129ae7b50",
     "status": "verified"
   },
   "@molecule/app-forms": {
@@ -3746,7 +3746,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/ContentRows.kt"],
-    "sourceSha256": "80d90c093ff6cced766de4ee6043d4adf64b62c79bbb59cb1e908b9d4cfa9b19",
+    "sourceSha256": "e538bfc8ef178a9769c8cc3c6dae695130c6e4538feeecca53d8af1e4746c09f",
     "status": "verified"
   },
   "@molecule/app-forum-thread-row-vue": {
@@ -3757,7 +3757,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/ContentRows.kt"],
-    "sourceSha256": "99e95917fd6b73252a08c4dd17d20798925f7d59e603907889727b76a38a032f",
+    "sourceSha256": "dc5d22acb79a0312103cf658bc59bf0b2f327b67407a56d4e29a97010f410451",
     "status": "verified"
   },
   "@molecule/app-gallery": {
@@ -3842,7 +3842,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Study.kt"],
-    "sourceSha256": "469551fc0d62424bc41f06df09eab209be7678c8775051daba9ad741375251a7",
+    "sourceSha256": "232a1cd3504ae0e7217267389d30245d9a2e6dc8f1c1a0a7e6b6719d10f3add5",
     "status": "verified"
   },
   "@molecule/app-habit-streak-card-vue": {
@@ -3853,7 +3853,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Study.kt"],
-    "sourceSha256": "8b75835ccb2edf7b73d2e99b3a915f78d542cbe3c5874f1ab829accdce5b521c",
+    "sourceSha256": "fadec70607f068061e49a5f2e986d124023b6618aa981bce0f3d9ca7ba65a1bc",
     "status": "verified"
   },
   "@molecule/app-haptics": {
@@ -3920,7 +3920,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Branding.kt", "src/commonMain/kotlin/App.kt"],
-    "sourceSha256": "fc2032a3162c9e29f56b32448276cd90b3237d27ff6db54ba5902cd758129d63",
+    "sourceSha256": "e09f060705ef9b12a1764b24f1f0b192013c17467a2cf2594f29a4d32eada943",
     "status": "verified"
   },
   "@molecule/app-header-vue": {
@@ -3931,7 +3931,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Branding.kt", "src/commonMain/kotlin/App.kt"],
-    "sourceSha256": "1cbb39198fc7d9146cdbf0f014e30c6a281ab8abd58e6f7462f730cb47b6740c",
+    "sourceSha256": "e62535ec3f4302664be50a425727e3dadeb98906d023942ed616a8e283fe8f3b",
     "status": "verified"
   },
   "@molecule/app-heatmap-angular": {
@@ -3975,7 +3975,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Study.kt"],
-    "sourceSha256": "5829174e59eebbbf294df1cb546210e1d848611953b0abd60ed8db1ed99cc9d7",
+    "sourceSha256": "3d919c7d60532f5c6e20733a1b1a147e4a5db86fc55f50ffac3e289e6490e0e0",
     "status": "verified"
   },
   "@molecule/app-heatmap-vue": {
@@ -3986,7 +3986,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Study.kt"],
-    "sourceSha256": "72f1e09d3a4370f533d16df4d52c40dc575a2f8bc166298ae8b2e6b8a065db73",
+    "sourceSha256": "fa765984f70f83cec187ceb5b349d6d0a072af1c322527744ded1cd21ca01b0c",
     "status": "verified"
   },
   "@molecule/app-http": {
@@ -4107,7 +4107,7 @@
       "src/commonMain/kotlin/ScoreCards.kt",
       "src/commonMain/kotlin/Indicators.kt"
     ],
-    "sourceSha256": "a300339ebff2411d2552f80b4b8b189fc18b88a9cd8693cff3ef75799481cbd1",
+    "sourceSha256": "ec65dcadff037aac3bfd7bc0a23d0e4f361426f0cdba7128e76e7e3b41d4b813",
     "status": "verified"
   },
   "@molecule/app-info-display-vue": {
@@ -4121,7 +4121,7 @@
       "src/commonMain/kotlin/ScoreCards.kt",
       "src/commonMain/kotlin/Indicators.kt"
     ],
-    "sourceSha256": "55ea9519d95c7a4f851221bc160d770574e798a0a40edea01961837031c0f3cb",
+    "sourceSha256": "51bb090221cbbacfc096614690266b21b73523ca7616f089496971a96550e190",
     "status": "verified"
   },
   "@molecule/app-inline-edit-angular": {
@@ -4165,7 +4165,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Editing.kt"],
-    "sourceSha256": "a2f1f5ba92490dc381346d7a8bb53f5dfdef453060fcffc124b66dfaf4b7c6c0",
+    "sourceSha256": "553f35a0521931a7b3e62c2d350d7f08ef472806b3f64d206bbe28d65c7681c7",
     "status": "verified"
   },
   "@molecule/app-inline-edit-vue": {
@@ -4176,7 +4176,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Editing.kt"],
-    "sourceSha256": "1d3241335f039dfc5b6948eca955b6133494b174f6cc8ec18ceff3d7420eac1a",
+    "sourceSha256": "02a8e1274db8e5379be421bad0dbbc266c4505ff5594f84bad4609c09b6c5850",
     "status": "verified"
   },
   "@molecule/app-job-listing-row-angular": {
@@ -4220,7 +4220,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/ContentRows.kt"],
-    "sourceSha256": "655168abbb680d68c5abf7f384a704293679cba881d584897723e91c5575a056",
+    "sourceSha256": "27cbec70659ec1e11e6c3cfc9e2d2bdb411164ee2acc1a7429b51d1cec60ab85",
     "status": "verified"
   },
   "@molecule/app-job-listing-row-vue": {
@@ -4231,7 +4231,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/ContentRows.kt"],
-    "sourceSha256": "c67f1ecb09cfe354e0f03638d54aba052f3da2467688b70c0c3e0010d6336f11",
+    "sourceSha256": "4338bb418555ce30165439dd54c32f0c8eab36041961735939fc6e9367717502",
     "status": "verified"
   },
   "@molecule/app-join-code-angular": {
@@ -4275,7 +4275,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/JoinCode.kt"],
-    "sourceSha256": "89ebdf4eec704ff7b6e930091d359bb7142b03f775d4703f3dad1db2c9206b2a",
+    "sourceSha256": "8ea9e567176f61959290efa599f1b512343450092100d1f68d9c6cb9f297bf83",
     "status": "verified"
   },
   "@molecule/app-join-code-vue": {
@@ -4286,7 +4286,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/JoinCode.kt"],
-    "sourceSha256": "6f2a2ebdeec83f2aaefa5fbc01f653eafe4f6b9d33a3e24bd1c205133dd07878",
+    "sourceSha256": "1fa41a11c7f108eb419cc12de2f6bc06cc3ecf7bbfa430364e3a3a452d6ce21b",
     "status": "verified"
   },
   "@molecule/app-kanban": {
@@ -4439,7 +4439,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "1ff9f3daf33e70cce4ce8d284ddcde7b36ee9191bbd3ad197e61bfc3005d3561",
+    "sourceSha256": "ef22ee3b50bc4afb500605c9e79893f2353a65ff57efe7a0363eabda10ae54e2",
     "status": "verified"
   },
   "@molecule/app-leaderboard-list-vue": {
@@ -4450,7 +4450,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "fd7f0150f223c30ef1e3d60b65078f8decf097ced487641b072a7f20e91d8eb0",
+    "sourceSha256": "96b60ebf8cb3b516a1c7194dbe6cb40de2c0acf12016250fea1ad314ed828cd5",
     "status": "verified"
   },
   "@molecule/app-leaderboard-row-angular": {
@@ -4494,7 +4494,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "ee1254be3674ed99a9c3de2a6b7f2c7f42b36ae8b59903444723624428998e00",
+    "sourceSha256": "b25f62e83a08ad24857d5cab70ac9082ebf01296f598b03583da657412c605ce",
     "status": "verified"
   },
   "@molecule/app-leaderboard-row-vue": {
@@ -4505,7 +4505,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "517ae779ff90c7a88aae1e7da3cf937fb54f1baac6a5ecd4b7fbcda3e7eadb6b",
+    "sourceSha256": "f8e19faee3d6cf76a9d1331f85cc825cb01798d066a3010df3b80916851c0867",
     "status": "verified"
   },
   "@molecule/app-local-blob-store": {
@@ -6767,7 +6767,7 @@
       "src/commonMain/kotlin/ScoreCards.kt",
       "src/commonMain/kotlin/Indicators.kt"
     ],
-    "sourceSha256": "022a01a02a10ad3d3509186385a684fd1c74675e40dcd2b7a81e4350cecf5490",
+    "sourceSha256": "28a6efe404fbe5c4394f466b12258b432ed4aa79f1f4e020b97db356df92eda4",
     "status": "verified"
   },
   "@molecule/app-loyalty-tier-badge-vue": {
@@ -6785,7 +6785,7 @@
       "src/commonMain/kotlin/ScoreCards.kt",
       "src/commonMain/kotlin/Indicators.kt"
     ],
-    "sourceSha256": "c6025b127345fdb3121bb9a643c9c48a5df99f307543e4a778c8d7dd2dc24e35",
+    "sourceSha256": "f06f21ebb2b7bcadcbf738b76e66f25d254461468cbd8f867fdced2d793232ae",
     "status": "verified"
   },
   "@molecule/app-map-drawing-angular": {
@@ -6978,7 +6978,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/ContentRows.kt"],
-    "sourceSha256": "24f4ce156dbf10daa8647c4e1319514ffcc95279be09caa0948a94ecbf88375f",
+    "sourceSha256": "c278124fb749762b829273ad359305dbba473a167d983a261ce47e2b4486d257",
     "status": "verified"
   },
   "@molecule/app-medication-row-vue": {
@@ -6989,7 +6989,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/ContentRows.kt"],
-    "sourceSha256": "5da6b9684cd5c32b86b317f5677bc9901597d149f91ae098b145598b87694398",
+    "sourceSha256": "b3a364ca09ba5cfa60418db456a36d015cfe1bd03786db09d4efd5d579f1feab",
     "status": "verified"
   },
   "@molecule/app-mini-calendar-angular": {
@@ -7069,7 +7069,7 @@
       "src/jvmMain/kotlin/dates/CalendarJava.kt",
       "src/wasmJsMain/kotlin/CalendarWeb.kt"
     ],
-    "sourceSha256": "d57485dd93a74bc047fd1305974d0429c435b869d07feefce176642c90b72063",
+    "sourceSha256": "f5f03ce77ebc310a98ad628b222cfa42ccdde1709d55209aceb27d24e60ba1d0",
     "status": "verified"
   },
   "@molecule/app-mini-calendar-vue": {
@@ -7089,7 +7089,7 @@
       "src/jvmMain/kotlin/dates/CalendarJava.kt",
       "src/wasmJsMain/kotlin/CalendarWeb.kt"
     ],
-    "sourceSha256": "0684c863b88a34c59e2653b30e9b5631a055650f76538f0b41c08665f3a56c0f",
+    "sourceSha256": "e1cc77d6cf3ba11a54c270d1f5ad6bb3305d52a198267d0e163e9a34af0e5571",
     "status": "verified"
   },
   "@molecule/app-nav-chrome-angular": {
@@ -7133,7 +7133,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/PageChrome.kt", "src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "34a00fdad485810ce52dff06f9b41851d84451bf33f9a95af6746390a6e4f97e",
+    "sourceSha256": "1cde41856cd0148059a00432d7d9cd8b7d95cf9b3c6016c795a3f444f82e2257",
     "status": "verified"
   },
   "@molecule/app-nav-chrome-vue": {
@@ -7144,7 +7144,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/PageChrome.kt", "src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "7f545c099f794dbc4fade1ad0d5a414580b55622401b4add30e1322c35c78897",
+    "sourceSha256": "061d492435c0e086175daeda823c6037741f557e1fc23c79a79f4ba99511bf68",
     "status": "verified"
   },
   "@molecule/app-network": {
@@ -7207,7 +7207,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/ContentRows.kt"],
-    "sourceSha256": "14fb48e3393ca201a5b91bdda743b384d836df5489e592ffd9f55bbdc075828f",
+    "sourceSha256": "41c845a92dd907dde9e62f595eef7e8a500e6c891e28b1415e276f0f4c81295c",
     "status": "verified"
   },
   "@molecule/app-note-card-vue": {
@@ -7218,7 +7218,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/ContentRows.kt"],
-    "sourceSha256": "f97b6b49165bab18a64225cb4ff690a86d67a3afd84c285dba8a2234b45c58eb",
+    "sourceSha256": "ce10611deef17bc7553ee3a9de0931dafc45b5cc3e59af1779573fa18c6ef452",
     "status": "verified"
   },
   "@molecule/app-notification-badge-angular": {
@@ -7262,7 +7262,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "69c1611f5a33dd82b986c9e413351b41f418578f74bb5ce66add4af9bf662b5c",
+    "sourceSha256": "d33ec7f7c1a1c61dd0ebf90a73abbb5d06cd38e29a7bd0dba9abf567fd82b45a",
     "status": "verified"
   },
   "@molecule/app-notification-badge-vue": {
@@ -7273,7 +7273,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "b8d27ad71fb6f2c9500bc932a7ad60dacbd5a8ca7bae590178dbb00cfc29fbca",
+    "sourceSha256": "bc59503b799b9bac01900466d4c182d2cfc9039c68022a821ef85ef7bade6f65",
     "status": "verified"
   },
   "@molecule/app-notification-center": {
@@ -7367,7 +7367,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "96082595f0b9dbeb94a4db40e60408e46b675aeb0c1e7434dff0e75631386a40",
+    "sourceSha256": "0782460b703bb9c4b7978bfffd46b206d2c287624d387b3d6f816ba10761a18e",
     "status": "verified"
   },
   "@molecule/app-notification-feed-vue": {
@@ -7378,7 +7378,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "283d8a7215b290d6bad96476d0fee671f9e6c219c8c920693775e13cbe0564bf",
+    "sourceSha256": "0894a27c21b7963c4ee8780d1e8274a07a2f496296b1342e00be198ab4e3eff4",
     "status": "verified"
   },
   "@molecule/app-now-playing-bar-angular": {
@@ -7422,7 +7422,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Playback.kt"],
-    "sourceSha256": "8c8f2e606e8930d8926a3820bf4cff3a02bb85b4f8c336e6f149c8e406a4219b",
+    "sourceSha256": "8ceb5be3e757668285bef5e7def1bfd72216f9f60481ca4b6e77e6daa5d98fdd",
     "status": "verified"
   },
   "@molecule/app-now-playing-bar-vue": {
@@ -7433,7 +7433,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Playback.kt"],
-    "sourceSha256": "b8cd8ce2db7b95b2a558008aa0068874944b16ba4f6844460f70bb72adfdac06",
+    "sourceSha256": "85b06da37bcccb848c5f8fdfbd481237f1874eee1c6262bba9d3231373e736f2",
     "status": "verified"
   },
   "@molecule/app-nps-distribution-angular": {
@@ -7505,7 +7505,7 @@
       "src/commonMain/kotlin/ScoreCards.kt",
       "src/commonMain/kotlin/Indicators.kt"
     ],
-    "sourceSha256": "e5d8367aa57677a7c3adcbe81b072cc371ad17af9eb4344a3c4a6ab084a2f394",
+    "sourceSha256": "ab870fd64efc2d401d0d4799e8c434112181dbc5346845ef74befc13bf55f26a",
     "status": "verified"
   },
   "@molecule/app-nps-distribution-vue": {
@@ -7523,7 +7523,7 @@
       "src/commonMain/kotlin/ScoreCards.kt",
       "src/commonMain/kotlin/Indicators.kt"
     ],
-    "sourceSha256": "fc1afd5e21a8fb295e4febe7705c6e0c2c2ec638eefa70ae4c4f67720263e2a7",
+    "sourceSha256": "bd095ea62ffcb12cea66530763393756ab62fbcdd165a7bc437d0a4708cb8526",
     "status": "verified"
   },
   "@molecule/app-oauth-buttons-angular": {
@@ -7567,7 +7567,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/OAuth.kt"],
-    "sourceSha256": "016ac502df2d0ff01e337eca196fd3974a366341eeb6b8c0dff302f0eb1348bc",
+    "sourceSha256": "5055d7303f7694b5f0d31a729b2144718b05c14d70e80390ccfbdb11e606f3fa",
     "status": "verified"
   },
   "@molecule/app-oauth-buttons-vue": {
@@ -7578,7 +7578,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/OAuth.kt"],
-    "sourceSha256": "17a51bc4c9bed9bb816f95ca4b8d4d5adf4232caa3f5b202f62bca8047dc10bc",
+    "sourceSha256": "85f5b5402e795d5f024a75fa3e54d121ba83e316a51165c8932be3e011b2048d",
     "status": "verified"
   },
   "@molecule/app-oauth-logos-angular": {
@@ -7622,7 +7622,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/OAuth.kt"],
-    "sourceSha256": "4becd85553757dcbb74f84177c3d6ada6ac39bfda9e65f9a98d94febca5a2ddc",
+    "sourceSha256": "66761a433fff81e67a0b3eaee780a91179189104f8f1ae498fcb23236e009c11",
     "status": "verified"
   },
   "@molecule/app-oauth-logos-vue": {
@@ -7633,7 +7633,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/OAuth.kt"],
-    "sourceSha256": "a24ff0d51e62f51dd87c4f03ac9d1c3e60cb3268c3d9e36ab81684dd51433de9",
+    "sourceSha256": "bc8a70ea2bfb36fb6e338f05f2c80d3141b77b191bcd6073da96a5adee4205e3",
     "status": "verified"
   },
   "@molecule/app-order-timeline-angular": {
@@ -7677,7 +7677,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "05b59d133867b32b0e2074241206599ba9d07be0ecbe9f767fcf7d2e00cbaad8",
+    "sourceSha256": "e113add0b1db6234119e0e810f0b6c97d63fdd16cc241867309b9e876a82cc53",
     "status": "verified"
   },
   "@molecule/app-order-timeline-vue": {
@@ -7688,7 +7688,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Feeds.kt", "src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "1723956049a381613d1914d429a8eecdd0d6f4b80f68cf74342ab5fe4bb3ec01",
+    "sourceSha256": "4710289d24adda01b3e911b52e748ade19593fefd52ccd948c7f228f6e1f046a",
     "status": "verified"
   },
   "@molecule/app-page-chrome-angular": {
@@ -7732,7 +7732,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/PageChrome.kt"],
-    "sourceSha256": "d91d0bb566f990bad5af69fba1da68977f366a1296cd51fb3637088dde14438c",
+    "sourceSha256": "ea15525980d0b541513c94f1670b30c8bbb637b7843473082226047292183aee",
     "status": "verified"
   },
   "@molecule/app-page-chrome-vue": {
@@ -7743,7 +7743,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/PageChrome.kt"],
-    "sourceSha256": "12a6ef1408c1a99b7c9d28f2ebc8c6ce88f0bdb2196b902a5cee63b2ae68d65a",
+    "sourceSha256": "63493ae8876d4269ec5892b731fdb08360b5d5a8712eb2f37f1659743bbf9abc",
     "status": "verified"
   },
   "@molecule/app-pagination-bar-angular": {
@@ -7787,7 +7787,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "b47221de3e5df2ca76209bc855263721125bcc94b0de81e67d656b26729435dd",
+    "sourceSha256": "1a5238712599176605538bf61042e390b994801d49f6883a09d83a6982df797a",
     "status": "verified"
   },
   "@molecule/app-pagination-bar-vue": {
@@ -7798,7 +7798,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "ff6e369c911a52ea208b02ea4a41e4c1da6c918642ff1ea20c686657bb96c0f5",
+    "sourceSha256": "8d9348f519ba0a07f06ec166f39ea5a0c5fc92b7552fa05bb2c478ff612f6d02",
     "status": "verified"
   },
   "@molecule/app-password-strength-meter-angular": {
@@ -7874,7 +7874,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/PasswordStrength.kt"],
-    "sourceSha256": "7aaf66f3ed03af5a81cd9822751fa7e94f00cc986b8cb326722eda0915b212bc",
+    "sourceSha256": "ef3822ae03651c6e0ae09d5da110d7768214c86288a53c76bed8037cbcf3af26",
     "status": "verified"
   },
   "@molecule/app-password-strength-meter-vue": {
@@ -7893,7 +7893,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/PasswordStrength.kt"],
-    "sourceSha256": "0893dbdf4f5229c7e99f97583f36d3e449137009612f417b95dfd1a6b6fb6a7c",
+    "sourceSha256": "342202102f9ea6455dbaaaedd243ec4836d65a1f9d56b21208b253b16c0d9239",
     "status": "verified"
   },
   "@molecule/app-platform": {
@@ -7956,7 +7956,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "730c8eab81b463cc150362426ad1281a1f038a5a71092b6f4a189836d44e1a4f",
+    "sourceSha256": "a5d26ed7f0fac843a2ee55e8414ce23035e2f3b38fcbf35027261bfa22280201",
     "status": "verified"
   },
   "@molecule/app-presence-indicator-vue": {
@@ -7967,7 +7967,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "0bd0bbeb4f048d141b2b14adb55a0f75fcd5fe62d429486cafe840325079ccdc",
+    "sourceSha256": "5fce3f5358ffa60692c21bfc8f82469e988586d93b3527109886afd5e229aa79",
     "status": "verified"
   },
   "@molecule/app-price-range-slider-angular": {
@@ -8027,7 +8027,7 @@
       "src/jvmMain/kotlin/dates/MoneyJvm.kt",
       "src/wasmJsMain/kotlin/MoneyWeb.kt"
     ],
-    "sourceSha256": "a057bcb9c6b17d456baf6d27d3f40709c3d7cf66f27e507e0f1e75ab8804f302",
+    "sourceSha256": "26d07bc2603cf8b1a567ae9c4821963f826d813782d4df62d8fdf0b1a1a95214",
     "status": "verified"
   },
   "@molecule/app-price-range-slider-vue": {
@@ -8042,7 +8042,7 @@
       "src/jvmMain/kotlin/dates/MoneyJvm.kt",
       "src/wasmJsMain/kotlin/MoneyWeb.kt"
     ],
-    "sourceSha256": "11fa0a4c400e72c8f9d4afffe80ca93efdcbf868f9e0143fe0f977d683dd4185",
+    "sourceSha256": "95ba39330ab424ac8e21ac493b0acb338eccc99e9240b2dffae9a5b445b0fd19",
     "status": "verified"
   },
   "@molecule/app-progress-bar-angular": {
@@ -8086,7 +8086,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "3335dda09b2373775270f9cd76a6f698af187424497626938d6ba5bec7ef3bdc",
+    "sourceSha256": "bbf5efe39e2491ce22ad7e921ad8663d47870e86407c6f8b509004b63b6f1cbf",
     "status": "verified"
   },
   "@molecule/app-progress-bar-vue": {
@@ -8097,7 +8097,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "2dd79e6261fb61eab133e59b6bc13deea0e53cbba7bd09cb36eb148de4307916",
+    "sourceSha256": "dae241c934942b142e096c17163f662b51c5efdeaaf8cd25ac1397f2f96b9662",
     "status": "verified"
   },
   "@molecule/app-progress-rings-angular": {
@@ -8141,7 +8141,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "db4b3d2b03aeeca8db7a4650a59c5e0e19142f60717c1dd48afa7fe257a2527c",
+    "sourceSha256": "5253b31c5cd414bc029dcd3d528d6cb113604687a5253f935cc0c35196d67753",
     "status": "verified"
   },
   "@molecule/app-progress-rings-vue": {
@@ -8152,7 +8152,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "6c52602774cd2b55b6b867e67ee625ee0214a7d544d0374415d81b2a4485e9f6",
+    "sourceSha256": "3650a0c4e3c93b25bba7be24b6b95e6e1b4fb393d11eac3198104792df73f419",
     "status": "verified"
   },
   "@molecule/app-qr-code-angular": {
@@ -8212,7 +8212,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Sharing.kt"],
-    "sourceSha256": "c18935fe7855f24f0ee40e9e1df22cd471d0f1397e6cfd8753896fd3665395c6",
+    "sourceSha256": "f59f42443b7925ac20fbf47d0ec656278e0c4a654e70b150bae767260f43fcfb",
     "status": "verified"
   },
   "@molecule/app-qr-code-vue": {
@@ -8227,7 +8227,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Sharing.kt"],
-    "sourceSha256": "caf048932dd5387f3c80b98bb7ad02a16c58e55ad1e40fee77754e2a79925d55",
+    "sourceSha256": "86b3db2918c618ad03a43eeb2eeff3e9e9f1f1327792ed1cbe2d3800f721ca42",
     "status": "verified"
   },
   "@molecule/app-query": {
@@ -8362,7 +8362,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Polls.kt"],
-    "sourceSha256": "ac1827009c19b2a176929cff17063766f3cc921f53fd4c67700e75b1dd1f6069",
+    "sourceSha256": "7733650d71556013da4d575b3db13562d74ce126cf34389c3a37da769b767ef9",
     "status": "verified"
   },
   "@molecule/app-quiz-card-vue": {
@@ -8377,7 +8377,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Polls.kt"],
-    "sourceSha256": "d03194b68307b917f0058b51bc6fa67f3ed8420c11ad99a6c6db3685977dbe67",
+    "sourceSha256": "be6ba732bf9f44f95c5cf778bb2a9c7aee17566edc9c8d8854d8e6bebe28e06e",
     "status": "verified"
   },
   "@molecule/app-rating-display-angular": {
@@ -8421,7 +8421,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "0d9aaef0d0b132d3348cbd0d0ad8769bae94af40fd103b5ad570a67a0b95ddd4",
+    "sourceSha256": "b9c49c4410ad3896eb24f66968716acadcab581dc6e085575913f25587279ff9",
     "status": "verified"
   },
   "@molecule/app-rating-display-vue": {
@@ -8432,7 +8432,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "84bd0e392925f321fbb4e9986945941b80c587c19dc0f8ccbbb0370a6aea903e",
+    "sourceSha256": "54427da4dad4acefe9545413d8158e5929737ef049c8de4d8b9072ec8dbc5719",
     "status": "verified"
   },
   "@molecule/app-rating-form-angular": {
@@ -8476,7 +8476,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Ratings.kt"],
-    "sourceSha256": "919397721a6e6d7673a1a9d2f17a42e9017487eb7ca26285def49008efef7da3",
+    "sourceSha256": "2859ce030df89259fc1ff2e97ff57c8b788c7a12a9599f846b1b4513689275c9",
     "status": "verified"
   },
   "@molecule/app-rating-form-vue": {
@@ -8487,7 +8487,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Ratings.kt"],
-    "sourceSha256": "f057c9ed257b48402d7e23928b1939c420f6cab2ab6e264db6d2597201cc47e9",
+    "sourceSha256": "4db9ea4342df14449741e1af038edfe7eb75fd7a38149c2eb8d98680e2163174",
     "status": "verified"
   },
   "@molecule/app-reading-progress-bar-angular": {
@@ -8547,7 +8547,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Recognition.kt"],
-    "sourceSha256": "7436541aebfa9dcf1bb80e5ccbd5d309e1d2cf93599d2870c6ba8b3da5835ac7",
+    "sourceSha256": "b640b295a1bb74d6adc14ee1c59373df561bda918b3dca041171db854a01b0ab",
     "status": "verified"
   },
   "@molecule/app-reading-progress-bar-vue": {
@@ -8562,7 +8562,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Recognition.kt"],
-    "sourceSha256": "943b97b506168fb9422fe1f887b582a1d5beadbcc4629b46a0377b0a0be83292",
+    "sourceSha256": "ffeade89ad3b7d0e5425e7cb521ce7a6b291a757f77bb03f511cfece950ccecc",
     "status": "verified"
   },
   "@molecule/app-realtime": {
@@ -8656,7 +8656,7 @@
       "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
       "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
     ],
-    "sourceSha256": "7410210203fd67ae5665735e6f80deeb1b973e60534becc02a045cdc1f67a6bb",
+    "sourceSha256": "786402dcf317eae4ff8a55467851496b0e6a446c4b551d2f4620324ef6598cfb",
     "status": "verified"
   },
   "@molecule/app-relative-time-vue": {
@@ -8675,7 +8675,7 @@
       "src/jvmMain/kotlin/dates/TimeLabelsJvm.kt",
       "src/wasmJsMain/kotlin/TimeLabelsWeb.kt"
     ],
-    "sourceSha256": "6dfbae7591f908d8300d7f065b519df309d16fe043c1a99a266ef5634b1ed285",
+    "sourceSha256": "d04634488d5db5d249caa9c45b026a2c2311ef312e4a311531c287cc6c67c99c",
     "status": "verified"
   },
   "@molecule/app-reputation-badge-angular": {
@@ -8735,7 +8735,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Recognition.kt"],
-    "sourceSha256": "cf959ba48f63c4b96531ac4a6cbb672c7fcc5cc14e2a02bcd663ab33634a9e29",
+    "sourceSha256": "edd83e9c47e98954c39a3d8cec47a24fea1152fdac7f286400b9ccae3cbef6d3",
     "status": "verified"
   },
   "@molecule/app-reputation-badge-vue": {
@@ -8750,7 +8750,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Recognition.kt"],
-    "sourceSha256": "b2d73e8e56a78133ecfdf68b8ea21ffbb68d01196ac0082fb4c82b1c136a7fe4",
+    "sourceSha256": "64fbc748907edfb9bff090bd5b380ac422f80722475f0837c285055961912d95",
     "status": "verified"
   },
   "@molecule/app-rich-text": {
@@ -8782,86 +8782,6 @@
         "class": "dev.molecule.RouteHistoryTest"
       },
       {
-        "case": "matchingLiteralSuffixesOptionalSegmentsAndSlashes",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "namedNavigationPreservesRepeatedQueryValuesStateAndHistory",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "pendingGuardCannotOverwriteLaterNavigationAndRedirectsAreBounded",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "matchingLiteralSuffixesOptionalSegmentsAndSlashes",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "namedNavigationPreservesRepeatedQueryValuesStateAndHistory",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "pendingGuardCannotOverwriteLaterNavigationAndRedirectsAreBounded",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "matchingLiteralSuffixesOptionalSegmentsAndSlashes",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "namedNavigationPreservesRepeatedQueryValuesStateAndHistory",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "pendingGuardCannotOverwriteLaterNavigationAndRedirectsAreBounded",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "matchingLiteralSuffixesOptionalSegmentsAndSlashes",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "namedNavigationPreservesRepeatedQueryValuesStateAndHistory",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "pendingGuardCannotOverwriteLaterNavigationAndRedirectsAreBounded",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "applicationBindsItsSelectedQueryRoutingAndTransportServices",
-        "class": "dev.molecule.CoreProvidersTest"
-      },
-      {
-        "case": "matchingLiteralSuffixesOptionalSegmentsAndSlashes",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "namedNavigationPreservesRepeatedQueryValuesStateAndHistory",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "pendingGuardCannotOverwriteLaterNavigationAndRedirectsAreBounded",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "applicationBindsItsSelectedQueryRoutingAndTransportServices",
-        "class": "dev.molecule.CoreProvidersTest"
-      },
-      {
-        "case": "matchingLiteralSuffixesOptionalSegmentsAndSlashes",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "namedNavigationPreservesRepeatedQueryValuesStateAndHistory",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
-        "case": "pendingGuardCannotOverwriteLaterNavigationAndRedirectsAreBounded",
-        "class": "dev.molecule.RouteHistoryTest"
-      },
-      {
         "case": "applicationBindsItsSelectedQueryRoutingAndTransportServices",
         "class": "dev.molecule.CoreProvidersTest"
       }
@@ -8869,13 +8789,7 @@
     "implementation": [
       "src/commonMain/kotlin/Core.kt",
       "src/commonMain/kotlin/Navigation.kt",
-      "src/commonMain/kotlin/Navigation.kt",
-      "src/commonMain/kotlin/Navigation.kt",
-      "src/commonMain/kotlin/Navigation.kt",
-      "src/commonMain/kotlin/Navigation.kt",
-      "src/commonMain/kotlin/Bonds.kt",
-      "src/commonMain/kotlin/Navigation.kt",
-      "src/commonMain/kotlin/Navigation.kt"
+      "src/commonMain/kotlin/Bonds.kt"
     ],
     "status": "partial"
   },
@@ -8920,7 +8834,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Sharing.kt", "src/commonMain/kotlin/CopyControls.kt"],
-    "sourceSha256": "bcebca73e3b6dbf39e1d2db434d20e02f3a449f4b7e0192aa213be11a9c67a54",
+    "sourceSha256": "c17ea402fd7dc984926ad073685f3913ae760481a45201ba4d5437fd81e9e2a1",
     "status": "verified"
   },
   "@molecule/app-secret-row-vue": {
@@ -8931,7 +8845,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Sharing.kt", "src/commonMain/kotlin/CopyControls.kt"],
-    "sourceSha256": "ede9cd345f36ef08c79fcb443b66adb9e9293cbba0c1f117a0a7d495198eea05",
+    "sourceSha256": "84a2cf100d744f898f763d27ab3a671d8530c387cb4deb452758765a8f627d4a",
     "status": "verified"
   },
   "@molecule/app-section-divider-angular": {
@@ -8975,7 +8889,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
-    "sourceSha256": "68736c99205f1506521e7e67bcd7bd513318195a55f474025a22ed73a92b8bc5",
+    "sourceSha256": "b702ec972b060971ca5ed69baf88ff99bab44a7d09c8de0eb6a2751611727383",
     "status": "verified"
   },
   "@molecule/app-section-divider-vue": {
@@ -8986,7 +8900,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Adjustments.kt"],
-    "sourceSha256": "b444c6529b58c7fef6c56cd094f6567de7234088bd7d65da59020d1e6271cf98",
+    "sourceSha256": "1278cf87ca65ca072c001284cd8b1d8bf65d9cd8747f3204f8da8a93d5415849",
     "status": "verified"
   },
   "@molecule/app-settings-actions-bar-angular": {
@@ -9080,7 +8994,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "224100ffd8bea137398321f9cdef30eefa69d412ea072ff7cc07c28468a1d70e",
+    "sourceSha256": "562016f7cb2304084009d948694a3435d3f281a6f8c26e2de55d6fe313295a66",
     "status": "verified"
   },
   "@molecule/app-settings-container-vue": {
@@ -9091,7 +9005,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "83699a26ae6faf6f3dc43c719e0829c15eaa59b76b6a0375573fb7515e377bfc",
+    "sourceSha256": "ec6181761dab5e1ca55881b266300fd9b96c4c1a605046a849d5944085cdd99b",
     "status": "verified"
   },
   "@molecule/app-share-link-card-angular": {
@@ -9135,7 +9049,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Sharing.kt", "src/commonMain/kotlin/CopyControls.kt"],
-    "sourceSha256": "363885c1b2b10205c7102d95b940b2793c58fb12f9261af2ea3e4a98bc20e0d0",
+    "sourceSha256": "aeb2bdf73db391a431466da599cfd288f5bf81df88d4e546ab10d6d1ddec5c9b",
     "status": "verified"
   },
   "@molecule/app-share-link-card-vue": {
@@ -9146,7 +9060,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Sharing.kt", "src/commonMain/kotlin/CopyControls.kt"],
-    "sourceSha256": "820c15f73ffa390e17cc5d39c9add1f1e1517d461fe4a0515fecb0e673ed2a9d",
+    "sourceSha256": "ecd68014d7b557a6829b5a08bfa6b5c2ee142e583800a4895d4ff88c25b64c5a",
     "status": "verified"
   },
   "@molecule/app-shell-layout-angular": {
@@ -9190,7 +9104,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "f9aa8ebe2e6de693036fb80edb4620cde8dbaf1bd98b2eabfb76a719f635f894",
+    "sourceSha256": "fdbf4783a32424a00fb8102b69ce1bb17eb708aee36ed8847ccccefc3cc8f92b",
     "status": "verified"
   },
   "@molecule/app-shell-layout-vue": {
@@ -9201,7 +9115,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "e9b8f67ca8a751a459500eef1d127350be9a7df359896d852942535d76d8bace",
+    "sourceSha256": "5da805128cd218c316499070b8bd6bf3a2049b89b071f5dd0489eb6407749668",
     "status": "verified"
   },
   "@molecule/app-sidebar-layout-angular": {
@@ -9245,7 +9159,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "ec5331f434ed8a301d931534e62587213926ad754e1c1ce6af426c2cc45f3bd3",
+    "sourceSha256": "7c33304da86bb1c9b91ac2084340bcb920504ad241bd62111ea41009255e98bc",
     "status": "verified"
   },
   "@molecule/app-sidebar-layout-vue": {
@@ -9256,7 +9170,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "0bee6e570ba864b2ca76e2b0f00715fba10cafe028a9b763d2123b1c8a7268ae",
+    "sourceSha256": "4478d43bba59d6f8aff6e4a665fa2268fda6bea48213d3eca66b229ee611cad6",
     "status": "verified"
   },
   "@molecule/app-sort-picker-angular": {
@@ -9300,7 +9214,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "08bd931518ee263ebbf3659a6303cb8a9861717db33d704f342b8fadf1d29f80",
+    "sourceSha256": "126934e5f88a609f0a12d157de18fe7dcc6dee95552f9a9e14ed5fccc6ea7e89",
     "status": "verified"
   },
   "@molecule/app-sort-picker-vue": {
@@ -9311,7 +9225,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "a73a4a54ee959bc0633975ee3c75c1e649147a9ca2753334dd742631a72ca63c",
+    "sourceSha256": "a2930dcd7e844a72ecbdab23cd7be610e40bdd4e6375da83590250c436c3baed",
     "status": "verified"
   },
   "@molecule/app-sparkline-angular": {
@@ -9355,7 +9269,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "092e28563a5bb72199c3550270d5b653d92e89b253e3f2a4e7aa38ab1dc8fa5b",
+    "sourceSha256": "35f70df4a54753679e02125a0328a91e068441f77a2719a3f977e263ac81e162",
     "status": "verified"
   },
   "@molecule/app-sparkline-vue": {
@@ -9366,7 +9280,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Metrics.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "d3463b280c4d843260b4aba1d9e76940801d386438b335399550cb3fdfde27c4",
+    "sourceSha256": "1e981e57776116c90cc5ac30835b0c79c6a865b2d3aa4b46c95d2419063fe7cc",
     "status": "verified"
   },
   "@molecule/app-stage-timeline-angular": {
@@ -9426,7 +9340,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Status.kt"],
-    "sourceSha256": "d1b4da3bb296ce9d006a08f28de87f38e2379dc3937496afaf82edaf48317188",
+    "sourceSha256": "f036777ea7a433d8f9ea4bc9cbd15f0af159ada92e99c464ac461342dae28479",
     "status": "verified"
   },
   "@molecule/app-stage-timeline-vue": {
@@ -9441,7 +9355,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Status.kt"],
-    "sourceSha256": "f24444e536a5e560ebda388580b821c3515972358e899659599969b43d3faf5b",
+    "sourceSha256": "d2b4d81121da779a43b9ca9a6fd3b54e3c436d874a6b70723a0bdae420c9ae04",
     "status": "verified"
   },
   "@molecule/app-state": {
@@ -9530,7 +9444,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "4c74ffa73442c0840df4c3728f89be0b08f407d9ea5113b7a0cb23167e72877b",
+    "sourceSha256": "b2466ce91449334f5a00860697bf188f5ce8ca110c153d417d9f539971659eba",
     "status": "verified"
   },
   "@molecule/app-status-badge-vue": {
@@ -9541,7 +9455,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "dcef7f82c3f03fc293472ec9c2a56667e26d848842a0f9dc1f0c17a1445929ec",
+    "sourceSha256": "8c39a71badaa797ff1725ee2ee96e84ae59d7f80e6a82d3a1a8b0b5e89dd29a5",
     "status": "verified"
   },
   "@molecule/app-status-summary-angular": {
@@ -9601,7 +9515,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Status.kt"],
-    "sourceSha256": "8e6b8d486b5efe430cd037063d10206c460ab8d680f5cd13e42a2928399165ac",
+    "sourceSha256": "dea9a32e3a124ae67599c1a37652c99ea3b4ee39fe804707605768228e406031",
     "status": "verified"
   },
   "@molecule/app-status-summary-vue": {
@@ -9616,7 +9530,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Status.kt"],
-    "sourceSha256": "c5fd4694613ac89bf1de7fe3baa0c5fcb80e537e0c2831510caf1b88611908ab",
+    "sourceSha256": "8050332a3c2828f548b9832136ce65e1a5a908c2c88f074bbf92b03353e3438a",
     "status": "verified"
   },
   "@molecule/app-status-timeline-angular": {
@@ -9676,7 +9590,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Status.kt"],
-    "sourceSha256": "457ed39d33969ca47150f43e0921227f7757702af92e4592f34c8368e1d4905b",
+    "sourceSha256": "45aee2647fb6f09881c8182dc5b8709327a53c4ee80a7542fdfbdfed0b756589",
     "status": "verified"
   },
   "@molecule/app-status-timeline-vue": {
@@ -9691,7 +9605,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Status.kt"],
-    "sourceSha256": "d8874e7476a464b20dec0364d9815be572daee18ba633dff21383af620723b10",
+    "sourceSha256": "0bb832ecaf3ec7c98716219f439da046a047b466b572daa8b3fab56a9d6f9606",
     "status": "verified"
   },
   "@molecule/app-stepper": {
@@ -9947,7 +9861,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "35f3a1d75166b315adfb90ac7b1650cf67e62a939a0ee9489163f09c90a9b288",
+    "sourceSha256": "9755ab8da70d05f64795ed1e87356b1e46a2427feb989d08a65a8625c8f4ff0e",
     "status": "verified"
   },
   "@molecule/app-tab-filter-vue": {
@@ -9958,7 +9872,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/TableControls.kt", "src/commonMain/kotlin/Theme.kt"],
-    "sourceSha256": "a335d80f9a58c5ee5ed079b89df4644ea32b41ec2aedf06bad8c532a622a2d7a",
+    "sourceSha256": "e3047b098eec06e3622ebaeea98b87dd76b30e93e0a4e158bc1db43d9185297f",
     "status": "verified"
   },
   "@molecule/app-tag-input-angular": {
@@ -10002,7 +9916,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Editing.kt"],
-    "sourceSha256": "48464eb2770ecab96543e911db56da0b22826e8920c381bb868ca050dfd9406c",
+    "sourceSha256": "41bf8ffa386f01c8f0ed118f65af9da0138f55ef88367017df11967babd4b3e4",
     "status": "verified"
   },
   "@molecule/app-tag-input-vue": {
@@ -10013,7 +9927,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Editing.kt"],
-    "sourceSha256": "298a20c5dc491ae091272231b4d1d01a73a3163c95d6a72f8ed6f235d7f65e02",
+    "sourceSha256": "ce08ae267b3a882a0415d04cab4770727cb7b87a8bb6c58fc2353485601025a8",
     "status": "verified"
   },
   "@molecule/app-theme": {
@@ -10111,7 +10025,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "0a8a83c52ee825160dc9fedab2a972742296d67ab76b7a2487157a3f7706c51f",
+    "sourceSha256": "d3c95e5e35ce53a2eda02bb6d41f233b4a3fedac9d535e9d748dfa29c7ab9ae1",
     "status": "verified"
   },
   "@molecule/app-top-nav-layout-vue": {
@@ -10122,7 +10036,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Layouts.kt"],
-    "sourceSha256": "5b8c83ebc8f86785516178f0bd07bac9b4c6bd9af516f105ecb6801acf7a598c",
+    "sourceSha256": "cbd8fcf9b4de44f2b766b00748bec8174fbc38a20ba821e44b7b20e6451243de",
     "status": "verified"
   },
   "@molecule/app-tour": {
@@ -10232,7 +10146,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "040bf5e5e3de3ff9b9eca829e6777727c29604e77b7a7641dc791e33cf31b67a",
+    "sourceSha256": "54f20b4215ad95156334a00f44430acd79724621a84e1fd20ec37edcd855f5e8",
     "status": "verified"
   },
   "@molecule/app-trend-chip-vue": {
@@ -10243,7 +10157,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Indicators.kt"],
-    "sourceSha256": "8994aff22ec4431aed1fc6d40b6583268c5387f496148945fef796eda67065a8",
+    "sourceSha256": "7dbf7999f0e2185d28e7965dac5d6abd094f3ff02e7678f3f53e08075bf3044c",
     "status": "verified"
   },
   "@molecule/app-typing-indicator-angular": {
@@ -10287,7 +10201,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Typing.kt"],
-    "sourceSha256": "eca171644d297c5c63b5d16f5f64075c3c01e854efc3f619fd1df074102ee146",
+    "sourceSha256": "6e6d73ddfd8a231b19722afcd9e288d2a8627d8d8950ce179fa04fa84c0e35d5",
     "status": "verified"
   },
   "@molecule/app-typing-indicator-vue": {
@@ -10298,7 +10212,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Typing.kt"],
-    "sourceSha256": "5839d2c7a7b8c97cd66baae66631b6aeee265711fa4f6a31c1cef7061ea67b29",
+    "sourceSha256": "7a4d02158a46e3057de745b4395e8fc07dc4b94bb840bc36e0c431fdfb39ced0",
     "status": "verified"
   },
   "@molecule/app-ui": {
@@ -10392,7 +10306,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Polls.kt"],
-    "sourceSha256": "cc6ded2ff8feed6c9fbff0de30df7c36e7f5e557572564fc7d77bf92a64bfc51",
+    "sourceSha256": "71c9cfcd39b9d3848967bd2a6cb2e0d1f276532f0910b0680bfb925fd70b2db3",
     "status": "verified"
   },
   "@molecule/app-vote-cluster-vue": {
@@ -10403,7 +10317,7 @@
       }
     ],
     "implementation": ["src/commonMain/kotlin/Polls.kt"],
-    "sourceSha256": "7fce462268f9e86624c07e4a388bf85957149f88d35a02a4f182abbc7e138ddf",
+    "sourceSha256": "d51e2035458af5f8c9b47d1b3ac886ba00a17936a85c388703ad07a80a7aa0ee",
     "status": "verified"
   }
 }

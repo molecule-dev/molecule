@@ -3,11 +3,72 @@ name: Fastify runtime conformance
 on:
   pull_request:
     branches: [main]
+    paths:
+      - '.github/workflows/fastify-runtime.yml'
+      - 'scripts/test-fastify-runtime.mjs'
+      - 'scripts/build.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'packages/api/core/**'
+      - 'packages/api/infrastructure/bonds-default-fastify/**'
+      - 'packages/api/infrastructure/server-default-fastify/**'
+      - 'packages/api/infrastructure/resource/**'
+      - 'packages/api/infrastructure/server/**'
+      - 'packages/api/infrastructure/validation/**'
+      - 'packages/api/middleware/**'
+      - 'packages/api/utilities/**'
+      - 'packages/api/bonds/database/postgresql/**'
+      - 'packages/api/bonds/database/sqlite/**'
+      - 'packages/api/bonds/encryption/webcrypto/**'
+      - 'packages/api/bonds/realtime/**'
+      - 'packages/api/bonds/jwt/**'
+      - 'packages/api/bonds/password/**'
+      - 'packages/api/bonds/secrets/**'
+      - 'packages/api/resources/task/**'
+      - 'packages/api/resources/user/**'
+      - 'packages/api/resources/device/**'
+      - 'packages/app/core/auth/**'
+      - 'packages/app/core/http/**'
+      - 'packages/app/core/storage/**'
+      - 'packages/app/core/bond/**'
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/fastify-runtime.yml'
+      - 'scripts/test-fastify-runtime.mjs'
+      - 'scripts/build.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'packages/api/core/**'
+      - 'packages/api/infrastructure/bonds-default-fastify/**'
+      - 'packages/api/infrastructure/server-default-fastify/**'
+      - 'packages/api/infrastructure/resource/**'
+      - 'packages/api/infrastructure/server/**'
+      - 'packages/api/infrastructure/validation/**'
+      - 'packages/api/middleware/**'
+      - 'packages/api/utilities/**'
+      - 'packages/api/bonds/database/postgresql/**'
+      - 'packages/api/bonds/database/sqlite/**'
+      - 'packages/api/bonds/encryption/webcrypto/**'
+      - 'packages/api/bonds/realtime/**'
+      - 'packages/api/bonds/jwt/**'
+      - 'packages/api/bonds/password/**'
+      - 'packages/api/bonds/secrets/**'
+      - 'packages/api/resources/task/**'
+      - 'packages/api/resources/user/**'
+      - 'packages/api/resources/device/**'
+      - 'packages/app/core/auth/**'
+      - 'packages/app/core/http/**'
+      - 'packages/app/core/storage/**'
+      - 'packages/app/core/bond/**'
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
 
 concurrency:
-  group: fastify-runtime-${{ github.ref }}
+  group: fastify-runtime-${{ github.ref }}-${{ github.event_name == 'schedule' && 'daily' || 'change' }}
   cancel-in-progress: true
 
 env:
@@ -17,6 +78,7 @@ jobs:
   conformance:
     name: Fastify / Node
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       FASTIFY_TEST_POSTGRES: postgresql://postgres@127.0.0.1:5432/postgres
     services:
