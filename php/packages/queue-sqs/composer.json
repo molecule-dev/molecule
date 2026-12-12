@@ -1,0 +1,19 @@
+{
+  "name": "molecule/api-queue-sqs",
+  "description": "AWS SQS queue provider for molecule.dev",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-queue": "^0.1",
+    "aws/aws-sdk-php": "^3.350",
+    "ramsey/uuid": "^4.7",
+    "revolt/event-loop": "^1.0",
+    "laravel/framework": "^13.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

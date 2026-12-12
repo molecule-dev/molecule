@@ -1271,6 +1271,16 @@
       }
     ]
   },
+  "@molecule/api-error-tracking-sentry": {
+    "implementation": ["php/packages/error-tracking-sentry/src/Providers/SentryTracker.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TrackingTest.php",
+        "case": "test_sentry"
+      }
+    ]
+  },
   "@molecule/api-esign": {
     "implementation": [
       "php/packages/esign/src/Core/Esign.php",
@@ -2845,6 +2855,19 @@
         "mode": "contract",
         "path": "php/tests/RedisQueueTest.php",
         "case": "test_interop"
+      }
+    ]
+  },
+  "@molecule/api-queue-sqs": {
+    "implementation": [
+      "php/packages/queue-sqs/src/Providers/SqsProvider.php",
+      "php/packages/queue-sqs/src/Providers/SqsQueue.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SqsTest.php",
+        "case": "test_sqs"
       }
     ]
   },

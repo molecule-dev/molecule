@@ -3090,7 +3090,16 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/error-tracking-sentry/src/Providers/SentryTracker.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TrackingTest.php",
+          "case": "test_sentry"
+        }
+      ],
+      "composer": "molecule/api-error-tracking-sentry"
     },
     "@molecule/api-esign": {
       "group": "core",
@@ -6287,7 +6296,19 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/queue-sqs/src/Providers/SqsProvider.php",
+        "php/packages/queue-sqs/src/Providers/SqsQueue.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SqsTest.php",
+          "case": "test_sqs"
+        }
+      ],
+      "composer": "molecule/api-queue-sqs"
     },
     "@molecule/api-quiz-grading": {
       "group": "utilities",

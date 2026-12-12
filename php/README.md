@@ -146,3 +146,9 @@ The SQLite contract suite starts Express with the published route handlers and c
 ## Server-sent events
 
 Select `@molecule/api-realtime-sse` in place of `@molecule/api-realtime-ws` to serve an EventSource stream at `/sse` on the realtime worker. Configure `SSE_CORS_ORIGIN` for credentialed browser clients. Register join guards before starting the worker. Send JSON POST requests to the same endpoint with the connected client ID and matching credentials. The live test uses two clients, checks delivery and membership changes, and verifies that a second client cannot reuse an ID with different credentials.
+
+## Queue and error reporting
+
+Use `@molecule/api-queue-sqs` with AWS credentials and a region. Queues must exist unless you construct the provider with `autoCreateQueues` enabled. Use `createQueue` to set FIFO and redrive attributes. SQS long polling uses the synchronous AWS SDK, so dedicate a worker to the consumer. A successful handler acknowledges once. A failed handler leaves the message for retry after the visibility timeout.
+
+The Sentry bond reads `SENTRY_DSN` and optionally `SENTRY_ENVIRONMENT` and `SENTRY_TRACES_SAMPLE_RATE`. It ignores captures without a DSN. Reset the user with `setUser(null)` between requests in long-running workers. The Sentry and SQS contract tests use isolated transports and do not contact vendor accounts.
