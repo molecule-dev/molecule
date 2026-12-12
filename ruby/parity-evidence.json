@@ -3941,5 +3941,48 @@
         "case": "RailsTest#test_tag_claims"
       }
     ]
+  },
+  "@molecule/api-permissions-custom": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/permissions/catalog.rb",
+      "lib/molecule/providers/permissions/custom.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/permissions_test.rb",
+        "case": "PermissionsTest#test_custom"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/permissions_test.rb",
+        "case": "PermissionsTest#test_strict"
+      },
+      {
+        "mode": "contract",
+        "path": "test/permissions_test.rb",
+        "case": "PermissionsTest#test_copies"
+      }
+    ]
+  },
+  "@molecule/api-permissions-casbin": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/permissions/catalog.rb",
+      "lib/molecule/providers/permissions/casbin.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/permissions_test.rb",
+        "case": "PermissionsTest#test_casbin"
+      },
+      {
+        "mode": "contract",
+        "path": "test/permissions_test.rb",
+        "case": "PermissionsTest#test_loaded_policy"
+      }
+    ]
   }
 }

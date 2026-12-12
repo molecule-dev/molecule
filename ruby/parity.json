@@ -2078,7 +2078,7 @@
     "version": "1.0.5",
     "sha256": "e6ae0d1ed42966c881c553d799cf5b0563635664394990468da2af351f1b1f71",
     "dependencies": ["@molecule/api-permissions"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-permissions-custom": {
     "group": "bonds",
@@ -2086,7 +2086,7 @@
     "version": "1.0.5",
     "sha256": "54a81e855ff5c971c667674dbb6e5359ed6e17c19bdfc5c43657ca9e85b3ec70",
     "dependencies": ["@molecule/api-permissions"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-process-lifecycle-express": {
     "group": "bonds",

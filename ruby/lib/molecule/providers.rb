@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 require_relative 'providers/passwords'
-require_relative 'providers/oauth/profiles'
-require_relative 'providers/oauth/openid'
+require_relative 'providers/permissions/custom'
+require_relative 'providers/permissions/casbin'
+require_relative 'providers/oauth/factories'
 require_relative 'oauth'
-require_relative 'providers/oauth/social'
 require_relative 'providers/transcripts/autodetect'
 require_relative 'providers/http_fetch'
 require_relative 'providers/config_env'
@@ -48,19 +48,14 @@ module Molecule
   module Providers
     # A lazy factory keeps inactive adapters from binding clients or reading credentials.
     FACTORIES = {
+      'permissions-custom' => [:permissions, -> { Permissions::Custom.new }],
+      'permissions-casbin' => [:permissions, -> { Permissions::CasbinProvider.new }],
       'weather-open-meteo' => [:weather, -> { Weather::OpenMeteo.from_env }],
       'weather-openweather' => [:weather, -> { Weather::OpenWeather.from_env }],
       'web-search-brave' => [:'web-search', -> { Brave.new }],
       'web-search-molecule' => [:'web-search', -> { Hosted::WebSearch.new }],
       **Geo::FACTORIES,
-      'oauth-facebook' => [:oauth, -> { OAuth::Facebook.new }],
-      'oauth-twitter' => [:oauth, -> { OAuth::Twitter.new }],
-      'oauth-github' => [:oauth, -> { OAuth::GitHub.new }],
-      'oauth-gitlab' => [:oauth, -> { OAuth::GitLab.new }],
-      'oauth-discord' => [:oauth, -> { OAuth::Discord.new }],
-      'oauth-linkedin' => [:oauth, -> { OAuth::LinkedIn.new }],
-      'oauth-slack' => [:oauth, -> { OAuth::Slack.new }],
-
+      **OAuth::FACTORIES,
       'payments-capture' => [:payments, -> { PaymentsCapture.new }],
       'two-factor-otplib' => [:'two-factor', lambda {
         require_relative 'providers/totp'
