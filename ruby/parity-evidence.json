@@ -2304,5 +2304,34 @@
         "case": "VectorTest#test_pgvector"
       }
     ]
+  },
+  "@molecule/api-search-meilisearch": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/search/base.rb",
+      "lib/molecule/providers/search/meilisearch.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/search_test.rb",
+        "case": "SearchTest#test_meilisearch"
+      }
+    ]
+  },
+  "@molecule/api-search-typesense": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/search/base.rb",
+      "lib/molecule/providers/search/typesense.rb",
+      "lib/molecule/providers/search/typesense_results.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/live/search_test.rb",
+        "case": "SearchTest#test_typesense"
+      }
+    ]
   }
 }

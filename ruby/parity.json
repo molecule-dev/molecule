@@ -2328,7 +2328,7 @@
     "version": "1.0.5",
     "sha256": "1173ea154c1b22174ad49a5ef9bf732958781315031a6cc3c05a9957bc81a924",
     "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-search-postgres": {
     "group": "bonds",
@@ -2352,7 +2352,7 @@
     "version": "1.0.6",
     "sha256": "bc60763a43e5475eae47eef8a7e22ae9032ce85284dfc387a55e200c42b60ab8",
     "dependencies": ["@molecule/api-search", "@molecule/api-secrets"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-secrets-doppler": {
     "group": "bonds",

@@ -6,6 +6,8 @@ require_relative 'providers/redis_rate_limit'
 require_relative 'providers/memory_cache'
 require_relative 'providers/anthropic'
 require_relative 'providers/chat'
+require_relative 'providers/search/meilisearch'
+require_relative 'providers/search/typesense'
 require_relative 'providers/vector/memory'
 require_relative 'providers/vector/pgvector'
 require_relative 'providers/vector/chroma'
@@ -26,6 +28,8 @@ module Molecule
       'ai-vector-store-memory' => [:'ai-vector-store', -> { Vector::Memory.new }],
       'ai-vector-store-pgvector' => [:'ai-vector-store', -> { Vector::Pgvector.new }],
       'ai-vector-store-chroma' => [:'ai-vector-store', -> { Vector::Chroma.new }],
+      'search-meilisearch' => [:search, -> { Search::Meilisearch.new }],
+      'search-typesense' => [:search, -> { Search::Typesense.new }],
       'ai-anthropic' => [:ai, -> { Anthropic.new }],
       'encryption-aes' => [:encryption, -> { encryption_provider(:Aes) }],
       'encryption-webcrypto' => [:encryption, -> { encryption_provider(:WebCrypto) }],
