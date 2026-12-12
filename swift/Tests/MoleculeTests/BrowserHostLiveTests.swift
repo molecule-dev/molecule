@@ -178,6 +178,57 @@
       }
     }
 
+    @MainActor func testOverlayFocusOwnership() async throws {
+      try await withHost { host, page in
+        let overlays = BrowserOverlays(host)
+        _ = try await page.evaluate(
+          """
+          ()=>{document.body.innerHTML='<button id=one></button><button id=two></button><div id=dialog><span id=child></span></div>';document.getElementById('one').focus();return true}
+          """, as: Bool.self)
+        let within = try await overlays.focusStaysWithin("dialog", destination: "child")
+        let away = try await overlays.focusStaysWithin("dialog", destination: "two")
+        let gone = try await overlays.focusStaysWithin("dialog", destination: nil)
+        XCTAssertTrue(within)
+        XCTAssertFalse(away)
+        XCTAssertFalse(gone)
+        for _ in 0..<2 {
+          try await overlays.sync(
+            .init("dialog", kind: .modal, anchor: "one"), restoreTarget: "two")
+        }
+        let focused = try await page.evaluate("()=>document.activeElement.id", as: String.self)
+        XCTAssertEqual(focused, "dialog")
+        try await overlays.release("dialog")
+        let reset = try await page.evaluate(
+          "()=>document.activeElement.id==='two'&&!document.getElementById('dialog').hasAttribute('tabindex')",
+          as: Bool.self)
+        XCTAssertTrue(reset)
+      }
+    }
+    @MainActor func testPointerOwnership() async throws {
+      try await withHost { host, page in
+        _ = try await page.evaluate(
+          """
+          ()=>{document.body.innerHTML='<section id=drag style="position:absolute;left:0;top:0"><span id=button></span><button id=pass></button></section>';return true}
+          """, as: Bool.self)
+        let pointers = BrowserPointers(host, wheel: .all)
+        try await pointers.attach("drag", passthrough: ["pass"], pressTargets: ["button"])
+        _ = try await page.evaluate(
+          """
+          ()=>{for(const id of ['button','pass'])document.getElementById(id).dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,pointerType:'mouse',pointerId:id==='button'?1:2,clientX:id==='button'?20:10,clientY:11}));return true}
+          """, as: Bool.self)
+        let events = try await pointers.drain()
+        XCTAssertEqual(events, [.start(.init(x: 10, y: 11))])
+        let cancelled = try await pointers.cancel()
+        XCTAssertEqual(cancelled, .cancel)
+        _ = try await page.evaluate(
+          """
+          ()=>{window.dispatchEvent(new PointerEvent('pointerup',{pointerId:2}));document.getElementById('drag').dispatchEvent(new WheelEvent('wheel',{deltaY:5,clientX:1,clientY:2}));return true}
+          """, as: Bool.self)
+        let next = try await pointers.drain()
+        XCTAssertEqual(next, [.wheel(at: .init(x: 1, y: 2), delta: 5, mode: 0)])
+        try await pointers.destroy()
+      }
+    }
     @MainActor func testBlobStoreBrowser() async throws {
       try await withHost { host, page in
         for backend in [BrowserBlobStore.Backend.indexeddb, .opfs] {

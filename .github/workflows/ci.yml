@@ -3046,7 +3046,7 @@ jobs:
           swift package --version
           swift format --version
           swift --version | grep -Eq 'Swift version ([6-9]|[1-9][0-9]+)\.'
-          pkg-config --exists sqlite3 libcrypto
+          pkg-config --exists sqlite3 libcrypto zlib
       - uses: actions/checkout@v7
         with:
           repository: molecule-dev/mlcl

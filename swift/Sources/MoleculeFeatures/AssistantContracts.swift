@@ -37,6 +37,13 @@ public struct AssistantFailure: LocalizedError, Sendable, Equatable {
     self.status = status
     self.retryAfter = retryAfter
     var fields = (try? JSONDecoder().decode([String: AssistantValue].self, from: body)) ?? [:]
+    for key in ["limitType", "billingAction", "errorKey"] where fields[key]?.string == nil {
+      fields[key] = nil
+    }
+    if fields["upgradeTier"]?.string == nil && fields["upgradeTier"] != .null {
+      fields["upgradeTier"] = nil
+    }
+    if case .flag = fields["requiresSignup"] {} else { fields["requiresSignup"] = nil }
     fields["type"] = .text("error")
     fields["status"] = .number(Double(status))
     let text =
@@ -107,6 +114,7 @@ public struct AssistantStreamTransport: ChatTransport {
 
 private struct AssistantDecoder {
   var id: String?
+  var latestID: String?
   var pending = Data()
   var json: Bool?
   mutating func push(_ bytes: Data, final: Bool = false) throws -> [AssistantFrame] {
@@ -125,7 +133,11 @@ private struct AssistantDecoder {
         in: .whitespacesAndNewlines)
       pending.removeSubrange(...end)
       if line.hasPrefix("id:") {
-        id = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+        let value = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+        if !value.contains("\0") {
+          id = value
+          latestID = value
+        }
       }
       guard line.hasPrefix("data:") else { continue }
       let data = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
@@ -187,14 +199,24 @@ public struct AssistantAPI: Sendable {
   public let headers: [String: String]
   public let http: any HTTPTransport
   public let stream: any ChatTransport
+  public let queueTimeout: TimeInterval
   public init(
     _ url: URL, headers: [String: String] = [:], http: any HTTPTransport = HTTPClient(),
-    stream: any ChatTransport = AssistantStreamTransport()
+    stream: any ChatTransport = AssistantStreamTransport(), queueTimeout: TimeInterval = 20
   ) {
+    self.queueTimeout = queueTimeout.isFinite && queueTimeout > 0 ? min(queueTimeout, 86400) : 20
     self.url = url
     self.headers = headers
     self.http = http
     self.stream = stream
+  }
+  public func applying(headers overrides: [String: String]) -> Self {
+    var merged = headers
+    for (key, value) in overrides {
+      merged = merged.filter { $0.key.caseInsensitiveCompare(key) != .orderedSame }
+      merged[key] = value
+    }
+    return Self(url, headers: merged, http: http, stream: stream, queueTimeout: queueTimeout)
   }
   public var endpoint: AssistantEndpoint {
     .init(url, headers: headers, http: http, stream: stream)
@@ -209,7 +231,7 @@ public struct AssistantAPI: Sendable {
     guard let target = parts.url else { throw URLError(.badURL) }
     var request = URLRequest(url: target)
     request.httpMethod = method
-    if suffix == "-queue" { request.timeoutInterval = 20 }
+    if suffix == "-queue" { request.timeoutInterval = queueTimeout }
     request.httpBody = body
     if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
     for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
@@ -218,7 +240,31 @@ public struct AssistantAPI: Sendable {
   fileprivate func fetch(_ method: String, body: Data? = nil, suffix: String = "") async throws
     -> Data
   {
-    let result = try await http.send(request(method, body: body, suffix: suffix))
+    let input = try request(method, body: body, suffix: suffix)
+    let result: HTTPResult
+    if suffix == "-queue" {
+      let pair = AsyncThrowingStream<HTTPResult, Error>.makeStream()
+      let sink = pair.continuation
+      let active = Task {
+        do {
+          sink.yield(try await http.send(input))
+          sink.finish()
+        } catch { sink.finish(throwing: error) }
+      }
+      let timer = Task {
+        do { try await Task.sleep(for: .seconds(queueTimeout)) } catch { return }
+        sink.finish(throwing: URLError(.timedOut))
+      }
+      defer {
+        active.cancel()
+        timer.cancel()
+      }
+      var iterator = pair.stream.makeAsyncIterator()
+      guard let response = try await iterator.next() else { throw CancellationError() }
+      result = response
+    } else {
+      result = try await http.send(input)
+    }
     guard (200..<300).contains(result.status) else {
       throw AssistantFailure(status: result.status, body: result.data)
     }
@@ -251,6 +297,7 @@ public struct AssistantAPI: Sendable {
               if let id = frame.id { owner.remember(id) }
               output.yield(frame)
             }
+            if let latest = decoder.latestID { owner.remember(latest) }
             await Task.yield()
           }
           try Task.checkCancellation()
@@ -259,6 +306,7 @@ public struct AssistantAPI: Sendable {
             if let id = frame.id { owner.remember(id) }
             output.yield(frame)
           }
+          if let latest = decoder.latestID { owner.remember(latest) }
           if !received { throw URLError(.zeroByteResource) }
           return
         } catch let failure as AssistantFailure where !received && chat {
@@ -404,6 +452,12 @@ public struct HTTPChatProvider: ConversationService {
   > {
     var input = turn
     if input.attachments?.isEmpty == true { input.attachments = nil }
+    if input.messageId?.isEmpty == true { input.messageId = nil }
+    if input.resume == false { input.resume = nil }
+    if input.automatic == false { input.automatic = nil }
+    if input.suppressUserMessage == false { input.suppressUserMessage = nil }
+    if input.viaDictation == false { input.viaDictation = nil }
+    if input.userInitiated == false { input.userInitiated = nil }
     return try api.open(
       input, owner: owner, chat: true, resume: input.resume == true, lastID: lastID)
   }
@@ -413,6 +467,32 @@ public struct HTTPChatProvider: ConversationService {
     var turn = Conversation.Turn(message)
     if suppress { turn.suppressUserMessage = true }
     return try api.open(turn, owner: StreamOwner())
+  }
+  /// Mirrors callback-based consumers while keeping the throwing stream API
+  /// for callers that prefer structured Swift error handling.
+  public func sendMessage(
+    _ turn: Conversation.Turn, lastID: String? = nil, sideChannel: Bool = false,
+    onEvent: @MainActor (AssistantFrame) -> Void
+  ) async {
+    do {
+      let frames =
+        try sideChannel
+        ? sideMessage(turn.message, suppress: turn.suppressUserMessage == true)
+        : send(turn, lastID: lastID)
+      for try await frame in frames {
+        try Task.checkCancellation()
+        await onEvent(frame)
+      }
+    } catch is CancellationError { return } catch let failure as AssistantFailure {
+      await onEvent(failure.frame)
+    } catch {
+      guard !Task.isCancelled else { return }
+      let message =
+        (error as? URLError)?.code == .zeroByteResource
+        ? "No response body" : error.localizedDescription
+      await onEvent(
+        .init(["type": .text("error"), "message": .text(message), "transport": .flag(true)]))
+    }
   }
   public func transcript() async throws -> AssistantTranscript {
     let data = try await api.fetch("GET")
@@ -436,6 +516,8 @@ public struct HTTPChatProvider: ConversationService {
     for key in ["model", "messageId", "resume"] { body[key] = nil }
     let id = turn.messageId ?? UUID().uuidString
     body["id"] = .text(id)
+    for key in ["suppressUserMessage", "automatic", "userInitiated", "viaDictation"]
+    where body[key] == .flag(false) { body[key] = nil }
     if turn.attachments?.isEmpty == true { body["attachments"] = nil }
     let data = try await api.fetch("POST", body: JSONEncoder().encode(body), suffix: "-queue")
     let response = try JSONDecoder().decode([String: AssistantValue].self, from: data)
@@ -584,9 +666,12 @@ public struct StreamingImageGenerator: GeneratedImageService {
 }
 
 public struct StreamingAssistant: AssistantService {
+  public let name = "default"
   public let api: AssistantAPI
   private let owner = StreamOwner()
-  public init(_ api: AssistantAPI) { self.api = api }
+  public init(_ api: AssistantAPI, headers: [String: String] = [:]) {
+    self.api = api.applying(headers: headers)
+  }
   public func abort() { owner.abort() }
   public func send(_ message: String, panel: AssistantPanel) throws -> AsyncThrowingStream<
     AssistantFrame, Error
@@ -751,6 +836,10 @@ public struct AssistantReply: Sendable {
     self.service = service
     self.panel = panel
     defaults = panel.suggestions
+  }
+  deinit {
+    pending?.cancel()
+    for continuation in observers.values { continuation.finish() }
   }
   public func subscribe() -> AsyncStream<AssistantPanel> {
     let id = UUID()

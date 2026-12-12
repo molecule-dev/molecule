@@ -6,6 +6,7 @@ import MoleculeAuth
 #endif
 
 public enum VoiceFailure: String, Error, Sendable {
+  case noSpeech = "no-speech"
   case unsupported = "not-supported"
   case denied = "not-allowed"
   case language = "language-not-supported"
@@ -433,6 +434,12 @@ public actor NeedleVoiceRuntime: LocalVoiceRuntime {
     stopSpeaking()
     abort()
     guard recognitionAvailable else {
+      #if canImport(AVFoundation)
+        if source is AppleVoicePCMSource {
+          fail(.denied)
+          throw VoiceFailure.denied
+        }
+      #endif
       fail(.unsupported)
       throw VoiceFailure.unsupported
     }
@@ -523,7 +530,12 @@ public actor NeedleVoiceRuntime: LocalVoiceRuntime {
         onEvent?(.transcript(transcript))
       }
       if state == .error && !stopping { transition(.listening) }
-    } catch { if id == generation { fail(.transcription) } }
+    } catch {
+      if id == generation {
+        fail(.transcription)
+        if !stopping && !disposed && id == generation { transition(.listening) }
+      }
+    }
   }
   /// End capture now but let the transcript stream drain the final sentence.
   public func stopListening() {
@@ -574,7 +586,11 @@ public actor NeedleVoiceRuntime: LocalVoiceRuntime {
     let supported =
       languages
       ?? (model.hasSuffix("-v2")
-        ? ["en"] : ["en", "fr", "de", "es", "it", "pt", "nl", "pl", "ru", "uk", "ja", "ko", "zh"])
+        ? ["en"]
+        : [
+          "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt",
+          "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
+        ])
     super.init(
       family: .parakeet, model: model, source: source, runtime: runtime, synthesis: synthesis,
       options: options, languages: supported,

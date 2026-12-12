@@ -220,13 +220,21 @@ public struct BrowserOverlays: Sendable {
     try await place(
       anchor: anchor, surface: surface, side: side, offset: 8, padding: 8, collision: .shift)
   }
+  public func focusStaysWithin(_ id: String, destination: String?) async throws -> Bool {
+    try await host.call(
+      """
+      const root=document.getElementById(p.id), target=p.destination&&document.getElementById(p.destination);
+      return !!(root&&target&&root.contains(target))
+      """, ["id": .string(id), "destination": .string(destination ?? "")], as: Bool.self)
+  }
   public func anchorWidth(_ id: String) async throws -> Double? {
     try await host.call(
       "return document.getElementById(p.id)?.offsetWidth", ["id": .string(id)], as: Double?.self)
   }
   public func sync(
     _ layer: WebOverlayStack.Layer, trap: Bool? = nil, lockScroll: Bool? = nil,
-    backdrop: Bool = false, restore: Bool = true, inside: [String] = []
+    backdrop: Bool = false, restore: Bool = true, restoreTarget: String? = nil,
+    inside: [String] = []
   ) async throws {
     var payload: [String: SocketValue] = [
       "op": .string("sync"), "id": .string(layer.id),
@@ -238,6 +246,7 @@ public struct BrowserOverlays: Sendable {
       "inside": .array(inside.map(SocketValue.string)),
     ]
     payload["anchor"] = layer.anchor.map(SocketValue.string)
+    payload["restoreTarget"] = restoreTarget.map(SocketValue.string)
     payload["parent"] = layer.parent.map(SocketValue.string)
     payload["outside"] = layer.outside.map { .string(String(describing: $0)) }
     guard try await host.call(Self.layer, payload, as: Bool.self) else {
@@ -274,6 +283,9 @@ public struct BrowserOverlays: Sendable {
       .filter(el=>el.tabIndex>=0&&!el.disabled&&!el.closest('[hidden],[inert]')&&el.getClientRects().length);
     const focus=layer=>{
       const el=layer.focus.map(node).find(x=>x&&layer.surface.contains(x))??focusables([layer])[0]??layer.surface;
+      if(el===layer.surface&&!el.hasAttribute('tabindex')) {
+        el.setAttribute('tabindex','-1'); layer.ownsTabIndex=true;
+      }
       el.focus();
     };
     const lock=()=>{
@@ -298,11 +310,14 @@ public struct BrowserOverlays: Sendable {
         if(removed.some(x=>x.surface.contains(node(entry.anchor))))entry.anchor=null;
       }
       const shouldRestore=removed.includes(top(()=>true))&&layer.restore;
-      for(const item of removed) stack.splice(stack.indexOf(item),1);
+      for(const item of removed) {
+        if(item.ownsTabIndex&&item.surface.getAttribute('tabindex')==='-1')item.surface.removeAttribute('tabindex');
+        stack.splice(stack.indexOf(item),1);
+      }
       lock();
       if(!stack.length) {state.listeners.abort();state.listeners=null}
       if(shouldRestore) {
-        const parent=top(x=>x.trap), target=node(layer.anchor)??layer.before;
+        const parent=top(x=>x.trap), target=layer.restoreTarget ? node(layer.restoreTarget) : node(layer.anchor)??layer.before;
         if(parent&&!descendants(parent).some(x=>x.surface.contains(target))) focus(parent);
         else if(target?.isConnected) target.focus();
       }
@@ -343,10 +358,16 @@ public struct BrowserOverlays: Sendable {
       listen('mousedown',e=>{state.pressed=outside('start',e)});
       listen('click',e=>{if(!state.pressed||!e.detail)outside('activate',e);state.pressed=false});
     }
-    const entry={...p,surface,before:index<0?document.activeElement:stack[index].before};
+    const entry={...p,surface,ownsTabIndex:stack[index]?.ownsTabIndex,before:index<0?document.activeElement:stack[index].before};
+    const replaced=index>=0&&stack[index].surface!==surface;
+    if(replaced) {
+      const old=stack[index];
+      if(old.ownsTabIndex&&old.surface.getAttribute('tabindex')==='-1')old.surface.removeAttribute('tabindex');
+      entry.ownsTabIndex=false;
+    }
     if(index>=0) stack[index]=entry; else stack.push(entry);
     lock();
-    if(index<0&&entry.kind!=='toast') focus(entry);
+    if((index<0||replaced)&&entry.kind!=='toast') focus(entry);
     return true;
     """#
 }
@@ -385,6 +406,12 @@ public actor BrowserPointers {
       ], as: Bool.self)
     guard installed else { throw BrowserHost.Failure.missingElement }
     stream = .init(axis: stream.axis, longPress: stream.longPress)
+  }
+  @discardableResult public func cancel() async throws -> WebPointerStream.Event? {
+    _ = try await host.call(
+      "globalThis.__moleculePointers?.bindings.get(p.token)?.cancel();return true",
+      ["token": .string(token)], as: Bool.self)
+    return stream.cancel()
   }
   public func destroy() async throws {
     _ = try await host.call(
@@ -446,7 +473,7 @@ public actor BrowserPointers {
     };
     const release=id=>{
       active.delete(id);
-      if(element.hasPointerCapture(id))element.releasePointerCapture(id);
+      try {if(element.hasPointerCapture(id))element.releasePointerCapture(id)}catch{}
     };
     const cancel=e=>{
       if(!active.size)return;
@@ -476,7 +503,10 @@ public actor BrowserPointers {
       if(p.wheel==='off'||(p.wheel==='control'&&!e.ctrlKey)||!e.deltaY||state.claimed.has(e))return;
       state.claimed.add(e);e.preventDefault();enqueue('wheel',e);
     });
-    state.bindings.set(p.token,{events,enqueue,destroy(){
+    state.bindings.set(p.token,{events,enqueue,cancel(){
+      for(const id of active)release(id);
+      events.length=0;
+    },destroy(){
       controller.abort();
       for(const id of active)release(id);
       if(p.zoom&&element.style.touchAction==='none')element.style.touchAction=previous;

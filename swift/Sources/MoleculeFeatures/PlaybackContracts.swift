@@ -391,7 +391,17 @@ public enum VideoEvent: String, Sendable {
   public func seekForward(_ seconds: Double? = nil) { apply(.skip(seconds ?? seekTime)) }
   public func seekBackward(_ seconds: Double? = nil) { apply(.skip(-(seconds ?? seekTime))) }
   public func toggleMute() { apply(.mute(!state.muted)) }
+  private var adaptive: Bool { provider.name == "hls" && player.sources.first?.isHLS == true }
+  public var qualityID: Int { player.index - (adaptive ? 1 : 0) }
+  public func setQuality(_ id: Int) {
+    guard id >= (adaptive ? -1 : 0), id < qualityLevels.count - (adaptive ? 1 : 0) else { return }
+    player.selectQuality(id + (adaptive ? 1 : 0))
+  }
   public func setQuality(_ label: String) {
+    if adaptive, let id = label == "auto" ? -1 : Int(label) {
+      setQuality(id)
+      return
+    }
     if let index = qualityLevels.firstIndex(where: { $0.label == label }) {
       player.selectQuality(index)
     }
@@ -425,11 +435,17 @@ public enum VideoEvent: String, Sendable {
       emit(.canplaythrough)
     }
   }
+  public func toggleFullscreen() async throws { try await setFullscreen(!fullscreen) }
+  public func togglePip() async throws { try await setPip(!pip) }
   public func setFullscreen(_ enabled: Bool) async throws {
     guard !player.destroyed else { throw Failure.closed }
     guard fullscreen != enabled else { return }
     guard let presentation else { throw Failure.noSurface }
+    let original = player
     try await presentation.fullscreen(enabled)
+    guard player === original, !original.destroyed, self.presentation === presentation else {
+      throw Failure.closed
+    }
     fullscreen = enabled
     emit(.fullscreenchange)
   }
@@ -437,7 +453,11 @@ public enum VideoEvent: String, Sendable {
     guard !player.destroyed else { throw Failure.closed }
     guard pip != enabled else { return }
     guard let presentation else { throw Failure.noSurface }
+    let original = player
     try await presentation.pictureInPicture(enabled)
+    guard player === original, !original.destroyed, self.presentation === presentation else {
+      throw Failure.closed
+    }
     pip = enabled
     emit(enabled ? .enterpictureinpicture : .leavepictureinpicture)
   }
@@ -445,6 +465,8 @@ public enum VideoEvent: String, Sendable {
     player.destroy()
     listeners.removeAll()
     presentation = nil
+    fullscreen = false
+    pip = false
     reset()
   }
 }

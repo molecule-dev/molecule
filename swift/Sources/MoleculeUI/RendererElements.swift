@@ -570,7 +570,7 @@ public struct RendererDropdown: Equatable, Sendable {
         trigger
       }
       .disabled(menu.disabled)
-      .popover(isPresented: Binding(get: { menu.open }, set: update)) {
+      .popover(isPresented: Binding(get: { menu.open }, set: { value in update(value) })) {
         VStack(alignment: .leading, spacing: theme.spacing) {
           ForEach(menu.items) { item in
             MoleculeButton(item.label, id: item.id, variant: .ghost) {

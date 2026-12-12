@@ -554,7 +554,7 @@
       "source": "packages/app/bonds/ai-assistant/default",
       "sourceSha256": "a983b2ac237e05095334fe2bea42a27edf924ed0621f74e0fd189dc874e1ad1a",
       "version": "1.0.6",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/AssistantServices.swift",
         "Sources/MoleculeFeatures/AssistantContracts.swift"
@@ -574,6 +574,11 @@
           "case": "testPanelReset",
           "path": "Tests/MoleculeTests/AssistantContractTests.swift",
           "suite": "AssistantContractTests"
+        },
+        {
+          "case": "testAssistantReplacement",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "AssistantTransportTests"
         }
       ]
     },
@@ -631,7 +636,7 @@
       "source": "packages/app/bonds/ai-chat/http",
       "sourceSha256": "e87234c9207c61b21cc5c18f0d510c4f75307de30f30c7f50478decec7fe6447",
       "version": "1.5.5",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/AssistantServices.swift",
         "Sources/MoleculeFeatures/AssistantContracts.swift",
@@ -667,6 +672,16 @@
           "case": "testDurableChatQueue",
           "path": "Tests/MoleculeTests/AssistantContractTests.swift",
           "suite": "AssistantContractTests"
+        },
+        {
+          "case": "testChatQueueDeadline",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "AssistantTransportTests"
+        },
+        {
+          "case": "testChatStreamErrors",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "AssistantTransportTests"
         }
       ]
     },
@@ -795,13 +810,22 @@
       "source": "packages/app/core/ai-voice",
       "sourceSha256": "ce5a6c4bdb408ec1c2976ee7441adffb9145c0554b27d5cdea308015bfb92e58",
       "version": "1.0.3",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/AssistantServices.swift",
+        "Sources/MoleculeFeatures/VoiceEngines.swift",
+        "Sources/MoleculeFeatures/VoiceProviders.swift"
+      ],
       "evidence": [
         {
           "case": "testVoice",
           "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
           "suite": "AssistantServiceTests"
+        },
+        {
+          "case": "testEngineSelection",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "VoiceEngineTests"
         }
       ]
     },
@@ -810,13 +834,27 @@
       "source": "packages/app/bonds/ai-voice/default",
       "sourceSha256": "6168b97cce0a7ef41fc933d919c5f9ab90825e483917a3e951ed6ddc8b52122f",
       "version": "1.0.4",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/AssistantServices.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/AssistantServices.swift",
+        "Sources/MoleculeFeatures/VoiceEngines.swift",
+        "Sources/MoleculeFeatures/VoiceProviders.swift"
+      ],
       "evidence": [
         {
           "case": "testVoiceDefault",
           "path": "Tests/MoleculeTests/AssistantServiceTests.swift",
           "suite": "AssistantServiceTests"
+        },
+        {
+          "case": "testDefaultRecognition",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "VoiceEngineTests"
+        },
+        {
+          "case": "testDefaultSpeech",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "VoiceEngineTests"
         }
       ]
     },
@@ -826,12 +864,20 @@
       "sourceSha256": "700d09724bbaa214a5a30d58de88893d0aca51716cfdba9808e39a0fdf1f3104",
       "version": "1.0.6",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/VoiceProviders.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/VoiceProviders.swift",
+        "Sources/MoleculeFeatures/VoiceEngines.swift"
+      ],
       "evidence": [
         {
           "case": "testParakeet",
           "path": "Tests/MoleculeTests/VoiceProviderTests.swift",
           "suite": "VoiceProviderTests"
+        },
+        {
+          "case": "testModelPreparation",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "VoiceEngineTests"
         }
       ]
     },
@@ -841,12 +887,20 @@
       "sourceSha256": "2109fba5750d8ef3737b65861d805049f51a30180e4c0f3159f3b8ad9d4a5386",
       "version": "1.0.5",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/VoiceProviders.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/VoiceProviders.swift",
+        "Sources/MoleculeFeatures/VoiceEngines.swift"
+      ],
       "evidence": [
         {
           "case": "testWhisper",
           "path": "Tests/MoleculeTests/VoiceProviderTests.swift",
           "suite": "VoiceProviderTests"
+        },
+        {
+          "case": "testWhisperLoadRecovery",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "VoiceEngineTests"
         }
       ]
     },
@@ -856,12 +910,20 @@
       "sourceSha256": "291fb6837913376561f7bdc89201f893f6188fd4a99651f597b700d2980a41eb",
       "version": "1.1.6",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/VoiceProviders.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/VoiceProviders.swift",
+        "Sources/MoleculeFeatures/VoiceEngines.swift"
+      ],
       "evidence": [
         {
           "case": "testWhistle",
           "path": "Tests/MoleculeTests/VoiceProviderTests.swift",
           "suite": "VoiceProviderTests"
+        },
+        {
+          "case": "testWeightTransfer",
+          "path": "Tests/MoleculeTests/VoiceEngineTests.swift",
+          "suite": "VoiceEngineTests"
         }
       ]
     },
@@ -981,10 +1043,11 @@
       "source": "packages/app/bonds/analytics/mixpanel",
       "sourceSha256": "185613f9c1ac8a1d8756d9e3dec77731d4e7e52dfa17a2714e7b73bd48d623ae",
       "version": "1.0.7",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeCore/Telemetry.swift",
-        "Sources/MoleculeCore/IntegrationContracts.swift"
+        "Sources/MoleculeCore/IntegrationContracts.swift",
+        "Sources/MoleculeFeatures/VendorTransports.swift"
       ],
       "evidence": [
         {
@@ -1001,6 +1064,11 @@
           "case": "testPrivacyAndMissingConfiguration",
           "path": "Tests/MoleculeTests/IntegrationContractTests.swift",
           "suite": "IntegrationContractTests"
+        },
+        {
+          "case": "testMixpanelLive",
+          "path": "Tests/MoleculeTests/VendorTransportLiveTests.swift",
+          "suite": "VendorTransportLiveTests"
         }
       ]
     },
@@ -1009,10 +1077,11 @@
       "source": "packages/app/bonds/analytics/posthog",
       "sourceSha256": "7a12027e3c88ef67d2b2839417e7fef7435958db1e0d314862c2e19f952f32ce",
       "version": "1.0.6",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeCore/Telemetry.swift",
-        "Sources/MoleculeCore/IntegrationContracts.swift"
+        "Sources/MoleculeCore/IntegrationContracts.swift",
+        "Sources/MoleculeFeatures/VendorTransports.swift"
       ],
       "evidence": [
         {
@@ -1029,6 +1098,11 @@
           "case": "testPrivacyAndMissingConfiguration",
           "path": "Tests/MoleculeTests/IntegrationContractTests.swift",
           "suite": "IntegrationContractTests"
+        },
+        {
+          "case": "testPostHogLive",
+          "path": "Tests/MoleculeTests/VendorTransportLiveTests.swift",
+          "suite": "VendorTransportLiveTests"
         }
       ]
     },
@@ -1315,13 +1389,22 @@
       "source": "packages/app/bonds/audio/expo",
       "sourceSha256": "76a4fecfd29f45b9523f52331b172f235e608503e5d486612c122ddf525191f4",
       "version": "1.0.1",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/MediaAdapters.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/MediaAdapters.swift",
+        "Sources/MoleculeFeatures/PlaybackContracts.swift",
+        "Sources/MoleculeFeatures/StreamQuality.swift"
+      ],
       "evidence": [
         {
           "case": "testAudioExpo",
           "path": "Tests/MoleculeTests/MediaAdapterTests.swift",
           "suite": "MediaAdapterTests"
+        },
+        {
+          "case": "testExpoLoadTimeout",
+          "path": "Tests/MoleculeTests/StreamQualityTests.swift",
+          "suite": "StreamQualityTests"
         }
       ]
     },
@@ -1330,13 +1413,22 @@
       "source": "packages/app/bonds/audio/howler",
       "sourceSha256": "f9ee5f72fb07c6a0d3fb0191aa653d3fa1192fd9ea3fe0e04b2427fd0c9e47ed",
       "version": "1.0.3",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/MediaAdapters.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/MediaAdapters.swift",
+        "Sources/MoleculeFeatures/PlaybackContracts.swift",
+        "Sources/MoleculeFeatures/StreamQuality.swift"
+      ],
       "evidence": [
         {
           "case": "testAudioHowler",
           "path": "Tests/MoleculeTests/MediaAdapterTests.swift",
           "suite": "MediaAdapterTests"
+        },
+        {
+          "case": "testHowlerFrameLifetime",
+          "path": "Tests/MoleculeTests/StreamQualityTests.swift",
+          "suite": "StreamQualityTests"
         }
       ]
     },
@@ -3070,13 +3162,26 @@
       "source": "packages/app/features/canvas-logic",
       "sourceSha256": "c8f389a8f63ae7d892b69bde85f484f1808223c48f3e509a5fc98b60ccb2b527",
       "version": "1.1.0",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Drawing.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/Drawing.swift",
+        "Sources/MoleculeFeatures/CanvasInputContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testCanvasLogic",
           "path": "Tests/MoleculeTests/DrawingTests.swift",
           "suite": "DrawingTests"
+        },
+        {
+          "case": "testCanvasInput",
+          "path": "Tests/MoleculeTests/CanvasInputContractTests.swift",
+          "suite": "CanvasInputContractTests"
+        },
+        {
+          "case": "testCancelledInk",
+          "path": "Tests/MoleculeTests/CanvasInputContractTests.swift",
+          "suite": "CanvasInputContractTests"
         }
       ]
     },
@@ -3886,13 +3991,21 @@
       "source": "packages/app/core/code-editor",
       "sourceSha256": "6a0918105e66a31990aa1a38952ba237ce09aa4a09c6e3a6936ccaa9fbeecf21",
       "version": "1.0.3",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/ContentAdapters.swift",
+        "Sources/MoleculeFeatures/ContentContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testCodeEditor",
           "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
           "suite": "ContentAdapterTests"
+        },
+        {
+          "case": "testCodeEditor",
+          "path": "Tests/MoleculeTests/ContentContractTests.swift",
+          "suite": "ContentContractTests"
         }
       ]
     },
@@ -3902,12 +4015,20 @@
       "sourceSha256": "f1b3f60ae1892f6e582b0a9bfde00bb123e55e3e704aa78cea778853bc42d584",
       "version": "1.0.9",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/ContentAdapters.swift",
+        "Sources/MoleculeFeatures/ContentContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testMonaco",
           "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
           "suite": "ContentAdapterTests"
+        },
+        {
+          "case": "testMonaco",
+          "path": "Tests/MoleculeTests/ContentContractTests.swift",
+          "suite": "ContentContractTests"
         }
       ]
     },
@@ -7631,10 +7752,11 @@
       "source": "packages/app/bonds/file-upload/filepond",
       "sourceSha256": "064f9d18ae8e10bbda7f73bef7f093f7a9d4b8fa551a6db22ca8d4bb3220c7af",
       "version": "1.1.1",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/MediaAdapters.swift",
-        "Sources/MoleculeFeatures/TransferContracts.swift"
+        "Sources/MoleculeFeatures/TransferContracts.swift",
+        "Sources/MoleculeFeatures/VendorTransports.swift"
       ],
       "evidence": [
         {
@@ -7646,6 +7768,11 @@
           "case": "testFileUploadFilePondProvider",
           "path": "Tests/MoleculeTests/TransferContractTests.swift",
           "suite": "TransferContractTests"
+        },
+        {
+          "case": "testFilePondLive",
+          "path": "Tests/MoleculeTests/VendorTransportLiveTests.swift",
+          "suite": "VendorTransportLiveTests"
         }
       ]
     },
@@ -9291,11 +9418,12 @@
       "source": "packages/app/bonds/http/axios",
       "sourceSha256": "c161c7e033fa7559b7cb2deb3310962704f39d05cafddb424527be7df65dadd1",
       "version": "1.4.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeAuth/APIClient.swift",
         "Sources/MoleculeCore/IntegrationContracts.swift",
-        "Sources/MoleculeFeatures/TransferContracts.swift"
+        "Sources/MoleculeFeatures/TransferContracts.swift",
+        "Sources/MoleculeFeatures/VendorTransports.swift"
       ],
       "evidence": [
         {
@@ -9327,6 +9455,11 @@
           "case": "testHTTPAxiosTransport",
           "path": "Tests/MoleculeTests/TransferContractTests.swift",
           "suite": "TransferContractTests"
+        },
+        {
+          "case": "testAxiosLive",
+          "path": "Tests/MoleculeTests/VendorTransportLiveTests.swift",
+          "suite": "VendorTransportLiveTests"
         }
       ]
     },
@@ -9492,13 +9625,14 @@
       "source": "packages/app/bonds/i18n/i18next",
       "sourceSha256": "a80d17e32aa5bdd1afd62d9e9acffa4b32621eb36b6f088ef9fcae6c4f3d8d01",
       "version": "1.0.9",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeCore/TranslationProvider.swift",
         "Sources/MoleculeCore/RichMessages.swift",
         "Sources/MoleculeCore/PluralCategory.swift",
         "Sources/MoleculeCore/LocaleFormatting.swift",
-        "Sources/MoleculeCore/Theme.swift"
+        "Sources/MoleculeCore/Theme.swift",
+        "Sources/MoleculeCore/TranslationHooks.swift"
       ],
       "evidence": [
         {
@@ -9525,6 +9659,11 @@
           "case": "testApplicationCatalog",
           "path": "Tests/MoleculeTests/TranslationProviderTests.swift",
           "suite": "TranslationProviderTests"
+        },
+        {
+          "case": "testLocaleNegotiation",
+          "path": "Tests/MoleculeTests/TranslationHookTests.swift",
+          "suite": "TranslationHookTests"
         }
       ]
     },
@@ -9533,13 +9672,14 @@
       "source": "packages/app/bonds/i18n/react-i18next",
       "sourceSha256": "948ce982b9314991b8434f6e4c4f086aba918d6952bb6b8312ff71081ed8f14a",
       "version": "1.0.10",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeCore/TranslationProvider.swift",
         "Sources/MoleculeCore/RichMessages.swift",
         "Sources/MoleculeCore/PluralCategory.swift",
         "Sources/MoleculeCore/LocaleFormatting.swift",
-        "Sources/MoleculeCore/Theme.swift"
+        "Sources/MoleculeCore/Theme.swift",
+        "Sources/MoleculeCore/TranslationHooks.swift"
       ],
       "evidence": [
         {
@@ -9566,6 +9706,11 @@
           "case": "testApplicationCatalog",
           "path": "Tests/MoleculeTests/TranslationProviderTests.swift",
           "suite": "TranslationProviderTests"
+        },
+        {
+          "case": "testReactiveHook",
+          "path": "Tests/MoleculeTests/TranslationHookTests.swift",
+          "suite": "TranslationHookTests"
         }
       ]
     },
@@ -9650,12 +9795,20 @@
       "sourceSha256": "448efe07e87abcca1825d42bb491fc64b84b222358f01bf8abc484fe4158f287",
       "version": "1.1.9",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WorkspaceIDE.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/WorkspaceIDE.swift",
+        "Sources/MoleculeFeatures/IDEContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testIDERenderer",
           "path": "Tests/MoleculeTests/WorkspaceIDETests.swift",
           "suite": "WorkspaceIDETests"
+        },
+        {
+          "case": "testIDEAngular",
+          "path": "Tests/MoleculeTests/IDEContractTests.swift",
+          "suite": "IDEContractTests"
         }
       ]
     },
@@ -9680,12 +9833,31 @@
       "sourceSha256": "debed4239fbb2a25ff82d2d974181f0e7ac87c60150f42a406f9c0a4ecdb6b16",
       "version": "1.4.3",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WorkspaceIDE.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/WorkspaceIDE.swift",
+        "Sources/MoleculeFeatures/IDEContracts.swift",
+        "Sources/MoleculeFeatures/IDEProjectSupport.swift"
+      ],
       "evidence": [
         {
           "case": "testIDEPanelLogic",
           "path": "Tests/MoleculeTests/WorkspaceIDETests.swift",
           "suite": "WorkspaceIDETests"
+        },
+        {
+          "case": "testIDEPanelSession",
+          "path": "Tests/MoleculeTests/IDEContractTests.swift",
+          "suite": "IDEContractTests"
+        },
+        {
+          "case": "testReportModal",
+          "path": "Tests/MoleculeTests/IDEProjectSupportTests.swift",
+          "suite": "IDEProjectSupportTests"
+        },
+        {
+          "case": "testShareManager",
+          "path": "Tests/MoleculeTests/IDEProjectSupportTests.swift",
+          "suite": "IDEProjectSupportTests"
         }
       ]
     },
@@ -9695,12 +9867,20 @@
       "sourceSha256": "ec998c0d163abd2640289c99913655fc4939c5935ada550207313d3055e11b53",
       "version": "4.4.5",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WorkspaceIDE.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/WorkspaceIDE.swift",
+        "Sources/MoleculeFeatures/IDEContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testIDERenderer",
           "path": "Tests/MoleculeTests/WorkspaceIDETests.swift",
           "suite": "WorkspaceIDETests"
+        },
+        {
+          "case": "testIDEReact",
+          "path": "Tests/MoleculeTests/IDEContractTests.swift",
+          "suite": "IDEContractTests"
         }
       ]
     },
@@ -9710,12 +9890,20 @@
       "sourceSha256": "e60d028c174fc0c5255555ef4c54123d2ef0fdb55fe4ddac2595ec753246a82e",
       "version": "1.1.9",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WorkspaceIDE.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/WorkspaceIDE.swift",
+        "Sources/MoleculeFeatures/IDEContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testIDERenderer",
           "path": "Tests/MoleculeTests/WorkspaceIDETests.swift",
           "suite": "WorkspaceIDETests"
+        },
+        {
+          "case": "testIDESolid",
+          "path": "Tests/MoleculeTests/IDEContractTests.swift",
+          "suite": "IDEContractTests"
         }
       ]
     },
@@ -9725,12 +9913,20 @@
       "sourceSha256": "2a15f17e831278ae40c8d29f1bca676b631107b2a2e4ac6ef907c3f10dd8a2bc",
       "version": "2.0.9",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WorkspaceIDE.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/WorkspaceIDE.swift",
+        "Sources/MoleculeFeatures/IDEContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testIDERenderer",
           "path": "Tests/MoleculeTests/WorkspaceIDETests.swift",
           "suite": "WorkspaceIDETests"
+        },
+        {
+          "case": "testIDESvelte",
+          "path": "Tests/MoleculeTests/IDEContractTests.swift",
+          "suite": "IDEContractTests"
         }
       ]
     },
@@ -9740,12 +9936,20 @@
       "sourceSha256": "6267affa3cffe799042eda443ba2e363c7f120bb5a032cf1a8fd88f562611cb2",
       "version": "1.1.7",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WorkspaceIDE.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/WorkspaceIDE.swift",
+        "Sources/MoleculeFeatures/IDEContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testIDERenderer",
           "path": "Tests/MoleculeTests/WorkspaceIDETests.swift",
           "suite": "WorkspaceIDETests"
+        },
+        {
+          "case": "testIDEVue",
+          "path": "Tests/MoleculeTests/IDEContractTests.swift",
+          "suite": "IDEContractTests"
         }
       ]
     },
@@ -9769,13 +9973,31 @@
       "source": "packages/app/bonds/image-crop/cropperjs",
       "sourceSha256": "57b44da44e5aa2e9c3e651975e2ee29000e30a67dc003366f47b32416a1803ec",
       "version": "1.0.3",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Assets.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/Assets.swift",
+        "Sources/MoleculeFeatures/CropController.swift"
+      ],
       "evidence": [
         {
           "case": "testImageCropCropperJS",
           "path": "Tests/MoleculeTests/AssetTests.swift",
           "suite": "AssetTests"
+        },
+        {
+          "case": "testCropperSourceAndLifecycle",
+          "path": "Tests/MoleculeTests/CropControllerTests.swift",
+          "suite": "CropControllerTests"
+        },
+        {
+          "case": "testCropperOutputConstraints",
+          "path": "Tests/MoleculeTests/CropControllerTests.swift",
+          "suite": "CropControllerTests"
+        },
+        {
+          "case": "testCropperSourceFailures",
+          "path": "Tests/MoleculeTests/CropControllerTests.swift",
+          "suite": "CropControllerTests"
         }
       ]
     },
@@ -14741,12 +14963,20 @@
       "sourceSha256": "9af49fee6145f2c5d918b99b36c6267a5cfbf0057ba62a28074d95d29c59ed17",
       "version": "1.1.0",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/ContentAdapters.swift",
+        "Sources/MoleculeFeatures/ContentContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testMarked",
           "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
           "suite": "ContentAdapterTests"
+        },
+        {
+          "case": "testMarkedMarkdown",
+          "path": "Tests/MoleculeTests/ContentContractTests.swift",
+          "suite": "ContentContractTests"
         }
       ]
     },
@@ -14756,12 +14986,20 @@
       "sourceSha256": "84a61898cbf1e6589a030e0f33c1fe8cf7ef1cb486da7b980bb26eca78f63b85",
       "version": "2.1.2",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/ContentAdapters.swift",
+        "Sources/MoleculeFeatures/ContentContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testComponentMarkdown",
           "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
           "suite": "ContentAdapterTests"
+        },
+        {
+          "case": "testReactMarkdown",
+          "path": "Tests/MoleculeTests/ContentContractTests.swift",
+          "suite": "ContentContractTests"
         }
       ]
     },
@@ -16466,7 +16704,7 @@
       "source": "packages/app/utilities/overlay-dom",
       "sourceSha256": "6bb37d71ea9ce989e7aaf24cc93cef483242a0c1a9a412d02910d41576ca09a0",
       "version": "1.1.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/WebBridge.swift",
         "Sources/MoleculeFeatures/BrowserHosts.swift"
@@ -16479,6 +16717,11 @@
         },
         {
           "case": "testOverlayBrowser",
+          "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
+          "suite": "BrowserHostLiveTests"
+        },
+        {
+          "case": "testOverlayFocusOwnership",
           "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
           "suite": "BrowserHostLiveTests"
         }
@@ -16954,7 +17197,7 @@
       "source": "packages/app/utilities/pointer-events-dom",
       "sourceSha256": "18521448481876b8bfd5ee8e7d920bda6fb7b10e3be08bd011e69a179395a22e",
       "version": "1.3.0",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/WebBridge.swift",
         "Sources/MoleculeFeatures/BrowserHosts.swift"
@@ -16967,6 +17210,11 @@
         },
         {
           "case": "testPointerBrowser",
+          "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
+          "suite": "BrowserHostLiveTests"
+        },
+        {
+          "case": "testPointerOwnership",
           "path": "Tests/MoleculeTests/BrowserHostLiveTests.swift",
           "suite": "BrowserHostLiveTests"
         }
@@ -17488,13 +17736,21 @@
       "source": "packages/app/features/pwa-default",
       "sourceSha256": "903ba5a383d37d22259aec899f4a03bb885a2e7ccee390c50b0bdf64efccf806",
       "version": "1.1.4",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WebBridge.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/WebBridge.swift",
+        "Sources/MoleculeFeatures/WebPackages.swift"
+      ],
       "evidence": [
         {
           "case": "testPWADefault",
           "path": "Tests/MoleculeTests/WebBridgeTests.swift",
           "suite": "WebBridgeTests"
+        },
+        {
+          "case": "testPageUpdates",
+          "path": "Tests/MoleculeTests/WebPackageTests.swift",
+          "suite": "WebPackageTests"
         }
       ]
     },
@@ -18504,13 +18760,21 @@
       "source": "packages/app/features/rich-text",
       "sourceSha256": "20ea6134b20193df371a1db4a41ad83dcf36898073b7d92f1e2e0f059ea3f477",
       "version": "1.0.8",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/ContentAdapters.swift",
+        "Sources/MoleculeFeatures/ContentContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testRichText",
           "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
           "suite": "ContentAdapterTests"
+        },
+        {
+          "case": "testRichText",
+          "path": "Tests/MoleculeTests/ContentContractTests.swift",
+          "suite": "ContentContractTests"
         }
       ]
     },
@@ -18520,12 +18784,20 @@
       "sourceSha256": "38a1b547d33b3ea0db85e3aa331942b5bd7b6c05a6132ed5d4f84d9abbfe7914",
       "version": "1.0.10",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/ContentAdapters.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/ContentAdapters.swift",
+        "Sources/MoleculeFeatures/ContentContracts.swift"
+      ],
       "evidence": [
         {
           "case": "testQuill",
           "path": "Tests/MoleculeTests/ContentAdapterTests.swift",
           "suite": "ContentAdapterTests"
+        },
+        {
+          "case": "testQuill",
+          "path": "Tests/MoleculeTests/ContentContractTests.swift",
+          "suite": "ContentContractTests"
         }
       ]
     },
@@ -19271,12 +19543,20 @@
       "sourceSha256": "da7c151ec8322bdc0eb308991155cdf61fdc01bd1044636b0024bfa88ed29923",
       "version": "1.0.4",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WebBridge.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/WebBridge.swift",
+        "Sources/MoleculeFeatures/WebPackages.swift"
+      ],
       "evidence": [
         {
           "case": "testServiceWorkerDefault",
           "path": "Tests/MoleculeTests/WebBridgeTests.swift",
           "suite": "WebBridgeTests"
+        },
+        {
+          "case": "testWorkerCache",
+          "path": "Tests/MoleculeTests/WebPackageTests.swift",
+          "suite": "WebPackageTests"
         }
       ]
     },
@@ -21553,12 +21833,30 @@
       "sourceSha256": "413340e8d37e4f70420511a4dc42c9136eb5deb1e905eedfff8d0b7c018cd44d",
       "version": "1.1.4",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/Spatial.swift",
+        "Sources/MoleculeFeatures/SceneViewer.swift"
+      ],
       "evidence": [
         {
           "case": "testThreeViewer",
           "path": "Tests/MoleculeTests/SpatialTests.swift",
           "suite": "SpatialTests"
+        },
+        {
+          "case": "testThreeViewerLifecycle",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerSupersededLoad",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerDepthAndTextures",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
         }
       ]
     },
@@ -21568,12 +21866,30 @@
       "sourceSha256": "9521c8f4ae7abe97b146591c942dd2b2a9735e9fd27c473bec5d1caa62a1baa5",
       "version": "4.0.1",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/Spatial.swift",
+        "Sources/MoleculeFeatures/SceneViewer.swift"
+      ],
       "evidence": [
         {
           "case": "testThreeViewer",
           "path": "Tests/MoleculeTests/SpatialTests.swift",
           "suite": "SpatialTests"
+        },
+        {
+          "case": "testThreeViewerLifecycle",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerSupersededLoad",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerDepthAndTextures",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
         }
       ]
     },
@@ -21583,12 +21899,30 @@
       "sourceSha256": "e037cfd100dff2cda36d17d9ab11b49a4f0a3b05e0fba5e3f88c7ae1eeb7730c",
       "version": "1.1.2",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/Spatial.swift",
+        "Sources/MoleculeFeatures/SceneViewer.swift"
+      ],
       "evidence": [
         {
           "case": "testThreeViewer",
           "path": "Tests/MoleculeTests/SpatialTests.swift",
           "suite": "SpatialTests"
+        },
+        {
+          "case": "testThreeViewerLifecycle",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerSupersededLoad",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerDepthAndTextures",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
         }
       ]
     },
@@ -21598,12 +21932,30 @@
       "sourceSha256": "6e4568b62d5f9f72e888dfc96be48b0fd7cccc7df373a8ac78699da9cc632518",
       "version": "1.1.3",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/Spatial.swift",
+        "Sources/MoleculeFeatures/SceneViewer.swift"
+      ],
       "evidence": [
         {
           "case": "testThreeViewer",
           "path": "Tests/MoleculeTests/SpatialTests.swift",
           "suite": "SpatialTests"
+        },
+        {
+          "case": "testThreeViewerLifecycle",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerSupersededLoad",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerDepthAndTextures",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
         }
       ]
     },
@@ -21613,12 +21965,30 @@
       "sourceSha256": "0d1bd758fdf8e5ea711399685df487cf4103b4ebb66992f8d1419d6df4594e14",
       "version": "1.1.2",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/Spatial.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/Spatial.swift",
+        "Sources/MoleculeFeatures/SceneViewer.swift"
+      ],
       "evidence": [
         {
           "case": "testThreeViewer",
           "path": "Tests/MoleculeTests/SpatialTests.swift",
           "suite": "SpatialTests"
+        },
+        {
+          "case": "testThreeViewerLifecycle",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerSupersededLoad",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
+        },
+        {
+          "case": "testThreeViewerDepthAndTextures",
+          "path": "Tests/MoleculeTests/SceneViewerTests.swift",
+          "suite": "SceneViewerTests"
         }
       ]
     },
@@ -23028,13 +23398,21 @@
       "source": "packages/app/core/version",
       "sourceSha256": "f89fcf3871e2b88f4f228b9db0f1835710b2cb78ef63040544ea3d1b5a700f30",
       "version": "1.1.4",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WebBridge.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/WebBridge.swift",
+        "Sources/MoleculeFeatures/WebPackages.swift"
+      ],
       "evidence": [
         {
           "case": "testVersion",
           "path": "Tests/MoleculeTests/WebBridgeTests.swift",
           "suite": "WebBridgeTests"
+        },
+        {
+          "case": "testReleaseAssets",
+          "path": "Tests/MoleculeTests/WebPackageTests.swift",
+          "suite": "WebPackageTests"
         }
       ]
     },
@@ -23043,16 +23421,27 @@
       "source": "packages/app/features/video",
       "sourceSha256": "2eedceffcb552eedb3941b583e7515af5c474955ca2a101b694bdf794e4bcb70",
       "version": "2.0.1",
-      "status": "partial",
+      "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/PlaybackContracts.swift",
-        "Sources/MoleculeFeatures/MediaAdapters.swift"
+        "Sources/MoleculeFeatures/MediaAdapters.swift",
+        "Sources/MoleculeFeatures/StreamQuality.swift"
       ],
       "evidence": [
         {
           "case": "testVideo",
           "path": "Tests/MoleculeTests/PlaybackContractTests.swift",
           "suite": "PlaybackContractTests"
+        },
+        {
+          "case": "testAdaptivePlayback",
+          "path": "Tests/MoleculeTests/StreamQualityTests.swift",
+          "suite": "StreamQualityTests"
+        },
+        {
+          "case": "testVideoPresentation",
+          "path": "Tests/MoleculeTests/StreamQualityTests.swift",
+          "suite": "StreamQualityTests"
         }
       ]
     },
@@ -23136,13 +23525,22 @@
       "source": "packages/app/bonds/video/expo",
       "sourceSha256": "682a05fe1cb63c087f7999a34ec67ac4a2784b20513fcfea651d6c54866edcc3",
       "version": "1.0.0",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/MediaAdapters.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/MediaAdapters.swift",
+        "Sources/MoleculeFeatures/PlaybackContracts.swift",
+        "Sources/MoleculeFeatures/StreamQuality.swift"
+      ],
       "evidence": [
         {
           "case": "testVideoExpo",
           "path": "Tests/MoleculeTests/MediaAdapterTests.swift",
           "suite": "MediaAdapterTests"
+        },
+        {
+          "case": "testVideoPresentation",
+          "path": "Tests/MoleculeTests/StreamQualityTests.swift",
+          "suite": "StreamQualityTests"
         }
       ]
     },
@@ -23151,13 +23549,22 @@
       "source": "packages/app/bonds/video/hls",
       "sourceSha256": "511a63682fcd92627975456d62ade021b642e8f1c1b767bb634172a419bdc001",
       "version": "1.0.4",
-      "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/MediaAdapters.swift"],
+      "status": "verified",
+      "implementation": [
+        "Sources/MoleculeFeatures/MediaAdapters.swift",
+        "Sources/MoleculeFeatures/PlaybackContracts.swift",
+        "Sources/MoleculeFeatures/StreamQuality.swift"
+      ],
       "evidence": [
         {
           "case": "testVideoHLS",
           "path": "Tests/MoleculeTests/MediaAdapterTests.swift",
           "suite": "MediaAdapterTests"
+        },
+        {
+          "case": "testAdaptivePlayback",
+          "path": "Tests/MoleculeTests/StreamQualityTests.swift",
+          "suite": "StreamQualityTests"
         }
       ]
     },
@@ -23272,12 +23679,20 @@
       "sourceSha256": "e183c2a22d4bf87888cff7f70d3d703e8aed72ff52bcedc1295c0084c2ff01c1",
       "version": "1.12.1",
       "status": "partial",
-      "implementation": ["Sources/MoleculeFeatures/WebBridge.swift"],
+      "implementation": [
+        "Sources/MoleculeFeatures/WebBridge.swift",
+        "Sources/MoleculeFeatures/WebPackages.swift"
+      ],
       "evidence": [
         {
           "case": "testViteConfigDefault",
           "path": "Tests/MoleculeTests/WebBridgeTests.swift",
           "suite": "WebBridgeTests"
+        },
+        {
+          "case": "testVitePackage",
+          "path": "Tests/MoleculeTests/WebPackageTests.swift",
+          "suite": "WebPackageTests"
         }
       ]
     },

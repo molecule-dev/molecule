@@ -47,6 +47,9 @@ public protocol AudioProvider: Sendable {
   @MainActor func createPlayer(_ sources: [URL], options: MediaOptions) throws -> MediaSession
 }
 public protocol VideoProvider: Sendable {
+  var supportsHLS: Bool { get }
+  var supportsDash: Bool { get }
+  var supportedFormats: [String] { get }
   var name: String { get }
   @MainActor func createPlayer(_ sources: [MediaSource], options: MediaOptions) throws
     -> MediaSession
@@ -115,6 +118,18 @@ public struct HLSVideoProvider: VideoProvider {
   public var source: MediaSource { sources[index] }
   @ObservationIgnored public var onEvent: (Event) -> Void = { _ in }
   @ObservationIgnored fileprivate var drive: ((Playback.Command) -> Void)?
+  /// Native players can stay in the unknown state forever on a stalled URL.
+  /// Only replace an unready Expo source when another candidate exists.
+  public func checkLoad(generation token: Int, elapsed: Duration, ready: Bool) {
+    guard !destroyed, token == generation, foregroundOnly, !loaded else { return }
+    if ready {
+      loaded = true
+    } else if elapsed >= .seconds(10), index + 1 < sources.count {
+      failed(generation: token)
+    }
+  }
+  private var loaded = false
+  private var pendingSeek: Double?
   private var backgrounded = false
   private var requested: Bool
   private var ended = false
@@ -147,12 +162,19 @@ public struct HLSVideoProvider: VideoProvider {
       if backgrounded { return }
     case .pause: requested = false
     case .stop:
+      pendingSeek = nil
       requested = false
       ended = false
     case .toggle:
       apply(requested ? .pause : .play)
       return
-    case .seek, .skip: ended = false
+    case .seek(let value):
+      ended = false
+      if playback.duration == 0, value.isFinite {
+        pendingSeek = max(0, value)
+        return
+      }
+    case .skip: ended = false
     default: break
     }
     playback.apply(command)
@@ -173,6 +195,7 @@ public struct HLSVideoProvider: VideoProvider {
     generation += 1
     exhausted = false
     ended = false
+    loaded = false
     index = next
     let old = playback
     playback = Playback(source: source.url, duration: preserve ? old.duration : 0)
@@ -201,8 +224,21 @@ public struct HLSVideoProvider: VideoProvider {
     guard !destroyed, !exhausted, token == generation, !backgrounded, position.isFinite,
       duration.isFinite, duration > 0
     else { return }
+    loaded = true
+    if let target = pendingSeek {
+      pendingSeek = nil
+      playback.observe(position: target, duration: duration, playing: requested)
+      drive?(.seek(playback.position))
+      onEvent(.progress(playback.position, duration))
+      return
+    }
     let finished = position >= duration
     if ended && finished { return }
+    if !video, !foregroundOnly, !playing, !playback.playing, position == playback.position,
+      duration == playback.duration
+    {
+      return
+    }
     ended = finished
     playback.observe(position: position, duration: duration, playing: playing)
     requested = playing && !finished
@@ -551,7 +587,14 @@ public struct HLSVideoProvider: VideoProvider {
             session.drive = nil
           }
         }
+        let start = ContinuousClock.now
+        let tick: Duration =
+          session.video || session.foregroundOnly ? .milliseconds(100) : .milliseconds(17)
         while !Task.isCancelled && token == session.generation {
+          session.checkLoad(
+            generation: token, elapsed: start.duration(to: .now),
+            ready: engine.player.currentItem?.status == .readyToPlay)
+          guard token == session.generation else { break }
           if engine.player.currentItem?.status == .failed {
             session.failed(generation: token)
             break
@@ -564,7 +607,7 @@ public struct HLSVideoProvider: VideoProvider {
               generation: token, position: position, duration: duration,
               playing: engine.player.timeControlStatus != .paused)
           }
-          try? await Task.sleep(for: .milliseconds(100))
+          try? await Task.sleep(for: tick)
         }
       }
     }
