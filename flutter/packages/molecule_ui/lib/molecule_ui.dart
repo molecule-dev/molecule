@@ -31,3 +31,5 @@ export 'src/actions.dart';
 export 'src/filters.dart';
 export 'src/layouts.dart';
 export 'src/grids.dart';
+export 'src/indicators.dart';
+export 'src/mini_charts.dart';

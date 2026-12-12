@@ -1582,35 +1582,90 @@
       "source": "packages/app/features/bias-indicator-angular",
       "sourceSha256": "5813a96f6fda5c6cac4c009556404a8c55f34ab0d15a0a99da312d3f178ae4c2",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias thresholds clamp values and handle asymmetrical boundaries"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias indicator conveys both labels even when compact"
+        }
+      ]
     },
     "@molecule/app-bias-indicator-react": {
       "group": "features",
       "source": "packages/app/features/bias-indicator-react",
       "sourceSha256": "421dd59bcc06194c476b0d792847dbd02810091ce19345c758ba7aef52b74f6c",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias thresholds clamp values and handle asymmetrical boundaries"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias indicator conveys both labels even when compact"
+        }
+      ]
     },
     "@molecule/app-bias-indicator-solid": {
       "group": "features",
       "source": "packages/app/features/bias-indicator-solid",
       "sourceSha256": "95b91237b7aeff29804103adeb025def361d82a1d53985e2eef194f887391cc5",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias thresholds clamp values and handle asymmetrical boundaries"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias indicator conveys both labels even when compact"
+        }
+      ]
     },
     "@molecule/app-bias-indicator-svelte": {
       "group": "features",
       "source": "packages/app/features/bias-indicator-svelte",
       "sourceSha256": "a76ab64a9de83fdc97deadace5618dccec962f94266f0e861e13f0d35bf57a90",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias thresholds clamp values and handle asymmetrical boundaries"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias indicator conveys both labels even when compact"
+        }
+      ]
     },
     "@molecule/app-bias-indicator-vue": {
       "group": "features",
       "source": "packages/app/features/bias-indicator-vue",
       "sourceSha256": "2fac4ba8c476e9ebc23e2f17ca1a468e9940e31f86d4112df710c13a1e57d6c8",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias thresholds clamp values and handle asymmetrical boundaries"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "bias indicator conveys both labels even when compact"
+        }
+      ]
     },
     "@molecule/app-billing-angular": {
       "group": "features",
@@ -11005,35 +11060,90 @@
       "source": "packages/app/features/nps-distribution-angular",
       "sourceSha256": "8bf7b784c9be57672c97c0a531194b5f37303a49eb40431936fbb42e3b8e7fe5",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS discards noninteger and invalid scores and respects tier thresholds"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS histogram normalizes to the largest bucket and can hide summary"
+        }
+      ]
     },
     "@molecule/app-nps-distribution-react": {
       "group": "features",
       "source": "packages/app/features/nps-distribution-react",
       "sourceSha256": "e675b43a1eabfec02b5d53bedd98ebcf41991455d4ce2716b4af32b031e08f5f",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS discards noninteger and invalid scores and respects tier thresholds"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS histogram normalizes to the largest bucket and can hide summary"
+        }
+      ]
     },
     "@molecule/app-nps-distribution-solid": {
       "group": "features",
       "source": "packages/app/features/nps-distribution-solid",
       "sourceSha256": "36dafd6556db3bd4076a54c95c6574607188d794aae470c396d25fe752084d5f",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS discards noninteger and invalid scores and respects tier thresholds"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS histogram normalizes to the largest bucket and can hide summary"
+        }
+      ]
     },
     "@molecule/app-nps-distribution-svelte": {
       "group": "features",
       "source": "packages/app/features/nps-distribution-svelte",
       "sourceSha256": "e5d8367aa57677a7c3adcbe81b072cc371ad17af9eb4344a3c4a6ab084a2f394",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS discards noninteger and invalid scores and respects tier thresholds"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS histogram normalizes to the largest bucket and can hide summary"
+        }
+      ]
     },
     "@molecule/app-nps-distribution-vue": {
       "group": "features",
       "source": "packages/app/features/nps-distribution-vue",
       "sourceSha256": "fc1afd5e21a8fb295e4febe7705c6e0c2c2ec638eefa70ae4c4f67720263e2a7",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS discards noninteger and invalid scores and respects tier thresholds"
+        },
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "NPS histogram normalizes to the largest bucket and can hide summary"
+        }
+      ]
     },
     "@molecule/app-oauth-buttons-angular": {
       "group": "features",
@@ -11764,35 +11874,70 @@
       "source": "packages/app/features/progress-rings-angular",
       "sourceSha256": "968e749e2d212efcfaf035f961af2687723d0051f531c6c25dc1ea55c624f882",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "progress rings clamp fractions and omit rings without a positive radius"
+        }
+      ]
     },
     "@molecule/app-progress-rings-react": {
       "group": "features",
       "source": "packages/app/features/progress-rings-react",
       "sourceSha256": "159bb74012fe4c2abfa9050e4c742b479f6053bf81bf385380b0240771d95bc0",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "progress rings clamp fractions and omit rings without a positive radius"
+        }
+      ]
     },
     "@molecule/app-progress-rings-solid": {
       "group": "features",
       "source": "packages/app/features/progress-rings-solid",
       "sourceSha256": "d2f1783282576177274d31f65d753127f8711d92433709d8edc5f0836efc0ff1",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "progress rings clamp fractions and omit rings without a positive radius"
+        }
+      ]
     },
     "@molecule/app-progress-rings-svelte": {
       "group": "features",
       "source": "packages/app/features/progress-rings-svelte",
       "sourceSha256": "db4b3d2b03aeeca8db7a4650a59c5e0e19142f60717c1dd48afa7fe257a2527c",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "progress rings clamp fractions and omit rings without a positive radius"
+        }
+      ]
     },
     "@molecule/app-progress-rings-vue": {
       "group": "features",
       "source": "packages/app/features/progress-rings-vue",
       "sourceSha256": "6c52602774cd2b55b6b867e67ee625ee0214a7d544d0374415d81b2a4485e9f6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "progress rings clamp fractions and omit rings without a positive radius"
+        }
+      ]
     },
     "@molecule/app-push": {
       "group": "native",
@@ -13386,35 +13531,90 @@
       "source": "packages/app/features/sparkline-angular",
       "sourceSha256": "dd947b9d30c1dadb74b0d4cd723e2f2ae1637b4becec6305a71a30e8d8f6801d",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline geometry maps extrema and preserves constant and singleton samples"
+        },
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline paints each variant and drops invalid samples"
+        }
+      ]
     },
     "@molecule/app-sparkline-react": {
       "group": "features",
       "source": "packages/app/features/sparkline-react",
       "sourceSha256": "18bdeadad45dd9b61e31b6e17e0c26db7dc019ada12637fe4918b61dfb141d90",
       "version": "4.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline geometry maps extrema and preserves constant and singleton samples"
+        },
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline paints each variant and drops invalid samples"
+        }
+      ]
     },
     "@molecule/app-sparkline-solid": {
       "group": "features",
       "source": "packages/app/features/sparkline-solid",
       "sourceSha256": "5b5a41ba79bbcbc87e31cbd9492517f0bb72a63c9e29716feda8d36b0be5245c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline geometry maps extrema and preserves constant and singleton samples"
+        },
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline paints each variant and drops invalid samples"
+        }
+      ]
     },
     "@molecule/app-sparkline-svelte": {
       "group": "features",
       "source": "packages/app/features/sparkline-svelte",
       "sourceSha256": "092e28563a5bb72199c3550270d5b653d92e89b253e3f2a4e7aa38ab1dc8fa5b",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline geometry maps extrema and preserves constant and singleton samples"
+        },
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline paints each variant and drops invalid samples"
+        }
+      ]
     },
     "@molecule/app-sparkline-vue": {
       "group": "features",
       "source": "packages/app/features/sparkline-vue",
       "sourceSha256": "d3463b280c4d843260b4aba1d9e76940801d386438b335399550cb3fdfde27c4",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline geometry maps extrema and preserves constant and singleton samples"
+        },
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "sparkline paints each variant and drops invalid samples"
+        }
+      ]
     },
     "@molecule/app-splash-screen": {
       "group": "native",
@@ -13680,35 +13880,70 @@
       "source": "packages/app/features/status-summary-angular",
       "sourceSha256": "b8cf762d8aee9f9082443de80de1200c65d9fa66243aea104cb10eb2a23033ab",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "status summary ranks incidents and allows explicit banners and slots"
+        }
+      ]
     },
     "@molecule/app-status-summary-react": {
       "group": "features",
       "source": "packages/app/features/status-summary-react",
       "sourceSha256": "c37e2da09f671bab4fddc86fd96bd3731b081d98e3ac5069a894af44cbb7ea95",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "status summary ranks incidents and allows explicit banners and slots"
+        }
+      ]
     },
     "@molecule/app-status-summary-solid": {
       "group": "features",
       "source": "packages/app/features/status-summary-solid",
       "sourceSha256": "d9afb34329dac0ab394fb4b70b35624bc178266af15c308d05a1a18884ab81e7",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "status summary ranks incidents and allows explicit banners and slots"
+        }
+      ]
     },
     "@molecule/app-status-summary-svelte": {
       "group": "features",
       "source": "packages/app/features/status-summary-svelte",
       "sourceSha256": "8e6b8d486b5efe430cd037063d10206c460ab8d680f5cd13e42a2928399165ac",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "status summary ranks incidents and allows explicit banners and slots"
+        }
+      ]
     },
     "@molecule/app-status-summary-vue": {
       "group": "features",
       "source": "packages/app/features/status-summary-vue",
       "sourceSha256": "c5fd4694613ac89bf1de7fe3baa0c5fcb80e537e0c2831510caf1b88611908ab",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/indicators.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "status summary ranks incidents and allows explicit banners and slots"
+        }
+      ]
     },
     "@molecule/app-status-timeline-angular": {
       "group": "features",
@@ -14718,35 +14953,85 @@
       "source": "packages/app/features/trend-chip-angular",
       "sourceSha256": "76446e505b8c8d069847227d820f4ac777d48916c18464d9de5b14bcfc1782b4",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/indicators.dart",
+        "packages/molecule_ui/lib/src/metrics.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "trend chip infers sign, formats absolute values and supports a labeled pill"
+        }
+      ]
     },
     "@molecule/app-trend-chip-react": {
       "group": "features",
       "source": "packages/app/features/trend-chip-react",
       "sourceSha256": "f7462911f1c7496ec497c5724bfaabfe751e8f713051c8940517a460b4ed8f2f",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/indicators.dart",
+        "packages/molecule_ui/lib/src/metrics.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "trend chip infers sign, formats absolute values and supports a labeled pill"
+        }
+      ]
     },
     "@molecule/app-trend-chip-solid": {
       "group": "features",
       "source": "packages/app/features/trend-chip-solid",
       "sourceSha256": "28bf7b883ebcbba059cae4b3f6002c70c164f89c77f366e4b48d94ca289c42f3",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/indicators.dart",
+        "packages/molecule_ui/lib/src/metrics.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "trend chip infers sign, formats absolute values and supports a labeled pill"
+        }
+      ]
     },
     "@molecule/app-trend-chip-svelte": {
       "group": "features",
       "source": "packages/app/features/trend-chip-svelte",
       "sourceSha256": "040bf5e5e3de3ff9b9eca829e6777727c29604e77b7a7641dc791e33cf31b67a",
       "version": "1.1.5",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/indicators.dart",
+        "packages/molecule_ui/lib/src/metrics.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "trend chip infers sign, formats absolute values and supports a labeled pill"
+        }
+      ]
     },
     "@molecule/app-trend-chip-vue": {
       "group": "features",
       "source": "packages/app/features/trend-chip-vue",
       "sourceSha256": "8994aff22ec4431aed1fc6d40b6583268c5387f496148945fef796eda67065a8",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_ui/lib/src/indicators.dart",
+        "packages/molecule_ui/lib/src/metrics.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/indicators_test.dart",
+          "case": "trend chip infers sign, formats absolute values and supports a labeled pill"
+        }
+      ]
     },
     "@molecule/app-typing-indicator-angular": {
       "group": "features",
@@ -15291,35 +15576,70 @@
       "source": "packages/app/features/word-cloud-angular",
       "sourceSha256": "2dd376f4aedf12bc260fb63f580881ccf4e46720663875938600a534df0d3b28",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "word cloud packs nonoverlapping words, scales, rotates and dispatches taps"
+        }
+      ]
     },
     "@molecule/app-word-cloud-react": {
       "group": "features",
       "source": "packages/app/features/word-cloud-react",
       "sourceSha256": "d04c72557901e8b4b496fb8ed6ac8bd015325a86df542cafc2ea2a277e1d7fe1",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "word cloud packs nonoverlapping words, scales, rotates and dispatches taps"
+        }
+      ]
     },
     "@molecule/app-word-cloud-solid": {
       "group": "features",
       "source": "packages/app/features/word-cloud-solid",
       "sourceSha256": "bb238c566348853dde4c75b382c7339704c5863884b860c64c2f1d5f1019ec3b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "word cloud packs nonoverlapping words, scales, rotates and dispatches taps"
+        }
+      ]
     },
     "@molecule/app-word-cloud-svelte": {
       "group": "features",
       "source": "packages/app/features/word-cloud-svelte",
       "sourceSha256": "eda7b2163ca2716f31cf38a74b520bc63c10d664599747738b5bdc5f5536d9f7",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "word cloud packs nonoverlapping words, scales, rotates and dispatches taps"
+        }
+      ]
     },
     "@molecule/app-word-cloud-vue": {
       "group": "features",
       "source": "packages/app/features/word-cloud-vue",
       "sourceSha256": "3dae573cc7210af61195f022c24477bdf032998cb48fef2b5bcd8182b58b48e2",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/mini_charts.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/mini_charts_test.dart",
+          "case": "word cloud packs nonoverlapping words, scales, rotates and dispatches taps"
+        }
+      ]
     }
   }
 }
