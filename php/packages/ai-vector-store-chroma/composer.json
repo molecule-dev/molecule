@@ -1,0 +1,16 @@
+{
+  "name": "molecule/api-ai-vector-store-chroma",
+  "description": "ChromaDB vector store provider for molecule.dev \u2014 open-source embedding database",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "require": {
+    "php": "^8.4",
+    "molecule/api-ai-vector-store": "^0.1",
+    "guzzlehttp/guzzle": "^7.9 || ^8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Molecule\\": "src/"
+    }
+  }
+}

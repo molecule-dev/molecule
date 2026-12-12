@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b90f44a65aad036b67e8270731d6eafd",
+    "content-hash": "fe60a884f405779e2a262889c96ca379",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2686,6 +2686,89 @@
                 "Apache-2.0"
             ],
             "description": "Vector store core interface — named collections of embedding vectors with upsert and similarity query (metadata filters, topK) via swappable providers (pgvector, Pinecone, Chroma, memory).",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-vector-store-chroma",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-vector-store-chroma",
+                "reference": "519610bf69be676d4da140b72cf9baa78d479a01"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.9 || ^8.0",
+                "molecule/api-ai-vector-store": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "ChromaDB vector store provider for molecule.dev — open-source embedding database",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-vector-store-memory",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-vector-store-memory",
+                "reference": "5367a545d054ec84fd88664b24047ed619286674"
+            },
+            "require": {
+                "molecule/api-ai-vector-store": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "In-memory vector store provider for molecule.dev — brute-force cosine similarity, zero external dependencies",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-vector-store-pgvector",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-vector-store-pgvector",
+                "reference": "47f55e9fb4bdd82cb60c717cb297c3675ed2911a"
+            },
+            "require": {
+                "ext-pdo_pgsql": "*",
+                "molecule/api-ai-vector-store": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "PostgreSQL pgvector provider for molecule.dev — vector similarity search with pgvector",
             "transport-options": {
                 "symlink": true,
                 "relative": true

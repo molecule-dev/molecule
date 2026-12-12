@@ -208,6 +208,36 @@
       }
     ]
   },
+  "@molecule/api-ai-vector-store-chroma": {
+    "implementation": ["php/packages/ai-vector-store-chroma/src/Providers/Chroma.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VectorTest.php",
+        "case": "test_chroma"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-memory": {
+    "implementation": ["php/packages/ai-vector-store-memory/src/Providers/MemoryVectorStore.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VectorTest.php",
+        "case": "test_memory"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-pgvector": {
+    "implementation": ["php/packages/ai-vector-store-pgvector/src/Providers/PgVector.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/VectorTest.php",
+        "case": "test_pgvector"
+      }
+    ]
+  },
   "@molecule/api-ai-video-generation": {
     "implementation": [
       "php/packages/ai-video-generation/src/Core/AIVideoGeneration.php",

@@ -987,7 +987,16 @@
       "version": "1.0.3",
       "digest": "23967b6768fc5f88363342f4f7336c1be8fe5755a65100dbf5ba0f00ef91622b",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-vector-store-chroma/src/Providers/Chroma.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/VectorTest.php",
+          "case": "test_chroma"
+        }
+      ],
+      "composer": "molecule/api-ai-vector-store-chroma"
     },
     "@molecule/api-ai-vector-store-memory": {
       "group": "bonds",
@@ -995,7 +1004,16 @@
       "version": "1.0.4",
       "digest": "05c3cda2ca2bf123a42d146c040001113104eb8ef58861cfef6d3df4ae000e3b",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-vector-store-memory/src/Providers/MemoryVectorStore.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/VectorTest.php",
+          "case": "test_memory"
+        }
+      ],
+      "composer": "molecule/api-ai-vector-store-memory"
     },
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
@@ -1003,7 +1021,16 @@
       "version": "1.0.5",
       "digest": "356b3691f86a1cdecd0933317144b84b3859b5e7909b1b78f7a1f84512fda165",
       "dependencies": ["@molecule/api-ai-vector-store"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai-vector-store-pgvector/src/Providers/PgVector.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/VectorTest.php",
+          "case": "test_pgvector"
+        }
+      ],
+      "composer": "molecule/api-ai-vector-store-pgvector"
     },
     "@molecule/api-ai-vector-store-pinecone": {
       "group": "bonds",
