@@ -14,6 +14,9 @@ using (var scope = app.Services.CreateScope())
   await scope.ServiceProvider.GetRequiredService<Store>().Database.EnsureCreatedAsync();
 app.MapGet("/health", () => new { status = "ok" });
 app.MapUsers();
+var injected = builder.Configuration.GetSection("injected").Get<string[]>() ?? [];
+if (injected.Contains("@molecule/api-resource-comment")) app.MapComments();
+if (injected.Contains("@molecule/api-realtime-ws")) app.MapRooms();
 app.Run();
 
 public partial class Program;

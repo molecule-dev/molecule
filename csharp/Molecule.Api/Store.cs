@@ -26,6 +26,7 @@ public sealed class Store(DbContextOptions<Store> options) : DbContext(options)
 {
   public DbSet<Account> Accounts => Set<Account>();
   public DbSet<Session> Sessions => Set<Session>();
+  public DbSet<Comment> Comments => Set<Comment>();
   protected override void OnModelCreating(ModelBuilder builder)
   {
     builder.Entity<Account>().HasIndex(a => a.Email).IsUnique();
