@@ -44,3 +44,4 @@ export 'src/crop.dart';
 export 'src/image_canvas.dart';
 export 'src/mind.dart';
 export 'src/flow.dart';
+export 'src/canvas.dart';

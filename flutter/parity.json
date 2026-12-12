@@ -6545,35 +6545,145 @@
       "source": "packages/app/features/feature-canvas-angular",
       "sourceSha256": "3c64a09953a81a1037016102a8a6cb6fccf8971c9c9a3c10e88a357c8e445b09",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/canvas.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas selection is immutable, additive and silent on redundant deselect"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas controller accumulates deltas, preserves focal point and clamps and resets"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas paths preserve endpoints and orthogonal corner"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas node selects, scales movement and isolates grip resize from dragging"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-react": {
       "group": "features",
       "source": "packages/app/features/canvas-react",
       "sourceSha256": "1e65b1f5c5cf03a510f1e0530bb5a75325a1412d64e8671518388805b5841033",
       "version": "4.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/canvas.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas selection is immutable, additive and silent on redundant deselect"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas controller accumulates deltas, preserves focal point and clamps and resets"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas paths preserve endpoints and orthogonal corner"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas node selects, scales movement and isolates grip resize from dragging"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/feature-canvas-solid",
       "sourceSha256": "a63833c39f33b6184bda758c66d48c043000aa194163d1140941c7c466570df5",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/canvas.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas selection is immutable, additive and silent on redundant deselect"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas controller accumulates deltas, preserves focal point and clamps and resets"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas paths preserve endpoints and orthogonal corner"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas node selects, scales movement and isolates grip resize from dragging"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/feature-canvas-svelte",
       "sourceSha256": "d8879eaf5a295f8ec6f5dc9abfd1f75fd1896156d34db523547b222f09c00945",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/canvas.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas selection is immutable, additive and silent on redundant deselect"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas controller accumulates deltas, preserves focal point and clamps and resets"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas paths preserve endpoints and orthogonal corner"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas node selects, scales movement and isolates grip resize from dragging"
+        }
+      ]
     },
     "@molecule/app-feature-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/feature-canvas-vue",
       "sourceSha256": "01a1ae2da224955aa063ff8b74f4b2860e7253ca953cc40918d886f5bbf8c229",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/canvas.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas selection is immutable, additive and silent on redundant deselect"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas controller accumulates deltas, preserves focal point and clamps and resets"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas paths preserve endpoints and orthogonal corner"
+        },
+        {
+          "path": "packages/molecule_features/test/canvas_test.dart",
+          "case": "canvas node selects, scales movement and isolates grip resize from dragging"
+        }
+      ]
     },
     "@molecule/app-feature-chapter-list-angular": {
       "group": "features",

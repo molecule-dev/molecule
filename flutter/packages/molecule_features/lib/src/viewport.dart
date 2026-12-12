@@ -72,6 +72,9 @@ class CanvasSurface extends StatefulWidget {
     required this.child,
     this.limits = const ViewportLimits(),
     this.panEnabled = true,
+    this.onBackgroundContact,
+    this.zoomFactor,
+    this.onContentDrag,
     this.label,
   });
   final CanvasViewport viewport;
@@ -79,6 +82,8 @@ class CanvasSurface extends StatefulWidget {
   final Widget child;
   final ViewportLimits limits;
   final bool panEnabled;
+  final ValueChanged<Offset>? onBackgroundContact, onContentDrag;
+  final double? zoomFactor;
   final String? label;
   @override
   State<CanvasSurface> createState() => _SurfaceState();
@@ -97,7 +102,11 @@ class _SurfaceState extends State<CanvasSurface> {
           if (event is PointerScrollEvent)
             widget.onViewportChange(
               widget.viewport.zoomAt(
-                math.exp(-event.scrollDelta.dy * .001),
+                widget.zoomFactor == null
+                    ? math.exp(-event.scrollDelta.dy * .001)
+                    : math
+                          .pow(widget.zoomFactor!, -event.scrollDelta.dy.sign)
+                          .toDouble(),
                 event.localPosition,
                 limits: widget.limits,
               ),
@@ -105,21 +114,34 @@ class _SurfaceState extends State<CanvasSurface> {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onScaleStart: widget.panEnabled
+          onTapUp: widget.onBackgroundContact == null
+              ? null
+              : (event) => widget.onBackgroundContact!(
+                  widget.viewport.toWorld(event.localPosition),
+                ),
+          onScaleStart: widget.panEnabled || widget.onContentDrag != null
               ? (e) {
                   start = widget.viewport;
                   focal = e.localFocalPoint;
                 }
               : null,
-          onScaleUpdate: widget.panEnabled
-              ? (e) => widget.onViewportChange(
-                  start.zoomAt(
-                    e.scale,
-                    focal,
-                    at: e.localFocalPoint,
-                    limits: widget.limits,
-                  ),
-                )
+          onScaleUpdate: widget.panEnabled || widget.onContentDrag != null
+              ? (e) {
+                  if (widget.onContentDrag != null && e.pointerCount == 1) {
+                    widget.onContentDrag!(
+                      e.focalPointDelta / widget.viewport.zoom,
+                    );
+                    return;
+                  }
+                  widget.onViewportChange(
+                    start.zoomAt(
+                      e.scale,
+                      focal,
+                      at: e.localFocalPoint,
+                      limits: widget.limits,
+                    ),
+                  );
+                }
               : null,
           child: Transform.translate(
             offset: widget.viewport.translation,
