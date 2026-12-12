@@ -489,8 +489,24 @@
       }
     ]
   },
+  "@molecule/api-audit-database": {
+    "implementation": [
+      "php/packages/audit-database/src/Providers/DatabaseAudit.php",
+      "php/packages/audit/src/Core/AuditExport.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/DatabaseAuditTest.php",
+        "case": "test_database_audit"
+      }
+    ]
+  },
   "@molecule/api-audit-file": {
-    "implementation": ["php/packages/audit-file/src/Providers/FileAudit.php"],
+    "implementation": [
+      "php/packages/audit-file/src/Providers/FileAudit.php",
+      "php/packages/audit/src/Core/AuditExport.php"
+    ],
     "checks": [
       {
         "mode": "contract",

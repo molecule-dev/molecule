@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c213940e4f38ced23e65f3cf672d98ca",
+    "content-hash": "79dc30693e7948500cc8620ea13181d9",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3498,6 +3498,34 @@
                 "Apache-2.0"
             ],
             "description": "Audit trail core interface for molecule.dev — record, query, and export audit entries",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-audit-database",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/audit-database",
+                "reference": "8c14c38f0291094cbd5f6164fd98c39c63b2eefc"
+            },
+            "require": {
+                "molecule/api-audit": "^0.1",
+                "molecule/api-database": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Database-backed audit trail provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

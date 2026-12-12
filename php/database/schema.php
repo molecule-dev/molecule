@@ -109,3 +109,17 @@ if (! Schema::hasTable('comment_numbers')) {
         }
     });
 }
+
+if (! Schema::hasTable('audit_log')) {
+    Schema::create('audit_log', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('actor')->index();
+        $table->string('action')->index();
+        $table->string('resource')->index();
+        $table->string('resource_id')->nullable();
+        $table->longText('details')->nullable();
+        $table->string('ip')->nullable();
+        $table->text('user_agent')->nullable();
+        $table->string('timestamp')->index();
+    });
+}

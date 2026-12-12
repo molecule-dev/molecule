@@ -41,6 +41,7 @@
   "@molecule/api-analytics-mixpanel",
   "@molecule/api-analytics-posthog",
   "@molecule/api-audit",
+  "@molecule/api-audit-database",
   "@molecule/api-audit-file",
   "@molecule/api-bond",
   "@molecule/api-breach-check",

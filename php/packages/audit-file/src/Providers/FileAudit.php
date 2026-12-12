@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Molecule\Core\AuditExport;
 use RuntimeException;
 use Throwable;
 
@@ -16,8 +17,6 @@ final class FileAudit
     private ?string $path = null;
 
     private ?string $day = null;
-
-    private const int JSON = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS | JSON_THROW_ON_ERROR;
 
     public function __construct(private readonly string $directory = './audit-logs', private readonly int $maxFileSize = 10485760, private readonly string $filePrefix = 'audit')
     {
@@ -69,7 +68,7 @@ final class FileAudit
             }
         }
         $record['timestamp'] = $time->format('Y-m-d\TH:i:s.v\Z');
-        $line = json_encode($record, self::JSON)."\n";
+        $line = json_encode($record, AuditExport::JSON)."\n";
         $prefix = $this->directory.'/'.$this->filePrefix.'-'.$day;
         $path = $this->day === $day && $this->path !== null ? $this->path : $prefix.'.ndjson';
         while (true) {
@@ -165,21 +164,6 @@ final class FileAudit
     /** @param array<string,mixed> $options */
     public function export(array $options, string $format): string
     {
-        $rows = $this->records($options);
-        if ($format === 'json') {
-            return preg_replace_callback('/^ +/m', static fn ($m) => str_repeat(' ', intdiv(strlen($m[0]), 2)), json_encode($rows, self::JSON | JSON_PRETTY_PRINT)) ?? throw new RuntimeException('Cannot format audit JSON.');
-        }
-        $headers = ['id', 'actor', 'action', 'resource', 'resourceId', 'details', 'ip', 'userAgent', 'timestamp'];
-        $lines = [implode(',', $headers)];
-        foreach ($rows as $row) {
-            $fields = [];
-            foreach ($headers as $h) {
-                $v = $h === 'details' && isset($row[$h]) ? json_encode($row[$h], self::JSON) : ($row[$h] ?? '');
-                $fields[] = strpbrk($v, ",\"\r\n") !== false ? '"'.str_replace('"', '""', $v).'"' : $v;
-            }
-            $lines[] = implode(',', $fields);
-        }
-
-        return implode("\n", $lines);
+        return AuditExport::encode($this->records($options), $format);
     }
 }

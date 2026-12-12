@@ -1408,7 +1408,19 @@
       "version": "1.0.5",
       "digest": "ecd062bc725c78c00cf06c22b0d86043445a01030b173a94387e90652017c347",
       "dependencies": ["@molecule/api-audit", "@molecule/api-database"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/audit-database/src/Providers/DatabaseAudit.php",
+        "php/packages/audit/src/Core/AuditExport.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/DatabaseAuditTest.php",
+          "case": "test_database_audit"
+        }
+      ],
+      "composer": "molecule/api-audit-database"
     },
     "@molecule/api-audit-file": {
       "group": "bonds",
@@ -1417,7 +1429,10 @@
       "digest": "7a15a544d0c101bb0149ff8b4ce73b1f6db839e603a45933eb94af428ff8668c",
       "dependencies": ["@molecule/api-audit"],
       "status": "verified",
-      "implementation": ["php/packages/audit-file/src/Providers/FileAudit.php"],
+      "implementation": [
+        "php/packages/audit-file/src/Providers/FileAudit.php",
+        "php/packages/audit/src/Core/AuditExport.php"
+      ],
       "evidence": [
         {
           "mode": "contract",

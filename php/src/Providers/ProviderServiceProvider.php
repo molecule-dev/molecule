@@ -12,6 +12,7 @@ use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
 use Molecule\Core\ActivityCapture;
 use Molecule\Core\AI;
+use Molecule\Core\DataStore;
 use Molecule\Core\GitProvider;
 use Molecule\Core\Jwt;
 use Molecule\Core\Logger;
@@ -178,6 +179,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-cache-memory' => ['cache', new MemoryCache],
                 '@molecule/api-cache-memcached' => ['cache', new MemcachedCache(Connections::memcached(...))],
                 '@molecule/api-cache-redis' => ['cache', new RedisCache(Connections::redis(...))],
+                '@molecule/api-audit-database' => ['audit', new DatabaseAudit($this->app->make(DataStore::class))],
                 '@molecule/api-audit-file' => ['audit', new FileAudit(env('AUDIT_DIRECTORY', storage_path('logs')))],
                 '@molecule/api-queue-memory' => ['queue', new QueueProvider],
                 '@molecule/api-queue-redis' => ['queue', new RedisQueueProvider(Connections::redis(...))],
