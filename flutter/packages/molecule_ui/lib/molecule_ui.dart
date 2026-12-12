@@ -46,3 +46,5 @@ export 'src/join_code.dart';
 export 'src/transient.dart';
 export 'src/credentials.dart';
 export 'src/milestones.dart';
+export 'src/cards.dart';
+export 'src/file_card.dart';

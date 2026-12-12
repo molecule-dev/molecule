@@ -1434,6 +1434,81 @@
     ],
     "sourceSha256": "4f6a3310cce26073e58d736f0f517f68dba20b7f59b146d126ac361d5da4dbe6"
   },
+  "@molecule/app-author-bio-card-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card resolves social handles, instance domains and full links"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card delegates follow and profile navigation in both layouts"
+      }
+    ],
+    "sourceSha256": "54209bad42b9c708d04aee362f27fe303c1f72962646c62cc7df61a1c7292edf"
+  },
+  "@molecule/app-author-bio-card-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card resolves social handles, instance domains and full links"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card delegates follow and profile navigation in both layouts"
+      }
+    ],
+    "sourceSha256": "04346d9c13115ed27f3a8f3219f24516d825294940c335d04164e24fe568b3bc"
+  },
+  "@molecule/app-author-bio-card-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card resolves social handles, instance domains and full links"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card delegates follow and profile navigation in both layouts"
+      }
+    ],
+    "sourceSha256": "b979ef07c212034bc42d89ea22c6fc6ae85f23658f05bd62227fe7267c5d463c"
+  },
+  "@molecule/app-author-bio-card-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card resolves social handles, instance domains and full links"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card delegates follow and profile navigation in both layouts"
+      }
+    ],
+    "sourceSha256": "9d24b1c97d729e6860a540b2dc0cb74722c5b445a19849cdd9c8f9c898ffcabe"
+  },
+  "@molecule/app-author-bio-card-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card resolves social handles, instance domains and full links"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "author bio card delegates follow and profile navigation in both layouts"
+      }
+    ],
+    "sourceSha256": "0098f03a7c82c1bcb08aac24c4bcab0d6ab7946226dec1da978b97f646e21d85"
+  },
   "@molecule/app-avatar-stack-angular": {
     "status": "verified",
     "implementation": [
@@ -4994,6 +5069,81 @@
     ],
     "sourceSha256": "c2abe3f69ef3594969ddeb224f1fa38888d4758638d536bb00aa93de1df05f34"
   },
+  "@molecule/app-file-card-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/file_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card normalizes sizes and switches from relative to absolute dates"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card preserves selection, context activation and folder metadata in both layouts"
+      }
+    ],
+    "sourceSha256": "8893acf305d4eeca61c8bb5f37eb7832eb5da503ef7ccaa7ece59ee708ceb035"
+  },
+  "@molecule/app-file-card-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/file_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card normalizes sizes and switches from relative to absolute dates"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card preserves selection, context activation and folder metadata in both layouts"
+      }
+    ],
+    "sourceSha256": "6a357792f7067e32ff3a5141745807c263858f567a24c1675153d30712787944"
+  },
+  "@molecule/app-file-card-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/file_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card normalizes sizes and switches from relative to absolute dates"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card preserves selection, context activation and folder metadata in both layouts"
+      }
+    ],
+    "sourceSha256": "5d0cd1b6de7b7ed25fa96a1eaa858e77b4ff6dbc237412bfc7554fa186d2d6ca"
+  },
+  "@molecule/app-file-card-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/file_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card normalizes sizes and switches from relative to absolute dates"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card preserves selection, context activation and folder metadata in both layouts"
+      }
+    ],
+    "sourceSha256": "e8ce706e2aec44b19d213aa7bb533f31dd63efdaea59e08e0cff0919c3908d31"
+  },
+  "@molecule/app-file-card-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/file_card.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card normalizes sizes and switches from relative to absolute dates"
+      },
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "file card preserves selection, context activation and folder metadata in both layouts"
+      }
+    ],
+    "sourceSha256": "a190168a21d9df20e7b2906a6c4dbcd292bb01090ad05eea8ebd9a573462ab5e"
+  },
   "@molecule/app-file-dropzone-angular": {
     "status": "verified",
     "implementation": [
@@ -6571,6 +6721,61 @@
     ],
     "sourceSha256": "1d3241335f039dfc5b6948eca955b6133494b174f6cc8ec18ceff3d7420eac1a"
   },
+  "@molecule/app-integration-card-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "integration card exposes every connection state and invokes the chosen action"
+      }
+    ],
+    "sourceSha256": "bef3b8b005b9061b3f8e9ef8df498fc6f508bf24a4d1fffaafa9df456e8ad521"
+  },
+  "@molecule/app-integration-card-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "integration card exposes every connection state and invokes the chosen action"
+      }
+    ],
+    "sourceSha256": "2e61bba9cee88c19f308ca615c9e73cba4b8232ed92461fe476acbfec4144db5"
+  },
+  "@molecule/app-integration-card-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "integration card exposes every connection state and invokes the chosen action"
+      }
+    ],
+    "sourceSha256": "8f3216d581fef32f3c92d386653d56e42a851cbc6b85eb17af92cbda050800cb"
+  },
+  "@molecule/app-integration-card-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "integration card exposes every connection state and invokes the chosen action"
+      }
+    ],
+    "sourceSha256": "7294a69c726631d103522fe73d32e8f78b0e2f6e64a002a318464ebf8292042f"
+  },
+  "@molecule/app-integration-card-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "integration card exposes every connection state and invokes the chosen action"
+      }
+    ],
+    "sourceSha256": "9303707c05a1131818302cc0fb506c3ec0f6feff0378ba815ef9bc925d24ead9"
+  },
   "@molecule/app-job-listing-row-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/rows.dart"],
@@ -7278,6 +7483,76 @@
       }
     ],
     "sourceSha256": "68b58063e548161fc23927de42c68a103452f231e4096e34191ec57a8ae6d60c"
+  },
+  "@molecule/app-listing-card-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "listing card optimistically toggles, reconciles server counts and rolls back failures without activating the card"
+      }
+    ],
+    "sourceSha256": "390352d07a735c89f815945721f8360a104d7fed9c5e4efdef04b37f385b02ea"
+  },
+  "@molecule/app-listing-card-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "listing card optimistically toggles, reconciles server counts and rolls back failures without activating the card"
+      }
+    ],
+    "sourceSha256": "14e573ace59baee20f9518f5ddb2f33cd74d9d2ab295916b78c39bb28f7c512d"
+  },
+  "@molecule/app-listing-card-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "listing card optimistically toggles, reconciles server counts and rolls back failures without activating the card"
+      }
+    ],
+    "sourceSha256": "25c91e91ee4a3ae7685e3a3c8f59e9aa80f5c36011a26b39d33ef3e84612b054"
+  },
+  "@molecule/app-listing-card-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "listing card optimistically toggles, reconciles server counts and rolls back failures without activating the card"
+      }
+    ],
+    "sourceSha256": "772153ef250504f0faa4ae0f6f09d083ea6b9d6e1dfd1b9b39ec74d2faeda38e"
+  },
+  "@molecule/app-listing-card-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "listing card optimistically toggles, reconciles server counts and rolls back failures without activating the card"
+      }
+    ],
+    "sourceSha256": "25a40195989983a02a1f7eb2e2661d808d9be34f96b861629a28590881df4461"
   },
   "@molecule/app-local-blob-store": {
     "status": "partial",
@@ -10140,6 +10415,61 @@
     ],
     "sourceSha256": "9307811b0c43325c37a8ce463cbf352ec4bd9e172f97cf18307288e14db950a5"
   },
+  "@molecule/app-note-card-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "note card exposes pins and isolates embedded actions"
+      }
+    ],
+    "sourceSha256": "a6951c750edff6fa9646bab7f52874b338738a70d514928d87a29e413248a795"
+  },
+  "@molecule/app-note-card-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "note card exposes pins and isolates embedded actions"
+      }
+    ],
+    "sourceSha256": "bfeb9b3d346480029dbef0fe78d27f8439f36a204bd2534380aed5c6ab745ae4"
+  },
+  "@molecule/app-note-card-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "note card exposes pins and isolates embedded actions"
+      }
+    ],
+    "sourceSha256": "f3541225bc800c8256c38fb0690827c7d10be3ec1ebadeb4a7b11bbeef22c90f"
+  },
+  "@molecule/app-note-card-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "note card exposes pins and isolates embedded actions"
+      }
+    ],
+    "sourceSha256": "14fb48e3393ca201a5b91bdda743b384d836df5489e592ffd9f55bbdc075828f"
+  },
+  "@molecule/app-note-card-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "note card exposes pins and isolates embedded actions"
+      }
+    ],
+    "sourceSha256": "f97b6b49165bab18a64225cb4ff690a86d67a3afd84c285dba8a2234b45c58eb"
+  },
   "@molecule/app-notification-badge-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
@@ -11878,6 +12208,61 @@
         "case": "Socket.IO WebSocket confirms joins, buffers sends, isolates presence and rejects denied rooms"
       }
     ]
+  },
+  "@molecule/app-related-items-card-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "related items card preserves item and index, view all and empty state"
+      }
+    ],
+    "sourceSha256": "1669f5f514d918c350b3c2dcc2358f6edc41db87684f9b34cf7f3c1146df2350"
+  },
+  "@molecule/app-related-items-card-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "related items card preserves item and index, view all and empty state"
+      }
+    ],
+    "sourceSha256": "d324e42276b8ad3696e1433ae9c67ddbdd357a92d7dfde798bbf25ddce354bee"
+  },
+  "@molecule/app-related-items-card-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "related items card preserves item and index, view all and empty state"
+      }
+    ],
+    "sourceSha256": "48be09290df1a47c8668f3827b426347783423ba2521820a02e716681a2a0018"
+  },
+  "@molecule/app-related-items-card-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "related items card preserves item and index, view all and empty state"
+      }
+    ],
+    "sourceSha256": "5e7a20aefafc32ba2b2de4fbd1505acbadf2ce77331782859fa740b076d88917"
+  },
+  "@molecule/app-related-items-card-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "related items card preserves item and index, view all and empty state"
+      }
+    ],
+    "sourceSha256": "ec084b85e5b4f27f55322c082916d00dc9483d7e232af77334b717e94604f148"
   },
   "@molecule/app-relative-time-angular": {
     "status": "verified",
@@ -14151,6 +14536,61 @@
     ],
     "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5"
   },
+  "@molecule/app-vendor-card-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "vendor card rounds ratings and omits review counts without ratings"
+      }
+    ],
+    "sourceSha256": "e6658eaa577573a6515d15785942b38c69a22f2057bdc930b2751f0ebad61975"
+  },
+  "@molecule/app-vendor-card-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "vendor card rounds ratings and omits review counts without ratings"
+      }
+    ],
+    "sourceSha256": "7da9e960039e64378f31307b3ec7999441a8e984514c2564430d1c92c88fdc03"
+  },
+  "@molecule/app-vendor-card-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "vendor card rounds ratings and omits review counts without ratings"
+      }
+    ],
+    "sourceSha256": "8346f3cd0d0c49a0986a0faf4819635c6fa4366080bdab7ce7199aa7ab187637"
+  },
+  "@molecule/app-vendor-card-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "vendor card rounds ratings and omits review counts without ratings"
+      }
+    ],
+    "sourceSha256": "5322da732485c5d6644070979db7730c28d6f06cea546b2ab100b309c05d6dba"
+  },
+  "@molecule/app-vendor-card-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_ui/lib/src/cards.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "vendor card rounds ratings and omits review counts without ratings"
+      }
+    ],
+    "sourceSha256": "3be4c65298bece6da7137b0d85b2c511660562e06eca2bea635a2873b0861099"
+  },
   "@molecule/app-video": {
     "status": "partial",
     "implementation": ["packages/molecule_features/lib/src/video.dart"],
@@ -14448,6 +14888,76 @@
       }
     ],
     "sourceSha256": "7fce462268f9e86624c07e4a388bf85957149f88d35a02a4f182abbc7e138ddf"
+  },
+  "@molecule/app-weather-card-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/mini_charts.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "weather card labels the hourly trace, rounds negative degrees and honors overrides"
+      }
+    ],
+    "sourceSha256": "98e7b28d6ee5d5525fa1a94c3426c610776ec5e96b5b2bb7d48b5e2cde3274b3"
+  },
+  "@molecule/app-weather-card-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/mini_charts.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "weather card labels the hourly trace, rounds negative degrees and honors overrides"
+      }
+    ],
+    "sourceSha256": "e6df5ccbfca15d53c0cb44c4e7bf009226cfc0429f51ef61739c53f86ca7cfb2"
+  },
+  "@molecule/app-weather-card-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/mini_charts.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "weather card labels the hourly trace, rounds negative degrees and honors overrides"
+      }
+    ],
+    "sourceSha256": "2181136423c2a99901485301a0a6d34028ee628a01c49db3707929dc2f214f60"
+  },
+  "@molecule/app-weather-card-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/mini_charts.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "weather card labels the hourly trace, rounds negative degrees and honors overrides"
+      }
+    ],
+    "sourceSha256": "3a81c050724118495f15064062cab5df002a51ae4ee4fabcbafbfe31238702bc"
+  },
+  "@molecule/app-weather-card-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/cards.dart",
+      "packages/molecule_ui/lib/src/mini_charts.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/cards_test.dart",
+        "case": "weather card labels the hourly trace, rounds negative degrees and honors overrides"
+      }
+    ],
+    "sourceSha256": "eee97f3c3c10c9bc2373351ee2dfa5c3483abb9ee4c7e5066f25ce870185e5b0"
   },
   "@molecule/app-wiki-page-header-angular": {
     "status": "verified",
