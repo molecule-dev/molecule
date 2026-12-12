@@ -86,7 +86,8 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--reports", type=Path)
     args = parser.parse_args()
-    result = inventory(passing_cases(args.reports) if args.reports else None, args.check)
+    reports = args.reports or (HERE / "build/test-results/jvmTest" if args.check else None)
+    result = inventory(passing_cases(reports) if reports else None, args.check)
     path = HERE / "parity.json"
     if args.check:
         if result != load(path):

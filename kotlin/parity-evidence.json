@@ -1,18 +1,142 @@
 {
+  "@molecule/app-analytics": {
+    "evidence": [
+      {
+        "case": "flagsPersistAndTelemetryFiltersPrivateAttributes",
+        "class": "dev.molecule.FoundationsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+    "status": "partial"
+  },
   "@molecule/app-auth": {
+    "evidence": [
+      {
+        "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      },
+      {
+        "case": "twoFactorChallengeDoesNotGrantAccess",
+        "class": "dev.molecule.AuthContractTest"
+      },
+      {
+        "case": "cookiesNeverReplayBearerAndFailuresClearLocalSession",
+        "class": "dev.molecule.AuthContractTest"
+      }
+    ],
     "implementation": ["src/commonMain/kotlin/Auth.kt"],
     "status": "partial"
   },
   "@molecule/app-bond": {
+    "evidence": [
+      {
+        "case": "namedBondsAndDefaultOverridesAreIndependent",
+        "class": "dev.molecule.FoundationsTest"
+      }
+    ],
     "implementation": ["src/commonMain/kotlin/Core.kt"],
     "status": "partial"
   },
+  "@molecule/app-calendar": {
+    "implementation": ["src/commonMain/kotlin/Calendar.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-charts": {
+    "evidence": [
+      {
+        "case": "plotHandlesBothSignsEmptySeriesAndInvalidValues",
+        "class": "dev.molecule.FeatureTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Features.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-data-table": {
+    "evidence": [
+      {
+        "case": "tableSortsBothDirections",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Components.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-file-upload": {
+    "implementation": ["src/commonMain/kotlin/UploadClient.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-forms": {
+    "evidence": [
+      {
+        "case": "formValidatesTouchedFieldsBeforeSubmissionAndResets",
+        "class": "dev.molecule.FoundationsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+    "status": "partial"
+  },
   "@molecule/app-http": {
+    "evidence": [
+      {
+        "case": "liveAccountLifecycle",
+        "class": "dev.molecule.AuthContractTest"
+      },
+      {
+        "case": "twoFactorChallengeDoesNotGrantAccess",
+        "class": "dev.molecule.AuthContractTest"
+      },
+      {
+        "case": "cookiesNeverReplayBearerAndFailuresClearLocalSession",
+        "class": "dev.molecule.AuthContractTest"
+      }
+    ],
     "implementation": ["src/commonMain/kotlin/Auth.kt"],
     "status": "partial"
   },
   "@molecule/app-i18n": {
+    "evidence": [
+      {
+        "case": "translatedLabelsAndValuesComeFromPackagedResources",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
     "implementation": ["src/commonMain/kotlin/Theme.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-kanban": {
+    "evidence": [
+      {
+        "case": "boardRetainsOriginalStateAndEnforcesWorkLimit",
+        "class": "dev.molecule.FeatureTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Features.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-local-blob-store": {
+    "evidence": [
+      {
+        "case": "databaseRollsBackAtomicallyAndBlobsSurviveReopen",
+        "class": "dev.molecule.PersistenceTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Persistence.kt",
+      "src/jvmMain/kotlin/PersistenceJvm.kt"
+    ],
+    "status": "partial"
+  },
+  "@molecule/app-local-database": {
+    "evidence": [
+      {
+        "case": "databaseRollsBackAtomicallyAndBlobsSurviveReopen",
+        "class": "dev.molecule.PersistenceTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Persistence.kt",
+      "src/jvmMain/kotlin/PersistenceJvm.kt"
+    ],
     "status": "partial"
   },
   "@molecule/app-locales-achievement-card": {
@@ -2138,24 +2262,107 @@
     "sourceSha256": "d6fdb167d6fcfdfcc8ef928c59fe028aea63aaf0f64d95079e0aab4f20a94418",
     "status": "verified"
   },
+  "@molecule/app-logger": {
+    "evidence": [
+      {
+        "case": "flagsPersistAndTelemetryFiltersPrivateAttributes",
+        "class": "dev.molecule.FoundationsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-markdown": {
+    "evidence": [
+      {
+        "case": "inlineSpansAreBoundedAndDoNotInterpretHtml",
+        "class": "dev.molecule.FeatureTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Features.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-notification-center": {
+    "evidence": [
+      {
+        "case": "notificationsReplaceByIdAndTrackReadState",
+        "class": "dev.molecule.FoundationsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-query": {
+    "evidence": [
+      {
+        "case": "concurrentReadsShareWorkAndInvalidationRejectsStaleWrites",
+        "class": "dev.molecule.FoundationsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+    "status": "partial"
+  },
+  "@molecule/app-realtime": {
+    "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+    "status": "partial"
+  },
   "@molecule/app-routing": {
     "implementation": ["src/commonMain/kotlin/Core.kt"],
     "status": "partial"
   },
   "@molecule/app-state": {
+    "evidence": [
+      {
+        "case": "bothStateProvidersSupportSubscriptionsAndCleanup",
+        "class": "dev.molecule.ProvidersTest"
+      },
+      {
+        "case": "flowAndSnapshotUpdatesEachTriggerRecomposition",
+        "class": "dev.molecule.ProviderComposeTest"
+      }
+    ],
     "implementation": ["src/commonMain/kotlin/Providers.kt"],
     "status": "partial"
   },
   "@molecule/app-storage": {
-    "implementation": ["src/commonMain/kotlin/Providers.kt"],
+    "evidence": [
+      {
+        "case": "storageIsIsolatedUnlessThePersistentBackingIsSelected",
+        "class": "dev.molecule.ProvidersTest"
+      },
+      {
+        "case": "storageBindsEncryptedValuesToTheirKeysAndUsesFreshNonces",
+        "class": "dev.molecule.PersistenceTest"
+      }
+    ],
+    "implementation": [
+      "src/commonMain/kotlin/Providers.kt",
+      "src/jvmMain/kotlin/PersistenceJvm.kt"
+    ],
     "status": "partial"
   },
   "@molecule/app-theme": {
+    "evidence": [
+      {
+        "case": "translatedLabelsAndValuesComeFromPackagedResources",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
     "implementation": ["src/commonMain/kotlin/Theme.kt"],
     "status": "partial"
   },
   "@molecule/app-ui": {
-    "implementation": ["src/commonMain/kotlin/App.kt"],
+    "evidence": [
+      {
+        "case": "signupPassesTrimmedIdentityAndUnmodifiedPassword",
+        "class": "dev.molecule.ComponentsTest"
+      },
+      {
+        "case": "tableSortsBothDirections",
+        "class": "dev.molecule.ComponentsTest"
+      }
+    ],
+    "implementation": ["src/commonMain/kotlin/App.kt", "src/commonMain/kotlin/Components.kt"],
     "status": "partial"
   }
 }

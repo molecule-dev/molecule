@@ -384,7 +384,14 @@
       "source": "packages/app/core/analytics",
       "sourceSha256": "7ac601a3701a1b8698dfe5aa06d84c530561b86b0ad9b585618e7043e8a6178f",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+      "evidence": [
+        {
+          "case": "flagsPersistAndTelemetryFiltersPrivateAttributes",
+          "class": "dev.molecule.FoundationsTest"
+        }
+      ]
     },
     "@molecule/app-analytics-angular": {
       "group": "features",
@@ -666,7 +673,20 @@
       "version": "3.6.1",
       "status": "partial",
       "implementation": ["src/commonMain/kotlin/Auth.kt"],
-      "evidence": []
+      "evidence": [
+        {
+          "case": "liveAccountLifecycle",
+          "class": "dev.molecule.AuthContractTest"
+        },
+        {
+          "case": "twoFactorChallengeDoesNotGrantAccess",
+          "class": "dev.molecule.AuthContractTest"
+        },
+        {
+          "case": "cookiesNeverReplayBearerAndFailuresClearLocalSession",
+          "class": "dev.molecule.AuthContractTest"
+        }
+      ]
     },
     "@molecule/app-auth-brand-header-angular": {
       "group": "features",
@@ -990,7 +1010,12 @@
       "version": "1.1.0",
       "status": "partial",
       "implementation": ["src/commonMain/kotlin/Core.kt"],
-      "evidence": []
+      "evidence": [
+        {
+          "case": "namedBondsAndDefaultOverridesAreIndependent",
+          "class": "dev.molecule.FoundationsTest"
+        }
+      ]
     },
     "@molecule/app-bonds-default": {
       "group": "infrastructure",
@@ -1116,7 +1141,9 @@
       "source": "packages/app/core/calendar",
       "sourceSha256": "219d0dd373e0b72786fc9741c5876e84dc86ea8b3a6058ea4dc13dbc70d84458",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Calendar.kt"],
+      "evidence": []
     },
     "@molecule/app-calendar-fullcalendar": {
       "group": "bonds",
@@ -1284,7 +1311,14 @@
       "source": "packages/app/features/charts",
       "sourceSha256": "f76d42fc8912885a1701f34ce11f0a4d213b8d862fb8a5571e18caeb5b183ba7",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Features.kt"],
+      "evidence": [
+        {
+          "case": "plotHandlesBothSignsEmptySeriesAndInvalidValues",
+          "class": "dev.molecule.FeatureTest"
+        }
+      ]
     },
     "@molecule/app-charts-chartjs": {
       "group": "bonds",
@@ -1956,7 +1990,14 @@
       "source": "packages/app/core/data-table",
       "sourceSha256": "3bcb5646773a2288b7f3499a53e3d4ff7a1eb6492a038314a2ce70a98fa2867b",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "tableSortsBothDirections",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-data-table-tanstack": {
       "group": "bonds",
@@ -3209,7 +3250,9 @@
       "source": "packages/app/core/file-upload",
       "sourceSha256": "326f15b973d5adfd0e0e1528488a3b3c484f03103a9cc8959cb2728dca18c0d0",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/UploadClient.kt"],
+      "evidence": []
     },
     "@molecule/app-file-upload-filepond": {
       "group": "bonds",
@@ -3608,7 +3651,14 @@
       "source": "packages/app/core/forms",
       "sourceSha256": "83f096bb37293153ffd30a493e9d3388d5eef83e4502a2de171e59a6fe3d242f",
       "version": "2.4.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+      "evidence": [
+        {
+          "case": "formValidatesTouchedFieldsBeforeSubmissionAndResets",
+          "class": "dev.molecule.FoundationsTest"
+        }
+      ]
     },
     "@molecule/app-forum-thread-row-angular": {
       "group": "features",
@@ -3946,7 +3996,20 @@
       "version": "1.11.0",
       "status": "partial",
       "implementation": ["src/commonMain/kotlin/Auth.kt"],
-      "evidence": []
+      "evidence": [
+        {
+          "case": "liveAccountLifecycle",
+          "class": "dev.molecule.AuthContractTest"
+        },
+        {
+          "case": "twoFactorChallengeDoesNotGrantAccess",
+          "class": "dev.molecule.AuthContractTest"
+        },
+        {
+          "case": "cookiesNeverReplayBearerAndFailuresClearLocalSession",
+          "class": "dev.molecule.AuthContractTest"
+        }
+      ]
     },
     "@molecule/app-http-axios": {
       "group": "bonds",
@@ -3997,7 +4060,12 @@
       "version": "1.4.1",
       "status": "partial",
       "implementation": ["src/commonMain/kotlin/Theme.kt"],
-      "evidence": []
+      "evidence": [
+        {
+          "case": "translatedLabelsAndValuesComeFromPackagedResources",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-i18n-default": {
       "group": "features",
@@ -4417,7 +4485,14 @@
       "source": "packages/app/core/kanban",
       "sourceSha256": "51c443b6d0949999d1733615c83204241f1b3016283572bd8292e5b8f500ccbc",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Features.kt"],
+      "evidence": [
+        {
+          "case": "boardRetainsOriginalStateAndEnforcesWorkLimit",
+          "class": "dev.molecule.FeatureTest"
+        }
+      ]
     },
     "@molecule/app-kanban-board-angular": {
       "group": "features",
@@ -4816,7 +4891,17 @@
       "source": "packages/app/core/local-blob-store",
       "sourceSha256": "66f4245c07b0139a0df6fd06fa6b969cc03fbe2fac9123c27598d6477379678a",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/Persistence.kt",
+        "src/jvmMain/kotlin/PersistenceJvm.kt"
+      ],
+      "evidence": [
+        {
+          "case": "databaseRollsBackAtomicallyAndBlobsSurviveReopen",
+          "class": "dev.molecule.PersistenceTest"
+        }
+      ]
     },
     "@molecule/app-local-blob-store-web": {
       "group": "bonds",
@@ -4830,7 +4915,17 @@
       "source": "packages/app/core/local-database",
       "sourceSha256": "b57a71ee5d751987a8fe0cb7ba7a83b5ec7408b4a67c35fc16062c8e0ef4e1e9",
       "version": "1.0.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/Persistence.kt",
+        "src/jvmMain/kotlin/PersistenceJvm.kt"
+      ],
+      "evidence": [
+        {
+          "case": "databaseRollsBackAtomicallyAndBlobsSurviveReopen",
+          "class": "dev.molecule.PersistenceTest"
+        }
+      ]
     },
     "@molecule/app-local-database-sqlite-wasm": {
       "group": "bonds",
@@ -7581,7 +7676,14 @@
       "source": "packages/app/core/logger",
       "sourceSha256": "e8116eccbbf19cf7715a8d6828ae6a41f96636aaa9b2eaa3a19ca223ebf70fbd",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+      "evidence": [
+        {
+          "case": "flagsPersistAndTelemetryFiltersPrivateAttributes",
+          "class": "dev.molecule.FoundationsTest"
+        }
+      ]
     },
     "@molecule/app-loyalty-tier-badge-angular": {
       "group": "features",
@@ -7714,7 +7816,14 @@
       "source": "packages/app/core/markdown",
       "sourceSha256": "87eb7dd84b8f74fe2a6606dc1f4c79507e6647dcba460a9d5296afb77bb0e0c1",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Features.kt"],
+      "evidence": [
+        {
+          "case": "inlineSpansAreBoundedAndDoNotInterpretHtml",
+          "class": "dev.molecule.FeatureTest"
+        }
+      ]
     },
     "@molecule/app-markdown-marked": {
       "group": "bonds",
@@ -8183,7 +8292,14 @@
       "source": "packages/app/core/notification-center",
       "sourceSha256": "53a693c0f2194e5bca240b9fdb5fd242bfaf7f308597862251f3366a9496a396",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+      "evidence": [
+        {
+          "case": "notificationsReplaceByIdAndTrackReadState",
+          "class": "dev.molecule.FoundationsTest"
+        }
+      ]
     },
     "@molecule/app-notification-center-angular": {
       "group": "features",
@@ -9016,7 +9132,14 @@
       "source": "packages/app/core/query",
       "sourceSha256": "d07d1523fd2ac27f181425ab38c312fb919429027f107ea819891156e6957573",
       "version": "1.5.0",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+      "evidence": [
+        {
+          "case": "concurrentReadsShareWorkAndInvalidationRejectsStaleWrites",
+          "class": "dev.molecule.FoundationsTest"
+        }
+      ]
     },
     "@molecule/app-query-angular": {
       "group": "features",
@@ -9233,7 +9356,9 @@
       "source": "packages/app/core/realtime",
       "sourceSha256": "2181a45a2b04db4334348d3bbb665fc3e1a6b17f99416239b667ea46710a66ac",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["src/commonMain/kotlin/Foundations.kt"],
+      "evidence": []
     },
     "@molecule/app-realtime-socketio": {
       "group": "bonds",
@@ -10182,7 +10307,16 @@
       "version": "1.2.0",
       "status": "partial",
       "implementation": ["src/commonMain/kotlin/Providers.kt"],
-      "evidence": []
+      "evidence": [
+        {
+          "case": "bothStateProvidersSupportSubscriptionsAndCleanup",
+          "class": "dev.molecule.ProvidersTest"
+        },
+        {
+          "case": "flowAndSnapshotUpdatesEachTriggerRecomposition",
+          "class": "dev.molecule.ProviderComposeTest"
+        }
+      ]
     },
     "@molecule/app-state-jotai": {
       "group": "bonds",
@@ -10400,8 +10534,20 @@
       "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc",
       "version": "1.1.1",
       "status": "partial",
-      "implementation": ["src/commonMain/kotlin/Providers.kt"],
-      "evidence": []
+      "implementation": [
+        "src/commonMain/kotlin/Providers.kt",
+        "src/jvmMain/kotlin/PersistenceJvm.kt"
+      ],
+      "evidence": [
+        {
+          "case": "storageIsIsolatedUnlessThePersistentBackingIsSelected",
+          "class": "dev.molecule.ProvidersTest"
+        },
+        {
+          "case": "storageBindsEncryptedValuesToTheirKeysAndUsesFreshNonces",
+          "class": "dev.molecule.PersistenceTest"
+        }
+      ]
     },
     "@molecule/app-storage-async-storage": {
       "group": "bonds",
@@ -10627,7 +10773,12 @@
       "version": "1.0.4",
       "status": "partial",
       "implementation": ["src/commonMain/kotlin/Theme.kt"],
-      "evidence": []
+      "evidence": [
+        {
+          "case": "translatedLabelsAndValuesComeFromPackagedResources",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-theme-css-variables": {
       "group": "bonds",
@@ -11013,8 +11164,17 @@
       "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5",
       "version": "1.19.0",
       "status": "partial",
-      "implementation": ["src/commonMain/kotlin/App.kt"],
-      "evidence": []
+      "implementation": ["src/commonMain/kotlin/App.kt", "src/commonMain/kotlin/Components.kt"],
+      "evidence": [
+        {
+          "case": "signupPassesTrimmedIdentityAndUnmodifiedPassword",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "tableSortsBothDirections",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-ui-angular": {
       "group": "frameworks",
