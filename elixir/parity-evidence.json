@@ -2679,5 +2679,32 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-monitoring": {
+    "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published database, cache, HTTP and bond health checks",
+        "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "published concurrent monitoring, timeout, transitions and recovery logs",
+        "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-monitoring-default": {
+    "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published concurrent monitoring, timeout, transitions and recovery logs",
+        "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

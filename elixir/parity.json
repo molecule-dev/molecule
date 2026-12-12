@@ -3915,14 +3915,35 @@
       "source": "packages/api/core/monitoring",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published database, cache, HTTP and bond health checks",
+          "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "published concurrent monitoring, timeout, transitions and recovery logs",
+          "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"]
     },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
       "source": "packages/api/bonds/monitoring/default",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-monitoring"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published concurrent monitoring, timeout, transitions and recovery logs",
+          "path": "elixir/apps/molecule_core/test/monitoring_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/monitoring.ex"]
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",
