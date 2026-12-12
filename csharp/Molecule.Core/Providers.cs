@@ -13,3 +13,17 @@ public interface IMessageQueue
   Task SendAsync<T>(string queue, T message, CancellationToken cancel = default);
   Task<T?> ReceiveAsync<T>(string queue, CancellationToken cancel = default);
 }
+
+public sealed record Mail(string From, string To, string Subject, string Text);
+public interface IEmailTransport
+{
+  Task SendAsync(Mail mail, CancellationToken cancel = default);
+}
+public interface IAnalytics
+{
+  Task TrackAsync(string name, string userId, IReadOnlyDictionary<string, object> properties, CancellationToken cancel = default);
+}
+public interface ISecrets
+{
+  Task<string?> GetAsync(string name, CancellationToken cancel = default);
+}

@@ -8,10 +8,29 @@ public static class ProviderRegistration
 {
   public static IServiceCollection AddProviders(this IServiceCollection services, IConfiguration config)
   {
+    services.AddHttpClient();
     foreach (var package in config.GetSection("injected").Get<string[]>() ?? [])
     {
       switch (package)
       {
+        case "@molecule/api-secrets-env":
+          services.AddBondFactory<ISecrets>("secrets", sp => ActivatorUtilities.CreateInstance<EnvironmentSecrets>(sp));
+          break;
+        case "@molecule/api-secrets-doppler":
+          services.AddBondFactory<ISecrets>("secrets", sp => ActivatorUtilities.CreateInstance<Doppler>(sp));
+          break;
+        case "@molecule/api-analytics-posthog":
+          services.AddBondFactory<IAnalytics>("analytics", sp => ActivatorUtilities.CreateInstance<PostHog>(sp));
+          break;
+        case "@molecule/api-analytics-mixpanel":
+          services.AddBondFactory<IAnalytics>("analytics", sp => ActivatorUtilities.CreateInstance<Mixpanel>(sp));
+          break;
+        case "@molecule/api-emails-mailgun":
+          services.AddBondFactory<IEmailTransport>("email", sp => ActivatorUtilities.CreateInstance<Mailgun>(sp));
+          break;
+        case "@molecule/api-emails-sendgrid":
+          services.AddBondFactory<IEmailTransport>("email", sp => ActivatorUtilities.CreateInstance<SendGrid>(sp));
+          break;
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
           break;
