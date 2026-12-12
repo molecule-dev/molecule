@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "00680c4346bd068b6132c39df1fb3c7b",
+    "content-hash": "b0a5436eca8bf3e3d17c2b30e05597ac",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4821,6 +4821,88 @@
                 "Apache-2.0"
             ],
             "description": "Provider-agnostic hotel search/offer/book core interface.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-http",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/http",
+                "reference": "75c4c008c14a8b46cc062486e86a28fbf660b136"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "HTTP client interface",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-http-axios",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/http-axios",
+                "reference": "01ca3604b8f3ac6b733b40a8f51e0316b571ca4d"
+            },
+            "require": {
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Axios HTTP client provider for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-http-fetch",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/http-fetch",
+                "reference": "8c0b82f431d032661f3dd86022de7f94c99a3bec"
+            },
+            "require": {
+                "molecule/api-http": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Native fetch HTTP client provider",
             "transport-options": {
                 "symlink": true,
                 "relative": true

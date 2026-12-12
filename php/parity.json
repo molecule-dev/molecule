@@ -3121,7 +3121,21 @@
       "version": "1.0.6",
       "digest": "ebb4d8e2128f72dcb0da5a50d23f32b0af5124c23b608839d02cb332bb4c0530",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/http/src/Core/ClientContract.php",
+        "php/packages/http/src/Core/Http.php",
+        "php/packages/http/src/Core/HttpClient.php",
+        "php/packages/http/src/Core/HttpError.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HttpClientTest.php",
+          "case": "test_default"
+        }
+      ],
+      "composer": "molecule/api-http"
     },
     "@molecule/api-http-axios": {
       "group": "bonds",
@@ -3129,7 +3143,19 @@
       "version": "1.0.6",
       "digest": "ebde3d967293f57544a01bbfaf00a0bd1365e343bffb2ba9e3e925c5936da572",
       "dependencies": ["@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/http-axios/src/Providers/AxiosClient.php",
+        "php/packages/http/src/Core/HttpClient.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HttpClientTest.php",
+          "case": "test_axios"
+        }
+      ],
+      "composer": "molecule/api-http-axios"
     },
     "@molecule/api-http-fetch": {
       "group": "bonds",
@@ -3137,7 +3163,19 @@
       "version": "1.0.4",
       "digest": "480ff9f3f3aac126ac48393046cef74516064023224706e296f854cac11a9b2d",
       "dependencies": ["@molecule/api-http"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/http-fetch/src/Providers/FetchClient.php",
+        "php/packages/http/src/Core/HttpClient.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/HttpClientTest.php",
+          "case": "test_fetch"
+        }
+      ],
+      "composer": "molecule/api-http-fetch"
     },
     "@molecule/api-http-relay": {
       "group": "bonds",

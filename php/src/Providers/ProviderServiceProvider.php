@@ -140,6 +140,8 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-password-bcrypt' => ['password', new Bcrypt],
                 '@molecule/api-logger-console' => ['logger', new ConsoleLogger],
                 '@molecule/api-activity-console' => ['activity-sink', new ConsoleActivity($this->app->make(Logger::class))],
+                '@molecule/api-http-fetch' => ['http-client', new FetchClient],
+                '@molecule/api-http-axios' => ['http-client', new AxiosClient],
                 '@molecule/api-activity-http' => ['activity-sink', new HttpActivity($http, $this->app->make(Logger::class))],
                 '@molecule/api-analytics-http' => ['analytics', new HttpAnalytics($http)],
                 '@molecule/api-config-env' => ['config', new EnvConfig(getenv())],

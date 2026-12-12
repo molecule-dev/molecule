@@ -1074,6 +1074,47 @@
       }
     ]
   },
+  "@molecule/api-http": {
+    "implementation": [
+      "php/packages/http/src/Core/ClientContract.php",
+      "php/packages/http/src/Core/Http.php",
+      "php/packages/http/src/Core/HttpClient.php",
+      "php/packages/http/src/Core/HttpError.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HttpClientTest.php",
+        "case": "test_default"
+      }
+    ]
+  },
+  "@molecule/api-http-axios": {
+    "implementation": [
+      "php/packages/http-axios/src/Providers/AxiosClient.php",
+      "php/packages/http/src/Core/HttpClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HttpClientTest.php",
+        "case": "test_axios"
+      }
+    ]
+  },
+  "@molecule/api-http-fetch": {
+    "implementation": [
+      "php/packages/http-fetch/src/Providers/FetchClient.php",
+      "php/packages/http/src/Core/HttpClient.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/HttpClientTest.php",
+        "case": "test_fetch"
+      }
+    ]
+  },
   "@molecule/api-image": {
     "implementation": ["php/packages/image/src/Core/Image.php"],
     "checks": [

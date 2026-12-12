@@ -93,6 +93,8 @@
     "@molecule/api-git-provider-smolforge": "1.0.7",
     "@molecule/api-hotels": "1.0.5",
     "@molecule/api-http": "1.0.6",
+    "@molecule/api-http-axios": "1.0.6",
+    "@molecule/api-http-fetch": "1.0.4",
     "@molecule/api-i18n": "1.0.7",
     "@molecule/api-image": "1.0.4",
     "@molecule/api-import-export": "1.0.5",
