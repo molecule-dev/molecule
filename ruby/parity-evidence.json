@@ -4029,5 +4029,19 @@
         "case": "FingerprintTest#test_group"
       }
     ]
+  },
+  "@molecule/api-leaderboard": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/utilities/leaderboard.rb",
+      "lib/molecule/utilities/leaderboard_store.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/leaderboard_test.rb",
+        "case": "LeaderboardTest#test_leaderboard"
+      }
+    ]
   }
 }

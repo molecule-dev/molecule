@@ -5001,7 +5001,7 @@
     "version": "1.0.5",
     "sha256": "95d0767da23b64de29e63272f17a43456322dd7faa4efc20d389e6c0b2cd3f63",
     "dependencies": ["@molecule/api-database"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-link-preview": {
     "group": "utilities",
