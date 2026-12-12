@@ -2527,6 +2527,28 @@
       }
     ]
   },
+  "@molecule/api-upstream-balancer": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/UpstreamBalancer.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSelection",
+        "path": "java/core/src/test/java/dev/molecule/BalancerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-upstream-balancer-default": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DefaultBalancer.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSelection",
+        "path": "java/core/src/test/java/dev/molecule/BalancerTest.java"
+      }
+    ]
+  },
   "@molecule/api-utilities-validation": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/Validation.java"],

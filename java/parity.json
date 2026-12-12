@@ -6284,14 +6284,30 @@
       "source": "packages/api/core/upstream-balancer",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSelection",
+          "path": "java/core/src/test/java/dev/molecule/BalancerTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/UpstreamBalancer.java"]
     },
     "@molecule/api-upstream-balancer-default": {
       "group": "bonds",
       "source": "packages/api/bonds/upstream-balancer/default",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-upstream-balancer"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedSelection",
+          "path": "java/core/src/test/java/dev/molecule/BalancerTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/DefaultBalancer.java"]
     },
     "@molecule/api-uptime": {
       "group": "core",

@@ -127,6 +127,7 @@
   "@molecule/api-text-provenance",
   "@molecule/api-travel",
   "@molecule/api-two-factor",
+  "@molecule/api-upstream-balancer",
   "@molecule/api-utilities-validation",
   "@molecule/api-video-meetings",
   "@molecule/api-video-rooms",

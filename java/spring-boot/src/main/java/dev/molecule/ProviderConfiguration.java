@@ -10,6 +10,20 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods = false)
 public class ProviderConfiguration {
   @Bean
+  @ConditionalOnProperty(name = "molecule.upstream-balancer", havingValue = "default")
+  @ConditionalOnMissingBean(UpstreamBalancer.Provider.class)
+  DefaultBalancer defaultBalancer() {
+    return new DefaultBalancer();
+  }
+
+  @Bean
+  BondConfiguration.Registration balancerRegistration(
+      ObjectProvider<UpstreamBalancer.Provider> provider) {
+    return registry ->
+        provider.ifAvailable(value -> new UpstreamBalancer(registry).setProvider(value));
+  }
+
+  @Bean
   @ConditionalOnProperty(name = "molecule.ai-embeddings", havingValue = "openai")
   @ConditionalOnMissingBean
   Embeddings openAiEmbeddings(Environment env) {
