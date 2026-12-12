@@ -11,7 +11,7 @@ defmodule Molecule.SemanticSearch do
     vectors =
       case params[:model] do
         model when model in [nil, ""] -> invoke(embedder, :embed_documents, texts)
-        model -> invoke(embedder, :embed, %{model: model, input: texts}).embeddings
+        model -> embedded(embedder, model, texts)
       end
 
     dimension = length(hd(vectors))
@@ -39,20 +39,28 @@ defmodule Molecule.SemanticSearch do
     vector =
       case params[:model] do
         model when model in [nil, ""] -> invoke(embedder, :embed_query, text)
-        model -> hd(invoke(embedder, :embed, %{model: model, input: text}).embeddings)
+        model -> hd(embedded(embedder, model, text))
       end
 
     query =
       Map.take(params, [:collection, :topK, :filter, :minScore]) |> Map.put(:embedding, vector)
 
     for result <- invoke(store, :query, query) do
-      Map.take(result.record, [:id, :metadata, :content]) |> Map.put(:score, result.score)
+      for key <- [:id, :metadata, :content],
+          Map.has_key?(result.record, key) or Map.has_key?(result.record, to_string(key)),
+          into: %{score: result.score},
+          do: {key, Map.get(result.record, key, result.record[to_string(key)])}
     end
   end
 
   def remove_documents(params) do
     invoke(AiVectorStore.provider!(), :delete, Map.take(params, [:collection, :ids]))
     :ok
+  end
+
+  defp embedded(embedder, model, input) do
+    result = invoke(embedder, :embed, %{model: model, input: input})
+    result[:embeddings] || result["embeddings"]
   end
 
   defp invoke({mod, opts}, op, value), do: apply(mod, op, [opts, value])

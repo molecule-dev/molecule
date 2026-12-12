@@ -181,6 +181,9 @@ defmodule Molecule.AiEmbeddings.Hosted do
   defp tokens(n) when is_number(n) and n >= 0 and trunc(n) == n, do: trunc(n)
   defp tokens(_), do: 0
   @impl true
+  def embed(opts, %{input: _} = params),
+    do: embed(opts, Map.new(params, fn {k, v} -> {to_string(k), v} end))
+
   def embed(opts, input) do
     ctx = AI.prepare(opts, "embeddings")
     model = input["model"] || opts[:default_model] || "text-embedding-3-small"

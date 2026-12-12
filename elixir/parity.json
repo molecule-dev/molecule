@@ -641,7 +641,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published document extraction prompt, text deltas, required fields and malformed JSON",
+          "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/pipelines.ex",
+        "elixir/apps/molecule_core/lib/ai.ex"
+      ]
     },
     "@molecule/api-ai-email-composer": {
       "group": "ai",
@@ -940,7 +951,19 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published rag llm ingest, grounded answers, empty context, usage and errors",
+          "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/pipelines.ex",
+        "elixir/apps/molecule_core/lib/ai.ex",
+        "elixir/apps/molecule_core/lib/semantic_search.ex"
+      ]
     },
     "@molecule/api-ai-rag-qa": {
       "group": "ai",
@@ -954,7 +977,19 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published rag qa chunk boundaries, overlapping indexing, retrieval and citations",
+          "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/pipelines.ex",
+        "elixir/apps/molecule_core/lib/ai.ex",
+        "elixir/apps/molecule_core/lib/semantic_search.ex"
+      ]
     },
     "@molecule/api-ai-speech": {
       "group": "core",

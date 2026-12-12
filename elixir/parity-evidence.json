@@ -4660,5 +4660,49 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-ai-document-extraction": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/pipelines.ex",
+      "elixir/apps/molecule_core/lib/ai.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published document extraction prompt, text deltas, required fields and malformed JSON",
+        "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-rag-qa": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/pipelines.ex",
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/semantic_search.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published rag qa chunk boundaries, overlapping indexing, retrieval and citations",
+        "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+      }
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-rag-llm": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/pipelines.ex",
+      "elixir/apps/molecule_core/lib/ai.ex",
+      "elixir/apps/molecule_core/lib/semantic_search.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published rag llm ingest, grounded answers, empty context, usage and errors",
+        "path": "elixir/apps/molecule_core/test/pipelines_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

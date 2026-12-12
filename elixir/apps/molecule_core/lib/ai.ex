@@ -112,6 +112,14 @@ defmodule Molecule.AI.Compatible do
     "alibaba" => {"DASHSCOPE_API_KEY", "https://dashscope-us.aliyuncs.com/compatible-mode/v1"},
     "zhipu" => {"ZHIPU_API_KEY", "https://api.z.ai/api/paas/v4"}
   }
+  @defaults %{
+    "openai" => "gpt-6-luna",
+    "deepseek" => "deepseek-flash",
+    "alibaba" => "qwen4-max",
+    "moonshot" => "kimi-k3.1-pro-highspeed",
+    "xai" => "grok-4.7",
+    "zhipu" => "glm-5.4"
+  }
   def providers, do: Map.keys(@providers)
 
   def list_models(name) do
@@ -128,12 +136,22 @@ defmodule Molecule.AI.Compatible do
   end
 
   @impl true
-  def chat(opts, %{model: model, messages: messages} = params) do
+  def chat(opts, %{messages: messages} = params) do
+    model = params[:model] || opts[:default_model] || Map.fetch!(@defaults, opts[:provider])
+
+    messages =
+      if params[:system] in [nil, ""],
+        do: messages,
+        else: [%{role: "system", content: params.system} | messages]
+
     {key, base} = Map.fetch!(@providers, Keyword.fetch!(opts, :provider))
 
     Molecule.AI.events(fn ->
       with {:ok, token} <- Molecule.Services.credential(opts, key) do
-        body = %{model: model, messages: messages, stream: false}
+        body =
+          %{model: model, messages: messages, stream: false}
+          |> Map.merge(Map.take(params, [:temperature]))
+
         body = if params[:maxTokens], do: Map.put(body, :max_tokens, params.maxTokens), else: body
 
         case Molecule.Services.request(opts,

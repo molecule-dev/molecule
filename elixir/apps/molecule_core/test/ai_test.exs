@@ -40,6 +40,14 @@ defmodule Molecule.AITest do
       assert String.ends_with?(conn.request_path, "/chat/completions")
       assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer fixture"]
 
+      {:ok, raw, conn} = Plug.Conn.read_body(conn)
+
+      assert %{
+               "messages" => [%{"role" => "system", "content" => "Cite sources"}],
+               "model" => "fixture",
+               "temperature" => 0
+             } = Jason.decode!(raw)
+
       Req.Test.json(conn, %{
         "choices" => [%{"message" => %{"content" => "answer"}}],
         "usage" => %{"prompt_tokens" => 3, "completion_tokens" => 5}
@@ -56,7 +64,14 @@ defmodule Molecule.AITest do
       assert [
                %{type: "text", content: "answer"},
                %{type: "done", usage: %{inputTokens: 3, outputTokens: 5}}
-             ] = AI.chat(name, %{model: "fixture", messages: []}) |> Enum.to_list()
+             ] =
+               AI.chat(name, %{
+                 model: "fixture",
+                 messages: [],
+                 temperature: 0,
+                 system: "Cite sources"
+               })
+               |> Enum.to_list()
     end
   end
 

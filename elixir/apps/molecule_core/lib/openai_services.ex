@@ -58,6 +58,9 @@ defmodule Molecule.AiEmbeddings.OpenAI do
   @impl true
   def embed_documents(opts, texts), do: embed(opts, %{"input" => texts})["embeddings"]
   @impl true
+  def embed(opts, %{input: _} = params),
+    do: embed(opts, Map.new(params, fn {k, v} -> {to_string(k), v} end))
+
   def embed(opts, params) do
     {url, official} = Vendor.endpoint(opts, "embeddings")
     max = opts[:max_batch_size] || 2048
