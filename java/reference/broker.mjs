@@ -5,7 +5,9 @@ import { createProvider as push } from '@molecule/api-push-notifications-molecul
 import { createProvider as content } from '@molecule/api-web-content-molecule'
 import { createProvider as images } from '@molecule/api-ai-image-generation-molecule'
 import { createProvider as speech } from '@molecule/api-ai-speech-molecule'
-const factories = { speech, content, images, geo, decide, search, push }
+import { createProvider as embed } from '@molecule/api-ai-embeddings-molecule'
+import { createProvider as summary } from '@molecule/api-ai-summarization-molecule'
+const factories = { summary, embed, speech, content, images, geo, decide, search, push }
 const sub = { endpoint: 'https://example.invalid/send', keys: { auth: 'a', p256dh: 'key' } }
 const input = {
   state: 'sample',
@@ -15,6 +17,23 @@ const input = {
   images: [],
 }
 const cases = {
+  summary: [
+    'summarize',
+    [{ text: 'hello', maxWords: 9, format: 'bullets', provider: 'unused', model: 'unused' }],
+    { summary: 'test', attempts: 1, withinCap: true, usage: { inputTokens: 9, outputTokens: 1 } },
+  ],
+  embed: [
+    'embed',
+    [{ input: ['hello', 'world'], model: 'selected', dimensions: 2 }],
+    {
+      embeddings: [
+        [1, 0],
+        [0, 1],
+      ],
+      model: 'hosted',
+      usage: { promptTokens: 3, totalTokens: 4 },
+    },
+  ],
   speech: [
     'synthesize',
     [{ input: 'Hello', instructions: 'ignored' }],
@@ -93,7 +112,7 @@ async function run(
       headers.get('content-type'),
       JSON.parse(options.body),
     ])
-    return new Response(response, { status })
+    return new Response(response, { status, headers: { 'retry-after': '2.3' } })
   }
   let result
   try {
@@ -119,6 +138,7 @@ async function run(
       message: e.message,
       status: e.status,
       errorKey: e.errorKey,
+      retryAfterSeconds: e.retryAfterSeconds,
       statusCode: e.statusCode,
       headers: e.headers,
       body: e.body,
@@ -245,3 +265,31 @@ for (const extra of [
     duration: 1.75,
     words: [{ word: 'test', start: 0, end: 1.7 }],
   })
+
+for (const data of [
+  null,
+  [],
+  {},
+  'garbage',
+  { embeddings: [[]] },
+  { embeddings: [[1, 'oops']] },
+  { embeddings: [[1]], usage: { promptTokens: -2, totalTokens: 1.5 } },
+  { embeddings: [[0, 1]], model: 'fixture' },
+])
+  await run('embed', 'embed', [{ input: ['x'] }], data)
+for (const input of [[], ['x'.repeat(32001)]]) await run('embed', 'embed', [{ input }], {})
+await run('embed', 'embed', [{ input: ['x'] }], { code: 'broker.error.capacityPaused' }, 503)
+
+for (const field of ['attempts', 'maxWords', 'maxLength', 'sentences'])
+  for (const value of [0, 1.1, 1001, 1])
+    await run('summary', 'summarize', [{ text: 'sample', [field]: value }], { summary: 'ok' })
+for (const extra of [
+  { text: '' },
+  { text: 'x'.repeat(100001) },
+  { format: 'html' },
+  { focus: 'x'.repeat(2001) },
+  { format: 'tldr', focus: 'data' },
+])
+  await run('summary', 'summarize', [{ text: 'test', ...extra }], { summary: 'short' })
+for (const data of [null, {}, 'invalid', []])
+  await run('summary', 'summarize', [{ text: 'example' }], data)

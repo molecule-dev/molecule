@@ -44,6 +44,28 @@ public class BondConfiguration {
       beans
           .getBeanProvider(Speech.Provider.class)
           .ifAvailable(provider -> Speech.providers(registry).setProvider(provider));
+      java.util.function.Supplier<Broker> restricted =
+          () ->
+              Broker.restricted(
+                  new Http(registry),
+                  env.getProperty("MOLECULE_API_KEY"),
+                  env.getProperty("MOLECULE_SERVICES_URL"),
+                  null);
+      if (env.getProperty("molecule.ai-summarization.molecule", Boolean.class, false))
+        Summarization.providers(registry)
+            .setProvider("molecule", new BrokerSummarization(restricted.get()));
+      beans
+          .getBeanProvider(Summarization.Provider.class)
+          .orderedStream()
+          .forEach(
+              provider -> Summarization.providers(registry).setProvider(provider.name(), provider));
+      if ("molecule".equals(env.getProperty("molecule.ai-embeddings")))
+        registry.bond(
+            "ai-embeddings",
+            new BrokerEmbeddings(
+                restricted.get(),
+                env.getProperty("molecule.ai-embeddings.model"),
+                env.getProperty("molecule.ai-embeddings.dimensions", Integer.class)));
       var i18n = beans.getBeanProvider(I18n.Provider.class).getIfAvailable();
       if (i18n == null && "simple".equals(env.getProperty("molecule.i18n")))
         i18n = new SimpleI18n(env.getProperty("molecule.locale", "en"), true);

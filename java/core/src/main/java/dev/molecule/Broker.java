@@ -28,9 +28,15 @@ public final class Broker {
     @Serial private static final long serialVersionUID = 1L;
     public final int status;
     public final String errorKey;
+    public final Long retryAfterSeconds;
 
     Failure(String message, int status, String errorKey) {
+      this(message, status, errorKey, null);
+    }
+
+    Failure(String message, int status, String errorKey, Long retryAfterSeconds) {
       super(message);
+      this.retryAfterSeconds = retryAfterSeconds;
       this.status = status;
       this.errorKey = errorKey;
     }
@@ -49,6 +55,14 @@ public final class Broker {
   private final Integer timeout;
 
   public Broker(Http http, String key, String url, Integer timeout) {
+    this(http, key, url, timeout, false);
+  }
+
+  public static Broker restricted(Http http, String key, String url, Integer timeout) {
+    return new Broker(http, key, url, timeout, true);
+  }
+
+  private Broker(Http http, String key, String url, Integer timeout, boolean restricted) {
     this.http = http;
     this.key = key;
     this.timeout = timeout;
@@ -57,9 +71,10 @@ public final class Broker {
     URI uri;
     try {
       uri = URI.create(base);
-      if (uri.getHost() == null || uri.getRawUserInfo() != null)
-        throw new IllegalArgumentException();
+      if (uri.getHost() == null) throw new IllegalArgumentException();
     } catch (IllegalArgumentException ex) {
+      if (restricted)
+        throw new IllegalArgumentException("MOLECULE_SERVICES_URL must be an absolute HTTPS URL.");
       throw new IllegalArgumentException(
           "Invalid MOLECULE_SERVICES_URL \""
               + raw
@@ -67,15 +82,22 @@ public final class Broker {
               + DEFAULT_URL
               + ").");
     }
+    if (uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null)
+      throw new IllegalArgumentException(
+          "An HTTP(S) base URL without credentials or a query is required");
     String host = uri.getHost().toLowerCase(Locale.ROOT);
     if (!"https".equalsIgnoreCase(uri.getScheme())
-        && !("http".equalsIgnoreCase(uri.getScheme()) && privateHost(host)))
+        && !("http".equalsIgnoreCase(uri.getScheme()) && privateHost(host))) {
+      if (restricted)
+        throw new IllegalArgumentException(
+            "MOLECULE_SERVICES_URL requires HTTPS or a private HTTP endpoint.");
       throw new IllegalArgumentException(
           "MOLECULE_SERVICES_URL \""
               + raw
               + "\" must use https: the project API key is sent as a Bearer token on every request and must not cross the public internet in cleartext. Point it at "
               + DEFAULT_URL
               + " or a private https endpoint; only loopback and private-network (RFC 1918 / *.docker.internal) http is allowed, for a local services instance or an in-sandbox app reaching its own platform.");
+    }
   }
 
   private static boolean privateHost(String host) {
@@ -105,12 +127,17 @@ public final class Broker {
     return SPECS.required(name).required("limits").required(field).intValue();
   }
 
+  boolean hasKey() {
+    return key != null && !key.isEmpty();
+  }
+
   JsonNode post(String name, String path, Object payload, int ms) {
     if (key == null || key.isEmpty())
       throw new Failure(
           "MOLECULE_API_KEY is not set. Create a project API key on molecule.dev (or with `mlcl apikey create`) and put it in the API .env.",
           401,
           "hostedServices.error.tokenInvalid");
+    boolean bounded = name.equals("ai-embeddings") || name.equals("ai-summarization");
     Http.Response response;
     try {
       response =
@@ -125,11 +152,17 @@ public final class Broker {
                   "responseType",
                   "text",
                   "redirect",
-                  "manual"));
+                  "manual",
+                  "maxResponseBytes",
+                  bounded ? (name.equals("ai-embeddings") ? 64000000 : 8388608) : 0,
+                  "maxErrorBytes",
+                  bounded ? 8192 : 0));
     } catch (Http.Failure e) {
+      if (e.response == null && bounded) throw failure(name, 502, JSON.createObjectNode(), null);
       if (e.response == null) throw new UncheckedIOException(e);
       response = e.response;
     } catch (IOException e) {
+      if (bounded) throw failure(name, 502, JSON.createObjectNode(), null);
       throw new UncheckedIOException(e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -137,6 +170,19 @@ public final class Broker {
     }
     int status = response.status();
     var text = (String) response.data();
+    if (bounded) {
+      boolean success = status >= 200 && status < 300;
+      JsonNode result;
+      try {
+        result = JSON.readTree(text);
+        if (result.isMissingNode()) throw new IOException("Missing response");
+      } catch (IOException ex) {
+        result = JSON.createObjectNode();
+        if (success) throw failure(name, 502, result, null);
+      }
+      if (!success) throw failure(name, status, result, response.headers().get("retry-after"));
+      return result;
+    }
     JsonNode data;
     try {
       data = text.isEmpty() ? JSON.createObjectNode() : JSON.readTree(text);
@@ -257,5 +303,59 @@ public final class Broker {
             post("web-search", "web-search/search", body, 15000), WebSearch.Result.class);
       }
     };
+  }
+
+  private static final Set<String> KEYS =
+      Set.of(
+          "hostedServices.error.invalidInput",
+          "hostedServices.error.inputTooLarge",
+          "hostedServices.error.tokenInvalid",
+          "hostedServices.error.invalidResponse",
+          "broker.error.budgetExceeded",
+          "broker.error.rateLimited",
+          "broker.error.disabled",
+          "broker.error.scopeInsufficient");
+
+  static Failure failure(String name, int status, JsonNode data, String retry) {
+    var hint = hint(name, status);
+    String key = null;
+    for (String prop : List.of("errorKey", "code")) {
+      String value = data.path(prop).asText("");
+      if (KEYS.contains(value)
+          || value.equals(
+              name.equals("ai-embeddings")
+                  ? "broker.error.capacityPaused"
+                  : "hostedServices.error.allowance")) {
+        key = value;
+        break;
+      }
+    }
+    return new Failure(
+        hint.isEmpty()
+            ? "The hosted " + name.substring(3) + " service returned HTTP " + status + "."
+            : hint,
+        status,
+        key,
+        retrySeconds(retry));
+  }
+
+  private static Long retrySeconds(String raw) {
+    if (raw == null || raw.isBlank()) return null;
+    try {
+      double s = Double.parseDouble(raw);
+      return Double.isFinite(s) && s >= 0 ? (long) Math.ceil(s) : null;
+    } catch (NumberFormatException e) {
+      try {
+        long ms =
+            java.time.ZonedDateTime.parse(
+                        raw, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+                    .toInstant()
+                    .toEpochMilli()
+                - System.currentTimeMillis();
+        return Math.max(0L, Math.ceilDiv(ms, 1000));
+      } catch (java.time.DateTimeException invalid) {
+        return null;
+      }
+    }
   }
 }

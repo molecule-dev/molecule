@@ -419,6 +419,25 @@
       }
     ]
   },
+  "@molecule/api-ai-embeddings-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerEmbeddings.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      },
+      {
+        "mode": "stub-server",
+        "case": "batchExchange",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
   "@molecule/api-ai-embeddings-openai": {
     "status": "verified",
     "implementation": ["java/core/src/main/java/dev/molecule/OpenAiEmbeddings.java"],
@@ -606,12 +625,29 @@
   },
   "@molecule/api-ai-summarization": {
     "status": "verified",
-    "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"],
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NamedProviders.java",
+      "java/core/src/main/java/dev/molecule/Summarization.java"
+    ],
     "checks": [
       {
         "mode": "contract",
         "case": "publishedNamedProviders",
         "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerSummarization.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
       }
     ]
   },

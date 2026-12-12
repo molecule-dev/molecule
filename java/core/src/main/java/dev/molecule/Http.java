@@ -143,7 +143,16 @@ public final class Http {
             .build();
     try (var wire = transport.newCall(builder.method(method, content).build()).execute()) {
       int status = wire.code();
-      String raw = wire.body().string();
+      int max =
+          options.get(status >= 200 && status < 300 ? "maxResponseBytes" : "maxErrorBytes")
+                  instanceof Number cap
+              ? cap.intValue()
+              : 0;
+      String raw;
+      if (max > 0 && max < Integer.MAX_VALUE) {
+        var bytes = wire.body().byteStream().readNBytes(max + 1);
+        raw = bytes.length > max ? "" : new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+      } else raw = wire.body().string();
       if (redirect.equals("error") && Set.of(301, 302, 303, 307, 308).contains(status))
         throw new Failure("fetch failed", request, null, false);
       Object data = null;

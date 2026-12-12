@@ -679,7 +679,23 @@
       "source": "packages/api/bonds/ai-embeddings/molecule",
       "version": "1.1.4",
       "dependencies": ["@molecule/api-ai-embeddings", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        },
+        {
+          "mode": "stub-server",
+          "case": "batchExchange",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerEmbeddings.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-ai-embeddings-openai": {
       "group": "bonds",
@@ -1082,7 +1098,10 @@
           "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
         }
       ],
-      "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"]
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/NamedProviders.java",
+        "java/core/src/main/java/dev/molecule/Summarization.java"
+      ]
     },
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
@@ -1096,7 +1115,18 @@
       "source": "packages/api/bonds/ai-summarization/molecule",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-ai-summarization", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "hostedServices",
+          "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+        }
+      ],
+      "implementation": [
+        "java/core/src/main/java/dev/molecule/BrokerSummarization.java",
+        "java/core/src/main/java/dev/molecule/Broker.java"
+      ]
     },
     "@molecule/api-ai-tools": {
       "group": "core",

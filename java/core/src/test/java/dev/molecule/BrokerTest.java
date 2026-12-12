@@ -20,7 +20,7 @@ class BrokerTest {
             .start();
     var lines = process.inputReader().lines().toList();
     assertEquals(0, process.waitFor());
-    assertEquals(404, lines.size());
+    assertEquals(522, lines.size());
     int i = 0;
     for (var line : lines) {
       var row = JSON.readTree(line);
@@ -44,14 +44,14 @@ class BrokerTest {
                 switch (row.get("id").asText()) {
                   case "decide" -> 30000;
                   case "speech", "images" -> 120000;
-                  case "content" -> 60000;
+                  case "summary", "embed", "content" -> 60000;
                   default -> 15000;
                 },
                 options.get("timeout"));
             return new Http.Response(
                 row.get("status").asInt(),
                 "",
-                Map.of(),
+                Map.of("retry-after", "2.3"),
                 row.get("response").asText(),
                 new Http.Request(url));
           });
@@ -61,7 +61,11 @@ class BrokerTest {
       var b = args.path(1);
       try {
         var broker =
-            new Broker(http, row.path("apiKey").asText(), row.path("servicesUrl").asText(), null);
+            Set.of("summary", "embed").contains(row.get("id").asText())
+                ? Broker.restricted(
+                    http, row.path("apiKey").asText(), row.path("servicesUrl").asText(), null)
+                : new Broker(
+                    http, row.path("apiKey").asText(), row.path("servicesUrl").asText(), null);
         var push = new BrokerPush(broker);
         result =
             switch (row.path("method").asText()) {
@@ -96,6 +100,12 @@ class BrokerTest {
               case "transcribe" ->
                   new BrokerSpeech(broker, null, null)
                       .transcribe(JSON.treeToValue(a, Speech.Recording.class));
+              case "embed" ->
+                  new BrokerEmbeddings(broker, null, null)
+                      .embed(JSON.treeToValue(a, Embeddings.Params.class));
+              case "summarize" ->
+                  new BrokerSummarization(broker)
+                      .summarize(JSON.treeToValue(a, Summarization.Input.class));
               case "generate" ->
                   new BrokerImages(broker)
                       .generate(JSON.treeToValue(a, BrokerImages.Request.class));
@@ -116,6 +126,7 @@ class BrokerTest {
             };
       } catch (Broker.Failure e) {
         var error = JSON.createObjectNode().put("status", e.status).put("message", e.getMessage());
+        if (e.retryAfterSeconds != null) error.put("retryAfterSeconds", e.retryAfterSeconds);
         if (e.errorKey != null) error.put("errorKey", e.errorKey);
         result = error;
       } catch (BrokerPush.PushServiceError e) {
@@ -153,5 +164,88 @@ class BrokerTest {
                 ? x.decimalValue().compareTo(y.decimalValue())
                 : x.equals(y) ? 0 : 1,
         b);
+  }
+
+  @Test
+  void batchExchange() throws Exception {
+    var server =
+        com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+    var requests = new java.util.concurrent.CopyOnWriteArrayList<JsonNode>();
+    server.createContext(
+        "/embeddings/embed",
+        exchange -> {
+          try (exchange) {
+            assertEquals("Bearer fixture", exchange.getRequestHeaders().getFirst("authorization"));
+            assertEquals("POST", exchange.getRequestMethod());
+            var body = JSON.readTree(exchange.getRequestBody());
+            requests.add(body);
+            var input = body.path("input");
+            var result = JSON.createObjectNode().put("model", "served");
+            int status = 200;
+            switch (input.get(0).asText()) {
+              case "oversized-error" -> {
+                status = 429;
+                result.put("errorKey", "broker.error.rateLimited").put("error", "x".repeat(9000));
+                exchange.getResponseHeaders().set("retry-after", "9");
+              }
+              case "redirect" -> {
+                status = 302;
+                exchange.getResponseHeaders().set("location", "/unexpected");
+              }
+              default -> {
+                var vectors = result.putArray("embeddings");
+                for (var value : input)
+                  vectors.addArray().add(value.asText().length()).add(0.5).add(0);
+                result
+                    .putObject("usage")
+                    .put("promptTokens", input.size())
+                    .put("totalTokens", input.size() + 1);
+              }
+            }
+            byte[] bytes = JSON.writeValueAsBytes(result);
+            exchange.sendResponseHeaders(status, bytes.length);
+            exchange.getResponseBody().write(bytes);
+          }
+        });
+    server.start();
+    try {
+      String url = "http://127.0.0.1:" + server.getAddress().getPort();
+      var service =
+          new BrokerEmbeddings(
+              Broker.restricted(new Http(new BondRegistry()), "fixture", url, null), "default", 3);
+      var rows = new ArrayList<Object>();
+      for (var input :
+          List.of(
+              List.<String>of(),
+              List.of("one"),
+              java.util.stream.IntStream.range(0, 520).mapToObj(i -> "word" + i).toList(),
+              Collections.nCopies(27, "x".repeat(32000)),
+              List.of("oversized-error"),
+              List.of("redirect"))) {
+        try {
+          rows.add(service.embed(new Embeddings.Params(input, null, null, null, null)));
+        } catch (Broker.Failure error) {
+          rows.add(
+              Arrays.asList(
+                  error.getMessage(), error.status, error.errorKey, error.retryAfterSeconds));
+        }
+      }
+      var process =
+          new ProcessBuilder("node", "../reference/broker-batches.mjs", url)
+              .redirectError(ProcessBuilder.Redirect.INHERIT)
+              .start();
+      var expected = JSON.readTree(process.getInputStream());
+      assertEquals(0, process.waitFor());
+      assertEquals(18, requests.size());
+      assertEquals(requests.subList(0, 9), requests.subList(9, 18));
+      assertEquals(
+          List.of(1, 256, 256, 8, 12, 12, 3, 1, 1),
+          requests.subList(0, 9).stream().map(r -> r.path("input").size()).toList());
+      assertTrue(
+          equal(expected, JSON.valueToTree(rows)),
+          () -> "Java " + rows.subList(4, 6) + " npm " + expected.get(4) + " " + expected.get(5));
+    } finally {
+      server.stop(0);
+    }
   }
 }
