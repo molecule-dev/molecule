@@ -2187,5 +2187,66 @@
         "case": "PushTest#test_keys"
       }
     ]
+  },
+  "@molecule/api-rate-limit": {
+    "status": "verified",
+    "implementation": ["lib/molecule/rate_limit.rb", "lib/molecule/quota_headers.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_memory"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_redis"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_http"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-memory": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/rate_limits.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_memory"
+      },
+      {
+        "mode": "local-live",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_atomic"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-redis": {
+    "status": "verified",
+    "implementation": [
+      "lib/molecule/providers/rate_limits.rb",
+      "lib/molecule/providers/redis_rate_limit.rb"
+    ],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_redis"
+      },
+      {
+        "mode": "local-live",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_atomic"
+      },
+      {
+        "mode": "contract",
+        "path": "test/rate_limit_test.rb",
+        "case": "RateLimitTest#test_failure"
+      }
+    ]
   }
 }

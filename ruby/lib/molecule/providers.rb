@@ -2,6 +2,7 @@
 
 require_relative 'providers/passwords'
 require_relative 'providers/cache'
+require_relative 'providers/redis_rate_limit'
 require_relative 'providers/memory_cache'
 require_relative 'providers/anthropic'
 require_relative 'providers/chat'
@@ -25,6 +26,8 @@ module Molecule
       'password-bcrypt' => [:password, -> { Passwords.new }],
       'password-scrypt' => [:password, -> { Scrypt.new }],
       'cache-memory' => [:cache, -> { MemoryCache.new }],
+      'rate-limit-memory' => [:'rate-limit', -> { MemoryRateLimit.new }],
+      'rate-limit-redis' => [:'rate-limit', -> { RedisRateLimit.new }],
       'cache-redis' => [:cache, -> { RedisCache.connect }],
       'cache-memcached' => [:cache, -> { MemcachedCache.connect }],
       'queue-memory' => [:queue, -> { MemoryQueue.new }],

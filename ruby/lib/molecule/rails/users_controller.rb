@@ -83,8 +83,7 @@ module Molecule
     def username = params[:username].to_s.strip[0, 255].presence || email
 
     def limit_attempts
-      count = Bond.require(:limiter).increment("auth:#{request.remote_ip}", 1, expires_in: 60)
-      head :too_many_requests if count > 30
+      head :too_many_requests unless permitted_request?("auth:#{request.remote_ip}", 30)
     end
 
     def check_owner

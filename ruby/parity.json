@@ -2224,7 +2224,7 @@
     "version": "1.1.1",
     "sha256": "8a2dca40b2e89efe993b45345802c1a4d296e3eacbd7a619c3d610c2978bbaac",
     "dependencies": ["@molecule/api-rate-limit"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-rate-limit-redis": {
     "group": "bonds",
@@ -2232,7 +2232,7 @@
     "version": "1.1.0",
     "sha256": "a7d71c67a3ebca464c12ae23b44077c879400731db9e8db8fd0b49c490c6896c",
     "dependencies": ["@molecule/api-analytics", "@molecule/api-bond", "@molecule/api-rate-limit"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-realtime-socketio": {
     "group": "bonds",
@@ -3298,7 +3298,7 @@
     "version": "1.1.1",
     "sha256": "0f1dbe64d1c487de53612a371230e8f4b37d6d265ac572883b9e28ee4d456a2d",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-realtime": {
     "group": "core",

@@ -4,6 +4,7 @@ require 'minitest/autorun'
 require 'rack/mock'
 require 'active_support/testing/time_helpers'
 require_relative '../lib/molecule/rails'
+require_relative '../lib/molecule/providers/rate_limits'
 
 class ContractApplication < Rails::Application
   config.load_defaults 8.1
@@ -28,7 +29,7 @@ class RailsTest < Minitest::Test
     Molecule::Bond.bond(:database, database)
     Molecule::Bond.bond(:jwt, Molecule::Tokens.new(secret: SecureRandom.hex(32)))
     Molecule::Bond.bond(:password, Molecule::Passwords.new)
-    Molecule::Bond.bond(:limiter, ActiveSupport::Cache::MemoryStore.new)
+    Molecule::Bond.bond('rate-limit', Molecule::Providers::MemoryRateLimit.new)
   end
 
   def teardown

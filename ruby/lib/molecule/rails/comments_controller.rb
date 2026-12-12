@@ -22,9 +22,7 @@ module Molecule
     end
 
     def within_limit?
-      usage = Bond.require(:limiter).increment("comments:#{@user.id}", 1, expires_in: 60)
-      response.set_header('RateLimit-Remaining', [100 - usage, 0].max.to_s)
-      usage <= 100
+      permitted_request?("comments:#{@user.id}", 100)
     end
     private :within_limit?
 

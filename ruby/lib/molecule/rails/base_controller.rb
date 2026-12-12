@@ -2,6 +2,7 @@
 
 require 'action_controller/railtie'
 require_relative 'session_cookies'
+require_relative '../quota_headers'
 
 module Molecule
   # Browser cookies stay HttpOnly. Only a client presenting a bearer token can read it back.
@@ -22,6 +23,12 @@ module Molecule
       code = "user.error.#{key}"
       message = MESSAGES.fetch(code).gsub('{{min}}', '8').gsub('{{max}}', '1024')
       render json: { error: message, errorKey: code }, status:
+    end
+
+    def permitted_request?(key, maximum)
+      quota = Bond.require('rate-limit').consume(key, 1, { max: maximum, windowMs: 60_000 })
+      QuotaHeaders.for(quota).each { |name, value| response.set_header(name, value) }
+      quota[:allowed]
     end
 
     def check_origin
