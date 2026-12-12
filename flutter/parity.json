@@ -3002,35 +3002,90 @@
       "source": "packages/app/features/code-block-angular",
       "sourceSha256": "146103f1f023f99c99fb0b57c3757c1efd4ed4083bd99937612ef7531f2ea4e4",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block preserves literals, whitespace, numbering and successful copy feedback"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block does not announce failures and supports a bare display"
+        }
+      ]
     },
     "@molecule/app-code-block-react": {
       "group": "features",
       "source": "packages/app/features/code-block-react",
       "sourceSha256": "21ce38bd6b1730c61d5d7d9dfea26b17a4c9a785f75608a780414fdf1c827868",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block preserves literals, whitespace, numbering and successful copy feedback"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block does not announce failures and supports a bare display"
+        }
+      ]
     },
     "@molecule/app-code-block-solid": {
       "group": "features",
       "source": "packages/app/features/code-block-solid",
       "sourceSha256": "ed25182a32b963eb35f4e4b28011d8611765a8743c7636b34c3a2e4786d895ad",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block preserves literals, whitespace, numbering and successful copy feedback"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block does not announce failures and supports a bare display"
+        }
+      ]
     },
     "@molecule/app-code-block-svelte": {
       "group": "features",
       "source": "packages/app/features/code-block-svelte",
       "sourceSha256": "6f244699a00430f97866d7bd33331501392bdee4bc400f8c95ad69e96f463dbd",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block preserves literals, whitespace, numbering and successful copy feedback"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block does not announce failures and supports a bare display"
+        }
+      ]
     },
     "@molecule/app-code-block-vue": {
       "group": "features",
       "source": "packages/app/features/code-block-vue",
       "sourceSha256": "8d66f386a8259e74a85f5653ba9861c18463dde3da4d9322e72a743651b870fe",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block preserves literals, whitespace, numbering and successful copy feedback"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "code block does not announce failures and supports a bare display"
+        }
+      ]
     },
     "@molecule/app-code-editor": {
       "group": "core",
@@ -4235,35 +4290,90 @@
       "source": "packages/app/features/diff-viewer-angular",
       "sourceSha256": "810160fbba8a7b36305ea9a4c59541b5ed7b4a390b65ca0f675b85d346f7c992",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff reconstructs each original including repeated lines and trailing newline"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff renders unified signs and distinct numbered panes in split mode"
+        }
+      ]
     },
     "@molecule/app-diff-viewer-react": {
       "group": "features",
       "source": "packages/app/features/diff-viewer-react",
       "sourceSha256": "7d388a7274c3954dcfcb46f2aa9e07bc6f3deb1e5cc3a0879393c21832b925b9",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff reconstructs each original including repeated lines and trailing newline"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff renders unified signs and distinct numbered panes in split mode"
+        }
+      ]
     },
     "@molecule/app-diff-viewer-solid": {
       "group": "features",
       "source": "packages/app/features/diff-viewer-solid",
       "sourceSha256": "4b29d923eda630f180b4a415bd725d592d9345bbb1d001d1f54882a4a72fbbce",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff reconstructs each original including repeated lines and trailing newline"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff renders unified signs and distinct numbered panes in split mode"
+        }
+      ]
     },
     "@molecule/app-diff-viewer-svelte": {
       "group": "features",
       "source": "packages/app/features/diff-viewer-svelte",
       "sourceSha256": "ffee8c448a3cd72e569367acdef196c6d72b03549ad0e4ce2737fd32a0a4eb3b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff reconstructs each original including repeated lines and trailing newline"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff renders unified signs and distinct numbered panes in split mode"
+        }
+      ]
     },
     "@molecule/app-diff-viewer-vue": {
       "group": "features",
       "source": "packages/app/features/diff-viewer-vue",
       "sourceSha256": "e264321fde297b0d8d94002735e18803da29b86141e9140eb501c1664246391f",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/source_view.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff reconstructs each original including repeated lines and trailing newline"
+        },
+        {
+          "path": "packages/molecule_features/test/source_view_test.dart",
+          "case": "diff renders unified signs and distinct numbered panes in split mode"
+        }
+      ]
     },
     "@molecule/app-drag-drop": {
       "group": "core",

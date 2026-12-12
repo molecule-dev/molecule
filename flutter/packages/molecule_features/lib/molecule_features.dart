@@ -15,3 +15,4 @@ export 'src/maps.dart';
 export 'src/map_drawing.dart';
 export 'src/charts.dart';
 export 'src/markdown.dart';
+export 'src/source_view.dart';
