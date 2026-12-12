@@ -24,3 +24,4 @@ export 'src/gallery.dart';
 export 'src/code_editor.dart';
 export 'src/rich_text.dart';
 export 'src/rows.dart';
+export 'src/learning.dart';

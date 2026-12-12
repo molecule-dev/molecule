@@ -6415,35 +6415,70 @@
       "source": "packages/app/features/flashcard-card-angular",
       "sourceSha256": "dc33c91b8c555b1db6405c0790a8f2beb00b02f53989bfa73c02fa08237548cd",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "flashcard reveals the back and returns to front after each grade"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-react": {
       "group": "features",
       "source": "packages/app/features/flashcard-card-react",
       "sourceSha256": "1c12a9e54525b5e93e7f4bd02b401159c4f0e2109e406681c00d5aae6b9bbe71",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "flashcard reveals the back and returns to front after each grade"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-solid": {
       "group": "features",
       "source": "packages/app/features/flashcard-card-solid",
       "sourceSha256": "b5f02fe6f29f9c5cf6ba5a00fc40f6a025b458323dd82009bcffbf006c529188",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "flashcard reveals the back and returns to front after each grade"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-svelte": {
       "group": "features",
       "source": "packages/app/features/flashcard-card-svelte",
       "sourceSha256": "cb935f25b94ae599addc60ab560ca10f1af2b11fe29c66867525d5c4ae440a23",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "flashcard reveals the back and returns to front after each grade"
+        }
+      ]
     },
     "@molecule/app-flashcard-card-vue": {
       "group": "features",
       "source": "packages/app/features/flashcard-card-vue",
       "sourceSha256": "41b8cbe52a2b7c0eabcdee0e50b1f6beaa7ff939572bb6a80f94f02bb3309249",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "flashcard reveals the back and returns to front after each grade"
+        }
+      ]
     },
     "@molecule/app-floating-action-button-angular": {
       "group": "features",
@@ -7244,70 +7279,160 @@
       "source": "packages/app/features/gradebook-angular",
       "sourceSha256": "71b4215520e129172c66ee9e1bf915103f0c534c99e3f3c19fde13e8ddf407f0",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook normalizes bounds and formats finite and missing grades"
+        },
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook renders all columns, identifies the clicked cell and shows GPA trend"
+        }
+      ]
     },
     "@molecule/app-gradebook-react": {
       "group": "features",
       "source": "packages/app/features/gradebook-react",
       "sourceSha256": "c0c6fc5c386d8fb99720e678012c9a13edfc7a4950e2f46941289b66f5983763",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook normalizes bounds and formats finite and missing grades"
+        },
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook renders all columns, identifies the clicked cell and shows GPA trend"
+        }
+      ]
     },
     "@molecule/app-gradebook-solid": {
       "group": "features",
       "source": "packages/app/features/gradebook-solid",
       "sourceSha256": "3923100cca47202b3f779dc142b7edcf992d0c14e9b2d181a7750b0e55df6775",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook normalizes bounds and formats finite and missing grades"
+        },
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook renders all columns, identifies the clicked cell and shows GPA trend"
+        }
+      ]
     },
     "@molecule/app-gradebook-svelte": {
       "group": "features",
       "source": "packages/app/features/gradebook-svelte",
       "sourceSha256": "4dd9efc6374ea71eb4ab410fb6f56a6beaff02202ee1ddc9ce5590cfbe453bf7",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook normalizes bounds and formats finite and missing grades"
+        },
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook renders all columns, identifies the clicked cell and shows GPA trend"
+        }
+      ]
     },
     "@molecule/app-gradebook-vue": {
       "group": "features",
       "source": "packages/app/features/gradebook-vue",
       "sourceSha256": "61ba2d6d35b0d0b4a91d24d2afaaabd6923e66caee94145297ff9b3798897172",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook normalizes bounds and formats finite and missing grades"
+        },
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "gradebook renders all columns, identifies the clicked cell and shows GPA trend"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-angular": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-angular",
       "sourceSha256": "f8c70af5c6c03fcc1d088999cdd9fe48e376cad2e0167dfd2dacd3aa8f713c00",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "streak trims old dates and preserves zero activity labels and summary"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-react": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-react",
       "sourceSha256": "779d23bdb062dfc8e5c8fe5634e2e3100f521798835ff607b53134f24177d69f",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "streak trims old dates and preserves zero activity labels and summary"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-solid": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-solid",
       "sourceSha256": "60f784d58515f25433c72a0b3221dda4b0fdd66f605ed280e2dd513cdd61f03e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "streak trims old dates and preserves zero activity labels and summary"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-svelte": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-svelte",
       "sourceSha256": "469551fc0d62424bc41f06df09eab209be7678c8775051daba9ad741375251a7",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "streak trims old dates and preserves zero activity labels and summary"
+        }
+      ]
     },
     "@molecule/app-habit-streak-card-vue": {
       "group": "features",
       "source": "packages/app/features/habit-streak-card-vue",
       "sourceSha256": "8b75835ccb2edf7b73d2e99b3a915f78d542cbe3c5874f1ab829accdce5b521c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "streak trims old dates and preserves zero activity labels and summary"
+        }
+      ]
     },
     "@molecule/app-haptics": {
       "group": "native",
@@ -15243,35 +15368,70 @@
       "source": "packages/app/features/quiz-card-angular",
       "sourceSha256": "43dfa29a669a9d76b28b41b7a20635ea7340fe703bbd3d10953ab2f2f2422363",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "quiz gates submission, reveals feedback only after commitment and prevents resubmission"
+        }
+      ]
     },
     "@molecule/app-quiz-card-react": {
       "group": "features",
       "source": "packages/app/features/quiz-card-react",
       "sourceSha256": "4826691f2dc16847368f43adf6655862e7ae68dc0aaa2493aa46c129986b5e60",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "quiz gates submission, reveals feedback only after commitment and prevents resubmission"
+        }
+      ]
     },
     "@molecule/app-quiz-card-solid": {
       "group": "features",
       "source": "packages/app/features/quiz-card-solid",
       "sourceSha256": "1743f065f606867cd0f585a8df2a1be6a0e8a06ba8e1ae6374885f64256703f2",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "quiz gates submission, reveals feedback only after commitment and prevents resubmission"
+        }
+      ]
     },
     "@molecule/app-quiz-card-svelte": {
       "group": "features",
       "source": "packages/app/features/quiz-card-svelte",
       "sourceSha256": "ac1827009c19b2a176929cff17063766f3cc921f53fd4c67700e75b1dd1f6069",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "quiz gates submission, reveals feedback only after commitment and prevents resubmission"
+        }
+      ]
     },
     "@molecule/app-quiz-card-vue": {
       "group": "features",
       "source": "packages/app/features/quiz-card-vue",
       "sourceSha256": "d03194b68307b917f0058b51bc6fa67f3ed8420c11ad99a6c6db3685977dbe67",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/learning.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/learning_test.dart",
+          "case": "quiz gates submission, reveals feedback only after commitment and prevents resubmission"
+        }
+      ]
     },
     "@molecule/app-rating-display-angular": {
       "group": "features",
