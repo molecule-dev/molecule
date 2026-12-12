@@ -1,10 +1,12 @@
 defmodule MoleculeWeb.Application do
   use Application
+  alias Molecule.Lifecycle
 
   @impl true
   def start(_type, _args) do
     Supervisor.start_link(
       [
+        %{id: MoleculeWeb.Lifecycle, start: {__MODULE__, :start_lifecycle, []}},
         MoleculeWeb.Limits,
         {Registry, keys: :duplicate, name: MoleculeWeb.Rooms},
         {Phoenix.PubSub, name: MoleculeWeb.PubSub},
@@ -13,5 +15,26 @@ defmodule MoleculeWeb.Application do
       strategy: :one_for_one,
       name: MoleculeWeb.Supervisor
     )
+  end
+
+  @doc false
+  def start_lifecycle do
+    with {:ok, pid} <- Lifecycle.OTP.start_link(name: MoleculeWeb.Lifecycle) do
+      if Molecule.Bond.get("process-lifecycle") in [nil, {Lifecycle.OTP, MoleculeWeb.Lifecycle}] do
+        Lifecycle.set_provider(Lifecycle.OTP, MoleculeWeb.Lifecycle)
+      end
+
+      Lifecycle.mark_ready()
+      {:ok, pid}
+    end
+  end
+
+  @impl true
+  def prep_stop(state) do
+    Lifecycle.start_draining("shutdown")
+    Lifecycle.run_drain_hooks("shutdown")
+    Lifecycle.wait_for_requests_to_drain(5000)
+    Lifecycle.run_shutdown_hooks("shutdown")
+    state
   end
 end

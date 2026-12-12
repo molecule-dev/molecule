@@ -1389,5 +1389,46 @@
         "path": "elixir/apps/molecule_core/test/weather_test.exs"
       }
     ]
+  },
+  "@molecule/api-logger": {
+    "status": "verified",
+    "implementation": ["elixir/apps/molecule_core/lib/logger.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "lazy threshold, all log levels and sink replacement match npm",
+        "path": "elixir/apps/molecule_core/test/logger_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/lifecycle.ex",
+      "elixir/apps/molecule_web/lib/router.ex",
+      "elixir/apps/molecule_web/lib/molecule_web/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "queued registrations, probes, timeouts, drain ordering and shutdown match npm",
+        "path": "elixir/apps/molecule_web/test/lifecycle_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle-express": {
+    "status": "partial",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/lifecycle.ex",
+      "elixir/apps/molecule_web/lib/router.ex",
+      "elixir/apps/molecule_web/lib/molecule_web/application.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "queued registrations, probes, timeouts, drain ordering and shutdown match npm",
+        "path": "elixir/apps/molecule_web/test/lifecycle_test.exs"
+      }
+    ]
   }
 }

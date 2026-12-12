@@ -3070,7 +3070,15 @@
       "source": "packages/api/core/logger",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "lazy threshold, all log levels and sink replacement match npm",
+          "path": "elixir/apps/molecule_core/test/logger_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/logger.ex"]
     },
     "@molecule/api-logger-axiom": {
       "group": "bonds",
@@ -3819,14 +3827,38 @@
       "source": "packages/api/core/process-lifecycle",
       "version": "1.2.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "queued registrations, probes, timeouts, drain ordering and shutdown match npm",
+          "path": "elixir/apps/molecule_web/test/lifecycle_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/lifecycle.ex",
+        "elixir/apps/molecule_web/lib/router.ex",
+        "elixir/apps/molecule_web/lib/molecule_web/application.ex"
+      ]
     },
     "@molecule/api-process-lifecycle-express": {
       "group": "bonds",
       "source": "packages/api/bonds/process-lifecycle/express",
       "version": "1.3.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-process-lifecycle"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "queued registrations, probes, timeouts, drain ordering and shutdown match npm",
+          "path": "elixir/apps/molecule_web/test/lifecycle_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/lifecycle.ex",
+        "elixir/apps/molecule_web/lib/router.ex",
+        "elixir/apps/molecule_web/lib/molecule_web/application.ex"
+      ]
     },
     "@molecule/api-project-archive": {
       "group": "core",

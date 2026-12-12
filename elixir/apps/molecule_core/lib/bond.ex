@@ -60,7 +60,7 @@ defmodule Molecule.Bond do
 
   defp dispatch(type, op, args, fallback) do
     case get(type) do
-      nil -> fallback.()
+      value when value in [nil, :console] -> fallback.()
       {mod, opts} -> apply(mod, op, [opts | args])
       mod when is_atom(mod) -> apply(mod, op, args)
       callbacks -> apply(Map.fetch!(callbacks, op), args)
@@ -70,7 +70,11 @@ defmodule Molecule.Bond do
   defp console(level, args) do
     minimum = System.get_env("LOG_LEVEL", "info") |> String.downcase()
     threshold = Enum.find_index(@priorities, &(&1 == minimum)) || 2
+    console(level, args, threshold)
+  end
 
+  @doc false
+  def console(level, args, threshold) do
     if Enum.find_index(@priorities, &(&1 == Atom.to_string(level))) >= threshold do
       device = if level in [:warn, :error, :trace], do: :stderr, else: :stdio
 

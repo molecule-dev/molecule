@@ -35,12 +35,50 @@ defmodule MoleculeWeb.Router do
 
   scope "/" do
     pipe_through(:api)
+    get("/health/live", MoleculeWeb.HealthController, :live)
+    get("/health/ready", MoleculeWeb.HealthController, :ready)
     get("/health", MoleculeWeb.HealthController, :show)
   end
 end
 
 defmodule MoleculeWeb.HealthController do
   use Phoenix.Controller, formats: [:json]
+  alias Molecule.Lifecycle
+
+  def live(conn, _) do
+    r = Lifecycle.live()
+
+    body = %{
+      status: if(r.live, do: "live", else: "not_live"),
+      uptimeMs: r.uptimeMs,
+      checks: r.checks
+    }
+
+    probe(conn, r.live, body)
+  end
+
+  def ready(conn, _) do
+    r = Lifecycle.ready()
+
+    status =
+      cond do
+        r.ready -> "ready"
+        r.draining -> "draining"
+        true -> "not_ready"
+      end
+
+    body = Map.take(r, [:state, :warm, :inFlightRequests, :checks]) |> Map.put(:status, status)
+    conn = if r.draining, do: put_resp_header(conn, "connection", "close"), else: conn
+    probe(conn, r.ready, body)
+  end
+
+  defp probe(conn, ok, body),
+    do:
+      conn
+      |> put_resp_header("cache-control", "no-store")
+      |> put_status(if(ok, do: 200, else: 503))
+      |> json(body)
+
   def show(conn, _), do: json(conn, %{status: "ok"})
 end
 
@@ -48,11 +86,36 @@ defmodule MoleculeWeb.ErrorJSON do
   def render(template, _), do: %{error: Phoenix.Controller.status_message_from_template(template)}
 end
 
+defmodule MoleculeWeb.TrackedRouter do
+  @behaviour Plug
+  alias Molecule.Lifecycle
+  @impl true
+  def init(opts), do: MoleculeWeb.Router.init(opts)
+  @impl true
+  def call(%{request_path: path} = conn, opts) when path in ["/health/live", "/health/ready"],
+    do: MoleculeWeb.Router.call(conn, opts)
+
+  def call(conn, opts) do
+    release = Lifecycle.begin_request()
+
+    try do
+      conn =
+        if Lifecycle.draining?(),
+          do: Plug.Conn.put_resp_header(conn, "connection", "close"),
+          else: conn
+
+      MoleculeWeb.Router.call(conn, opts)
+    after
+      release.()
+    end
+  end
+end
+
 defmodule MoleculeWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :molecule_web
   plug(Plug.RequestId)
   plug(Plug.Parsers, parsers: [:urlencoded, :multipart, :json], json_decoder: Jason)
-  plug(MoleculeWeb.Router)
+  plug(MoleculeWeb.TrackedRouter)
 end
 
 defmodule MoleculeWeb.ModelController do
