@@ -223,6 +223,7 @@
   "@molecule/api-resource-ai-models",
   "@molecule/api-resource-comment",
   "@molecule/api-resource-device",
+  "@molecule/api-resource-task",
   "@molecule/api-resource-user",
   "@molecule/api-scheduler",
   "@molecule/api-screenshots",

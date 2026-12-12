@@ -299,6 +299,64 @@ final class UsersTest extends TestCase
         }
     }
 
+    public function test_tasks(): void
+    {
+        if (! is_dir(__DIR__.'/../integration/published/node_modules')) {
+            self::markTestSkipped('Requires published SQLite contracts');
+        }
+        $node = new Process(['node', __DIR__.'/../integration/published/tasks.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $cases = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertCount(36, $cases);
+        $cookies = $map = $times = [];
+        foreach (['11111111-1234-4234-8234-111111111111', '22222222-1234-4234-8234-222222222222'] as $who) {
+            $account = $this->send('POST', '', ['email' => $who.'@example.test', 'password' => bin2hex(random_bytes(16))])->assertCreated();
+            $cookies[$who] = ['token' => $account->json('accessToken')];
+        }
+        foreach ($cases as $index => $case) {
+            $path = $case['path'];
+            $data = $case['body'];
+            if ($path === '/:id') {
+                $path = '/'.$map[$data['id']];
+                $data = $data['patch'] ?? [];
+            }
+            $url = '/api/tasks'.rtrim($path, '/').'?'.http_build_query($case['query']);
+            $request = Request::create(strtr($url, $map), strtoupper($case['method']), [], $cookies[$case['who']] ?? [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost'], strtr(json_encode((object) $data, JSON_THROW_ON_ERROR), $map));
+            $response = TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
+            $response->assertStatus($case['status']);
+            if ($case['status'] === 204) {
+                $response->assertNoContent();
+
+                continue;
+            }
+            if ($case['status'] === 201) {
+                $id = $response->json('id');
+                self::assertTrue(Str::isUuid($id));
+                self::assertNotContains($id, $map);
+                $map[$case['response']['id']] = $id;
+            }
+            $expected = json_decode(strtr(json_encode($case['response'], JSON_THROW_ON_ERROR), $map), true, flags: JSON_THROW_ON_ERROR);
+            $actual = $response->json();
+            if ($case['status'] < 300 && ! isset($expected['updated'])) {
+                $list = array_is_list($expected);
+                $rows = $list ? $expected : [$expected];
+                foreach ($rows as $i => $task) {
+                    $row = $list ? $actual[$i] : $actual;
+                    foreach (['created_at', 'updated_at', 'completed_at'] as $key) {
+                        if ($task[$key] === null) {
+                            continue;
+                        }
+                        self::assertMatchesRegularExpression($key === 'completed_at' ? '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/D' : '/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/D', $row[$key]);
+                        self::assertEqualsWithDelta(strtotime($task[$key]), strtotime($row[$key]), 60);
+                        $times[$task['id']][$key][$task[$key]] ??= $row[$key];
+                        $rows[$i][$key] = $times[$task['id']][$key][$task[$key]];
+                    }
+                }
+                $expected = $list ? $rows : $rows[0];
+            }
+            self::assertSame($expected, $actual, "Published task request $index");
+        }
+    }
+
     public function test_comments(): void
     {
         if (! is_dir(__DIR__.'/../integration/published/node_modules')) {

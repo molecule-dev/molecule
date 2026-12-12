@@ -11,6 +11,7 @@ use Molecule\Comments;
 use Molecule\Devices;
 use Molecule\OAuthLogin;
 use Molecule\Session;
+use Molecule\Tasks;
 use Molecule\Users;
 
 Route::post('users', [Users::class, 'create'])->middleware(AuthLimit::class);
@@ -54,4 +55,13 @@ if (in_array('@molecule/api-resource-comment', config('bonds'), true)) {
     Route::put('comments/{id}', [Comments::class, 'update'])->middleware(Session::class);
     Route::delete('comments/{id}', [Comments::class, 'delete'])->middleware(Session::class);
     Route::get('comments/{id}/replies', [Comments::class, 'replies']);
+}
+
+if (in_array('@molecule/api-resource-task', config('bonds'), true)) {
+    Route::get('tasks', [Tasks::class, 'handle']);
+    Route::post('tasks/reorder', [Tasks::class, 'handle']);
+    Route::get('tasks/{id}', [Tasks::class, 'handle']);
+    Route::post('tasks', [Tasks::class, 'handle']);
+    Route::put('tasks/{id}', [Tasks::class, 'handle']);
+    Route::delete('tasks/{id}', [Tasks::class, 'handle']);
 }

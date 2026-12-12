@@ -123,3 +123,23 @@ if (! Schema::hasTable('audit_log')) {
         $table->string('timestamp')->index();
     });
 }
+
+if (! Schema::hasTable('tasks')) {
+    Schema::create('tasks', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->uuid('owner_id')->index();
+        $table->uuid('parent_id')->nullable()->index();
+        $table->string('title', 1000);
+        $table->text('description')->nullable();
+        $table->smallInteger('priority')->default(4);
+        $table->date('due_date')->nullable()->index();
+        $table->string('due_time', 8)->nullable();
+        $table->string('recurrence_rule')->nullable();
+        $table->double('position')->default(0);
+        $table->boolean('is_completed')->default(false)->index();
+        $table->string('completed_at')->nullable();
+        $table->timestamp('created_at')->useCurrent();
+        $table->timestamp('updated_at')->useCurrent();
+        $table->index(['owner_id', 'is_completed', 'position']);
+    });
+}

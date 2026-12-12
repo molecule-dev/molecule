@@ -60,3 +60,26 @@ For parameterized SQL, resolve `Molecule\Core\Database`. Its `query` method acce
 The Redis provider uses the published BullMQ queue prefix and message envelope. Pull reads peek at waiting jobs. Call `ack()` to remove a job. A pull `nack()` leaves the job waiting. A subscriber acknowledges on return and retries rejected work up to three attempts with exponential backoff. Keep handlers idempotent and shorter than the 30-second worker lock. The PHP worker does not renew locks during long callbacks.
 
 Use unique, nonnumeric job IDs without colons. Queue bookkeeping names such as `delayed` and `wait` are reserved. Queues created by the earlier PHP draft used a different Redis namespace. Drain those queues with the older worker before switching.
+
+## Sessions and task routes
+
+The authenticated API accepts a signed JWT in the Authorization header or a session cookie. Set `AUTH_SCHEME` to customize the header label. A non-Bearer scheme disables cookie sessions. The API verifies the signature, expiry and active device before serving protected data. A successful request can refresh a session after `JWT_REFRESH_TIME` milliseconds. The user middleware defaults to 30 minutes. Signing out revokes the device and invalidates the refreshed token as well.
+
+Inject `@molecule/api-resource-task` and run `php bin/migrate.php` to enable tasks. The API takes ownership from the authenticated session. A request for someone else’s task returns 404. Reordering skips IDs that belong to another user.
+
+| Method | Path                 | Behavior                                                                                                                             |
+| ------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/api/tasks`         | Accepts a required title and optional task fields. The default priority is 4.                                                        |
+| GET    | `/api/tasks`         | Orders by descending priority and ascending position. Supports `completed`, `parent_id`, `due_date`, `filter`, `limit` and `offset`. |
+| GET    | `/api/tasks/{id}`    | Returns one task.                                                                                                                    |
+| PUT    | `/api/tasks/{id}`    | Updates supplied fields. Set `is_completed` to change the completion state.                                                          |
+| POST   | `/api/tasks/reorder` | Accepts a `tasks` array of objects with `id` and `position`. Returns the number updated.                                             |
+| DELETE | `/api/tasks/{id}`    | Returns 204 on success.                                                                                                              |
+
+## Permissions
+
+Use `app(\Molecule\Core\Permissions::class)` to manage roles and check access. The custom provider supports scoped assignments and context conditions. The default Casbin model enforces role-based permissions. It rejects scopes and conditional permissions so a conditional grant cannot silently become unconditional. Both default providers keep role metadata in memory. Configure a persistent policy adapter separately if permissions must survive process restarts.
+
+## Hosted services
+
+The hosted Molecule providers read `MOLECULE_API_KEY` and optionally `MOLECULE_SERVICES_URL`. Give the project key the relevant broker scope. Use HTTPS for public endpoints. Local development also accepts HTTP on loopback and private networks. For example, after injecting `@molecule/api-ai-summarization-molecule`, call `app(\Molecule\Core\AISummarization::class)->requireProvider()->summarize(['text' => $text, 'format' => 'tldr'])`. The contract suite compares published npm packages with fixture transports. A pass on those tests provides no live billing or account entitlement check.

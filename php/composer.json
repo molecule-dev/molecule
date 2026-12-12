@@ -231,6 +231,7 @@
     "molecule/api-resource-ai-models": "^0.1",
     "molecule/api-resource-comment": "^0.1",
     "molecule/api-resource-device": "^0.1",
+    "molecule/api-resource-task": "^0.1",
     "molecule/api-resource-user": "^0.1",
     "molecule/api-scheduler": "^0.1",
     "molecule/api-screenshots": "^0.1",

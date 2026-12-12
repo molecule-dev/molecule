@@ -6706,7 +6706,19 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/resource-task/src/TaskInput.php",
+        "php/packages/resource-task/src/Tasks.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_tasks"
+        }
+      ],
+      "composer": "molecule/api-resource-task"
     },
     "@molecule/api-resource-template": {
       "group": "resources",

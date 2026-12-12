@@ -2612,6 +2612,19 @@
       }
     ]
   },
+  "@molecule/api-resource-task": {
+    "implementation": [
+      "php/packages/resource-task/src/TaskInput.php",
+      "php/packages/resource-task/src/Tasks.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_tasks"
+      }
+    ]
+  },
   "@molecule/api-scheduler": {
     "implementation": ["php/packages/scheduler/src/Core/Scheduler.php"],
     "checks": [

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5933079274e663b62e92bc5fea31c0ba",
+    "content-hash": "7b6fd5b1370bb9d9cff1835d63df8bdb",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -8340,6 +8340,37 @@
                 "Apache-2.0"
             ],
             "description": "Device resource types and schema for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-task",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-task",
+                "reference": "f98d92ff8386adf16af45ecca216a5412a0b3d53"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-middleware-validation": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Owner-scoped task CRUD with subtasks, priorities, due dates, position ordering",
             "transport-options": {
                 "symlink": true,
                 "relative": true
