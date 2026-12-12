@@ -67,12 +67,12 @@ def inventory(passed):
                 if claim["status"] == "verified":
                     if not claim["evidence"] or claim["sourceSha256"] != entry["sourceSha256"]:
                         raise ValueError(f"{name}: missing or outdated evidence")
-                    for test in claim["evidence"]:
-                        key = (test["path"], test["case"])
-                        if not key[0].endswith("_test.dart") or not (HERE / key[0]).is_file() or not key[1]:
-                            raise ValueError(key)
-                        if passed is not None and key not in passed:
-                            raise ValueError(f"{name}: no passing result for {key}")
+                for test in claim.get("evidence", []):
+                    key = (test["path"], test["case"])
+                    if not key[0].endswith("_test.dart") or not (HERE / key[0]).is_file() or not key[1]:
+                        raise ValueError(key)
+                    if passed is not None and key not in passed:
+                        raise ValueError(f"{name}: no passing result for {key}")
                 entry.update(status=claim["status"], implementation=claim["implementation"],
                              evidence=claim.get("evidence", []))
             packages[name] = entry

@@ -15,7 +15,9 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     required this.radius,
     required this.contentWidth,
     required this.formWidth,
+    this.glass = false,
   });
+  final bool glass;
   final double gap, smallGap, largeGap, radius, contentWidth, formWidth;
   static MoleculeTheme of(BuildContext context) =>
       Theme.of(context).extension<MoleculeTheme>() ??
@@ -33,6 +35,28 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
       contentWidth: px('breakpoints', 'laptop'),
       formWidth: px('breakpoints', 'mobileL'),
     );
+  }
+
+  double get badgeOffset => smallGap / 2;
+  double get dotOffset => smallGap / 4;
+  double get readingTrackHeight => largeGap / 8;
+  double trackHeight(String size) => switch (size) {
+    'small' => smallGap / 2,
+    'large' => gap,
+    _ => smallGap,
+  };
+  double ratingSize(String size) => switch (size) {
+    'small' => gap - smallGap / 2,
+    'large' => gap + smallGap / 2,
+    _ => gap,
+  };
+  Color tone(BuildContext context, String name) {
+    final scheme = Theme.of(context).colorScheme;
+    if (name == 'primary') return scheme.primary;
+    if (name == 'error') return scheme.error;
+    final index = scheme.brightness == Brightness.dark ? 1 : 0;
+    final hex = _themes[index + (glass ? 2 : 0)]['colors'][name] as String;
+    return Color(int.parse('ff${hex.substring(1)}', radix: 16));
   }
 
   static ThemeData _build(int index) {
@@ -67,12 +91,13 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     return ThemeData(
       colorScheme: scheme,
       scaffoldBackgroundColor: color('background'),
-      extensions: [_dimensions(data)],
+      extensions: [_dimensions(data).copyWith(glass: index >= 2)],
     );
   }
 
   @override
   MoleculeTheme copyWith({
+    bool? glass,
     double? gap,
     double? smallGap,
     double? largeGap,
@@ -80,6 +105,7 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
     double? contentWidth,
     double? formWidth,
   }) => MoleculeTheme(
+    glass: glass ?? this.glass,
     gap: gap ?? this.gap,
     smallGap: smallGap ?? this.smallGap,
     largeGap: largeGap ?? this.largeGap,
@@ -91,6 +117,7 @@ class MoleculeTheme extends ThemeExtension<MoleculeTheme> {
   MoleculeTheme lerp(MoleculeTheme? other, double t) {
     if (other == null) return this;
     return MoleculeTheme(
+      glass: t < .5 ? glass : other.glass,
       gap: lerpDouble(gap, other.gap, t)!,
       smallGap: lerpDouble(smallGap, other.smallGap, t)!,
       largeGap: lerpDouble(largeGap, other.largeGap, t)!,

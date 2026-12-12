@@ -81,7 +81,17 @@ class Alert extends StatelessWidget {
   );
 }
 
+typedef EmptyView = ({String title, String? description, Widget action});
+
 class EmptyState extends StatelessWidget {
+  factory EmptyState.fromView(EmptyView view, {Key? key, IconData? icon}) =>
+      EmptyState(
+        key: key,
+        title: view.title,
+        description: view.description,
+        action: view.action,
+        icon: icon,
+      );
   const EmptyState({
     super.key,
     required this.title,

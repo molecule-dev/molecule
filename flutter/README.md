@@ -33,3 +33,19 @@ passing test case including group names and the test path relative to this
 directory. Regenerate with `python3 scripts/parity.py --reports "$reports"`
 and format the two manifests using Prettier with `--ignore-path /dev/null`.
 CI compares their parsed content and fails on stale or missing evidence.
+
+## Native equivalents
+
+Several app features expose the same behavior through Angular, React, Solid,
+Svelte and Vue. A shared Flutter widget implements that behavior once. The
+inventory retains separate source hashes and connects each corresponding
+entry to the same named widget test where the contracts match. Styling hooks
+use the Flutter theme, slot content uses widgets and accessible names use the
+semantics tree. A verified native equivalent covers the public behavior in
+Flutter. It does not expose a JavaScript framework adapter or an HTML DOM.
+
+The optional features library accepts caller-owned chart data, editor and
+video controllers, map tile sources and a bounded multipart upload client.
+Configure the relevant platform permissions before using the camera or
+location provider. Platform channel tests cover the Dart boundary. They do
+not establish camera or GPS behavior on a physical device.

@@ -921,35 +921,85 @@
       "source": "packages/app/features/avatar-stack-angular",
       "sourceSha256": "14ad5c50d6f85d52c9f4947132123a28cc79dea848d1a316250b93560f409652",
       "version": "1.2.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/badges.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-react": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-react",
       "sourceSha256": "5d8553154ae1efac211ce9c4595d2622c6d06ef44525c1d74c4ad9e0da350915",
       "version": "5.0.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/badges.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-solid": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-solid",
       "sourceSha256": "f8b04341e6e2edb18603ffee198cd0106bc74fd7dd088b26ad4944333a012aae",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/badges.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-svelte": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-svelte",
       "sourceSha256": "a2898977628539c01e9fa57fe7da94925b834b7cc57f90c1a7fbe4417fc8ab68",
       "version": "1.2.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/badges.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        }
+      ]
     },
     "@molecule/app-avatar-stack-vue": {
       "group": "features",
       "source": "packages/app/features/avatar-stack-vue",
       "sourceSha256": "81b0e42aae64c170db24507317210aac116716ac7601ea6d905ce6b13f3fb7db",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/badges.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "avatar stack overflow, alternatives, names and linked user chip"
+        }
+      ]
     },
     "@molecule/app-badge": {
       "group": "native",
@@ -1124,35 +1174,70 @@
       "source": "packages/app/features/breadcrumb-angular",
       "sourceSha256": "d6f26f526399f52e04ffe091ab34d53d67dd61acb2176e2761a03a49cb68aaa5",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "breadcrumb makes only linked ancestors actionable and handles navigation"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-react": {
       "group": "features",
       "source": "packages/app/features/breadcrumb-react",
       "sourceSha256": "7cae6142593ecdd2fc37ae69d9d885f2d16d7651bea4ff16f937dccc44f780c4",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "breadcrumb makes only linked ancestors actionable and handles navigation"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-solid": {
       "group": "features",
       "source": "packages/app/features/breadcrumb-solid",
       "sourceSha256": "be95eb92bc276d9cbe054e4aa3ff1e27d5a8574f8a0c6178e717f2c20a829aee",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "breadcrumb makes only linked ancestors actionable and handles navigation"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-svelte": {
       "group": "features",
       "source": "packages/app/features/breadcrumb-svelte",
       "sourceSha256": "7094d8877178a63b0dcd9d4f1bd4b649ee2ded2d2ef54bfbaa35cdb305ed60b1",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "breadcrumb makes only linked ancestors actionable and handles navigation"
+        }
+      ]
     },
     "@molecule/app-breadcrumb-vue": {
       "group": "features",
       "source": "packages/app/features/breadcrumb-vue",
       "sourceSha256": "97230db65181510c3c5958771c6f878e57c4ba8f2d57496770326ecc98964d9b",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "breadcrumb makes only linked ancestors actionable and handles navigation"
+        }
+      ]
     },
     "@molecule/app-brightness": {
       "group": "native",
@@ -2565,35 +2650,85 @@
       "source": "packages/app/features/empty-state-angular",
       "sourceSha256": "916e041b3d1626dc711f64237af9becca491d2630d8da80fecc7faaa23273019",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/summary.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        }
+      ]
     },
     "@molecule/app-empty-state-react": {
       "group": "features",
       "source": "packages/app/features/empty-state-react",
       "sourceSha256": "76d9999dab8163478bc5b8573cc6a206bd539a97e166e90c929587897c6cd81b",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/summary.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        }
+      ]
     },
     "@molecule/app-empty-state-solid": {
       "group": "features",
       "source": "packages/app/features/empty-state-solid",
       "sourceSha256": "8bb857fa9c86136987b1dcb2a035b2a30e25d1da788d83b13ff185e89207e193",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/summary.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        }
+      ]
     },
     "@molecule/app-empty-state-svelte": {
       "group": "features",
       "source": "packages/app/features/empty-state-svelte",
       "sourceSha256": "7b1d542e3983508644649920b3f804965a6e72e87729cef7622aa6b5fcce847c",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/summary.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        }
+      ]
     },
     "@molecule/app-empty-state-vue": {
       "group": "features",
       "source": "packages/app/features/empty-state-vue",
       "sourceSha256": "e21a87333cd8d53fee51dd10a8da2281afe725a674f3814c55e89acf898314ba",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_ui/lib/src/summary.dart",
+        "packages/molecule_ui/lib/src/feedback.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "empty state and call to action support optional content, action and layout"
+        }
+      ]
     },
     "@molecule/app-exif-panel-angular": {
       "group": "features",
@@ -8396,35 +8531,70 @@
       "source": "packages/app/features/notification-badge-angular",
       "sourceSha256": "c8f2ec3ddd84a1ee79728ccb0d99a496eb6eda52c7857709f76ec0833fb23ee0",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "notification count preserves full accessible label and hides zero across placements"
+        }
+      ]
     },
     "@molecule/app-notification-badge-react": {
       "group": "features",
       "source": "packages/app/features/notification-badge-react",
       "sourceSha256": "bfde167a3cecfd281762d346149542394c32d01bd58bb36027d932d5af108f3b",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "notification count preserves full accessible label and hides zero across placements"
+        }
+      ]
     },
     "@molecule/app-notification-badge-solid": {
       "group": "features",
       "source": "packages/app/features/notification-badge-solid",
       "sourceSha256": "da4aad1af6edff01572dd84b56a80b877f2f06599607d64833cb4419a3e61aec",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "notification count preserves full accessible label and hides zero across placements"
+        }
+      ]
     },
     "@molecule/app-notification-badge-svelte": {
       "group": "features",
       "source": "packages/app/features/notification-badge-svelte",
       "sourceSha256": "69c1611f5a33dd82b986c9e413351b41f418578f74bb5ce66add4af9bf662b5c",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "notification count preserves full accessible label and hides zero across placements"
+        }
+      ]
     },
     "@molecule/app-notification-badge-vue": {
       "group": "features",
       "source": "packages/app/features/notification-badge-vue",
       "sourceSha256": "b8d27ad71fb6f2c9500bc932a7ad60dacbd5a8ca7bae590178dbb00cfc29fbca",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "notification count preserves full accessible label and hides zero across placements"
+        }
+      ]
     },
     "@molecule/app-notification-center": {
       "group": "core",
@@ -8832,35 +9002,70 @@
       "source": "packages/app/features/pagination-bar-angular",
       "sourceSha256": "d577a29b85269eed9cbcdc585651dbd5e2ee7deb252691ac7c1c52d5fc6061a8",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "page window, next, previous, localized range, page size and boundary behavior"
+        }
+      ]
     },
     "@molecule/app-pagination-bar-react": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-react",
       "sourceSha256": "9e44738eea5e13dc1d7a8131fa77ee8a173626bd8d9616e2d86c513429055520",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "page window, next, previous, localized range, page size and boundary behavior"
+        }
+      ]
     },
     "@molecule/app-pagination-bar-solid": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-solid",
       "sourceSha256": "5618ac1444ed34ee0b36bc41a345a8a3c661f854e2a36762368801e9021c20b9",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "page window, next, previous, localized range, page size and boundary behavior"
+        }
+      ]
     },
     "@molecule/app-pagination-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-svelte",
       "sourceSha256": "b47221de3e5df2ca76209bc855263721125bcc94b0de81e67d656b26729435dd",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "page window, next, previous, localized range, page size and boundary behavior"
+        }
+      ]
     },
     "@molecule/app-pagination-bar-vue": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-vue",
       "sourceSha256": "ff6e369c911a52ea208b02ea4a41e4c1da6c918642ff1ea20c686657bb96c0f5",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "page window, next, previous, localized range, page size and boundary behavior"
+        }
+      ]
     },
     "@molecule/app-password-generator-angular": {
       "group": "features",
@@ -9161,35 +9366,70 @@
       "source": "packages/app/features/progress-bar-angular",
       "sourceSha256": "d7f411420f163c04e5bcd60baf07c513a2f50c25e0c38dd347df82f95f991556",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "progress clamps value, handles zero max, labels track and composes card"
+        }
+      ]
     },
     "@molecule/app-progress-bar-react": {
       "group": "features",
       "source": "packages/app/features/progress-bar-react",
       "sourceSha256": "22e9b468dca0769a45cdeefe414b84d3a454cbf7a934e56524f6d4c5ae063715",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "progress clamps value, handles zero max, labels track and composes card"
+        }
+      ]
     },
     "@molecule/app-progress-bar-solid": {
       "group": "features",
       "source": "packages/app/features/progress-bar-solid",
       "sourceSha256": "627bff21407123c3a7be57e1faff3e7ed552afee0abbf6522e2879096dc4d715",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "progress clamps value, handles zero max, labels track and composes card"
+        }
+      ]
     },
     "@molecule/app-progress-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/progress-bar-svelte",
       "sourceSha256": "3335dda09b2373775270f9cd76a6f698af187424497626938d6ba5bec7ef3bdc",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "progress clamps value, handles zero max, labels track and composes card"
+        }
+      ]
     },
     "@molecule/app-progress-bar-vue": {
       "group": "features",
       "source": "packages/app/features/progress-bar-vue",
       "sourceSha256": "2dd79e6261fb61eab133e59b6bc13deea0e53cbba7bd09cb36eb148de4307916",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "progress clamps value, handles zero max, labels track and composes card"
+        }
+      ]
     },
     "@molecule/app-progress-rings-angular": {
       "group": "features",
@@ -9399,35 +9639,70 @@
       "source": "packages/app/features/rating-display-angular",
       "sourceSha256": "0c5c68faea96411d5d467a090e9ea448b239e41e4866fa3e103cd2f52001798c",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "rating supports exact fractional fill and accessible interactive reviews"
+        }
+      ]
     },
     "@molecule/app-rating-display-react": {
       "group": "features",
       "source": "packages/app/features/rating-display-react",
       "sourceSha256": "74cee1168b296cf0eea513e2a3f4739887a8d031e73f76ae0027e610090d2d2c",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "rating supports exact fractional fill and accessible interactive reviews"
+        }
+      ]
     },
     "@molecule/app-rating-display-solid": {
       "group": "features",
       "source": "packages/app/features/rating-display-solid",
       "sourceSha256": "a8f96c9ac1d55d71cb3a3035f53fb654414bf5bbbd693884f74ff5a49ccb8d2b",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "rating supports exact fractional fill and accessible interactive reviews"
+        }
+      ]
     },
     "@molecule/app-rating-display-svelte": {
       "group": "features",
       "source": "packages/app/features/rating-display-svelte",
       "sourceSha256": "0d9aaef0d0b132d3348cbd0d0ad8769bae94af40fd103b5ad570a67a0b95ddd4",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "rating supports exact fractional fill and accessible interactive reviews"
+        }
+      ]
     },
     "@molecule/app-rating-display-vue": {
       "group": "features",
       "source": "packages/app/features/rating-display-vue",
       "sourceSha256": "84bd0e392925f321fbb4e9986945941b80c587c19dc0f8ccbbb0370a6aea903e",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/summary_test.dart",
+          "case": "rating supports exact fractional fill and accessible interactive reviews"
+        }
+      ]
     },
     "@molecule/app-rating-form-angular": {
       "group": "features",
@@ -9490,35 +9765,70 @@
       "source": "packages/app/features/reading-progress-bar-angular",
       "sourceSha256": "56504184269c09523e38723d70afe632b6a7d8b35997b97700a49b4b9293f102",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "reading tracks scroll extent, article clipping, full viewport and disposal"
+        }
+      ]
     },
     "@molecule/app-reading-progress-bar-react": {
       "group": "features",
       "source": "packages/app/features/reading-progress-bar-react",
       "sourceSha256": "b1ba8d52f7c8fce24c794c33ac6a3f07ab8fcabb945845b3f91a50940b7b317f",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "reading tracks scroll extent, article clipping, full viewport and disposal"
+        }
+      ]
     },
     "@molecule/app-reading-progress-bar-solid": {
       "group": "features",
       "source": "packages/app/features/reading-progress-bar-solid",
       "sourceSha256": "cc828c7d6f67634507b3ded2ed8769836fea554a6591b280dc0b6d5d762c68cf",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "reading tracks scroll extent, article clipping, full viewport and disposal"
+        }
+      ]
     },
     "@molecule/app-reading-progress-bar-svelte": {
       "group": "features",
       "source": "packages/app/features/reading-progress-bar-svelte",
       "sourceSha256": "7436541aebfa9dcf1bb80e5ccbd5d309e1d2cf93599d2870c6ba8b3da5835ac7",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "reading tracks scroll extent, article clipping, full viewport and disposal"
+        }
+      ]
     },
     "@molecule/app-reading-progress-bar-vue": {
       "group": "features",
       "source": "packages/app/features/reading-progress-bar-vue",
       "sourceSha256": "943b97b506168fb9422fe1f887b582a1d5beadbcc4629b46a0377b0a0be83292",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/paging.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/paging_test.dart",
+          "case": "reading tracks scroll extent, article clipping, full viewport and disposal"
+        }
+      ]
     },
     "@molecule/app-realtime": {
       "group": "core",
@@ -10556,35 +10866,70 @@
       "source": "packages/app/features/status-badge-angular",
       "sourceSha256": "c7d224203b40a2af2ec1dd1d4d4e71dc1d89605d18d209703d622d7f301c0cab",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "status variants resolve tokens, optional icon, uppercase and pill dot"
+        }
+      ]
     },
     "@molecule/app-status-badge-react": {
       "group": "features",
       "source": "packages/app/features/status-badge-react",
       "sourceSha256": "3b3fa1276f7fc4c1f7081e67f1f6670745a5652496f5d72d55703f154c8a189c",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "status variants resolve tokens, optional icon, uppercase and pill dot"
+        }
+      ]
     },
     "@molecule/app-status-badge-solid": {
       "group": "features",
       "source": "packages/app/features/status-badge-solid",
       "sourceSha256": "4d78ddbb5d8ae1991c6e9a6e1eb707ed09a8df76127134aabb5c152336547605",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "status variants resolve tokens, optional icon, uppercase and pill dot"
+        }
+      ]
     },
     "@molecule/app-status-badge-svelte": {
       "group": "features",
       "source": "packages/app/features/status-badge-svelte",
       "sourceSha256": "4c74ffa73442c0840df4c3728f89be0b08f407d9ea5113b7a0cb23167e72877b",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "status variants resolve tokens, optional icon, uppercase and pill dot"
+        }
+      ]
     },
     "@molecule/app-status-badge-vue": {
       "group": "features",
       "source": "packages/app/features/status-badge-vue",
       "sourceSha256": "dcef7f82c3f03fc293472ec9c2a56667e26d848842a0f9dc1f0c17a1445929ec",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_ui/lib/src/badges.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_ui/test/badges_test.dart",
+          "case": "status variants resolve tokens, optional icon, uppercase and pill dot"
+        }
+      ]
     },
     "@molecule/app-status-bar": {
       "group": "native",

@@ -6,3 +6,6 @@ export 'src/controls.dart';
 export 'src/navigation.dart';
 export 'src/feedback.dart';
 export 'src/selection.dart';
+export 'src/summary.dart';
+export 'src/badges.dart';
+export 'src/paging.dart';
