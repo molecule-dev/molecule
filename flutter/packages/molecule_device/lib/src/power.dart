@@ -4,6 +4,8 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:molecule_core/molecule_core.dart';
 
+import 'transitions.dart';
+
 const batteryBond = Bond<PowerProvider>('battery');
 
 abstract interface class PowerProvider {
@@ -12,11 +14,18 @@ abstract interface class PowerProvider {
 }
 
 class PowerStatus {
-  const PowerStatus(this.level, this.state, {this.lowPowerMode})
-    : assert(level >= 0 && level <= 1);
+  const PowerStatus(
+    this.level,
+    this.state, {
+    this.lowPowerMode,
+    this.chargingTime,
+    this.dischargingTime,
+  }) : assert(level >= 0 && level <= 1);
   final double level;
   final String state;
   final bool? lowPowerMode;
+  final Duration? chargingTime, dischargingTime;
+  bool isAboveThreshold(double minimum) => level > minimum;
   bool get isCharging => state == 'charging';
   bool get isLow => level < .2;
   bool get isCritical => level < .05;
@@ -102,4 +111,101 @@ extension PowerActions on PowerProvider {
 
   Stream<double> below(double threshold) =>
       changes.where((s) => s.level < threshold).map((s) => s.level);
+}
+
+typedef BatteryChange = ({
+  PowerStatus previous,
+  PowerStatus current,
+  bool levelChanged,
+  bool chargingChanged,
+});
+typedef BatteryCapabilities = ({
+  bool supported,
+  bool hasChargingState,
+  bool hasLowPowerMode,
+  bool hasChargingTime,
+  bool hasDischargingTime,
+});
+
+String formatRemainingTime(num seconds) {
+  if (!seconds.isFinite || seconds < 0)
+    return t('battery.remainingUnknown', defaultValue: 'Unknown');
+  final hours = seconds ~/ 3600, minutes = seconds.remainder(3600) ~/ 60;
+  return hours > 0
+      ? t(
+          'battery.remainingTime',
+          values: {'hours': hours, 'minutes': minutes},
+          defaultValue: '{{hours}}h {{minutes}}m',
+        )
+      : t(
+          'battery.remainingMinutes',
+          values: {'minutes': minutes},
+          defaultValue: '{{minutes}}m',
+        );
+}
+
+extension BatteryMonitoring on PowerProvider {
+  Future<double> getLevel() async => (await status()).level;
+  Future<bool> isCharging() async => (await status()).isCharging;
+  Future<bool> isLowPowerMode() async => (await status()).lowPowerMode ?? false;
+  Future<bool> canExecute([double minimum = .2]) async =>
+      (await getLevel()) >= minimum;
+  Future<BatteryCapabilities> getCapabilities() async {
+    PowerStatus? current;
+    try {
+      current = await status();
+    } on MissingPluginException {
+      current = null;
+    } on UnsupportedError {
+      current = null;
+    } on PlatformException {
+      current = null;
+    }
+    return (
+      supported: current != null,
+      hasChargingState: current != null && current.state != 'unknown',
+      hasLowPowerMode: current?.lowPowerMode != null,
+      hasChargingTime: current?.chargingTime != null,
+      hasDischargingTime: current?.dischargingTime != null,
+    );
+  }
+
+  Stream<BatteryChange> get events => transitions(status, changes)
+      .where((pair) {
+        final (:current, :previous) = pair;
+        return previous.level != current.level ||
+            previous.state != current.state ||
+            previous.lowPowerMode != current.lowPowerMode ||
+            previous.chargingTime != current.chargingTime ||
+            previous.dischargingTime != current.dischargingTime;
+      })
+      .map(
+        (pair) => (
+          previous: pair.previous,
+          current: pair.current,
+          levelChanged: pair.previous.level != pair.current.level,
+          chargingChanged: pair.previous.isCharging != pair.current.isCharging,
+        ),
+      );
+  StreamSubscription<BatteryChange> onChange(
+    void Function(BatteryChange) callback,
+  ) => events.listen(callback);
+  StreamSubscription<bool> onChargingChange(void Function(bool) callback) =>
+      events
+          .where((e) => e.chargingChanged)
+          .map((e) => e.current.isCharging)
+          .listen(callback);
+  StreamSubscription<double> onLow(
+    void Function(double) callback, {
+    double threshold = .2,
+  }) => events
+      .where(
+        (e) => e.previous.level >= threshold && e.current.level < threshold,
+      )
+      .map((e) => e.current.level)
+      .listen(callback);
+  StreamSubscription<double> onCritical(
+    void Function(double) callback, {
+    double threshold = .05,
+  }) => onLow(callback, threshold: threshold);
 }

@@ -9,7 +9,16 @@ import 'power.dart';
 
 enum AppState { active, inactive, background, unknown }
 
-enum ConnectionType { wifi, cellular, ethernet, none, unknown }
+enum ConnectionType {
+  wifi,
+  cellular,
+  ethernet,
+  bluetooth,
+  vpn,
+  other,
+  none,
+  unknown,
+}
 
 typedef StateChange = ({AppState current, AppState previous, int timestamp});
 typedef NetworkState = ({

@@ -1448,9 +1448,16 @@
       "source": "packages/app/native/battery",
       "sourceSha256": "196599267a5fbbf8bfffe3a8c98f8d94b74df4b1daf44062fe7831e6cbc2a960",
       "version": "1.0.6",
-      "status": "partial",
-      "implementation": ["packages/molecule_device/lib/src/power.dart"],
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_device/lib/src/power.dart",
+        "packages/molecule_device/lib/src/transitions.dart"
+      ],
       "evidence": [
+        {
+          "path": "packages/molecule_device/test/capabilities_test.dart",
+          "case": "power monitoring retains early samples, reports threshold crossings and releases silent listeners"
+        },
         {
           "path": "packages/molecule_device/test/device_test.dart",
           "case": "power policy honors levels, threshold events, timeout and fallback"
@@ -5257,9 +5264,16 @@
       "source": "packages/app/native/haptics",
       "sourceSha256": "6a1fd427ecf3d8c356ae2c792802814b9b4c06edfb51dd47b8ad54db1b3f2af5",
       "version": "1.0.4",
-      "status": "partial",
-      "implementation": ["packages/molecule_device/lib/src/device.dart"],
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_device/lib/src/haptics.dart",
+        "packages/molecule_device/lib/src/device.dart"
+      ],
       "evidence": [
+        {
+          "path": "packages/molecule_device/test/haptics_test.dart",
+          "case": "haptics map intensities, notification types, durations and pauses to Flutter channels"
+        },
         {
           "path": "packages/molecule_device/test/device_test.dart",
           "case": "platform clipboard and haptic messages"
@@ -10136,9 +10150,31 @@
       "source": "packages/app/native/network",
       "sourceSha256": "51960721e379825ea19c9500b9617cfa27b637bcc6e70b1d51eec62fe8f9b255",
       "version": "1.0.6",
-      "status": "partial",
-      "implementation": ["packages/molecule_device/lib/src/device.dart"],
-      "evidence": []
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_device/lib/src/network.dart",
+        "packages/molecule_device/lib/src/device.dart",
+        "packages/molecule_device/lib/src/lifecycle.dart",
+        "packages/molecule_device/lib/src/transitions.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/capabilities_test.dart",
+          "case": "network polling retries a transient exception and retains the original deadline"
+        },
+        {
+          "path": "packages/molecule_device/test/capabilities_test.dart",
+          "case": "network transitions, online timeout and download policies respect metering and data saver"
+        },
+        {
+          "path": "packages/molecule_device/test/capabilities_test.dart",
+          "case": "network queue drains once on reconnection, propagates failure and rejects outstanding work on close"
+        },
+        {
+          "path": "packages/molecule_device/test/capabilities_test.dart",
+          "case": "network probe uses a live HEAD request and rejects server failures"
+        }
+      ]
     },
     "@molecule/app-network-react-native": {
       "group": "bonds",
