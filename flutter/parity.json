@@ -2571,7 +2571,22 @@
       "source": "packages/app/native/bluetooth",
       "sourceSha256": "757939d1604670e7b963a5627393f0eac548fdb871550841a039806394c5009b",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/native_bluetooth.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/bluetooth_test.dart",
+          "case": "BLE scan normalizes filters, deduplicates IDs and stops even on a busy stream"
+        },
+        {
+          "path": "packages/molecule_device/test/bluetooth_test.dart",
+          "case": "BLE shared link, binary reads, writes and notifications clean up on disconnect"
+        },
+        {
+          "path": "packages/molecule_device/test/bluetooth_test.dart",
+          "case": "BLE disconnect during handshake rejects pending connect and frees subscription"
+        }
+      ]
     },
     "@molecule/app-bond": {
       "group": "infrastructure",
@@ -5165,7 +5180,22 @@
       "source": "packages/app/native/calendar",
       "sourceSha256": "a83de4cf335d9a8ab6e90baa16d6dffef4edbbc4fc2083e5977e47d432cbb5d5",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/native_calendar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/calendar_test.dart",
+          "case": "Calendar search scopes and sorts occurrences before limiting, excludes touching boundaries"
+        },
+        {
+          "path": "packages/molecule_device/test/calendar_test.dart",
+          "case": "Calendar quick entry rolls over midnight and patches distinguish omission from removal"
+        },
+        {
+          "path": "packages/molecule_device/test/calendar_test.dart",
+          "case": "Calendar deletion rejects foreign calendars and targets the requested occurrence"
+        }
+      ]
     },
     "@molecule/app-diff-viewer-angular": {
       "group": "features",

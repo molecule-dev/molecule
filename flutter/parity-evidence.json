@@ -2087,6 +2087,25 @@
     ],
     "sourceSha256": "4a7f3014d938f0778d1d28e1a8e7a67db054f96222ca33db55e53e5082841f89"
   },
+  "@molecule/app-bluetooth": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/native_bluetooth.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/bluetooth_test.dart",
+        "case": "BLE scan normalizes filters, deduplicates IDs and stops even on a busy stream"
+      },
+      {
+        "path": "packages/molecule_device/test/bluetooth_test.dart",
+        "case": "BLE shared link, binary reads, writes and notifications clean up on disconnect"
+      },
+      {
+        "path": "packages/molecule_device/test/bluetooth_test.dart",
+        "case": "BLE disconnect during handshake rejects pending connect and frees subscription"
+      }
+    ],
+    "sourceSha256": "757939d1604670e7b963a5627393f0eac548fdb871550841a039806394c5009b"
+  },
   "@molecule/app-bond": {
     "status": "verified",
     "implementation": ["packages/molecule_core/lib/src/bond.dart"],
@@ -4140,6 +4159,25 @@
     "implementation": ["packages/molecule_device/lib/src/device.dart"],
     "evidence": [],
     "sourceSha256": "96fa04046fdeb1916d3158a6763e7672b933345ba9dd68ef9477c11dacc5fd47"
+  },
+  "@molecule/app-device-calendar": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/native_calendar.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/calendar_test.dart",
+        "case": "Calendar search scopes and sorts occurrences before limiting, excludes touching boundaries"
+      },
+      {
+        "path": "packages/molecule_device/test/calendar_test.dart",
+        "case": "Calendar quick entry rolls over midnight and patches distinguish omission from removal"
+      },
+      {
+        "path": "packages/molecule_device/test/calendar_test.dart",
+        "case": "Calendar deletion rejects foreign calendars and targets the requested occurrence"
+      }
+    ],
+    "sourceSha256": "a83de4cf335d9a8ab6e90baa16d6dffef4edbbc4fc2083e5977e47d432cbb5d5"
   },
   "@molecule/app-diff-viewer-angular": {
     "status": "verified",
