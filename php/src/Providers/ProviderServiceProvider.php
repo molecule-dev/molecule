@@ -11,6 +11,7 @@ use Molecule\AI\Anthropic;
 use Molecule\Bonds;
 use Molecule\Contracts\EmailTransport;
 use Molecule\Core\ActivityCapture;
+use Molecule\Core\AI;
 use Molecule\Core\Jwt;
 use Molecule\Core\Logger;
 use Molecule\Core\StreamEncryption;
@@ -33,7 +34,7 @@ final class ProviderServiceProvider extends ServiceProvider
         foreach ($this->app->make('config')->get('bonds', []) as $package) {
             if ($package === '@molecule/api-ai-anthropic') {
                 $provider = new Anthropic(new Client, env('ANTHROPIC_API_KEY', ''), env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'));
-                $bonds->bond('ai', 'anthropic', $provider);
+                $this->app->make(AI::class)->setProvider('anthropic', $provider);
                 $this->app->instance('molecule.ai.anthropic', $provider);
 
                 continue;

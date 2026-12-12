@@ -17,6 +17,20 @@ final class Bonds
     /** @var array<string,true> */
     private array $expected = [];
 
+    /** @var array<string,true> */
+    private array $promoted = [];
+
+    public function promote(string $type, object $provider): void
+    {
+        $this->bond($type, $provider);
+        $this->promoted[$type] = true;
+    }
+
+    public function isPromoted(string $type): bool
+    {
+        return isset($this->promoted[$type]);
+    }
+
     public function __construct(public bool $strict = false) {}
 
     public function configure(bool $strict): void
@@ -47,6 +61,7 @@ final class Bonds
             throw new LogicException("Provider '$slot' is already bonded. Unbond first or disable strict mode.");
         }
         if ($name === null) {
+            unset($this->promoted[$type]);
             $this->singletons[$type] = $nameOrProvider;
         } else {
             $this->named[$type][$name] = $provider;
@@ -85,7 +100,7 @@ final class Bonds
     {
         $present = $this->isBonded($type, $name);
         if ($name === null) {
-            unset($this->singletons[$type]);
+            unset($this->promoted[$type],$this->singletons[$type]);
         } else {
             unset($this->named[$type][$name]);
         }
@@ -95,12 +110,12 @@ final class Bonds
 
     public function unbondAll(string $type): void
     {
-        unset($this->singletons[$type], $this->named[$type]);
+        unset($this->promoted[$type],$this->singletons[$type], $this->named[$type]);
     }
 
     public function reset(): void
     {
-        $this->singletons = $this->named = [];
+        $this->promoted = $this->singletons = $this->named = [];
     }
 
     public function expectBond(string $type): void

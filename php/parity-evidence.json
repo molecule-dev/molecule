@@ -68,6 +68,55 @@
       }
     ]
   },
+  "@molecule/api-ai": {
+    "implementation": ["php/packages/ai/src/Core/AI.php", "php/packages/ai/src/Core/NamedAI.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AIRegistryTest.php",
+        "case": "test_ai"
+      }
+    ]
+  },
+  "@molecule/api-ai-agents": {
+    "implementation": [
+      "php/packages/ai-agents/src/Core/AIAgents.php",
+      "php/packages/ai/src/Core/NamedAI.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AIRegistryTest.php",
+        "case": "test_agents"
+      }
+    ]
+  },
+  "@molecule/api-ai-classification": {
+    "implementation": [
+      "php/packages/ai-classification/src/Core/AIClassification.php",
+      "php/packages/ai/src/Core/NamedAI.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AIRegistryTest.php",
+        "case": "test_classification"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions": {
+    "implementation": [
+      "php/packages/ai-decisions/src/Core/AIDecisions.php",
+      "php/packages/ai/src/Core/NamedAI.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AIRegistryTest.php",
+        "case": "test_decisions"
+      }
+    ]
+  },
   "@molecule/api-ai-embeddings": {
     "implementation": [
       "php/packages/ai-embeddings/src/Core/AIEmbeddings.php",
@@ -94,6 +143,19 @@
       }
     ]
   },
+  "@molecule/api-ai-rag": {
+    "implementation": [
+      "php/packages/ai-rag/src/Core/AIRag.php",
+      "php/packages/ai/src/Core/NamedAI.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AIRegistryTest.php",
+        "case": "test_rag"
+      }
+    ]
+  },
   "@molecule/api-ai-speech": {
     "implementation": [
       "php/packages/ai-speech/src/Core/AISpeech.php",
@@ -104,6 +166,19 @@
         "mode": "contract",
         "path": "php/tests/OptionalTest.php",
         "case": "test_optional_provider with data set \"@molecule/api-ai-speech\""
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization": {
+    "implementation": [
+      "php/packages/ai-summarization/src/Core/AISummarization.php",
+      "php/packages/ai/src/Core/NamedAI.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/AIRegistryTest.php",
+        "case": "test_summarization"
       }
     ]
   },

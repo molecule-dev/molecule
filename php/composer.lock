@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "79af0dc763475e139167c2b87a84197a",
+    "content-hash": "b90f44a65aad036b67e8270731d6eafd",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2395,6 +2395,114 @@
             }
         },
         {
+            "name": "molecule/api-ai",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai",
+                "reference": "cc94b80bbb5e90faae5b84a67a98e6b6fe954f5f"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Model-agnostic AI provider interface with streaming chat and tool use",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-agents",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-agents",
+                "reference": "d4c6e21d4c5a63703398c5d9cf99e2fc74ab0abe"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AI agents core interface — the swappable tool-calling agent contract (AIAgentsProvider + bond accessor); the default loop ships in @molecule/api-ai-agents-llm",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-classification",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-classification",
+                "reference": "4780b281577c88edba373b92e326f1f87d842135"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Zero-shot AI text classification core interface — score text against candidate labels with an LLM; default provider is @molecule/api-ai-classification-llm",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-decisions",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-decisions",
+                "reference": "0ca03b4323fbcd602c519d96857da9a263ced25f"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Typed AI decisions for molecule.dev — answer choice, score and yes/no questions about text or JSON with calibrated probabilities, behind swappable bonds (Laya, Jev, any LLM)",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-embeddings",
             "version": "0.1.0",
             "dist": {
@@ -2449,6 +2557,33 @@
             }
         },
         {
+            "name": "molecule/api-ai-rag",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-rag",
+                "reference": "0223e8db36caa1f56093f146a782c1db673791d2"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "RAG (retrieval-augmented generation) core interface — the AIRagProvider contract (ingest/query/remove); ships no implementation, bond @molecule/api-ai-rag-llm",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-ai-speech",
             "version": "0.1.0",
             "dist": {
@@ -2470,6 +2605,33 @@
                 "Apache-2.0"
             ],
             "description": "AI speech core interface — text-to-speech synthesis and speech-to-text transcription/translation via swappable providers.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-ai-summarization",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/ai-summarization",
+                "reference": "753d08d4f22c38a073403a5f54d2f83ee3f53595"
+            },
+            "require": {
+                "molecule/api-ai": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "AI summarization core interface — the AISummarizationProvider contract composed over any bonded @molecule/api-ai LLM; default provider lives in @molecule/api-ai-summarization-llm",
             "transport-options": {
                 "symlink": true,
                 "relative": true

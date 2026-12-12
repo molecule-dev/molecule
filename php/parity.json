@@ -262,7 +262,16 @@
       "version": "1.6.3",
       "digest": "6bf8e97ded0de26c60cdcf5cc825210b2aaff90d7548917bcfe1001ebc51c0b8",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/ai/src/Core/AI.php", "php/packages/ai/src/Core/NamedAI.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AIRegistryTest.php",
+          "case": "test_ai"
+        }
+      ],
+      "composer": "molecule/api-ai"
     },
     "@molecule/api-ai-agents": {
       "group": "core",
@@ -270,7 +279,19 @@
       "version": "1.0.4",
       "digest": "1eb7ad252de2e81946ab389d8eb6c1daef4f1d49d12b0a99b0b6f56150187ca8",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-agents/src/Core/AIAgents.php",
+        "php/packages/ai/src/Core/NamedAI.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AIRegistryTest.php",
+          "case": "test_agents"
+        }
+      ],
+      "composer": "molecule/api-ai-agents"
     },
     "@molecule/api-ai-agents-llm": {
       "group": "bonds",
@@ -312,7 +333,19 @@
       "version": "1.0.4",
       "digest": "7a58c4e84e64a2191c8535f1bcf47ca6d6c26842bf01f5c4a65151c1714f8b2c",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-classification/src/Core/AIClassification.php",
+        "php/packages/ai/src/Core/NamedAI.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AIRegistryTest.php",
+          "case": "test_classification"
+        }
+      ],
+      "composer": "molecule/api-ai-classification"
     },
     "@molecule/api-ai-classification-llm": {
       "group": "bonds",
@@ -328,7 +361,19 @@
       "version": "1.1.3",
       "digest": "11b3c33772bedae74a67270f0d021f1a44f45d8ef6c50998b33ae571b4c8d427",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-decisions/src/Core/AIDecisions.php",
+        "php/packages/ai/src/Core/NamedAI.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AIRegistryTest.php",
+          "case": "test_decisions"
+        }
+      ],
+      "composer": "molecule/api-ai-decisions"
     },
     "@molecule/api-ai-decisions-intern-decision": {
       "group": "bonds",
@@ -664,7 +709,19 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-rag/src/Core/AIRag.php",
+        "php/packages/ai/src/Core/NamedAI.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AIRegistryTest.php",
+          "case": "test_rag"
+        }
+      ],
+      "composer": "molecule/api-ai-rag"
     },
     "@molecule/api-ai-rag-llm": {
       "group": "bonds",
@@ -784,7 +841,19 @@
       "version": "1.1.2",
       "digest": "0a971e87683804f326f35221874d68572abf782711bc96e33c8aac179082207a",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/ai-summarization/src/Core/AISummarization.php",
+        "php/packages/ai/src/Core/NamedAI.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/AIRegistryTest.php",
+          "case": "test_summarization"
+        }
+      ],
+      "composer": "molecule/api-ai-summarization"
     },
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",

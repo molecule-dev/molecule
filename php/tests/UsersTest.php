@@ -27,13 +27,18 @@ final class UsersTest extends TestCase
     {
         $_ENV['APP_ENV'] = 'testing';
         $_ENV['CACHE_STORE'] = 'array';
-        $_ENV['DB_DATABASE'] = ':memory:';
+        $_SERVER['DB_DATABASE'] = $_ENV['DB_DATABASE'] = ':memory:';
         $_ENV['JWT_SECRET'] = bin2hex(random_bytes(32));
         $_ENV['JWT_ALGORITHM'] = 'HS256';
         $app = require __DIR__.'/../bootstrap/app.php';
         $this->kernel = $app->make(Kernel::class);
         $this->kernel->bootstrap();
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'database.connections.sqlite.url' => null]);
+        $manager = $app->make('db');
+        $manager->purge('sqlite');
+        $connection = $manager->connection('sqlite');
+        $app->make(Bonds::class)->bond('database', $connection);
+        self::assertSame(':memory:', $connection->getDatabaseName());
         require __DIR__.'/../database/schema.php';
     }
 
