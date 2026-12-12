@@ -5476,6 +5476,16 @@
           "case": "testFixtureLocatorRuntime",
           "path": "Tests/MoleculeTests/TestHarnessTests.swift",
           "suite": "TestHarnessTests"
+        },
+        {
+          "case": "testSoftAssertionScope",
+          "path": "Tests/MoleculeTests/TestHarnessTests.swift",
+          "suite": "TestHarnessTests"
+        },
+        {
+          "case": "testReplayAttachmentContract",
+          "path": "Tests/MoleculeTests/TestHarnessTests.swift",
+          "suite": "TestHarnessTests"
         }
       ]
     },
@@ -20606,12 +20616,20 @@
       "sourceSha256": "3675c536feb96805d6cd8b72b1c46712434b66f5615c523b44abbf652412b78e",
       "version": "1.1.1",
       "status": "partial",
-      "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+      "implementation": [
+        "Sources/MoleculeUI/StyleAdapters.swift",
+        "Sources/MoleculeUI/KitInteractions.swift"
+      ],
       "evidence": [
         {
           "case": "testStylingTailwind",
           "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
           "suite": "StyleAdapterTests"
+        },
+        {
+          "case": "testTailwindSession",
+          "path": "Tests/MoleculeTests/KitInteractionTests.swift",
+          "suite": "KitInteractionTests"
         }
       ]
     },
@@ -21791,7 +21809,8 @@
         "Sources/MoleculeUI/KitContracts.swift",
         "Sources/MoleculeUI/StyleAdapters.swift",
         "Sources/MoleculeUI/ClassCatalog.swift",
-        "Sources/MoleculeUI/ClassCatalogData.swift"
+        "Sources/MoleculeUI/ClassCatalogData.swift",
+        "Sources/MoleculeUI/KitInteractions.swift"
       ],
       "evidence": [
         {
@@ -21848,6 +21867,21 @@
           "case": "testClassMapContracts",
           "path": "Tests/MoleculeTests/ClassCatalogTests.swift",
           "suite": "ClassCatalogTests"
+        },
+        {
+          "case": "testFieldDispatch",
+          "path": "Tests/MoleculeTests/KitInteractionTests.swift",
+          "suite": "KitInteractionTests"
+        },
+        {
+          "case": "testOverlayStack",
+          "path": "Tests/MoleculeTests/KitInteractionTests.swift",
+          "suite": "KitInteractionTests"
+        },
+        {
+          "case": "testUnmountedOpener",
+          "path": "Tests/MoleculeTests/KitInteractionTests.swift",
+          "suite": "KitInteractionTests"
         }
       ]
     },

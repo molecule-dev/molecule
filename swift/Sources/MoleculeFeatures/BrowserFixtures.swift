@@ -266,3 +266,74 @@ public struct E2ELocator: Sendable {
       subject: matcher.rawValue, timeout: timeout, negated: negated)
   }
 }
+
+/// Only assertion timeouts can be deferred. Transport and strictness failures always interrupt the test.
+public actor E2EAssertions {
+  public struct Report: Error, Equatable, LocalizedError {
+    public let failures: [String]
+    public var errorDescription: String? { failures.joined(separator: "\n") }
+  }
+  public let timeout: Int
+  public let soft: Bool
+  private var failures: [String] = []
+  public init(timeout: Int = 5000, soft: Bool = false) {
+    self.timeout = max(0, timeout)
+    self.soft = soft
+  }
+  private func check(_ message: String?, operation: @Sendable () async throws -> Void) async throws
+  {
+    do { try await operation() } catch E2EFailure.timeout(let action) where soft {
+      failures.append(message ?? E2EFailure.timeout(action).localizedDescription)
+    }
+  }
+  public func expect(
+    _ locator: E2ELocator, _ matcher: E2ELocator.Matcher, text: E2EText? = nil,
+    arguments: [String: SocketValue] = [:], negated: Bool = false, message: String? = nil
+  ) async throws {
+    try await check(message) {
+      try await locator.expect(
+        matcher, text: text, arguments: arguments, negated: negated, timeout: self.timeout)
+    }
+  }
+  public enum PageProperty: String, Sendable { case title, url }
+  public func expect(
+    _ page: E2EPage, _ property: PageProperty, text: E2EText, negated: Bool = false,
+    message: String? = nil
+  ) async throws {
+    let source = """
+      ({property,expected,negated}) => {
+        const actual = property === 'url' ? location.href : document.title;
+        const normalize = value => expected.ignoreCase ? value.toLowerCase() : value;
+        const matches = expected.re ? new RegExp(expected.re.source,expected.re.flags).test(actual)
+          : expected.exact ? normalize(actual) === normalize(expected.s)
+          : normalize(actual).includes(normalize(expected.s));
+        return matches !== negated;
+      }
+      """
+    let payload = try JSONEncoder().encode(
+      SocketValue.object([
+        "property": .string(property.rawValue), "expected": text.argument,
+        "negated": .bool(negated),
+      ]))
+    try await check(message ?? property.rawValue) {
+      try await page.waitForFunction(source, argument: payload, timeout: self.timeout)
+    }
+  }
+  public func verify() throws {
+    if !failures.isEmpty { throw Report(failures: failures) }
+  }
+}
+
+extension E2EFixtures {
+  public func run<Result: Sendable>(
+    _ page: E2EPage, timeout: Int = 5000, soft: Bool,
+    body: @Sendable (E2EPage, E2EAssertions) async throws -> Result
+  ) async throws -> Result {
+    let assertions = E2EAssertions(timeout: timeout, soft: soft)
+    return try await run(page) { page in
+      let result = try await body(page, assertions)
+      try await assertions.verify()
+      return result
+    }
+  }
+}

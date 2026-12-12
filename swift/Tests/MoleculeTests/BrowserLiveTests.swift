@@ -114,12 +114,16 @@
       let port = try XCTUnwrap(Int(line))
       let base = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/"))
       let options = E2EOptions(baseURL: base, timeout: 30000)
-      let browser = try await PlaywrightProvider(browser: .chromium, headed: false).connect(options)
+      let browser = try await PlaywrightProvider(
+        browser: .chromium, headed: false, replayDirectory: directory
+      ).connect(options)
       let fixture = E2EFixtures()
       let preview = PreviewProvider(port: port, environment: [:], tokenDirectory: directory)
-      let result = try await fixture.run(browser) { browser in
+      let result = try await fixture.run(browser, soft: true) { browser, assertions in
         try await browser.navigate(.goto("/"))
         let title = try await browser.title()
+        try await assertions.expect(browser, .title, text: .init("Swift preview", exact: true))
+        try await assertions.expect(browser, .url, text: .init(base.absoluteString, exact: true))
         let field = E2ELocator(browser).matching(.label, .init("Name"))
         try await field.fill("Swift")
         try await field.expect(.toHaveValue, text: .init("Swift", exact: true))
@@ -161,6 +165,14 @@
         return [title, current] + texts
       }
       XCTAssertEqual(result, ["Swift preview", "/second", "One", "Two"])
+      let environment = ProcessInfo.processInfo.environment
+      if environment["MOL_E2E_RRWEB"] == "1", environment["MOL_E2E_RRWEB_SCRIPT"] != nil {
+        let attachment = await browser.replayAttachment
+        let url = try XCTUnwrap(attachment)
+        struct Event: Decodable { let type: Int }
+        let events = try JSONDecoder().decode([Event].self, from: Data(contentsOf: url))
+        XCTAssertTrue(events.contains { $0.type == 2 }, "Missing full DOM snapshot")
+      }
     }
   }
 #endif

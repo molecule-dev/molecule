@@ -28,7 +28,9 @@ python3 scripts/sync-fonts.py --check
 
 For live verification, set `MOLECULE_API_URL` to a disposable development API ending in `/api` and run `swift test --filter AuthLiveTests`. The tests create two users. CI generates a standard Express API with PostgreSQL via the pinned mlcl runner and checks server response codes separately.
 
-To test the Swift browser adapter in Chromium, install `@playwright/test` in a Node project, run `npx playwright install chromium` there and set `NODE_PATH` to that project's absolute `node_modules` path. Run `MOLECULE_TEST_BROWSER=1 swift test --filter BrowserLiveTests` from the Swift package. The test checks page interaction and verifies that removing an inline style preserves subsequent edits by the host.
+For the browser tests, run `npx playwright install chromium` from the installed mlcl checkout. Set `NODE_PATH` to its absolute `node_modules` path and run `MOLECULE_TEST_BROWSER=1 swift test --filter BrowserLiveTests` from the Swift package. The tests use the published preview hub and fixture runtime, including page navigation, request assertions and host ownership of inline styles.
+
+To test replay capture on synthetic pages, also set `MOL_E2E_RRWEB=1` and `MOL_E2E_RRWEB_SCRIPT` to the absolute path of a local `rrweb@1.1.3/dist/rrweb-all.min.js` bundle. Replays can include page text. Only enable them for non-sensitive test data. CI checks the archive digest before loading the bundle and verifies a full DOM snapshot.
 
 ## Tracking coverage
 

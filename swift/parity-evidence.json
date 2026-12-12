@@ -4481,6 +4481,16 @@
         "case": "testFixtureLocatorRuntime",
         "path": "Tests/MoleculeTests/TestHarnessTests.swift",
         "suite": "TestHarnessTests"
+      },
+      {
+        "case": "testSoftAssertionScope",
+        "path": "Tests/MoleculeTests/TestHarnessTests.swift",
+        "suite": "TestHarnessTests"
+      },
+      {
+        "case": "testReplayAttachmentContract",
+        "path": "Tests/MoleculeTests/TestHarnessTests.swift",
+        "suite": "TestHarnessTests"
       }
     ],
     "implementation": [
@@ -16686,9 +16696,17 @@
         "case": "testStylingTailwind",
         "path": "Tests/MoleculeTests/StyleAdapterTests.swift",
         "suite": "StyleAdapterTests"
+      },
+      {
+        "case": "testTailwindSession",
+        "path": "Tests/MoleculeTests/KitInteractionTests.swift",
+        "suite": "KitInteractionTests"
       }
     ],
-    "implementation": ["Sources/MoleculeUI/StyleAdapters.swift"],
+    "implementation": [
+      "Sources/MoleculeUI/StyleAdapters.swift",
+      "Sources/MoleculeUI/KitInteractions.swift"
+    ],
     "sourceSha256": "3675c536feb96805d6cd8b72b1c46712434b66f5615c523b44abbf652412b78e",
     "status": "partial"
   },
@@ -17683,6 +17701,21 @@
         "case": "testClassMapContracts",
         "path": "Tests/MoleculeTests/ClassCatalogTests.swift",
         "suite": "ClassCatalogTests"
+      },
+      {
+        "case": "testFieldDispatch",
+        "path": "Tests/MoleculeTests/KitInteractionTests.swift",
+        "suite": "KitInteractionTests"
+      },
+      {
+        "case": "testOverlayStack",
+        "path": "Tests/MoleculeTests/KitInteractionTests.swift",
+        "suite": "KitInteractionTests"
+      },
+      {
+        "case": "testUnmountedOpener",
+        "path": "Tests/MoleculeTests/KitInteractionTests.swift",
+        "suite": "KitInteractionTests"
       }
     ],
     "implementation": [
@@ -17692,7 +17725,8 @@
       "Sources/MoleculeUI/KitContracts.swift",
       "Sources/MoleculeUI/StyleAdapters.swift",
       "Sources/MoleculeUI/ClassCatalog.swift",
-      "Sources/MoleculeUI/ClassCatalogData.swift"
+      "Sources/MoleculeUI/ClassCatalogData.swift",
+      "Sources/MoleculeUI/KitInteractions.swift"
     ],
     "sourceSha256": "8f0b5767408cd1fbf45066c3f886fc9920e845261289aecf9b7378bd670b4bf5",
     "status": "partial"

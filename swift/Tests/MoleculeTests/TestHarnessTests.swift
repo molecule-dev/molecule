@@ -76,6 +76,14 @@ private actor HarnessPeer: Realtime, E2EChannel {
       try emit(["event": "navigated", "pageId": selected, "href": "http://localhost:3000/\(delta)"])
     case "evaluate":
       guard let source = cmd["source"] as? String else { throw E2EFailure.invalidResponse }
+      if source.contains("__molStopReplay") {
+        let events: [[String: Any]] = [
+          ["type": 4, "timestamp": 1234, "data": ["href": "https://app.example/"]]
+        ]
+        reply["value"] = events
+        try emit(reply)
+        return
+      }
       if source.contains("__molE2E"), let call = cmd["arg"] as? [String: Any] {
         runtimeFrames.append(try JSONSerialization.data(withJSONObject: call))
         switch call["fn"] as? String {
@@ -429,5 +437,71 @@ extension TestHarnessTests {
       PlaywrightProvider.installationArguments(
         .chromium, headed: true, environment: ["PW_TEST_CONNECT_WS_ENDPOINT": "ws://localhost:3000"]
       ))
+  }
+}
+
+extension TestHarnessTests {
+  @MainActor func testSoftAssertionScope() async throws {
+    let peer = HarnessPeer()
+    let page = try await E2EPage.attach(peer)
+    do {
+      try await E2EFixtures().run(page, timeout: 0, soft: true) { page, scope in
+        let target = page.locator("form")
+        try await scope.expect(target, .toBeVisible, message: "Missing form")
+        try await scope.expect(target, .toBeEditable, message: "Form blocked")
+        try await scope.expect(target, .toBeHidden, negated: true)
+      }
+      XCTFail("Soft assertions were lost")
+    } catch let report as E2EAssertions.Report {
+      XCTAssertEqual(report.failures, ["Missing form", "Form blocked"])
+    }
+    let closed = await page.closed
+    XCTAssertTrue(closed)
+    let hard = try await E2EPage.attach(HarnessPeer())
+    do {
+      try await E2EFixtures().run(hard, timeout: 0, soft: false) { page, scope in
+        try await scope.expect(page.locator("button"), .toBeVisible)
+        XCTFail("Hard assertion did not fail fast")
+      }
+    } catch let error as E2EFailure { XCTAssertEqual(error, .timeout("toBeVisible")) }
+  }
+
+  @MainActor func testReplayAttachmentContract() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let disabled = try PlaywrightProvider(replayDirectory: directory, environment: [:])
+    XCTAssertNil(disabled.replayDirectory)
+    let peer = HarnessPeer()
+    let provider = try PlaywrightProvider(
+      replayDirectory: directory,
+      environment: ["MOL_E2E_RRWEB": "1", "MOL_E2E_RRWEB_SCRIPT": "/local/rrweb.js"]
+    ) { spec in
+      await peer.opened(spec)
+      return peer
+    }
+    let page = try await provider.connect()
+    let launch = await peer.launch
+    XCTAssertEqual(launch?.recordReplay, true)
+    XCTAssertEqual(launch?.recorderPath, "/local/rrweb.js")
+    do {
+      try await E2EFixtures().run(page) { _ in throw E2EFailure.remote("body failed") }
+      XCTFail("Teardown masked a failing test")
+    } catch let error as E2EFailure { XCTAssertEqual(error, .remote("body failed")) }
+    let attachment = await page.replayAttachment
+    let path = try XCTUnwrap(attachment)
+    XCTAssertEqual(path.lastPathComponent, "rrweb-events.json")
+    let events = try JSONDecoder().decode([SocketValue].self, from: Data(contentsOf: path))
+    XCTAssertEqual(
+      events,
+      [
+        .object([
+          "type": .integer(4), "timestamp": .integer(1234),
+          "data": .object(["href": .string("https://app.example/")]),
+        ])
+      ])
+    let attributes = try FileManager.default.attributesOfItem(atPath: path.path)
+    XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+    let closed = await page.closed
+    XCTAssertTrue(closed)
   }
 }

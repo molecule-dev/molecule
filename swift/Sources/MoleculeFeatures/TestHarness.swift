@@ -208,6 +208,35 @@ public actor E2EPage: E2ETransport {
   public private(set) var pageID: String?
   public private(set) var console: [E2EConsoleEntry] = []
   public private(set) var closed = false
+  public private(set) var replayAttachment: URL?
+  private var replayDirectory: URL?
+  fileprivate func recordReplay(in directory: URL?) { replayDirectory = directory }
+  /// Save once at teardown, including when a test body throws. Replay remains opt-in.
+  fileprivate func finishReplay() async throws {
+    guard !closed, let directory = replayDirectory else { return }
+    replayDirectory = nil
+    let events = try await evaluate(
+      "() => { window.__molStopReplay?.(); return window.__rrwebEvents ?? [] }",
+      as: [SocketValue].self)
+    guard !events.isEmpty else { return }
+    let file = directory.appendingPathComponent("rrweb-events.json")
+    let manager = FileManager.default
+    try manager.createDirectory(
+      at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    let temporary = directory.appendingPathComponent(UUID().uuidString)
+    defer { try? manager.removeItem(at: temporary) }
+    guard
+      manager.createFile(
+        atPath: temporary.path, contents: try JSONEncoder().encode(events),
+        attributes: [.posixPermissions: 0o600])
+    else { throw CocoaError(.fileWriteUnknown) }
+    if manager.fileExists(atPath: file.path) {
+      _ = try manager.replaceItemAt(file, withItemAt: temporary)
+    } else {
+      try manager.moveItem(at: temporary, to: file)
+    }
+    replayAttachment = file
+  }
   private var pending: [String: CheckedContinuation<Data, Error>] = [:]
   private let channel: any E2EChannel
   private let options: E2EOptions
@@ -484,11 +513,13 @@ public struct E2EFixtures: Sendable {
       let result = try await body(page)
       // A round trip ensures preceding console frames have reached the reader.
       _ = try await page.evaluate("() => true", as: Bool.self)
+      try await page.finishReplay()
       let errors = unexpected(await page.console)
       await page.close()
       guard errors.isEmpty else { throw E2EFailure.console(errors) }
       return result
     } catch {
+      try? await page.finishReplay()
       await page.close()
       throw error
     }
@@ -654,6 +685,8 @@ public struct PlaywrightProvider: E2EProvider {
     }
   }
   public struct Launch: Sendable, Codable {
+    public let recordReplay: Bool
+    public let recorderPath: String?
     public let installArgs: [String]?
     public let launchOptions: LaunchOptions
     public let browser: Browser
@@ -665,6 +698,8 @@ public struct PlaywrightProvider: E2EProvider {
   public let headed: Bool
   public let launchOptions: LaunchOptions
   public let installArgs: [String]?
+  public let replayDirectory: URL?
+  private let recorderPath: String?
   public static func installationArguments(
     _ browser: Browser, headed: Bool, options: LaunchOptions = .init(),
     environment: [String: String] = ProcessInfo.processInfo.environment
@@ -687,12 +722,19 @@ public struct PlaywrightProvider: E2EProvider {
   private let launch: (@Sendable (Launch) async throws -> any E2EChannel)?
   public init(
     browser: Browser? = nil, headed: Bool? = nil, launchOptions: LaunchOptions = .init(),
-    installIfMissing: Bool = false,
+    installIfMissing: Bool = false, replayDirectory: URL? = nil,
     environment: [String: String] = ProcessInfo.processInfo.environment,
     launch: (@Sendable (Launch) async throws -> any E2EChannel)? = nil
   ) throws {
     guard let resolved = browser ?? Browser(rawValue: environment["MOL_E2E_BROWSER"] ?? "chromium")
     else { throw E2EFailure.unsupported("MOL_E2E_BROWSER") }
+    self.replayDirectory =
+      environment["MOL_E2E_RRWEB"] == "1"
+      ? replayDirectory
+        ?? FileManager.default.temporaryDirectory.appendingPathComponent(
+          "molecule-e2e-" + UUID().uuidString)
+      : nil
+    self.recorderPath = environment["MOL_E2E_RRWEB_SCRIPT"]
     self.launchOptions = launchOptions
     self.browser = resolved
     self.headed = headed ?? (environment["MOL_E2E_HEADED"] == "1")
@@ -704,7 +746,8 @@ public struct PlaywrightProvider: E2EProvider {
   }
   public func connect(_ options: E2EOptions = .init()) async throws -> E2EPage {
     let spec = Launch(
-      installArgs: installArgs, launchOptions: launchOptions, browser: browser, headless: !headed,
+      recordReplay: replayDirectory != nil, recorderPath: recorderPath, installArgs: installArgs,
+      launchOptions: launchOptions, browser: browser, headless: !headed,
       options: options)
     let channel: any E2EChannel
     if let launch {
@@ -716,8 +759,10 @@ public struct PlaywrightProvider: E2EProvider {
         throw E2EFailure.unsupported("Playwright requires a desktop host")
       #endif
     }
-    return try await E2EPage.attach(
+    let page = try await E2EPage.attach(
       channel, options: options, connectTimeout: installArgs == nil ? options.timeout : 270000)
+    await page.recordReplay(in: replayDirectory)
+    return page
   }
 }
 
@@ -779,7 +824,33 @@ public struct PlaywrightProvider: E2EProvider {
             const {installE2ERuntime} = await import(require('node:url').pathToFileURL(runtime).href)
             await context.addInitScript({content:'(' + String(installE2ERuntime) + ')()'})
           }
+          let capture
+          if (config.recordReplay) {
+            const begin = () => {
+              if (window !== window.top || window.__rrwebEvents) return
+              window.__rrwebEvents = []
+              const start = () => {
+                if (window.rrweb?.record && !window.__molStopReplay) {
+                  window.__molStopReplay = window.rrweb.record({
+                    emit:event => window.__rrwebEvents.push(event),
+                    maskAllInputs:true
+                  })
+                }
+              }
+              if (document.readyState === 'loading') addEventListener('DOMContentLoaded',start,{once:true})
+              else start()
+              addEventListener('load',start,{once:true})
+            }
+            const local = config.recorderPath || require.resolve.paths('rrweb')
+              .map(root => require('node:path').join(root,'rrweb/dist/rrweb-all.min.js'))
+              .find(path => require('node:fs').existsSync(path))
+            const recorder = local ? require('node:fs').readFileSync(local,'utf8') : ''
+            // Playwright may evaluate the bundle inside a function, leaving its var local.
+            capture = recorder + '\n;if (typeof rrweb !== "undefined") window.rrweb = rrweb;\n;(' + String(begin) + ')()'
+            await context.addInitScript({content:capture})
+          }
           const page = await context.newPage()
+          if (capture && !await page.evaluate(() => !!window.__rrwebEvents)) await page.evaluate(capture)
           if (runtime && !await page.evaluate(() => !!globalThis.__molE2E)) {
             const {installE2ERuntime} = await import(require('node:url').pathToFileURL(runtime).href)
             await page.evaluate(installE2ERuntime)
