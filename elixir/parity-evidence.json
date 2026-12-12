@@ -3126,5 +3126,65 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-entitlements": {
+    "implementation": ["elixir/apps/molecule_core/lib/entitlements.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published tier registry, plan cache, upgrade payloads and Plug limits",
+        "path": "elixir/apps/molecule_core/test/entitlements_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "database plan changes become visible on invalidation and expiry",
+        "path": "elixir/apps/molecule_core/test/entitlements_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-cursor": {
+    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cursor transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published markdown-chat transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cline transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published molecule-ide transcript detection, turns and rejected input",
+        "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+      }
+    ],
+    "status": "verified"
   }
 }

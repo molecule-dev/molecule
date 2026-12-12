@@ -3,6 +3,9 @@ defmodule Molecule.Accounts.User do
   @primary_key {:id, :string, autogenerate: false}
   schema "molecule_users" do
     field(:email, :string)
+    field(:is_anonymous, :boolean, default: false)
+    field(:plan_key, :string)
+    field(:plan_expires_at, :string)
     field(:email_verified, :boolean, default: false)
     field(:oauth_id, :string, redact: true)
     field(:oauth_server, :string)

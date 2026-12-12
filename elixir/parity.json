@@ -166,7 +166,15 @@
       "source": "packages/api/bonds/agent-transcript/cline",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published cline transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"]
     },
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",
@@ -187,7 +195,15 @@
       "source": "packages/api/bonds/agent-transcript/cursor",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published cursor transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"]
     },
     "@molecule/api-agent-transcript-gemini-cli": {
       "group": "bonds",
@@ -201,14 +217,30 @@
       "source": "packages/api/bonds/agent-transcript/markdown-chat",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published markdown-chat transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"]
     },
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/molecule-ide",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published molecule-ide transcript detection, turns and rejected input",
+          "path": "elixir/apps/molecule_core/test/transcript_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/transcript.ex"]
     },
     "@molecule/api-agent-transcript-opencode": {
       "group": "bonds",
@@ -2322,7 +2354,20 @@
         "@molecule/api-i18n",
         "@molecule/api-rate-limit"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published tier registry, plan cache, upgrade payloads and Plug limits",
+          "path": "elixir/apps/molecule_core/test/entitlements_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "database plan changes become visible on invalidation and expiry",
+          "path": "elixir/apps/molecule_core/test/entitlements_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/entitlements.ex"]
     },
     "@molecule/api-equity-prices": {
       "group": "core",
