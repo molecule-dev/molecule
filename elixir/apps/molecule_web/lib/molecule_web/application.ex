@@ -12,7 +12,7 @@ defmodule MoleculeWeb.Application do
           start: {Agent, :start_link, [fn -> %{} end, [name: MoleculeWeb.UploadParsers]]}
         },
         %{id: MoleculeWeb.Limits, start: {__MODULE__, :start_limits, []}},
-        {Registry, keys: :duplicate, name: MoleculeWeb.Rooms},
+        {MoleculeWeb.WS, name: MoleculeWeb.WS, default: true},
         {Phoenix.PubSub, name: MoleculeWeb.PubSub},
         MoleculeWeb.Endpoint
       ],

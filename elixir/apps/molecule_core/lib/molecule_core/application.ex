@@ -34,6 +34,11 @@ defmodule MoleculeCore.Application do
         children ++
         [
           registry,
+          Molecule.Realtime,
+          %{
+            id: Molecule.RealtimeRooms,
+            start: {Agent, :start_link, [fn -> nil end, [name: Molecule.RealtimeRooms]]}
+          },
           {Molecule.Secrets, packages: Application.get_env(:molecule_core, :packages, [])},
           {Task.Supervisor, name: Molecule.Analytics.Tasks},
           Molecule.Analytics,

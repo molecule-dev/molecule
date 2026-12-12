@@ -5162,14 +5162,35 @@
       "source": "packages/api/core/realtime",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/realtime_test.exs",
+          "case": "published realtime buffering, dispatch and managed WebSocket room contracts"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/realtime.ex"]
     },
     "@molecule/api-realtime-rooms": {
       "group": "utilities",
       "source": "packages/api/utilities/realtime-rooms",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-database", "@molecule/api-realtime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published room roles, admission, transport subscriptions and cleanup",
+          "path": "elixir/apps/molecule_core/test/realtime_rooms_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "concurrent room joins never exceed capacity",
+          "path": "elixir/apps/molecule_core/test/realtime_rooms_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/realtime_rooms.ex"]
     },
     "@molecule/api-realtime-socketio": {
       "group": "bonds",
@@ -5190,7 +5211,25 @@
       "source": "packages/api/bonds/realtime/ws",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/realtime_test.exs",
+          "case": "published realtime buffering, dispatch and managed WebSocket room contracts"
+        },
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/realtime_test.exs",
+          "case": "published ws frames, authorization and membership filtering"
+        },
+        {
+          "mode": "contract",
+          "path": "elixir/apps/molecule_web/test/realtime_test.exs",
+          "case": "guard persistent channels and remove disconnected clients"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_web/lib/ws.ex"]
     },
     "@molecule/api-realtime-yjs": {
       "group": "bonds",
