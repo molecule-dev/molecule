@@ -2714,15 +2714,39 @@
     "sourceSha256": "b84864926f1f1debcf7f99c4f89ebc3cbdf7965f64330671b29635ea36b4b03a"
   },
   "@molecule/app-forms": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/forms.dart"],
-    "sourceSha256": "83f096bb37293153ffd30a493e9d3388d5eef83e4502a2de171e59a6fe3d242f",
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/forms_test.dart",
+        "case": "form snapshots preserve aliases and cycles without sharing mutable lists"
+      },
+      {
+        "path": "packages/molecule_providers/test/forms_test.dart",
+        "case": "form updates preserve only dirty leaves and reset on changed record identity"
+      },
+      {
+        "path": "packages/molecule_providers/test/forms_test.dart",
+        "case": "field registration transforms changes, validates dependencies and unsubscribes"
+      },
+      {
+        "path": "packages/molecule_providers/test/forms_test.dart",
+        "case": "field validation reports pending status and discards stale completions"
+      },
+      {
+        "path": "packages/molecule_providers/test/forms_test.dart",
+        "case": "form validation supports all constraints and visible custom messages"
+      },
+      {
+        "path": "packages/molecule_providers/test/forms_test.dart",
+        "case": "form submissions focus first invalid field, expose failures and protect replacement records"
+      },
       {
         "path": "packages/molecule_providers/test/services_test.dart",
         "case": "form validation prevents stale submission and handles asynchronous cross-field errors"
       }
-    ]
+    ],
+    "sourceSha256": "83f096bb37293153ffd30a493e9d3388d5eef83e4502a2de171e59a6fe3d242f"
   },
   "@molecule/app-geolocation": {
     "status": "partial",
