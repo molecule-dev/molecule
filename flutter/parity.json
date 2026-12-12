@@ -7918,35 +7918,125 @@
       "source": "packages/app/features/flow-canvas-angular",
       "sourceSha256": "bfff4f8d5f65803fae9542962cf3a4c0b50b4d646da893e0a38692d99b03fb0a",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/flow.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow geometry distinguishes named ports, rejects duplicate and self edges and removes incident edges"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow connects ports, selects painted edges, deletes with shortcut and drags nodes"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow scaled drag uses world coordinates, disabled deletion preserves node"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-react": {
       "group": "features",
       "source": "packages/app/features/flow-canvas-react",
       "sourceSha256": "8f9f7c846a4d9ca98dd59efd6e0dc58db40986650ec425d3d6217af93e960185",
       "version": "4.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/flow.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow geometry distinguishes named ports, rejects duplicate and self edges and removes incident edges"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow connects ports, selects painted edges, deletes with shortcut and drags nodes"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow scaled drag uses world coordinates, disabled deletion preserves node"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-solid": {
       "group": "features",
       "source": "packages/app/features/flow-canvas-solid",
       "sourceSha256": "9595fbb741dfecae37a39aee3e9cf06c82c56e6c60c5077dd837a779340c5a76",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/flow.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow geometry distinguishes named ports, rejects duplicate and self edges and removes incident edges"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow connects ports, selects painted edges, deletes with shortcut and drags nodes"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow scaled drag uses world coordinates, disabled deletion preserves node"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-svelte": {
       "group": "features",
       "source": "packages/app/features/flow-canvas-svelte",
       "sourceSha256": "7c1b4deeba0df571af560811779c49d8541fdb8a3122b8d5e14b8a0992dc9715",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/flow.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow geometry distinguishes named ports, rejects duplicate and self edges and removes incident edges"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow connects ports, selects painted edges, deletes with shortcut and drags nodes"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow scaled drag uses world coordinates, disabled deletion preserves node"
+        }
+      ]
     },
     "@molecule/app-flow-canvas-vue": {
       "group": "features",
       "source": "packages/app/features/flow-canvas-vue",
       "sourceSha256": "4908aba82bc480bb7803933bd319fa1cff2d14b7e08b6f91638e98b80e9002fd",
       "version": "1.2.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/flow.dart",
+        "packages/molecule_features/lib/src/viewport.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow geometry distinguishes named ports, rejects duplicate and self edges and removes incident edges"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow connects ports, selects painted edges, deletes with shortcut and drags nodes"
+        },
+        {
+          "path": "packages/molecule_features/test/flow_test.dart",
+          "case": "flow scaled drag uses world coordinates, disabled deletion preserves node"
+        }
+      ]
     },
     "@molecule/app-fonts": {
       "group": "core",
