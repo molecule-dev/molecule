@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-local-database-sqlite-wasm",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SQLite WebAssembly on-device database provider (OPFS, IndexedDB, memory) for @molecule/app-local-database",
   "homepage": "https://www.molecule.dev/packages/app-local-database-sqlite-wasm",
   "type": "module",

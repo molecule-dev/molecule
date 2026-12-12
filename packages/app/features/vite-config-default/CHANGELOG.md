@@ -1,5 +1,11 @@
 # @molecule/app-vite-config-default
 
+## 1.12.1
+
+### Patch Changes
+
+- Ignore test-only helper modules in `src/` during unreached-source checks and automatically precache dynamically imported JS chunks from packages declaring `molecule.pwaPrecache`.
+
 ## 1.12.0
 
 ### Minor Changes
