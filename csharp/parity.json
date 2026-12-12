@@ -3188,7 +3188,15 @@
       "version": "1.0.3",
       "sourceSha256": "3f1b0b729eab3938417b477b550de5cc37569a6392ea85555241cea6a4636f45",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPlaces",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MapServicesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/MapServices.cs", "csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-geolocation-mapbox": {
       "group": "bonds",
@@ -3196,7 +3204,15 @@
       "version": "1.0.3",
       "sourceSha256": "fe6e6a34433cc8da35361a8d1d453cad51ffdd4965f6d36658b7744dd2bbb355",
       "dependencies": ["@molecule/api-geolocation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPlaces",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/MapServicesTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/MapServices.cs", "csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-geolocation-molecule": {
       "group": "bonds",
@@ -3220,7 +3236,15 @@
       "version": "1.0.3",
       "sourceSha256": "ccd8958767929757df06271915f2e13efc5d44b83b9d897f183943be24efde73",
       "dependencies": ["@molecule/api-geolocation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPlaces",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/GeocodingTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/OpenGeocoding.cs", "csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-geolocation-photon": {
       "group": "bonds",
@@ -3228,7 +3252,15 @@
       "version": "1.1.2",
       "sourceSha256": "9765e155461ecddeb1a5f12f4511e9e17c74ae283d74d71b236aa19e71eb48ff",
       "dependencies": ["@molecule/api-geolocation"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedPlaces",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/GeocodingTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/OpenGeocoding.cs", "csharp/Molecule.Core/Hosted.cs"]
     },
     "@molecule/api-git-provider": {
       "group": "core",
@@ -7446,7 +7478,15 @@
       "version": "1.0.3",
       "sourceSha256": "5287690ac9ccc832cd5c6f7b5e8ffd971332b08615fd468bcea8617761796960",
       "dependencies": ["@molecule/api-logger", "@molecule/api-secrets", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMessagesAndReceipts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SmsTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/SmsClients.cs"]
     },
     "@molecule/api-sms-vonage": {
       "group": "bonds",
@@ -7454,7 +7494,15 @@
       "version": "1.0.3",
       "sourceSha256": "e8d0d87bf622d4e1cfd7a637f357d1d093aed226e1a7cdace7a39083446a2963",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedMessagesAndReceipts",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/SmsTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/SmsClients.cs"]
     },
     "@molecule/api-smtp": {
       "group": "utilities",
@@ -8114,7 +8162,15 @@
       "version": "1.1.2",
       "sourceSha256": "b66c7ef49c96e6e9db0775afeb8d1e8a4720164c614cce72630243d42bd845eb",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-web-search"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedSearchRequests",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/BraveTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/BraveSearch.cs"]
     },
     "@molecule/api-web-search-molecule": {
       "group": "bonds",

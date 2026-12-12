@@ -226,6 +226,14 @@ public static class ProviderRegistration
           services.AddBondFactory<IImageTransform>("image", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-screenshots-molecule":
           services.AddBondFactory<Molecule.Core.Delegates.IScreenshotsProvider>("screenshots", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-geolocation-google":
+          services.AddBondFactory<Molecule.Core.Delegates.IGeolocationProvider>("geolocation", sp => new MapServices(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), true, new(ApiKey: config["GOOGLE_MAPS_API_KEY"] is { Length: > 0 } key ? key : throw new InvalidOperationException("GOOGLE_MAPS_API_KEY environment variable is required for the Google geolocation provider."), BaseUrl: config["GOOGLE_MAPS_BASE_URL"]))); break;
+        case "@molecule/api-geolocation-mapbox":
+          services.AddBondFactory<Molecule.Core.Delegates.IGeolocationProvider>("geolocation", sp => new MapServices(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), false, new(AccessToken: config["MAPBOX_ACCESS_TOKEN"] is { Length: > 0 } key ? key : throw new InvalidOperationException("MAPBOX_ACCESS_TOKEN environment variable is required for the Mapbox geolocation provider."), BaseUrl: config["MAPBOX_BASE_URL"]))); break;
+        case "@molecule/api-geolocation-photon":
+          services.AddBondFactory<Molecule.Core.Delegates.IGeolocationProvider>("geolocation", sp => new OpenGeocoding(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), true, new(config["PHOTON_BASE_URL"], config["PHOTON_LANG"]))); break;
+        case "@molecule/api-geolocation-nominatim":
+          services.AddBondFactory<Molecule.Core.Delegates.IGeolocationProvider>("geolocation", sp => new OpenGeocoding(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), false, new(config["NOMINATIM_BASE_URL"], Email: config["NOMINATIM_EMAIL"], UserAgent: config["NOMINATIM_USER_AGENT"] ?? "molecule-app"))); break;
         case "@molecule/api-geolocation-molecule":
           services.AddBondFactory<Molecule.Core.Delegates.IGeolocationProvider>("geolocation", sp => sp.GetRequiredService<Hosted>());
           break;
@@ -249,6 +257,12 @@ public static class ProviderRegistration
           break;
         case "@molecule/api-channel-capture":
           services.AddBondFactory<IChannelProvider>("channel", sp => new ChannelCapture(sp.GetRequiredService<Activity>())); break;
+        case "@molecule/api-web-search-brave":
+          services.AddBondFactory<IWebSearch>("web-search", sp => new BraveSearch(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["BRAVE_SEARCH_API_KEY"] ?? ""))); break;
+        case "@molecule/api-sms-twilio":
+          services.AddBondFactory<Molecule.Core.Delegates.ISmsProvider>("sms", sp => new TwilioSms(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["TWILIO_ACCOUNT_SID"], config["TWILIO_AUTH_TOKEN"], config["TWILIO_FROM_NUMBER"]))); break;
+        case "@molecule/api-sms-vonage":
+          services.AddBondFactory<Molecule.Core.Delegates.ISmsProvider>("sms", sp => new VonageSms(sp.GetRequiredService<IHttpClientFactory>().CreateClient("molecule-http-manual"), new(config["VONAGE_API_KEY"], config["VONAGE_API_SECRET"], config["VONAGE_FROM_NUMBER"]))); break;
         case "@molecule/api-sms-capture":
           services.AddBondFactory<Molecule.Core.Delegates.ISmsProvider>("sms", sp => new SmsCapture(sp.GetRequiredService<Activity>())); break;
         case "@molecule/api-push-capture":

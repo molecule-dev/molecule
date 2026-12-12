@@ -1521,6 +1521,28 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-geolocation-google": {
+    "checks": [
+      {
+        "case": "PublishedPlaces",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MapServicesTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/MapServices.cs", "csharp/Molecule.Core/Hosted.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-mapbox": {
+    "checks": [
+      {
+        "case": "PublishedPlaces",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/MapServicesTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/MapServices.cs", "csharp/Molecule.Core/Hosted.cs"],
+    "status": "verified"
+  },
   "@molecule/api-geolocation-molecule": {
     "checks": [
       {
@@ -1530,6 +1552,28 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/Hosted.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-nominatim": {
+    "checks": [
+      {
+        "case": "PublishedPlaces",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/GeocodingTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/OpenGeocoding.cs", "csharp/Molecule.Core/Hosted.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-geolocation-photon": {
+    "checks": [
+      {
+        "case": "PublishedPlaces",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/GeocodingTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/OpenGeocoding.cs", "csharp/Molecule.Core/Hosted.cs"],
     "status": "verified"
   },
   "@molecule/api-git-provider": {
@@ -3578,6 +3622,28 @@
     "implementation": ["csharp/Molecule.Core/Captures.cs"],
     "status": "verified"
   },
+  "@molecule/api-sms-twilio": {
+    "checks": [
+      {
+        "case": "PublishedMessagesAndReceipts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SmsTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/SmsClients.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-sms-vonage": {
+    "checks": [
+      {
+        "case": "PublishedMessagesAndReceipts",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/SmsTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/SmsClients.cs"],
+    "status": "verified"
+  },
   "@molecule/api-smtp": {
     "checks": [
       {
@@ -3892,6 +3958,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-web-search-brave": {
+    "checks": [
+      {
+        "case": "PublishedSearchRequests",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/BraveTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/BraveSearch.cs"],
     "status": "verified"
   },
   "@molecule/api-web-search-molecule": {

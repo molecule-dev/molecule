@@ -100,7 +100,8 @@ public sealed partial class Hosted(HttpClient http, IConfiguration config, int? 
     if (!double.IsFinite(lng) || Math.Abs(lng) > 180) throw Invalid("\"lng\" must be a number between -180 and 180.");
     return (await Post("geolocation", "geocoding/reverse", new() { ["lat"] = lat, ["lng"] = lng }, 15000)).Deserialize<JsonElement[]>()!;
   }
-  public double Distance(JsonElement from, JsonElement to, JsonElement? unit = null)
+  public double Distance(JsonElement from, JsonElement to, JsonElement? unit = null) => GeoDistance(from, to, unit);
+  internal static double GeoDistance(JsonElement from, JsonElement to, JsonElement? unit)
   {
     static double Rad(double degrees) => degrees * Math.PI / 180;
     double a = from.GetProperty("lat").GetDouble(), b = to.GetProperty("lat").GetDouble();
