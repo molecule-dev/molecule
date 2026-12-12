@@ -56,7 +56,7 @@ struct ThemeRGB: Equatable {
 }
 
 extension MoleculeTheme {
-  func foregroundToken(on background: String, preferred: String = "text") -> String {
+  package func foregroundToken(on background: String, preferred: String = "text") -> String {
     guard let surface = ThemeRGB(colors[background]), let backdrop = ThemeRGB(colors["background"])
     else { return preferred }
     let base = surface.over(backdrop)

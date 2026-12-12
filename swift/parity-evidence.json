@@ -59,6 +59,126 @@
     "sourceSha256": "eb2121bb2127ce8166058b2bc3b2cdd4c5cb889a771e60b98f2f62246af5bf5f",
     "status": "verified"
   },
+  "@molecule/app-adjustment-slider-angular": {
+    "evidence": [
+      {
+        "case": "testAdjustment",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "44905545fc4dcb32888c47071af9b4f9e46637f283d13570151626686e9df45b",
+    "status": "verified"
+  },
+  "@molecule/app-adjustment-slider-react": {
+    "evidence": [
+      {
+        "case": "testAdjustment",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "dba405bd7f28398451dfac9b7bb8a8e837ff41e34c4e3559a758b2baf0499d24",
+    "status": "verified"
+  },
+  "@molecule/app-adjustment-slider-solid": {
+    "evidence": [
+      {
+        "case": "testAdjustment",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "29f7227e04c1f45a31cadb891e4b66b20d5eecf4e8725f38855413814aefb20b",
+    "status": "verified"
+  },
+  "@molecule/app-adjustment-slider-svelte": {
+    "evidence": [
+      {
+        "case": "testAdjustment",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "8ffdea477d34889dc66b86c18b52efcce103fe5f112bd7fe12dfdea13d98dfab",
+    "status": "verified"
+  },
+  "@molecule/app-adjustment-slider-vue": {
+    "evidence": [
+      {
+        "case": "testAdjustment",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "1214bcad34eb2c0482c46c6b96813371f533d6c7154e17411fc97867194d293e",
+    "status": "verified"
+  },
+  "@molecule/app-amount-input-angular": {
+    "evidence": [
+      {
+        "case": "testAmountInput",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "840db800abcac44e74859a378f3fecf986cd824ec1f33d3a1b27a9825244850e",
+    "status": "verified"
+  },
+  "@molecule/app-amount-input-react": {
+    "evidence": [
+      {
+        "case": "testAmountInput",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "2b9d6e7498364a211d259ed8e36c1718f25ec2a406e921bc311647625c8a5a74",
+    "status": "verified"
+  },
+  "@molecule/app-amount-input-solid": {
+    "evidence": [
+      {
+        "case": "testAmountInput",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "c9caaf4c02bedfcd23f08ab95e3a42ef86fa4db7b942f7e88999abe0d19333b1",
+    "status": "verified"
+  },
+  "@molecule/app-amount-input-svelte": {
+    "evidence": [
+      {
+        "case": "testAmountInput",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "cf2c0e3669d3ad3dc7aaf779bd961e8d0c35f39cbba4ed05ad53ff9390a0c832",
+    "status": "verified"
+  },
+  "@molecule/app-amount-input-vue": {
+    "evidence": [
+      {
+        "case": "testAmountInput",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "452e0a3f81b36dd102b55446482f5ffdb44d0ceb6d84831d208933715b57ab0f",
+    "status": "verified"
+  },
   "@molecule/app-analytics": {
     "evidence": [
       {
@@ -357,6 +477,126 @@
     "sourceSha256": "6a0918105e66a31990aa1a38952ba237ce09aa4a09c6e3a6936ccaa9fbeecf21",
     "status": "partial"
   },
+  "@molecule/app-currency-display-angular": {
+    "evidence": [
+      {
+        "case": "testCurrencyDisplay",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "70d42d6e9ce14e239544ca3047819ec50618bd92534880ad258c58db48177f22",
+    "status": "verified"
+  },
+  "@molecule/app-currency-display-react": {
+    "evidence": [
+      {
+        "case": "testCurrencyDisplay",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "d2f14af870212f4d5ba24812cdd859733e11cd1fedb36c8cd4922364a484da4a",
+    "status": "verified"
+  },
+  "@molecule/app-currency-display-solid": {
+    "evidence": [
+      {
+        "case": "testCurrencyDisplay",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "501728625ea5ff7b480f60a7315f80e9fca6f72b494f66b300660814375347da",
+    "status": "verified"
+  },
+  "@molecule/app-currency-display-svelte": {
+    "evidence": [
+      {
+        "case": "testCurrencyDisplay",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "a21d0384f45ddbf881f490173dcf7f067279a8162a3a6158170affe190fe93c4",
+    "status": "verified"
+  },
+  "@molecule/app-currency-display-vue": {
+    "evidence": [
+      {
+        "case": "testCurrencyDisplay",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "d108be8dcd7ef6922c560b934d15cdfc152274b3855f54f5645358ba77880e5f",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-angular": {
+    "evidence": [
+      {
+        "case": "testDangerZone",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "11b16a427fc262a61f5d9f0eea12cabd164eb1c2a8dccc06e5caebc9b5d7c77d",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-react": {
+    "evidence": [
+      {
+        "case": "testDangerZone",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "c1eaafb3fb7cf3dceccd4cf78339863a4abed2f6b4249e8eb6369ad6ba55ad84",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-solid": {
+    "evidence": [
+      {
+        "case": "testDangerZone",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "1a3eca0fb86bf58c4ae114a3ba6b759f316dee2e70f372a519186072990a61e8",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-svelte": {
+    "evidence": [
+      {
+        "case": "testDangerZone",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "53999c399b394aefe81f7b2ec4d734fead90b22fd9e6da7f8cb39faba4e47eb0",
+    "status": "verified"
+  },
+  "@molecule/app-danger-zone-vue": {
+    "evidence": [
+      {
+        "case": "testDangerZone",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "1c5a2987d108cce189b3bfc8fbfa3bcbe76e492887d485c3d990ee80f759d6f3",
+    "status": "verified"
+  },
   "@molecule/app-data-table": {
     "evidence": [
       {
@@ -381,6 +621,66 @@
     "sourceSha256": "a83de4cf335d9a8ab6e90baa16d6dffef4edbbc4fc2083e5977e47d432cbb5d5",
     "status": "partial"
   },
+  "@molecule/app-emoji-reactions-angular": {
+    "evidence": [
+      {
+        "case": "testEmojiReactions",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "0c79d96876f6a9ea9ce6de5a1bedc0c03e86d956a51e91244968875bbcf2190b",
+    "status": "verified"
+  },
+  "@molecule/app-emoji-reactions-react": {
+    "evidence": [
+      {
+        "case": "testEmojiReactions",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "9e50e2cfc74daea7f4b66d8c6636b159f9db0cdd9e27f92a43e646978d5207d5",
+    "status": "verified"
+  },
+  "@molecule/app-emoji-reactions-solid": {
+    "evidence": [
+      {
+        "case": "testEmojiReactions",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "e8fea4878fcf9b61a5d57f1c2a751d7a1093cc3ad9a42d747f55e59e5bca0f90",
+    "status": "verified"
+  },
+  "@molecule/app-emoji-reactions-svelte": {
+    "evidence": [
+      {
+        "case": "testEmojiReactions",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "ac603d25f1e2cb3daa1bc65fadf1ad3a413e778dab7527145d515e5258f44ae7",
+    "status": "verified"
+  },
+  "@molecule/app-emoji-reactions-vue": {
+    "evidence": [
+      {
+        "case": "testEmojiReactions",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "ae722ea2654a1c2fb43c28499a11886ebc9ecf2e4dff758e4ee51bbe769ea776",
+    "status": "verified"
+  },
   "@molecule/app-file-upload": {
     "evidence": [
       {
@@ -404,6 +704,66 @@
     "implementation": ["Sources/MoleculeCore/Foundations.swift"],
     "sourceSha256": "83f096bb37293153ffd30a493e9d3388d5eef83e4502a2de171e59a6fe3d242f",
     "status": "partial"
+  },
+  "@molecule/app-hero-metric-card-angular": {
+    "evidence": [
+      {
+        "case": "testHeroMetricCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "ebbe9b107e1b6890fe37c7724161b93f12680ee0a4a27b2768c522c47863bd14",
+    "status": "verified"
+  },
+  "@molecule/app-hero-metric-card-react": {
+    "evidence": [
+      {
+        "case": "testHeroMetricCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "3af1a26607fd0665ab9c4f325a09f20526959df8a982a01e55aba1db98f01ed5",
+    "status": "verified"
+  },
+  "@molecule/app-hero-metric-card-solid": {
+    "evidence": [
+      {
+        "case": "testHeroMetricCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "6cad2cd9e6d3e779de4fe339d99d44ade976d6e5c5922aa35fd1de29b33871cb",
+    "status": "verified"
+  },
+  "@molecule/app-hero-metric-card-svelte": {
+    "evidence": [
+      {
+        "case": "testHeroMetricCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "44ad15457f5bc75c1d38d0f084a9e64f0aaf9993b7283968c63f5235b30e71b9",
+    "status": "verified"
+  },
+  "@molecule/app-hero-metric-card-vue": {
+    "evidence": [
+      {
+        "case": "testHeroMetricCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "72d419c061d72d54b5e72f6a895fd92d9aac47860bd2837a24418bf076384893",
+    "status": "verified"
   },
   "@molecule/app-http": {
     "evidence": [
@@ -452,6 +812,66 @@
     "implementation": ["Sources/MoleculeFeatures/Collections.swift"],
     "sourceSha256": "51c443b6d0949999d1733615c83204241f1b3016283572bd8292e5b8f500ccbc",
     "status": "partial"
+  },
+  "@molecule/app-kpi-card-angular": {
+    "evidence": [
+      {
+        "case": "testKpiCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "2325e5946cafb23a7a3e1fe5949881794c3318db0db2f814736d4c35ffb63c26",
+    "status": "verified"
+  },
+  "@molecule/app-kpi-card-react": {
+    "evidence": [
+      {
+        "case": "testKpiCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "c48d772b32c2a5c862252b3fb81c6a408eefd33f3e9e466ca38d2b147f6ff929",
+    "status": "verified"
+  },
+  "@molecule/app-kpi-card-solid": {
+    "evidence": [
+      {
+        "case": "testKpiCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "689ceb36c16626408ecf6346b8b22805b22b3ad0988b0e15bc68cfd412865ea7",
+    "status": "verified"
+  },
+  "@molecule/app-kpi-card-svelte": {
+    "evidence": [
+      {
+        "case": "testKpiCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "4fb4ac0ad894c9c57522b4e2b44964c0a1e77343336a12a69828b9460e223f02",
+    "status": "verified"
+  },
+  "@molecule/app-kpi-card-vue": {
+    "evidence": [
+      {
+        "case": "testKpiCard",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "d752defbfa0fd29ad6f1e90ad79528f0a41a864ee8060f93ca38bbc90c995655",
+    "status": "verified"
   },
   "@molecule/app-locales-achievement-card": {
     "evidence": [
@@ -2805,6 +3225,66 @@
     "sourceSha256": "87eb7dd84b8f74fe2a6606dc1f4c79507e6647dcba460a9d5296afb77bb0e0c1",
     "status": "partial"
   },
+  "@molecule/app-notification-badge-angular": {
+    "evidence": [
+      {
+        "case": "testNotificationBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "c8f2ec3ddd84a1ee79728ccb0d99a496eb6eda52c7857709f76ec0833fb23ee0",
+    "status": "verified"
+  },
+  "@molecule/app-notification-badge-react": {
+    "evidence": [
+      {
+        "case": "testNotificationBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "bfde167a3cecfd281762d346149542394c32d01bd58bb36027d932d5af108f3b",
+    "status": "verified"
+  },
+  "@molecule/app-notification-badge-solid": {
+    "evidence": [
+      {
+        "case": "testNotificationBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "da4aad1af6edff01572dd84b56a80b877f2f06599607d64833cb4419a3e61aec",
+    "status": "verified"
+  },
+  "@molecule/app-notification-badge-svelte": {
+    "evidence": [
+      {
+        "case": "testNotificationBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "69c1611f5a33dd82b986c9e413351b41f418578f74bb5ce66add4af9bf662b5c",
+    "status": "verified"
+  },
+  "@molecule/app-notification-badge-vue": {
+    "evidence": [
+      {
+        "case": "testNotificationBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "b8d27ad71fb6f2c9500bc932a7ad60dacbd5a8ca7bae590178dbb00cfc29fbca",
+    "status": "verified"
+  },
   "@molecule/app-notification-center": {
     "evidence": [
       {
@@ -2828,6 +3308,246 @@
     "implementation": ["Sources/MoleculeCore/Events.swift"],
     "sourceSha256": "2fd72b3fa585c9b9c04dc63e75b1b67cc4e3d9bb31cc9d38950cf26f57d62580",
     "status": "partial"
+  },
+  "@molecule/app-nps-distribution-angular": {
+    "evidence": [
+      {
+        "case": "testNpsDistribution",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "8bf7b784c9be57672c97c0a531194b5f37303a49eb40431936fbb42e3b8e7fe5",
+    "status": "verified"
+  },
+  "@molecule/app-nps-distribution-react": {
+    "evidence": [
+      {
+        "case": "testNpsDistribution",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "e675b43a1eabfec02b5d53bedd98ebcf41991455d4ce2716b4af32b031e08f5f",
+    "status": "verified"
+  },
+  "@molecule/app-nps-distribution-solid": {
+    "evidence": [
+      {
+        "case": "testNpsDistribution",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "36dafd6556db3bd4076a54c95c6574607188d794aae470c396d25fe752084d5f",
+    "status": "verified"
+  },
+  "@molecule/app-nps-distribution-svelte": {
+    "evidence": [
+      {
+        "case": "testNpsDistribution",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "e5d8367aa57677a7c3adcbe81b072cc371ad17af9eb4344a3c4a6ab084a2f394",
+    "status": "verified"
+  },
+  "@molecule/app-nps-distribution-vue": {
+    "evidence": [
+      {
+        "case": "testNpsDistribution",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "fc1afd5e21a8fb295e4febe7705c6e0c2c2ec638eefa70ae4c4f67720263e2a7",
+    "status": "verified"
+  },
+  "@molecule/app-password-generator-angular": {
+    "evidence": [
+      {
+        "case": "testPasswordGenerator",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "c06a318213c3e31d3354da1f005a62df2614ca079eb7434eda154b43cdc9e83b",
+    "status": "verified"
+  },
+  "@molecule/app-password-generator-react": {
+    "evidence": [
+      {
+        "case": "testPasswordGenerator",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "254c33cdc00ede331304611c6e275b878452b5e82a2935413817009a9dd6e8cd",
+    "status": "verified"
+  },
+  "@molecule/app-password-generator-solid": {
+    "evidence": [
+      {
+        "case": "testPasswordGenerator",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "69ac678efbe29de5f6365bb2dc4eeb1d0bfa09c7c31035ebfb26c89afbc43590",
+    "status": "verified"
+  },
+  "@molecule/app-password-generator-svelte": {
+    "evidence": [
+      {
+        "case": "testPasswordGenerator",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "1cec19331c60fc096e7ca8b105633f5608299222a37b47326374d7c35f1530b2",
+    "status": "verified"
+  },
+  "@molecule/app-password-generator-vue": {
+    "evidence": [
+      {
+        "case": "testPasswordGenerator",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "71d9deda3dd9ee5f21b6c4c36c12a2bf7a37cb4506266f9371ab8a056d87c5e7",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-angular": {
+    "evidence": [
+      {
+        "case": "testPasswordStrengthMeter",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "3a0911f260bc8e45cbf62ccfefc88ea154d5d90357a2e02124e2deb779b431d1",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-react": {
+    "evidence": [
+      {
+        "case": "testPasswordStrengthMeter",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "deb408a2d55cefc0fb65e8c1a2bc32e9fe4a079a1e211315a66b11883740dfa0",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-solid": {
+    "evidence": [
+      {
+        "case": "testPasswordStrengthMeter",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "b922742511710cadef8a454d2f7cc06fe5903d1e51dd166f3bc04081513b6a8a",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-svelte": {
+    "evidence": [
+      {
+        "case": "testPasswordStrengthMeter",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "7aaf66f3ed03af5a81cd9822751fa7e94f00cc986b8cb326722eda0915b212bc",
+    "status": "verified"
+  },
+  "@molecule/app-password-strength-meter-vue": {
+    "evidence": [
+      {
+        "case": "testPasswordStrengthMeter",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "0893dbdf4f5229c7e99f97583f36d3e449137009612f417b95dfd1a6b6fb6a7c",
+    "status": "verified"
+  },
+  "@molecule/app-price-range-slider-angular": {
+    "evidence": [
+      {
+        "case": "testRange",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "7b795ed7fa78c1f55f4fac2e98d6c8d78d3d79ab6ab97208c9f934ac07661475",
+    "status": "verified"
+  },
+  "@molecule/app-price-range-slider-react": {
+    "evidence": [
+      {
+        "case": "testRange",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "f7ec0b2e2a127dc2fffcee3c05b2c9093c59e0bfd02acd6dd012fc7d70538633",
+    "status": "verified"
+  },
+  "@molecule/app-price-range-slider-solid": {
+    "evidence": [
+      {
+        "case": "testRange",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "4f78705d565c3d8a6169024f949d90048c798fab228fac59385dec62fa648fc5",
+    "status": "verified"
+  },
+  "@molecule/app-price-range-slider-svelte": {
+    "evidence": [
+      {
+        "case": "testRange",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "a057bcb9c6b17d456baf6d27d3f40709c3d7cf66f27e507e0f1e75ab8804f302",
+    "status": "verified"
+  },
+  "@molecule/app-price-range-slider-vue": {
+    "evidence": [
+      {
+        "case": "testRange",
+        "path": "Tests/MoleculeTests/MoneyTests.swift",
+        "suite": "MoneyTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Money.swift"],
+    "sourceSha256": "11fa0a4c400e72c8f9d4afffe80ca93efdcbf868f9e0143fe0f977d683dd4185",
+    "status": "verified"
   },
   "@molecule/app-progress-bar-angular": {
     "evidence": [
@@ -2973,6 +3693,126 @@
     "sourceSha256": "1580601bde9a66ae3eea120ae9be30fc442aaefb7776f114d119b05a09c5930c",
     "status": "partial"
   },
+  "@molecule/app-rating-display-angular": {
+    "evidence": [
+      {
+        "case": "testRatingDisplay",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "0c5c68faea96411d5d467a090e9ea448b239e41e4866fa3e103cd2f52001798c",
+    "status": "verified"
+  },
+  "@molecule/app-rating-display-react": {
+    "evidence": [
+      {
+        "case": "testRatingDisplay",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "74cee1168b296cf0eea513e2a3f4739887a8d031e73f76ae0027e610090d2d2c",
+    "status": "verified"
+  },
+  "@molecule/app-rating-display-solid": {
+    "evidence": [
+      {
+        "case": "testRatingDisplay",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "a8f96c9ac1d55d71cb3a3035f53fb654414bf5bbbd693884f74ff5a49ccb8d2b",
+    "status": "verified"
+  },
+  "@molecule/app-rating-display-svelte": {
+    "evidence": [
+      {
+        "case": "testRatingDisplay",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "0d9aaef0d0b132d3348cbd0d0ad8769bae94af40fd103b5ad570a67a0b95ddd4",
+    "status": "verified"
+  },
+  "@molecule/app-rating-display-vue": {
+    "evidence": [
+      {
+        "case": "testRatingDisplay",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "84bd0e392925f321fbb4e9986945941b80c587c19dc0f8ccbbb0370a6aea903e",
+    "status": "verified"
+  },
+  "@molecule/app-rating-form-angular": {
+    "evidence": [
+      {
+        "case": "testRatingForm",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "321f67f051af112dfaa4c73fdb3728ac7e7a8ba5bd572bf1489529f73664e645",
+    "status": "verified"
+  },
+  "@molecule/app-rating-form-react": {
+    "evidence": [
+      {
+        "case": "testRatingForm",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "6434eba5a7cae62671f74a0fd2bd6e6bcf2875cab655e5b86976723ecec850a1",
+    "status": "verified"
+  },
+  "@molecule/app-rating-form-solid": {
+    "evidence": [
+      {
+        "case": "testRatingForm",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "c8c84e33b8089cf397f3d39c1fa459123a5ea7b4e005720f39c4021ff1032094",
+    "status": "verified"
+  },
+  "@molecule/app-rating-form-svelte": {
+    "evidence": [
+      {
+        "case": "testRatingForm",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "919397721a6e6d7673a1a9d2f17a42e9017487eb7ca26285def49008efef7da3",
+    "status": "verified"
+  },
+  "@molecule/app-rating-form-vue": {
+    "evidence": [
+      {
+        "case": "testRatingForm",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "f057c9ed257b48402d7e23928b1939c420f6cab2ab6e264db6d2597201cc47e9",
+    "status": "verified"
+  },
   "@molecule/app-realtime": {
     "evidence": [
       {
@@ -3008,6 +3848,186 @@
     "implementation": ["Sources/MoleculeCore/Foundations.swift"],
     "sourceSha256": "fb3f7b26bbdf64e15fe3adb9ac6abf2b2d773241f67bc5ab2bf91ccbc41ecc41",
     "status": "partial"
+  },
+  "@molecule/app-secret-row-angular": {
+    "evidence": [
+      {
+        "case": "testSecretRow",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "f1d4490c0c1f0198d0230f32a2194dbbba52ca3520c4b747d59512d5734e0786",
+    "status": "verified"
+  },
+  "@molecule/app-secret-row-react": {
+    "evidence": [
+      {
+        "case": "testSecretRow",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "b59f8f1e7b2dc7ac79b592eb77481f5db31351b063c56885cb6ce02a62c3f811",
+    "status": "verified"
+  },
+  "@molecule/app-secret-row-solid": {
+    "evidence": [
+      {
+        "case": "testSecretRow",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "46213ebea949dbd9e1e820cf3fee0cfac04f8c33b241c3d926baadb0de8ee1ed",
+    "status": "verified"
+  },
+  "@molecule/app-secret-row-svelte": {
+    "evidence": [
+      {
+        "case": "testSecretRow",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "bcebca73e3b6dbf39e1d2db434d20e02f3a449f4b7e0192aa213be11a9c67a54",
+    "status": "verified"
+  },
+  "@molecule/app-secret-row-vue": {
+    "evidence": [
+      {
+        "case": "testSecretRow",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "ede9cd345f36ef08c79fcb443b66adb9e9293cbba0c1f117a0a7d495198eea05",
+    "status": "verified"
+  },
+  "@molecule/app-settings-actions-bar-angular": {
+    "evidence": [
+      {
+        "case": "testSettingsActionsBar",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "82bce65312f67f4edb9e791755a37195a5b586402c4d10003d33a9af39c9c8dc",
+    "status": "verified"
+  },
+  "@molecule/app-settings-actions-bar-react": {
+    "evidence": [
+      {
+        "case": "testSettingsActionsBar",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "3eec67aa1d5869c8324c45d8d232f54d19e87299db8fed4fff55e8fc74d587ac",
+    "status": "verified"
+  },
+  "@molecule/app-settings-actions-bar-solid": {
+    "evidence": [
+      {
+        "case": "testSettingsActionsBar",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "6801b45b690ac5bdd4ec536114a8ba31e4ab53d839e37270c4b7f35ec89e1426",
+    "status": "verified"
+  },
+  "@molecule/app-settings-actions-bar-svelte": {
+    "evidence": [
+      {
+        "case": "testSettingsActionsBar",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "7aecdb0f2ae152e78cf7a76148ff817de7679a9caed9c158440c9cef36e5b83e",
+    "status": "verified"
+  },
+  "@molecule/app-settings-actions-bar-vue": {
+    "evidence": [
+      {
+        "case": "testSettingsActionsBar",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "a5a734886e39104491146c026871b87df4ab673155774aaf2191801ca904794a",
+    "status": "verified"
+  },
+  "@molecule/app-settings-container-angular": {
+    "evidence": [
+      {
+        "case": "testSettingsContainer",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "872b153702e45d17a33cf44aa4d215ec511bd0ef393eb9ef8648fb9f6d1dd5e2",
+    "status": "verified"
+  },
+  "@molecule/app-settings-container-react": {
+    "evidence": [
+      {
+        "case": "testSettingsContainer",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "6ab322c0eca028cf144249b0f0eb801d947c59b0b8dab03505c54c9ac4b0ca5c",
+    "status": "verified"
+  },
+  "@molecule/app-settings-container-solid": {
+    "evidence": [
+      {
+        "case": "testSettingsContainer",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "6fe7d9045d09a7dab979388f5120ef6927142c7b67777543ef50e0733c8fba8e",
+    "status": "verified"
+  },
+  "@molecule/app-settings-container-svelte": {
+    "evidence": [
+      {
+        "case": "testSettingsContainer",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "224100ffd8bea137398321f9cdef30eefa69d412ea072ff7cc07c28468a1d70e",
+    "status": "verified"
+  },
+  "@molecule/app-settings-container-vue": {
+    "evidence": [
+      {
+        "case": "testSettingsContainer",
+        "path": "Tests/MoleculeTests/AccountToolTests.swift",
+        "suite": "AccountToolTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/AccountTools.swift"],
+    "sourceSha256": "83699a26ae6faf6f3dc43c719e0829c15eaa59b76b6a0375573fb7515e377bfc",
+    "status": "verified"
   },
   "@molecule/app-settings-panel-angular": {
     "evidence": [
@@ -3130,6 +4150,126 @@
     "sourceSha256": "02f97e53e7385e40f99c4eed06fec7bcd4ce024660e92e4938741bba4acd1676",
     "status": "partial"
   },
+  "@molecule/app-status-badge-angular": {
+    "evidence": [
+      {
+        "case": "testStatusBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "c7d224203b40a2af2ec1dd1d4d4e71dc1d89605d18d209703d622d7f301c0cab",
+    "status": "verified"
+  },
+  "@molecule/app-status-badge-react": {
+    "evidence": [
+      {
+        "case": "testStatusBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "3b3fa1276f7fc4c1f7081e67f1f6670745a5652496f5d72d55703f154c8a189c",
+    "status": "verified"
+  },
+  "@molecule/app-status-badge-solid": {
+    "evidence": [
+      {
+        "case": "testStatusBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "4d78ddbb5d8ae1991c6e9a6e1eb707ed09a8df76127134aabb5c152336547605",
+    "status": "verified"
+  },
+  "@molecule/app-status-badge-svelte": {
+    "evidence": [
+      {
+        "case": "testStatusBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "4c74ffa73442c0840df4c3728f89be0b08f407d9ea5113b7a0cb23167e72877b",
+    "status": "verified"
+  },
+  "@molecule/app-status-badge-vue": {
+    "evidence": [
+      {
+        "case": "testStatusBadge",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "dcef7f82c3f03fc293472ec9c2a56667e26d848842a0f9dc1f0c17a1445929ec",
+    "status": "verified"
+  },
+  "@molecule/app-status-summary-angular": {
+    "evidence": [
+      {
+        "case": "testStatusSummary",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "b8cf762d8aee9f9082443de80de1200c65d9fa66243aea104cb10eb2a23033ab",
+    "status": "verified"
+  },
+  "@molecule/app-status-summary-react": {
+    "evidence": [
+      {
+        "case": "testStatusSummary",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "c37e2da09f671bab4fddc86fd96bd3731b081d98e3ac5069a894af44cbb7ea95",
+    "status": "verified"
+  },
+  "@molecule/app-status-summary-solid": {
+    "evidence": [
+      {
+        "case": "testStatusSummary",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "d9afb34329dac0ab394fb4b70b35624bc178266af15c308d05a1a18884ab81e7",
+    "status": "verified"
+  },
+  "@molecule/app-status-summary-svelte": {
+    "evidence": [
+      {
+        "case": "testStatusSummary",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "8e6b8d486b5efe430cd037063d10206c460ab8d680f5cd13e42a2928399165ac",
+    "status": "verified"
+  },
+  "@molecule/app-status-summary-vue": {
+    "evidence": [
+      {
+        "case": "testStatusSummary",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "c5fd4694613ac89bf1de7fe3baa0c5fcb80e537e0c2831510caf1b88611908ab",
+    "status": "verified"
+  },
   "@molecule/app-storage": {
     "evidence": [
       {
@@ -3166,6 +4306,66 @@
     "sourceSha256": "b56236814c87344630b40cb108d885cf06228441ab0408423f76bc7a57f186f8",
     "status": "partial"
   },
+  "@molecule/app-survey-question-angular": {
+    "evidence": [
+      {
+        "case": "testSurveyQuestion",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "05e62ec33e992db6d400aaa50a356fe6c9ef5a8e51f9d8704ef80aca00d719f8",
+    "status": "verified"
+  },
+  "@molecule/app-survey-question-react": {
+    "evidence": [
+      {
+        "case": "testSurveyQuestion",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "da317561adea955fe593e11d9ea008f72c489a1935d68a0bbb821d615f2a9515",
+    "status": "verified"
+  },
+  "@molecule/app-survey-question-solid": {
+    "evidence": [
+      {
+        "case": "testSurveyQuestion",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "49e4c45ffcfbff7b9ebb672fc20142c412be5e579a0cf2a7294e8178e7c276d3",
+    "status": "verified"
+  },
+  "@molecule/app-survey-question-svelte": {
+    "evidence": [
+      {
+        "case": "testSurveyQuestion",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "14dc5027013a6c12ad1b2925d59f9db9b4c6f0ca8ba7adf844a50b3d79b155e3",
+    "status": "verified"
+  },
+  "@molecule/app-survey-question-vue": {
+    "evidence": [
+      {
+        "case": "testSurveyQuestion",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "3eafedec8e23a72a7ab3d463dd1399a3e0f2635e75cebda10cc0f18c67e18ee9",
+    "status": "verified"
+  },
   "@molecule/app-theme": {
     "evidence": [
       {
@@ -3201,6 +4401,66 @@
     "implementation": ["Sources/MoleculeCore/Theme.swift", "Sources/MoleculeUI/Theme.swift"],
     "sourceSha256": "f9f836755c0f54869da819d039e9eec72b6a3386a301c20791432f3d293e5c0b",
     "status": "partial"
+  },
+  "@molecule/app-trend-chip-angular": {
+    "evidence": [
+      {
+        "case": "testTrendChip",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "76446e505b8c8d069847227d820f4ac777d48916c18464d9de5b14bcfc1782b4",
+    "status": "verified"
+  },
+  "@molecule/app-trend-chip-react": {
+    "evidence": [
+      {
+        "case": "testTrendChip",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "f7462911f1c7496ec497c5724bfaabfe751e8f713051c8940517a460b4ed8f2f",
+    "status": "verified"
+  },
+  "@molecule/app-trend-chip-solid": {
+    "evidence": [
+      {
+        "case": "testTrendChip",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "28bf7b883ebcbba059cae4b3f6002c70c164f89c77f366e4b48d94ca289c42f3",
+    "status": "verified"
+  },
+  "@molecule/app-trend-chip-svelte": {
+    "evidence": [
+      {
+        "case": "testTrendChip",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "040bf5e5e3de3ff9b9eca829e6777727c29604e77b7a7641dc791e33cf31b67a",
+    "status": "verified"
+  },
+  "@molecule/app-trend-chip-vue": {
+    "evidence": [
+      {
+        "case": "testTrendChip",
+        "path": "Tests/MoleculeTests/IndicatorTests.swift",
+        "suite": "IndicatorTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Indicators.swift"],
+    "sourceSha256": "8994aff22ec4431aed1fc6d40b6583268c5387f496148945fef796eda67065a8",
+    "status": "verified"
   },
   "@molecule/app-ui": {
     "evidence": [
@@ -3239,5 +4499,65 @@
     "implementation": ["Sources/MoleculeFeatures/Visualization.swift"],
     "sourceSha256": "2eedceffcb552eedb3941b583e7515af5c474955ca2a101b694bdf794e4bcb70",
     "status": "partial"
+  },
+  "@molecule/app-vote-cluster-angular": {
+    "evidence": [
+      {
+        "case": "testVoteCluster",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "2470a277e03658466dbf873658882bdedab71048e81d73ce8b29ab25f84c8bd0",
+    "status": "verified"
+  },
+  "@molecule/app-vote-cluster-react": {
+    "evidence": [
+      {
+        "case": "testVoteCluster",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "edf99ce9e4862e0c877b9c4661e3cbfbe329d7783a1925604c863303dff2e428",
+    "status": "verified"
+  },
+  "@molecule/app-vote-cluster-solid": {
+    "evidence": [
+      {
+        "case": "testVoteCluster",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "70a0f848214f4dec75a37b7c6a22094c265b5c86639e070fad193e06ea11fd04",
+    "status": "verified"
+  },
+  "@molecule/app-vote-cluster-svelte": {
+    "evidence": [
+      {
+        "case": "testVoteCluster",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "cc6ded2ff8feed6c9fbff0de30df7c36e7f5e557572564fc7d77bf92a64bfc51",
+    "status": "verified"
+  },
+  "@molecule/app-vote-cluster-vue": {
+    "evidence": [
+      {
+        "case": "testVoteCluster",
+        "path": "Tests/MoleculeTests/FeedbackTests.swift",
+        "suite": "FeedbackTests"
+      }
+    ],
+    "implementation": ["Sources/MoleculeFeatures/Feedback.swift"],
+    "sourceSha256": "7fce462268f9e86624c07e4a388bf85957149f88d35a02a4f182abbc7e138ddf",
+    "status": "verified"
   }
 }

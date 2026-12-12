@@ -82,6 +82,25 @@
     }
   }
 
+  #if os(macOS)
+    // Keep an explicit reference to the AppKit class in SwiftPM test bundles.
+    private struct NativePlayer: NSViewRepresentable {
+      let player: AVPlayer
+
+      func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.player = player
+        return view
+      }
+
+      func updateNSView(_ view: AVPlayerView, context: Context) {
+        if view.player !== player { view.player = player }
+      }
+    }
+  #else
+    private typealias NativePlayer = VideoPlayer<EmptyView>
+  #endif
+
   public struct MoleculeMediaPlayer: View {
     private let media: AppleMediaPlayer
     private let label: String
@@ -90,7 +109,8 @@
       self.label = label
     }
     public var body: some View {
-      VideoPlayer(player: media.player)
+      NativePlayer(player: media.player)
+        .aspectRatio(16.0 / 9.0, contentMode: .fit)
         .accessibilityLabel(Text(label))
         .accessibilityIdentifier("media.player")
         .onDisappear { media.apply(.pause) }
