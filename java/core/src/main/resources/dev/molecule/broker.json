@@ -1,0 +1,201 @@
+{
+  "ai-decisions": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:ai-decisions\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another AI decisions provider.",
+      "413": "The state, questions or images exceed the service limits (100k chars of text / 10 questions / 3 images of 2 MB).",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": {
+      "maxStateChars": 100000,
+      "maxStateJsonBytes": 200000,
+      "maxQuestions": 10,
+      "maxImages": 3,
+      "maxImageBytes": 2097152
+    }
+  },
+  "ai-embeddings": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:embeddings\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another embeddings provider.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": { "maxInputs": 256, "maxCharsPerInput": 32000, "maxTotalChars": 400000 }
+  },
+  "ai-image-generation": {
+    "hints": {
+      "400": "The prompt or an option was refused by content moderation — reword it and retry.",
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:image-generation\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another image provider.",
+      "413": "Prompts are limited to 2000 characters.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": {
+      "maxPromptChars": 2000,
+      "maxImages": 4,
+      "models": ["gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini"],
+      "sizes": ["1024x1024", "1024x1536", "1536x1024"],
+      "qualities": ["low", "medium", "high"]
+    }
+  },
+  "ai-speech": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:speech\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another speech provider.",
+      "413": "Split the input: text into chunks of at most 4096 characters, audio into clips of at most 12 MB.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": { "maxSynthesizeChars": 4096, "maxTranscribeBytes": 12582912 }
+  },
+  "ai-summarization": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY and its broker or broker:ai-summarization scope.",
+      "402": "The project's included summarization allowance is exhausted.",
+      "413": "Summarization input exceeds the 100,000 character limit.",
+      "429": "The project is making too many requests. Retry after the rate limit.",
+      "503": "The summarization service is temporarily unavailable."
+    },
+    "limits": {
+      "maxTextChars": 100000,
+      "maxWords": 500,
+      "maxLength": 1000,
+      "maxSentences": 10,
+      "maxAttempts": 5,
+      "maxFocusChars": 2000
+    }
+  },
+  "document-text": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:pdf\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or extract text in-process with @molecule/api-document-text-pdfjs.",
+      "413": "The document is limited to 8 MB and the returned text to 500,000 characters.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": {
+      "maxPdfBytes": 8388608,
+      "maxTextChars": 500000,
+      "maxPages": 500,
+      "maxPasswordChars": 256
+    }
+  },
+  "geolocation": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:maps\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another geocoding provider.",
+      "413": "Addresses are limited to 300 characters.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": { "maxAddressChars": 300, "maxLat": 90, "maxLng": 180 }
+  },
+  "image": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:image\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond your own image provider (e.g. @molecule/api-image-sharp).",
+      "413": "Images are limited to 8 MB and pipelines to 6 operations.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": { "maxImageBytes": 8388608, "maxOps": 6 }
+  },
+  "ocr": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:ocr\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another OCR provider.",
+      "413": "Images are limited to 8 MB per recognition.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": { "maxImageBytes": 8388608 }
+  },
+  "pdf": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:pdf\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond your own PDF provider (e.g. @molecule/api-pdf-puppeteer).",
+      "413": "HTML is limited to 2,000,000 characters, documents to 8 MB, merges to 20 documents.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": {
+      "maxHtmlChars": 2000000,
+      "maxDocumentBytes": 8388608,
+      "maxMergeInputs": 20,
+      "maxMergeTotalBytes": 25165824,
+      "maxWatermarkTextChars": 200
+    }
+  },
+  "push-notifications": {
+    "hints": {
+      "400": "The subscription or payload was refused — check that `keys.p256dh`/`keys.auth` are the exact base64url values pushManager.subscribe() returned and that the endpoint URL is unchanged.",
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:push-notifications\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another push provider.",
+      "413": "The serialized payload is too large (the limit is 3072 characters of JSON).",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": { "maxPayloadChars": 3072, "maxKeyChars": 512, "maxEndpointChars": 2048 }
+  },
+  "screenshots": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:screenshots\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond your own screenshot provider (e.g. @molecule/api-screenshots-puppeteer).",
+      "413": "HTML is limited to 2,000,000 characters, the viewport to 3840×3840, the full-page height to 20,000 px, and the raster to 25 megapixels.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": {
+      "minViewport": 16,
+      "maxViewport": 3840,
+      "maxScale": 3,
+      "maxQuality": 100,
+      "maxDelayMs": 5000,
+      "maxUrlChars": 2048,
+      "maxHtmlChars": 2000000,
+      "maxFullPageHeight": 20000,
+      "maxPixels": 25000000,
+      "maxResultBytes": 12582912
+    }
+  },
+  "uptime": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:uptime\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond your own provider (e.g. @molecule/api-uptime-fetch).",
+      "404": "No such monitor for this project — list your monitors and use their ids.",
+      "413": "The URL is limited to 2,048 characters and the probe budget (timeoutMs) to 30,000.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": { "minIntervalSeconds": 60, "maxIntervalSeconds": 86400, "maxHistoryLimit": 500 }
+  },
+  "web-content": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:web-content\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond your own provider (e.g. @molecule/api-web-content-readability).",
+      "413": "HTML is limited to 2,000,000 characters, the URL to 2,048, and the returned content to 500,000.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": {
+      "maxUrlChars": 2048,
+      "maxHtmlChars": 2000000,
+      "maxContentChars": 500000,
+      "maxLinks": 200,
+      "maxSettleMs": 5000
+    }
+  },
+  "web-search": {
+    "hints": {
+      "401": "Check MOLECULE_API_KEY: it must be a molecule project API key with the \"broker\" or \"broker:web-search\" scope, and not revoked.",
+      "402": "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another search provider.",
+      "413": "Queries are limited to 400 characters.",
+      "429": "Too many requests for this project right now. Slow down and retry.",
+      "503": "molecule.dev has paused this service briefly. Retry after the Retry-After delay."
+    },
+    "limits": { "maxQueryChars": 400, "maxCount": 20 }
+  }
+}

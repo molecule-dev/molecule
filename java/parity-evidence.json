@@ -1,0 +1,4421 @@
+{
+  "@molecule/api-activity": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Activity.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-activity-capture": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/ActivityCapture.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "channelRouting",
+        "path": "java/core/src/test/java/dev/molecule/ActivityCaptureTest.java"
+      }
+    ]
+  },
+  "@molecule/api-activity-console": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ActivitySinks.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSinks",
+        "path": "java/core/src/test/java/dev/molecule/ActivitySinksTest.java"
+      }
+    ]
+  },
+  "@molecule/api-activity-http": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/ActivitySinks.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSinks",
+        "path": "java/core/src/test/java/dev/molecule/ActivitySinksTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-run": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/AgentTranscript.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-aider": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "aider",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-autodetect": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/TranscriptReaders.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "autodetect",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ClaudeTranscript.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "claudecode",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SessionTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cline",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-codex": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CodexTranscript.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "codex",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/JsonTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "copilot",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-cursor": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cursor",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/GeminiTranscript.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "geminicli",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "markdown",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ChatTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "molecule",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/JsonTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "opencode",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SessionTranscripts.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "pi",
+        "path": "java/core/src/test/java/dev/molecule/TranscriptTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Ai.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSelection",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedImageEstimates",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-agents": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedNamedProviders",
+        "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-alibaba": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "alibabaModels",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/alibabaModels.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-anthropic": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-classification": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedNamedProviders",
+        "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-classification-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmTasks.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTasks",
+        "path": "java/core/src/test/java/dev/molecule/LlmTasksTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "selectTasks"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedNamedProviders",
+        "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-intern-decision": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "intern",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jeff": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "jeff",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jev": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "jev",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-kev": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "kev",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-laya": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "laya",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-liquid-d1": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Decisions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "liquid",
+        "path": "java/core/src/test/java/dev/molecule/DecisionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmDecisions.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedVision",
+        "path": "java/core/src/test/java/dev/molecule/VisionTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java",
+        "case": "publishedImageRequests"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "textOnly"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-molecule": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Broker.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-deepseek": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "deepSeekModels",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/deepSeekModels.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-document-extraction": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/DocumentExtraction.java",
+      "java/core/src/main/java/dev/molecule/AiStructured.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "documentFields",
+        "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-email-composer": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/EmailComposer.java",
+      "java/core/src/main/java/dev/molecule/AiStructured.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "emailDrafts",
+        "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerEmbeddings.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      },
+      {
+        "mode": "stub-server",
+        "case": "batchExchange",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-openai": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/OpenAiEmbeddings.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedEmbeddings",
+        "path": "java/core/src/test/java/dev/molecule/EmbeddingsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerImages.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-pipeline": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ImagePipeline.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPipeline",
+        "path": "java/core/src/test/java/dev/molecule/ImagePipelineTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-minimax": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "minimaxModels",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/minimaxModels.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-moderation-pipeline": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ModerationPipeline.java",
+      "java/core/src/main/java/dev/molecule/AiStructured.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "decisionsAndAudit",
+        "path": "java/core/src/test/java/dev/molecule/ModerationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-moonshot": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "moonshotModels",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/moonshotModels.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-openai": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "openAiModels",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/openAiModels.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-quiz-generation": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/QuizGeneration.java",
+      "java/core/src/main/java/dev/molecule/AiStructured.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "quizAndGrades",
+        "path": "java/core/src/test/java/dev/molecule/PipelineTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/NamedProviders.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedNamedProviders",
+        "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmTasks.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTasks",
+        "path": "java/core/src/test/java/dev/molecule/LlmTasksTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "selectTasks"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag-qa": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/RagQa.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRag",
+        "path": "java/core/src/test/java/dev/molecule/VectorTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Provider.java",
+      "java/core/src/main/java/dev/molecule/Speech.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerSpeech.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NamedProviders.java",
+      "java/core/src/main/java/dev/molecule/Summarization.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedNamedProviders",
+        "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmSummarizer.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTasks",
+        "path": "java/core/src/test/java/dev/molecule/LlmTasksTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "selectTasks"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerSummarization.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-deepl": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CloudTranslation.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/CloudTranslationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-google": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CloudTranslation.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/CloudTranslationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmTranslation.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTranslation",
+        "path": "java/core/src/test/java/dev/molecule/LlmTranslationTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "selectTasks"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-chroma": {
+    "status": "verified",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Chroma.java",
+      "java/spring-boot/src/main/java/dev/molecule/JsonService.java",
+      "java/core/src/main/java/dev/molecule/VectorStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "vectorSearch",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "publishedChroma",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VectorServicesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-memory": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MemoryVectors.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMemory",
+        "path": "java/core/src/test/java/dev/molecule/VectorTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-pgvector": {
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/PgVectors.java",
+      "java/core/src/main/java/dev/molecule/VectorStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "publishedPgvector",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VectorServicesTest.java"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-video-generation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-workflow-engine": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/WorkflowEngine.java",
+      "java/core/src/main/java/dev/molecule/WorkflowCondition.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRuns",
+        "path": "java/core/src/test/java/dev/molecule/WorkflowEngineTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ai-xai": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "xaiModels",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/xaiModels.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-zhipu": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedChat",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "zhipuModels",
+        "path": "java/spring-boot/src/test/java/dev/molecule/VendorTest.java",
+        "receipt": "java/evidence/vendor/zhipuModels.json"
+      }
+    ]
+  },
+  "@molecule/api-analytics": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Analytics.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-analytics-mixpanel": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/AnalyticsTransport.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-analytics-posthog": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/AnalyticsTransport.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-audit": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Audit.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sharedFiles",
+        "path": "java/core/src/test/java/dev/molecule/AuditTest.java"
+      }
+    ]
+  },
+  "@molecule/api-audit-file": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FileAudit.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sharedFiles",
+        "path": "java/core/src/test/java/dev/molecule/AuditTest.java"
+      }
+    ]
+  },
+  "@molecule/api-billing-routes": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Billing.java",
+      "java/spring-boot/src/main/java/dev/molecule/BillingRoutes.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedBillingMatrix",
+        "path": "java/core/src/test/java/dev/molecule/BillingTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BillingRoutesTest.java",
+        "case": "authenticatedRoutes"
+      }
+    ]
+  },
+  "@molecule/api-bond": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BondRegistry.java",
+      "java/spring-boot/src/main/java/dev/molecule/BondConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistryContract",
+        "path": "java/core/src/test/java/dev/molecule/BondRegistryTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-breach-check": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/BreachCheck.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRangeRequests",
+        "path": "java/core/src/test/java/dev/molecule/BreachCheckTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cache": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/CacheService.java",
+      "java/core/src/main/java/dev/molecule/Cache.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMemoryCache",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CacheTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cache-memcached": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Caches.java",
+      "java/core/src/main/java/dev/molecule/Cache.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "liveCaches",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "exchangeWithPublishedCaches",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CacheTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cache-memory": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/MemoryCache.java",
+      "java/core/src/main/java/dev/molecule/Cache.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMemoryCache",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CacheTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cache-redis": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Caches.java",
+      "java/core/src/main/java/dev/molecule/Cache.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "liveCaches",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "exchangeWithPublishedCaches",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CacheTest.java"
+      }
+    ]
+  },
+  "@molecule/api-calendar": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Calendars.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "calendars",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-channel": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NamedProviders.java",
+      "java/core/src/main/java/dev/molecule/MessagingChannel.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedNamedProviders",
+        "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-channel-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "channelRouting",
+        "path": "java/core/src/test/java/dev/molecule/ActivityCaptureTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ci-github-actions": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/GithubActions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedWorkflows",
+        "path": "java/core/src/test/java/dev/molecule/GithubActionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Provider.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-compliance": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Compliance.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "compliance",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-config": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Config.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedEnvironment",
+        "path": "java/core/src/test/java/dev/molecule/ConfigTest.java"
+      }
+    ]
+  },
+  "@molecule/api-config-env": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/EnvConfig.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedEnvironment",
+        "path": "java/core/src/test/java/dev/molecule/ConfigTest.java"
+      }
+    ]
+  },
+  "@molecule/api-content": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Content.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContent",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ContentTest.java"
+      }
+    ]
+  },
+  "@molecule/api-content-markdown": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/MarkdownContent.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContent",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ContentTest.java"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ContentModeration.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-cron": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Cron.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractCron",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CryptoPrices.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "cryptoPrices",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices-coingecko": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/CryptoFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "coinGecko",
+        "path": "java/core/src/test/java/dev/molecule/CryptoFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices-coinmarketcap": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/CryptoFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "coinMarketCap",
+        "path": "java/core/src/test/java/dev/molecule/CryptoFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Database.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "transactionContext",
+        "path": "java/core/src/test/java/dev/molecule/TransactionTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sqliteStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-mysql": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+      "java/spring-boot/src/main/java/dev/molecule/MySqlSource.java",
+      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "mysqlStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "postgresTransactions",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      }
+    ]
+  },
+  "@molecule/api-database-sqlite": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java",
+      "java/spring-boot/src/main/java/dev/molecule/ResourceConfiguration.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcDatabase.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "sqliteTransactions",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ResourceStoreTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sqliteStore",
+        "path": "java/spring-boot/src/test/java/dev/molecule/DatabaseTest.java"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DeployRollout.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRollout",
+        "path": "java/core/src/test/java/dev/molecule/RolloutTest.java"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout-default": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DefaultRollout.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRollout",
+        "path": "java/core/src/test/java/dev/molecule/RolloutTest.java"
+      }
+    ]
+  },
+  "@molecule/api-deploy-target": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DeployTargets.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-document-text": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/DocumentText.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-document-text-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerDocuments.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-drug-database": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DrugDatabase.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "drugDatabase",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-email-templates": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/EmailTemplates.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTemplates",
+        "path": "java/core/src/test/java/dev/molecule/TemplatesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Emails.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Capture.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCapture",
+        "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/EmailsInbound.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedReplyCapabilities",
+        "path": "java/core/src/test/java/dev/molecule/EmailsInboundTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-resend": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendgrid": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-encryption": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Encryption.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedKeyringsAndStreams",
+        "path": "java/core/src/test/java/dev/molecule/EncryptionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-encryption-aes": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/AesEncryption.java",
+      "java/core/src/main/java/dev/molecule/WebCrypto.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedKeyringsAndStreams",
+        "path": "java/core/src/test/java/dev/molecule/EncryptionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-encryption-webcrypto": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/WebCrypto.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedKeyringsAndStreams",
+        "path": "java/core/src/test/java/dev/molecule/EncryptionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-entitlements": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Entitlements.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published",
+        "path": "java/core/src/test/java/dev/molecule/EntitlementsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/EquityPrices.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "equityPrices",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-alpha-vantage": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "alphaVantage",
+        "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-iex": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "iex",
+        "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-polygon": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/EquityFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "polygon",
+        "path": "java/core/src/test/java/dev/molecule/EquityFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ErrorTracking.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "consoleAndFailures",
+        "path": "java/core/src/test/java/dev/molecule/TrackingTest.java"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking-console": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ErrorTracking.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "consoleAndFailures",
+        "path": "java/core/src/test/java/dev/molecule/TrackingTest.java"
+      }
+    ]
+  },
+  "@molecule/api-esign": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Esign.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractEsign",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-external-auth": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ExternalAuth.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FeatureFlags.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSqlite",
+        "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "publishedPostgres",
+        "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags-database": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/DatabaseFlags.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSqlite",
+        "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "publishedPostgres",
+        "path": "java/spring-boot/src/test/java/dev/molecule/FlagTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feed-podcast": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/PodcastFeed.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPodcast",
+        "path": "java/core/src/test/java/dev/molecule/PodcastFeedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Syndication.java",
+      "java/core/src/main/java/dev/molecule/PodcastFeed.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFeeds",
+        "path": "java/core/src/test/java/dev/molecule/SyndicationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss-parser": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/FeedReader.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedReader",
+        "path": "java/core/src/test/java/dev/molecule/FeedReaderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-flights": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Flights.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "flights",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/FxRates.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "fxRates",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-ecb": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ExchangeRates.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "ecbFeed",
+        "path": "java/core/src/test/java/dev/molecule/ExchangeRatesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ExchangeRates.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "openExchangeFeed",
+        "path": "java/core/src/test/java/dev/molecule/ExchangeRatesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-geolocation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Geolocation.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractGeolocation",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-google": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+        "case": "selectGeocoder"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-mapbox": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+        "case": "selectGeocoder"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-molecule": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Broker.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-nominatim": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+        "case": "selectGeocoder"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-photon": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GeoFeeds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviders",
+        "path": "java/core/src/test/java/dev/molecule/GeoFeedsTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/GeoRegistrationTest.java",
+        "case": "selectGeocoder"
+      }
+    ]
+  },
+  "@molecule/api-git-provider": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/GitProviders.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-hotels": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Hotels.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hotels",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-http": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Http.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedWireContract",
+        "path": "java/core/src/test/java/dev/molecule/HttpTest.java"
+      }
+    ]
+  },
+  "@molecule/api-i18n": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/I18n.java",
+      "java/core/src/main/java/dev/molecule/SimpleI18n.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "builtin",
+        "path": "java/core/src/test/java/dev/molecule/I18nTest.java"
+      }
+    ]
+  },
+  "@molecule/api-i18n-simple": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SimpleI18n.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "simple",
+        "path": "java/core/src/test/java/dev/molecule/I18nTest.java"
+      }
+    ]
+  },
+  "@molecule/api-image": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Images.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractImages",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-image-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerTransform.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-import-export": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ImportExport.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractImportExport",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-instance-leadership": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/InstanceLeadership.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-instance-leadership-postgresql": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/PostgresLeadership.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedLeadership",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LeadershipTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sharedPostgresLock",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LeadershipTest.java"
+      }
+    ]
+  },
+  "@molecule/api-jwt": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/SessionTokens.java",
+      "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java",
+      "java/core/src/main/java/dev/molecule/WebCryptoJwt.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSessionTokens",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedJwt",
+        "path": "java/core/src/test/java/dev/molecule/WebCryptoJwtTest.java"
+      }
+    ]
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/SessionTokens.java",
+      "java/spring-boot/src/main/java/dev/molecule/RsaSessionTokens.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSessionTokens",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SessionTest.java"
+      }
+    ]
+  },
+  "@molecule/api-jwt-webcrypto": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/WebCryptoJwt.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedJwt",
+        "path": "java/core/src/test/java/dev/molecule/WebCryptoJwtTest.java"
+      }
+    ]
+  },
+  "@molecule/api-kyc": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Kyc.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "kyc",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-leaderboard": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Leaderboard.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedLeaderboard",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LeaderboardTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/ai.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-anthropic": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/ai-anthropic.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-conversation": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/ai-conversation.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-analytics": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/analytics.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-body-parser": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/body-parser.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-cache": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/cache.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/code-sandbox.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox-docker": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/code-sandbox-docker.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-config": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/config.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-database": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/database.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-device": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/device.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-emails": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/emails.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-monitoring": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/monitoring.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-notifications": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/notifications.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-payment": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/payment.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-google": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/payments-google.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-stripe": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/payments-stripe.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-product": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/product.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-project": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/project.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-property": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/property.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/queue.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue-rabbitmq": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/queue-rabbitmq.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/resource.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-api-key": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/resource-api-key.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-course": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/resource-course.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-grade": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/resource-grade.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-message": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/resource-message.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-version-history": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/resource-version-history.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-scheduler": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/scheduler.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/secrets.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets-doppler": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/secrets-doppler.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-status-page": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/status-page.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-tag": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/tag.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-trash": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/trash.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-uploads": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/uploads.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-user": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/user.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-locales-user-payments": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LocaleCatalog.java",
+      "java/core/src/main/resources/dev/molecule/locales/user-payments.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "allPublishedDictionaries",
+        "path": "java/core/src/test/java/dev/molecule/LocaleCatalogTest.java"
+      }
+    ]
+  },
+  "@molecule/api-logger": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Logging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-logger-console": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Logging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-logger-loglevel": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Logging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedObservability",
+        "path": "java/core/src/test/java/dev/molecule/ObservabilityTest.java"
+      }
+    ]
+  },
+  "@molecule/api-media-streaming": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MediaStreaming.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "mediaStreaming",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-analytics": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Middleware.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFinishEvents",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/BodyParser.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedUploads",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedBindings",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-express": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/MultipartUploads.java",
+      "java/spring-boot/src/main/java/dev/molecule/ServletMiddleware.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "multipart",
+        "path": "java/spring-boot/src/test/java/dev/molecule/MultipartTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CookieParser.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedBindings",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "status": "verified",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/ExpressCookies.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "signedCookies",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ExpressTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Cors.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedOrigins",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedBindings",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-express": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/ExpressCors.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "preflightHeaders",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ExpressTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-request-logging": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Middleware.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedFinishEvents",
+        "path": "java/core/src/test/java/dev/molecule/MiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-middleware-validation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ValidationMiddleware.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSchemas",
+        "path": "java/core/src/test/java/dev/molecule/ValidationMiddlewareTest.java"
+      }
+    ]
+  },
+  "@molecule/api-model-hosting": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ModelHosting.java",
+      "java/core/src/main/java/dev/molecule/NamedProviders.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "deploymentConstraints",
+        "path": "java/core/src/test/java/dev/molecule/HostingTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedNamedProviders",
+        "path": "java/core/src/test/java/dev/molecule/NamedTest.java"
+      }
+    ]
+  },
+  "@molecule/api-monitoring": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Monitoring.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTransitions",
+        "path": "java/core/src/test/java/dev/molecule/MonitoringTest.java"
+      }
+    ]
+  },
+  "@molecule/api-monitoring-default": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DefaultMonitoring.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTransitions",
+        "path": "java/core/src/test/java/dev/molecule/MonitoringTest.java"
+      }
+    ]
+  },
+  "@molecule/api-multi-tenancy": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MultiTenancy.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractMultiTenancy",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-notification-center": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/NotificationCenter.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractNotificationCenter",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-notifications": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Notifications.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-notifications-preferences": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NotificationPreferences.java",
+      "java/spring-boot/src/main/java/dev/molecule/PreferenceRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "publishedPreferences",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PreferencesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-notifications-slack": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NotificationChannel.java",
+      "java/core/src/main/java/dev/molecule/Secrets.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedSecrets",
+        "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-notifications-webhook": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/NotificationChannel.java",
+      "java/core/src/main/java/dev/molecule/Secrets.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/NotificationsTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedSecrets",
+        "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/NutritionDatabase.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "nutritionDatabase",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/OAuth.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedInterfaces",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-apple": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/AppleOAuth.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "signedAppleIdentity",
+        "path": "java/core/src/test/java/dev/molecule/AppleOAuthTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-client": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/OAuthClient.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractOAuthClient",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-discord": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-facebook": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-github": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-gitlab": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-google": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-linkedin": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-microsoft": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-slack": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-oauth-twitter": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/OAuthAuthorization.java",
+      "java/core/src/main/java/dev/molecule/OAuthExchange.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "authorizationRequests",
+        "path": "java/core/src/test/java/dev/molecule/OAuthTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCodeExchanges",
+        "path": "java/core/src/test/java/dev/molecule/OAuthExchangeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ocr": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Provider.java",
+      "java/core/src/main/java/dev/molecule/Ocr.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-ocr-llm": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LlmOcr.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java",
+      "java/core/src/main/java/dev/molecule/Ai.java",
+      "java/spring-boot/src/main/java/dev/molecule/AiBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedVision",
+        "path": "java/core/src/test/java/dev/molecule/VisionTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/AiTest.java",
+        "case": "publishedImageRequests"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LlmRegistrationTest.java",
+        "case": "textOnly"
+      }
+    ]
+  },
+  "@molecule/api-ocr-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerDocuments.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-paracrine": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Provider.java",
+      "java/core/src/main/java/dev/molecule/Paracrine.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-password": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Passwords.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHashes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PasswordTest.java"
+      }
+    ]
+  },
+  "@molecule/api-password-bcrypt": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Passwords.java",
+      "java/spring-boot/src/main/java/dev/molecule/PasswordBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHashes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PasswordTest.java"
+      }
+    ]
+  },
+  "@molecule/api-password-scrypt": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Passwords.java",
+      "java/spring-boot/src/main/java/dev/molecule/PasswordBonds.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedHashes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PasswordTest.java"
+      }
+    ]
+  },
+  "@molecule/api-payments": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Payments.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-payments-apple": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/ApplePurchases.java",
+      "java/core/src/main/java/dev/molecule/AppleNotifications.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedAppStore",
+        "path": "java/core/src/test/java/dev/molecule/ApplePurchasesTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "signedNotifications",
+        "path": "java/core/src/test/java/dev/molecule/AppleNotificationsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-payments-capture": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/PaymentCapture.java",
+      "java/core/src/main/java/dev/molecule/PaymentEvents.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "checkoutLifecycle",
+        "path": "java/core/src/test/java/dev/molecule/PaymentCaptureTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "signedEvents",
+        "path": "java/core/src/test/java/dev/molecule/PaymentEventsTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "captureBilling",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PaymentRegistrationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-payments-google": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/GooglePlay.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPublisher",
+        "path": "java/core/src/test/java/dev/molecule/GooglePlayTest.java"
+      }
+    ]
+  },
+  "@molecule/api-payments-paypal": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/PayPal.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/core/src/main/java/dev/molecule/PaymentEvents.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPayments",
+        "path": "java/core/src/test/java/dev/molecule/PayPalTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/core/src/test/java/dev/molecule/PayPalTest.java",
+        "case": "transportFailures"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/PaymentRegistrationTest.java",
+        "case": "paypalRegistration"
+      }
+    ]
+  },
+  "@molecule/api-payments-revenuecat": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/RevenueCat.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedReceipts",
+        "path": "java/core/src/test/java/dev/molecule/RevenueCatTest.java"
+      }
+    ]
+  },
+  "@molecule/api-payments-stripe": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/StripePayments.java",
+      "java/core/src/main/java/dev/molecule/Payments.java",
+      "java/core/src/main/java/dev/molecule/PaymentEvents.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedPayments",
+        "path": "java/core/src/test/java/dev/molecule/StripePaymentsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-payroll-tax-us": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/PayrollTax.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTables",
+        "path": "java/core/src/test/java/dev/molecule/PayrollTaxTest.java"
+      }
+    ]
+  },
+  "@molecule/api-pdf": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Pdf.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractPdf",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-pdf-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerPdf.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "localMetadata",
+        "path": "java/core/src/test/java/dev/molecule/PdfMetadataTest.java"
+      }
+    ]
+  },
+  "@molecule/api-permissions": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Permissions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "scopedRoles",
+        "path": "java/core/src/test/java/dev/molecule/PermissionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-permissions-custom": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CustomPermissions.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "scopedRoles",
+        "path": "java/core/src/test/java/dev/molecule/PermissionsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ProcessLifecycle.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "lifecycleContracts",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LifecycleTest.java"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle-express": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/LifecycleService.java",
+      "java/spring-boot/src/main/java/dev/molecule/LifecycleRoutes.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "lifecycleContracts",
+        "path": "java/spring-boot/src/test/java/dev/molecule/LifecycleTest.java"
+      }
+    ]
+  },
+  "@molecule/api-project-archive": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/ProjectArchive.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-push-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/DeliveryTest.java"
+      }
+    ]
+  },
+  "@molecule/api-push-notifications": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/PushNotifications.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "dispatchByDevice",
+        "path": "java/core/src/test/java/dev/molecule/PushTest.java"
+      }
+    ]
+  },
+  "@molecule/api-push-notifications-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Broker.java",
+      "java/core/src/main/java/dev/molecule/BrokerPush.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-qr-code": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/QrCode.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedQr",
+        "path": "java/core/src/test/java/dev/molecule/QrCodeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-queue": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/QueueService.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedQueue",
+        "path": "java/core/src/test/java/dev/molecule/QueueTest.java"
+      }
+    ]
+  },
+  "@molecule/api-queue-memory": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MemoryQueues.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedQueue",
+        "path": "java/core/src/test/java/dev/molecule/QueueTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "localQueue",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/Queues.java",
+      "java/core/src/main/java/dev/molecule/MessageQueue.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "rabbitRedelivery",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "exchangeWithPublishedRabbit",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RabbitTest.java"
+      }
+    ]
+  },
+  "@molecule/api-quiz-grading": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/QuizGrading.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedGrading",
+        "path": "java/core/src/test/java/dev/molecule/QuizTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedGrading",
+        "path": "java/core/src/test/java/dev/molecule/QuizGradingTest.java"
+      }
+    ]
+  },
+  "@molecule/api-rank-score": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/RankScore.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "rankAlgorithms",
+        "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/RateLimit.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMemory",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-memory": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/MemoryRateLimit.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedMemory",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-redis": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/RedisRateLimit.java"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "publishedRedis",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RateLimitTest.java"
+      }
+    ]
+  },
+  "@molecule/api-realtime": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Realtime.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProtocol",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RealtimeContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-realtime-rooms": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/RoomMembership.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRooms",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RoomMembershipTest.java"
+      }
+    ]
+  },
+  "@molecule/api-realtime-ws": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/RealtimeConfiguration.java"],
+    "checks": [
+      {
+        "mode": "client-e2e",
+        "case": "realtimePresence",
+        "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+        "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+        "receipt": "java/evidence/chromium-48989397660.json"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedProtocol",
+        "path": "java/spring-boot/src/test/java/dev/molecule/RealtimeContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-recurring-schedule": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/RecurringSchedule.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSchedule",
+        "path": "java/core/src/test/java/dev/molecule/RecurringTest.java"
+      }
+    ]
+  },
+  "@molecule/api-reporting": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Reporting.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "reporting",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-reputation": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Reputation.java",
+      "java/spring-boot/src/main/java/dev/molecule/ReputationRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "publishedReputation",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ReputationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-bookmark": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Bookmarks.java",
+      "java/core/src/main/java/dev/molecule/ResourceFields.java",
+      "java/spring-boot/src/main/java/dev/molecule/BookmarkRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "client-e2e",
+        "case": "bookmarkAndReaction",
+        "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+        "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+        "receipt": "java/evidence/chromium-48989397660.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-comment": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/CommentRoutes.java",
+      "java/core/src/main/java/dev/molecule/Comments.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "client-e2e",
+        "case": "commentCrud",
+        "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+        "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+        "receipt": "java/evidence/chromium-48989397660.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "publishedCommentRouter",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CommentContractTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresCommentRouter",
+        "path": "java/spring-boot/src/test/java/dev/molecule/CommentContractTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-follow": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Follows.java",
+      "java/core/src/main/java/dev/molecule/ResourceFields.java",
+      "java/spring-boot/src/main/java/dev/molecule/FollowRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      }
+    ]
+  },
+  "@molecule/api-resource-reaction": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Reactions.java",
+      "java/core/src/main/java/dev/molecule/ResourceFields.java",
+      "java/spring-boot/src/main/java/dev/molecule/ReactionRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sqliteRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "postgresRoutes",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+      },
+      {
+        "mode": "client-e2e",
+        "case": "bookmarkAndReaction",
+        "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+        "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+        "receipt": "java/evidence/chromium-48989397660.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-user": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/UserRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/AuthThrottle.java",
+      "java/spring-boot/src/main/java/dev/molecule/OAuthRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/TwoFactorRoutes.java"
+    ],
+    "checks": [
+      {
+        "mode": "client-e2e",
+        "case": "authJourney",
+        "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+        "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+        "receipt": "java/evidence/chromium-48989397660.json"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedSignup",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedCookies",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
+      },
+      {
+        "mode": "contract",
+        "case": "publishedAuthThrottle",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UserHttpTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/OAuthRoutesTest.java",
+        "case": "publishedFlows"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/OAuthRoutesTest.java",
+        "case": "storedSubject"
+      },
+      {
+        "mode": "contract",
+        "case": "lifecycle",
+        "path": "java/spring-boot/src/test/java/dev/molecule/TwoFactorRoutesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-scheduler": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Scheduler.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractScheduler",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-screenshots": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Screenshots.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-screenshots-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerScreenshots.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-search": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SearchService.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "searchContract",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-search-meilisearch": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/Search.java",
+      "java/spring-boot/src/main/java/dev/molecule/SearchEngine.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "meili",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sharedMeilisearch",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SearchServicesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-search-typesense": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/SearchBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/Search.java",
+      "java/spring-boot/src/main/java/dev/molecule/SearchEngine.java"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "typesense",
+        "path": "java/spring-boot/src/test/java/dev/molecule/BackingServicesTest.java"
+      },
+      {
+        "mode": "local-live",
+        "case": "sharedTypesense",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SearchServicesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-secrets": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Secrets.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSecrets",
+        "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-secrets-doppler": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/RemoteBonds.java",
+      "java/spring-boot/src/main/java/dev/molecule/ProviderConfiguration.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "providerRequests",
+        "path": "java/spring-boot/src/test/java/dev/molecule/ProviderTest.java"
+      }
+    ]
+  },
+  "@molecule/api-secrets-env": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/EnvSecrets.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSecrets",
+        "path": "java/core/src/test/java/dev/molecule/SecretsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-semantic-search": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SemanticSearch.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSearch",
+        "path": "java/core/src/test/java/dev/molecule/SemanticSearchTest.java"
+      }
+    ]
+  },
+  "@molecule/api-shipping": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Shipping.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractShipping",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sitemap": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Sitemap.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "sitemap",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sitemap-xml": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/XmlSitemap.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedXml",
+        "path": "java/core/src/test/java/dev/molecule/XmlTest.java"
+      }
+    ]
+  },
+  "@molecule/api-slug": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Slugs.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "slugCandidates",
+        "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sms": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Sms.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCapture",
+        "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sms-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Capture.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedCapture",
+        "path": "java/core/src/test/java/dev/molecule/CaptureTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sms-twilio": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/SmsBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSms",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SmsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-sms-vonage": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/SmsBonds.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSms",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SmsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-smtp": {
+    "status": "partial",
+    "implementation": ["java/spring-boot/src/main/java/dev/molecule/Smtp.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedOptions",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SmtpTest.java"
+      },
+      {
+        "mode": "contract",
+        "path": "java/spring-boot/src/test/java/dev/molecule/SmtpTest.java",
+        "case": "liveMailpit"
+      }
+    ]
+  },
+  "@molecule/api-spaced-repetition": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/SpacedRepetition.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "reviewSchedules",
+        "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-stack-fingerprint": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/StackFingerprint.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedStacks",
+        "path": "java/core/src/test/java/dev/molecule/StackTest.java"
+      }
+    ]
+  },
+  "@molecule/api-staging": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Staging.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-staging-state": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/StagingState.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "stateExchange",
+        "path": "java/core/src/test/java/dev/molecule/StagingStateTest.java"
+      }
+    ]
+  },
+  "@molecule/api-streak": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Streaks.java",
+      "java/spring-boot/src/main/java/dev/molecule/StreakRoutes.java",
+      "java/spring-boot/src/main/java/dev/molecule/JdbcResourceStore.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedStreaks",
+        "path": "java/spring-boot/src/test/java/dev/molecule/StreakTest.java"
+      }
+    ]
+  },
+  "@molecule/api-templating": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Templating.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractTemplating",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-text-provenance": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/TextProvenance.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/DelegationTest.java"
+      }
+    ]
+  },
+  "@molecule/api-travel": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Travel.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "travel",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-two-factor": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/TwoFactor.java",
+      "java/core/src/main/java/dev/molecule/RequiredBond.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelegation",
+        "path": "java/core/src/test/java/dev/molecule/AccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-two-factor-otplib": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/Totp.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedTotp",
+        "path": "java/core/src/test/java/dev/molecule/TotpTest.java"
+      },
+      {
+        "mode": "client-e2e",
+        "case": "twoFactor",
+        "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+        "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+        "receipt": "java/evidence/chromium-48989397660.json"
+      }
+    ]
+  },
+  "@molecule/api-uploads": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Uploads.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedContract",
+        "path": "java/core/src/test/java/dev/molecule/UploadsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uploads-filesystem": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/FileUploads.java",
+      "java/core/src/main/java/dev/molecule/StreamingUploads.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "filesystem",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UploadStoreTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uploads-s3": {
+    "status": "partial",
+    "implementation": [
+      "java/spring-boot/src/main/java/dev/molecule/S3Uploads.java",
+      "java/core/src/main/java/dev/molecule/StreamingUploads.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "minio",
+        "path": "java/spring-boot/src/test/java/dev/molecule/UploadStoreTest.java"
+      }
+    ]
+  },
+  "@molecule/api-upstream-balancer": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/UpstreamBalancer.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSelection",
+        "path": "java/core/src/test/java/dev/molecule/BalancerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-upstream-balancer-default": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/DefaultBalancer.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedSelection",
+        "path": "java/core/src/test/java/dev/molecule/BalancerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uptime": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Uptime.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contract",
+        "path": "java/core/src/test/java/dev/molecule/UptimeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uptime-fetch": {
+    "status": "partial",
+    "implementation": ["java/core/src/main/java/dev/molecule/UptimeFetch.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "loopback",
+        "path": "java/core/src/test/java/dev/molecule/UptimeTest.java"
+      }
+    ]
+  },
+  "@molecule/api-uptime-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerUptime.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-utilities-validation": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Validation.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedValidation",
+        "path": "java/core/src/test/java/dev/molecule/UtilitiesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-video-meetings": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/VideoMeetings.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractVideoMeetings",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-video-rooms": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/VideoRooms.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractVideoRooms",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-wearable": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Wearables.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedRegistries",
+        "path": "java/core/src/test/java/dev/molecule/RegistriesTest.java"
+      }
+    ]
+  },
+  "@molecule/api-weather": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Weather.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "weather",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-weather-open-meteo": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/WeatherFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "openMeteo",
+        "path": "java/core/src/test/java/dev/molecule/WeatherFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-weather-openweather": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/WeatherFeeds.java",
+      "java/core/src/main/java/dev/molecule/MarketHttp.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "openWeather",
+        "path": "java/core/src/test/java/dev/molecule/WeatherFeedsTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-content": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/WebContent.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "webContent",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-content-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/BrokerContent.java",
+      "java/core/src/main/java/dev/molecule/Broker.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-search": {
+    "status": "verified",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Provider.java",
+      "java/core/src/main/java/dev/molecule/WebSearch.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedProviderAccess",
+        "path": "java/core/src/test/java/dev/molecule/ProviderAccessTest.java"
+      }
+    ]
+  },
+  "@molecule/api-web-search-molecule": {
+    "status": "partial",
+    "implementation": [
+      "java/core/src/main/java/dev/molecule/Broker.java",
+      "java/core/src/main/java/dev/molecule/WebSearch.java"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "hostedServices",
+        "path": "java/core/src/test/java/dev/molecule/BrokerTest.java"
+      }
+    ]
+  },
+  "@molecule/api-webhook": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Webhook.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "contractWebhook",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  },
+  "@molecule/api-webhook-capture": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/CaptureDelivery.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "publishedDelivery",
+        "path": "java/core/src/test/java/dev/molecule/DeliveryTest.java"
+      }
+    ]
+  },
+  "@molecule/api-workflow": {
+    "status": "verified",
+    "implementation": ["java/core/src/main/java/dev/molecule/Workflows.java"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "workflows",
+        "path": "java/core/src/test/java/dev/molecule/DomainTest.java"
+      }
+    ]
+  }
+}
