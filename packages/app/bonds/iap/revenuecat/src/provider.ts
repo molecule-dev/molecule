@@ -173,17 +173,21 @@ export function createRevenueCatIAPProvider(config: RevenueCatIAPConfig = {}): I
     if (info.managementURL) {
       lastManagementUrl = info.managementURL
     }
-    const ownedSet = new Set<string>([
-      ...(info.activeSubscriptions ?? []),
-      ...(info.allPurchasedProductIdentifiers ?? []),
-    ])
+    const activeSubscriptionSet = new Set<string>(info.activeSubscriptions ?? [])
+    const nonConsumableOwnedSet = new Set<string>(info.allPurchasedProductIdentifiers ?? [])
     const activeEntitlements = Object.values(info.entitlements?.active ?? {})
     for (const ent of activeEntitlements) {
-      if (ent.productIdentifier) ownedSet.add(ent.productIdentifier)
+      if (ent.productIdentifier) {
+        activeSubscriptionSet.add(ent.productIdentifier)
+        nonConsumableOwnedSet.add(ent.productIdentifier)
+      }
     }
 
     for (const product of products.values()) {
-      const isOwned = ownedSet.has(product.id)
+      const isOwned =
+        product.type === 'non-consumable'
+          ? nonConsumableOwnedSet.has(product.id)
+          : activeSubscriptionSet.has(product.id)
       const matchingEnt = activeEntitlements.find((e) => e.productIdentifier === product.id)
       const changed = product.owned !== isOwned
       product.owned = isOwned

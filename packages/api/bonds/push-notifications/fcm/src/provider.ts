@@ -196,7 +196,10 @@ export function buildFcmMessage(
   }
 
   const apnsHeaders: Record<string, string> = {}
-  if (options?.urgency !== undefined) {
+  if (opts?.silent) {
+    apnsHeaders['apns-push-type'] = 'background'
+    apnsHeaders['apns-priority'] = '5'
+  } else if (options?.urgency !== undefined) {
     apnsHeaders['apns-priority'] = options.urgency === 'high' ? '10' : '5'
   }
   if (options?.ttl !== undefined) {
@@ -414,6 +417,9 @@ class FcmPushProvider implements FcmPushNotificationProvider {
       })
 
       if (!response.ok) {
+        if (response.status === 401) {
+          this.tokenCache = undefined
+        }
         const parsed = parseFcmError(body)
         const isGone =
           parsed.code === 'UNREGISTERED' ||

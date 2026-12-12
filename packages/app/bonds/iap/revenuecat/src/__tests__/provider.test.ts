@@ -169,4 +169,47 @@ describe('@molecule/app-iap-revenuecat', () => {
     expect(result.error?.code).toBe('CANCELLED')
     expect(cancelledSpy).toHaveBeenCalledTimes(1)
   })
+
+  it('marks expired subscriptions as unowned even when still listed in allPurchasedProductIdentifiers, while keeping non-consumables owned', async () => {
+    const plugin = createMockPurchases()
+    const iap = createRevenueCatIAPProvider({
+      iosApiKey: 'appl_live_key',
+      platform: 'ios',
+      plugin,
+    })
+
+    const expiredSpy = vi.fn()
+    iap.on('expired', expiredSpy)
+    iap.register([
+      { id: 'pro_monthly', alias: 'pro', type: 'subscription' },
+      { id: 'lifetime_unlock', alias: 'lifetime', type: 'non-consumable' },
+    ])
+
+    await iap.initialize()
+    await iap.refresh()
+
+    // Active subscription + non-consumable purchase
+    plugin.emitCustomerInfo({
+      activeSubscriptions: ['pro_monthly'],
+      allPurchasedProductIdentifiers: ['pro_monthly', 'lifetime_unlock'],
+      entitlements: {
+        active: {
+          pro: { productIdentifier: 'pro_monthly', isActive: true },
+        },
+      },
+    })
+    expect(iap.get('pro')?.owned).toBe(true)
+    expect(iap.get('lifetime')?.owned).toBe(true)
+
+    // Subscription expires: gone from activeSubscriptions/entitlements, still in purchase history
+    plugin.emitCustomerInfo({
+      activeSubscriptions: [],
+      allPurchasedProductIdentifiers: ['pro_monthly', 'lifetime_unlock'],
+      entitlements: { active: {} },
+    })
+    expect(iap.get('pro')?.owned).toBe(false)
+    expect(iap.get('pro')?.state).toBe('valid')
+    expect(expiredSpy).toHaveBeenCalledTimes(1)
+    expect(iap.get('lifetime')?.owned).toBe(true)
+  })
 })

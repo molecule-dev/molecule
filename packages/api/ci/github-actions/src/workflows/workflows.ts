@@ -567,7 +567,10 @@ export const workflows = {
             name: 'Decode Android signing keystore',
             ...(workdir ? { 'working-directory': workdir } : {}),
             if: "secrets.ANDROID_KEYSTORE_BASE64 != ''",
-            run: 'echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release.keystore',
+            run: [
+              'printf "%s" "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release.keystore',
+              'chmod 600 android/release.keystore',
+            ].join('\n'),
             env: {
               ANDROID_KEYSTORE_BASE64: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}',
             },
@@ -575,7 +578,17 @@ export const workflows = {
           {
             name: 'Build release Android App Bundle (.aab)',
             'working-directory': androidDir,
-            run: './gradlew bundleRelease',
+            run: [
+              'if [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then',
+              '  ./gradlew bundleRelease \\',
+              '    "-Pandroid.injected.signing.store.file=$PWD/$ANDROID_KEYSTORE_PATH" \\',
+              '    "-Pandroid.injected.signing.store.password=$ANDROID_KEYSTORE_PASSWORD" \\',
+              '    "-Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS" \\',
+              '    "-Pandroid.injected.signing.key.password=$ANDROID_KEY_PASSWORD"',
+              'else',
+              '  ./gradlew bundleRelease',
+              'fi',
+            ].join('\n'),
             env: {
               ANDROID_KEYSTORE_PATH: 'release.keystore',
               ANDROID_KEYSTORE_PASSWORD: '${{ secrets.ANDROID_KEYSTORE_PASSWORD }}',
@@ -602,11 +615,17 @@ export const workflows = {
             if: "secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != ''",
             run: [
               'printf "%s" "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > play-service-account.json',
+              'chmod 600 play-service-account.json',
               'trap "rm -f play-service-account.json android/release.keystore" EXIT',
               'fastlane android deploy track:"${ANDROID_TRACK}"',
             ].join('\n'),
             env: {
               GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}',
+              PLAY_SERVICE_ACCOUNT_JSON_PATH: 'play-service-account.json',
+              ANDROID_KEYSTORE_PATH: 'android/release.keystore',
+              ANDROID_KEYSTORE_PASSWORD: '${{ secrets.ANDROID_KEYSTORE_PASSWORD }}',
+              ANDROID_KEY_ALIAS: '${{ secrets.ANDROID_KEY_ALIAS }}',
+              ANDROID_KEY_PASSWORD: '${{ secrets.ANDROID_KEY_PASSWORD }}',
               ANDROID_TRACK: `\${{ inputs.android_track || '${androidTrack}' }}`,
             },
           },

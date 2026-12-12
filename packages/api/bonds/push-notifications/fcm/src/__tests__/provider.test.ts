@@ -126,7 +126,7 @@ describe('@molecule/api-push-notifications-fcm', () => {
     })
   })
 
-  it('omits visual notification and sets content-available=1 for silent payloads', () => {
+  it('omits visual notification and sets content-available=1 plus APNs background headers for silent payloads', () => {
     const envelope = buildFcmMessage('tok', {
       title: 'Sync',
       options: { silent: true, data: { sync: true } },
@@ -135,6 +135,10 @@ describe('@molecule/api-push-notifications-fcm', () => {
     expect(envelope.message.notification).toBeUndefined()
     expect(envelope.message.data).toEqual({ sync: 'true' })
     expect(envelope.message.apns).toEqual({
+      headers: {
+        'apns-push-type': 'background',
+        'apns-priority': '5',
+      },
       payload: { aps: { 'content-available': 1 } },
     })
   })
@@ -227,6 +231,28 @@ describe('@molecule/api-push-notifications-fcm', () => {
         error: expect.any(FcmPushError),
       }),
     )
+  })
+
+  it('invalidates the cached OAuth2 access token when FCM responds with 401 Unauthorized', async () => {
+    let tokenCount = 0
+    let sendCount = 0
+    const fetchMock = vi.fn<typeof globalThis.fetch>(async (input) => {
+      if (String(input).includes('oauth2.googleapis.com')) {
+        tokenCount += 1
+        return jsonResponse({ access_token: `ya29.tok-${tokenCount}`, expires_in: 3600 })
+      }
+      sendCount += 1
+      if (sendCount === 1) {
+        return jsonResponse({ error: { code: 401, message: 'Invalid credentials' } }, 401)
+      }
+      return jsonResponse({ name: 'projects/molecule-mobile-test/messages/ok' })
+    })
+
+    const fcm = createProvider({ ...testCreds, fetch: fetchMock })
+    await expect(fcm.send('tok-1', { title: 'First' })).rejects.toMatchObject({ statusCode: 401 })
+    const second = await fcm.send('tok-1', { title: 'Second' })
+    expect(second.statusCode).toBe(200)
+    expect(tokenCount).toBe(2)
   })
 
   it('throws a clear configuration error when credentials are missing', async () => {
