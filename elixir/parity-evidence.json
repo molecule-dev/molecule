@@ -582,5 +582,159 @@
         "path": "elixir/apps/molecule_core/test/session_test.exs"
       }
     ]
+  },
+  "@molecule/api-queue": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "memory queue leases and requeues unacknowledged messages",
+        "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-queue-memory": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "memory queue leases and requeues unacknowledged messages",
+        "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/queue.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "RabbitMQ requeues negatively acknowledged JSON deliveries",
+        "path": "elixir/apps/molecule_core/test/queue_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-smtp": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "local-live",
+        "case": "Mailpit receives SMTP delivery",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-emails": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "email provider swaps preserve message contents and reject injected headers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-emails-mailgun": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "email provider swaps preserve message contents and reject injected headers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendgrid": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "email provider swaps preserve message contents and reject injected headers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-analytics": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "analytics sends event identity and properties to the selected transport",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-analytics-mixpanel": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "analytics sends event identity and properties to the selected transport",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-analytics-posthog": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "analytics sends event identity and properties to the selected transport",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-secrets": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "environment and Doppler resolve secrets without changing callers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-secrets-env": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "environment and Doppler resolve secrets without changing callers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-secrets-doppler": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "case": "environment and Doppler resolve secrets without changing callers",
+        "path": "elixir/apps/molecule_core/test/services_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-jwt": {
+    "status": "partial",
+    "implementation": ["elixir/apps/molecule_core/lib/session.ex"],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "RS256 and HS256 require the configured algorithm, signature and expiration",
+        "path": "elixir/apps/molecule_core/test/session_test.exs"
+      }
+    ]
   }
 }

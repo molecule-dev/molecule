@@ -47,6 +47,15 @@ jobs:
       MOLECULE_LIVE: '1'
       SALT_ROUNDS: '10'
     services:
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports: ['1025:1025', '8025:8025']
       postgres:
         image: pgvector/pgvector:pg16
         env:

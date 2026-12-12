@@ -3,7 +3,7 @@
 The Mix umbrella contains a supervised provider registry and API catalogs in
 `molecule_core` and a Phoenix endpoint with Bandit in `molecule_web`.
 
-Use OTP 27, Elixir 1.18 and Node 24.22.3. Start Redis and Memcached on the default loopback ports for the parity checks. From this directory run
+Use OTP 27, Elixir 1.18 and Node 24.22.3. Start Redis, Memcached, RabbitMQ and Mailpit on the default loopback ports for the parity checks. From this directory run
 
 ```sh
 npm ci --prefix reference --ignore-scripts

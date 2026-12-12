@@ -26,6 +26,9 @@ defmodule MoleculeCore.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
+      {:amqp, "~> 4.1"},
+      {:req, "~> 0.7.5"},
+      {:gen_smtp, "~> 1.2"},
       {:ecto_sql, "~> 3.15"},
       {:ecto_sqlite3, "~> 0.27.0"},
       {:postgrex, "~> 0.21"},

@@ -16,15 +16,17 @@ defmodule MoleculeCore.Application do
         nil -> []
       end
 
-    singletons = [
-      {"password", Application.get_env(:molecule_core, :password, Molecule.Password.Bcrypt)},
-      {"jwt",
-       apply(
-         Molecule.Session,
-         :keys,
-         Application.get_env(:molecule_core, :jwt, ["RS256", nil, nil])
-       )}
-    ]
+    singletons =
+      Application.get_env(:molecule_core, :bonds, []) ++
+        [
+          {"password", Application.get_env(:molecule_core, :password, Molecule.Password.Bcrypt)},
+          {"jwt",
+           apply(
+             Molecule.Session,
+             :keys,
+             Application.get_env(:molecule_core, :jwt, ["RS256", nil, nil])
+           )}
+        ]
 
     registry = {Molecule.Bond, providers: db ++ providers, singletons: singletons}
 

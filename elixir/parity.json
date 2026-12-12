@@ -798,7 +798,15 @@
       "source": "packages/api/core/analytics",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "analytics sends event identity and properties to the selected transport",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
@@ -819,14 +827,30 @@
       "source": "packages/api/bonds/analytics/mixpanel",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "analytics sends event identity and properties to the selected transport",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-analytics-posthog": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/posthog",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-analytics", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "analytics sends event identity and properties to the selected transport",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-animation-renderer": {
       "group": "utilities",
@@ -1519,7 +1543,15 @@
       "source": "packages/api/core/emails",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "email provider swaps preserve message contents and reject injected headers",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-emails-capture": {
       "group": "bonds",
@@ -1574,7 +1606,15 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "email provider swaps preserve message contents and reject injected headers",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-emails-resend": {
       "group": "bonds",
@@ -1598,7 +1638,15 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "email provider swaps preserve message contents and reject injected headers",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-emails-sendmail": {
       "group": "bonds",
@@ -2038,7 +2086,15 @@
       "source": "packages/api/core/jwt",
       "version": "1.1.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "RS256 and HS256 require the configured algorithm, signature and expiration",
+          "path": "elixir/apps/molecule_core/test/session_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/session.ex"]
     },
     "@molecule/api-jwt-jsonwebtoken": {
       "group": "bonds",
@@ -3585,14 +3641,30 @@
       "source": "packages/api/core/queue",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "memory queue leases and requeues unacknowledged messages",
+          "path": "elixir/apps/molecule_core/test/queue_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/queue.ex"]
     },
     "@molecule/api-queue-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/queue/memory",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-bond", "@molecule/api-queue"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "memory queue leases and requeues unacknowledged messages",
+          "path": "elixir/apps/molecule_core/test/queue_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/queue.ex"]
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
@@ -3604,7 +3676,15 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "RabbitMQ requeues negatively acknowledged JSON deliveries",
+          "path": "elixir/apps/molecule_core/test/queue_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/queue.ex"]
     },
     "@molecule/api-queue-redis": {
       "group": "bonds",
@@ -4447,7 +4527,15 @@
       "source": "packages/api/core/secrets",
       "version": "1.0.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "environment and Doppler resolve secrets without changing callers",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
@@ -4459,14 +4547,30 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "environment and Doppler resolve secrets without changing callers",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-secrets-env": {
       "group": "bonds",
       "source": "packages/api/bonds/secrets/env",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-secrets"],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "case": "environment and Doppler resolve secrets without changing callers",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",
@@ -4593,7 +4697,15 @@
       "source": "packages/api/utilities/smtp",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "case": "Mailpit receives SMTP delivery",
+          "path": "elixir/apps/molecule_core/test/services_test.exs"
+        }
+      ],
+      "implementation": ["elixir/apps/molecule_core/lib/services.ex"]
     },
     "@molecule/api-spaced-repetition": {
       "group": "utilities",
