@@ -43,3 +43,4 @@ export 'src/achievement.dart';
 export 'src/editing.dart';
 export 'src/commerce.dart';
 export 'src/join_code.dart';
+export 'src/transient.dart';

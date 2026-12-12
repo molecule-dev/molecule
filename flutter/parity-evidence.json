@@ -12495,6 +12495,7 @@
   "@molecule/app-ui": {
     "status": "partial",
     "implementation": [
+      "packages/molecule_ui/lib/src/transient.dart",
       "packages/molecule_ui/lib/src/account.dart",
       "packages/molecule_ui/lib/src/controls.dart",
       "packages/molecule_ui/lib/src/feedback.dart",
@@ -12502,6 +12503,26 @@
       "packages/molecule_ui/lib/src/selection.dart"
     ],
     "evidence": [
+      {
+        "path": "packages/molecule_ui/test/transient_test.dart",
+        "case": "toast countdown subtracts elapsed time and respects overlapping pause reasons"
+      },
+      {
+        "path": "packages/molecule_ui/test/transient_test.dart",
+        "case": "toast overlay persists for zero duration, anchors and dismisses once"
+      },
+      {
+        "path": "packages/molecule_ui/test/transient_test.dart",
+        "case": "toast focus pauses a live notification and releasing focus resumes it"
+      },
+      {
+        "path": "packages/molecule_ui/test/transient_test.dart",
+        "case": "textarea keeps multiline values and applies fixed or growing limits"
+      },
+      {
+        "path": "packages/molecule_ui/test/transient_test.dart",
+        "case": "skeleton respects reduced motion and separators expose optional semantics"
+      },
       {
         "path": "packages/molecule_ui/test/account_test.dart",
         "case": "registration validates input, coalesces taps and clears secrets"
