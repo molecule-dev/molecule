@@ -42,6 +42,8 @@ browser_reports="$(mktemp -d)"
   version=$(node -p "require('../../../packages/app/bonds/client-search/minisearch/package.json').dependencies.minisearch")
   npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "minisearch@$version"
   node test/minisearch.mjs "$tmp/node_modules" "$browser_reports/minisearch.jsonl"
+  npm install --prefix "$tmp" --ignore-scripts --legacy-peer-deps --no-audit --no-fund @react-native-async-storage/async-storage@2.2.0 esbuild@0.27.4
+  node test/async_storage.mjs "$tmp/node_modules" "$browser_reports/async-storage.jsonl"
   flutter test --no-pub --file-reporter="json:$browser_reports/worker.jsonl" test/service_worker_chromium.dart
   flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --target test/live_preview_chrome.dart
   flutter test --no-pub --file-reporter="json:$browser_reports/preview.jsonl" test/live_preview_chromium.dart
@@ -434,3 +436,10 @@ shared framework cases on `main`. It checks chat history merges and local
 messages against all 15 examples, then replays eight store cases with both
 ValueNotifier and Riverpod. The remaining framework bindings are still
 partial. Run `node scripts/sync-bindings.mjs` when these fixtures change.
+
+`AsyncStorage` accepts a method bridge for an existing AsyncStorage host.
+On the web, pass the JavaScript module to `asyncStorageModule` from
+`molecule_providers/web_async_storage.dart`. Set a nonempty prefix to
+isolate the application. An empty prefix makes `clear()` clear the entire
+underlying store. Use `values` for JSON or custom codecs. Store credentials
+only in platform secure storage.

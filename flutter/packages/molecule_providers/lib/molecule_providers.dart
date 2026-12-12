@@ -5,6 +5,7 @@ export 'src/presentation.dart';
 export 'src/state.dart';
 export 'src/store_selection.dart';
 export 'src/storage.dart';
+export 'src/async_storage.dart';
 export 'src/query.dart';
 export 'src/forms.dart';
 export 'src/local.dart';

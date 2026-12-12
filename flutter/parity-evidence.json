@@ -21157,6 +21157,32 @@
     ],
     "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc"
   },
+  "@molecule/app-storage-async-storage": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/async_storage.dart",
+      "packages/molecule_providers/lib/src/storage.dart",
+      "packages/molecule_providers/lib/src/preferences.dart",
+      "packages/molecule_providers/lib/web_async_storage.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/async_storage_test.dart",
+        "case": "AsyncStorage batches prefixed values and recovers independently from invalid records"
+      },
+      {
+        "path": "packages/molecule_providers/test/async_storage_test.dart",
+        "case": "AsyncStorage supports custom codecs, global clear and typed read and write failures"
+      }
+    ],
+    "sourceSha256": "03c9b780e9ec49db89bd6abe30f847d5115e41d4b7cc94d016d94d32f353b486",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_providers/test/async_storage_chrome.dart",
+        "case": "AsyncStorage persists typed values using the real web module and isolates batch operations"
+      }
+    ]
+  },
   "@molecule/app-storage-capacitor": {
     "status": "verified",
     "implementation": [
