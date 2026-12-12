@@ -4724,5 +4724,37 @@
         "case": "RailsTest#test_wiki"
       }
     ]
+  },
+  "@molecule/api-upstream-balancer-default": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/balancer.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/balancer_test.rb",
+        "case": "BalancerTest#test_rotation"
+      }
+    ]
+  },
+  "@molecule/api-payroll-tax-us": {
+    "status": "verified",
+    "implementation": ["lib/molecule/utilities/payroll.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/payroll_test.rb",
+        "case": "PayrollTest#test_payroll"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/payroll_test.rb",
+        "case": "PayrollTest#test_custom"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/payroll_test.rb",
+        "case": "PayrollTest#test_years"
+      }
+    ]
   }
 }

@@ -34,6 +34,7 @@ require_relative 'providers/vector/pgvector'
 require_relative 'providers/vector/chroma'
 require_relative 'providers/queue'
 require_relative 'providers/analytics'
+require_relative 'providers/balancer'
 require_relative 'providers/sms/twilio'
 require_relative 'providers/sms/vonage'
 require_relative 'providers/telemetry'
@@ -60,6 +61,7 @@ module Molecule
       'weather-open-meteo' => [:weather, -> { Weather::OpenMeteo.from_env }],
       'weather-openweather' => [:weather, -> { Weather::OpenWeather.from_env }],
       'web-search-brave' => [:'web-search', -> { Brave.new }],
+      'upstream-balancer-default' => ['upstream-balancer', -> { Balancer.new }],
       **Hosted::FACTORIES,
       **Classifiers::FACTORIES,
       **Geo::FACTORIES,

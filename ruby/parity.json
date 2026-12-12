@@ -2583,7 +2583,7 @@
     "version": "1.1.1",
     "sha256": "94e0ff8a3a36b46de8d85c1f144cb8262f0e456a395deac98feb0a8b15f84609",
     "dependencies": ["@molecule/api-upstream-balancer"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-uptime-fetch": {
     "group": "bonds",
@@ -5112,7 +5112,7 @@
     "version": "1.0.4",
     "sha256": "fd6a8345ed5d2d5e85c7d6cc8750983592fb630695c4e67f1b3db289bc38e175",
     "dependencies": [],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-proxy-agent": {
     "group": "utilities",
