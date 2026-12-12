@@ -884,6 +884,61 @@
     ],
     "sourceSha256": "45d050e1414aaf5d58e8cf256df667cf3ce6c821967ee9938060ab99235a06e3"
   },
+  "@molecule/app-audit-log-row-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "audit log row shows a transition only when both sides exist and opens trace details"
+      }
+    ],
+    "sourceSha256": "72dca7ca6cff4740919145f0d4feb027bd96fc1a22cfd4f54a1f2e55ef63347e"
+  },
+  "@molecule/app-audit-log-row-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "audit log row shows a transition only when both sides exist and opens trace details"
+      }
+    ],
+    "sourceSha256": "bb416ec68a839e4ab8ca19f974b74dbfd6fc0eb2ca401e1d3588d42fefd8eb6c"
+  },
+  "@molecule/app-audit-log-row-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "audit log row shows a transition only when both sides exist and opens trace details"
+      }
+    ],
+    "sourceSha256": "68b566836ee296efe115d37afd13c3d534f4b6efb62eabd1b1d75170e2fbe8d2"
+  },
+  "@molecule/app-audit-log-row-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "audit log row shows a transition only when both sides exist and opens trace details"
+      }
+    ],
+    "sourceSha256": "98f24f63ce002f5447a4647cb3c253337c3e3f8b3067735b4cea11ddfbf6e7e8"
+  },
+  "@molecule/app-audit-log-row-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "audit log row shows a transition only when both sides exist and opens trace details"
+      }
+    ],
+    "sourceSha256": "34f5cbdf9847fca5342564c91382355d388eac4e8261efb2df456cfe35fb2603"
+  },
   "@molecule/app-auth": {
     "status": "partial",
     "implementation": [
@@ -2563,6 +2618,61 @@
       }
     ],
     "sourceSha256": "506ec657c6426fbf4012fdbb60c41bdf6bcb24eb33e52ddff9ab535daa3f7bbe"
+  },
+  "@molecule/app-comparison-row-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "comparison row formats finite signed changes and honors custom output"
+      }
+    ],
+    "sourceSha256": "30eeae59e051507ad56b46dda2b8fd471a5104fb8f37fb63c73cbeaf3ed475e5"
+  },
+  "@molecule/app-comparison-row-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "comparison row formats finite signed changes and honors custom output"
+      }
+    ],
+    "sourceSha256": "da1378024f327abf7047f51acd1ff644232347698b744f17e4f6ad62967a6007"
+  },
+  "@molecule/app-comparison-row-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "comparison row formats finite signed changes and honors custom output"
+      }
+    ],
+    "sourceSha256": "8b02772c4936b24c9d2862bf4aeb59bf0b5bc34701071f9d4d474262bb79d378"
+  },
+  "@molecule/app-comparison-row-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "comparison row formats finite signed changes and honors custom output"
+      }
+    ],
+    "sourceSha256": "8ef349f8d98abef7d86be199dade25a4fef17ae630047f71379a28fe8bc52887"
+  },
+  "@molecule/app-comparison-row-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "comparison row formats finite signed changes and honors custom output"
+      }
+    ],
+    "sourceSha256": "dff3e85e080f618d43d0bae4fb5b6172ffab40af20c738a715fedc04cab62065"
   },
   "@molecule/app-contact-display-angular": {
     "status": "verified",
@@ -4727,6 +4837,61 @@
     ],
     "sourceSha256": "83f096bb37293153ffd30a493e9d3388d5eef83e4502a2de171e59a6fe3d242f"
   },
+  "@molecule/app-forum-thread-row-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "forum thread row prioritizes voting controls and shows zero counts and moderation flags"
+      }
+    ],
+    "sourceSha256": "97e6566ef382624e0fa69039769522515f45f8b3fcfdfbe1d6d6b589121252ab"
+  },
+  "@molecule/app-forum-thread-row-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "forum thread row prioritizes voting controls and shows zero counts and moderation flags"
+      }
+    ],
+    "sourceSha256": "eecfa3ff25d7090c7a624092facb01b0c1c1cf1e4a8b1ccfa5343253898a53e5"
+  },
+  "@molecule/app-forum-thread-row-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "forum thread row prioritizes voting controls and shows zero counts and moderation flags"
+      }
+    ],
+    "sourceSha256": "516716c967e05083a23b496b1f6c36f848922d56f16deacbab24d5f9b2052215"
+  },
+  "@molecule/app-forum-thread-row-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "forum thread row prioritizes voting controls and shows zero counts and moderation flags"
+      }
+    ],
+    "sourceSha256": "80d90c093ff6cced766de4ee6043d4adf64b62c79bbb59cb1e908b9d4cfa9b19"
+  },
+  "@molecule/app-forum-thread-row-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "forum thread row prioritizes voting controls and shows zero counts and moderation flags"
+      }
+    ],
+    "sourceSha256": "99e95917fd6b73252a08c4dd17d20798925f7d59e603907889727b76a38a032f"
+  },
   "@molecule/app-gallery": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/gallery.dart"],
@@ -5196,6 +5361,61 @@
     ],
     "sourceSha256": "8d2f0cba55556c0fea12e2be955a2064e80efc43f346e29e44fe8fe643c7670c"
   },
+  "@molecule/app-inbox-row-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "inbox row separates starring and opening with avatar and attachment semantics"
+      }
+    ],
+    "sourceSha256": "e526e4b4aaf4f51747fa7ae38c890897014b7c8dc71dadde1ed7484eaeb47efa"
+  },
+  "@molecule/app-inbox-row-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "inbox row separates starring and opening with avatar and attachment semantics"
+      }
+    ],
+    "sourceSha256": "1e11f92854c36c1ed8feca97ccb9c00b7eb94d3397690676f8f661c5dc639593"
+  },
+  "@molecule/app-inbox-row-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "inbox row separates starring and opening with avatar and attachment semantics"
+      }
+    ],
+    "sourceSha256": "f7659e23df3235593a0b561e6a7594ad39334ae0a5fae4dbe4b01599eb0dc0e4"
+  },
+  "@molecule/app-inbox-row-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "inbox row separates starring and opening with avatar and attachment semantics"
+      }
+    ],
+    "sourceSha256": "e1948bc38d213efa41eec39697e1e0e2c8e5ff18da458ff70ed52e11d347938f"
+  },
+  "@molecule/app-inbox-row-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "inbox row separates starring and opening with avatar and attachment semantics"
+      }
+    ],
+    "sourceSha256": "6e775a37611b326fb36558f1088a423940275408e695d82570a83e70981389fa"
+  },
   "@molecule/app-info-display-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/contacts.dart"],
@@ -5325,6 +5545,61 @@
       }
     ],
     "sourceSha256": "1d3241335f039dfc5b6948eca955b6133494b174f6cc8ec18ceff3d7420eac1a"
+  },
+  "@molecule/app-job-listing-row-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "job listing row exposes position details and independent apply action"
+      }
+    ],
+    "sourceSha256": "dfe9984df0d371183787cb20c122b5cfd1e6a907e722a7b3e1fe08a4cd7681f8"
+  },
+  "@molecule/app-job-listing-row-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "job listing row exposes position details and independent apply action"
+      }
+    ],
+    "sourceSha256": "d2702d68920b52c74311a6797ba4319a829006d1534db389795c0e336f547b1b"
+  },
+  "@molecule/app-job-listing-row-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "job listing row exposes position details and independent apply action"
+      }
+    ],
+    "sourceSha256": "62f43239666d02609b01240e174e99eaabeb7ee5e1396efc2e624c0465ff1a50"
+  },
+  "@molecule/app-job-listing-row-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "job listing row exposes position details and independent apply action"
+      }
+    ],
+    "sourceSha256": "655168abbb680d68c5abf7f384a704293679cba881d584897723e91c5575a056"
+  },
+  "@molecule/app-job-listing-row-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "job listing row exposes position details and independent apply action"
+      }
+    ],
+    "sourceSha256": "c67f1ecb09cfe354e0f03638d54aba052f3da2467688b70c0c3e0010d6336f11"
   },
   "@molecule/app-join-code-angular": {
     "status": "verified",
@@ -5923,6 +6198,61 @@
       }
     ],
     "sourceSha256": "e74cb01308dc11e69ef7819848d20f5b67a28150dbe6c2d105338f276040b3ea"
+  },
+  "@molecule/app-list-item-row-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "list item row disables opening without disabling nested actions"
+      }
+    ],
+    "sourceSha256": "aa8a20be08ab0428b86a670555c0675277864691cc1ec85bbb50fcdda137886d"
+  },
+  "@molecule/app-list-item-row-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "list item row disables opening without disabling nested actions"
+      }
+    ],
+    "sourceSha256": "e2972c4a57467af74846a435dcc3350c97de3bd93efc89b841a799f0cc6a013c"
+  },
+  "@molecule/app-list-item-row-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "list item row disables opening without disabling nested actions"
+      }
+    ],
+    "sourceSha256": "e488cbe57e962456ea72de8891deb795c34284be9569dfe325c01ceac7cef157"
+  },
+  "@molecule/app-list-item-row-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "list item row disables opening without disabling nested actions"
+      }
+    ],
+    "sourceSha256": "4965480232202f04dd4d2e36c08467febb8b1eb990b744937d6b2933f63284f8"
+  },
+  "@molecule/app-list-item-row-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "list item row disables opening without disabling nested actions"
+      }
+    ],
+    "sourceSha256": "68b58063e548161fc23927de42c68a103452f231e4096e34191ec57a8ae6d60c"
   },
   "@molecule/app-local-blob-store": {
     "status": "partial",
@@ -8361,6 +8691,61 @@
       }
     ],
     "sourceSha256": "87eb7dd84b8f74fe2a6606dc1f4c79507e6647dcba460a9d5296afb77bb0e0c1"
+  },
+  "@molecule/app-medication-row-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "medication row shows zero refills, supply and prescriber with action"
+      }
+    ],
+    "sourceSha256": "38ea75277444fa9f5c1577619e1fec19364ad75411665674987fc2806f595fbb"
+  },
+  "@molecule/app-medication-row-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "medication row shows zero refills, supply and prescriber with action"
+      }
+    ],
+    "sourceSha256": "4acdbf99e9f181c073254a1c5771036284603070c21c10d8361f468d5a28a055"
+  },
+  "@molecule/app-medication-row-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "medication row shows zero refills, supply and prescriber with action"
+      }
+    ],
+    "sourceSha256": "51e1b700b87a72fc3508e4e8177088b82395321d1846fe7f30c8fc94112969e6"
+  },
+  "@molecule/app-medication-row-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "medication row shows zero refills, supply and prescriber with action"
+      }
+    ],
+    "sourceSha256": "24f4ce156dbf10daa8647c4e1319514ffcc95279be09caa0948a94ecbf88375f"
+  },
+  "@molecule/app-medication-row-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "medication row shows zero refills, supply and prescriber with action"
+      }
+    ],
+    "sourceSha256": "5da6b9684cd5c32b86b317f5677bc9901597d149f91ae098b145598b87694398"
   },
   "@molecule/app-message-bubble-angular": {
     "status": "verified",
@@ -11682,6 +12067,61 @@
     ],
     "sourceSha256": "f9f836755c0f54869da819d039e9eec72b6a3386a301c20791432f3d293e5c0b"
   },
+  "@molecule/app-ticker-row-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "ticker row formats percentage points, filters nonfinite changes and opens details"
+      }
+    ],
+    "sourceSha256": "8c4b945b2ea378f4945aa0239917371f6c32d2216ae1de6adbabdea6be05e107"
+  },
+  "@molecule/app-ticker-row-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "ticker row formats percentage points, filters nonfinite changes and opens details"
+      }
+    ],
+    "sourceSha256": "dc39065c069583504ead1d26a6d4a045290c3c75d9a5d8c218abfbc72b50fb31"
+  },
+  "@molecule/app-ticker-row-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "ticker row formats percentage points, filters nonfinite changes and opens details"
+      }
+    ],
+    "sourceSha256": "b007ab88a6eada6bbbfe945a4ceaed77debc55fffa9b20d5fe40e3fa0171fda6"
+  },
+  "@molecule/app-ticker-row-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "ticker row formats percentage points, filters nonfinite changes and opens details"
+      }
+    ],
+    "sourceSha256": "f56a18132a9f6758c561cf9693187eb0cf1d9611473da2ed34f9814940edf85d"
+  },
+  "@molecule/app-ticker-row-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "ticker row formats percentage points, filters nonfinite changes and opens details"
+      }
+    ],
+    "sourceSha256": "8b8ab9aa0899f3f850c095d97ca527e5ab760d9f9750524d3241f66d668052c8"
+  },
   "@molecule/app-time-slot-picker-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/choices.dart"],
@@ -12339,6 +12779,61 @@
       }
     ],
     "sourceSha256": "7fce462268f9e86624c07e4a388bf85957149f88d35a02a4f182abbc7e138ddf"
+  },
+  "@molecule/app-wiki-page-header-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "wiki page header shows breadcrumb, version, authorship and separate actions"
+      }
+    ],
+    "sourceSha256": "74c2284959fb3ff085db12512e1a28f4ebca5429d29d3fc86804aa0bb056f8a1"
+  },
+  "@molecule/app-wiki-page-header-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "wiki page header shows breadcrumb, version, authorship and separate actions"
+      }
+    ],
+    "sourceSha256": "733273877c98ed418de3f650a03a445298074267a9a8ce93a60d0d8e7237ddbf"
+  },
+  "@molecule/app-wiki-page-header-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "wiki page header shows breadcrumb, version, authorship and separate actions"
+      }
+    ],
+    "sourceSha256": "e933d1128118e1593c86399205037473c9fefe10a41a63726187b7383c1ae9d3"
+  },
+  "@molecule/app-wiki-page-header-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "wiki page header shows breadcrumb, version, authorship and separate actions"
+      }
+    ],
+    "sourceSha256": "36d2dcc453f6a6e817004a279b43d5327f6137432015bc38fc7ff9852e23da26"
+  },
+  "@molecule/app-wiki-page-header-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/rows.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/rows_test.dart",
+        "case": "wiki page header shows breadcrumb, version, authorship and separate actions"
+      }
+    ],
+    "sourceSha256": "160429834556d6394a9226c9259f96557dcb0362ab7a0f189d2205b29dcae844"
   },
   "@molecule/app-word-cloud-angular": {
     "status": "verified",
