@@ -72,6 +72,7 @@ defmodule Molecule.Lookup do
 end
 
 defmodule Molecule.DrugDatabase.RxNorm do
+  def name, do: "rxnorm"
   @behaviour Molecule.DrugDatabase
   alias Molecule.Lookup
   @brand ~w(BN SBD SBDC SBDF SBDG)
@@ -193,6 +194,7 @@ defmodule Molecule.DrugDatabase.RxNorm do
 end
 
 defmodule Molecule.NutritionDatabase.OpenFoodFacts do
+  def name, do: "open-food-facts"
   @behaviour Molecule.NutritionDatabase
   alias Molecule.Lookup
 

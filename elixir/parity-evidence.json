@@ -669,24 +669,47 @@
     ]
   },
   "@molecule/api-emails-mailgun": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/mail_http.ex",
+      "elixir/apps/molecule_core/lib/attachment.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "email provider swaps preserve message contents and reject injected headers",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "published Mailgun envelopes, inline files, sandbox mode, header validation and status codes",
+        "path": "elixir/apps/molecule_core/test/mail_http_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "Mailgun sandbox rejection is never treated as success on production domains",
+        "path": "elixir/apps/molecule_core/test/mail_http_test.exs"
       }
     ]
   },
   "@molecule/api-emails-sendgrid": {
-    "status": "partial",
-    "implementation": ["elixir/apps/molecule_core/lib/services.ex"],
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/services.ex",
+      "elixir/apps/molecule_core/lib/mail_http.ex",
+      "elixir/apps/molecule_core/lib/attachment.ex"
+    ],
     "checks": [
       {
         "mode": "stub-server",
         "case": "email provider swaps preserve message contents and reject injected headers",
         "path": "elixir/apps/molecule_core/test/services_test.exs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "published SendGrid recipients, inline content, sandbox, header validation and status codes",
+        "path": "elixir/apps/molecule_core/test/mail_http_test.exs"
       }
     ]
   },
