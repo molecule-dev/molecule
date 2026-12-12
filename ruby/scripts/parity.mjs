@@ -9,7 +9,23 @@ const root = resolve(import.meta.dirname, '../..')
 const ruby = join(root, 'ruby')
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
 const evidence = read(join(ruby, 'parity-evidence.json'))
+const references = read(join(ruby, 'package.json')).dependencies
+const locked = read(join(ruby, 'package-lock.json')).packages
+const modes = new Set(['contract', 'local-live', 'published-npm'])
 const packages = {}
+
+/** A local workspace or a floating range cannot attest a published behavior. */
+function verifyReference(name, version) {
+  const entry = locked['node_modules/' + name]
+  assert.equal(references[name], version, name + ' must pin the workspace version')
+  assert.equal(entry?.version, version, name + ' lockfile drift')
+  assert.equal(new URL(entry.resolved).origin, 'https://registry.npmjs.org', name)
+  assert.match(entry.integrity, /^sha512-[A-Za-z0-9+/]+=*$/, name)
+  const installed = read(join(ruby, 'node_modules', name, 'package.json'))
+  assert.equal(installed.name, name)
+  assert.equal(installed.version, version, name + ' installed version drift')
+}
+
 const workspaces = read(join(root, 'package.json')).workspaces.filter((p) =>
   p.startsWith('packages/api/'),
 )
@@ -38,6 +54,9 @@ for (const path of sources) {
         port.checks.length,
       name,
     )
+    const compared = port.checks.some((check) => check.mode === 'published-npm')
+    if (port.status === 'verified') assert(compared, name + ' needs a published comparison')
+    if (compared) verifyReference(name, version)
     for (const file of port.implementation) {
       assert(/^lib\/[\w/-]+\.rb$/.test(file) && statSync(join(ruby, file)).isFile(), file)
     }
@@ -46,7 +65,7 @@ for (const path of sources) {
         /^test\/[\w/-]+_test\.rb$/.test(check.path) && statSync(join(ruby, check.path)).isFile(),
         name,
       )
-      assert(/^\w+#test_\w+$/.test(check.case) && check.mode, name)
+      assert(/^\w+#test_\w+$/.test(check.case) && modes.has(check.mode), name)
     }
   }
   packages[name] = {
