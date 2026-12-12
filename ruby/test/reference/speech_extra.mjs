@@ -244,14 +244,10 @@ await runLlm(
   { audio: [1, 2, 3, 4], filename: 'memo.m4a', language: 'en', prompt: 'Molecule', temperature: 0 },
   [{ type: 'text', content: '```txt\nHello Molecule\n```' }],
 )
-await runLlm(
-  {},
-  { audio: [5, 6, 7], filename: 'clip.webm', diarize: true, maxSpeakers: 2 },
-  [
-    { type: 'text', content: '**Speaker_0**: Hi there.\ncontinued line\n' },
-    { type: 'text', content: 'speaker 1: Hello back!' },
-  ],
-)
+await runLlm({}, { audio: [5, 6, 7], filename: 'clip.webm', diarize: true, maxSpeakers: 2 }, [
+  { type: 'text', content: '**Speaker_0**: Hi there.\ncontinued line\n' },
+  { type: 'text', content: 'speaker 1: Hello back!' },
+])
 await runLlm({}, { audio: [1, 2], filename: 'clip.unknown', diarize: true }, [
   { type: 'text', content: 'plain without labels' },
 ])
@@ -309,23 +305,18 @@ await runNemoHttp(
   { audio: wav16, responseFormat: 'srt' },
   [[200, '1\n00:00:00,000 --> 00:00:01,000\nhi']],
 )
-await runNemoHttp(
-  'diarize',
-  { baseUrl: 'https://nemo.test' },
-  { audio: wav16, maxSpeakers: 2 },
+await runNemoHttp('diarize', { baseUrl: 'https://nemo.test' }, { audio: wav16, maxSpeakers: 2 }, [
   [
-    [
-      200,
-      {
-        segments: [
-          { start: 2.0, end: 3.0, speaker: '1' },
-          { start: 0.5, end: 1.5, speaker: 0 },
-          { start: 3.0, end: 3.5 },
-        ],
-      },
-    ],
+    200,
+    {
+      segments: [
+        { start: 2.0, end: 3.0, speaker: '1' },
+        { start: 0.5, end: 1.5, speaker: 0 },
+        { start: 3.0, end: 3.5 },
+      ],
+    },
   ],
-)
+])
 await runNemoHttp(
   'transcribe',
   { baseUrl: 'https://nemo.test' },
@@ -333,12 +324,9 @@ await runNemoHttp(
   [],
 )
 await runNemoHttp('diarize', { baseUrl: 'https://nemo.test' }, { audio: wav16, maxSpeakers: 9 }, [])
-await runNemoHttp(
-  'transcribe',
-  { baseUrl: 'https://nemo.test' },
-  { audio: wav16 },
-  [[400, { error: { message: 'bad wav', type: 'invalid_request_error' } }]],
-)
+await runNemoHttp('transcribe', { baseUrl: 'https://nemo.test' }, { audio: wav16 }, [
+  [400, { error: { message: 'bad wav', type: 'invalid_request_error' } }],
+])
 await runNemoHttp('transcribe', { baseUrl: 'https://nemo.test' }, { audio: wav16 }, [[0, '']])
 
 {
@@ -347,9 +335,7 @@ await runNemoHttp('transcribe', { baseUrl: 'https://nemo.test' }, { audio: wav16
   const script = {
     onConnect: [{ open: true }, { msg: { type: 'session.created' } }],
     onSend: {
-      1: [
-        { msg: { type: 'conversation.item.input_audio_transcription.delta', delta: 'hel' } },
-      ],
+      1: [{ msg: { type: 'conversation.item.input_audio_transcription.delta', delta: 'hel' } }],
       2: [
         {
           msg: {
@@ -366,12 +352,24 @@ await runNemoHttp('transcribe', { baseUrl: 'https://nemo.test' }, { audio: wav16
     apiKey: 'nk-2',
     sessionUpdate: { diarization: true },
   }
-  const provider = nemo.createProvider({ ...config, socketFactory: makeScriptedSocket(script, sent, meta) })
+  const provider = nemo.createProvider({
+    ...config,
+    socketFactory: makeScriptedSocket(script, sent, meta),
+  })
   const events = []
   for await (const ev of provider.transcribeStream(chunks([pcm16]), { sampleRate: 16000 })) {
     events.push(ev)
   }
-  traces.nemo.push({ kind: 'stream', config, chunks: [pcm16], params: { sampleRate: 16000 }, script, sent, meta, result: events })
+  traces.nemo.push({
+    kind: 'stream',
+    config,
+    chunks: [pcm16],
+    params: { sampleRate: 16000 },
+    script,
+    sent,
+    meta,
+    result: events,
+  })
 }
 
 // --- Whistle ---
@@ -403,7 +401,10 @@ var createNeedle = async function () {
   return mod
 }
 `
-const whistleWav16 = makeWav(16000, Array.from({ length: 160 }, (_, i) => i * 50))
+const whistleWav16 = makeWav(
+  16000,
+  Array.from({ length: 160 }, (_, i) => i * 50),
+)
 const whistleWav24 = makeWav(8000, [0, 1000000, -1000000, 500000], 1, 24, 1)
 const whistleWavFloat = makeWav(16000, [0.25, -0.5, 0.75, 0.0], 2, 32, 3)
 
@@ -492,7 +493,10 @@ await runWhistle('transcribe', { enginePath: '/only-engine.js' }, { audio: whist
 await runWhistle(
   'transcribeStream',
   {},
-  { chunks: [Array(32001).fill(0), Array(15999).fill(0)], params: { sampleRate: 16000, prompt: 'foo' } },
+  {
+    chunks: [Array(32001).fill(0), Array(15999).fill(0)],
+    params: { sampleRate: 16000, prompt: 'foo' },
+  },
   [
     { text: 'hello', words: [], pending: 'wor', language: 'en', received: 1, pass_ms: 10 },
     { text: 'world', words: [], pending: '', language: 'en', received: 1.5, pass_ms: 10 },

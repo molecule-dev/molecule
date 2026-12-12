@@ -35,13 +35,21 @@ const out = {}
   const silentRecords = []
   const silent = pinoPkg.createLogger({
     level: 'silent',
-    destination: { write(chunk) { silentRecords.push(chunk) } },
+    destination: {
+      write(chunk) {
+        silentRecords.push(chunk)
+      },
+    },
   })
   silent.error('never')
 
   const passRecords = []
   const pass = pinoPkg.createLogger({
-    destination: { write(chunk) { passRecords.push(JSON.parse(chunk)) } },
+    destination: {
+      write(chunk) {
+        passRecords.push(JSON.parse(chunk))
+      },
+    },
   })
   pass.trace('all-through')
 
@@ -50,8 +58,22 @@ const out = {}
     return {
       ...rest,
       hasMeta: typeof time === 'number' && typeof pid === 'number' && typeof hostname === 'string',
-      ...(e ? { err: { message: e.message, hasStack: typeof e.stack === 'string' && e.stack.includes('db timeout') } } : {}),
-      ...(e2 ? { error: { message: e2.message, hasStack: typeof e2.stack === 'string' && e2.stack.includes('db timeout') } } : {}),
+      ...(e
+        ? {
+            err: {
+              message: e.message,
+              hasStack: typeof e.stack === 'string' && e.stack.includes('db timeout'),
+            },
+          }
+        : {}),
+      ...(e2
+        ? {
+            error: {
+              message: e2.message,
+              hasStack: typeof e2.stack === 'string' && e2.stack.includes('db timeout'),
+            },
+          }
+        : {}),
     }
   }
 
@@ -134,7 +156,14 @@ const out = {}
       ...rest,
       hasTs: typeof timestamp === 'string',
       hasStack: typeof stack === 'string' && stack.includes('disk full'),
-      ...(e2 ? { error: { message: e2.message, hasStack: typeof e2.stack === 'string' && e2.stack.includes('disk full') } } : {}),
+      ...(e2
+        ? {
+            error: {
+              message: e2.message,
+              hasStack: typeof e2.stack === 'string' && e2.stack.includes('disk full'),
+            },
+          }
+        : {}),
     }
   }
 
@@ -169,10 +198,16 @@ const out = {}
 
       if (target === 'GetQueueUrl') {
         if (body.QueueName === 'missing-strict' || body.QueueName === 'missing-auto') {
-          if (body.QueueName === 'missing-auto' && calls.some((c) => c.target === 'CreateQueue' && c.body.QueueName === 'missing-auto')) {
+          if (
+            body.QueueName === 'missing-auto' &&
+            calls.some((c) => c.target === 'CreateQueue' && c.body.QueueName === 'missing-auto')
+          ) {
             return reply(200, { QueueUrl: 'http://sqs.local/000/missing-auto' })
           }
-          return reply(400, { __type: 'com.amazonaws.sqs#QueueDoesNotExist', message: 'The specified queue does not exist.' })
+          return reply(400, {
+            __type: 'com.amazonaws.sqs#QueueDoesNotExist',
+            message: 'The specified queue does not exist.',
+          })
         }
         return reply(200, { QueueUrl: `http://sqs.local/000/${body.QueueName}` })
       }
@@ -186,11 +221,16 @@ const out = {}
         return reply(200, { QueueUrl: `http://sqs.local/000/${body.QueueName}` })
       }
       if (target === 'ListQueues') {
-        return reply(200, { QueueUrls: ['http://sqs.local/000/jobs', 'http://sqs.local/000/events.fifo'] })
+        return reply(200, {
+          QueueUrls: ['http://sqs.local/000/jobs', 'http://sqs.local/000/events.fifo'],
+        })
       }
       const md5 = (text) => createHash('md5').update(text, 'utf8').digest('hex')
       if (target === 'SendMessage') {
-        return reply(200, { MessageId: `srv-${calls.length}`, MD5OfMessageBody: md5(body.MessageBody) })
+        return reply(200, {
+          MessageId: `srv-${calls.length}`,
+          MD5OfMessageBody: md5(body.MessageBody),
+        })
       }
       if (target === 'SendMessageBatch') {
         return reply(200, {
@@ -263,7 +303,11 @@ const out = {}
     const batchIds = await stdQueue.sendBatch(batchMsgs)
 
     const emptyRecv = await stdQueue.receive({ maxMessages: 0 })
-    const received = await stdQueue.receive({ maxMessages: 25, visibilityTimeout: 60, waitTimeSeconds: 5 })
+    const received = await stdQueue.receive({
+      maxMessages: 25,
+      visibilityTimeout: 60,
+      waitTimeSeconds: 5,
+    })
     await received[0].ack()
     await received[0].ack()
     await received[0].nack()

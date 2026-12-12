@@ -68,7 +68,8 @@ registerHooks({
   },
 })
 `
-const workerImportUrl = 'data:text/javascript;base64,' + Buffer.from(workerHookSrc).toString('base64')
+const workerImportUrl =
+  'data:text/javascript;base64,' + Buffer.from(workerHookSrc).toString('base64')
 
 registerHooks({
   resolve(specifier, context, next) {
@@ -162,8 +163,17 @@ const out = { embeddinggemma: {}, local: [], bergamot: {}, madlad: {}, pinecone:
   await runEg({ batchSize: 2 }, async (p) => {
     const q = await p.embedQuery('red planet?')
     const docs = await p.embedDocuments(['Mars', 'Venus', 'Earth'])
-    const code = await p.embed({ input: 'fn()', task: 'code-retrieval', inputType: 'query', dimensions: 128 })
-    const cls = await p.embed({ input: ['news', 'task: clustering | query: pre'], task: 'classification', dimensions: 256 })
+    const code = await p.embed({
+      input: 'fn()',
+      task: 'code-retrieval',
+      inputType: 'query',
+      dimensions: 128,
+    })
+    const cls = await p.embed({
+      input: ['news', 'task: clustering | query: pre'],
+      task: 'classification',
+      dimensions: 256,
+    })
     const empty = await p.embed({ input: [] })
     return {
       qLen: q.length,
@@ -216,15 +226,18 @@ const out = { embeddinggemma: {}, local: [], bergamot: {}, madlad: {}, pinecone:
     await p.close()
     out.local.push({ config, ops, outcomes })
   }
-  await runLocal({ batchSize: 2, inferenceThreads: 2, pooling: 'mean', normalize: false, model: 'custom/mini' }, [
-    ['embed', { input: [] }],
-    ['embedDocuments', []],
-    ['embed', { input: 'hello' }],
-    ['embedQuery', 'world'],
-    ['embedDocuments', ['a', 'bb', 'ccc', 'dddd', 'eeeee']],
-    ['close', undefined],
-    ['embedQuery', 'after-close'],
-  ])
+  await runLocal(
+    { batchSize: 2, inferenceThreads: 2, pooling: 'mean', normalize: false, model: 'custom/mini' },
+    [
+      ['embed', { input: [] }],
+      ['embedDocuments', []],
+      ['embed', { input: 'hello' }],
+      ['embedQuery', 'world'],
+      ['embedDocuments', ['a', 'bb', 'ccc', 'dddd', 'eeeee']],
+      ['close', undefined],
+      ['embedQuery', 'after-close'],
+    ],
+  )
   await runLocal({}, [['embed', { input: ['hi'] }]])
 }
 
@@ -243,7 +256,8 @@ const out = { embeddinggemma: {}, local: [], bergamot: {}, madlad: {}, pinecone:
       attachment: { hash: sha(name), size: name.length, location: `files/${name}` },
     }
   }
-  const pair = (f, t, v, flt = '') => ['model', 'lex', 'vocab'].map((type) => rec(f, t, type, v, flt))
+  const pair = (f, t, v, flt = '') =>
+    ['model', 'lex', 'vocab'].map((type) => rec(f, t, type, v, flt))
   const records = [
     ...pair('en', 'de', '1.0'),
     ...pair('en', 'de', '2.1'),
@@ -301,7 +315,12 @@ const out = { embeddinggemma: {}, local: [], bergamot: {}, madlad: {}, pinecone:
     try {
       await p.translate({ text: 'x', sourceLang: 'en', targetLang: 'ja' })
     } catch (e) {
-      unsupported = { message: e.message, code: e.code, sourceLang: e.sourceLang, targetLang: e.targetLang }
+      unsupported = {
+        message: e.message,
+        code: e.code,
+        sourceLang: e.sourceLang,
+        targetLang: e.targetLang,
+      }
     }
     const usage = await p.getUsage()
     out.bergamot = {
@@ -417,29 +436,83 @@ const out = { embeddinggemma: {}, local: [], bergamot: {}, madlad: {}, pinecone:
   }
   const calls = []
   const responses = [
-    [201, { name: 'mol-items', dimension: 2, metric: 'cosine', host: 'mol-items.svc.pinecone.io', status: { ready: true, state: 'Ready' } }],
-    [200, { indexes: [{ name: 'mol-items', host: 'mol-items.svc.pinecone.io', metric: 'cosine' }, { name: 'other', host: 'other.io', metric: 'cosine' }] }],
+    [
+      201,
+      {
+        name: 'mol-items',
+        dimension: 2,
+        metric: 'cosine',
+        host: 'mol-items.svc.pinecone.io',
+        status: { ready: true, state: 'Ready' },
+      },
+    ],
+    [
+      200,
+      {
+        indexes: [
+          { name: 'mol-items', host: 'mol-items.svc.pinecone.io', metric: 'cosine' },
+          { name: 'other', host: 'other.io', metric: 'cosine' },
+        ],
+      },
+    ],
     [200, { upsertedCount: 100 }],
     [200, { upsertedCount: 2 }],
-    [200, { matches: [{ id: 'a', score: 0.9, values: [1, 0], metadata: { n: 2, _content: 'one' } }, { id: 'b', score: 0.4, values: [0, 1], metadata: {} }] }],
-    [200, { vectors: { a: { id: 'a', values: [1, 0], metadata: { n: 2, _content: 'one' } }, b: { id: 'b', values: [0, 1] } } }],
+    [
+      200,
+      {
+        matches: [
+          { id: 'a', score: 0.9, values: [1, 0], metadata: { n: 2, _content: 'one' } },
+          { id: 'b', score: 0.4, values: [0, 1], metadata: {} },
+        ],
+      },
+    ],
+    [
+      200,
+      {
+        vectors: {
+          a: { id: 'a', values: [1, 0], metadata: { n: 2, _content: 'one' } },
+          b: { id: 'b', values: [0, 1] },
+        },
+      },
+    ],
     [200, {}],
     [202, ''],
     // Second index: euclidean + waitUntilReady: true
-    [201, { name: 'mol-euc', dimension: 2, metric: 'euclidean', host: 'mol-euc.svc.pinecone.io', status: { ready: true, state: 'Ready' } }],
-    [200, { name: 'mol-euc', dimension: 2, metric: 'euclidean', host: 'mol-euc.svc.pinecone.io', status: { ready: true, state: 'Ready' } }],
-    [200, { matches: [{ id: 'x', score: 1.0, values: [1, 0], metadata: { k: 'v' } }, { id: 'y', score: 3.0, values: [0, 1] }] }],
+    [
+      201,
+      {
+        name: 'mol-euc',
+        dimension: 2,
+        metric: 'euclidean',
+        host: 'mol-euc.svc.pinecone.io',
+        status: { ready: true, state: 'Ready' },
+      },
+    ],
+    [
+      200,
+      {
+        name: 'mol-euc',
+        dimension: 2,
+        metric: 'euclidean',
+        host: 'mol-euc.svc.pinecone.io',
+        status: { ready: true, state: 'Ready' },
+      },
+    ],
+    [
+      200,
+      {
+        matches: [
+          { id: 'x', score: 1.0, values: [1, 0], metadata: { k: 'v' } },
+          { id: 'y', score: 3.0, values: [0, 1] },
+        ],
+      },
+    ],
   ]
   globalThis.fetch = async (url, init = {}) => {
     const [status, data] = responses[calls.length]
     const hdrs = Object.fromEntries(new Headers(init.headers))
     delete hdrs['user-agent']
-    calls.push([
-      String(url),
-      init.method ?? 'GET',
-      hdrs,
-      init.body ? JSON.parse(init.body) : null,
-    ])
+    calls.push([String(url), init.method ?? 'GET', hdrs, init.body ? JSON.parse(init.body) : null])
     const body = typeof data === 'string' ? data : JSON.stringify(data)
     return new Response(body, { status, headers: { 'content-type': 'application/json' } })
   }
@@ -469,7 +542,12 @@ const out = { embeddinggemma: {}, local: [], bergamot: {}, madlad: {}, pinecone:
   await p.delete({ collection: 'items', ids: ['a'] })
   await p.deleteCollection('items')
 
-  const p2 = pinecone.createProvider({ apiKey: 'pc-test', waitUntilReady: true, cloud: 'gcp', region: 'us-central1' })
+  const p2 = pinecone.createProvider({
+    apiKey: 'pc-test',
+    waitUntilReady: true,
+    cloud: 'gcp',
+    region: 'us-central1',
+  })
   await p2.createCollection({ name: 'euc', dimension: 2, metric: 'euclidean' })
   const eucQuery = await p2.query({ collection: 'euc', embedding: [1, 0], minScore: 0.3 })
 

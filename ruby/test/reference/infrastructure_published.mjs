@@ -203,7 +203,8 @@ for (const fn of [
   (r) => resource.sendUnauthorized(r),
   (r) => resource.sendForbidden(r),
   (r) => resource.sendNotFound(r, 'widget.notFound', 'Widget not found'),
-  (r) => resource.sendValidationError(r, 'widget.invalid', [{ path: ['name'], message: 'Too short' }]),
+  (r) =>
+    resource.sendValidationError(r, 'widget.invalid', [{ path: ['name'], message: 'Too short' }]),
   (r) => resource.sendServerError(r, 'widget.failed', 'Failed', new Error('db')),
 ]) {
   const r = mockRes()
@@ -213,7 +214,10 @@ for (const fn of [
 const rRespondTagged = mockRes()
 resource.respondError(
   rRespondTagged,
-  Object.assign(new Error('Missing Stripe key'), { statusCode: 503, errorKey: 'config.notConfigured' }),
+  Object.assign(new Error('Missing Stripe key'), {
+    statusCode: 503,
+    errorKey: 'config.notConfigured',
+  }),
   { status: 500, message: 'Fallback', errorKey: 'fallback.err' },
 )
 const rRespondUntagged = mockRes()
@@ -265,18 +269,40 @@ const resourceOut = {
   adapted: rAdapted,
   adaptedEarly: rAdaptedEarly,
   requestHandler: {
-    sent: { status: rh1._state.status, headers: rh1._state.headers, body: rh1._state.body, next: rh1Next },
+    sent: {
+      status: rh1._state.status,
+      headers: rh1._state.headers,
+      body: rh1._state.body,
+      next: rh1Next,
+    },
     fallthrough: { sent: rh2._state.sent, next: rh2Next },
     errorNext: rh3Err,
   },
   routeHelpers: {
-    reqUserMissing: { id: rReqUserMissing, status: reqUserRes._state.status, body: reqUserRes._state.body },
+    reqUserMissing: {
+      id: rReqUserMissing,
+      status: reqUserRes._state.status,
+      body: reqUserRes._state.body,
+    },
     reqUserPresent: rReqUserPresent,
     paramSingle: resource.getParamId({ params: { id: 'abc' } }),
     paramArray: resource.getParamId({ params: { id: ['first', 'second'] } }),
-    queryStrings: [resource.queryString('  hi  '), resource.queryString('   '), resource.queryString(42)],
-    queryLimits: [resource.queryLimit('25'), resource.queryLimit('500'), resource.queryLimit('0'), resource.queryLimit('x')],
-    queryOffsets: [resource.queryOffset('10'), resource.queryOffset('-3'), resource.queryOffset(undefined)],
+    queryStrings: [
+      resource.queryString('  hi  '),
+      resource.queryString('   '),
+      resource.queryString(42),
+    ],
+    queryLimits: [
+      resource.queryLimit('25'),
+      resource.queryLimit('500'),
+      resource.queryLimit('0'),
+      resource.queryLimit('x'),
+    ],
+    queryOffsets: [
+      resource.queryOffset('10'),
+      resource.queryOffset('-3'),
+      resource.queryOffset(undefined),
+    ],
     sendErrors: rSendErrors,
   },
   respondError: {
@@ -322,7 +348,12 @@ const lc = lifecycleExpress.createProcessLifecycleProvider({
 })
 const hookOrder = []
 lc.registerWarmupStep({ name: 'warm-ok', run: () => {} })
-lc.registerWarmupStep({ name: 'warm-fail', run: () => { throw new Error('warm err') } })
+lc.registerWarmupStep({
+  name: 'warm-fail',
+  run: () => {
+    throw new Error('warm err')
+  },
+})
 lc.registerReadinessCheck({ name: 'db', check: () => ({ ok: true, detail: 'pong' }) })
 lc.registerReadinessCheck({ name: 'optional', critical: false, check: () => false })
 lc.registerLivenessCheck({ name: 'loop', check: () => true })
@@ -330,7 +361,13 @@ lc.registerDrainHook({ name: 'drain-2', order: 20, run: (r) => hookOrder.push(`d
 lc.registerDrainHook({ name: 'drain-1', order: 5, run: (r) => hookOrder.push(`drain-1:${r}`) })
 lc.registerShutdownHook({ name: 'shut-2', order: 10, run: () => hookOrder.push('shut-2') })
 lc.registerShutdownHook({ name: 'shut-1', order: 1, run: () => hookOrder.push('shut-1') })
-lc.registerShutdownHook({ name: 'shut-fail', order: 20, run: () => { throw new Error('shut boom') } })
+lc.registerShutdownHook({
+  name: 'shut-fail',
+  order: 20,
+  run: () => {
+    throw new Error('shut boom')
+  },
+})
 
 const lcBefore = {
   state: lc.state(),
@@ -350,14 +387,23 @@ releaseReq()
 const inFlight0 = lc.inFlightRequests()
 
 const drainHeaderBefore = mockRes()
-lifecycleExpress.applyDrainingResponseHeaders(lc, drainHeaderBefore, { 'Fly-Replay': 'elsewhere=true' })
+lifecycleExpress.applyDrainingResponseHeaders(lc, drainHeaderBefore, {
+  'Fly-Replay': 'elsewhere=true',
+})
 
 const serverEvents = []
 const exitCodes = []
 const fakeServer = {
-  closeIdleConnections() { serverEvents.push('closeIdle') },
-  close(cb) { serverEvents.push('close'); cb?.() },
-  closeAllConnections() { serverEvents.push('closeAll') },
+  closeIdleConnections() {
+    serverEvents.push('closeIdle')
+  },
+  close(cb) {
+    serverEvents.push('close')
+    cb?.()
+  },
+  closeAllConnections() {
+    serverEvents.push('closeAll')
+  },
 }
 const shutdownHandle = lifecycleExpress.installGracefulShutdown({
   server: fakeServer,
@@ -370,7 +416,9 @@ const shutdownHandle = lifecycleExpress.installGracefulShutdown({
 })
 await shutdownHandle.stop('SIGTERM')
 const drainHeaderAfter = mockRes()
-lifecycleExpress.applyDrainingResponseHeaders(lc, drainHeaderAfter, { 'Fly-Replay': 'elsewhere=true' })
+lifecycleExpress.applyDrainingResponseHeaders(lc, drainHeaderAfter, {
+  'Fly-Replay': 'elsewhere=true',
+})
 await shutdownHandle.stop('SIGINT')
 shutdownHandle.uninstall()
 clock += 5
@@ -421,7 +469,10 @@ errorTracking.setProvider({
 
 const classified = {
   tagged: serverExpress.classifyTaggedError(
-    Object.assign(new Error('Stripe missing'), { statusCode: 503, errorKey: 'config.notConfigured' }),
+    Object.assign(new Error('Stripe missing'), {
+      statusCode: 503,
+      errorKey: 'config.notConfigured',
+    }),
   ),
   parseFailed: serverExpress.classifyTaggedError({ type: 'entity.parse.failed' }),
   tooLarge: serverExpress.classifyTaggedError({ type: 'entity.too.large' }),
@@ -431,7 +482,10 @@ const errCases = []
 for (const err of [
   'Unauthorized',
   'Unauthorized.',
-  Object.assign(new Error('Missing Stripe key'), { statusCode: 503, errorKey: 'config.notConfigured' }),
+  Object.assign(new Error('Missing Stripe key'), {
+    statusCode: 503,
+    errorKey: 'config.notConfigured',
+  }),
   new Error('secret pg connection string'),
 ]) {
   const r = mockRes()
@@ -483,7 +537,10 @@ const honoApp = await serverHono.createServer({
       next('Unauthorized.')
     })
     router.get('/tagged', () => {
-      throw Object.assign(new Error('Config missing'), { statusCode: 503, errorKey: 'config.notConfigured' })
+      throw Object.assign(new Error('Config missing'), {
+        statusCode: 503,
+        errorKey: 'config.notConfigured',
+      })
     })
     router.get('/boom', () => {
       throw new Error('db password leak')
@@ -535,7 +592,11 @@ const bIntRes = mockRes()
 bondsExpress.internalError(bIntRes, new Error('cause'))
 
 const authEvents = []
-bond.bond('analytics', { async track(ev) { authEvents.push(ev) } })
+bond.bond('analytics', {
+  async track(ev) {
+    authEvents.push(ev)
+  },
+})
 const authTrackMw = bondsExpress.trackAuthEvent('user.login')
 const authOkRes = mockRes()
 authOkRes.status(200)
@@ -547,7 +608,11 @@ authTrackMw({ method: 'POST', params: { id: 'u-7' } }, authFailRes, () => {})
 authFailRes.emit('finish')
 
 const bondsExpressOut = {
-  reqUserMiss: { id: bReqUserMiss, status: bReqUserMissRes._state.status, body: bReqUserMissRes._state.body },
+  reqUserMiss: {
+    id: bReqUserMiss,
+    status: bReqUserMissRes._state.status,
+    body: bReqUserMissRes._state.body,
+  },
   reqUserHit: bondsExpress.requireUser(mockRes({ session: { userId: 'u-2' } })),
   paramId: [
     bondsExpress.getParamId({ params: { id: 'p1' } }),
@@ -560,7 +625,11 @@ const bondsExpressOut = {
     userMatch: await bondsExpress.requireUserOwnership('docs', 'doc-1', 'u-1'),
     userWrong: await bondsExpress.requireUserOwnership('docs', 'doc-1', 'u-2'),
   },
-  requireAuth: { status: bReqAuthRes._state.status, body: bReqAuthRes._state.body, next: bReqAuthNext },
+  requireAuth: {
+    status: bReqAuthRes._state.status,
+    body: bReqAuthRes._state.body,
+    next: bReqAuthNext,
+  },
   validationError: { status: bValRes._state.status, body: bValRes._state.body },
   internalError: { status: bIntRes._state.status, body: bIntRes._state.body },
   schemas: {

@@ -22,11 +22,15 @@ async function setupDb(resource, schema) {
   const file = new URL(`../src/__setup__/${schema}.sql`, entry)
   const raw = process.getBuiltinModule('node:fs').readFileSync(file, 'utf8')
   const translated = sqlite.translateDdlToSqlite(raw.replace(/^\s*--.*$/gm, ''))
-  for (const statement of translated.split(';').map((part) => part.trim()).filter(Boolean)) {
+  for (const statement of translated
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean)) {
     try {
       await db.query(statement)
     } catch (error) {
-      if (!(/^ALTER TABLE\b/i.test(statement) && /duplicate column/i.test(error.message))) throw error
+      if (!(/^ALTER TABLE\b/i.test(statement) && /duplicate column/i.test(error.message)))
+        throw error
     }
   }
   return pool
@@ -60,11 +64,25 @@ async function invoke(stack, request, actor) {
   const out = { status: 200, headers: {}, data: null }
   const res = {
     locals: actor ? { session: { userId: users[actor] } } : {},
-    status(code) { out.status = code; return this },
-    setHeader(key, value) { out.headers[key] = value; return this },
-    set(headers) { Object.assign(out.headers, headers); return this },
-    json(data) { out.data = data; return this },
-    end() { return this },
+    status(code) {
+      out.status = code
+      return this
+    },
+    setHeader(key, value) {
+      out.headers[key] = value
+      return this
+    },
+    set(headers) {
+      Object.assign(out.headers, headers)
+      return this
+    },
+    json(data) {
+      out.data = data
+      return this
+    },
+    end() {
+      return this
+    },
   }
   const run = async (index) => {
     const handler = stack[index]
@@ -95,7 +113,14 @@ const propertyPath = '/properties/$created.id'
 const itemPath = '/$created.id/action-items/$item.id'
 
 const startTime = '2026-06-08T10:00:00.000Z'
-const bookingBody = { resourceType: 'room', resourceId: 'oak', startTime, duration: 60, notes: 'Window seat', metadata: { seats: 2 } }
+const bookingBody = {
+  resourceType: 'room',
+  resourceId: 'oak',
+  startTime,
+  duration: 60,
+  notes: 'Window seat',
+  metadata: { seats: 2 },
+}
 const reviewBody = { rating: 5, title: 'Quiet', body: 'Great for a meeting.' }
 const eventBody = { name: 'Intro', slug: 'intro', duration_minutes: 30, buffer_after_minutes: 15 }
 
@@ -104,7 +129,13 @@ const scenarios = {
   thread: [
     ['unauth', 'get', '/threads'],
     ['invalid', 'post', '/threads', 'owner', { title: '' }],
-    ['created', 'post', '/threads', 'owner', { title: 'Topic', resourceType: 'room', resourceId: 'oak' }],
+    [
+      'created',
+      'post',
+      '/threads',
+      'owner',
+      { title: 'Topic', resourceType: 'room', resourceId: 'oak' },
+    ],
     ['other', 'get', threadPath, 'peer'],
     ['listed', 'get', '/threads', 'owner', {}, { resourceType: 'room' }],
     ['message', 'post', `${threadPath}/messages`, 'owner', { body: 'First post' }],
@@ -126,7 +157,13 @@ const scenarios = {
     ['reverse', 'post', '/message-threads', 'peer', { participantId: users.owner }],
     ['private', 'get', messagePath, 'other'],
     ['blank', 'post', `${messagePath}/messages`, 'owner', { body: '   ' }],
-    ['sent', 'post', `${messagePath}/messages`, 'owner', { body: 'Hello', attachments: [{ url: 'https://files.test/doc', mime: 'text/plain' }] }],
+    [
+      'sent',
+      'post',
+      `${messagePath}/messages`,
+      'owner',
+      { body: 'Hello', attachments: [{ url: 'https://files.test/doc', mime: 'text/plain' }] },
+    ],
     ['emptyThread', 'post', '/message-threads', 'peer', { participantId: users.other }],
     ['threads', 'get', '/message-threads', 'peer', {}, { limit: '1' }],
     ['unread', 'get', '/message-threads/unread-count', 'peer'],
@@ -160,8 +197,20 @@ const scenarios = {
     ['duplicate', 'post', '/', 'peer', eventBody],
     ['public', 'get', '/by-slug/intro'],
     ['private', 'get', '/$created.id', 'peer'],
-    ['invalidRule', 'put', '/availability/rules', 'owner', [{ day_of_week: 1, start_minute: 620, end_minute: 600, timezone: 'UTC' }]],
-    ['rules', 'put', '/availability/rules', 'owner', [{ day_of_week: 1, start_minute: 600, end_minute: 720, timezone: 'UTC' }]],
+    [
+      'invalidRule',
+      'put',
+      '/availability/rules',
+      'owner',
+      [{ day_of_week: 1, start_minute: 620, end_minute: 600, timezone: 'UTC' }],
+    ],
+    [
+      'rules',
+      'put',
+      '/availability/rules',
+      'owner',
+      [{ day_of_week: 1, start_minute: 600, end_minute: 720, timezone: 'UTC' }],
+    ],
     ['invalidDate', 'get', '/by-slug/intro/availability', null, {}, { date: '2026-02-29' }],
     ['slots', 'get', '/by-slug/intro/availability', null, {}, { date: '2026-06-08' }],
     ['disabled', 'put', '/$created.id', 'owner', { is_active: false }],
@@ -172,11 +221,33 @@ const scenarios = {
   meeting: [
     ['unauth', 'get', '/'],
     ['invalid', 'post', '/', 'owner', { title: '', attendees: [{ name: '', email: 'bad' }] }],
-    ['created', 'post', '/', 'owner', { title: 'Planning', scheduled_at: startTime, attendees: [{ name: 'Jo', email: 'jo@example.test' }] }],
+    [
+      'created',
+      'post',
+      '/',
+      'owner',
+      {
+        title: 'Planning',
+        scheduled_at: startTime,
+        attendees: [{ name: 'Jo', email: 'jo@example.test' }],
+      },
+    ],
     ['private', 'get', '/$created.id', 'peer'],
     ['listed', 'get', '/', 'owner', {}, { status: 'scheduled' }],
-    ['duration', 'put', '/$created.id', 'owner', { status: 'completed', started_at: startTime, ended_at: '2026-06-08T10:17:30.000Z' }],
-    ['item', 'post', '/$created.id/action-items', 'owner', { description: 'Send notes', due_date: '2026-06-09' }],
+    [
+      'duration',
+      'put',
+      '/$created.id',
+      'owner',
+      { status: 'completed', started_at: startTime, ended_at: '2026-06-08T10:17:30.000Z' },
+    ],
+    [
+      'item',
+      'post',
+      '/$created.id/action-items',
+      'owner',
+      { description: 'Send notes', due_date: '2026-06-09' },
+    ],
     ['itemPrivate', 'get', '/$created.id/action-items', 'peer'],
     ['itemUpdate', 'put', itemPath, 'owner', { is_completed: true }],
     ['items', 'get', '/$created.id/action-items', 'owner'],
@@ -193,22 +264,52 @@ const scenarios = {
     ['forbidden', 'get', bookingPath, 'peer'],
     ['pendingComplete', 'post', `${bookingPath}/complete`, 'owner'],
     ['confirm', 'post', `${bookingPath}/confirm`, 'owner'],
-    ['move', 'put', `${bookingPath}/reschedule`, 'owner', { startTime: '2026-06-08T12:00:00.000Z', duration: 30 }],
+    [
+      'move',
+      'put',
+      `${bookingPath}/reschedule`,
+      'owner',
+      { startTime: '2026-06-08T12:00:00.000Z', duration: 30 },
+    ],
     ['cancel', 'post', `${bookingPath}/cancel`, 'owner', { reason: 'Moved online' }],
-    ['rebook', 'post', '/bookings', 'peer', { ...bookingBody, startTime: '2026-06-08T12:00:00.000Z' }],
+    [
+      'rebook',
+      'post',
+      '/bookings',
+      'peer',
+      { ...bookingBody, startTime: '2026-06-08T12:00:00.000Z' },
+    ],
     ['listed', 'get', '/bookings', 'owner', {}, { status: 'cancelled' }],
   ],
   property: [
     ['unauth', 'post', '/properties'],
     ['invalid', 'post', '/properties', 'owner', { name: 'Oak' }],
-    ['created', 'post', '/properties', 'owner', { name: ' Oak House ', addressLine1: ' Oak Lane ', city: 'York', countryCode: 'gb' }],
+    [
+      'created',
+      'post',
+      '/properties',
+      'owner',
+      { name: ' Oak House ', addressLine1: ' Oak Lane ', city: 'York', countryCode: 'gb' },
+    ],
     ['private', 'get', propertyPath, 'peer'],
     ['forbidden', 'patch', propertyPath, 'peer', { status: 'active' }],
     ['ownerList', 'get', '/properties', 'owner', {}, { status: 'draft' }],
-    ['unit', 'post', `${propertyPath}/units`, 'owner', { name: 'Suite', floor: -1, maxOccupancy: 4 }],
+    [
+      'unit',
+      'post',
+      `${propertyPath}/units`,
+      'owner',
+      { name: 'Suite', floor: -1, maxOccupancy: 4 },
+    ],
     ['photo', 'post', `${propertyPath}/photos`, 'owner', { url: ' https://photos.test/oak ' }],
     ['amenity', 'post', `${propertyPath}/amenities`, 'owner', { code: ' WIFI ', label: 'Wi-Fi' }],
-    ['repeatAmenity', 'post', `${propertyPath}/amenities`, 'owner', { code: 'wifi', label: 'Other' }],
+    [
+      'repeatAmenity',
+      'post',
+      `${propertyPath}/amenities`,
+      'owner',
+      { code: 'wifi', label: 'Other' },
+    ],
     ['published', 'patch', propertyPath, 'owner', { status: 'active' }],
     ['units', 'get', `${propertyPath}/units`],
     ['photos', 'get', `${propertyPath}/photos`],
@@ -228,16 +329,21 @@ function resolve(input, trace) {
   }
   if (Array.isArray(input)) return input.map((value) => resolve(value, trace))
   if (input && typeof input === 'object') {
-    return Object.fromEntries(Object.entries(input).map(([key, value]) => [key, resolve(value, trace)]))
+    return Object.fromEntries(
+      Object.entries(input).map(([key, value]) => [key, resolve(value, trace)]),
+    )
   }
   return input
 }
 
 const packages = {
-  thread: [thread, 'threads'], message: [message, 'messages'], review: [review, 'reviews'],
+  thread: [thread, 'threads'],
+  message: [message, 'messages'],
+  review: [review, 'reviews'],
   event_type: [null, 'event_types', mountEventTypeRoutes],
   meeting: [null, 'meetings', mountMeetingRoutes],
-  booking: [booking, 'bookings'], property: [property, 'properties'],
+  booking: [booking, 'bookings'],
+  property: [property, 'properties'],
 }
 
 const results = {}
@@ -250,7 +356,13 @@ for (const [name, steps] of Object.entries(scenarios)) {
     else mountDeclarative(router, resource)
     const trace = {}
     for (const [label, method, path, actor, body, query] of steps) {
-      trace[label] = await router.dispatch(method, resolve(path, trace), actor, resolve(body, trace), query)
+      trace[label] = await router.dispatch(
+        method,
+        resolve(path, trace),
+        actor,
+        resolve(body, trace),
+        query,
+      )
     }
     results[name] = { steps, trace }
   } finally {

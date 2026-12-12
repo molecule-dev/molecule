@@ -101,10 +101,19 @@ const out = {}
 
 // Generate real reference PDFs with pdfkit & pdf-lib
 const pk = pdfKit.createProvider({ defaultFont: 'Helvetica', defaultFontSize: 12 })
-const samplePdf1 = await pk.fromHTML('<h1>Invoice #1</h1><p>Hello <b>World</b> &amp; friends</p><ul><li>One</li><li>Two</li></ul>')
-const samplePdf2 = await pk.fromTemplate('<p>Hi {{user.name}} &lt;ok&gt;</p>', { user: { name: '<Alice>' } })
+const samplePdf1 = await pk.fromHTML(
+  '<h1>Invoice #1</h1><p>Hello <b>World</b> &amp; friends</p><ul><li>One</li><li>Two</li></ul>',
+)
+const samplePdf2 = await pk.fromTemplate('<p>Hi {{user.name}} &lt;ok&gt;</p>', {
+  user: { name: '<Alice>' },
+})
 const mergedPdf = await pk.merge([samplePdf1, samplePdf2])
-const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontSize: 36, rotation: -30, opacity: 0.25, color: '#ff0000' })
+const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', {
+  fontSize: 36,
+  rotation: -30,
+  opacity: 0.25,
+  color: '#ff0000',
+})
 
 // 1. @molecule/api-pdf-molecule
 {
@@ -118,7 +127,15 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
     }
   }
   const okUrls = []
-  for (const url of ['https://api.molecule.dev/api/v1/services/', 'http://localhost:4000/', 'http://127.0.0.1:4000', 'http://10.0.0.5:4000', 'http://172.16.0.1:4000', 'http://192.168.1.5:4000', 'http://host.docker.internal:4000']) {
+  for (const url of [
+    'https://api.molecule.dev/api/v1/services/',
+    'http://localhost:4000/',
+    'http://127.0.0.1:4000',
+    'http://10.0.0.5:4000',
+    'http://172.16.0.1:4000',
+    'http://192.168.1.5:4000',
+    'http://host.docker.internal:4000',
+  ]) {
     pdfMol.createProvider({ apiKey: 'k', servicesUrl: url })
     okUrls.push(url)
   }
@@ -128,16 +145,32 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
   const mkFetch = (replies) => {
     let i = 0
     return async (url, init) => {
-      calls.push({ url, method: init.method, auth: init.headers.authorization, body: JSON.parse(init.body) })
+      calls.push({
+        url,
+        method: init.method,
+        auth: init.headers.authorization,
+        body: JSON.parse(init.body),
+      })
       const r = replies[i++]
-      return new Response(typeof r.body === 'string' ? r.body : JSON.stringify(r.body), { status: r.status })
+      return new Response(typeof r.body === 'string' ? r.body : JSON.stringify(r.body), {
+        status: r.status,
+      })
     }
   }
   const b64 = samplePdf1.toString('base64')
   globalThis.fetch = mkFetch([
-    { status: 200, body: { data: b64, mimeType: 'application/pdf', pageCount: 1, bytes: samplePdf1.length } },
-    { status: 200, body: { data: b64, mimeType: 'application/pdf', pageCount: 2, bytes: samplePdf1.length } },
-    { status: 200, body: { data: b64, mimeType: 'application/pdf', pageCount: 1, bytes: samplePdf1.length } },
+    {
+      status: 200,
+      body: { data: b64, mimeType: 'application/pdf', pageCount: 1, bytes: samplePdf1.length },
+    },
+    {
+      status: 200,
+      body: { data: b64, mimeType: 'application/pdf', pageCount: 2, bytes: samplePdf1.length },
+    },
+    {
+      status: 200,
+      body: { data: b64, mimeType: 'application/pdf', pageCount: 1, bytes: samplePdf1.length },
+    },
     { status: 401, body: { error: 'bad key', errorKey: 'auth.bad' } },
     { status: 402, body: { error: 'quota' } },
     { status: 413, body: { error: 'huge' } },
@@ -165,7 +198,10 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
       await fn()
       validationErrors.push([label, null])
     } catch (e) {
-      validationErrors.push([label, { message: e.message, status: e.status, errorKey: e.errorKey ?? null }])
+      validationErrors.push([
+        label,
+        { message: e.message, status: e.status, errorKey: e.errorKey ?? null },
+      ])
     }
   }
   await capture('empty_html', () => p.fromHTML(''))
@@ -192,7 +228,11 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
     httpErrors,
     validationErrors,
     localPageCount: await p.getPageCount(mergedPdf),
-    localMeta: { pageCount: localMeta.pageCount, creator: localMeta.creator, hasDate: localMeta.creationDate instanceof Date },
+    localMeta: {
+      pageCount: localMeta.pageCount,
+      creator: localMeta.creator,
+      hasDate: localMeta.creationDate instanceof Date,
+    },
   }
 }
 
@@ -205,7 +245,15 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
     templateOpenDelimiter: '<%',
     templateCloseDelimiter: '%>',
   })
-  const customBuf = await custom.fromTemplate('<h2>Hello <% name %></h2><hr/><ol><li>A</li><li>B</li></ol>', { name: 'Bob & Co' }, { format: 'Letter', landscape: true, margin: { top: '1in', bottom: '1cm', left: '10mm', right: '20px' } })
+  const customBuf = await custom.fromTemplate(
+    '<h2>Hello <% name %></h2><hr/><ol><li>A</li><li>B</li></ol>',
+    { name: 'Bob & Co' },
+    {
+      format: 'Letter',
+      landscape: true,
+      margin: { top: '1in', bottom: '1cm', left: '10mm', right: '20px' },
+    },
+  )
   const meta1 = await pk.getMetadata(samplePdf1)
   out.pdfPdfkit = {
     pdf1B64: samplePdf1.toString('base64'),
@@ -216,7 +264,11 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
     pageCountMerged: await pk.getPageCount(mergedPdf),
     pageCountWm: await pk.getPageCount(watermarkedPdf),
     pageCountCustom: await custom.getPageCount(customBuf),
-    meta1: { pageCount: meta1.pageCount, creator: meta1.creator, hasDate: meta1.creationDate instanceof Date },
+    meta1: {
+      pageCount: meta1.pageCount,
+      creator: meta1.creator,
+      hasDate: meta1.creationDate instanceof Date,
+    },
   }
 }
 
@@ -225,12 +277,22 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
   globalThis.__pupLog = []
   const reqResults = []
   globalThis.__fireRequests = async (listeners) => {
-    for (const url of ['data:text/plain,ok', 'blob:https://example.com/1', 'about:blank', 'http://127.0.0.1/secret', 'file:///etc/passwd']) {
+    for (const url of [
+      'data:text/plain,ok',
+      'blob:https://example.com/1',
+      'about:blank',
+      'http://127.0.0.1/secret',
+      'file:///etc/passwd',
+    ]) {
       let action = null
       const req = {
         url: () => url,
-        async continue() { action = 'continue' },
-        async abort(reason) { action = 'abort:' + reason },
+        async continue() {
+          action = 'continue'
+        },
+        async abort(reason) {
+          action = 'abort:' + reason
+        },
       }
       for (const fn of listeners) fn(req)
       await new Promise((r) => setTimeout(r, 10))
@@ -238,7 +300,14 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
     }
   }
   const p1 = pdfPup.createProvider({ timeout: 5000, reuseBrowser: true })
-  await p1.fromHTML('<b>Hi</b>', { format: 'Letter', landscape: true, margin: { top: '10mm' }, headerTemplate: '<span>H</span>', printBackground: true, scale: 0.9 })
+  await p1.fromHTML('<b>Hi</b>', {
+    format: 'Letter',
+    landscape: true,
+    margin: { top: '10mm' },
+    headerTemplate: '<span>H</span>',
+    printBackground: true,
+    scale: 0.9,
+  })
   await p1.fromTemplate('<p>{{x}}</p>', { x: '<img src=x>' })
   const p2 = pdfPup.createProvider({ reuseBrowser: false, allowPrivateNetworks: true })
   await p2.fromHTML('<p>Priv</p>')
@@ -247,7 +316,11 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
   const pngs = await p1.toImages(mergedPdf, { dpi: 72, format: 'png', pages: [2, 99, 1] })
   const jpegs = await p1.toImages(samplePdf1, { dpi: 72, format: 'jpeg', quality: 75 })
   const rasterErrors = []
-  for (const [label, opts] of [['low_dpi', { dpi: 0 }], ['high_dpi', { dpi: 1201 }], ['bad_q', { format: 'jpeg', quality: 101 }]]) {
+  for (const [label, opts] of [
+    ['low_dpi', { dpi: 0 }],
+    ['high_dpi', { dpi: 1201 }],
+    ['bad_q', { format: 'jpeg', quality: 101 }],
+  ]) {
     try {
       await p1.toImages(samplePdf1, opts)
     } catch (e) {
@@ -269,10 +342,20 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
 // 4. @molecule/api-screenshots-puppeteer
 {
   globalThis.__pupLog = []
-  const sp = shotPup.createProvider({ timeout: 4000, reuseBrowser: false, allowPrivateNetworks: true })
+  const sp = shotPup.createProvider({
+    timeout: 4000,
+    reuseBrowser: false,
+    allowPrivateNetworks: true,
+  })
   globalThis.__scrollHeight = 1500
-  await sp.capture({ html: '<h1>Shot</h1>' }, { width: 800, height: 600, fullPage: true, format: 'jpeg', quality: 70 })
-  await sp.capture({ url: 'http://127.0.0.1:8080/page' }, { width: 640, height: 480, scale: 2, format: 'png' })
+  await sp.capture(
+    { html: '<h1>Shot</h1>' },
+    { width: 800, height: 600, fullPage: true, format: 'jpeg', quality: 70 },
+  )
+  await sp.capture(
+    { url: 'http://127.0.0.1:8080/page' },
+    { width: 640, height: 480, scale: 2, format: 'png' },
+  )
 
   const strictSp = shotPup.createProvider({ timeout: 4000 })
   const errs = []
@@ -298,11 +381,20 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
   await tryCap('budget', strictSp, { html: '<p>x</p>' }, { width: 3840, height: 3840, scale: 3 })
   await tryCap('private_url', strictSp, { url: 'http://127.0.0.1/admin' })
   globalThis.__scrollHeight = 25000
-  await tryCap('fullpage_budget', sp, { html: '<p>tall</p>' }, { width: 2000, height: 800, scale: 2, fullPage: true })
+  await tryCap(
+    'fullpage_budget',
+    sp,
+    { html: '<p>tall</p>' },
+    { width: 2000, height: 800, scale: 2, fullPage: true },
+  )
   globalThis.__scrollHeight = 800
 
-  const samplePng = (await pdfPup.createProvider().toImages(samplePdf1, { dpi: 72, format: 'png' }))[0]
-  const sampleJpg = (await pdfPup.createProvider().toImages(samplePdf1, { dpi: 72, format: 'jpeg' }))[0]
+  const samplePng = (
+    await pdfPup.createProvider().toImages(samplePdf1, { dpi: 72, format: 'png' })
+  )[0]
+  const sampleJpg = (
+    await pdfPup.createProvider().toImages(samplePdf1, { dpi: 72, format: 'jpeg' })
+  )[0]
   out.screenshotsPuppeteer = {
     limits: shotPup.SCREENSHOT_LIMITS,
     log: globalThis.__pupLog,
@@ -338,7 +430,15 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
       errs.push([label, e.message])
     }
   }
-  out.documentTextPdfjs = { limits: docPdfjs.DOCUMENT_TEXT_LIMITS, r1, rMerged, rMax1, rNoPages, rTrunc, errs }
+  out.documentTextPdfjs = {
+    limits: docPdfjs.DOCUMENT_TEXT_LIMITS,
+    r1,
+    rMerged,
+    rMax1,
+    rNoPages,
+    rTrunc,
+    errs,
+  }
 }
 
 // 6. @molecule/api-ocr-teleocr
@@ -352,12 +452,19 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
     },
   })
   const p = teleocr.createProvider({
-    ai: mkAi([{ type: 'text', content: '  Hello ' }, { type: 'text', content: 'TeleOCR  ' }, { type: 'done', usage: { inputTokens: 10, outputTokens: 12 } }]),
+    ai: mkAi([
+      { type: 'text', content: '  Hello ' },
+      { type: 'text', content: 'TeleOCR  ' },
+      { type: 'done', usage: { inputTokens: 10, outputTokens: 12 } },
+    ]),
   })
   const res = await p.recognize({ data: Buffer.from('img-bytes'), mimeType: 'image/png' })
 
   const pTrunc = teleocr.createProvider({
-    ai: mkAi([{ type: 'text', content: 'partial ' }, { type: 'usage', usage: { inputTokens: 1, outputTokens: 5 } }]),
+    ai: mkAi([
+      { type: 'text', content: 'partial ' },
+      { type: 'usage', usage: { inputTokens: 1, outputTokens: 5 } },
+    ]),
     maxOutputTokens: 5,
     model: 'custom/tele',
   })
@@ -365,7 +472,12 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
   try {
     await pTrunc.recognize({ data: Buffer.from('x'), mimeType: 'image/jpeg' })
   } catch (e) {
-    truncErr = { name: e.name, message: e.message, partialText: e.partialText, maxOutputTokens: e.maxOutputTokens }
+    truncErr = {
+      name: e.name,
+      message: e.message,
+      partialText: e.partialText,
+      maxOutputTokens: e.maxOutputTokens,
+    }
   }
 
   const pErr = teleocr.createProvider({
@@ -387,7 +499,10 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
     'no tokens here',
   ].map((s) => [s, teleocr.convertOtslToHtml(s)])
 
-  const formulaCases = ['\\[E = mc^2\\]', '$$a+b$$', '$x$', 'x^2 + y^2'].map((s) => [s, teleocr.formatFormula(s)])
+  const formulaCases = ['\\[E = mc^2\\]', '$$a+b$$', '$x$', 'x^2 + y^2'].map((s) => [
+    s,
+    teleocr.formatFormula(s),
+  ])
 
   out.ocrTeleocr = {
     defaults: {
@@ -411,17 +526,28 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
 {
   globalThis.__tessLog = []
   globalThis.__tessFailOnce = true
-  const tp = tesseract.createProvider({ language: 'eng', langPath: '/tess', cachePath: '/cache', gzip: false })
+  const tp = tesseract.createProvider({
+    language: 'eng',
+    langPath: '/tess',
+    cachePath: '/cache',
+    gzip: false,
+  })
   const r1 = await tp.recognize({ data: Buffer.from('abc'), mimeType: 'image/png' })
   const r2 = await tp.recognize({ data: Buffer.from('defg'), mimeType: 'image/png' })
-  const r3 = await tp.recognize({ data: Buffer.from('hi'), mimeType: 'image/png' }, { language: 'no_conf' })
+  const r3 = await tp.recognize(
+    { data: Buffer.from('hi'), mimeType: 'image/png' },
+    { language: 'no_conf' },
+  )
   let retryErr = null
   try {
     await tp.recognize({ data: Buffer.from('x'), mimeType: 'image/png' }, { language: 'fail_once' })
   } catch (e) {
     retryErr = e.message
   }
-  const rRetry = await tp.recognize({ data: Buffer.from('x'), mimeType: 'image/png' }, { language: 'fail_once' })
+  const rRetry = await tp.recognize(
+    { data: Buffer.from('x'), mimeType: 'image/png' },
+    { language: 'fail_once' },
+  )
   await tp.recognize({ data: Buffer.from('x'), mimeType: 'image/png' }, { language: 'bad_term' })
   await tp.dispose()
 
@@ -441,12 +567,20 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
   const wireCalls = []
   const tracked = []
   reset()
-  bond('analytics', { track: async (ev) => { tracked.push(ev) }, identify: async () => {}, page: async () => {} })
+  bond('analytics', {
+    track: async (ev) => {
+      tracked.push(ev)
+    },
+    identify: async () => {},
+    page: async () => {},
+  })
   bond('logger', { trace() {}, debug() {}, info() {}, warn() {}, error() {} })
 
   const server = http.createServer((req, res) => {
     let raw = ''
-    req.on('data', (c) => { raw += c })
+    req.on('data', (c) => {
+      raw += c
+    })
     req.on('end', () => {
       const body = raw ? JSON.parse(raw) : {}
       wireCalls.push({
@@ -457,14 +591,16 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
       })
       if (wireCalls.length === 1) {
         res.writeHead(200, { 'content-type': 'application/x-amz-json-1.1' })
-        res.end(JSON.stringify({
-          Blocks: [
-            { BlockType: 'PAGE', Text: 'ignored' },
-            { BlockType: 'LINE', Text: 'Line One', Confidence: 99.0 },
-            { BlockType: 'WORD', Text: 'Line' },
-            { BlockType: 'LINE', Text: 'Line Two', Confidence: 91.0 },
-          ],
-        }))
+        res.end(
+          JSON.stringify({
+            Blocks: [
+              { BlockType: 'PAGE', Text: 'ignored' },
+              { BlockType: 'LINE', Text: 'Line One', Confidence: 99.0 },
+              { BlockType: 'WORD', Text: 'Line' },
+              { BlockType: 'LINE', Text: 'Line Two', Confidence: 91.0 },
+            ],
+          }),
+        )
       } else if (wireCalls.length === 2) {
         res.writeHead(200, { 'content-type': 'application/x-amz-json-1.1' })
         res.end(JSON.stringify({ Blocks: [{ BlockType: 'LINE', Text: 'NoConf' }] }))
@@ -480,7 +616,10 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
     const tx = textract.createProvider({
       region: 'us-west-2',
       endpoint: `http://127.0.0.1:${port}`,
-      credentials: { accessKeyId: 'AKIAIOSFODNN7EXAMPLE', secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY' },
+      credentials: {
+        accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+        secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      },
     })
     const ok1 = await tx.recognize({ data: Buffer.from('pngbytes'), mimeType: 'image/png' })
     const ok2 = await tx.recognize({ data: Buffer.from('jpgbytes'), mimeType: 'image/jpg' })
@@ -501,11 +640,16 @@ const watermarkedPdf = await pk.addWatermark(samplePdf1, 'CONFIDENTIAL', { fontS
         validationErrs.push([label, e.message])
       }
     }
-    const regions = [
-      textract.resolveRegion({ region: 'eu-west-1' }),
-      textract.resolveRegion({}),
-    ]
-    out.ocrTextract = { wireCalls, ok1, ok2, failErr, validationErrs, trackedCount: tracked.length, regions }
+    const regions = [textract.resolveRegion({ region: 'eu-west-1' }), textract.resolveRegion({})]
+    out.ocrTextract = {
+      wireCalls,
+      ok1,
+      ok2,
+      failErr,
+      validationErrs,
+      trackedCount: tracked.length,
+      regions,
+    }
   } finally {
     server.close()
   }

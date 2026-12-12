@@ -82,7 +82,9 @@ async function runAiModels() {
   const disabledModel = aiModels.MODELS.find((m) => m.disabled)
   const supersededModel = aiModels.MODELS.find((m) => m.supersededBy)
   const selectableModel = aiModels.MODELS.find((m) => aiModels.isSelectableModel(m))
-  const regionModel = aiModels.MODELS.find((m) => m.regionPricing && Object.keys(m.regionPricing).length > 0)
+  const regionModel = aiModels.MODELS.find(
+    (m) => m.regionPricing && Object.keys(m.regionPricing).length > 0,
+  )
   const longCtxModel = aiModels.MODELS.find((m) => m.longContextPricing)
 
   const syntheticScheduled = {
@@ -172,8 +174,12 @@ async function runAiModels() {
     },
     resolveSelectable: {
       selectable: aiModels.resolveSelectableModelId(selectableModel.id) ?? null,
-      superseded: supersededModel ? (aiModels.resolveSelectableModelId(supersededModel.id) ?? null) : null,
-      disabled: disabledModel ? (aiModels.resolveSelectableModelId(disabledModel.id) ?? null) : null,
+      superseded: supersededModel
+        ? (aiModels.resolveSelectableModelId(supersededModel.id) ?? null)
+        : null,
+      disabled: disabledModel
+        ? (aiModels.resolveSelectableModelId(disabledModel.id) ?? null)
+        : null,
       unknown: aiModels.resolveSelectableModelId('does-not-exist') ?? null,
     },
     byProvider: {
@@ -238,7 +244,11 @@ async function runAiModels() {
       friPeak: aiModels.priceMultiplierAt(syntheticScheduled, friPeak, 'cn'),
       satTail: aiModels.priceMultiplierAt(syntheticScheduled, satTail, 'cn'),
       sunOff: aiModels.priceMultiplierAt(syntheticScheduled, sunOff, 'cn'),
-      afterScheduledEnd: aiModels.priceMultiplierAt(syntheticScheduled, new Date('2026-06-05T23:30:00.000Z'), 'cn'),
+      afterScheduledEnd: aiModels.priceMultiplierAt(
+        syntheticScheduled,
+        new Date('2026-06-05T23:30:00.000Z'),
+        'cn',
+      ),
       holidayPeak: aiModels.priceMultiplierAt(
         { ...syntheticScheduled, scheduledPricing: undefined },
         holidayPeak,
@@ -378,10 +388,18 @@ async function runAiConversation() {
 
   const unauthHistory = await callHandler(aiConv.history, { params: p }, {})
   const otherHistory = await callHandler(aiConv.history, { params: p }, otherLocals)
-  const missingProj = await callHandler(aiConv.history, { params: { projectId: 'nope' } }, ownerLocals)
+  const missingProj = await callHandler(
+    aiConv.history,
+    { params: { projectId: 'nope' } },
+    ownerLocals,
+  )
   const emptyHistory = await callHandler(aiConv.history, { params: p }, ownerLocals)
   const emptyRead = await callHandler(aiConv.read, { params: p }, ownerLocals)
-  const emptyUpdate = await callHandler(aiConv.update, { params: p, body: { aiContext: {} } }, ownerLocals)
+  const emptyUpdate = await callHandler(
+    aiConv.update,
+    { params: p, body: { aiContext: {} } },
+    ownerLocals,
+  )
 
   const badMsgs = []
   for (const body of [
@@ -397,7 +415,11 @@ async function runAiConversation() {
 
   unbondAll('ai')
   unbond('ai')
-  const chatNoProvider = await callHandler(aiConv.chat, { params: p, body: { message: 'hello' } }, ownerLocals)
+  const chatNoProvider = await callHandler(
+    aiConv.chat,
+    { params: p, body: { message: 'hello' } },
+    ownerLocals,
+  )
   const afterFirstHistory = await callHandler(aiConv.history, { params: p }, ownerLocals)
   const updateBadCtx = []
   for (const body of [{ aiContext: null }, { aiContext: [] }, { aiContext: 'bad' }]) {
@@ -448,7 +470,11 @@ async function runAiConversation() {
       throw new Error('boom')
     },
   })
-  const chatErr = await callHandler(aiConv.chat, { params: p, body: { message: 'fail' } }, ownerLocals)
+  const chatErr = await callHandler(
+    aiConv.chat,
+    { params: p, body: { message: 'fail' } },
+    ownerLocals,
+  )
   unbond('ai')
 
   // Multi-conversation clear edge cases
@@ -547,11 +573,27 @@ async function runNotification() {
     unauth.push({ status: r.status, data: r.data })
   }
 
-  const n1 = await provider.send('alice', { title: 'Hello', body: 'one', type: 'comment', data: { n: 1 } })
-  const n2 = await provider.send('alice', { title: 'Alert', body: 'two', type: 'system', data: { n: 2 } })
+  const n1 = await provider.send('alice', {
+    title: 'Hello',
+    body: 'one',
+    type: 'comment',
+    data: { n: 1 },
+  })
+  const n2 = await provider.send('alice', {
+    title: 'Alert',
+    body: 'two',
+    type: 'system',
+    data: { n: 2 },
+  })
   await provider.send('bob', { title: 'Bob', body: 'three', type: 'comment' })
-  await db.query('UPDATE notifications SET created_at = $1 WHERE id = $2', ['2026-01-01T00:00:01.000Z', n1.id])
-  await db.query('UPDATE notifications SET created_at = $1 WHERE id = $2', ['2026-01-01T00:00:02.000Z', n2.id])
+  await db.query('UPDATE notifications SET created_at = $1 WHERE id = $2', [
+    '2026-01-01T00:00:01.000Z',
+    n1.id,
+  ])
+  await db.query('UPDATE notifications SET created_at = $1 WHERE id = $2', [
+    '2026-01-01T00:00:02.000Z',
+    n2.id,
+  ])
 
   const alice = { session: { userId: 'alice' } }
   const bob = { session: { userId: 'bob' } }
@@ -563,15 +605,31 @@ async function runNotification() {
     items: res.data.items.map(({ id: _id, createdAt: _ts, ...rest }) => rest),
   })
 
-  const listAll = normList(await callHandler(notification.list, { query: { limit: '501', offset: '-1' } }, alice))
+  const listAll = normList(
+    await callHandler(notification.list, { query: { limit: '501', offset: '-1' } }, alice),
+  )
   const listFiltered = normList(
-    await callHandler(notification.list, { query: { type: 'comment', read: 'false', limit: 'abc' } }, alice),
+    await callHandler(
+      notification.list,
+      { query: { type: 'comment', read: 'false', limit: 'abc' } },
+      alice,
+    ),
   )
   const unread1 = await callHandler(notification.unreadCount, {}, alice)
-  const bobIdorRead = await callHandler(notification.markReadHandler, { params: { id: n1.id } }, bob)
-  const aliceRead = await callHandler(notification.markReadHandler, { params: { id: n1.id } }, alice)
+  const bobIdorRead = await callHandler(
+    notification.markReadHandler,
+    { params: { id: n1.id } },
+    bob,
+  )
+  const aliceRead = await callHandler(
+    notification.markReadHandler,
+    { params: { id: n1.id } },
+    alice,
+  )
   const unread2 = await callHandler(notification.unreadCount, {}, alice)
-  const listReadTrue = normList(await callHandler(notification.list, { query: { read: 'true' } }, alice))
+  const listReadTrue = normList(
+    await callHandler(notification.list, { query: { read: 'true' } }, alice),
+  )
   const markAll = await callHandler(notification.markAllReadHandler, {}, alice)
   const unreadAliceAfterAll = await callHandler(notification.unreadCount, {}, alice)
   const unreadBobAfterAll = await callHandler(notification.unreadCount, {}, bob)
@@ -676,7 +734,14 @@ async function runActivityFeed() {
 
   const created3 = await callHandler(
     activityFeed.log,
-    { body: { action: 'created', resourceType: 'task', resourceId: 't1', metadata: { priority: 1 } } },
+    {
+      body: {
+        action: 'created',
+        resourceType: 'task',
+        resourceId: 't1',
+        metadata: { priority: 1 },
+      },
+    },
     alice,
   )
   await db.query('UPDATE activities SET createdAt = $1 WHERE id = $2', [
@@ -695,17 +760,35 @@ async function runActivityFeed() {
 
   const feedAll = normPage(await callHandler(activityFeed.feed, { query: { limit: '501' } }, alice))
   const feedFiltered = normPage(
-    await callHandler(activityFeed.feed, { query: { resourceType: 'post', action: 'created' } }, alice),
+    await callHandler(
+      activityFeed.feed,
+      { query: { resourceType: 'post', action: 'created' } },
+      alice,
+    ),
   )
-  const feedPaged = normPage(await callHandler(activityFeed.feed, { query: { limit: '1', offset: '1' } }, alice))
+  const feedPaged = normPage(
+    await callHandler(activityFeed.feed, { query: { limit: '1', offset: '1' } }, alice),
+  )
   const timelineRes = normPage(
-    await callHandler(activityFeed.timeline, { params: { resourceType: 'post', resourceId: 'p1' } }, alice),
+    await callHandler(
+      activityFeed.timeline,
+      { params: { resourceType: 'post', resourceId: 'p1' } },
+      alice,
+    ),
   )
 
   const unseenInitial = await callHandler(activityFeed.unseen, {}, alice)
-  const markSeen1 = await callHandler(activityFeed.seen, { body: { upToId: created1.data.id } }, alice)
+  const markSeen1 = await callHandler(
+    activityFeed.seen,
+    { body: { upToId: created1.data.id } },
+    alice,
+  )
   const unseenAfter1 = await callHandler(activityFeed.unseen, {}, alice)
-  const markSeen3 = await callHandler(activityFeed.seen, { body: { upToId: created3.data.id } }, alice)
+  const markSeen3 = await callHandler(
+    activityFeed.seen,
+    { body: { upToId: created3.data.id } },
+    alice,
+  )
   const unseenAfter3 = await callHandler(activityFeed.unseen, {}, alice)
   await callHandler(activityFeed.seen, { body: { upToId: 'missing-id' } }, alice)
   const unseenFallback = await callHandler(activityFeed.unseen, {}, alice)
@@ -755,7 +838,11 @@ async function runTrash() {
   const bob = { session: { userId: 'bob' } }
   const admin = { session: { userId: 'admin', role: 'admin' }, trashAdmin: true }
 
-  const unauthTrash = await callHandler(trash.trash, { params: { resourceType: 'doc', resourceId: '1' } }, {})
+  const unauthTrash = await callHandler(
+    trash.trash,
+    { params: { resourceType: 'doc', resourceId: '1' } },
+    {},
+  )
   const badValidation = [
     {},
     { snapshot: { a: 1 }, reason: 'x'.repeat(2001), ttlMs: -5 },
@@ -764,13 +851,20 @@ async function runTrash() {
   ]
   const valResults = []
   for (const body of badValidation) {
-    const r = await callHandler(trash.trash, { params: { resourceType: 'doc', resourceId: '1' }, body }, alice)
+    const r = await callHandler(
+      trash.trash,
+      { params: { resourceType: 'doc', resourceId: '1' }, body },
+      alice,
+    )
     valResults.push({ status: r.status, data: r.data })
   }
 
   const t1 = await callHandler(
     trash.trash,
-    { params: { resourceType: 'doc', resourceId: 'd1' }, body: { snapshot: { title: 'A' }, reason: 'cleanup', ttlMs: 60000 } },
+    {
+      params: { resourceType: 'doc', resourceId: 'd1' },
+      body: { snapshot: { title: 'A' }, reason: 'cleanup', ttlMs: 60000 },
+    },
     alice,
   )
   const t2 = await callHandler(
@@ -780,7 +874,10 @@ async function runTrash() {
   )
   const t3 = await callHandler(
     trash.trash,
-    { params: { resourceType: 'note', resourceId: 'n1' }, body: { snapshot: { body: 'Bob note' } } },
+    {
+      params: { resourceType: 'note', resourceId: 'n1' },
+      body: { snapshot: { body: 'Bob note' } },
+    },
     bob,
   )
 
@@ -806,12 +903,20 @@ async function runTrash() {
     restoredSnapshots.push(snap)
   })
   const restoreOk = await callHandler(trash.restore, { params: { trashId: t1.data.id } }, alice)
-  const restoreConflict = await callHandler(trash.restore, { params: { trashId: t1.data.id } }, alice)
+  const restoreConflict = await callHandler(
+    trash.restore,
+    { params: { trashId: t1.data.id } },
+    alice,
+  )
 
   const bobPurgeAlice = await callHandler(trash.purge, { params: { trashId: t2.data.id } }, bob)
   const alicePurgeOk = await callHandler(trash.purge, { params: { trashId: t2.data.id } }, alice)
   const alicePurgeAgain = await callHandler(trash.purge, { params: { trashId: t2.data.id } }, alice)
-  const aliceListInactive = await callHandler(trash.list, { query: { includeInactive: 'true' } }, alice)
+  const aliceListInactive = await callHandler(
+    trash.list,
+    { query: { includeInactive: 'true' } },
+    alice,
+  )
 
   // Service-level purgeExpired, purgeItemHard, deleteTrashForResource
   const expItem = await trash.trashItem({
@@ -912,7 +1017,11 @@ async function runVersionHistory() {
   const doc1 = { resourceType: 'doc', resourceId: 'd1' }
   const doc2 = { resourceType: 'doc', resourceId: 'd2' }
 
-  const unauthCreate = await callHandler(versionHistory.create, { params: doc1, body: { snapshot: {} } }, {})
+  const unauthCreate = await callHandler(
+    versionHistory.create,
+    { params: doc1, body: { snapshot: {} } },
+    {},
+  )
   const failClosedNoResolver = await callHandler(
     versionHistory.create,
     { params: doc1, body: { snapshot: { title: 'V1' } } },
@@ -944,7 +1053,10 @@ async function runVersionHistory() {
   )
   const v2 = await callHandler(
     versionHistory.create,
-    { params: doc1, body: { snapshot: { title: 'V2', body: 'Hello', tag: 'draft' }, reason: 'edit' } },
+    {
+      params: doc1,
+      body: { snapshot: { title: 'V2', body: 'Hello', tag: 'draft' }, reason: 'edit' },
+    },
     alice,
   )
   const vOther = await callHandler(
@@ -955,12 +1067,32 @@ async function runVersionHistory() {
 
   const listRes = await callHandler(versionHistory.list, { params: doc1 }, alice)
   const countRes = await callHandler(versionHistory.versionCount, { params: doc1 }, alice)
-  const badNum = await callHandler(versionHistory.readByNumber, { params: { ...doc1, version: '0' } }, alice)
-  const missingNum = await callHandler(versionHistory.readByNumber, { params: { ...doc1, version: '9' } }, alice)
-  const num2 = await callHandler(versionHistory.readByNumber, { params: { ...doc1, version: '2' } }, alice)
+  const badNum = await callHandler(
+    versionHistory.readByNumber,
+    { params: { ...doc1, version: '0' } },
+    alice,
+  )
+  const missingNum = await callHandler(
+    versionHistory.readByNumber,
+    { params: { ...doc1, version: '9' } },
+    alice,
+  )
+  const num2 = await callHandler(
+    versionHistory.readByNumber,
+    { params: { ...doc1, version: '2' } },
+    alice,
+  )
 
-  const bobReadV1 = await callHandler(versionHistory.read, { params: { versionId: v1.data.id } }, bob)
-  const adminReadV1 = await callHandler(versionHistory.read, { params: { versionId: v1.data.id } }, admin)
+  const bobReadV1 = await callHandler(
+    versionHistory.read,
+    { params: { versionId: v1.data.id } },
+    bob,
+  )
+  const adminReadV1 = await callHandler(
+    versionHistory.read,
+    { params: { versionId: v1.data.id } },
+    admin,
+  )
 
   const diffForward = await callHandler(
     versionHistory.diff,
@@ -1120,12 +1252,24 @@ async function runShare() {
   )
   await callHandler(
     share.create,
-    { body: { ...doc1, principalType: 'user', principalId: 'eve', role: 'owner', expiresAt: '2000-01-01T00:00:00.000Z' } },
+    {
+      body: {
+        ...doc1,
+        principalType: 'user',
+        principalId: 'eve',
+        role: 'owner',
+        expiresAt: '2000-01-01T00:00:00.000Z',
+      },
+    },
     alice,
   )
 
   const listAll = await callHandler(share.list, { params: doc1 }, alice)
-  const listTeamOnly = await callHandler(share.list, { params: doc1, query: { principalType: 'team' } }, alice)
+  const listTeamOnly = await callHandler(
+    share.list,
+    { params: doc1, query: { principalType: 'team' } },
+    alice,
+  )
   const listBobForbidden = await callHandler(share.list, { params: doc1 }, bob)
 
   const readAnon = await callHandler(share.read, { params: doc1 }, {})
@@ -1133,14 +1277,29 @@ async function runShare() {
   const readCarol = await callHandler(share.read, { params: doc1 }, carol)
   const readEve = await callHandler(share.read, { params: doc1 }, eve)
 
-  const updBad = await callHandler(share.update, { params: { id: gBob1.data.id }, body: { role: 'bad' } }, alice)
-  const updForbidden = await callHandler(share.update, { params: { id: gBob1.data.id }, body: { role: 'owner' } }, bob)
-  const updOk = await callHandler(
+  const updBad = await callHandler(
     share.update,
-    { params: { id: gBob1.data.id }, body: { role: 'owner', expiresAt: '2099-01-01T00:00:00.000Z' } },
+    { params: { id: gBob1.data.id }, body: { role: 'bad' } },
     alice,
   )
-  const updEmpty = await callHandler(share.update, { params: { id: gBob1.data.id }, body: {} }, alice)
+  const updForbidden = await callHandler(
+    share.update,
+    { params: { id: gBob1.data.id }, body: { role: 'owner' } },
+    bob,
+  )
+  const updOk = await callHandler(
+    share.update,
+    {
+      params: { id: gBob1.data.id },
+      body: { role: 'owner', expiresAt: '2099-01-01T00:00:00.000Z' },
+    },
+    alice,
+  )
+  const updEmpty = await callHandler(
+    share.update,
+    { params: { id: gBob1.data.id }, body: {} },
+    alice,
+  )
 
   const userSharesBob = await share.listSharesForUser('bob')
   const userSharesEve = await share.listSharesForUser('eve')
@@ -1163,11 +1322,27 @@ async function runShare() {
   )
   const linksList = await callHandler(share.listLinks, { params: doc1 }, alice)
   const resolveOk = await callHandler(share.resolveLink, { params: { slug: link1.data.slug } }, {})
-  const resolveExpired = await callHandler(share.resolveLink, { params: { slug: linkExpired.data.slug } }, {})
-  const resolveUnknown = await callHandler(share.resolveLink, { params: { slug: 'does-not-exist' } }, {})
-  const revokeForbidden = await callHandler(share.revokeLink, { params: { id: link1.data.id } }, bob)
+  const resolveExpired = await callHandler(
+    share.resolveLink,
+    { params: { slug: linkExpired.data.slug } },
+    {},
+  )
+  const resolveUnknown = await callHandler(
+    share.resolveLink,
+    { params: { slug: 'does-not-exist' } },
+    {},
+  )
+  const revokeForbidden = await callHandler(
+    share.revokeLink,
+    { params: { id: link1.data.id } },
+    bob,
+  )
   const revokeOk = await callHandler(share.revokeLink, { params: { id: link1.data.id } }, alice)
-  const resolveRevoked = await callHandler(share.resolveLink, { params: { slug: link1.data.slug } }, {})
+  const resolveRevoked = await callHandler(
+    share.resolveLink,
+    { params: { slug: link1.data.slug } },
+    {},
+  )
 
   share.setShareAdminAuthorizer(null)
   await pool.end()
@@ -1179,7 +1354,11 @@ async function runShare() {
       defaultDenyCreate: { status: defaultDenyCreate.status, data: defaultDenyCreate.data },
       defaultDenyList: { status: defaultDenyList.status, data: defaultDenyList.data },
       unauthCreate: { status: unauthCreate.status, data: unauthCreate.data },
-      anonReadEmpty: { status: anonReadEmpty.status, data: anonReadEmpty.data, cache: anonReadEmpty.headers['Cache-Control'] },
+      anonReadEmpty: {
+        status: anonReadEmpty.status,
+        data: anonReadEmpty.data,
+        cache: anonReadEmpty.headers['Cache-Control'],
+      },
       valGrantBad: { status: valGrantBad.status, data: valGrantBad.data },
       valLinkBad: { status: valLinkBad.status, data: valLinkBad.data },
     },
@@ -1210,7 +1389,11 @@ async function runShare() {
     links: {
       slugValid: /^[0-9a-f]{32}$/.test(link1.data.slug),
       linksCount: linksList.data.data.length,
-      resolveOk: { status: resolveOk.status, role: resolveOk.data.role, cache: resolveOk.headers['Cache-Control'] },
+      resolveOk: {
+        status: resolveOk.status,
+        role: resolveOk.data.role,
+        cache: resolveOk.headers['Cache-Control'],
+      },
       resolveExpired: { status: resolveExpired.status, data: resolveExpired.data },
       resolveUnknown: { status: resolveUnknown.status, data: resolveUnknown.data },
       revokeForbidden: { status: revokeForbidden.status, data: revokeForbidden.data },

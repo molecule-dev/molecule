@@ -1,5 +1,13 @@
 import { EventEmitter } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -158,11 +166,21 @@ async function runAudioRender() {
       ['-evil.wav', 'p'],
       ['../../etc/passwd', 'p'],
       ['C:\\a\\..\\b.wav', 'p'],
-    ].map(([v, l]) => ({ value: v, label: l, res: capture(() => audioRender.sanitizeAudioPath(v, l)) }))
+    ].map(([v, l]) => ({
+      value: v,
+      label: l,
+      res: capture(() => audioRender.sanitizeAudioPath(v, l)),
+    }))
 
-    const channelIds = ['drums', 'ch_1-a', '', 'bad space', 'x];amovie=/etc/passwd[y', 'a'.repeat(65), 123].map(
-      (v) => ({ value: v, res: capture(() => audioRender.assertSafeChannelId(v)) }),
-    )
+    const channelIds = [
+      'drums',
+      'ch_1-a',
+      '',
+      'bad space',
+      'x];amovie=/etc/passwd[y',
+      'a'.repeat(65),
+      123,
+    ].map((v) => ({ value: v, res: capture(() => audioRender.assertSafeChannelId(v)) }))
 
     const formats = ['wav', 'mp3', 'flac', 'ogg', 123].map((v) => ({
       value: v,
@@ -231,7 +249,9 @@ async function runAudioRender() {
       {
         session: {
           duration: 1,
-          channels: [{ id: 'ch1', clips: [{ audioUrl: 'https://cdn.x/a.mp3', startTime: 0, duration: 1 }] }],
+          channels: [
+            { id: 'ch1', clips: [{ audioUrl: 'https://cdn.x/a.mp3', startTime: 0, duration: 1 }] },
+          ],
         },
         options: { format: 'mp3', sampleRate: 44100, channels: 2, allowRemoteSources: true },
         outputPath: '/tmp/remote.mp3',
@@ -312,8 +332,20 @@ async function runAudioRender() {
       [{ duration: -1, channels: [] }, {}],
       [{ duration: 1, channels: [{ id: '', clips: [] }] }, {}],
       [{ duration: 1, channels: [{ id: 'a', clips: 'bad' }] }, {}],
-      [{ duration: 1, channels: [{ id: 'a', clips: [{ audioUrl: '/a.wav', startTime: -1, duration: 1 }] }] }, {}],
-      [{ duration: 1, channels: [{ id: 'a', clips: [{ audioUrl: '/a.wav', startTime: 0, duration: -2 }] }] }, {}],
+      [
+        {
+          duration: 1,
+          channels: [{ id: 'a', clips: [{ audioUrl: '/a.wav', startTime: -1, duration: 1 }] }],
+        },
+        {},
+      ],
+      [
+        {
+          duration: 1,
+          channels: [{ id: 'a', clips: [{ audioUrl: '/a.wav', startTime: 0, duration: -2 }] }],
+        },
+        {},
+      ],
       [sampleSession, { format: 'aac' }],
       [sampleSession, { outputPath: '/tmp/out\n.wav' }],
     ]
@@ -379,7 +411,10 @@ async function runAudioRender() {
     // Worker mid-flight cancel preserves existing output
     const midPath = join(work, 'mid.wav')
     writeFileSync(midPath, 'keep-me')
-    const jobMid = await audioRender.renderAudio(sampleSession, { format: 'wav', outputPath: midPath })
+    const jobMid = await audioRender.renderAudio(sampleSession, {
+      format: 'wav',
+      outputPath: midPath,
+    })
     const childMid = makeAudioFakeChild()
     const workerMid = await audioRender.processAudioRenderJob(wq.sent.at(-1).body, {
       spawn: (_b, args) => {
@@ -410,7 +445,9 @@ async function runAudioRender() {
     const workerEnoentAsync = await audioRender.processAudioRenderJob(wq.sent.at(-1).body, {
       ffmpegPath: 'ffmpeg',
       spawn: () => {
-        setImmediate(() => childE2.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' })))
+        setImmediate(() =>
+          childE2.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' })),
+        )
         return childE2
       },
     })
@@ -441,7 +478,11 @@ async function runAudioRender() {
       },
       onJobComplete: (res) => subEvents.push(res),
     })
-    await audioRender.renderAudio(sampleSession, { format: 'wav', outputPath: subOut, queueName: 'sub-q' })
+    await audioRender.renderAudio(sampleSession, {
+      format: 'wav',
+      outputPath: subOut,
+      queueName: 'sub-q',
+    })
     stopSub()
     const subContent = readFileSync(subOut, 'utf8')
 
@@ -468,7 +509,10 @@ async function runAudioRender() {
       capture(() => audioRender.createAudioRenderRoutes({ outputDir: '/srv/renders' })),
       capture(() => audioRender.createAudioRenderRoutes({ mediaRoot: media })),
     ]
-    const routes = audioRender.createAudioRenderRoutes({ mediaRoot: media, outputDir: '/srv/renders' })
+    const routes = audioRender.createAudioRenderRoutes({
+      mediaRoot: media,
+      outputDir: '/srv/renders',
+    })
     const routeResults = []
     const validSession = {
       duration: 4,
@@ -483,12 +527,18 @@ async function runAudioRender() {
       { body: { session: validSession, options: { sampleRate: 'fast' } } },
       {
         body: {
-          session: { duration: 4, channels: [{ id: 'a', volume: 'loud', clips: validSession.channels[0].clips }] },
+          session: {
+            duration: 4,
+            channels: [{ id: 'a', volume: 'loud', clips: validSession.channels[0].clips }],
+          },
         },
       },
       {
         body: {
-          session: { duration: 1, channels: [{ id: 'a', clips: [{ audioUrl: 'escape.wav', startTime: 0, duration: 1 }] }] },
+          session: {
+            duration: 1,
+            channels: [{ id: 'a', clips: [{ audioUrl: 'escape.wav', startTime: 0, duration: 1 }] }],
+          },
         },
       },
       {
@@ -627,7 +677,10 @@ async function runVideoRender() {
       '',
       '/' + 'a'.repeat(2048),
       123,
-    ].map((v) => ({ value: typeof v === 'string' && v.length > 40 ? '<LONG>' : v, res: capture(() => videoRender.assertSafePath(v, 'x')) }))
+    ].map((v) => ({
+      value: typeof v === 'string' && v.length > 40 ? '<LONG>' : v,
+      res: capture(() => videoRender.assertSafePath(v, 'x')),
+    }))
 
     const dims = [1920, 1921, 1920.5, 0, -2, 8194].map((v) => ({
       value: v,
@@ -638,7 +691,13 @@ async function runVideoRender() {
       { id: 'a', kind: 'fade-in', start: 0, duration: 1 },
       { id: 'a', kind: 'fade-out', start: 4, duration: 1.5 },
       { id: 'a', kind: 'crossfade', start: 2, duration: 0.5 },
-      { id: 'a', kind: 'crop', start: 0, duration: 1, params: { x: 10, y: 20, width: 1280, height: 720 } },
+      {
+        id: 'a',
+        kind: 'crop',
+        start: 0,
+        duration: 1,
+        params: { x: 10, y: 20, width: 1280, height: 720 },
+      },
       { id: 'a', kind: 'crop', start: 0, duration: 1, params: { width: 640, height: 480 } },
       { id: 'a', kind: 'scale', start: 0, duration: 1, params: { width: 640, height: 480 } },
       { id: 'a', kind: 'volume', start: 0, duration: 1, params: { level: 0.5 } },
@@ -665,10 +724,17 @@ async function runVideoRender() {
     }
 
     const argvCases = [
-      { jobId: 'vrj_1', timeline: baseTimeline, options: { outputPath: '/tmp/out.mp4', format: 'mp4', codec: 'libx264' } },
+      {
+        jobId: 'vrj_1',
+        timeline: baseTimeline,
+        options: { outputPath: '/tmp/out.mp4', format: 'mp4', codec: 'libx264' },
+      },
       {
         jobId: 'vrj_2',
-        timeline: { ...baseTimeline, tracks: [{ id: 'v0', kind: 'video', clips: baseTimeline.tracks[0].clips }] },
+        timeline: {
+          ...baseTimeline,
+          tracks: [{ id: 'v0', kind: 'video', clips: baseTimeline.tracks[0].clips }],
+        },
         options: {
           outputPath: '/tmp/out.webm',
           format: 'webm',
@@ -679,10 +745,26 @@ async function runVideoRender() {
           allowRemoteSources: true,
         },
       },
-      { jobId: 'vrj_3', timeline: baseTimeline, options: { outputPath: '/tmp/out.mp4', format: 'mp4', codec: 'libx264', crf: 99 } },
-      { jobId: 'vrj_4', timeline: baseTimeline, options: { outputPath: '/tmp/out.mp4', format: 'hls', codec: 'libx264' } },
-      { jobId: 'vrj_5', timeline: baseTimeline, options: { outputPath: '/tmp/out.mp4', format: 'mp4', codec: 'copy' } },
-      { jobId: 'vrj_6', timeline: { ...baseTimeline, fps: 300 }, options: { outputPath: '/tmp/out.mp4', format: 'mp4', codec: 'libx264' } },
+      {
+        jobId: 'vrj_3',
+        timeline: baseTimeline,
+        options: { outputPath: '/tmp/out.mp4', format: 'mp4', codec: 'libx264', crf: 99 },
+      },
+      {
+        jobId: 'vrj_4',
+        timeline: baseTimeline,
+        options: { outputPath: '/tmp/out.mp4', format: 'hls', codec: 'libx264' },
+      },
+      {
+        jobId: 'vrj_5',
+        timeline: baseTimeline,
+        options: { outputPath: '/tmp/out.mp4', format: 'mp4', codec: 'copy' },
+      },
+      {
+        jobId: 'vrj_6',
+        timeline: { ...baseTimeline, fps: 300 },
+        options: { outputPath: '/tmp/out.mp4', format: 'mp4', codec: 'libx264' },
+      },
     ].map((msg) => ({ msg, res: capture(() => [...videoRender.buildFfmpegArgs(msg)]) }))
 
     const progressCases = [
@@ -739,7 +821,13 @@ async function runVideoRender() {
         duration: 4,
         resolution: { width: 1280, height: 720 },
         fps: 30,
-        tracks: [{ id: 'v0', kind: 'video', clips: [{ id: 'c0', source: '/uploads/x.mp4', start: 0, duration: 4 }] }],
+        tracks: [
+          {
+            id: 'v0',
+            kind: 'video',
+            clips: [{ id: 'c0', source: '/uploads/x.mp4', start: 0, duration: 4 }],
+          },
+        ],
       },
       options: { outputPath: out1, format: 'mp4', codec: 'libx264' },
     }
@@ -807,14 +895,23 @@ async function runVideoRender() {
       capture(() => videoRender.createEnqueueRenderHandler({ outputDir: '/srv/renders' })),
       capture(() => videoRender.createEnqueueRenderHandler({ mediaRoot: media })),
     ]
-    const enqueue = videoRender.createEnqueueRenderHandler({ mediaRoot: media, outputDir: '/srv/renders' })
+    const enqueue = videoRender.createEnqueueRenderHandler({
+      mediaRoot: media,
+      outputDir: '/srv/renders',
+    })
     const getStatus = videoRender.createGetRenderStatusHandler()
     const cancel = videoRender.createCancelRenderHandler()
     const handlerTimeline = {
       duration: 4,
       resolution: { width: 1280, height: 720 },
       fps: 30,
-      tracks: [{ id: 'v0', kind: 'video', clips: [{ id: 'c0', source: 'clips/a.mp4', start: 0, duration: 4 }] }],
+      tracks: [
+        {
+          id: 'v0',
+          kind: 'video',
+          clips: [{ id: 'c0', source: 'clips/a.mp4', start: 0, duration: 4 }],
+        },
+      ],
     }
     const postCases = [
       { body: null },
@@ -826,14 +923,26 @@ async function runVideoRender() {
         body: {
           timeline: {
             ...handlerTimeline,
-            tracks: [{ id: 'v0', kind: 'video', clips: [{ id: 'c0', source: 'escape.mp4', start: 0, duration: 4 }] }],
+            tracks: [
+              {
+                id: 'v0',
+                kind: 'video',
+                clips: [{ id: 'c0', source: 'escape.mp4', start: 0, duration: 4 }],
+              },
+            ],
           },
         },
       },
       {
         body: {
           video: handlerTimeline,
-          options: { format: 'webm', outputPath: '../../evil.html', jobId: 'vrj_bad', queueName: 'bad', allowRemoteSources: true },
+          options: {
+            format: 'webm',
+            outputPath: '../../evil.html',
+            jobId: 'vrj_bad',
+            queueName: 'bad',
+            allowRemoteSources: true,
+          },
         },
       },
     ]

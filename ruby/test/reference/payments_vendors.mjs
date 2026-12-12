@@ -6,7 +6,13 @@ import { PassThrough } from 'node:stream'
 
 const bondCore = await import('@molecule/api-bond')
 const silentLog = () => {}
-bondCore.bond('logger', { trace: silentLog, debug: silentLog, info: silentLog, warn: silentLog, error: silentLog })
+bondCore.bond('logger', {
+  trace: silentLog,
+  debug: silentLog,
+  info: silentLog,
+  warn: silentLog,
+  error: silentLog,
+})
 bondCore.bond('config', {
   get: (key, fallback) => (process.env[key] !== undefined ? process.env[key] : fallback),
   has: (key) => process.env[key] !== undefined,
@@ -99,7 +105,11 @@ const ecAlgId = der(0x30, derOid('2a8648ce3d040302')) // ecdsa-with-SHA256
 
 function makeCert({ serial, subjectCN, issuerCN, pubKey, signerKey, isCa, purposeOid }) {
   const spki = pubKey.export({ format: 'der', type: 'spki' })
-  const bc = der(0x30, derOid('551d13'), derOctet(der(0x30, ...(isCa ? [der(0x01, Buffer.from([0xff]))] : []))))
+  const bc = der(
+    0x30,
+    derOid('551d13'),
+    derOctet(der(0x30, ...(isCa ? [der(0x01, Buffer.from([0xff]))] : []))),
+  )
   const kuByte = isCa ? 0x04 : 0x80
   const ku = der(0x30, derOid('551d0f'), derOctet(der(0x03, Buffer.from([0x00, kuByte]))))
   const exts = [bc, ku]
@@ -120,9 +130,14 @@ function makeCert({ serial, subjectCN, issuerCN, pubKey, signerKey, isCa, purpos
 }
 
 function signEs256Jws(payload, leafKey, x5cDer, alg = 'ES256') {
-  const h = Buffer.from(JSON.stringify({ alg, x5c: x5cDer.map((c) => c.toString('base64')) })).toString('base64url')
+  const h = Buffer.from(
+    JSON.stringify({ alg, x5c: x5cDer.map((c) => c.toString('base64')) }),
+  ).toString('base64url')
   const p = Buffer.from(JSON.stringify(payload)).toString('base64url')
-  const sig = crypto.sign('sha256', Buffer.from(`${h}.${p}`), { key: leafKey, dsaEncoding: 'ieee-p1363' })
+  const sig = crypto.sign('sha256', Buffer.from(`${h}.${p}`), {
+    key: leafKey,
+    dsaEncoding: 'ieee-p1363',
+  })
   return `${h}.${p}.${sig.toString('base64url')}`
 }
 
@@ -206,7 +221,11 @@ const out = {}
     expires_date_ms: String(futureMs),
     is_trial_period: 'false',
   }
-  const canceledSub = { ...activeSub, cancellation_date: '2026-02-01', cancellation_date_ms: String(pastMs) }
+  const canceledSub = {
+    ...activeSub,
+    cancellation_date: '2026-02-01',
+    cancellation_date_ms: String(pastMs),
+  }
   const trialSub = { ...activeSub, is_trial_period: 'true' }
   const expiredSub = { ...activeSub, expires_date_ms: String(pastMs) }
 
@@ -215,7 +234,10 @@ const out = {}
   fetchHandler = async (url, init) => {
     appleCalls.push({ url, method: init.method, body: JSON.parse(init.body) })
     const next = appleQueue.shift() ?? { status: 0 }
-    return new Response(JSON.stringify(next), { status: 200, headers: { 'content-type': 'application/json' } })
+    return new Response(JSON.stringify(next), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
   }
 
   const okResp = {
@@ -223,7 +245,14 @@ const out = {}
     environment: 'Production',
     receipt: { bundle_id: 'com.example.ios', application_version: '1.0' },
     latest_receipt_info: [expiredSub, activeSub],
-    pending_renewal_info: [{ original_transaction_id: 'orig_1', product_id: 'com.example.pro', auto_renew_product_id: 'com.example.pro', auto_renew_status: '0' }],
+    pending_renewal_info: [
+      {
+        original_transaction_id: 'orig_1',
+        product_id: 'com.example.pro',
+        auto_renew_product_id: 'com.example.pro',
+        auto_renew_status: '0',
+      },
+    ],
   }
   appleQueue = [okResp]
   const verifiedOk = await apple.paymentProvider.verifyReceipt('rcpt_ok', 'com.example.pro')
@@ -270,7 +299,13 @@ const out = {}
   const v1Test = await apple.paymentProvider.parseNotification({ notification_type: 'TEST' })
 
   const txJws = signEs256Jws(
-    { originalTransactionId: 'orig_v2', productId: 'com.example.pro', expiresDate: futureMs, bundleId: 'com.example.ios', environment: 'Production' },
+    {
+      originalTransactionId: 'orig_v2',
+      productId: 'com.example.pro',
+      expiresDate: futureMs,
+      bundleId: 'com.example.ios',
+      environment: 'Production',
+    },
     leafKp.privateKey,
     x5c,
   )
@@ -280,7 +315,15 @@ const out = {}
     x5c,
   )
   const v2Payload = signEs256Jws(
-    { notificationType: 'SUBSCRIBED', data: { bundleId: 'com.example.ios', environment: 'Production', signedTransactionInfo: txJws, signedRenewalInfo: renJws } },
+    {
+      notificationType: 'SUBSCRIBED',
+      data: {
+        bundleId: 'com.example.ios',
+        environment: 'Production',
+        signedTransactionInfo: txJws,
+        signedRenewalInfo: renJws,
+      },
+    },
     leafKp.privateKey,
     x5c,
   )
@@ -343,7 +386,10 @@ const out = {}
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
     publicKeyEncoding: { type: 'spki', format: 'pem' },
   })
-  const serviceKeyJson = JSON.stringify({ client_email: 'play@test.iam.gserviceaccount.com', private_key: rsaKey })
+  const serviceKeyJson = JSON.stringify({
+    client_email: 'play@test.iam.gserviceaccount.com',
+    private_key: rsaKey,
+  })
 
   delete process.env.GOOGLE_API_SERVICE_KEY_OBJECT
   delete process.env.GOOGLE_PLAY_PACKAGE_NAME
@@ -420,34 +466,75 @@ const out = {}
     'OTHER',
   ].map((s) =>
     google.normalizeSubscription(
-      { ...activeGoogleSub, subscriptionState: s, canceledStateContext: { userInitiatedCancellation: { cancelTime: pastIso } } },
+      {
+        ...activeGoogleSub,
+        subscriptionState: s,
+        canceledStateContext: { userInitiatedCancellation: { cancelTime: pastIso } },
+      },
       'pro_monthly',
     ),
   )
 
-  const wrapRtdn = (obj) => ({ message: { data: Buffer.from(JSON.stringify(obj)).toString('base64') } })
-  const rtdnTest = await google.paymentProvider.parseNotification(wrapRtdn({ testNotification: { version: '1.0' } }))
+  const wrapRtdn = (obj) => ({
+    message: { data: Buffer.from(JSON.stringify(obj)).toString('base64') },
+  })
+  const rtdnTest = await google.paymentProvider.parseNotification(
+    wrapRtdn({ testNotification: { version: '1.0' } }),
+  )
   const rtdnWrongPkg = await google.paymentProvider.parseNotification(
-    wrapRtdn({ packageName: 'com.other', voidedPurchaseNotification: { orderId: 'o1', purchaseToken: 't1' } }),
+    wrapRtdn({
+      packageName: 'com.other',
+      voidedPurchaseNotification: { orderId: 'o1', purchaseToken: 't1' },
+    }),
   )
   const rtdnVoided = await google.paymentProvider.parseNotification(
-    wrapRtdn({ packageName: 'com.example.android', voidedPurchaseNotification: { orderId: 'GPA.9', purchaseToken: 't9' } }),
+    wrapRtdn({
+      packageName: 'com.example.android',
+      voidedPurchaseNotification: { orderId: 'GPA.9', purchaseToken: 't9' },
+    }),
   )
-  googleQueue = [{ body: { orderId: 'GPA.otp1', purchaseState: 0, acknowledgementState: 0 } }, { body: {} }]
+  googleQueue = [
+    { body: { orderId: 'GPA.otp1', purchaseState: 0, acknowledgementState: 0 } },
+    { body: {} },
+  ]
   const rtdnOneTime = await google.paymentProvider.parseNotification(
-    wrapRtdn({ packageName: 'com.example.android', oneTimeProductNotification: { notificationType: 1, sku: 'coins', purchaseToken: 'ot1' } }),
+    wrapRtdn({
+      packageName: 'com.example.android',
+      oneTimeProductNotification: { notificationType: 1, sku: 'coins', purchaseToken: 'ot1' },
+    }),
   )
   googleQueue = [{ body: activeGoogleSub }]
   const rtdnRenew = await google.paymentProvider.parseNotification(
-    wrapRtdn({ packageName: 'com.example.android', subscriptionNotification: { notificationType: 2, subscriptionId: 'pro_monthly', purchaseToken: 'st1' } }),
+    wrapRtdn({
+      packageName: 'com.example.android',
+      subscriptionNotification: {
+        notificationType: 2,
+        subscriptionId: 'pro_monthly',
+        purchaseToken: 'st1',
+      },
+    }),
   )
   googleQueue = [{ body: expiredGoogleSub }]
   const rtdnExpired = await google.paymentProvider.parseNotification(
-    wrapRtdn({ packageName: 'com.example.android', subscriptionNotification: { notificationType: 13, subscriptionId: 'pro_monthly', purchaseToken: 'st2' } }),
+    wrapRtdn({
+      packageName: 'com.example.android',
+      subscriptionNotification: {
+        notificationType: 13,
+        subscriptionId: 'pro_monthly',
+        purchaseToken: 'st2',
+      },
+    }),
   )
   googleQueue = [{ body: activeGoogleSub }]
   const rtdnContradict = await google.paymentProvider.parseNotification(
-    wrapRtdn({ packageName: 'com.example.android', subscriptionNotification: { notificationType: 13, subscriptionId: 'pro_monthly', purchaseToken: 'st3' } }),
+    wrapRtdn({
+      packageName: 'com.example.android',
+      subscriptionNotification: {
+        notificationType: 13,
+        subscriptionId: 'pro_monthly',
+        purchaseToken: 'st3',
+      },
+    }),
   )
 
   out.google = {
@@ -526,20 +613,55 @@ const out = {}
     { body: activePpSub },
     { body: activePpSub },
     { body: planObj },
-    { body: { id: 'ORD-1', status: 'APPROVED', payer: { payer_id: 'P2' }, purchase_units: [{ reference_id: 'pack_1', custom_id: 'u_2' }] } },
-    { body: { id: 'ORD-1', status: 'COMPLETED', payer: { payer_id: 'P2' }, purchase_units: [{ reference_id: 'pack_1', custom_id: 'u_2', payments: { captures: [{ id: 'CAP-1' }] } }] } },
+    {
+      body: {
+        id: 'ORD-1',
+        status: 'APPROVED',
+        payer: { payer_id: 'P2' },
+        purchase_units: [{ reference_id: 'pack_1', custom_id: 'u_2' }],
+      },
+    },
+    {
+      body: {
+        id: 'ORD-1',
+        status: 'COMPLETED',
+        payer: { payer_id: 'P2' },
+        purchase_units: [
+          { reference_id: 'pack_1', custom_id: 'u_2', payments: { captures: [{ id: 'CAP-1' }] } },
+        ],
+      },
+    },
     { body: { id: 'ORD-2', status: 'CREATED' } },
   ]
   const prod = await paypal.createProduct({ name: 'Pro' })
-  const plan = await paypal.createPlan({ productId: 'PROD-1', name: 'Pro Mo', interval: 'MONTH', price: '12.00' })
-  const createdSub = await paypal.createSubscription({ planId: 'P-1', returnUrl: 'https://app.test/ok', cancelUrl: 'https://app.test/no', customId: 'u_1', quantity: 2, idempotencyKey: 'idem1' })
+  const plan = await paypal.createPlan({
+    productId: 'PROD-1',
+    name: 'Pro Mo',
+    interval: 'MONTH',
+    price: '12.00',
+  })
+  const createdSub = await paypal.createSubscription({
+    planId: 'P-1',
+    returnUrl: 'https://app.test/ok',
+    cancelUrl: 'https://app.test/no',
+    customId: 'u_1',
+    quantity: 2,
+    idempotencyKey: 'idem1',
+  })
   const verifiedSub = await paypal.paymentProvider.verifySubscription('I-SUB1')
   const verifiedOrder = await paypal.paymentProvider.verifySubscription('ORD-1')
   const unapprovedOrder = await paypal.paymentProvider.verifySubscription('ORD-2')
 
   let missingWhErr
   try {
-    await paypal.verifyWebhookSignature({ authAlgo: 'SHA256', certUrl: 'https://c', transmissionId: 't1', transmissionSig: 's1', transmissionTime: '2026-01-01', webhookEvent: {} })
+    await paypal.verifyWebhookSignature({
+      authAlgo: 'SHA256',
+      certUrl: 'https://c',
+      transmissionId: 't1',
+      transmissionSig: 's1',
+      transmissionTime: '2026-01-01',
+      webhookEvent: {},
+    })
   } catch (e) {
     missingWhErr = errShape(e)
   }
@@ -553,20 +675,56 @@ const out = {}
     { body: planObj },
     { body: { verification_status: 'FAILURE' } },
   ]
-  const whHdrs = { 'paypal-auth-algo': 'SHA256', 'paypal-cert-url': 'https://c', 'paypal-transmission-id': 't1', 'paypal-transmission-sig': 's1', 'paypal-transmission-time': '2026-01-01' }
-  const whSub = await paypal.paymentProvider.handleWebhookEvent({ headers: whHdrs, rawBody: JSON.stringify({ id: 'E1', event_type: 'BILLING.SUBSCRIPTION.ACTIVATED', resource: activePpSub }) })
-  const whSale = await paypal.paymentProvider.handleWebhookEvent({ headers: whHdrs, rawBody: JSON.stringify({ id: 'E2', event_type: 'PAYMENT.SALE.COMPLETED', resource: { billing_agreement_id: 'I-SUB1' } }) })
-  const whFail = await paypal.paymentProvider.handleWebhookEvent({ headers: whHdrs, rawBody: JSON.stringify({ id: 'E3', event_type: 'BILLING.SUBSCRIPTION.CANCELLED', resource: activePpSub }) })
+  const whHdrs = {
+    'paypal-auth-algo': 'SHA256',
+    'paypal-cert-url': 'https://c',
+    'paypal-transmission-id': 't1',
+    'paypal-transmission-sig': 's1',
+    'paypal-transmission-time': '2026-01-01',
+  }
+  const whSub = await paypal.paymentProvider.handleWebhookEvent({
+    headers: whHdrs,
+    rawBody: JSON.stringify({
+      id: 'E1',
+      event_type: 'BILLING.SUBSCRIPTION.ACTIVATED',
+      resource: activePpSub,
+    }),
+  })
+  const whSale = await paypal.paymentProvider.handleWebhookEvent({
+    headers: whHdrs,
+    rawBody: JSON.stringify({
+      id: 'E2',
+      event_type: 'PAYMENT.SALE.COMPLETED',
+      resource: { billing_agreement_id: 'I-SUB1' },
+    }),
+  })
+  const whFail = await paypal.paymentProvider.handleWebhookEvent({
+    headers: whHdrs,
+    rawBody: JSON.stringify({
+      id: 'E3',
+      event_type: 'BILLING.SUBSCRIPTION.CANCELLED',
+      resource: activePpSub,
+    }),
+  })
 
-  bond.bond('paymentRecords', { findByUserId: async (uid) => (uid === 'u_existing' ? { data: { subscriptionId: 'I-SUB1' } } : null) })
+  bond.bond('paymentRecords', {
+    findByUserId: async (uid) =>
+      uid === 'u_existing' ? { data: { subscriptionId: 'I-SUB1' } } : null,
+  })
   paypalQueue = [
     { body: activePpSub },
     { body: { ...activePpSub, links: [] } },
     { status: 204 },
     { status: 404, body: { name: 'RESOURCE_NOT_FOUND', message: 'Not found', debug_id: 'dbg_1' } },
   ]
-  const updNew = await paypal.paymentProvider.updateSubscription({ userId: 'u_new', newProductId: 'P-1' })
-  const updRevise = await paypal.paymentProvider.updateSubscription({ userId: 'u_existing', newProductId: 'P-2' })
+  const updNew = await paypal.paymentProvider.updateSubscription({
+    userId: 'u_new',
+    newProductId: 'P-1',
+  })
+  const updRevise = await paypal.paymentProvider.updateSubscription({
+    userId: 'u_existing',
+    newProductId: 'P-2',
+  })
   const canceled = await paypal.paymentProvider.cancelSubscription({ userId: 'u_existing' })
   let apiErr
   try {
@@ -576,7 +734,15 @@ const out = {}
   }
   bond.unbond('paymentRecords')
 
-  const statusMap = ['APPROVAL_PENDING', 'APPROVED', 'ACTIVE', 'SUSPENDED', 'CANCELLED', 'EXPIRED', 'OTHER'].map((s) => paypal.normalizeSubscriptionStatus(s))
+  const statusMap = [
+    'APPROVAL_PENDING',
+    'APPROVED',
+    'ACTIVE',
+    'SUSPENDED',
+    'CANCELLED',
+    'EXPIRED',
+    'OTHER',
+  ].map((s) => paypal.normalizeSubscriptionStatus(s))
   const normSub = paypal.normalizeSubscription(activePpSub, planObj)
 
   out.paypal = {
@@ -639,8 +805,23 @@ const out = {}
   const rcSandbox = { ...rcSub, is_sandbox: true }
   const subscriber = {
     original_app_user_id: 'orig_user_1',
-    entitlements: { pro: { product_identifier: 'com.app.pro', expires_date: rcSub.expires_date, purchase_date: rcSub.purchase_date }, lifetime: { product_identifier: 'one_time', expires_date: null, purchase_date: rcSub.purchase_date } },
-    subscriptions: { 'com.app.pro': rcSub, 'com.app.refunded': rcRefunded, 'com.app.sb': rcSandbox },
+    entitlements: {
+      pro: {
+        product_identifier: 'com.app.pro',
+        expires_date: rcSub.expires_date,
+        purchase_date: rcSub.purchase_date,
+      },
+      lifetime: {
+        product_identifier: 'one_time',
+        expires_date: null,
+        purchase_date: rcSub.purchase_date,
+      },
+    },
+    subscriptions: {
+      'com.app.pro': rcSub,
+      'com.app.refunded': rcRefunded,
+      'com.app.sb': rcSandbox,
+    },
     non_subscriptions: { one_time: [{ id: 'ot_1', purchase_date: rcSub.purchase_date }] },
   }
 
@@ -652,7 +833,10 @@ const out = {}
   ]
   fetchHandler = async () => {
     const reply = rcQueue.shift() ?? { status: 200, body: { subscriber } }
-    return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } })
+    return new Response(JSON.stringify(reply.body), {
+      status: reply.status,
+      headers: { 'content-type': 'application/json' },
+    })
   }
 
   const verifiedEnt = await rc.paymentProvider.verifyReceipt('alias_1', 'pro')
@@ -668,8 +852,14 @@ const out = {}
   const foundNonSub = rc.findSubscription(subscriber, 'lifetime')
   const normActive = rc.normalizeSubscription('com.app.pro', rcSub)
   const normTrial = rc.normalizeSubscription('com.app.pro', { ...rcSub, period_type: 'trial' })
-  const normPaused = rc.normalizeSubscription('com.app.pro', { ...rcSub, auto_resume_date: rcSub.expires_date })
-  const normPastDue = rc.normalizeSubscription('com.app.pro', { ...rcSub, billing_issues_detected_at: rcSub.purchase_date })
+  const normPaused = rc.normalizeSubscription('com.app.pro', {
+    ...rcSub,
+    auto_resume_date: rcSub.expires_date,
+  })
+  const normPastDue = rc.normalizeSubscription('com.app.pro', {
+    ...rcSub,
+    billing_issues_detected_at: rcSub.purchase_date,
+  })
   const normCanceled = rc.normalizeSubscription('com.app.pro', rcRefunded)
 
   process.env.REVENUECAT_WEBHOOK_AUTHORIZATION = 'Bearer rc_shared'
@@ -680,17 +870,73 @@ const out = {}
     `t=${ts},v1=${crypto.createHmac('sha256', 'rc_hmac_sec').update(`${ts}.${raw}`).digest('hex')}`
   const whBodies = [
     { api_version: '1.0', event: { type: 'TEST' } },
-    { api_version: '1.0', event: { type: 'INITIAL_PURCHASE', environment: 'PRODUCTION', original_app_user_id: 'u1', app_user_id: 'alias', product_id: 'com.app.pro', entitlement_ids: ['pro'], expiration_at_ms: futureMs, period_type: 'NORMAL' } },
-    { api_version: '1.0', event: { type: 'CANCELLATION', cancel_reason: 'UNSUBSCRIBE', environment: 'PRODUCTION', original_app_user_id: 'u1', product_id: 'com.app.pro', expiration_at_ms: futureMs } },
-    { api_version: '1.0', event: { type: 'CANCELLATION', cancel_reason: 'CUSTOMER_SUPPORT', environment: 'PRODUCTION', original_app_user_id: 'u1', product_id: 'com.app.pro', expiration_at_ms: futureMs } },
+    {
+      api_version: '1.0',
+      event: {
+        type: 'INITIAL_PURCHASE',
+        environment: 'PRODUCTION',
+        original_app_user_id: 'u1',
+        app_user_id: 'alias',
+        product_id: 'com.app.pro',
+        entitlement_ids: ['pro'],
+        expiration_at_ms: futureMs,
+        period_type: 'NORMAL',
+      },
+    },
+    {
+      api_version: '1.0',
+      event: {
+        type: 'CANCELLATION',
+        cancel_reason: 'UNSUBSCRIBE',
+        environment: 'PRODUCTION',
+        original_app_user_id: 'u1',
+        product_id: 'com.app.pro',
+        expiration_at_ms: futureMs,
+      },
+    },
+    {
+      api_version: '1.0',
+      event: {
+        type: 'CANCELLATION',
+        cancel_reason: 'CUSTOMER_SUPPORT',
+        environment: 'PRODUCTION',
+        original_app_user_id: 'u1',
+        product_id: 'com.app.pro',
+        expiration_at_ms: futureMs,
+      },
+    },
     { api_version: '1.0', event: { type: 'TRANSFER', environment: 'PRODUCTION' } },
-    { api_version: '1.0', event: { type: 'INITIAL_PURCHASE', environment: 'SANDBOX', original_app_user_id: 'u1', product_id: 'com.app.pro', expiration_at_ms: futureMs } },
+    {
+      api_version: '1.0',
+      event: {
+        type: 'INITIAL_PURCHASE',
+        environment: 'SANDBOX',
+        original_app_user_id: 'u1',
+        product_id: 'com.app.pro',
+        expiration_at_ms: futureMs,
+      },
+    },
   ]
   const whParsed = whBodies.map((b) => rc.parseWebhookEvent(b, whNow))
   const validRaw = JSON.stringify(whBodies[1])
-  const authOk = rc.authenticateWebhook(validRaw, { authorization: 'Bearer rc_shared', 'x-revenuecat-webhook-signature': signRc(validRaw) }, whNow)
-  const authBadSig = rc.authenticateWebhook(validRaw, { authorization: 'Bearer rc_shared', 'x-revenuecat-webhook-signature': signRc(validRaw, whTs - 1000) }, whNow)
-  const authBadHdr = rc.authenticateWebhook(validRaw, { authorization: 'Bearer wrong', 'x-revenuecat-webhook-signature': signRc(validRaw) }, whNow)
+  const authOk = rc.authenticateWebhook(
+    validRaw,
+    { authorization: 'Bearer rc_shared', 'x-revenuecat-webhook-signature': signRc(validRaw) },
+    whNow,
+  )
+  const authBadSig = rc.authenticateWebhook(
+    validRaw,
+    {
+      authorization: 'Bearer rc_shared',
+      'x-revenuecat-webhook-signature': signRc(validRaw, whTs - 1000),
+    },
+    whNow,
+  )
+  const authBadHdr = rc.authenticateWebhook(
+    validRaw,
+    { authorization: 'Bearer wrong', 'x-revenuecat-webhook-signature': signRc(validRaw) },
+    whNow,
+  )
 
   out.revenuecat = {
     whNow,
@@ -753,21 +999,53 @@ const out = {}
     canceled_at: null,
     current_period_start: pastSec,
     current_period_end: futureSec,
-    items: { data: [{ id: 'si_1', quantity: 2, current_period_start: pastSec, current_period_end: futureSec, price: { id: 'price_pro', product: 'prod_pro' } }] },
+    items: {
+      data: [
+        {
+          id: 'si_1',
+          quantity: 2,
+          current_period_start: pastSec,
+          current_period_end: futureSec,
+          price: { id: 'price_pro', product: 'prod_pro' },
+        },
+      ],
+    },
   }
-  const subEventBody = JSON.stringify({ id: 'evt_1', type: 'customer.subscription.updated', data: { object: stripeSubRaw } })
+  const subEventBody = JSON.stringify({
+    id: 'evt_1',
+    type: 'customer.subscription.updated',
+    data: { object: stripeSubRaw },
+  })
   const validSig = signStripe(subEventBody, 'whsec_test_1')
-  const whVerified = await stripe.paymentProvider.handleWebhookEvent({ rawBody: subEventBody, headers: { 'Stripe-Signature': validSig } })
-  const whBad = await stripe.paymentProvider.handleWebhookEvent({ rawBody: subEventBody, headers: { 'stripe-signature': 't=1,v1=deadbeef' } })
+  const whVerified = await stripe.paymentProvider.handleWebhookEvent({
+    rawBody: subEventBody,
+    headers: { 'Stripe-Signature': validSig },
+  })
+  const whBad = await stripe.paymentProvider.handleWebhookEvent({
+    rawBody: subEventBody,
+    headers: { 'stripe-signature': 't=1,v1=deadbeef' },
+  })
 
-  const connectBody = JSON.stringify({ id: 'evt_c1', type: 'account.updated', data: { object: { id: 'acct_1', charges_enabled: true } } })
+  const connectBody = JSON.stringify({
+    id: 'evt_c1',
+    type: 'account.updated',
+    data: { object: { id: 'acct_1', charges_enabled: true } },
+  })
   const connectSig = signStripe(connectBody, 'whsec_connect_1')
-  const connectEvent = stripe.processConnectWebhook({ 'stripe-signature': connectSig, 'stripe-account': 'acct_1' }, connectBody)
+  const connectEvent = stripe.processConnectWebhook(
+    { 'stripe-signature': connectSig, 'stripe-account': 'acct_1' },
+    connectBody,
+  )
 
   let stripeQueue = []
   const stripeCalls = []
   httpsHandler = (req) => {
-    stripeCalls.push({ method: req.method, path: req.path, body: req.body, stripeAccount: req.headers['Stripe-Account'] })
+    stripeCalls.push({
+      method: req.method,
+      path: req.path,
+      body: req.body,
+      stripeAccount: req.headers['Stripe-Account'],
+    })
     return stripeQueue.shift() ?? { status: 200, body: {} }
   }
 
@@ -776,7 +1054,13 @@ const out = {}
     { body: stripeSubRaw },
     { body: { id: 'cus_new' } },
     { body: { id: 'seti_1', client_secret: 'seti_sec_1' } },
-    { body: { id: 'pm_1', customer: 'cus_1', card: { brand: 'visa', last4: '4242', exp_month: 12, exp_year: 2029 } } },
+    {
+      body: {
+        id: 'pm_1',
+        customer: 'cus_1',
+        card: { brand: 'visa', last4: '4242', exp_month: 12, exp_year: 2029 },
+      },
+    },
     { body: { id: 'pm_1' } },
     { body: { id: 'ii_1', amount: 500 } },
     { body: { id: 'cus_1', invoice_settings: { default_payment_method: 'pm_1' } } },
@@ -785,20 +1069,75 @@ const out = {}
     { body: { data: [] } },
     { body: { id: 'acct_1' } },
     { body: { url: 'https://connect.stripe.test/onboard', expires_at: futureSec } },
-    { body: { id: 'tr_1', amount: 1000, currency: 'usd', destination: 'acct_1', transfer_group: 'ord_1' } },
-    { body: { id: 'po_1', amount: 900, currency: 'usd', status: 'pending', arrival_date: futureSec } },
-    { body: { id: 'acct_1', charges_enabled: true, payouts_enabled: false, type: 'express', requirements: { currently_due: ['external_account'] } } },
+    {
+      body: {
+        id: 'tr_1',
+        amount: 1000,
+        currency: 'usd',
+        destination: 'acct_1',
+        transfer_group: 'ord_1',
+      },
+    },
+    {
+      body: {
+        id: 'po_1',
+        amount: 900,
+        currency: 'usd',
+        status: 'pending',
+        arrival_date: futureSec,
+      },
+    },
+    {
+      body: {
+        id: 'acct_1',
+        charges_enabled: true,
+        payouts_enabled: false,
+        type: 'express',
+        requirements: { currently_due: ['external_account'] },
+      },
+    },
   ]
   const verifiedSub = await stripe.paymentProvider.verifySubscription('cs_1')
-  const setupIntent = await stripe.createSetupIntent({ metadata: { userId: 'u1' }, idempotencyKey: 'k1' })
+  const setupIntent = await stripe.createSetupIntent({
+    metadata: { userId: 'u1' },
+    idempotencyKey: 'k1',
+  })
   const pm = await stripe.retrievePaymentMethod('pm_1')
   const detached = await stripe.detachPaymentMethod('pm_1')
-  const overage = await stripe.reportUsageOverage({ customerId: 'cus_1', amountCents: 500, priceId: 'price_ov', idempotencyKey: 'ov_1' })
-  const charged = await stripe.chargeOffSession({ customerId: 'cus_1', amountCents: 1500, idempotencyKey: 'ch_1' })
-  const noCard = await stripe.chargeOffSession({ customerId: 'cus_2', amountCents: 1500, idempotencyKey: 'ch_2' })
-  const acct = await stripe.createConnectedAccount({ type: 'express', country: 'US', email: 'seller@test.com', businessProfile: { name: 'Shop' } })
-  const link = await stripe.createAccountLink({ accountId: 'acct_1', returnUrl: 'https://app.test/r', refreshUrl: 'https://app.test/rf', type: 'account_onboarding' })
-  const transfer = await stripe.createTransfer({ amount: 1000, currency: 'usd', destination: 'acct_1', transferGroup: 'ord_1' })
+  const overage = await stripe.reportUsageOverage({
+    customerId: 'cus_1',
+    amountCents: 500,
+    priceId: 'price_ov',
+    idempotencyKey: 'ov_1',
+  })
+  const charged = await stripe.chargeOffSession({
+    customerId: 'cus_1',
+    amountCents: 1500,
+    idempotencyKey: 'ch_1',
+  })
+  const noCard = await stripe.chargeOffSession({
+    customerId: 'cus_2',
+    amountCents: 1500,
+    idempotencyKey: 'ch_2',
+  })
+  const acct = await stripe.createConnectedAccount({
+    type: 'express',
+    country: 'US',
+    email: 'seller@test.com',
+    businessProfile: { name: 'Shop' },
+  })
+  const link = await stripe.createAccountLink({
+    accountId: 'acct_1',
+    returnUrl: 'https://app.test/r',
+    refreshUrl: 'https://app.test/rf',
+    type: 'account_onboarding',
+  })
+  const transfer = await stripe.createTransfer({
+    amount: 1000,
+    currency: 'usd',
+    destination: 'acct_1',
+    transferGroup: 'ord_1',
+  })
   const payout = await stripe.createPayout({ accountId: 'acct_1', amount: 900, currency: 'usd' })
   const acctStatus = await stripe.getAccountStatus('acct_1')
 
@@ -818,14 +1157,38 @@ const out = {}
     { body: { ...stripeSubRaw, cancel_at_period_end: true } },
     { body: { id: 'bps_1', url: 'https://billing.stripe.test/p1' } },
   ]
-  const updInPlace = await stripe.paymentProvider.updateSubscription({ userId: 'u_active', newProductId: 'price_team', quantity: 3 })
-  const updPastDue = await stripe.paymentProvider.updateSubscription({ userId: 'u_past_due', newProductId: 'price_team' })
-  const updNew = await stripe.paymentProvider.updateSubscription({ userId: 'u_fresh', newProductId: 'price_pro', quantity: 2 })
+  const updInPlace = await stripe.paymentProvider.updateSubscription({
+    userId: 'u_active',
+    newProductId: 'price_team',
+    quantity: 3,
+  })
+  const updPastDue = await stripe.paymentProvider.updateSubscription({
+    userId: 'u_past_due',
+    newProductId: 'price_team',
+  })
+  const updNew = await stripe.paymentProvider.updateSubscription({
+    userId: 'u_fresh',
+    newProductId: 'price_pro',
+    quantity: 2,
+  })
   const canceled = await stripe.paymentProvider.cancelSubscription({ userId: 'u_active' })
-  const portal = await stripe.paymentProvider.createPortalSession({ userId: 'u_active', returnUrl: 'https://app.example.test/billing' })
+  const portal = await stripe.paymentProvider.createPortalSession({
+    userId: 'u_active',
+    returnUrl: 'https://app.example.test/billing',
+  })
   bond.unbond('paymentRecords')
 
-  const statusMap = ['active', 'canceled', 'incomplete', 'incomplete_expired', 'past_due', 'paused', 'trialing', 'unpaid', 'other'].map((s) => stripe.normalizeSubscriptionStatus(s))
+  const statusMap = [
+    'active',
+    'canceled',
+    'incomplete',
+    'incomplete_expired',
+    'past_due',
+    'paused',
+    'trialing',
+    'unpaid',
+    'other',
+  ].map((s) => stripe.normalizeSubscriptionStatus(s))
 
   out.stripe = {
     whNowSec,
@@ -886,8 +1249,22 @@ const out = {}
 
   const tierDefs = [
     { id: 'free', name: 'Free', features: ['basic'], priceMonthly: 0, limits: { projects: 3 } },
-    { id: 'pro_mo', name: 'Pro', features: ['all'], priceMonthly: 1200, stripePriceId: 'price_pro_mo', limits: { projects: 50 } },
-    { id: 'pro_yr', name: 'Pro Yearly', features: ['all'], priceYearly: 12000, stripePriceId: 'price_pro_yr', limits: { projects: 50 } },
+    {
+      id: 'pro_mo',
+      name: 'Pro',
+      features: ['all'],
+      priceMonthly: 1200,
+      stripePriceId: 'price_pro_mo',
+      limits: { projects: 50 },
+    },
+    {
+      id: 'pro_yr',
+      name: 'Pro Yearly',
+      features: ['all'],
+      priceYearly: 12000,
+      stripePriceId: 'price_pro_yr',
+      limits: { projects: 50 },
+    },
   ]
   const tiers = billing.defineTiers(tierDefs)
   let unknownTierErr
@@ -907,7 +1284,11 @@ const out = {}
   const fakeProvider = {
     providerName: 'stripe',
     async updateSubscription({ userId, newProductId }) {
-      if (userId === 'u_cfg') throw Object.assign(new Error('STRIPE_SECRET_KEY is not set.'), { statusCode: 503, errorKey: 'config.notConfigured' })
+      if (userId === 'u_cfg')
+        throw Object.assign(new Error('STRIPE_SECRET_KEY is not set.'), {
+          statusCode: 503,
+          errorKey: 'config.notConfigured',
+        })
       if (userId === 'u_inplace') return { updated: true, subscription: { autoRenews: true } }
       return { updated: false, checkoutUrl: `https://checkout.test/${userId}/${newProductId}` }
     },
@@ -922,8 +1303,10 @@ const out = {}
 
   bond.bond('datastore', {
     findById: async (_table, id) => {
-      if (id === 'u_pro') return { planKey: 'pro_mo', planExpiresAt: new Date(futureMs).toISOString() }
-      if (id === 'u_exp') return { planKey: 'pro_mo', planExpiresAt: new Date(pastMs).toISOString() }
+      if (id === 'u_pro')
+        return { planKey: 'pro_mo', planExpiresAt: new Date(futureMs).toISOString() }
+      if (id === 'u_exp')
+        return { planKey: 'pro_mo', planExpiresAt: new Date(pastMs).toISOString() }
       return { planKey: null }
     },
   })
@@ -963,13 +1346,28 @@ const out = {}
     checkoutEmpty: await hit('POST', '/billing/checkout', { priceId: '' }, 'u1'),
     checkoutUnknown: await hit('POST', '/billing/checkout', { priceId: 'price_evil' }, 'u1'),
     checkoutNew: await hit('POST', '/billing/checkout', { priceId: 'price_pro_mo' }, 'u1'),
-    checkoutInPlace: await hit('POST', '/billing/checkout', { priceId: 'price_pro_yr' }, 'u_inplace'),
+    checkoutInPlace: await hit(
+      'POST',
+      '/billing/checkout',
+      { priceId: 'price_pro_yr' },
+      'u_inplace',
+    ),
     checkoutConfigErr: await hit('POST', '/billing/checkout', { priceId: 'price_pro_mo' }, 'u_cfg'),
     cancelOk: await hit('POST', '/billing/cancel', {}, 'u_active'),
     cancelNone: await hit('POST', '/billing/cancel', {}, 'u_free'),
     portalPath: await hit('POST', '/billing/portal', { returnPath: '/settings/billing' }, 'u1'),
-    portalSameOrigin: await hit('POST', '/billing/portal', { returnUrl: 'https://app.example.test/account' }, 'u1'),
-    portalEvil: await hit('POST', '/billing/portal', { returnUrl: 'https://evil.test/phish' }, 'u1'),
+    portalSameOrigin: await hit(
+      'POST',
+      '/billing/portal',
+      { returnUrl: 'https://app.example.test/account' },
+      'u1',
+    ),
+    portalEvil: await hit(
+      'POST',
+      '/billing/portal',
+      { returnUrl: 'https://evil.test/phish' },
+      'u1',
+    ),
     portalDoubleSlash: await hit('POST', '/billing/portal', { returnPath: '//evil.test' }, 'u1'),
     portalUnsupported: await hit('POST', '/readonly/portal', {}, 'u1'),
   }

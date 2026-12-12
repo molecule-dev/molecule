@@ -13,7 +13,8 @@ const capture = async (fn) => {
       role: e.role ?? null,
       failed: e.failed ?? null,
       rolledBack: e.rolledBack ?? null,
-      rollbackFailures: e.rollbackFailures?.map((f) => ({ id: f.instance.id, step: f.step })) ?? null,
+      rollbackFailures:
+        e.rollbackFailures?.map((f) => ({ id: f.instance.id, step: f.step })) ?? null,
     }
   }
 }
@@ -157,7 +158,9 @@ const flyRunner = async (args) => {
     const state = listStep === 1 ? 'stopped' : 'started'
     return {
       status: 0,
-      stdout: JSON.stringify([{ id: '0123456789abcd', state, instance_id: 'v1', config: { image: 'r/a:1' } }]),
+      stdout: JSON.stringify([
+        { id: '0123456789abcd', state, instance_id: 'v1', config: { image: 'r/a:1' } },
+      ]),
     }
   }
   return { status: 0, stdout: '' }
@@ -168,7 +171,9 @@ const flyRestarted = await rolloutFly.restartFlyMachine(
 )
 
 const flyOut = {
-  durations: ['500ms', '5s', '1m30s', '1h2m3s', ' 5s', 'bad', null].map(rolloutFly.parseFlyDurationMs),
+  durations: ['500ms', '5s', '1m30s', '1h2m3s', ' 5s', 'bad', null].map(
+    rolloutFly.parseFlyDurationMs,
+  ),
   parsed: flyParsed,
   homogeneous: flyHomog,
   mixedErr: flyMixedErr,
@@ -185,7 +190,10 @@ globalThis.fetch = async (url) => {
   if (String(url).endsWith('/health/ready')) return new Response('missing', { status: 404 })
   return new Response('ok', { status: 200 })
 }
-const sbReady = await rolloutSandbox.probeSandboxReadiness({ id: 'sb1', upstreamUrl: 'http://sb.local/' })
+const sbReady = await rolloutSandbox.probeSandboxReadiness({
+  id: 'sb1',
+  upstreamUrl: 'http://sb.local/',
+})
 const sbExecs = []
 const sbDestroyed = []
 const sbProvider = rolloutSandbox.createSandboxInstanceProvider({
@@ -300,14 +308,9 @@ const s3Out = {
     targetS3.contentTypeFor('/Makefile'),
     targetS3.contentTypeFor('/x.bin', ' application/custom '),
   ],
-  invalidPaths: [
-    'no-slash',
-    '/dir/',
-    '/a\\b',
-    '/a//b',
-    '/a/../b',
-    '/ok.html',
-  ].map(targetS3.invalidSitePath),
+  invalidPaths: ['no-slash', '/dir/', '/a\\b', '/a//b', '/a/../b', '/ok.html'].map(
+    targetS3.invalidSitePath,
+  ),
   release1: rel1,
   manifest1,
   dupRelErr,

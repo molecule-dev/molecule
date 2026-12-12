@@ -99,7 +99,10 @@ function makeTestCert(commonName) {
   )
   const sig = createSign('SHA256').update(tbs).sign(privateKey)
   const der = derSeq(tbs, algId, derBitStr(sig))
-  const b64 = der.toString('base64').match(/.{1,64}/g).join('\n')
+  const b64 = der
+    .toString('base64')
+    .match(/.{1,64}/g)
+    .join('\n')
   return {
     certPem: `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`,
     keyPem: privateKey,
@@ -127,7 +130,11 @@ const passData = {
   description: 'Concert Ticket',
   eventTicket: { primaryFields: [{ key: 'ev', label: 'EVENT', value: 'Live Night' }] },
 }
-const appleCerts = { signerCertPem: signer.certPem, signerKeyPem: signer.keyPem, wwdrCertPem: wwdr.certPem }
+const appleCerts = {
+  signerCertPem: signer.certPem,
+  signerKeyPem: signer.keyPem,
+  wwdrCertPem: wwdr.certPem,
+}
 const iconBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const pkpass = await createApplePass(passData, appleCerts, { 'icon.png': iconBytes })
 
@@ -151,7 +158,9 @@ function decodeJwt(tok) {
   }
 }
 const jwtEvent = decodeJwt(createGoogleWalletJwt(gClass, gObj, gSa))
-const jwtCoupon = decodeJwt(createGoogleWalletJwt(gClass, gObj, gSa, ['https://app.example.com'], 'coupon'))
+const jwtCoupon = decodeJwt(
+  createGoogleWalletJwt(gClass, gObj, gSa, ['https://app.example.com'], 'coupon'),
+)
 const jwtLoyalty = decodeJwt(createGoogleWalletJwt(gClass, gObj, gSa, undefined, 'loyalty'))
 
 async function runWalletHandler(handler, passId) {
@@ -180,15 +189,27 @@ async function runWalletHandler(handler, passId) {
 }
 
 const appleHandler = createApplePassHandler({
-  resolve: async (id) => (id === 'ok' ? { passData, certificates: appleCerts, assets: { 'icon.png': iconBytes } } : undefined),
+  resolve: async (id) =>
+    id === 'ok'
+      ? { passData, certificates: appleCerts, assets: { 'icon.png': iconBytes } }
+      : undefined,
 })
 const googleHandler = createGoogleWalletPassHandler({
-  resolve: async (id) => (id === 'ok' ? { passClass: gClass, passObject: gObj, serviceAccount: gSa, passType: 'generic' } : undefined),
+  resolve: async (id) =>
+    id === 'ok'
+      ? { passClass: gClass, passObject: gObj, serviceAccount: gSa, passType: 'generic' }
+      : undefined,
 })
 
 const walletPass = {
   contentType: PKPASS_CONTENT_TYPE,
-  certs: { signerCertPem: signer.certPem, signerKeyPem: signer.keyPem, wwdrCertPem: wwdr.certPem, googlePrivPem: gKey.privateKey, googlePubPem: gKey.publicKey },
+  certs: {
+    signerCertPem: signer.certPem,
+    signerKeyPem: signer.keyPem,
+    wwdrCertPem: wwdr.certPem,
+    googlePrivPem: gKey.privateKey,
+    googlePubPem: gKey.publicKey,
+  },
   zipHex: zipSample.toString('hex'),
   crc: crc32(Buffer.from('hello world', 'utf8')),
   sha1: sha1Hex(Buffer.from('hello world', 'utf8')),
@@ -200,12 +221,24 @@ const walletPass = {
     loyalty: { ...jwtLoyalty.payload, iat: 0 },
   },
   errors: {
-    badAsset: await captureErr(() => createApplePass(passData, appleCerts, { '../evil.png': iconBytes })),
-    reservedAsset: await captureErr(() => createApplePass(passData, appleCerts, { 'manifest.json': iconBytes })),
-    badSignerCert: await captureErr(() => createApplePass(passData, { ...appleCerts, signerCertPem: 'bad' })),
-    badWwdrCert: await captureErr(() => createApplePass(passData, { ...appleCerts, wwdrCertPem: 'bad' })),
-    badKey: await captureErr(() => createApplePass(passData, { ...appleCerts, signerKeyPem: 'bad' })),
-    badGoogleKey: await captureErr(() => createGoogleWalletJwt(gClass, gObj, { ...gSa, privateKey: 'bad' })),
+    badAsset: await captureErr(() =>
+      createApplePass(passData, appleCerts, { '../evil.png': iconBytes }),
+    ),
+    reservedAsset: await captureErr(() =>
+      createApplePass(passData, appleCerts, { 'manifest.json': iconBytes }),
+    ),
+    badSignerCert: await captureErr(() =>
+      createApplePass(passData, { ...appleCerts, signerCertPem: 'bad' }),
+    ),
+    badWwdrCert: await captureErr(() =>
+      createApplePass(passData, { ...appleCerts, wwdrCertPem: 'bad' }),
+    ),
+    badKey: await captureErr(() =>
+      createApplePass(passData, { ...appleCerts, signerKeyPem: 'bad' }),
+    ),
+    badGoogleKey: await captureErr(() =>
+      createGoogleWalletJwt(gClass, gObj, { ...gSa, privateKey: 'bad' }),
+    ),
   },
   handlers: {
     appleMissing: await runWalletHandler(appleHandler, ''),
@@ -213,7 +246,9 @@ const walletPass = {
     appleOk: await runWalletHandler(appleHandler, 'ok'),
     googleMissing: await runWalletHandler(googleHandler, ''),
     googleNotFound: await runWalletHandler(googleHandler, 'missing'),
-    googleOkRedirectPrefix: (await runWalletHandler(googleHandler, 'ok')).redirect?.startsWith('https://pay.google.com/gp/v/save/'),
+    googleOkRedirectPrefix: (await runWalletHandler(googleHandler, 'ok')).redirect?.startsWith(
+      'https://pay.google.com/gp/v/save/',
+    ),
   },
 }
 
@@ -243,10 +278,58 @@ const sampleDeck = {
       background: '#ffffff',
       notes: 'Speaker notes here',
       elements: [
-        { kind: 'text', x: 0.5, y: 0.5, w: 8, h: 1, body: 'Hello\nWorld', fontSize: 24, bold: true, color: '#112233', align: 'center', valign: 'middle' },
-        { kind: 'shape', shape: 'roundedRect', x: 0.5, y: 2, w: 3, h: 1, fill: '#3b82f6', line: '#111111', lineWidth: 2, rectRadius: 0.2 },
-        { kind: 'image', x: 4, y: 2, w: 1, h: 1, data: `data:image/png;base64,${png1x1.toString('base64')}`, altText: 'pixel' },
-        { kind: 'chart', chart: 'bar', x: 6, y: 2, w: 4, h: 3, title: 'Sales', series: [{ name: '2026', data: [{ label: 'Q1', value: 10 }, { label: 'Q2', value: 25 }] }] },
+        {
+          kind: 'text',
+          x: 0.5,
+          y: 0.5,
+          w: 8,
+          h: 1,
+          body: 'Hello\nWorld',
+          fontSize: 24,
+          bold: true,
+          color: '#112233',
+          align: 'center',
+          valign: 'middle',
+        },
+        {
+          kind: 'shape',
+          shape: 'roundedRect',
+          x: 0.5,
+          y: 2,
+          w: 3,
+          h: 1,
+          fill: '#3b82f6',
+          line: '#111111',
+          lineWidth: 2,
+          rectRadius: 0.2,
+        },
+        {
+          kind: 'image',
+          x: 4,
+          y: 2,
+          w: 1,
+          h: 1,
+          data: `data:image/png;base64,${png1x1.toString('base64')}`,
+          altText: 'pixel',
+        },
+        {
+          kind: 'chart',
+          chart: 'bar',
+          x: 6,
+          y: 2,
+          w: 4,
+          h: 3,
+          title: 'Sales',
+          series: [
+            {
+              name: '2026',
+              data: [
+                { label: 'Q1', value: 10 },
+                { label: 'Q2', value: 25 },
+              ],
+            },
+          ],
+        },
       ],
     },
   ],
@@ -265,7 +348,10 @@ async function runPptxHandler(handler, body) {
         out.status = s
       },
       sendBuffer(b) {
-        out.body = { isZip: b.subarray(0, 4).toString('hex') === '504b0304', byteLength: b.byteLength }
+        out.body = {
+          isZip: b.subarray(0, 4).toString('hex') === '504b0304',
+          byteLength: b.byteLength,
+        }
       },
       sendJson(j) {
         out.body = j
@@ -280,19 +366,37 @@ const exportPptxRef = {
   contentType: PPTX_CONTENT_TYPE,
   sanitizedNames: ['Q1: Update / Draft', '   ', 'report.PPTX', 'a<b>c"d'].map(sanitizeFilename),
   sniffBlocked: [icnsBuf, jxlNaked, jxlIso, heifIso, png1x1].map(sniffBlockedFormat),
-  blockedLabel: ['photo.heic', 'image/jxl', 'icon.icns', 'image/png', undefined].map(blockedFormatFromLabel),
-  sniffMime: [png1x1, jpegBuf, gifBuf, webpBuf, bmpBuf, svgBuf, Buffer.from('plain')].map((b) => sniffImageMime(b) ?? null),
-  assertErr: await captureErr(() => assertSafeImageFormat({ bytes: heifIso, mimeType: 'image/png' })),
-  exportMeta: { filename: pptxRes.filename, contentType: pptxRes.contentType, isZip: pptxRes.buffer.subarray(0, 4).toString('hex') === '504b0304' },
+  blockedLabel: ['photo.heic', 'image/jxl', 'icon.icns', 'image/png', undefined].map(
+    blockedFormatFromLabel,
+  ),
+  sniffMime: [png1x1, jpegBuf, gifBuf, webpBuf, bmpBuf, svgBuf, Buffer.from('plain')].map(
+    (b) => sniffImageMime(b) ?? null,
+  ),
+  assertErr: await captureErr(() =>
+    assertSafeImageFormat({ bytes: heifIso, mimeType: 'image/png' }),
+  ),
+  exportMeta: {
+    filename: pptxRes.filename,
+    contentType: pptxRes.contentType,
+    isZip: pptxRes.buffer.subarray(0, 4).toString('hex') === '504b0304',
+  },
   errors: {
     badSlides: await captureErr(() => exportPptx({ slides: 'no' })),
-    noSrc: await captureErr(() => exportPptx({ slides: [{ elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1 }] }] })),
-    srcWithoutResolver: await captureErr(() => exportPptx({ slides: [{ elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1, src: '/etc/passwd' }] }] })),
+    noSrc: await captureErr(() =>
+      exportPptx({ slides: [{ elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1 }] }] }),
+    ),
+    srcWithoutResolver: await captureErr(() =>
+      exportPptx({
+        slides: [{ elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1, src: '/etc/passwd' }] }],
+      }),
+    ),
   },
   handlers: {
     badBody: await runPptxHandler(pptxHandler, null),
     missingSlides: await runPptxHandler(pptxHandler, {}),
-    srcBlocked: await runPptxHandler(pptxHandler, { slides: [{ elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1, src: 'a.png' }] }] }),
+    srcBlocked: await runPptxHandler(pptxHandler, {
+      slides: [{ elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1, src: 'a.png' }] }],
+    }),
     ok: await runPptxHandler(pptxHandler, { deck: sampleDeck, options: { filename: 'custom' } }),
   },
 }
@@ -300,10 +404,17 @@ const exportPptxRef = {
 // --- 3. git-workspace ---
 const gitExec = async (args, options) => {
   try {
-    const { stdout, stderr } = await execFileAsync('git', [...args], { cwd: options?.cwd, maxBuffer: 10 * 1024 * 1024 })
+    const { stdout, stderr } = await execFileAsync('git', [...args], {
+      cwd: options?.cwd,
+      maxBuffer: 10 * 1024 * 1024,
+    })
     return { stdout, stderr, exitCode: 0 }
   } catch (err) {
-    return { stdout: err.stdout ?? '', stderr: err.stderr ?? err.message, exitCode: typeof err.code === 'number' ? err.code : 1 }
+    return {
+      stdout: err.stdout ?? '',
+      stderr: err.stderr ?? err.message,
+      exitCode: typeof err.code === 'number' ? err.code : 1,
+    }
   }
 }
 
@@ -391,7 +502,13 @@ try {
   gitWorkspaceRef = {
     constants: { DEFAULT_SKIP_DIRS, UNREADABLE_REASONS, RECONSTRUCTION_MISMATCH_KINDS },
     discoveredSummary: {
-      repos: discovered.repos.map((r) => ({ path: r.path, branch: r.branch, bare: r.bare, dirty: r.dirty, headOnRemoteTrackingRef: r.headOnRemoteTrackingRef })),
+      repos: discovered.repos.map((r) => ({
+        path: r.path,
+        branch: r.branch,
+        bare: r.bare,
+        dirty: r.dirty,
+        headOnRemoteTrackingRef: r.headOnRemoteTrackingRef,
+      })),
       unreadableCount: discovered.unreadable.length,
     },
     cleanCp,
@@ -401,8 +518,15 @@ try {
     restorableOk,
     extHeadTrue,
     inWsMirrorFalse,
-    reportOk: { ok: reportOk.ok, mismatchCount: reportOk.mismatches.length, checkedRepos: reportOk.checkedRepos },
-    reportMissing: { ok: reportMissing.ok, kinds: reportMissing.mismatches.map((m) => [m.path, m.kind]) },
+    reportOk: {
+      ok: reportOk.ok,
+      mismatchCount: reportOk.mismatches.length,
+      checkedRepos: reportOk.checkedRepos,
+    },
+    reportMissing: {
+      ok: reportMissing.ok,
+      kinds: reportMissing.mismatches.map((m) => [m.path, m.kind]),
+    },
   }
 } finally {
   await rm(gwBase, { recursive: true, force: true })
@@ -454,7 +578,10 @@ const renderer = createAnimationRenderer({
 })
 const lottieJob = renderer.renderAnimation(animDoc, { format: 'lottie', jobId: 'job-lottie' })
 const lottieRes = await lottieJob.done
-const mp4Job = renderer.renderAnimation({ ...animDoc, duration: 0.2, fps: 10 }, { format: 'mp4', jobId: 'job-mp4' })
+const mp4Job = renderer.renderAnimation(
+  { ...animDoc, duration: 0.2, fps: 10 },
+  { format: 'mp4', jobId: 'job-mp4' },
+)
 const mp4Res = await mp4Job.done
 
 configureAnimationRenderer()
@@ -479,27 +606,62 @@ async function runAnimHandler(h, req) {
   })
   return out
 }
-const hSub = await runAnimHandler(submitH, { body: { doc: animDoc, options: { format: 'lottie', jobId: 'http-1' } } })
+const hSub = await runAnimHandler(submitH, {
+  body: { doc: animDoc, options: { format: 'lottie', jobId: 'http-1' } },
+})
 await new Promise((r) => setTimeout(r, 20))
 const hStat = await runAnimHandler(statusH, { params: { id: 'http-1' } })
 const hDl = await runAnimHandler(statusH, { params: { id: 'http-1' }, query: { download: '1' } })
 const hCancelDone = await runAnimHandler(cancelH, { params: { id: 'http-1' } })
-const hBad = await runAnimHandler(submitH, { body: { doc: { width: 10, height: 10, duration: -1, layers: [] } } })
+const hBad = await runAnimHandler(submitH, {
+  body: { doc: { width: 10, height: 10, duration: -1, layers: [] } },
+})
 
 const animationRendererRef = {
-  easings: ['linear', 'step', 'ease-in', 'ease-out', 'ease-in-out'].map((e) => [0, 0.25, 0.5, 0.75, 1].map((u) => applyEasing(u, e))),
+  easings: ['linear', 'step', 'ease-in', 'ease-out', 'ease-in-out'].map((e) =>
+    [0, 0.25, 0.5, 0.75, 1].map((u) => applyEasing(u, e)),
+  ),
   lerpVal: lerp(10, 30, 0.25),
-  lerpColors: [lerpColor('#f00', '#00f', 0.5), lerpColor('#ff000000', '#00ff00ff', 0.5), lerpColor('red', 'blue', 0.25)],
+  lerpColors: [
+    lerpColor('#f00', '#00f', 0.5),
+    lerpColor('#ff000000', '#00ff00ff', 0.5),
+    lerpColor('red', 'blue', 0.25),
+  ],
   snapshotHalf: snapshotAtTime(animDoc, 0.5),
   lottie: toLottie(animDoc, { fps: 30, width: 640, height: 360 }),
-  lottieResultMeta: { contentType: lottieRes.contentType, extension: lottieRes.extension, frameCount: lottieRes.frameCount },
-  mp4ResultMeta: { contentType: mp4Res.contentType, extension: mp4Res.extension, frameCount: mp4Res.frameCount, bytes: mp4Res.buffer.toString('utf8') },
+  lottieResultMeta: {
+    contentType: lottieRes.contentType,
+    extension: lottieRes.extension,
+    frameCount: lottieRes.frameCount,
+  },
+  mp4ResultMeta: {
+    contentType: mp4Res.contentType,
+    extension: mp4Res.extension,
+    frameCount: mp4Res.frameCount,
+    bytes: mp4Res.buffer.toString('utf8'),
+  },
   handlers: { hSub, hStat, hDl, hCancelDone, hBad },
   statusMissing: getRenderStatus('nope') ?? null,
   cancelMissing: cancelRender('nope'),
-  queueBadConcErr: await captureErr(() => new RenderQueue({ concurrency: 0, runner: makeStandardRunner({ toLottie, snapshotAtTime }) })),
-  directValueAt: valueAtTime([{ time: 0, value: 0 }, { time: 2, value: 10 }], 1),
+  queueBadConcErr: await captureErr(
+    () =>
+      new RenderQueue({ concurrency: 0, runner: makeStandardRunner({ toLottie, snapshotAtTime }) }),
+  ),
+  directValueAt: valueAtTime(
+    [
+      { time: 0, value: 0 },
+      { time: 2, value: 10 },
+    ],
+    1,
+  ),
   singletonJobStatus: (await renderAnimation(animDoc, { jobId: 'sing-1' }).done).frameCount,
 }
 
-console.log(JSON.stringify({ walletPass, exportPptx: exportPptxRef, gitWorkspace: gitWorkspaceRef, animationRenderer: animationRendererRef }))
+console.log(
+  JSON.stringify({
+    walletPass,
+    exportPptx: exportPptxRef,
+    gitWorkspace: gitWorkspaceRef,
+    animationRenderer: animationRendererRef,
+  }),
+)

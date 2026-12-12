@@ -154,7 +154,7 @@ async function catchErr(fn) {
 // 2. @molecule/api-database-duckdb
 {
   const ddlInputs = [
-    'CREATE TABLE items (id UUID PRIMARY KEY, meta JSONB, note TEXT DEFAULT \'jsonb\'); -- jsonb',
+    "CREATE TABLE items (id UUID PRIMARY KEY, meta JSONB, note TEXT DEFAULT 'jsonb'); -- jsonb",
     'CREATE INDEX idx_items ON items USING gin (meta) WHERE meta IS NOT NULL;',
     'CREATE UNIQUE INDEX idx_email ON users USING btree (email, tenant_id) WHERE deleted_at IS NULL;',
     'CREATE INDEX idx_plain ON items USING hash (id);',
@@ -185,7 +185,12 @@ async function catchErr(fn) {
   const badParamErr = await catchErr(() => duckdb.coerceDuckdbParam(Symbol('x')))
 
   const normalizedRows = duckdb.normalizeDuckdbRows([
-    { small: 42n, maxSafe: 9007199254740991n, huge: 9007199254740993n, negHuge: -9007199254740993n },
+    {
+      small: 42n,
+      maxSafe: 9007199254740991n,
+      huge: 9007199254740993n,
+      negHuge: -9007199254740993n,
+    },
   ])
   const jsonParsed = duckdb.parseJsonColumns(
     [
@@ -245,7 +250,9 @@ async function catchErr(fn) {
   const byId = await store.findById('docs', '1')
   const cnt = await store.count('docs', [{ field: 'title', operator: 'like', value: '%hi%' }])
   const updated = await store.updateById('docs', '1', {})
-  const badOpErr = await catchErr(() => store.findOne('docs', [{ field: 'id', operator: 'EQ', value: 1 }]))
+  const badOpErr = await catchErr(() =>
+    store.findOne('docs', [{ field: 'id', operator: 'EQ', value: 1 }]),
+  )
 
   out.duckdb = {
     sqlCapabilities: duckdb.sqlCapabilities,
@@ -346,7 +353,9 @@ async function catchErr(fn) {
 
   const idempotency = [
     Object.assign(new Error('dup'), { code: '42P07' }),
-    Object.assign(new Error('multiple primary keys for table "t" are not allowed'), { code: '42P16' }),
+    Object.assign(new Error('multiple primary keys for table "t" are not allowed'), {
+      code: '42P16',
+    }),
     Object.assign(new Error('invalid table definition'), { code: '42P16' }),
     Object.assign(new Error('syntax'), { code: '42601' }),
     new Error('relation "x" already exists'),
@@ -381,7 +390,10 @@ async function catchErr(fn) {
   const pgStore = pglite.createStore(fakePgPool)
   const invalidUuidFind = await pgStore.findById('invoices', 'not-a-uuid')
   const invalidUuidDel = await pgStore.deleteById('invoices', 'not-a-uuid')
-  await pgStore.create('invoices', { id: '11111111-1111-1111-1111-111111111111', items: [{ qty: 2 }] })
+  await pgStore.create('invoices', {
+    id: '11111111-1111-1111-1111-111111111111',
+    items: [{ qty: 2 }],
+  })
   await pgStore.findMany('invoices', {
     where: [
       { field: 'status', operator: 'in', value: ['open', 'paid'] },
@@ -434,7 +446,8 @@ async function catchErr(fn) {
 
   const publicResolver = async (host) => {
     if (host === 'db.public.test') return [{ address: '93.184.216.34', family: 4 }]
-    if (host === 'v6.public.test') return [{ address: '2606:2800:220:1:248:1893:25c8:1946', family: 6 }]
+    if (host === 'v6.public.test')
+      return [{ address: '2606:2800:220:1:248:1893:25c8:1946', family: 6 }]
     if (host === 'local.test') return [{ address: '127.0.0.1', family: 4 }]
     if (host === 'mixed.test') {
       return [

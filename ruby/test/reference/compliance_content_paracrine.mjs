@@ -49,7 +49,9 @@ const out = {}
   const consentBefore = await p.getConsent('u1')
   const exported = await p.exportUserData('u1', 'json')
 
-  const delPartial = await p.deleteUserData('u1', { categories: ['profile', 'activity', 'billing'] })
+  const delPartial = await p.deleteUserData('u1', {
+    categories: ['profile', 'activity', 'billing'],
+  })
   const consentAfterPartial = await p.getConsent('u1')
   const delFailed = await p.deleteUserData('u1', { categories: ['activity'] })
   const delRetainedOnly = await p.deleteUserData('u1', { categories: ['billing'] })
@@ -63,7 +65,10 @@ const out = {}
 
   const stripConsentDates = (c) => ({
     userId: c.userId,
-    consents: c.consents.map(({ updatedAt, ...rest }) => ({ ...rest, hasDate: updatedAt instanceof Date })),
+    consents: c.consents.map(({ updatedAt, ...rest }) => ({
+      ...rest,
+      hasDate: updatedAt instanceof Date,
+    })),
     hasUpdatedAt: c.updatedAt instanceof Date,
   })
   const stripDel = ({ requestedAt, completedAt, ...rest }) => ({
@@ -83,7 +88,11 @@ const out = {}
       profile: exported.data.profile,
       activity: exported.data.activity,
       billing: exported.data.billing,
-      consentPurposes: exported.data.consents.map((c) => [c.purpose, c.granted, c.legalBasis ?? null]),
+      consentPurposes: exported.data.consents.map((c) => [
+        c.purpose,
+        c.granted,
+        c.legalBasis ?? null,
+      ]),
     },
     delPartial: stripDel(delPartial),
     consentAfterPartial: stripConsentDates(consentAfterPartial),
@@ -105,13 +114,15 @@ const out = {}
   const parseCases = [
     {
       name: 'full',
-      source: '\uFEFF---\r\ntitle: Hello World\r\ndate: 2026-09-07\r\ntags: [intro, news]\r\ndraft: false\r\n---\r\n\r\nFirst line.\r\nSecond line.\r\n',
+      source:
+        '\uFEFF---\r\ntitle: Hello World\r\ndate: 2026-09-07\r\ntags: [intro, news]\r\ndraft: false\r\n---\r\n\r\nFirst line.\r\nSecond line.\r\n',
       path: 'posts/My-Post.md',
       options: { requiredFields: ['title', 'date'] },
     },
     {
       name: 'custom-slug-and-iso-time',
-      source: '---\nslug: custom-url\ndate: 2026-09-08T14:30:00Z\ntitle: Second\n---\nBody without blank line.',
+      source:
+        '---\nslug: custom-url\ndate: 2026-09-08T14:30:00Z\ntitle: Second\n---\nBody without blank line.',
       path: 'posts/ignored-name.markdown',
     },
     {
@@ -141,7 +152,12 @@ const out = {}
     { name: 'unclosed', path: 'bad1.md', source: '---\ntitle: Oops\nno closing fence' },
     { name: 'bad-yaml', path: 'bad2.md', source: '---\ntitle: [unterminated\n---\nBody' },
     { name: 'non-mapping', path: 'bad3.md', source: '---\n- one\n- two\n---\nBody' },
-    { name: 'missing-req', path: 'bad4.md', source: '---\ntitle: "   "\n---\nBody', options: { requiredFields: ['title'] } },
+    {
+      name: 'missing-req',
+      path: 'bad4.md',
+      source: '---\ntitle: "   "\n---\nBody',
+      options: { requiredFields: ['title'] },
+    },
     { name: 'non-string-slug', path: 'bad5.md', source: '---\nslug: 123\n---\nBody' },
     { name: 'invalid-slug', path: 'bad6.md', source: '---\nslug: Bad_Slug!\n---\nBody' },
     { name: 'bad-draft', path: 'bad7.md', source: '---\ndraft: "yes"\n---\nBody' },
@@ -157,7 +173,10 @@ const out = {}
         code: err.code,
         path: err.path,
         line: err.line ?? null,
-        reasonPrefix: c.name === 'bad-yaml' ? err.reason.startsWith('front matter is not valid YAML:') : err.reason,
+        reasonPrefix:
+          c.name === 'bad-yaml'
+            ? err.reason.startsWith('front matter is not valid YAML:')
+            : err.reason,
       }
     }
   })
@@ -169,12 +188,17 @@ const out = {}
     writeFileSync(join(dir, 'a-nodate.md'), '---\ntitle: No Date A\n---\n\nA')
     writeFileSync(join(dir, 'old.md'), '---\ntitle: Old\ndate: 2026-01-01\n---\n\nOld')
     writeFileSync(join(dir, 'sub', 'new.markdown'), '---\ntitle: New\ndate: 2026-06-01\n---\n\nNew')
-    writeFileSync(join(dir, 'draft.md'), '---\ntitle: Draft\ndate: 2026-12-01\ndraft: true\n---\n\nDraft')
+    writeFileSync(
+      join(dir, 'draft.md'),
+      '---\ntitle: Draft\ndate: 2026-12-01\ndraft: true\n---\n\nDraft',
+    )
     writeFileSync(join(dir, 'ignore.txt'), 'not markdown')
 
     const normDir = (recs) => recs.map((r) => ({ ...r, path: r.path.slice(dir.length + 1) }))
     const dirDefault = normDir(await contentMd.provider.readDirectory(dir))
-    const dirWithDrafts = normDir(await contentMd.provider.readDirectory(dir, { includeDrafts: true }))
+    const dirWithDrafts = normDir(
+      await contentMd.provider.readDirectory(dir, { includeDrafts: true }),
+    )
     const dirNonRecursive = normDir(
       await contentMd.createProvider({ recursive: false }).readDirectory(dir),
     )
@@ -271,7 +295,13 @@ const out = {}
     await store.releaseClaims(claim1.claims)
     const claim2 = await store.claimPending('agent-a', { limit: 5 })
     await store.acknowledgeClaims(
-      [{ messageId: claim2.claims[0].messageId, recipientId: 'agent-a', claimToken: 'wrong-token' }],
+      [
+        {
+          messageId: claim2.claims[0].messageId,
+          recipientId: 'agent-a',
+          claimToken: 'wrong-token',
+        },
+      ],
       'agent-a',
     )
     const readsAfterBadToken = await store.reads(m1.id)
@@ -303,11 +333,20 @@ const out = {}
 
     // CLI parity
     const cliDir = join(dir, 'cli')
-    const cliSend = await paracrineFile.runCli(['send', '--from', 'a1', '--to', 'a2', '--subject', 'hi', 'hello', 'world'], { rootDir: cliDir })
+    const cliSend = await paracrineFile.runCli(
+      ['send', '--from', 'a1', '--to', 'a2', '--subject', 'hi', 'hello', 'world'],
+      { rootDir: cliDir },
+    )
     const sentObj = JSON.parse(cliSend[0])
-    const cliRecvText = await paracrineFile.runCli(['recv', '--for', 'a2', '--unread', '--text'], { rootDir: cliDir })
-    const cliAck = await paracrineFile.runCli(['ack', '--for', 'a2', sentObj.id], { rootDir: cliDir })
-    const cliRecvEmpty = await paracrineFile.runCli(['recv', '--for', 'a2', '--unread'], { rootDir: cliDir })
+    const cliRecvText = await paracrineFile.runCli(['recv', '--for', 'a2', '--unread', '--text'], {
+      rootDir: cliDir,
+    })
+    const cliAck = await paracrineFile.runCli(['ack', '--for', 'a2', sentObj.id], {
+      rootDir: cliDir,
+    })
+    const cliRecvEmpty = await paracrineFile.runCli(['recv', '--for', 'a2', '--unread'], {
+      rootDir: cliDir,
+    })
     const cliStatusText = await paracrineFile.runCli(['status', '--text'], { rootDir: cliDir })
     let cliBadCmd = null
     try {

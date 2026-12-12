@@ -24,7 +24,10 @@ function translateDdl(sql) {
 
 async function execSql(sql) {
   const translated = translateDdl(sql)
-  for (const stmt of translated.split(';').map((s) => s.trim()).filter(Boolean)) {
+  for (const stmt of translated
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean)) {
     await db.query(stmt)
   }
 }
@@ -77,7 +80,12 @@ async function callHandler(fn, { params = {}, query = {}, body = {}, session = n
   return { status: out.status, headers: out.headers, data: out.data }
 }
 
-async function dispatchRouter(router, method, reqPath, { query = {}, body = {}, session = null } = {}) {
+async function dispatchRouter(
+  router,
+  method,
+  reqPath,
+  { query = {}, body = {}, session = null } = {},
+) {
   const qs = new URLSearchParams(query).toString()
   const url = qs ? `${reqPath}?${qs}` : reqPath
   const req = {
@@ -135,7 +143,12 @@ async function runWorkspace() {
   const pool = await setupDb(['workspace/src/__setup__/workspaces.sql'])
   await execSql('CREATE TABLE IF NOT EXISTS "users" ("id" UUID PRIMARY KEY, "email" TEXT NOT NULL)')
   await db.query('INSERT INTO "users" ("id", "email") VALUES ($1, $2), ($3, $4), ($5, $6)', [
-    U1, 'owner@example.test', U2, 'bob@example.test', U3, 'carol@example.test',
+    U1,
+    'owner@example.test',
+    U2,
+    'bob@example.test',
+    U3,
+    'carol@example.test',
   ])
   const h = workspace.requestHandlerMap
   const s1 = { userId: U1 }
@@ -144,40 +157,108 @@ async function runWorkspace() {
   const trace = {}
 
   trace.unauth = await callHandler(h.create, { body: { name: 'Acme' } })
-  trace.invalidCreate = await callHandler(h.create, { body: { name: '', slug: 'BAD SLUG' }, session: s1 })
+  trace.invalidCreate = await callHandler(h.create, {
+    body: { name: '', slug: 'BAD SLUG' },
+    session: s1,
+  })
   trace.c1 = await callHandler(h.create, { body: { name: 'Acme Corp' }, session: s1 })
   const wsId = trace.c1.data.id
   trace.c2 = await callHandler(h.create, { body: { name: 'Acme Corp' }, session: s1 })
-  trace.slugTaken = await callHandler(h.create, { body: { name: 'Other', slug: 'acme-corp' }, session: s1 })
+  trace.slugTaken = await callHandler(h.create, {
+    body: { name: 'Other', slug: 'acme-corp' },
+    session: s1,
+  })
   trace.readOwner = await callHandler(h.read, { params: { id: wsId }, session: s1 })
   trace.readNonMember = await callHandler(h.read, { params: { id: wsId }, session: s2 })
   trace.listOwner = await callHandler(h.list, { query: { limit: '10', offset: '0' }, session: s1 })
-  trace.updateOwner = await callHandler(h.update, { params: { id: wsId }, body: { name: 'Acme Updated' }, session: s1 })
-  trace.updateSlugTaken = await callHandler(h.update, { params: { id: wsId }, body: { slug: 'acme-corp-2' }, session: s1 })
+  trace.updateOwner = await callHandler(h.update, {
+    params: { id: wsId },
+    body: { name: 'Acme Updated' },
+    session: s1,
+  })
+  trace.updateSlugTaken = await callHandler(h.update, {
+    params: { id: wsId },
+    body: { slug: 'acme-corp-2' },
+    session: s1,
+  })
 
-  trace.invBob = await callHandler(h.invite, { params: { id: wsId }, body: { email: 'bob@example.test', role: 'admin' }, session: s1 })
-  trace.invBobIdem = await callHandler(h.invite, { params: { id: wsId }, body: { email: 'BOB@example.test', role: 'member' }, session: s1 })
+  trace.invBob = await callHandler(h.invite, {
+    params: { id: wsId },
+    body: { email: 'bob@example.test', role: 'admin' },
+    session: s1,
+  })
+  trace.invBobIdem = await callHandler(h.invite, {
+    params: { id: wsId },
+    body: { email: 'BOB@example.test', role: 'member' },
+    session: s1,
+  })
   trace.listInvOwner = await callHandler(h.listInvites, { params: { id: wsId }, session: s1 })
   trace.acceptBadToken = await callHandler(h.accept, { body: { token: 'nope' }, session: s2 })
-  trace.acceptWrongEmail = await callHandler(h.accept, { body: { token: trace.invBob.data.token }, session: s3 })
-  trace.acceptBob = await callHandler(h.accept, { body: { token: trace.invBob.data.token }, session: s2 })
-  trace.acceptReuse = await callHandler(h.accept, { body: { token: trace.invBob.data.token }, session: s2 })
+  trace.acceptWrongEmail = await callHandler(h.accept, {
+    body: { token: trace.invBob.data.token },
+    session: s3,
+  })
+  trace.acceptBob = await callHandler(h.accept, {
+    body: { token: trace.invBob.data.token },
+    session: s2,
+  })
+  trace.acceptReuse = await callHandler(h.accept, {
+    body: { token: trace.invBob.data.token },
+    session: s2,
+  })
 
-  trace.adminEscalateInvite = await callHandler(h.invite, { params: { id: wsId }, body: { email: 'carol@example.test', role: 'owner' }, session: s2 })
-  trace.invCarol = await callHandler(h.invite, { params: { id: wsId }, body: { email: 'carol@example.test', role: 'member' }, session: s2 })
-  trace.acceptCarol = await callHandler(h.accept, { body: { token: trace.invCarol.data.token }, session: s3 })
+  trace.adminEscalateInvite = await callHandler(h.invite, {
+    params: { id: wsId },
+    body: { email: 'carol@example.test', role: 'owner' },
+    session: s2,
+  })
+  trace.invCarol = await callHandler(h.invite, {
+    params: { id: wsId },
+    body: { email: 'carol@example.test', role: 'member' },
+    session: s2,
+  })
+  trace.acceptCarol = await callHandler(h.accept, {
+    body: { token: trace.invCarol.data.token },
+    session: s3,
+  })
   trace.members = await callHandler(h.listAll, { params: { id: wsId }, session: s3 })
-  trace.memberDeniedUpdate = await callHandler(h.update, { params: { id: wsId }, body: { name: 'Hacked' }, session: s3 })
+  trace.memberDeniedUpdate = await callHandler(h.update, {
+    params: { id: wsId },
+    body: { name: 'Hacked' },
+    session: s3,
+  })
 
-  trace.adminDemoteOwner = await callHandler(h.updateRole, { params: { id: wsId, userId: U1 }, body: { role: 'member' }, session: s2 })
-  trace.lastOwnerDemote = await callHandler(h.updateRole, { params: { id: wsId, userId: U1 }, body: { role: 'admin' }, session: s1 })
-  trace.lastOwnerRemove = await callHandler(h.remove, { params: { id: wsId, userId: U1 }, session: s1 })
-  trace.promoteBobOwner = await callHandler(h.updateRole, { params: { id: wsId, userId: U2 }, body: { role: 'owner' }, session: s1 })
+  trace.adminDemoteOwner = await callHandler(h.updateRole, {
+    params: { id: wsId, userId: U1 },
+    body: { role: 'member' },
+    session: s2,
+  })
+  trace.lastOwnerDemote = await callHandler(h.updateRole, {
+    params: { id: wsId, userId: U1 },
+    body: { role: 'admin' },
+    session: s1,
+  })
+  trace.lastOwnerRemove = await callHandler(h.remove, {
+    params: { id: wsId, userId: U1 },
+    session: s1,
+  })
+  trace.promoteBobOwner = await callHandler(h.updateRole, {
+    params: { id: wsId, userId: U2 },
+    body: { role: 'owner' },
+    session: s1,
+  })
   trace.ownerLeaves = await callHandler(h.remove, { params: { id: wsId, userId: U1 }, session: s1 })
   trace.exOwnerRead = await callHandler(h.read, { params: { id: wsId }, session: s1 })
 
-  trace.invToRevoke = await callHandler(h.invite, { params: { id: wsId }, body: { email: 'temp@example.test', role: 'member' }, session: s2 })
-  trace.revoke = await callHandler(h.revoke, { params: { id: wsId, inviteId: trace.invToRevoke.data.id }, session: s2 })
+  trace.invToRevoke = await callHandler(h.invite, {
+    params: { id: wsId },
+    body: { email: 'temp@example.test', role: 'member' },
+    session: s2,
+  })
+  trace.revoke = await callHandler(h.revoke, {
+    params: { id: wsId, inviteId: trace.invToRevoke.data.id },
+    session: s2,
+  })
   trace.delDeniedMember = await callHandler(h.del, { params: { id: wsId }, session: s3 })
   trace.delOwner = await callHandler(h.del, { params: { id: wsId }, session: s2 })
   trace.readAfterDel = await callHandler(h.read, { params: { id: wsId }, session: s2 })
@@ -191,7 +272,10 @@ async function runProject() {
   await execSql('CREATE TABLE IF NOT EXISTS "users" ("id" UUID PRIMARY KEY, "email" TEXT NOT NULL)')
   await execSql(fs.readFileSync(path.join(PKG_BASE, 'project/src/__setup__/projects.sql'), 'utf8'))
   await db.query('INSERT INTO "users" ("id", "email") VALUES ($1, $2), ($3, $4)', [
-    U1, 'owner@example.test', U2, 'bob@example.test',
+    U1,
+    'owner@example.test',
+    U2,
+    'bob@example.test',
   ])
   const h = project.requestHandlerMap
   const s1 = { userId: U1 }
@@ -200,13 +284,24 @@ async function runProject() {
 
   trace.unauth = await callHandler(h.create, { body: { name: 'App', projectType: 'api' } })
   trace.missingFields = await callHandler(h.create, { body: { name: 'App' }, session: s1 })
-  trace.invalidType = await callHandler(h.create, { body: { name: 'App', projectType: 'invalid' }, session: s1 })
+  trace.invalidType = await callHandler(h.create, {
+    body: { name: 'App', projectType: 'invalid' },
+    session: s1,
+  })
   trace.c1 = await callHandler(h.create, {
-    body: { name: 'My App', projectType: 'full-stack', framework: 'react', packages: ['@molecule/api-bond'] },
+    body: {
+      name: 'My App',
+      projectType: 'full-stack',
+      framework: 'react',
+      packages: ['@molecule/api-bond'],
+    },
     session: s1,
   })
   const pId = trace.c1.data.id
-  trace.c2 = await callHandler(h.create, { body: { name: 'My App', projectType: 'api' }, session: s1 })
+  trace.c2 = await callHandler(h.create, {
+    body: { name: 'My App', projectType: 'api' },
+    session: s1,
+  })
   trace.listU1 = await callHandler(h.list, { session: s1 })
   trace.listU2 = await callHandler(h.list, { session: s2 })
   trace.readOwner = await callHandler(h.read, { params: { id: pId }, session: s1 })
@@ -223,7 +318,12 @@ async function runProject() {
   })
   trace.patch2 = await callHandler(h.update, {
     params: { id: pId },
-    body: { settings: { effort: 'high' }, envVars: { BAR: '2' }, sandboxStatus: 'running', name: 'Renamed' },
+    body: {
+      settings: { effort: 'high' },
+      envVars: { BAR: '2' },
+      sandboxStatus: 'running',
+      name: 'Renamed',
+    },
     session: s1,
   })
   trace.del = await callHandler(h.del, { params: { id: pId }, session: s1 })
@@ -241,7 +341,10 @@ async function runTemplate() {
   const trace = {}
 
   trace.unauth = await callHandler(h.list, {})
-  trace.invalid = await callHandler(h.create, { body: { resourceType: 'doc', slug: 'BAD!', name: '' }, session: s1 })
+  trace.invalid = await callHandler(h.create, {
+    body: { resourceType: 'doc', slug: 'BAD!', name: '' },
+    session: s1,
+  })
   trace.createPriv = await callHandler(h.create, {
     body: {
       resourceType: 'doc',
@@ -287,7 +390,11 @@ async function runTemplate() {
   trace.listU2CreatedByU1 = await callHandler(h.list, { query: { createdBy: U1 }, session: s2 })
   trace.listTags = await callHandler(h.list, { query: { tags: 'featured' }, session: s2 })
 
-  trace.instPrivOther = await callHandler(h.instantiate, { params: { id: privId }, body: { variables: { name: 'Bob' } }, session: s2 })
+  trace.instPrivOther = await callHandler(h.instantiate, {
+    params: { id: privId },
+    body: { variables: { name: 'Bob' } },
+    session: s2,
+  })
   trace.instPubPartial = await callHandler(h.instantiate, {
     params: { id: pubId },
     body: { variables: { name: 'Ada', empty: null } },
@@ -299,9 +406,17 @@ async function runTemplate() {
     session: s2,
   })
 
-  trace.updateOther = await callHandler(h.update, { params: { id: pubId }, body: { name: 'Steal' }, session: s2 })
+  trace.updateOther = await callHandler(h.update, {
+    params: { id: pubId },
+    body: { name: 'Steal' },
+    session: s2,
+  })
   trace.updateNoop = await callHandler(h.update, { params: { id: pubId }, body: {}, session: s1 })
-  trace.updateBump = await callHandler(h.update, { params: { id: pubId }, body: { name: 'Public Doc v2', tags: ['v2'] }, session: s1 })
+  trace.updateBump = await callHandler(h.update, {
+    params: { id: pubId },
+    body: { name: 'Public Doc v2', tags: ['v2'] },
+    session: s1,
+  })
   trace.delOther = await callHandler(h.del, { params: { id: pubId }, session: s2 })
   trace.delOwner = await callHandler(h.del, { params: { id: pubId }, session: s1 })
   trace.delMissing = await callHandler(h.del, { params: { id: pubId }, session: s1 })
@@ -319,9 +434,18 @@ async function runFeatureFlag() {
   const trace = {}
 
   trace.unauth = await call('GET', '/')
-  trace.invalidCreate = await call('POST', '/', { body: { key: 'bad key!', name: '' }, session: s1 })
+  trace.invalidCreate = await call('POST', '/', {
+    body: { key: 'bad key!', name: '' },
+    session: s1,
+  })
   trace.create1 = await call('POST', '/', {
-    body: { key: 'new-checkout', name: 'New Checkout', flag_type: 'boolean', rollout_percentage: 25, environment: 'staging' },
+    body: {
+      key: 'new-checkout',
+      name: 'New Checkout',
+      flag_type: 'boolean',
+      rollout_percentage: 25,
+      environment: 'staging',
+    },
     session: s1,
   })
   const fId = trace.create1.data.id
@@ -330,7 +454,10 @@ async function runFeatureFlag() {
     session: s1,
   })
   trace.listAll = await call('GET', '/', { session: s1 })
-  trace.listEnv = await call('GET', '/', { query: { environment: 'staging', page: '1', limit: '10' }, session: s1 })
+  trace.listEnv = await call('GET', '/', {
+    query: { environment: 'staging', page: '1', limit: '10' },
+    session: s1,
+  })
   trace.getOwner = await call('GET', `/${fId}`, { session: s1 })
   trace.getOther = await call('GET', `/${fId}`, { session: s2 })
   trace.update = await call('PUT', `/${fId}`, {
@@ -342,7 +469,13 @@ async function runFeatureFlag() {
     session: s1,
   })
   trace.addRule2 = await call('POST', `/${fId}/rules`, {
-    body: { attribute: 'email', operator: 'endsWith', value: '@mol.dev', serve_value: true, priority: 5 },
+    body: {
+      attribute: 'email',
+      operator: 'endsWith',
+      value: '@mol.dev',
+      serve_value: true,
+      priority: 5,
+    },
     session: s1,
   })
   trace.listRules = await call('GET', `/${fId}/rules`, { session: s1 })
@@ -376,10 +509,21 @@ async function runStatusPage() {
   const trace = {}
 
   trace.initialStatus = await callHandler(h.getStatus, {})
-  trace.anonCreateDenied = await callHandler(h.createService, { body: { name: 'API', url: 'https://api.example.com' } })
-  trace.userCreateDenied = await callHandler(h.createService, { body: { name: 'API', url: 'https://api.example.com' }, session: normal })
-  trace.badUrlFtp = await callHandler(h.createService, { body: { name: 'FTP', url: 'ftp://example.com' }, session: admin })
-  trace.badUrlCreds = await callHandler(h.createService, { body: { name: 'Cred', url: 'https://u:p@example.com' }, session: admin })
+  trace.anonCreateDenied = await callHandler(h.createService, {
+    body: { name: 'API', url: 'https://api.example.com' },
+  })
+  trace.userCreateDenied = await callHandler(h.createService, {
+    body: { name: 'API', url: 'https://api.example.com' },
+    session: normal,
+  })
+  trace.badUrlFtp = await callHandler(h.createService, {
+    body: { name: 'FTP', url: 'ftp://example.com' },
+    session: admin,
+  })
+  trace.badUrlCreds = await callHandler(h.createService, {
+    body: { name: 'Cred', url: 'https://u:p@example.com' },
+    session: admin,
+  })
 
   trace.svc1 = await callHandler(h.createService, {
     body: { name: 'API', url: 'https://api.example.com/health', groupName: 'Core' },
@@ -397,23 +541,62 @@ async function runStatusPage() {
     session: admin,
   })
 
-  await db.create('checks', { serviceId: svc1Id, status: 'up', httpStatus: 200, latencyMs: 42, checkedAt: '2026-06-01T10:00:00.000Z' })
-  await db.create('checks', { serviceId: svc2Id, status: 'degraded', httpStatus: 200, latencyMs: 850, checkedAt: '2026-06-01T10:00:00.000Z' })
+  await db.create('checks', {
+    serviceId: svc1Id,
+    status: 'up',
+    httpStatus: 200,
+    latencyMs: 42,
+    checkedAt: '2026-06-01T10:00:00.000Z',
+  })
+  await db.create('checks', {
+    serviceId: svc2Id,
+    status: 'degraded',
+    httpStatus: 200,
+    latencyMs: 850,
+    checkedAt: '2026-06-01T10:00:00.000Z',
+  })
   trace.statusDegraded = await callHandler(h.getStatus, {})
-  await db.create('checks', { serviceId: svc2Id, status: 'down', httpStatus: 503, latencyMs: 1200, error: '503', checkedAt: '2026-06-01T10:05:00.000Z' })
+  await db.create('checks', {
+    serviceId: svc2Id,
+    status: 'down',
+    httpStatus: 503,
+    latencyMs: 1200,
+    error: '503',
+    checkedAt: '2026-06-01T10:05:00.000Z',
+  })
   trace.statusDown = await callHandler(h.getStatus, {})
   trace.listServices = await callHandler(h.listServices, {})
   trace.getService = await callHandler(h.getService, { params: { id: svc2Id } })
 
-  await db.create('uptimeWindows', { serviceId: svc1Id, window: '24h', uptimePct: 99.95, totalChecks: 100, upChecks: 99, avgLatencyMs: 45.5 })
+  await db.create('uptimeWindows', {
+    serviceId: svc1Id,
+    window: '24h',
+    uptimePct: 99.95,
+    totalChecks: 100,
+    upChecks: 99,
+    avgLatencyMs: 45.5,
+  })
   trace.uptimeFiltered = await callHandler(h.getUptime, { query: { serviceId: svc1Id } })
 
   trace.incMissingSvc = await callHandler(h.createIncident, {
-    body: { serviceId: MISSING_UUID, title: 'Outage', severity: 'major', status: 'investigating', startedAt: '2026-06-01T10:05:00.000Z' },
+    body: {
+      serviceId: MISSING_UUID,
+      title: 'Outage',
+      severity: 'major',
+      status: 'investigating',
+      startedAt: '2026-06-01T10:05:00.000Z',
+    },
     session: admin,
   })
   trace.incCreate = await callHandler(h.createIncident, {
-    body: { serviceId: svc2Id, title: 'Web Down', description: '503s', severity: 'critical', status: 'investigating', startedAt: '2026-06-01T10:05:00.000Z' },
+    body: {
+      serviceId: svc2Id,
+      title: 'Web Down',
+      description: '503s',
+      severity: 'critical',
+      status: 'investigating',
+      startedAt: '2026-06-01T10:05:00.000Z',
+    },
     session: admin,
   })
   const incId = trace.incCreate.data.props.id
@@ -437,12 +620,28 @@ async function runSubscriber() {
   const normal = { userId: U2 }
   const trace = {}
 
-  trace.unauthSub = await callHandler(h.subscribe, { body: { channel: 'email', address: 'a@b.com' } })
-  trace.forbiddenSub = await callHandler(h.subscribe, { body: { channel: 'email', address: 'a@b.com' }, session: normal })
-  trace.badChannel = await callHandler(h.subscribe, { body: { channel: 'fax', address: '123' }, session: admin })
-  trace.badEmail = await callHandler(h.subscribe, { body: { channel: 'email', address: 'not-email' }, session: admin })
+  trace.unauthSub = await callHandler(h.subscribe, {
+    body: { channel: 'email', address: 'a@b.com' },
+  })
+  trace.forbiddenSub = await callHandler(h.subscribe, {
+    body: { channel: 'email', address: 'a@b.com' },
+    session: normal,
+  })
+  trace.badChannel = await callHandler(h.subscribe, {
+    body: { channel: 'fax', address: '123' },
+    session: admin,
+  })
+  trace.badEmail = await callHandler(h.subscribe, {
+    body: { channel: 'email', address: 'not-email' },
+    session: admin,
+  })
   trace.subEmail = await callHandler(h.subscribe, {
-    body: { channel: 'email', address: 'alice@example.test', topic: 'incidents', metadata: { locale: 'en' } },
+    body: {
+      channel: 'email',
+      address: 'alice@example.test',
+      topic: 'incidents',
+      metadata: { locale: 'en' },
+    },
     session: admin,
   })
   trace.dupEmail = await callHandler(h.subscribe, {
@@ -472,7 +671,10 @@ async function runSubscriber() {
   trace.listForbidden = await callHandler(h.list, { session: normal })
   trace.listBadFilter = await callHandler(h.list, { query: { channel: 'carrier' }, session: admin })
   trace.listAll = await callHandler(h.list, { query: { page: '1', limit: '10' }, session: admin })
-  trace.listFiltered = await callHandler(h.list, { query: { channel: 'sms', topic: 'alerts' }, session: admin })
+  trace.listFiltered = await callHandler(h.list, {
+    query: { channel: 'sms', topic: 'alerts' },
+    session: admin,
+  })
   trace.readSub = await callHandler(h.read, { params: { id: subId }, session: admin })
   trace.delSub = await callHandler(h.del, { params: { id: subId }, session: admin })
   trace.delMissing = await callHandler(h.del, { params: { id: subId }, session: admin })
@@ -491,14 +693,23 @@ async function runForumThread() {
   const trace = {}
 
   trace.unauthCreate = await call('POST', '/', { body: { title: 'Hi', body: 'Body' } })
-  trace.create1 = await call('POST', '/', { body: { title: 'Hello Forum!', body: 'First post' }, session: s1 })
+  trace.create1 = await call('POST', '/', {
+    body: { title: 'Hello Forum!', body: 'First post' },
+    session: s1,
+  })
   const t1 = trace.create1.data.id
-  trace.create2 = await call('POST', '/', { body: { title: 'Second Topic', body: 'More discussion' }, session: s2 })
+  trace.create2 = await call('POST', '/', {
+    body: { title: 'Second Topic', body: 'More discussion' },
+    session: s2,
+  })
   const t2 = trace.create2.data.id
 
   trace.get1 = await call('GET', `/${t1}`)
   trace.get2 = await call('GET', `/${t1}`)
-  trace.reply1 = await call('POST', `/${t1}/replies`, { body: { body: 'Great thread' }, session: s2 })
+  trace.reply1 = await call('POST', `/${t1}/replies`, {
+    body: { body: 'Great thread' },
+    session: s2,
+  })
   const r1 = trace.reply1.data.id
   trace.replyNested = await call('POST', `/${t1}/replies`, {
     body: { body: 'Nested reply', parent_reply_id: r1 },
@@ -518,9 +729,18 @@ async function runForumThread() {
 
   trace.authorCannotPin = await call('PUT', `/${t1}`, { body: { is_pinned: true }, session: s1 })
   trace.otherCannotEdit = await call('PUT', `/${t1}`, { body: { title: 'Stolen' }, session: s2 })
-  trace.authorEdit = await call('PUT', `/${t1}`, { body: { title: 'Hello Forum (Edited)' }, session: s1 })
-  trace.modPinAndLock = await call('PUT', `/${t1}`, { body: { is_pinned: true, status: 'locked' }, session: mod })
-  trace.replyLocked = await call('POST', `/${t1}/replies`, { body: { body: 'Too late' }, session: s2 })
+  trace.authorEdit = await call('PUT', `/${t1}`, {
+    body: { title: 'Hello Forum (Edited)' },
+    session: s1,
+  })
+  trace.modPinAndLock = await call('PUT', `/${t1}`, {
+    body: { is_pinned: true, status: 'locked' },
+    session: mod,
+  })
+  trace.replyLocked = await call('POST', `/${t1}/replies`, {
+    body: { body: 'Too late' },
+    session: s2,
+  })
   trace.listPinned = await call('GET', '/', { query: { sort: 'pinned' } })
   trace.listTop = await call('GET', '/', { query: { sort: 'top' } })
 

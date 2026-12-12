@@ -17,20 +17,22 @@ const capture = async (fn) => {
 }
 
 const makeHttpClient = (queue, calls) => {
-  const respond = (method) => async (...args) => {
-    calls.push([method, ...args])
-    const next = queue.shift()
-    if (next?.httpError) {
-      throw Object.assign(new Error(next.message || 'upstream error'), {
-        response: next.httpError,
-        ...(next.code ? { code: next.code } : {}),
-      })
+  const respond =
+    (method) =>
+    async (...args) => {
+      calls.push([method, ...args])
+      const next = queue.shift()
+      if (next?.httpError) {
+        throw Object.assign(new Error(next.message || 'upstream error'), {
+          response: next.httpError,
+          ...(next.code ? { code: next.code } : {}),
+        })
+      }
+      if (next?.throwError) {
+        throw Object.assign(new Error(next.throwError), next.code ? { code: next.code } : {})
+      }
+      return { data: next }
     }
-    if (next?.throwError) {
-      throw Object.assign(new Error(next.throwError), next.code ? { code: next.code } : {})
-    }
-    return { data: next }
-  }
   return {
     get: respond('get'),
     post: respond('post'),
@@ -106,7 +108,12 @@ const runCalendarGoogle = async () => {
       30,
     ),
     invalid: calendarGoogle.computeFreeSlots([], 'bad', '2025-05-01T16:00:00Z', 30),
-    zeroDuration: calendarGoogle.computeFreeSlots([], '2025-05-01T09:00:00Z', '2025-05-01T16:00:00Z', 0),
+    zeroDuration: calendarGoogle.computeFreeSlots(
+      [],
+      '2025-05-01T09:00:00Z',
+      '2025-05-01T16:00:00Z',
+      0,
+    ),
   }
 
   const cases = []
@@ -118,18 +125,34 @@ const runCalendarGoogle = async () => {
     cases.push({ name, op, args, replies, customOpts, calls, outcome })
   }
 
-  await runOp('listCalendars', 'listCalendars', [creds], [
-    {
-      items: [
-        { id: 'primary', summary: 'Main', description: 'Work', timeZone: 'UTC', primary: true, accessRole: 'owner' },
-        { id: 'team@example.com', summary: 'Team', primary: false },
-      ],
-    },
-  ])
+  await runOp(
+    'listCalendars',
+    'listCalendars',
+    [creds],
+    [
+      {
+        items: [
+          {
+            id: 'primary',
+            summary: 'Main',
+            description: 'Work',
+            timeZone: 'UTC',
+            primary: true,
+            accessRole: 'owner',
+          },
+          { id: 'team@example.com', summary: 'Team', primary: false },
+        ],
+      },
+    ],
+  )
   await runOp(
     'listEvents',
     'listEvents',
-    [creds, 'alice@example.com', { timeMin: '2025-05-01T00:00:00Z', timeMax: '2025-05-02T00:00:00Z', maxResults: 10 }],
+    [
+      creds,
+      'alice@example.com',
+      { timeMin: '2025-05-01T00:00:00Z', timeMax: '2025-05-02T00:00:00Z', maxResults: 10 },
+    ],
     [
       {
         items: [
@@ -141,7 +164,12 @@ const runCalendarGoogle = async () => {
             start: { dateTime: '2025-05-01T09:00:00Z', timeZone: 'UTC' },
             end: { dateTime: '2025-05-01T09:30:00Z', timeZone: 'UTC' },
             attendees: [
-              { email: 'bob@example.com', displayName: 'Bob', optional: true, responseStatus: 'accepted' },
+              {
+                email: 'bob@example.com',
+                displayName: 'Bob',
+                optional: true,
+                responseStatus: 'accepted',
+              },
               { displayName: 'NoEmail' },
             ],
             status: 'confirmed',
@@ -186,14 +214,33 @@ const runCalendarGoogle = async () => {
   await runOp(
     'createAllDay',
     'createEvent',
-    [creds, 'primary', { summary: 'Offsite', start: '2025-05-03', end: '2025-05-04', allDay: true }],
-    [{ id: 'allday-1', summary: 'Offsite', start: { date: '2025-05-03' }, end: { date: '2025-05-04' } }],
+    [
+      creds,
+      'primary',
+      { summary: 'Offsite', start: '2025-05-03', end: '2025-05-04', allDay: true },
+    ],
+    [
+      {
+        id: 'allday-1',
+        summary: 'Offsite',
+        start: { date: '2025-05-03' },
+        end: { date: '2025-05-04' },
+      },
+    ],
   )
   await runOp(
     'updateEvent',
     'updateEvent',
     [creds, 'primary', 'ev/1', { summary: 'Updated', location: 'Room B' }],
-    [{ id: 'ev/1', summary: 'Updated', location: 'Room B', start: { dateTime: '2025-05-01T12:00:00Z' }, end: { dateTime: '2025-05-01T13:00:00Z' } }],
+    [
+      {
+        id: 'ev/1',
+        summary: 'Updated',
+        location: 'Room B',
+        start: { dateTime: '2025-05-01T12:00:00Z' },
+        end: { dateTime: '2025-05-01T13:00:00Z' },
+      },
+    ],
   )
   await runOp('deleteEvent', 'deleteEvent', [creds, 'primary', 'ev/1'], [null])
   await runOp(
@@ -202,29 +249,49 @@ const runCalendarGoogle = async () => {
     [
       creds,
       ['alice@example.com', 'bob@example.com'],
-      { timeMin: '2025-05-01T09:00:00Z', timeMax: '2025-05-01T12:00:00Z', durationMinutes: 60, timeZone: 'UTC' },
+      {
+        timeMin: '2025-05-01T09:00:00Z',
+        timeMax: '2025-05-01T12:00:00Z',
+        durationMinutes: 60,
+        timeZone: 'UTC',
+      },
     ],
     [
       {
         calendars: {
-          'alice@example.com': { busy: [{ start: '2025-05-01T10:00:00Z', end: '2025-05-01T11:00:00Z' }] },
+          'alice@example.com': {
+            busy: [{ start: '2025-05-01T10:00:00Z', end: '2025-05-01T11:00:00Z' }],
+          },
           'bob@example.com': { busy: [] },
         },
       },
     ],
   )
-  await runOp('proactiveRefresh', 'listCalendars', [expiredCreds], [
-    { access_token: 'at-fresh', expires_in: 3600 },
-    { items: [{ id: 'primary', summary: 'Refreshed' }] },
-  ])
-  await runOp('retry401', 'listCalendars', [creds], [
-    { httpError: { status: 401 }, message: 'expired at-1' },
-    { access_token: 'at-retried', expires_in: 1800 },
-    { items: [{ id: 'primary', summary: 'After401' }] },
-  ])
-  await runOp('non401Error', 'listCalendars', [creds], [
-    { httpError: { status: 503 }, code: 'ECONNRESET', message: 'secret leak at-1' },
-  ])
+  await runOp(
+    'proactiveRefresh',
+    'listCalendars',
+    [expiredCreds],
+    [
+      { access_token: 'at-fresh', expires_in: 3600 },
+      { items: [{ id: 'primary', summary: 'Refreshed' }] },
+    ],
+  )
+  await runOp(
+    'retry401',
+    'listCalendars',
+    [creds],
+    [
+      { httpError: { status: 401 }, message: 'expired at-1' },
+      { access_token: 'at-retried', expires_in: 1800 },
+      { items: [{ id: 'primary', summary: 'After401' }] },
+    ],
+  )
+  await runOp(
+    'non401Error',
+    'listCalendars',
+    [creds],
+    [{ httpError: { status: 503 }, code: 'ECONNRESET', message: 'secret leak at-1' }],
+  )
   await runOp('emptyRefreshTokenResp', 'listCalendars', [expiredCreds], [{ access_token: '' }])
   delete process.env.OAUTH_GOOGLE_CLIENT_ID
   delete process.env.OAUTH_GOOGLE_CLIENT_SECRET
@@ -264,21 +331,31 @@ const runCalendarMicrosoft = async () => {
     cases.push({ name, op, args, replies, customOpts, calls, outcome })
   }
 
-  await runOp('listCalendars', 'listCalendars', [creds], [
-    {
-      value: [
-        { id: 'c1', name: 'Calendar', isDefaultCalendar: true, canEdit: true },
-        { id: 'c2', description: 'Shared', isDefaultCalendar: false, canEdit: false },
-      ],
-    },
-  ])
+  await runOp(
+    'listCalendars',
+    'listCalendars',
+    [creds],
+    [
+      {
+        value: [
+          { id: 'c1', name: 'Calendar', isDefaultCalendar: true, canEdit: true },
+          { id: 'c2', description: 'Shared', isDefaultCalendar: false, canEdit: false },
+        ],
+      },
+    ],
+  )
   await runOp(
     'listEvents',
     'listEvents',
     [
       creds,
       'cal/1',
-      { timeMin: '2025-05-01T00:00:00Z', timeMax: '2025-05-02T00:00:00Z', maxResults: 5, orderBy: 'updated' },
+      {
+        timeMin: '2025-05-01T00:00:00Z',
+        timeMax: '2025-05-02T00:00:00Z',
+        maxResults: 5,
+        orderBy: 'updated',
+      },
     ],
     [
       {
@@ -294,7 +371,11 @@ const runCalendarMicrosoft = async () => {
             isAllDay: false,
             showAs: 'busy',
             attendees: [
-              { type: 'optional', emailAddress: { address: 'bob@example.com', name: 'Bob' }, status: { response: 'accepted' } },
+              {
+                type: 'optional',
+                emailAddress: { address: 'bob@example.com', name: 'Bob' },
+                status: { response: 'accepted' },
+              },
               { type: 'required', emailAddress: {} },
             ],
             onlineMeeting: { joinUrl: 'https://teams.example/j1' },
@@ -346,7 +427,12 @@ const runCalendarMicrosoft = async () => {
   await runOp(
     'updateEvent',
     'updateEvent',
-    [creds, 'cal/1', 'ev/2', { summary: 'Moved', start: '2025-05-04', end: '2025-05-05', allDay: true }],
+    [
+      creds,
+      'cal/1',
+      'ev/2',
+      { summary: 'Moved', start: '2025-05-04', end: '2025-05-05', allDay: true },
+    ],
     [
       {
         id: 'ev/2',
@@ -373,8 +459,16 @@ const runCalendarMicrosoft = async () => {
           {
             scheduleId: 'alice@contoso.com',
             scheduleItems: [
-              { status: 'free', start: { dateTime: '2025-05-01T09:00:00', timeZone: 'UTC' }, end: { dateTime: '2025-05-01T10:00:00', timeZone: 'UTC' } },
-              { status: 'busy', start: { dateTime: '2025-05-01T10:00:00', timeZone: 'UTC' }, end: { dateTime: '2025-05-01T11:00:00', timeZone: 'UTC' } },
+              {
+                status: 'free',
+                start: { dateTime: '2025-05-01T09:00:00', timeZone: 'UTC' },
+                end: { dateTime: '2025-05-01T10:00:00', timeZone: 'UTC' },
+              },
+              {
+                status: 'busy',
+                start: { dateTime: '2025-05-01T10:00:00', timeZone: 'UTC' },
+                end: { dateTime: '2025-05-01T11:00:00', timeZone: 'UTC' },
+              },
             ],
           },
           { scheduleId: 'bob@contoso.com', scheduleItems: [] },
@@ -382,18 +476,27 @@ const runCalendarMicrosoft = async () => {
       },
     ],
   )
-  await runOp('proactiveRefreshRotatesRefreshToken', 'listCalendars', [expiredCreds], [
-    { access_token: 'ms-at-fresh', refresh_token: 'ms-rt-rotated', expires_in: 3600 },
-    { value: [{ id: 'c1', name: 'Rotated' }] },
-  ])
-  await runOp('retry401', 'listCalendars', [creds], [
-    { httpError: { status: 401 } },
-    { access_token: 'ms-at-2', expires_in: 1200 },
-    { value: [] },
-  ])
-  await runOp('errorSanitized', 'deleteEvent', [creds, 'cal/1', 'ev/2'], [
-    { httpError: { status: 500 }, code: 'ETIMEDOUT', message: 'token ms-at-1' },
-  ])
+  await runOp(
+    'proactiveRefreshRotatesRefreshToken',
+    'listCalendars',
+    [expiredCreds],
+    [
+      { access_token: 'ms-at-fresh', refresh_token: 'ms-rt-rotated', expires_in: 3600 },
+      { value: [{ id: 'c1', name: 'Rotated' }] },
+    ],
+  )
+  await runOp(
+    'retry401',
+    'listCalendars',
+    [creds],
+    [{ httpError: { status: 401 } }, { access_token: 'ms-at-2', expires_in: 1200 }, { value: [] }],
+  )
+  await runOp(
+    'errorSanitized',
+    'deleteEvent',
+    [creds, 'cal/1', 'ev/2'],
+    [{ httpError: { status: 500 }, code: 'ETIMEDOUT', message: 'token ms-at-1' }],
+  )
 
   Date.now = realDateNow
   return { nowMs: NOW_MS, providerOpts, cases }
@@ -464,7 +567,15 @@ const runWearableFitbit = async () => {
       const conn = await prov.connect('u1', 'auth-code-1')
       return { started, conn }
     },
-    [{ access_token: 'fb-at-1', refresh_token: 'fb-rt-1', expires_in: 3600, scope: 'activity sleep', user_id: 'FB123' }],
+    [
+      {
+        access_token: 'fb-at-1',
+        refresh_token: 'fb-rt-1',
+        expires_in: 3600,
+        scope: 'activity sleep',
+        user_id: 'FB123',
+      },
+    ],
   )
   await runScenario(
     'publicClientConnectWithVerifier',
@@ -546,7 +657,12 @@ const runWearableFitbit = async () => {
             minutesAsleep: 390,
             timeInBed: 420,
             levels: {
-              summary: { wake: { minutes: 30 }, light: { minutes: 200 }, deep: { minutes: 100 }, rem: { minutes: 90 } },
+              summary: {
+                wake: { minutes: 30 },
+                light: { minutes: 200 },
+                deep: { minutes: 100 },
+                rem: { minutes: 90 },
+              },
               data: [
                 { dateTime: '2025-05-01T00:00:00Z', level: 'light', seconds: 1800 },
                 { dateTime: 'bad-date', level: 'deep', seconds: 600 },
@@ -607,19 +723,39 @@ const runWearableFitbit = async () => {
     (prov) => prov.getDailyActivity('u1', '2025-05-01'),
     [
       { httpError: { status: 401 } },
-      { access_token: 'fb-at-3', refresh_token: 'fb-rt-3', expires_in: 7200, scope: 'activity weight' },
+      {
+        access_token: 'fb-at-3',
+        refresh_token: 'fb-rt-3',
+        expires_in: 7200,
+        scope: 'activity weight',
+      },
       { summary: { steps: 200 } },
     ],
     validConn,
   )
-  await runScenario('refreshConnection', (prov) => prov.refreshConnection('u1'), [
-    { access_token: 'fb-at-4', refresh_token: 'fb-rt-4', expires_in: 3600 },
-  ], validConn)
-  await runScenario('disconnectRevokeFailsStillRemoves', (prov) => prov.disconnect('u1'), [
-    { httpError: { status: 500 }, message: 'leak fb-at-1' },
-  ], validConn)
-  await runScenario('missingConnection', (prov) => prov.getDailyActivity('nobody', '2025-05-01'), [])
-  await runScenario('malformedTokenResp', (prov) => prov.refreshConnection('u1'), [{ access_token: 'only' }], validConn)
+  await runScenario(
+    'refreshConnection',
+    (prov) => prov.refreshConnection('u1'),
+    [{ access_token: 'fb-at-4', refresh_token: 'fb-rt-4', expires_in: 3600 }],
+    validConn,
+  )
+  await runScenario(
+    'disconnectRevokeFailsStillRemoves',
+    (prov) => prov.disconnect('u1'),
+    [{ httpError: { status: 500 }, message: 'leak fb-at-1' }],
+    validConn,
+  )
+  await runScenario(
+    'missingConnection',
+    (prov) => prov.getDailyActivity('nobody', '2025-05-01'),
+    [],
+  )
+  await runScenario(
+    'malformedTokenResp',
+    (prov) => prov.refreshConnection('u1'),
+    [{ access_token: 'only' }],
+    validConn,
+  )
 
   return { nowMs: NOW_MS, baseOpts, initErrors, mappers, cases }
 }
@@ -683,7 +819,14 @@ const runWearableOura = async () => {
       const conn = await prov.connect('u1', 'oura-code-1')
       return { started, conn }
     },
-    [{ access_token: 'oura-at-1', refresh_token: 'oura-rt-1', expires_in: 3600, scope: 'daily sleep' }],
+    [
+      {
+        access_token: 'oura-at-1',
+        refresh_token: 'oura-rt-1',
+        expires_in: 3600,
+        scope: 'daily sleep',
+      },
+    ],
   )
 
   const validConn = {
@@ -719,7 +862,12 @@ const runWearableOura = async () => {
     ],
     validConn,
   )
-  await runScenario('getDailyActivityEmpty', (prov) => prov.getDailyActivity('u1', '2025-05-02'), [{ data: [] }], validConn)
+  await runScenario(
+    'getDailyActivityEmpty',
+    (prov) => prov.getDailyActivity('u1', '2025-05-02'),
+    [{ data: [] }],
+    validConn,
+  )
   await runScenario(
     'getDailySleep',
     (prov) => prov.getDailySleep('u1', '2025-05-01'),
@@ -769,8 +917,18 @@ const runWearableOura = async () => {
     ],
     validConn,
   )
-  await runScenario('getDailyHeartRateEmpty', (prov) => prov.getDailyHeartRate('u1', '2025-05-02'), [{ data: [] }], validConn)
-  await runScenario('getWeight', (prov) => prov.getWeight('u1', { start: '2025-05-01', end: '2025-05-07' }), [], validConn)
+  await runScenario(
+    'getDailyHeartRateEmpty',
+    (prov) => prov.getDailyHeartRate('u1', '2025-05-02'),
+    [{ data: [] }],
+    validConn,
+  )
+  await runScenario(
+    'getWeight',
+    (prov) => prov.getWeight('u1', { start: '2025-05-01', end: '2025-05-07' }),
+    [],
+    validConn,
+  )
   await runScenario(
     'proactiveRefresh',
     (prov) => prov.getDailyActivity('u1', '2025-05-01'),
@@ -790,13 +948,23 @@ const runWearableOura = async () => {
     ],
     validConn,
   )
-  await runScenario('refreshConnection', (prov) => prov.refreshConnection('u1'), [
-    { access_token: 'oura-at-4', refresh_token: 'oura-rt-4' },
-  ], validConn)
-  await runScenario('disconnectRevokeFailsStillRemoves', (prov) => prov.disconnect('u1'), [
-    { httpError: { status: 502 }, message: 'leak oura-at-1' },
-  ], validConn)
-  await runScenario('missingConnection', (prov) => prov.getDailyActivity('nobody', '2025-05-01'), [])
+  await runScenario(
+    'refreshConnection',
+    (prov) => prov.refreshConnection('u1'),
+    [{ access_token: 'oura-at-4', refresh_token: 'oura-rt-4' }],
+    validConn,
+  )
+  await runScenario(
+    'disconnectRevokeFailsStillRemoves',
+    (prov) => prov.disconnect('u1'),
+    [{ httpError: { status: 502 }, message: 'leak oura-at-1' }],
+    validConn,
+  )
+  await runScenario(
+    'missingConnection',
+    (prov) => prov.getDailyActivity('nobody', '2025-05-01'),
+    [],
+  )
 
   return { nowMs: NOW_MS, baseOpts, initErrors, mappers, cases }
 }

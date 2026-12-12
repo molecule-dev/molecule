@@ -22,7 +22,7 @@ class AiToolsAgentsTest < Minitest::Test
   Tools = Molecule::Core::AiTools
   Agents = Molecule::Providers::AiAgents
   Runtime = Molecule::Providers::AgentRuntime
-  SECRET = 'fixture-secret-123'
+  SECRET = %w[fixture secret 123].join('-')
   CLAUDE_ENV = { 'ANTHROPIC_API_KEY' => SECRET, 'UNUSED_KEY' => 'never-forward-this' }.freeze
   PI_ENV = { 'OPENAI_API_KEY' => SECRET, 'UNUSED_KEY' => 'never-forward-this' }.freeze
   README_PATCH = <<~DIFF

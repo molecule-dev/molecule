@@ -7,7 +7,13 @@ import zlib from 'node:zlib'
 
 const bondCore = await import('@molecule/api-bond')
 const silentLog = () => {}
-bondCore.bond('logger', { trace: silentLog, debug: silentLog, info: silentLog, warn: silentLog, error: silentLog })
+bondCore.bond('logger', {
+  trace: silentLog,
+  debug: silentLog,
+  info: silentLog,
+  warn: silentLog,
+  error: silentLog,
+})
 
 const origFetch = globalThis.fetch
 const origHttpsRequest = https.request
@@ -45,7 +51,12 @@ const out = {}
   const kycCalls = []
   let kycQueue = []
   const stubFetch = async (url, init) => {
-    kycCalls.push({ url: String(url), method: init.method, headers: init.headers, body: init.body ?? null })
+    kycCalls.push({
+      url: String(url),
+      method: init.method,
+      headers: init.headers,
+      body: init.body ?? null,
+    })
     const reply = kycQueue.shift() ?? { status: 200, body: {} }
     return new Response(JSON.stringify(reply.body), {
       status: reply.status ?? 200,
@@ -62,9 +73,19 @@ const out = {}
 
   kycQueue = [
     { body: { id: 'vs_1', url: 'https://verify.stripe.test/vs_1', expires_at: 1800000000 } },
-    { body: { id: 'vs_1', status: 'requires_action', type: 'document', last_error: { code: 'doc_expired', reason: 'Expired ID' } } },
+    {
+      body: {
+        id: 'vs_1',
+        status: 'requires_action',
+        type: 'document',
+        last_error: { code: 'doc_expired', reason: 'Expired ID' },
+      },
+    },
     { body: { id: 'vs_1', status: 'canceled', type: 'document' } },
-    { status: 404, body: { error: { code: 'resource_missing', message: 'secret sk_kyc_secret_leak_check' } } },
+    {
+      status: 404,
+      body: { error: { code: 'resource_missing', message: 'secret sk_kyc_secret_leak_check' } },
+    },
   ]
   const created = await prov.createVerificationSession({
     userId: 'user_42',
@@ -88,15 +109,29 @@ const out = {}
   const whVerifiedBody = JSON.stringify({
     id: 'evt_k1',
     type: 'identity.verification_session.verified',
-    data: { object: { id: 'vs_1', type: 'document', metadata: { molecule_user_id: 'user_42', plan: 'pro' } } },
+    data: {
+      object: {
+        id: 'vs_1',
+        type: 'document',
+        metadata: { molecule_user_id: 'user_42', plan: 'pro' },
+      },
+    },
   })
   const whReqInputBody = JSON.stringify({
     id: 'evt_k2',
     type: 'identity.verification_session.requires_input',
-    data: { object: { id: 'vs_2', type: 'id_number', last_error: { code: 'bad_id', reason: 'Mismatch' } } },
+    data: {
+      object: { id: 'vs_2', type: 'id_number', last_error: { code: 'bad_id', reason: 'Mismatch' } },
+    },
   })
-  const whVerified = await prov.processWebhook({ 'Stripe-Signature': signKyc(whVerifiedBody) }, whVerifiedBody)
-  const whReqInput = await prov.processWebhook({ 'stripe-signature': signKyc(whReqInputBody) }, whReqInputBody)
+  const whVerified = await prov.processWebhook(
+    { 'Stripe-Signature': signKyc(whVerifiedBody) },
+    whVerifiedBody,
+  )
+  const whReqInput = await prov.processWebhook(
+    { 'stripe-signature': signKyc(whReqInputBody) },
+    whReqInputBody,
+  )
 
   const whErrors = []
   for (const [hdrs, body] of [
@@ -105,8 +140,30 @@ const out = {}
     [{ 'stripe-signature': signKyc(whVerifiedBody, ts - 1000) }, whVerifiedBody],
     [{ 'stripe-signature': `t=${ts},v1=${'a'.repeat(64)}` }, whVerifiedBody],
     [{ 'stripe-signature': signKyc('{bad') }, '{bad'],
-    [{ 'stripe-signature': signKyc(JSON.stringify({ id: 'e', type: 'other.event', data: { object: { id: 'vs_1' } } })) }, JSON.stringify({ id: 'e', type: 'other.event', data: { object: { id: 'vs_1' } } })],
-    [{ 'stripe-signature': signKyc(JSON.stringify({ id: 'e', type: 'identity.verification_session.canceled', data: { object: {} } })) }, JSON.stringify({ id: 'e', type: 'identity.verification_session.canceled', data: { object: {} } })],
+    [
+      {
+        'stripe-signature': signKyc(
+          JSON.stringify({ id: 'e', type: 'other.event', data: { object: { id: 'vs_1' } } }),
+        ),
+      },
+      JSON.stringify({ id: 'e', type: 'other.event', data: { object: { id: 'vs_1' } } }),
+    ],
+    [
+      {
+        'stripe-signature': signKyc(
+          JSON.stringify({
+            id: 'e',
+            type: 'identity.verification_session.canceled',
+            data: { object: {} },
+          }),
+        ),
+      },
+      JSON.stringify({
+        id: 'e',
+        type: 'identity.verification_session.canceled',
+        data: { object: {} },
+      }),
+    ],
   ]) {
     try {
       await prov.processWebhook(hdrs, body)
@@ -133,10 +190,26 @@ const out = {}
     whReqInput,
     whExpiredSig: signKyc(whVerifiedBody, ts - 1000),
     whBadJsonSig: signKyc('{bad'),
-    whUnsupportedBody: JSON.stringify({ id: 'e', type: 'other.event', data: { object: { id: 'vs_1' } } }),
-    whUnsupportedSig: signKyc(JSON.stringify({ id: 'e', type: 'other.event', data: { object: { id: 'vs_1' } } })),
-    whMissingIdBody: JSON.stringify({ id: 'e', type: 'identity.verification_session.canceled', data: { object: {} } }),
-    whMissingIdSig: signKyc(JSON.stringify({ id: 'e', type: 'identity.verification_session.canceled', data: { object: {} } })),
+    whUnsupportedBody: JSON.stringify({
+      id: 'e',
+      type: 'other.event',
+      data: { object: { id: 'vs_1' } },
+    }),
+    whUnsupportedSig: signKyc(
+      JSON.stringify({ id: 'e', type: 'other.event', data: { object: { id: 'vs_1' } } }),
+    ),
+    whMissingIdBody: JSON.stringify({
+      id: 'e',
+      type: 'identity.verification_session.canceled',
+      data: { object: {} },
+    }),
+    whMissingIdSig: signKyc(
+      JSON.stringify({
+        id: 'e',
+        type: 'identity.verification_session.canceled',
+        data: { object: {} },
+      }),
+    ),
     whErrors,
   }
 }
@@ -158,9 +231,17 @@ const out = {}
   globalThis.fetch = async (url, init = {}) => {
     const isForm = init.body instanceof FormData
     const recordedBody = isForm
-      ? [...init.body.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : `<blob:${v.size}>`])
-      : init.body ?? null
-    hsCalls.push({ url: String(url), method: init.method || 'GET', auth: init.headers?.Authorization, body: recordedBody })
+      ? [...init.body.entries()].map(([k, v]) => [
+          k,
+          typeof v === 'string' ? v : `<blob:${v.size}>`,
+        ])
+      : (init.body ?? null)
+    hsCalls.push({
+      url: String(url),
+      method: init.method || 'GET',
+      auth: init.headers?.Authorization,
+      body: recordedBody,
+    })
     const reply = hsQueue.shift() ?? { status: 200, body: {} }
     if (reply.binary) {
       return new Response(Buffer.from(reply.binary, 'base64'), { status: reply.status ?? 200 })
@@ -175,7 +256,14 @@ const out = {}
     signature_request: {
       signature_request_id: 'sr_100',
       is_complete: false,
-      signatures: [{ signer_name: 'Alice', signer_email_address: 'alice@test.com', signer_role: 'Client', status_code: 'awaiting_signature' }],
+      signatures: [
+        {
+          signer_name: 'Alice',
+          signer_email_address: 'alice@test.com',
+          signer_role: 'Client',
+          status_code: 'awaiting_signature',
+        },
+      ],
     },
   }
   const rawSigned = {
@@ -183,8 +271,18 @@ const out = {}
       signature_request_id: 'sr_100',
       is_complete: true,
       signatures: [
-        { signer_name: 'Alice', signer_email_address: 'alice@test.com', status_code: 'signed', signed_at: 1750000100 },
-        { signer_name: 'Bob', signer_email_address: 'bob@test.com', status_code: 'signed', signed_at: 1750000200 },
+        {
+          signer_name: 'Alice',
+          signer_email_address: 'alice@test.com',
+          status_code: 'signed',
+          signed_at: 1750000100,
+        },
+        {
+          signer_name: 'Bob',
+          signer_email_address: 'bob@test.com',
+          status_code: 'signed',
+          signed_at: 1750000200,
+        },
       ],
     },
   }
@@ -226,7 +324,8 @@ const out = {}
     redactedErr = e.message
   }
 
-  const hashFor = (time, type) => crypto.createHmac('sha256', 'hs_secret_key_99').update(`${time}${type}`).digest('hex')
+  const hashFor = (time, type) =>
+    crypto.createHmac('sha256', 'hs_secret_key_99').update(`${time}${type}`).digest('hex')
   const whEventObj = {
     event: {
       event_time: '1750000300',
@@ -245,7 +344,16 @@ const out = {}
   const whWrapped = await hs.processWebhook({}, { json: JSON.stringify(whEventObj) })
   let whBadHashErr
   try {
-    await hs.processWebhook({}, { event: { event_time: '1', event_type: 'signature_request_signed', event_hash: '0'.repeat(64) } })
+    await hs.processWebhook(
+      {},
+      {
+        event: {
+          event_time: '1',
+          event_type: 'signature_request_signed',
+          event_hash: '0'.repeat(64),
+        },
+      },
+    )
   } catch (e) {
     whBadHashErr = e.message
   }
@@ -291,30 +399,66 @@ const out = {}
 
   const fixedNow = 1750000000
   const jwt = fcm.buildServiceAccountJwt(
-    { clientEmail: 'fcm@test.iam.gserviceaccount.com', privateKey, tokenUri: 'https://oauth2.test/token' },
+    {
+      clientEmail: 'fcm@test.iam.gserviceaccount.com',
+      privateKey,
+      tokenUri: 'https://oauth2.test/token',
+    },
     fixedNow,
   )
   const msgNormal = fcm.buildFcmMessage(
     'dev_tok_1',
-    { title: 'Hello', options: { body: 'World', image: 'https://img.test/a.png', tag: 'chat', icon: 'ic', badge: '5', data: { count: 2, label: 'ok' } } },
+    {
+      title: 'Hello',
+      options: {
+        body: 'World',
+        image: 'https://img.test/a.png',
+        tag: 'chat',
+        icon: 'ic',
+        badge: '5',
+        data: { count: 2, label: 'ok' },
+      },
+    },
     { ttl: 120, urgency: 'high', topic: 'room_1' },
     fixedNow,
   )
-  const msgSilent = fcm.buildFcmMessage('dev_tok_2', { title: 'Ignored', options: { silent: true, data: { sync: true } } }, { ttl: 30 }, fixedNow)
+  const msgSilent = fcm.buildFcmMessage(
+    'dev_tok_2',
+    { title: 'Ignored', options: { silent: true, data: { sync: true } } },
+    { ttl: 30 },
+    fixedNow,
+  )
 
   const fcmCalls = []
   let fcmQueue = [
     { status: 200, body: { access_token: 'fcm_at_1', expires_in: 3600 } },
     { status: 200, body: { name: 'projects/proj-1/messages/m1' } },
-    { status: 404, body: { error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } } },
+    {
+      status: 404,
+      body: {
+        error: {
+          code: 404,
+          message: 'Requested entity was not found.',
+          status: 'NOT_FOUND',
+          details: [{ errorCode: 'UNREGISTERED' }],
+        },
+      },
+    },
     { status: 401, body: { error: { message: 'Auth expired' } } },
     { status: 200, body: { access_token: 'fcm_at_2', expires_in: 3600 } },
     { status: 200, body: { name: 'projects/proj-1/messages/m2' } },
   ]
   const fcmFetch = async (url, init) => {
-    fcmCalls.push({ url: String(url), method: init.method, auth: init.headers?.authorization ?? null })
+    fcmCalls.push({
+      url: String(url),
+      method: init.method,
+      auth: init.headers?.authorization ?? null,
+    })
     const reply = fcmQueue.shift() ?? { status: 200, body: {} }
-    return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } })
+    return new Response(JSON.stringify(reply.body), {
+      status: reply.status,
+      headers: { 'content-type': 'application/json' },
+    })
   }
   const prov = fcm.createProvider({
     projectId: 'proj-1',
@@ -342,7 +486,11 @@ const out = {}
     msgNormal,
     msgSilent,
     fcmCalls,
-    sendMany: sendManyRes.map((r) => ({ token: r.token, result: r.result ?? null, error: r.error ? errShape(r.error) : null })),
+    sendMany: sendManyRes.map((r) => ({
+      token: r.token,
+      result: r.result ?? null,
+      error: r.error ? errShape(r.error) : null,
+    })),
     err401,
     afterRefresh,
   }
@@ -358,7 +506,10 @@ const out = {}
   const uncfg = wpMod.createProvider()
   let uncfgErr
   try {
-    await uncfg.send({ endpoint: 'https://push.test/1', keys: { p256dh: 'a', auth: 'b' } }, { title: 'Hi' })
+    await uncfg.send(
+      { endpoint: 'https://push.test/1', keys: { p256dh: 'a', auth: 'b' } },
+      { title: 'Hi' },
+    )
   } catch (e) {
     uncfgErr = e.message
   }
@@ -367,9 +518,16 @@ const out = {}
   const vapidKeys = wp.generateVapidKeys()
   const subKeys = wp.generateVapidKeys()
   const subAuth = crypto.randomBytes(16).toString('base64url')
-  const subscription = { endpoint: 'https://push.example.test/sub/abc', keys: { p256dh: subKeys.publicKey, auth: subAuth } }
+  const subscription = {
+    endpoint: 'https://push.example.test/sub/abc',
+    keys: { p256dh: subKeys.publicKey, auth: subAuth },
+  }
 
-  wp.configure({ email: 'ops@example.test', publicKey: vapidKeys.publicKey, privateKey: vapidKeys.privateKey })
+  wp.configure({
+    email: 'ops@example.test',
+    publicKey: vapidKeys.publicKey,
+    privateKey: vapidKeys.privateKey,
+  })
   const pubKey = wp.getPublicKey()
 
   const wpCalls = []
@@ -386,7 +544,12 @@ const out = {}
     req.end = (c) => {
       if (c) chunks.push(Buffer.from(c))
       const rawBuf = Buffer.concat(chunks)
-      wpCalls.push({ host: opts.hostname || opts.host, path: opts.path, headers: opts.headers, bodyB64: rawBuf.toString('base64') })
+      wpCalls.push({
+        host: opts.hostname || opts.host,
+        path: opts.path,
+        headers: opts.headers,
+        bodyB64: rawBuf.toString('base64'),
+      })
       const reply = wpQueue.shift() ?? { status: 201, headers: {}, body: '' }
       const res = new PassThrough()
       res.statusCode = reply.status
@@ -400,7 +563,11 @@ const out = {}
     return req
   }
 
-  const sentOk = await wp.send(subscription, { title: 'Alert', options: { body: 'Hello' } }, { ttl: 300, urgency: 'high', topic: 'alerts_1' })
+  const sentOk = await wp.send(
+    subscription,
+    { title: 'Alert', options: { body: 'Hello' } },
+    { ttl: 300, urgency: 'high', topic: 'alerts_1' },
+  )
   const manyRes = await wp.sendMany([subscription], { title: 'GoneTest' })
 
   const validationErrors = []
@@ -452,8 +619,14 @@ const out = {}
     req.on('data', (c) => chunks.push(c))
     req.on('end', () => {
       const buf = Buffer.concat(chunks)
-      const text = req.headers['content-encoding'] === 'gzip' ? zlib.gunzipSync(buf).toString('utf8') : buf.toString('utf8')
-      const lines = text.trim().split('\n').map((l) => JSON.parse(l))
+      const text =
+        req.headers['content-encoding'] === 'gzip'
+          ? zlib.gunzipSync(buf).toString('utf8')
+          : buf.toString('utf8')
+      const lines = text
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l))
       received.push({ url: req.url, lines })
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end('{}')
@@ -465,7 +638,12 @@ const out = {}
   process.env.SENTRY_ENVIRONMENT = 'staging'
   process.env.SENTRY_TRACES_SAMPLE_RATE = '0.25'
 
-  sentry.provider.setUser({ id: 'u_7', email: 'u7@test.com', username: 'u7', ipAddress: '10.0.0.1' })
+  sentry.provider.setUser({
+    id: 'u_7',
+    email: 'u7@test.com',
+    username: 'u7',
+    ipAddress: '10.0.0.1',
+  })
   const msgId = sentry.provider.captureMessage('disk almost full', 'warning', {
     tags: { service: 'worker' },
     extra: { pct: 95 },

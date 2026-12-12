@@ -52,15 +52,19 @@ const capture = async (fn) => {
 }
 
 const makeHttpClient = (queue, calls) => {
-  const respond = (method) => async (...args) => {
-    calls.push([method, ...args])
-    const next = queue.shift()
-    if (next?.throwError) throw new Error(next.throwError)
-    if (next?.httpError) {
-      throw Object.assign(new Error(next.message || 'provider error'), { response: next.httpError })
+  const respond =
+    (method) =>
+    async (...args) => {
+      calls.push([method, ...args])
+      const next = queue.shift()
+      if (next?.throwError) throw new Error(next.throwError)
+      if (next?.httpError) {
+        throw Object.assign(new Error(next.message || 'provider error'), {
+          response: next.httpError,
+        })
+      }
+      return { data: next }
     }
-    return { data: next }
-  }
   return { get: respond('get'), post: respond('post') }
 }
 
@@ -87,7 +91,10 @@ const runApple = async () => {
   }
   Object.assign(process.env, env)
   const urls = {
-    defaultScope: apple.getAuthorizationUrl({ state: 'st +1', redirectUri: 'https://app.example/cb' }),
+    defaultScope: apple.getAuthorizationUrl({
+      state: 'st +1',
+      redirectUri: 'https://app.example/cb',
+    }),
     noNameEmail: apple.getAuthorizationUrl({
       state: 'st',
       redirectUri: 'https://app.example/cb',
@@ -102,7 +109,9 @@ const runApple = async () => {
     blankState: await capture(() =>
       apple.getAuthorizationUrl({ state: '  ', redirectUri: 'https://app.example/cb' }),
     ),
-    missingRedirect: await capture(() => apple.getAuthorizationUrl({ state: 'st', redirectUri: '' })),
+    missingRedirect: await capture(() =>
+      apple.getAuthorizationUrl({ state: 'st', redirectUri: '' }),
+    ),
     authorizeWithPkce: apple.getAuthorizeUrl({
       state: 'st',
       redirectUri: 'https://app.example/cb',
@@ -124,7 +133,12 @@ const runApple = async () => {
   const secretChecks = {
     decoded: decodeJwt(secretJwt),
     missingInput: await capture(() =>
-      apple.createAppleClientSecret({ teamId: '', clientId: 'c', keyId: 'k', privateKey: ecPrivPem }),
+      apple.createAppleClientSecret({
+        teamId: '',
+        clientId: 'c',
+        keyId: 'k',
+        privateKey: ecPrivPem,
+      }),
     ),
     badLifetimeZero: await capture(() =>
       apple.createAppleClientSecret({
@@ -145,7 +159,12 @@ const runApple = async () => {
       }),
     ),
     badKey: await capture(() =>
-      apple.createAppleClientSecret({ teamId: 't', clientId: 'c', keyId: 'k', privateKey: 'not-a-key' }),
+      apple.createAppleClientSecret({
+        teamId: 't',
+        clientId: 'c',
+        keyId: 'k',
+        privateKey: 'not-a-key',
+      }),
     ),
   }
 
@@ -172,7 +191,13 @@ const runApple = async () => {
     ),
     noEmail: signRs256(
       { alg: 'RS256', kid: 'kid-1', typ: 'JWT' },
-      { iss: baseClaims.iss, aud: baseClaims.aud, sub: 'apple-sub-only', iat: baseClaims.iat, exp: baseClaims.exp },
+      {
+        iss: baseClaims.iss,
+        aud: baseClaims.aud,
+        sub: 'apple-sub-only',
+        iat: baseClaims.iat,
+        exp: baseClaims.exp,
+      },
       rsa1.privateKey,
     ),
     rotated: signRs256({ alg: 'RS256', kid: 'kid-2', typ: 'JWT' }, baseClaims, rsa2.privateKey),
@@ -194,7 +219,11 @@ const runApple = async () => {
     ),
     wrongAlg: signRs256({ alg: 'HS256', kid: 'kid-1', typ: 'JWT' }, baseClaims, rsa1.privateKey),
     missingKid: signRs256({ alg: 'RS256', typ: 'JWT' }, baseClaims, rsa1.privateKey),
-    unknownKid: signRs256({ alg: 'RS256', kid: 'kid-999', typ: 'JWT' }, baseClaims, rsa1.privateKey),
+    unknownKid: signRs256(
+      { alg: 'RS256', kid: 'kid-999', typ: 'JWT' },
+      baseClaims,
+      rsa1.privateKey,
+    ),
     missingSub: signRs256(
       { alg: 'RS256', kid: 'kid-1', typ: 'JWT' },
       { iss: baseClaims.iss, aud: baseClaims.aud, iat: baseClaims.iat, exp: baseClaims.exp },
@@ -246,42 +275,96 @@ const runApple = async () => {
         const sp = new URLSearchParams(body)
         const cs = sp.get('client_secret')
         sp.delete('client_secret')
-        return { method, url, params: Object.fromEntries(sp), clientSecretDecoded: cs ? decodeJwt(cs) : null, opts }
+        return {
+          method,
+          url,
+          params: Object.fromEntries(sp),
+          clientSecretDecoded: cs ? decodeJwt(cs) : null,
+          opts,
+        }
       }
       return { method, url, opts: body }
     })
     tokenOps.push({ op, args, replies, calls: normalizedCalls, outcome })
   }
 
-  await runOp('exchangeCodeForTokens', ['code/1', 'https://app.example/cb'], [
-    { access_token: 'at-1', expires_in: 3600, id_token: tokens.valid, refresh_token: 'rt-1', token_type: 'Bearer' },
-  ])
+  await runOp(
+    'exchangeCodeForTokens',
+    ['code/1', 'https://app.example/cb'],
+    [
+      {
+        access_token: 'at-1',
+        expires_in: 3600,
+        id_token: tokens.valid,
+        refresh_token: 'rt-1',
+        token_type: 'Bearer',
+      },
+    ],
+  )
   await runOp('exchangeCodeForTokens', ['code/2'], [{ access_token: 'at-1' }])
-  await runOp('exchangeCodeForTokens', ['code/bad'], [
-    { httpError: { status: 400, data: { error: 'invalid_grant' } }, message: 'bad code/bad code%2Fbad' },
-  ])
-  await runOp('refreshAccessToken', ['rt/1'], [{ access_token: 'at-2', expires_in: 3600, token_type: 'Bearer' }])
+  await runOp(
+    'exchangeCodeForTokens',
+    ['code/bad'],
+    [
+      {
+        httpError: { status: 400, data: { error: 'invalid_grant' } },
+        message: 'bad code/bad code%2Fbad',
+      },
+    ],
+  )
+  await runOp(
+    'refreshAccessToken',
+    ['rt/1'],
+    [{ access_token: 'at-2', expires_in: 3600, token_type: 'Bearer' }],
+  )
   await runOp('refreshAccessToken', ['rt/bad'], [{ access_token: '' }])
-  await runOp('verify', ['code/ok', 'ignored-verifier', 'https://app.example/cb'], [
-    { access_token: 'at-1', expires_in: 3600, id_token: tokens.valid, token_type: 'Bearer' },
-    { keys: [jwk1] },
-  ])
-  await runOp('verify', ['code/bool'], [
-    { access_token: 'at-1', expires_in: 3600, id_token: tokens.boolVerified, token_type: 'Bearer' },
-    { keys: [jwk1] },
-  ])
-  await runOp('verify', ['code/unverified'], [
-    { access_token: 'at-1', expires_in: 3600, id_token: tokens.unverified, token_type: 'Bearer' },
-    { keys: [jwk1] },
-  ])
-  await runOp('verify', ['code/noemail'], [
-    { access_token: 'at-1', expires_in: 3600, id_token: tokens.noEmail, token_type: 'Bearer' },
-    { keys: [jwk1] },
-  ])
-  await runOp('verify', ['code/rejected'], [{ httpError: { status: 400, data: { error: 'invalid_grant' } } }])
-  await runOp('verify', ['code/leak'], [
-    { httpError: { status: 500, data: {} }, message: 'upstream failed code/leak code%2Fleak' },
-  ])
+  await runOp(
+    'verify',
+    ['code/ok', 'ignored-verifier', 'https://app.example/cb'],
+    [
+      { access_token: 'at-1', expires_in: 3600, id_token: tokens.valid, token_type: 'Bearer' },
+      { keys: [jwk1] },
+    ],
+  )
+  await runOp(
+    'verify',
+    ['code/bool'],
+    [
+      {
+        access_token: 'at-1',
+        expires_in: 3600,
+        id_token: tokens.boolVerified,
+        token_type: 'Bearer',
+      },
+      { keys: [jwk1] },
+    ],
+  )
+  await runOp(
+    'verify',
+    ['code/unverified'],
+    [
+      { access_token: 'at-1', expires_in: 3600, id_token: tokens.unverified, token_type: 'Bearer' },
+      { keys: [jwk1] },
+    ],
+  )
+  await runOp(
+    'verify',
+    ['code/noemail'],
+    [
+      { access_token: 'at-1', expires_in: 3600, id_token: tokens.noEmail, token_type: 'Bearer' },
+      { keys: [jwk1] },
+    ],
+  )
+  await runOp(
+    'verify',
+    ['code/rejected'],
+    [{ httpError: { status: 400, data: { error: 'invalid_grant' } } }],
+  )
+  await runOp(
+    'verify',
+    ['code/leak'],
+    [{ httpError: { status: 500, data: {} }, message: 'upstream failed code/leak code%2Fleak' }],
+  )
 
   Date.now = realDateNow
   return {
@@ -310,7 +393,12 @@ const runGoogle = async () => {
   const missingUrl = google.getAuthorizeUrl(proof)
   Object.assign(process.env, env)
   const urls = [missingUrl]
-  for (const params of [proof, { state: 'abc' }, { ...proof, codeChallengeMethod: 'plain' }, { state: '  ' }]) {
+  for (const params of [
+    proof,
+    { state: 'abc' },
+    { ...proof, codeChallengeMethod: 'plain' },
+    { state: '  ' },
+  ]) {
     urls.push(await capture(() => google.getAuthorizeUrl(params)))
   }
   process.env.OAUTH_GOOGLE_AUTHORIZE_URL = 'https://proxy.example/auth?extra=1'
@@ -326,23 +414,41 @@ const runGoogle = async () => {
       args: ['code/1', 'verifier/1', redirectUri],
       answers: [
         token,
-        { sub: 'g-1', email: 'ada@example.test', email_verified: true, name: 'Ada', picture: 'https://img/a.png' },
+        {
+          sub: 'g-1',
+          email: 'ada@example.test',
+          email_verified: true,
+          name: 'Ada',
+          picture: 'https://img/a.png',
+        },
       ],
     },
     {
       args: ['code/2'],
       answers: [
         token,
-        { sub: 'g-2', email: 'legacy@example.test', verified_email: true, given_name: 'Grace', family_name: 'Hopper' },
+        {
+          sub: 'g-2',
+          email: 'legacy@example.test',
+          verified_email: true,
+          given_name: 'Grace',
+          family_name: 'Hopper',
+        },
       ],
     },
-    { args: ['code/3'], answers: [token, { sub: 'g-3', email: 'unv@example.test', email_verified: false }] },
+    {
+      args: ['code/3'],
+      answers: [token, { sub: 'g-3', email: 'unv@example.test', email_verified: false }],
+    },
     { args: ['code/4'], answers: [token, { sub: 'g-4' }] },
     { args: ['code/5'], answers: [{ error: 'invalid_grant' }] },
     { args: ['code/6'], answers: [{}] },
     { args: ['code/7'], answers: [{ access_token: 'bad token' }] },
     { args: ['code/8'], answers: [token, { sub: '   ' }] },
-    { args: ['code/9'], answers: [{ httpError: { status: 400, data: { error: 'invalid_grant' } } }] },
+    {
+      args: ['code/9'],
+      answers: [{ httpError: { status: 400, data: { error: 'invalid_grant' } } }],
+    },
     {
       args: ['code/10', 'ver/10'],
       answers: [
@@ -404,7 +510,11 @@ const runMicrosoft = async () => {
     }),
     authorizeBlank: await capture(() => microsoft.getAuthorizeUrl({ state: '  ' })),
     authorizationCustom: microsoft
-      .createMicrosoftProvider({ tenantId: tenantGuid, clientId: 'custom-id', defaultScope: 'openid User.Read' })
+      .createMicrosoftProvider({
+        tenantId: tenantGuid,
+        clientId: 'custom-id',
+        defaultScope: 'openid User.Read',
+      })
       .getAuthorizationUrl({ state: 's1', redirectUri: 'https://app.example/cb' }),
     authorizationOverrideScope: microsoft.provider.getAuthorizationUrl({
       state: 's2',
@@ -434,24 +544,56 @@ const runMicrosoft = async () => {
     noAlg: signRs256({ kid: 'kid-1' }, msClaims, rsa1.privateKey),
     hs256: signRs256({ alg: 'HS256', kid: 'kid-1' }, msClaims, rsa1.privateKey),
     noKid: signRs256({ alg: 'RS256' }, msClaims, rsa1.privateKey),
-    expired: signRs256({ alg: 'RS256', kid: 'kid-1' }, { ...msClaims, exp: NOW_SEC }, rsa1.privateKey),
-    futureNbf: signRs256({ alg: 'RS256', kid: 'kid-1' }, { ...msClaims, nbf: NOW_SEC + 60 }, rsa1.privateKey),
-    badNbf: signRs256({ alg: 'RS256', kid: 'kid-1' }, { ...msClaims, nbf: 'nope' }, rsa1.privateKey),
-    wrongAud: signRs256({ alg: 'RS256', kid: 'kid-1' }, { ...msClaims, aud: 'other' }, rsa1.privateKey),
-    wrongIss: signRs256({ alg: 'RS256', kid: 'kid-1' }, { ...msClaims, iss: 'https://evil.test' }, rsa1.privateKey),
+    expired: signRs256(
+      { alg: 'RS256', kid: 'kid-1' },
+      { ...msClaims, exp: NOW_SEC },
+      rsa1.privateKey,
+    ),
+    futureNbf: signRs256(
+      { alg: 'RS256', kid: 'kid-1' },
+      { ...msClaims, nbf: NOW_SEC + 60 },
+      rsa1.privateKey,
+    ),
+    badNbf: signRs256(
+      { alg: 'RS256', kid: 'kid-1' },
+      { ...msClaims, nbf: 'nope' },
+      rsa1.privateKey,
+    ),
+    wrongAud: signRs256(
+      { alg: 'RS256', kid: 'kid-1' },
+      { ...msClaims, aud: 'other' },
+      rsa1.privateKey,
+    ),
+    wrongIss: signRs256(
+      { alg: 'RS256', kid: 'kid-1' },
+      { ...msClaims, iss: 'https://evil.test' },
+      rsa1.privateKey,
+    ),
     otherTenant: signRs256(
       { alg: 'RS256', kid: 'kid-1' },
       { ...msClaims, tid: otherGuid, iss: `https://login.microsoftonline.com/${tenantGuid}/v2.0` },
       rsa1.privateKey,
     ),
-    missingClaims: signRs256({ alg: 'RS256', kid: 'kid-1' }, { sub: '  ', iss: msClaims.iss }, rsa1.privateKey),
+    missingClaims: signRs256(
+      { alg: 'RS256', kid: 'kid-1' },
+      { sub: '  ', iss: msClaims.iss },
+      rsa1.privateKey,
+    ),
   }
 
   const sigParts = msTokens.valid.split('.')
   const sigChecks = {
     valid: microsoft.verifyRs256Signature(msJwk1, `${sigParts[0]}.${sigParts[1]}`, sigParts[2]),
-    badKeyType: microsoft.verifyRs256Signature({ ...msJwk1, kty: 'EC' }, `${sigParts[0]}.${sigParts[1]}`, sigParts[2]),
-    badSig: microsoft.verifyRs256Signature(msJwk1, `${sigParts[0]}.${sigParts[1]}`, msTokens.badSig.split('.')[2]),
+    badKeyType: microsoft.verifyRs256Signature(
+      { ...msJwk1, kty: 'EC' },
+      `${sigParts[0]}.${sigParts[1]}`,
+      sigParts[2],
+    ),
+    badSig: microsoft.verifyRs256Signature(
+      msJwk1,
+      `${sigParts[0]}.${sigParts[1]}`,
+      msTokens.badSig.split('.')[2],
+    ),
     invalidSeg: await capture(() => microsoft.verifyRs256Signature(msJwk1, 'a.b', 'bad+seg!')),
   }
 
@@ -470,7 +612,10 @@ const runMicrosoft = async () => {
   const singleCfg = { tenantId: tenantGuid, audience: env.OAUTH_MICROSOFT_CLIENT_ID }
   await runMsId('validCommon', msTokens.valid, commonCfg, [{ keys: [msJwk1] }])
   await runMsId('validSingle', msTokens.valid, singleCfg, [{ keys: [jwk1] }])
-  await runMsId('rotated', msTokens.rotated, commonCfg, [{ keys: [msJwk1] }, { keys: [msJwk1, msJwk2] }])
+  await runMsId('rotated', msTokens.rotated, commonCfg, [
+    { keys: [msJwk1] },
+    { keys: [msJwk1, msJwk2] },
+  ])
   await runMsId('twoSegs', 'a.b', commonCfg, [])
   await runMsId('emptySeg', '.b.c', commonCfg, [])
   await runMsId('emptySig', `${sigParts[0]}.${sigParts[1]}.`, commonCfg, [])
@@ -498,29 +643,69 @@ const runMicrosoft = async () => {
     flowCases.push({ op, args, replies, calls, outcome })
   }
 
-  await runFlow('exchangeCodeForTokens', ['ms-code/1', 'https://app.example/cb', 'pkce/1'], [
-    { access_token: 'ms-at', id_token: 'ms-id', refresh_token: 'ms-rt', token_type: 'Bearer', expires_in: 3600, scope: 'openid' },
-  ])
-  await runFlow('exchangeCodeForTokens', ['ms-code/bad', 'https://app.example/cb'], [
-    { httpError: { status: 400, data: { error: 'invalid_grant' } }, message: 'bad ms-code/bad ms-secret+%26+key' },
-  ])
+  await runFlow(
+    'exchangeCodeForTokens',
+    ['ms-code/1', 'https://app.example/cb', 'pkce/1'],
+    [
+      {
+        access_token: 'ms-at',
+        id_token: 'ms-id',
+        refresh_token: 'ms-rt',
+        token_type: 'Bearer',
+        expires_in: 3600,
+        scope: 'openid',
+      },
+    ],
+  )
+  await runFlow(
+    'exchangeCodeForTokens',
+    ['ms-code/bad', 'https://app.example/cb'],
+    [
+      {
+        httpError: { status: 400, data: { error: 'invalid_grant' } },
+        message: 'bad ms-code/bad ms-secret+%26+key',
+      },
+    ],
+  )
   await runFlow('exchangeCodeForTokens', ['ms-code/empty', 'https://app.example/cb'], [{}])
-  await runFlow('refreshAccessToken', ['ms-rt/1'], [
-    { access_token: 'ms-at-2', refresh_token: 'ms-rt-2', expires_in: 1800 },
-  ])
-  await runFlow('getUserInfo', ['ms-at'], [
-    { id: 'u-1', mail: 'ada@contoso.test', displayName: 'Ada Lovelace' },
-  ])
-  await runFlow('getUserInfo', ['ms-at'], [
-    { id: 'u-2', mail: null, userPrincipalName: 'grace@contoso.test', givenName: 'Grace', surname: 'Hopper' },
-  ])
+  await runFlow(
+    'refreshAccessToken',
+    ['ms-rt/1'],
+    [{ access_token: 'ms-at-2', refresh_token: 'ms-rt-2', expires_in: 1800 }],
+  )
+  await runFlow(
+    'getUserInfo',
+    ['ms-at'],
+    [{ id: 'u-1', mail: 'ada@contoso.test', displayName: 'Ada Lovelace' }],
+  )
+  await runFlow(
+    'getUserInfo',
+    ['ms-at'],
+    [
+      {
+        id: 'u-2',
+        mail: null,
+        userPrincipalName: 'grace@contoso.test',
+        givenName: 'Grace',
+        surname: 'Hopper',
+      },
+    ],
+  )
   await runFlow('getUserInfo', ['bad token'], [])
   await runFlow('getUserInfo', ['ms-at'], [{ id: '   ' }])
-  await runFlow('verify', ['ms-code/ok', 'pkce/1', 'https://app.example/cb'], [
-    { access_token: 'ms-at', token_type: 'Bearer' },
-    { id: 'u-1', mail: 'ada@contoso.test', displayName: 'Ada Lovelace' },
-  ])
-  await runFlow('verify', ['ms-code/rejected'], [{ httpError: { status: 400, data: { error: 'invalid_grant' } } }])
+  await runFlow(
+    'verify',
+    ['ms-code/ok', 'pkce/1', 'https://app.example/cb'],
+    [
+      { access_token: 'ms-at', token_type: 'Bearer' },
+      { id: 'u-1', mail: 'ada@contoso.test', displayName: 'Ada Lovelace' },
+    ],
+  )
+  await runFlow(
+    'verify',
+    ['ms-code/rejected'],
+    [{ httpError: { status: 400, data: { error: 'invalid_grant' } } }],
+  )
 
   return {
     nowSec: NOW_SEC,
@@ -573,9 +758,14 @@ const runOAuthClientGeneric = async () => {
       { ...oauthConfig, scopeDelimiter: ',' },
       { codeChallenge: 'ch', codeChallengeMethod: 'plain' },
     ),
-    invalidUrl: await capture(() => bodyProvider.getAuthorizationUrl({ ...oauthConfig, authorizationUrl: 'not a url' })),
+    invalidUrl: await capture(() =>
+      bodyProvider.getAuthorizationUrl({ ...oauthConfig, authorizationUrl: 'not a url' }),
+    ),
     userinfoUrl: await capture(() =>
-      bodyProvider.getAuthorizationUrl({ ...oauthConfig, authorizationUrl: 'https://u:p@auth.example/auth' }),
+      bodyProvider.getAuthorizationUrl({
+        ...oauthConfig,
+        authorizationUrl: 'https://u:p@auth.example/auth',
+      }),
     ),
   }
 
@@ -583,9 +773,18 @@ const runOAuthClientGeneric = async () => {
   const runCase = async (mode, op, args, reply) => {
     const calls = []
     globalThis.fetch = async (url, init) => {
-      calls.push({ url, method: init.method, headers: init.headers, body: init.body ?? null, redirect: init.redirect })
+      calls.push({
+        url,
+        method: init.method,
+        headers: init.headers,
+        body: init.body ?? null,
+        redirect: init.redirect,
+      })
       if (reply.throwError) throw new TypeError(reply.throwError)
-      return new Response(reply.body ?? '', { status: reply.status ?? 200, headers: reply.headers ?? {} })
+      return new Response(reply.body ?? '', {
+        status: reply.status ?? 200,
+        headers: reply.headers ?? {},
+      })
     }
     const prov = mode === 'header' ? headerProvider : bodyProvider
     const outcome = await capture(() => prov[op](...args))
@@ -632,10 +831,19 @@ const runOAuthClientGeneric = async () => {
     body: JSON.stringify({ access_token: 'at', expires_in: -10 }),
   })
   await runCase('body', 'getToken', [oauthConfig, 'code 8'], { status: 400, body: 'bad' })
-  await runCase('body', 'getToken', [{ ...oauthConfig, tokenUrl: 'ftp://auth.example/token' }, 'code 9'], {})
+  await runCase(
+    'body',
+    'getToken',
+    [{ ...oauthConfig, tokenUrl: 'ftp://auth.example/token' }, 'code 9'],
+    {},
+  )
   await runCase('body', 'refreshToken', [oauthConfig, 'rt-1'], {
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ access_token: 'at-refreshed', refresh_token: 'rt-2', expires_in: '1800' }),
+    body: JSON.stringify({
+      access_token: 'at-refreshed',
+      refresh_token: 'rt-2',
+      expires_in: '1800',
+    }),
   })
   await runCase('header', 'refreshToken', [oauthConfig, 'rt-2'], {
     headers: { 'content-type': 'application/json' },
@@ -649,16 +857,27 @@ const runOAuthClientGeneric = async () => {
   await runCase(
     'body',
     'request',
-    [tokens, 'https://api.example/items', { method: 'POST', body: { title: 'hi' }, headers: { 'X-Test': '1' } }],
+    [
+      tokens,
+      'https://api.example/items',
+      { method: 'POST', body: { title: 'hi' }, headers: { 'X-Test': '1' } },
+    ],
     { headers: { 'content-type': 'text/plain' }, body: 'created' },
   )
   await runCase(
     'body',
     'request',
-    [tokens, 'https://api.example/raw', { method: 'PUT', body: 'hello', contentType: 'text/plain' }],
+    [
+      tokens,
+      'https://api.example/raw',
+      { method: 'PUT', body: 'hello', contentType: 'text/plain' },
+    ],
     { headers: { 'content-type': 'application/json' }, body: 'not-json' },
   )
-  await runCase('body', 'request', [tokens, 'https://api.example/denied'], { status: 403, body: 'nope' })
+  await runCase('body', 'request', [tokens, 'https://api.example/denied'], {
+    status: 403,
+    body: 'nope',
+  })
   await runCase('body', 'revokeToken', [oauthConfig, 'rt-1'], { status: 200, body: '' })
   await runCase('header', 'revokeToken', [oauthConfig, 'rt-1'], { status: 200, body: '' })
   await runCase('body', 'revokeToken', [{ ...oauthConfig, revocationUrl: undefined }, 'rt-1'], {})

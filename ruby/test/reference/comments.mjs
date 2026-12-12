@@ -20,7 +20,12 @@ api.registerResourceAccessPolicy('post', ({ resourceId, action, viewerId }) => {
 
 const events = []
 async function call(handler, opts = {}) {
-  const { params = { resourceType: 'post', resourceId: 'allowed' }, body = {}, query = {}, actor = 'owner' } = opts
+  const {
+    params = { resourceType: 'post', resourceId: 'allowed' },
+    body = {},
+    query = {},
+    actor = 'owner',
+  } = opts
   const req = { params, body, query, headers: {} }
   const res = {
     locals: actor ? { session: { userId: actor } } : {},
@@ -42,18 +47,36 @@ async function call(handler, opts = {}) {
 
 await call('create', { body: { body: 'First comment' }, actor: null })
 await call('create', { body: { body: '' } })
-await call('create', { params: { resourceType: 'post', resourceId: 'denied' }, body: { body: 'Hidden' } })
+await call('create', {
+  params: { resourceType: 'post', resourceId: 'denied' },
+  body: { body: 'Hidden' },
+})
 const c1 = await call('create', { body: { body: '  First comment  ' } })
-await db.query("UPDATE comments SET createdAt = '2026-01-01T00:00:00.000Z' WHERE id = $1", [c1.data.id])
+await db.query("UPDATE comments SET createdAt = '2026-01-01T00:00:00.000Z' WHERE id = $1", [
+  c1.data.id,
+])
 const c2 = await call('create', { body: { body: 'Second comment' } })
-await db.query("UPDATE comments SET createdAt = '2026-01-01T00:00:01.000Z' WHERE id = $1", [c2.data.id])
-const r1 = await call('create', { body: { body: 'Reply one', parentId: c1.data.id }, actor: 'other' })
+await db.query("UPDATE comments SET createdAt = '2026-01-01T00:00:01.000Z' WHERE id = $1", [
+  c2.data.id,
+])
+const r1 = await call('create', {
+  body: { body: 'Reply one', parentId: c1.data.id },
+  actor: 'other',
+})
 await call('list', { actor: null, query: { limit: '10', offset: '0' } })
 await call('commentCount', { actor: null })
 await call('read', { params: { commentId: c1.data.id }, actor: null })
 await call('replies', { params: { commentId: c1.data.id }, actor: null })
-await call('update', { params: { commentId: c1.data.id }, body: { body: 'Edited' }, actor: 'other' })
-await call('update', { params: { commentId: c1.data.id }, body: { body: 'Edited by owner' }, actor: 'owner' })
+await call('update', {
+  params: { commentId: c1.data.id },
+  body: { body: 'Edited' },
+  actor: 'other',
+})
+await call('update', {
+  params: { commentId: c1.data.id },
+  body: { body: 'Edited by owner' },
+  actor: 'owner',
+})
 await call('del', { params: { commentId: c2.data.id }, actor: 'other' })
 await call('del', { params: { commentId: c2.data.id }, actor: 'moderator' })
 await call('del', { params: { commentId: r1.data.id }, actor: 'other' })

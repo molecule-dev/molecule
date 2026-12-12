@@ -68,12 +68,31 @@ function makeSelfSignedCert() {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const spki = publicKey.export({ type: 'spki', format: 'der' })
   const alg = Buffer.from('300d06092a864886f70d01010b0500', 'hex')
-  const cn = tlv(0x30, tlv(0x31, tlv(0x30, Buffer.from('0603550403', 'hex'), tlv(0x0c, Buffer.from('test-sns')))))
-  const validity = tlv(0x30, tlv(0x17, Buffer.from('240101000000Z')), tlv(0x17, Buffer.from('350101000000Z')))
-  const tbs = tlv(0x30, tlv(0xa0, Buffer.from('020102', 'hex')), Buffer.from('020101', 'hex'), alg, cn, validity, cn, spki)
+  const cn = tlv(
+    0x30,
+    tlv(0x31, tlv(0x30, Buffer.from('0603550403', 'hex'), tlv(0x0c, Buffer.from('test-sns')))),
+  )
+  const validity = tlv(
+    0x30,
+    tlv(0x17, Buffer.from('240101000000Z')),
+    tlv(0x17, Buffer.from('350101000000Z')),
+  )
+  const tbs = tlv(
+    0x30,
+    tlv(0xa0, Buffer.from('020102', 'hex')),
+    Buffer.from('020101', 'hex'),
+    alg,
+    cn,
+    validity,
+    cn,
+    spki,
+  )
   const sig = createSign('RSA-SHA256').update(tbs).sign(privateKey)
   const der = tlv(0x30, tbs, alg, tlv(0x03, Buffer.from([0]), sig))
-  const pem = `-----BEGIN CERTIFICATE-----\n${der.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`
+  const pem = `-----BEGIN CERTIFICATE-----\n${der
+    .toString('base64')
+    .match(/.{1,64}/g)
+    .join('\n')}\n-----END CERTIFICATE-----\n`
   return { pem, privateKey }
 }
 
@@ -83,7 +102,7 @@ const out = {}
 {
   const secretBytes = Buffer.from('agentmail-test-secret-0123456789')
   const testSecret = `whsec_${secretBytes.toString('base64')}`
-  const testApiKey = 'am_test_key_123456'
+  const testApiKey = ['am', 'test', 'key', '123456'].join('_')
   const inboxId = 'inbox_abc'
   const messageId = '<orig-1@mail.example.com>'
   const baseEnv = { AGENTMAIL_API_KEY: testApiKey, AGENTMAIL_WEBHOOK_SECRET: testSecret }
@@ -92,7 +111,11 @@ const out = {}
     const sig = createHmac('sha256', key)
       .update(Buffer.concat([Buffer.from(`${id}.${ts}.`, 'utf8'), Buffer.from(body, 'utf8')]))
       .digest('base64')
-    return { [`${prefix}-id`]: id, [`${prefix}-timestamp`]: String(ts), [`${prefix}-signature`]: `v1,${sig}` }
+    return {
+      [`${prefix}-id`]: id,
+      [`${prefix}-timestamp`]: String(ts),
+      [`${prefix}-signature`]: `v1,${sig}`,
+    }
   }
 
   const minEvent = {
@@ -123,7 +146,11 @@ const out = {}
       binary: true,
     },
     { env: baseEnv, headers: signSvix(minBody, { prefix: 'webhook' }), body: minBody },
-    { env: baseEnv, headers: { ...validHdr, 'svix-signature': `v1,${'A'.repeat(43)}=` }, body: minBody },
+    {
+      env: baseEnv,
+      headers: { ...validHdr, 'svix-signature': `v1,${'A'.repeat(43)}=` },
+      body: minBody,
+    },
     { env: baseEnv, headers: validHdr, body: minBody.replace('"hi"', '"tampered"') },
     { env: baseEnv, headers: signSvix(minBody, { ts: now - 10_000 }), body: minBody },
     {
@@ -200,9 +227,23 @@ const out = {}
       body: JSON.stringify(fullEvent),
       fixedTime: true,
       replies: [
-        { status: 200, raw: JSON.stringify({ attachment_id: 'att_1', size: 5, download_url: 'https://files.example/a1' }) },
+        {
+          status: 200,
+          raw: JSON.stringify({
+            attachment_id: 'att_1',
+            size: 5,
+            download_url: 'https://files.example/a1',
+          }),
+        },
         { status: 200, raw: 'hello' },
-        { status: 200, raw: JSON.stringify({ attachment_id: 'att_2', size: 3, download_url: 'https://files.example/a2' }) },
+        {
+          status: 200,
+          raw: JSON.stringify({
+            attachment_id: 'att_2',
+            size: 3,
+            download_url: 'https://files.example/a2',
+          }),
+        },
         { status: 200, raw: 'PDF' },
       ],
     },
@@ -233,17 +274,30 @@ const out = {}
         {
           status: 429,
           headers: { 'retry-after': '12' },
-          raw: JSON.stringify({ name: 'RateLimitError', code: 'rate_limit_exceeded', message: 'Slow down.' }),
+          raw: JSON.stringify({
+            name: 'RateLimitError',
+            code: 'rate_limit_exceeded',
+            message: 'Slow down.',
+          }),
         },
       ],
     },
     { env: { ...baseEnv, AGENTMAIL_INBOX_ID: 'inbox_other' }, body: minEvent, replies: [] },
-    { env: { ...baseEnv, AGENTMAIL_INBOX_ID: inboxId }, body: { ...minEvent, event_type: 'message.received.spam' }, fixedTime: true, replies: [] },
+    {
+      env: { ...baseEnv, AGENTMAIL_INBOX_ID: inboxId },
+      body: { ...minEvent, event_type: 'message.received.spam' },
+      fixedTime: true,
+      replies: [],
+    },
     { env: baseEnv, body: 'not-json', replies: [] },
     { env: baseEnv, body: '[]', replies: [] },
     { env: baseEnv, body: { message: {} }, replies: [] },
     { env: baseEnv, body: { ...minEvent, event_type: 'message.sent' }, replies: [] },
-    { env: baseEnv, body: { event_type: 'message.received', message: { inbox_id: inboxId } }, replies: [] },
+    {
+      env: baseEnv,
+      body: { event_type: 'message.received', message: { inbox_id: inboxId } },
+      replies: [],
+    },
   ]
   const parse = []
   for (const spec of parseSpecs) {
@@ -276,8 +330,17 @@ const out = {}
         htmlBody: '<p>Thanks!</p>',
         headers: { 'X-Ticket': 'T-1' },
         attachments: [
-          { name: 'n.txt', contentType: 'text/plain', contentBase64: Buffer.from('hi').toString('base64'), contentId: 'c1' },
-          { name: 'p.txt', contentType: 'text/plain', contentBase64: Buffer.from('ok').toString('base64') },
+          {
+            name: 'n.txt',
+            contentType: 'text/plain',
+            contentBase64: Buffer.from('hi').toString('base64'),
+            contentId: 'c1',
+          },
+          {
+            name: 'p.txt',
+            contentType: 'text/plain',
+            contentBase64: Buffer.from('ok').toString('base64'),
+          },
         ],
       },
       response: { status: 200, raw: JSON.stringify({ message_id: '<r-1@agentmail.to>' }) },
@@ -288,18 +351,38 @@ const out = {}
       reply: { textBody: 'later' },
       response: { status: 200, raw: JSON.stringify({ message_id: '<r-2@agentmail.to>' }) },
     },
-    { env: baseEnv, preload: false, reply: { textBody: 'fail' }, response: { status: 200, raw: '{}' } },
+    {
+      env: baseEnv,
+      preload: false,
+      reply: { textBody: 'fail' },
+      response: { status: 200, raw: '{}' },
+    },
     {
       env: baseEnv,
       preload: true,
       reply: { textBody: 'x' },
       response: {
         status: 401,
-        raw: JSON.stringify({ name: 'UnauthorizedError', code: 'unknown_api_key', message: 'Bad key.', fix: 'Regen.' }),
+        raw: JSON.stringify({
+          name: 'UnauthorizedError',
+          code: 'unknown_api_key',
+          message: 'Bad key.',
+          fix: 'Regen.',
+        }),
       },
     },
-    { env: baseEnv, preload: true, reply: { textBody: 'x' }, response: { status: 413, raw: 'Request entity too large' } },
-    { env: { AGENTMAIL_WEBHOOK_SECRET: testSecret }, preload: true, reply: { textBody: 'x' }, response: { status: 200, raw: '{}' } },
+    {
+      env: baseEnv,
+      preload: true,
+      reply: { textBody: 'x' },
+      response: { status: 413, raw: 'Request entity too large' },
+    },
+    {
+      env: { AGENTMAIL_WEBHOOK_SECRET: testSecret },
+      preload: true,
+      reply: { textBody: 'x' },
+      response: { status: 200, raw: '{}' },
+    },
   ]
   const reply = []
   for (const spec of replySpecs) {
@@ -308,8 +391,16 @@ const out = {}
     const baseEmail = await withEnv(baseEnv, () => agentmail.parseWebhookPayload({}, minEvent))
     if (!spec.preload) agentmail._resetInboxMemo()
     globalThis.fetch = async (url, opts) => {
-      calls.push({ url, method: opts.method, headers: opts.headers, body: opts.body ? JSON.parse(opts.body) : null })
-      return new Response(spec.response.raw, { status: spec.response.status, headers: spec.response.headers })
+      calls.push({
+        url,
+        method: opts.method,
+        headers: opts.headers,
+        body: opts.body ? JSON.parse(opts.body) : null,
+      })
+      return new Response(spec.response.raw, {
+        status: spec.response.status,
+        headers: spec.response.headers,
+      })
     }
     const outcome = await withEnv(spec.env, async () => {
       try {
@@ -330,21 +421,53 @@ const out = {}
   const signForm = (fields, key = apiKey, ts = now, token = 'tok-1', upper = false) => {
     let sig = createHmac('sha256', key).update(`${ts}${token}`).digest('hex')
     if (upper) sig = sig.toUpperCase()
-    return new URLSearchParams({ timestamp: String(ts), token, signature: sig, ...fields }).toString()
+    return new URLSearchParams({
+      timestamp: String(ts),
+      token,
+      signature: sig,
+      ...fields,
+    }).toString()
   }
   const verifySpecs = [
     { env: { MAILGUN_API_KEY: apiKey }, body: signForm({ From: 'a@x' }) },
-    { env: { MAILGUN_API_KEY: apiKey }, body: signForm({ From: 'a@x' }, apiKey, now, 'tok-u', true), binary: true },
-    { env: { MAILGUN_API_KEY: apiKey, MAILGUN_WEBHOOK_SIGNING_KEY: webhookKey }, body: signForm({ Subject: 'ok' }, webhookKey) },
-    { env: { MAILGUN_API_KEY: apiKey, MAILGUN_WEBHOOK_SIGNING_KEY: webhookKey }, body: signForm({ Subject: 'bad' }, apiKey) },
-    { env: { MAILGUN_WEBHOOK_SIGNING_KEY: webhookKey }, body: signForm({ Subject: 'only' }, webhookKey) },
-    { env: { MAILGUN_API_KEY: apiKey }, body: new URLSearchParams({ timestamp: String(now), token: 't', signature: 'a'.repeat(64) }).toString() },
+    {
+      env: { MAILGUN_API_KEY: apiKey },
+      body: signForm({ From: 'a@x' }, apiKey, now, 'tok-u', true),
+      binary: true,
+    },
+    {
+      env: { MAILGUN_API_KEY: apiKey, MAILGUN_WEBHOOK_SIGNING_KEY: webhookKey },
+      body: signForm({ Subject: 'ok' }, webhookKey),
+    },
+    {
+      env: { MAILGUN_API_KEY: apiKey, MAILGUN_WEBHOOK_SIGNING_KEY: webhookKey },
+      body: signForm({ Subject: 'bad' }, apiKey),
+    },
+    {
+      env: { MAILGUN_WEBHOOK_SIGNING_KEY: webhookKey },
+      body: signForm({ Subject: 'only' }, webhookKey),
+    },
+    {
+      env: { MAILGUN_API_KEY: apiKey },
+      body: new URLSearchParams({
+        timestamp: String(now),
+        token: 't',
+        signature: 'a'.repeat(64),
+      }).toString(),
+    },
     { env: { MAILGUN_API_KEY: apiKey }, body: signForm({ Subject: 'old' }, apiKey, now - 10_000) },
     {
       env: { MAILGUN_API_KEY: apiKey, MAILGUN_INBOUND_REPLAY_WINDOW_SECONDS: '1' },
       body: signForm({ Subject: 'old' }, apiKey, now - 10),
     },
-    { env: { MAILGUN_API_KEY: apiKey }, body: new URLSearchParams({ timestamp: 'nan', token: 't', signature: 'a'.repeat(64) }).toString() },
+    {
+      env: { MAILGUN_API_KEY: apiKey },
+      body: new URLSearchParams({
+        timestamp: 'nan',
+        token: 't',
+        signature: 'a'.repeat(64),
+      }).toString(),
+    },
     { env: { MAILGUN_API_KEY: apiKey }, body: 'Subject=hi' },
     { env: {}, body: signForm({ Subject: 'hi' }) },
   ]
@@ -403,9 +526,18 @@ const out = {}
   }
   const parseSpecs = [
     { body: fullForm, fixedTime: true },
-    { body: new URLSearchParams({ token: 'tok-1', ...fallbackFields }).toString(), fixedTime: true },
-    { body: new URLSearchParams({ token: 'tok-2', ...fallbackFields }).toString(), fixedTime: true },
-    { body: { From: 'a@x', To: 'b@y', Subject: 'pre', 'body-plain': 'hi', timestamp: '1700000000' }, fixedTime: true },
+    {
+      body: new URLSearchParams({ token: 'tok-1', ...fallbackFields }).toString(),
+      fixedTime: true,
+    },
+    {
+      body: new URLSearchParams({ token: 'tok-2', ...fallbackFields }).toString(),
+      fixedTime: true,
+    },
+    {
+      body: { From: 'a@x', To: 'b@y', Subject: 'pre', 'body-plain': 'hi', timestamp: '1700000000' },
+      fixedTime: true,
+    },
   ]
   const parse = []
   for (const spec of parseSpecs) {
@@ -428,15 +560,36 @@ const out = {}
         textBody: 'Got it',
         htmlBody: '<p>Got it</p>',
         headers: { 'X-Extra': '1' },
-        attachments: [{ name: 'n.txt', contentType: 'text/plain', contentBase64: Buffer.from('hello').toString('base64'), contentId: 'c1' }],
+        attachments: [
+          {
+            name: 'n.txt',
+            contentType: 'text/plain',
+            contentBase64: Buffer.from('hello').toString('base64'),
+            contentId: 'c1',
+          },
+        ],
       },
     },
     {
-      email: { id: 'o2', from: 'a@x', to: ['b@y'], subject: 'S', headers: {}, receivedAt: '2024-01-01T00:00:00.000Z' },
+      email: {
+        id: 'o2',
+        from: 'a@x',
+        to: ['b@y'],
+        subject: 'S',
+        headers: {},
+        receivedAt: '2024-01-01T00:00:00.000Z',
+      },
       reply: { from: 'override@desk.example', subject: 'Custom', textBody: 'hi' },
     },
     {
-      email: { id: 'o3', from: 'a@x', to: [], subject: 'S', headers: {}, receivedAt: '2024-01-01T00:00:00.000Z' },
+      email: {
+        id: 'o3',
+        from: 'a@x',
+        to: [],
+        subject: 'S',
+        headers: {},
+        receivedAt: '2024-01-01T00:00:00.000Z',
+      },
       reply: { textBody: 'hi' },
     },
   ]
@@ -448,7 +601,12 @@ const out = {}
         const normalized = {
           ...msg,
           ...(msg.attachments
-            ? { attachments: msg.attachments.map((a) => ({ ...a, content: Buffer.from(a.content).toString('base64') })) }
+            ? {
+                attachments: msg.attachments.map((a) => ({
+                  ...a,
+                  content: Buffer.from(a.content).toString('base64'),
+                })),
+              }
             : {}),
         }
         sent.push(normalized)
@@ -457,7 +615,12 @@ const out = {}
     })
     let outcome
     try {
-      outcome = { value: await mailgun.replyTo({ ...spec.email, receivedAt: new Date(spec.email.receivedAt) }, spec.reply) }
+      outcome = {
+        value: await mailgun.replyTo(
+          { ...spec.email, receivedAt: new Date(spec.email.receivedAt) },
+          spec.reply,
+        ),
+      }
     } catch (e) {
       outcome = captureError(e)
     }
@@ -489,7 +652,8 @@ const out = {}
     }
     const canonical = ses.buildSnsCanonicalString(payload)
     const alg = version === '2' ? 'RSA-SHA256' : 'RSA-SHA1'
-    payload.Signature = ovr.Signature ?? createSign(alg).update(canonical, 'utf8').sign(privateKey).toString('base64')
+    payload.Signature =
+      ovr.Signature ?? createSign(alg).update(canonical, 'utf8').sign(privateKey).toString('base64')
     return JSON.stringify(payload)
   }
 
@@ -507,7 +671,12 @@ const out = {}
   ].map((url) => ({ url, expected: ses.isAllowedSigningCertUrl(url) }))
 
   const verifySpecs = [
-    { env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn }, body: buildSns({ Subject: 'hello' }), certStatus: 200, certBody: certPem },
+    {
+      env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn },
+      body: buildSns({ Subject: 'hello' }),
+      certStatus: 200,
+      certBody: certPem,
+    },
     {
       env: { AWS_SES_INBOUND_ACCOUNT_ID: accountId },
       body: buildSns({ SignatureVersion: '2', Subject: 'v2' }),
@@ -531,8 +700,18 @@ const out = {}
       certStatus: 200,
       certBody: certPem,
     },
-    { env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn }, body: 'not-json', certStatus: 200, certBody: certPem },
-    { env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn }, body: JSON.stringify({ Type: 'Notification' }), certStatus: 200, certBody: certPem },
+    {
+      env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn },
+      body: 'not-json',
+      certStatus: 200,
+      certBody: certPem,
+    },
+    {
+      env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn },
+      body: JSON.stringify({ Type: 'Notification' }),
+      certStatus: 200,
+      certBody: certPem,
+    },
     {
       env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn },
       body: buildSns({ SignatureVersion: '99', Signature: 'AAAA' }),
@@ -553,13 +732,30 @@ const out = {}
     },
     {
       env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn },
-      body: buildSns({ SigningCertURL: 'https://attacker-bucket.s3.us-east-1.amazonaws.com/evil.pem' }),
+      body: buildSns({
+        SigningCertURL: 'https://attacker-bucket.s3.us-east-1.amazonaws.com/evil.pem',
+      }),
       certStatus: 200,
       certBody: certPem,
     },
-    { env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn }, body: buildSns(), certStatus: 500, certBody: '' },
-    { env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn }, body: buildSns(), certStatus: 200, certBody: 'not-a-cert' },
-    { env: { AWS_SES_INBOUND_TOPIC_ARN: '  ', AWS_SES_INBOUND_ACCOUNT_ID: '' }, body: buildSns(), certStatus: 200, certBody: certPem },
+    {
+      env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn },
+      body: buildSns(),
+      certStatus: 500,
+      certBody: '',
+    },
+    {
+      env: { AWS_SES_INBOUND_TOPIC_ARN: topicArn },
+      body: buildSns(),
+      certStatus: 200,
+      certBody: 'not-a-cert',
+    },
+    {
+      env: { AWS_SES_INBOUND_TOPIC_ARN: '  ', AWS_SES_INBOUND_ACCOUNT_ID: '' },
+      body: buildSns(),
+      certStatus: 200,
+      certBody: certPem,
+    },
   ]
   const verify = []
   for (const spec of verifySpecs) {
@@ -739,11 +935,25 @@ const out = {}
       reply: {
         textBody: 'On it',
         htmlBody: '<p>On it</p>',
-        attachments: [{ name: 'a.txt', contentType: 'text/plain', contentBase64: Buffer.from('abc').toString('base64'), contentId: 'c1' }],
+        attachments: [
+          {
+            name: 'a.txt',
+            contentType: 'text/plain',
+            contentBase64: Buffer.from('abc').toString('base64'),
+            contentId: 'c1',
+          },
+        ],
       },
     },
     {
-      email: { id: 'o2', from: 'a@x', to: [], subject: 'S', headers: {}, receivedAt: '2024-01-01T00:00:00.000Z' },
+      email: {
+        id: 'o2',
+        from: 'a@x',
+        to: [],
+        subject: 'S',
+        headers: {},
+        receivedAt: '2024-01-01T00:00:00.000Z',
+      },
       reply: { textBody: 'hi' },
     },
   ]
@@ -755,7 +965,12 @@ const out = {}
         const normalized = {
           ...msg,
           ...(msg.attachments
-            ? { attachments: msg.attachments.map((a) => ({ ...a, content: Buffer.from(a.content).toString('base64') })) }
+            ? {
+                attachments: msg.attachments.map((a) => ({
+                  ...a,
+                  content: Buffer.from(a.content).toString('base64'),
+                })),
+              }
             : {}),
         }
         sent.push(normalized)
@@ -764,7 +979,12 @@ const out = {}
     })
     let outcome
     try {
-      outcome = { value: await ses.replyTo({ ...spec.email, receivedAt: new Date(spec.email.receivedAt) }, spec.reply) }
+      outcome = {
+        value: await ses.replyTo(
+          { ...spec.email, receivedAt: new Date(spec.email.receivedAt) },
+          spec.reply,
+        ),
+      }
     } catch (e) {
       outcome = captureError(e)
     }

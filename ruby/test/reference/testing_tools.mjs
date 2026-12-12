@@ -78,10 +78,33 @@ const seedHelpers = {
 }
 
 const semanticFields = [
-  'id', 'first_name', 'last_name', 'name', 'title', 'email', 'amount', 'currency',
-  'description', 'category', 'institution', 'status', 'created_at', 'target_date',
-  'totalRevenue', 'totalPosts', 'streakDays', 'rating', 'year', 'color', 'sku',
-  'tags', 'city', 'postal_code', 'image_url', 'product_name', 'unknownField',
+  'id',
+  'first_name',
+  'last_name',
+  'name',
+  'title',
+  'email',
+  'amount',
+  'currency',
+  'description',
+  'category',
+  'institution',
+  'status',
+  'created_at',
+  'target_date',
+  'totalRevenue',
+  'totalPosts',
+  'streakDays',
+  'rating',
+  'year',
+  'color',
+  'sku',
+  'tags',
+  'city',
+  'postal_code',
+  'image_url',
+  'product_name',
+  'unknownField',
 ]
 const semRng = createSeededRandom(999)
 const semanticValues = Object.fromEntries(
@@ -160,7 +183,12 @@ try {
   const scanned = scanHandlers(handDir, 'store')
   const fromScan = buildFixtureSet('store', scanned.endpoints, fixDir)
   const fromDir = generateFixtures(fixDir, 'store')
-  const built = buildMockFixtureSet({ appType: 'store', fixturesPath: fixDir, handlersPath: handDir, logging: false })
+  const built = buildMockFixtureSet({
+    appType: 'store',
+    fixturesPath: fixDir,
+    handlersPath: handDir,
+    logging: false,
+  })
   const serialized = serializeFixtureSet(built)
   const routes = compileFixtureRoutes(built.endpoints.entries())
 
@@ -188,7 +216,11 @@ try {
   await server.close()
 
   const fixedNow = () => new Date('2026-04-01T12:00:00.000Z')
-  const fFetch = createFixtureFetch({ fixtures: serialized, now: fixedNow, origin: 'http://localhost' })
+  const fFetch = createFixtureFetch({
+    fixtures: serialized,
+    now: fixedNow,
+    origin: 'http://localhost',
+  })
   const ffMe = await (await fFetch('/api/users/me')).json()
   const ffLogout = await fFetch('/api/users/logout', { method: 'POST' })
   const ffSignedOutMe = (await fFetch('/api/users/me')).status
@@ -215,8 +247,16 @@ try {
         getStatusCode({ state: 'success', statusCode: 202 }, 'POST'),
       ],
       parsed: ['success', 'empty', 'error', 'unauthorized', 'other'].map(parseState),
-      bodyDel: getResponseBody({ state: 'success' }, 'DELETE', { successResponse: [1], emptyResponse: [], errorResponse: { error: 'e' } }),
-      bodyUnauth: getResponseBody({ state: 'unauthorized' }, 'GET', { successResponse: [1], emptyResponse: [], errorResponse: { error: 'e' } }),
+      bodyDel: getResponseBody({ state: 'success' }, 'DELETE', {
+        successResponse: [1],
+        emptyResponse: [],
+        errorResponse: { error: 'e' },
+      }),
+      bodyUnauth: getResponseBody({ state: 'unauthorized' }, 'GET', {
+        successResponse: [1],
+        emptyResponse: [],
+        errorResponse: { error: 'e' },
+      }),
     },
     router: {
       apiPaths: [toApiPath('/posts'), toApiPath('/api/posts')],
@@ -231,12 +271,20 @@ try {
         unmatchedFixtureResponse('POST', undefined),
         unmatchedFixtureResponse('GET', { state: 'error' }),
       ],
-      respSuccess: fixtureResponse(built.endpoints.get('GET /api/cart'), 'GET', { state: 'success' }),
+      respSuccess: fixtureResponse(built.endpoints.get('GET /api/cart'), 'GET', {
+        state: 'success',
+      }),
     },
     poolResourceKeys: Object.keys(pool.resources).sort(),
     poolReportKeys: Object.keys(pool.reports).sort(),
     cachedSameKeys: Object.keys(cachedPool.resources).sort(),
-    scannedEndpoints: scanned.endpoints.map((e) => ({ method: e.method, path: e.path, requiresAuth: e.requiresAuth, hints: e.responseHints, bodySchema: e.bodySchema ?? null })),
+    scannedEndpoints: scanned.endpoints.map((e) => ({
+      method: e.method,
+      path: e.path,
+      requiresAuth: e.requiresAuth,
+      hints: e.responseHints,
+      bodySchema: e.bodySchema ?? null,
+    })),
     fromScanKeys: [...fromScan.endpoints.keys()].sort(),
     fromDirKeys: [...fromDir.endpoints.keys()].sort(),
     builtKeys: [...built.endpoints.keys()].sort(),
@@ -285,7 +333,13 @@ const qAfterReset = await db.query('SELECT 4')
 
 const cache = createMockCache()
 await cache.set('a', 1, { tags: ['t1'] })
-await cache.setMany([['b', 2], ['c', 3]], { tags: ['t1', 't2'] })
+await cache.setMany(
+  [
+    ['b', 2],
+    ['c', 3],
+  ],
+  { tags: ['t1', 't2'] },
+)
 const cacheHasA = await cache.has('a')
 const cacheMany = Object.fromEntries(await cache.getMany(['a', 'b', 'missing']))
 const cacheDelA = await cache.delete('a')
@@ -294,7 +348,11 @@ await cache.invalidateTag('t1')
 const cacheAfterTag = [await cache.get('b'), await cache.get('d')]
 
 const email = createMockEmail()
-const mailRes = await email.sendMail({ to: ['a@x.com', { address: 'b@x.com' }], subject: 'Hi', text: 'yo' })
+const mailRes = await email.sendMail({
+  to: ['a@x.com', { address: 'b@x.com' }],
+  subject: 'Hi',
+  text: 'yo',
+})
 email.failNext(new Error('SMTP down'))
 let mailErr = null
 try {
@@ -307,21 +365,43 @@ const mailAfterFail = await email.sendMail({ to: 'c@x.com', subject: 'Ok' })
 const logger = createMockLogger()
 logger.info('hello', 1)
 logger.error('boom', { code: 5 })
-const logInfo = logger.getLogsByLevel('info').map((l) => ({ level: l.level, message: l.message, args: l.args }))
+const logInfo = logger
+  .getLogsByLevel('info')
+  .map((l) => ({ level: l.level, message: l.message, args: l.args }))
 const logLevel = logger.getLevel()
 
 const qProv = createMockQueue()
 const qInst = qProv.queue('jobs')
 const msgId = await qInst.send({ id: 'm1', body: { task: 'x' } })
-const batchIds = await qInst.sendBatch([{ id: 'm2', body: 2 }, { id: 'm3', body: 3 }])
+const batchIds = await qInst.sendBatch([
+  { id: 'm2', body: 2 },
+  { id: 'm3', body: 3 },
+])
 const recvd = await qInst.receive({ maxMessages: 2 })
 await recvd[0].ack()
 const qSizeAfterAck = await qInst.size()
 const qList = await qProv.listQueues()
 
-const userFix = createUserFixture({ id: 'u1', username: 'alice', email: 'a@b.c', name: 'Alice', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' })
-const devFix = createDeviceFixture({ id: 'd1', userId: 'u1', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' })
-const sessFix = createSessionFixture({ userId: 'u1', deviceId: 'd1', token: 'tok', expiresAt: '2026-01-08T00:00:00.000Z' })
+const userFix = createUserFixture({
+  id: 'u1',
+  username: 'alice',
+  email: 'a@b.c',
+  name: 'Alice',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+})
+const devFix = createDeviceFixture({
+  id: 'd1',
+  userId: 'u1',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+})
+const sessFix = createSessionFixture({
+  userId: 'u1',
+  deviceId: 'd1',
+  token: 'tok',
+  expiresAt: '2026-01-08T00:00:00.000Z',
+})
 const manyFix = createMany((i) => ({ idx: i }), 3)
 
 let checks = 0

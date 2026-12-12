@@ -43,7 +43,11 @@ function normHeaders(h) {
       const method = (init.method ?? 'GET').toUpperCase()
       const body = typeof init.body === 'string' ? init.body : null
       calls.push({ url: String(url), method, headers: normHeaders(init.headers), body })
-      const reply = replies[idx++] ?? { status: 200, headers: { 'x-relay-status': '200' }, body: '{}' }
+      const reply = replies[idx++] ?? {
+        status: 200,
+        headers: { 'x-relay-status': '200' },
+        body: '{}',
+      }
       if (reply.throwError) throw new Error(reply.throwError)
       const raw = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body ?? {})
       return new Response(raw, { status: reply.status ?? 200, headers: reply.headers ?? {} })
@@ -56,9 +60,7 @@ function normHeaders(h) {
     try {
       if (useFetch) {
         const rf = createRelayFetch(opts)
-        const init = args[1]?.streaming
-          ? { method: 'POST', body: new ReadableStream() }
-          : args[1]
+        const init = args[1]?.streaming ? { method: 'POST', body: new ReadableStream() } : args[1]
         const res = await rf(args[0], init)
         outcome = {
           result: {
@@ -95,90 +97,263 @@ function normHeaders(h) {
 
   const base = { relayUrl: 'https://relay.test/api/egress-relay', credential: 'proj1:sec1' }
 
-  await runClient('get_json_with_params', base, 'get', ['/items', { baseURL: 'https://api.example.test', params: { q: 'hi', skip: undefined, page: 2 }, headers: { 'X-Custom': 'yes' } }], [
-    {
-      status: 200,
-      headers: {
-        'x-relay-status': '200',
-        'access-control-allow-origin': '*',
-        'content-type': 'application/json',
-        'x-upstream': 'ok',
+  await runClient(
+    'get_json_with_params',
+    base,
+    'get',
+    [
+      '/items',
+      {
+        baseURL: 'https://api.example.test',
+        params: { q: 'hi', skip: undefined, page: 2 },
+        headers: { 'X-Custom': 'yes' },
       },
-      body: { items: [1, 2] },
-    },
-  ])
+    ],
+    [
+      {
+        status: 200,
+        headers: {
+          'x-relay-status': '200',
+          'access-control-allow-origin': '*',
+          'content-type': 'application/json',
+          'x-upstream': 'ok',
+        },
+        body: { items: [1, 2] },
+      },
+    ],
+  )
 
-  await runClient('post_json_body', base, 'post', ['https://api.example.test/orders', { total: 42 }, { headers: { Authorization: 'Bearer up' } }], [
-    { status: 200, headers: { 'x-relay-status': '201', 'content-type': 'application/json' }, body: { id: 'o-1' } },
-  ])
+  await runClient(
+    'post_json_body',
+    base,
+    'post',
+    ['https://api.example.test/orders', { total: 42 }, { headers: { Authorization: 'Bearer up' } }],
+    [
+      {
+        status: 200,
+        headers: { 'x-relay-status': '201', 'content-type': 'application/json' },
+        body: { id: 'o-1' },
+      },
+    ],
+  )
 
-  await runClient('text_response', base, 'get', ['https://api.example.test/plain', { responseType: 'text' }], [
-    { status: 200, headers: { 'x-relay-status': '200', 'content-type': 'text/plain' }, body: 'hello world' },
-  ])
+  await runClient(
+    'text_response',
+    base,
+    'get',
+    ['https://api.example.test/plain', { responseType: 'text' }],
+    [
+      {
+        status: 200,
+        headers: { 'x-relay-status': '200', 'content-type': 'text/plain' },
+        body: 'hello world',
+      },
+    ],
+  )
 
-  await runClient('non_json_as_null', base, 'get', ['https://api.example.test/html'], [
-    { status: 200, headers: { 'x-relay-status': '200', 'content-type': 'text/html' }, body: '<html>hi</html>' },
-  ])
+  await runClient(
+    'non_json_as_null',
+    base,
+    'get',
+    ['https://api.example.test/html'],
+    [
+      {
+        status: 200,
+        headers: { 'x-relay-status': '200', 'content-type': 'text/html' },
+        body: '<html>hi</html>',
+      },
+    ],
+  )
 
-  await runClient('upstream_402_not_relay_error', base, 'get', ['https://api.stripe.test/v1/charges'], [
-    { status: 200, headers: { 'x-relay-status': '402', 'content-type': 'application/json' }, body: { error: 'card_declined' } },
-  ])
+  await runClient(
+    'upstream_402_not_relay_error',
+    base,
+    'get',
+    ['https://api.stripe.test/v1/charges'],
+    [
+      {
+        status: 200,
+        headers: { 'x-relay-status': '402', 'content-type': 'application/json' },
+        body: { error: 'card_declined' },
+      },
+    ],
+  )
 
-  await runClient('relay_refused_403', base, 'get', ['https://blocked.test/'], [
-    { status: 403, headers: { 'x-relay-error': '1', 'content-type': 'application/json' }, body: { error: 'Host blocked: blocked.test' } },
-  ])
+  await runClient(
+    'relay_refused_403',
+    base,
+    'get',
+    ['https://blocked.test/'],
+    [
+      {
+        status: 403,
+        headers: { 'x-relay-error': '1', 'content-type': 'application/json' },
+        body: { error: 'Host blocked: blocked.test' },
+      },
+    ],
+  )
 
-  await runClient('relay_unavailable_502', base, 'get', ['https://api.example.test/'], [
-    { status: 502, headers: {}, body: 'Bad Gateway' },
-  ])
+  await runClient(
+    'relay_unavailable_502',
+    base,
+    'get',
+    ['https://api.example.test/'],
+    [{ status: 502, headers: {}, body: 'Bad Gateway' }],
+  )
 
-  await runClient('relay_network_error', base, 'get', ['https://api.example.test/'], [
-    { throwError: 'ECONNREFUSED' },
-  ])
+  await runClient(
+    'relay_network_error',
+    base,
+    'get',
+    ['https://api.example.test/'],
+    [{ throwError: 'ECONNREFUSED' }],
+  )
 
-  await runClient('relay_protocol_error', base, 'get', ['https://api.example.test/'], [
-    { status: 200, headers: {}, body: 'not a relay' },
-  ])
+  await runClient(
+    'relay_protocol_error',
+    base,
+    'get',
+    ['https://api.example.test/'],
+    [{ status: 200, headers: {}, body: 'not a relay' }],
+  )
 
-  await runClient('redirect_302_cross_origin_downgrade', base, 'post', ['https://a.example.test/start', { a: 1 }, { headers: { Authorization: 'Bearer secret', Cookie: 's=1', 'X-Keep': 'ok' } }], [
-    { status: 200, headers: { 'x-relay-status': '302', location: 'https://b.example.test/final' }, body: '' },
-    { status: 200, headers: { 'x-relay-status': '200', 'content-type': 'application/json' }, body: { ok: true } },
-  ])
+  await runClient(
+    'redirect_302_cross_origin_downgrade',
+    base,
+    'post',
+    [
+      'https://a.example.test/start',
+      { a: 1 },
+      { headers: { Authorization: 'Bearer secret', Cookie: 's=1', 'X-Keep': 'ok' } },
+    ],
+    [
+      {
+        status: 200,
+        headers: { 'x-relay-status': '302', location: 'https://b.example.test/final' },
+        body: '',
+      },
+      {
+        status: 200,
+        headers: { 'x-relay-status': '200', 'content-type': 'application/json' },
+        body: { ok: true },
+      },
+    ],
+  )
 
-  await runClient('redirect_307_preserves_post', base, 'post', ['https://a.example.test/v1', { x: 2 }, { headers: { Authorization: 'Bearer stay' } }], [
-    { status: 200, headers: { 'x-relay-status': '307', location: '/v2' }, body: '' },
-    { status: 200, headers: { 'x-relay-status': '200', 'content-type': 'application/json' }, body: { v: 2 } },
-  ])
+  await runClient(
+    'redirect_307_preserves_post',
+    base,
+    'post',
+    ['https://a.example.test/v1', { x: 2 }, { headers: { Authorization: 'Bearer stay' } }],
+    [
+      { status: 200, headers: { 'x-relay-status': '307', location: '/v2' }, body: '' },
+      {
+        status: 200,
+        headers: { 'x-relay-status': '200', 'content-type': 'application/json' },
+        body: { v: 2 },
+      },
+    ],
+  )
 
-  await runClient('redirect_manual_fetch', base, 'fetch', ['https://a.example.test/r', { redirect: 'manual' }], [
-    { status: 200, headers: { 'x-relay-status': '302', 'content-type': 'text/plain', location: 'https://b.example.test/next' }, body: '' },
-  ], true)
+  await runClient(
+    'redirect_manual_fetch',
+    base,
+    'fetch',
+    ['https://a.example.test/r', { redirect: 'manual' }],
+    [
+      {
+        status: 200,
+        headers: {
+          'x-relay-status': '302',
+          'content-type': 'text/plain',
+          location: 'https://b.example.test/next',
+        },
+        body: '',
+      },
+    ],
+    true,
+  )
 
-  await runClient('redirect_error_mode', base, 'get', ['https://a.example.test/r', { redirect: 'error' }], [
-    { status: 200, headers: { 'x-relay-status': '301', location: 'https://a.example.test/next' }, body: '' },
-  ])
+  await runClient(
+    'redirect_error_mode',
+    base,
+    'get',
+    ['https://a.example.test/r', { redirect: 'error' }],
+    [
+      {
+        status: 200,
+        headers: { 'x-relay-status': '301', location: 'https://a.example.test/next' },
+        body: '',
+      },
+    ],
+  )
 
-  await runClient('redirect_too_many', { ...base, maxRedirects: 1 }, 'get', ['https://a.example.test/r1'], [
-    { status: 200, headers: { 'x-relay-status': '302', location: '/r2' }, body: '' },
-    { status: 200, headers: { 'x-relay-status': '302', location: '/r3' }, body: '' },
-  ])
+  await runClient(
+    'redirect_too_many',
+    { ...base, maxRedirects: 1 },
+    'get',
+    ['https://a.example.test/r1'],
+    [
+      { status: 200, headers: { 'x-relay-status': '302', location: '/r2' }, body: '' },
+      { status: 200, headers: { 'x-relay-status': '302', location: '/r3' }, body: '' },
+    ],
+  )
 
-  await runClient('redirect_non_http_scheme', base, 'get', ['https://a.example.test/r1'], [
-    { status: 200, headers: { 'x-relay-status': '302', location: 'file:///etc/passwd' }, body: '' },
-  ])
+  await runClient(
+    'redirect_non_http_scheme',
+    base,
+    'get',
+    ['https://a.example.test/r1'],
+    [
+      {
+        status: 200,
+        headers: { 'x-relay-status': '302', location: 'file:///etc/passwd' },
+        body: '',
+      },
+    ],
+  )
 
-  await runClient('bypass_relay_self', base, 'fetch', ['https://relay.test/api/egress-relay', { method: 'GET' }], [
-    { status: 200, headers: { 'content-type': 'text/plain' }, body: 'direct-self' },
-  ], true)
+  await runClient(
+    'bypass_relay_self',
+    base,
+    'fetch',
+    ['https://relay.test/api/egress-relay', { method: 'GET' }],
+    [{ status: 200, headers: { 'content-type': 'text/plain' }, body: 'direct-self' }],
+    true,
+  )
 
-  await runClient('bypass_predicate', { ...base, bypassHost: 'local.internal' }, 'fetch', ['https://local.internal/health', { method: 'GET' }], [
-    { status: 200, headers: { 'content-type': 'text/plain' }, body: 'direct-bypass' },
-  ], true)
+  await runClient(
+    'bypass_predicate',
+    { ...base, bypassHost: 'local.internal' },
+    'fetch',
+    ['https://local.internal/health', { method: 'GET' }],
+    [{ status: 200, headers: { 'content-type': 'text/plain' }, body: 'direct-bypass' }],
+    true,
+  )
 
   await runClient('missing_url', { credential: 'p:m' }, 'get', ['https://a.example.test/'], [])
-  await runClient('missing_cred', { relayUrl: 'https://relay.test/api/egress-relay' }, 'get', ['https://a.example.test/'], [])
-  await runClient('invalid_url', { relayUrl: 'not a url', credential: 'p:m' }, 'get', ['https://a.example.test/'], [])
-  await runClient('streaming_body_rejected', base, 'fetch', ['https://a.example.test/up', { streaming: true }], [], true)
+  await runClient(
+    'missing_cred',
+    { relayUrl: 'https://relay.test/api/egress-relay' },
+    'get',
+    ['https://a.example.test/'],
+    [],
+  )
+  await runClient(
+    'invalid_url',
+    { relayUrl: 'not a url', credential: 'p:m' },
+    'get',
+    ['https://a.example.test/'],
+    [],
+  )
+  await runClient(
+    'streaming_body_rejected',
+    base,
+    'fetch',
+    ['https://a.example.test/up', { streaming: true }],
+    [],
+    true,
+  )
 }
 
 // 2. @molecule/api-external-auth-supabase
@@ -286,8 +461,18 @@ function normHeaders(h) {
   const baseUrl = `http://127.0.0.1:${port}`
 
   try {
-    const provider = createProvider({ node: baseUrl, apiKey: 'es-api-key', indexPrefix: 'pref', maxRetries: 0 })
-    const basicProvider = createProvider({ node: baseUrl, username: 'elastic', password: 'secret', maxRetries: 0 })
+    const provider = createProvider({
+      node: baseUrl,
+      apiKey: 'es-api-key',
+      indexPrefix: 'pref',
+      maxRetries: 0,
+    })
+    const basicProvider = createProvider({
+      node: baseUrl,
+      username: 'elastic',
+      password: 'secret',
+      maxRetries: 0,
+    })
 
     async function runEs(name, target, op, args, reply = { status: 200, body: {} }) {
       recorded = []
@@ -307,13 +492,26 @@ function normHeaders(h) {
       out.elasticsearch.push({ name, op, args, reply, calls: recorded, outcome })
     }
 
-    await runEs('create_index_schema', provider, 'createIndex', [
-      'items',
-      {
-        fields: { title: 'text', category: 'keyword', price: 'number', active: 'boolean', created: 'date', loc: 'geo' },
-        filterableFields: ['category'],
-      },
-    ], { status: 200, body: { acknowledged: true } })
+    await runEs(
+      'create_index_schema',
+      provider,
+      'createIndex',
+      [
+        'items',
+        {
+          fields: {
+            title: 'text',
+            category: 'keyword',
+            price: 'number',
+            active: 'boolean',
+            created: 'date',
+            loc: 'geo',
+          },
+          filterableFields: ['category'],
+        },
+      ],
+      { status: 200, body: { acknowledged: true } },
+    )
 
     await runEs('create_index_exists', provider, 'createIndex', ['items'], {
       status: 400,
@@ -325,28 +523,52 @@ function normHeaders(h) {
       { fields: { title: 'text' }, filterableFields: ['title'] },
     ])
 
-    await runEs('index_doc', provider, 'index', ['items', 'doc-1', { title: 'Ruby', category: 'lang', price: 10 }], {
-      status: 201,
-      body: { _id: 'doc-1', result: 'created' },
-    })
+    await runEs(
+      'index_doc',
+      provider,
+      'index',
+      ['items', 'doc-1', { title: 'Ruby', category: 'lang', price: 10 }],
+      {
+        status: 201,
+        body: { _id: 'doc-1', result: 'created' },
+      },
+    )
 
     await runEs('bulk_empty', provider, 'bulkIndex', ['items', []])
 
-    await runEs('bulk_partial_fail', provider, 'bulkIndex', [
-      'items',
+    await runEs(
+      'bulk_partial_fail',
+      provider,
+      'bulkIndex',
       [
-        { id: 'd1', document: { title: 'One' } },
-        { id: 'd2', document: { title: 'Two' } },
+        'items',
+        [
+          { id: 'd1', document: { title: 'One' } },
+          { id: 'd2', document: { title: 'Two' } },
+        ],
       ],
-    ], {
-      status: 200,
-      body: { errors: true, items: [{ index: { _id: 'd1', status: 201 } }, { index: { _id: 'd2', status: 400, error: { type: 'mapper_parsing_exception' } } }] },
-    })
+      {
+        status: 200,
+        body: {
+          errors: true,
+          items: [
+            { index: { _id: 'd1', status: 201 } },
+            { index: { _id: 'd2', status: 400, error: { type: 'mapper_parsing_exception' } } },
+          ],
+        },
+      },
+    )
 
-    await runEs('bulk_incomplete', provider, 'bulkIndex', ['items', [{ id: 'd1', document: { title: 'One' } }]], {
-      status: 200,
-      body: { errors: false, items: [] },
-    })
+    await runEs(
+      'bulk_incomplete',
+      provider,
+      'bulkIndex',
+      ['items', [{ id: 'd1', document: { title: 'One' } }]],
+      {
+        status: 200,
+        body: { errors: false, items: [] },
+      },
+    )
 
     await runEs('get_doc_found', provider, 'getDocument', ['items', 'doc-1'], {
       status: 200,
@@ -358,42 +580,82 @@ function normHeaders(h) {
       body: { _id: 'missing', found: false },
     })
 
-    await runEs('search_full', provider, 'search', [
-      'items',
-      { text: 'Ruby', filters: { category: 'lang' }, sort: [{ field: 'price', direction: 'asc' }], highlight: true, facets: ['category'], page: 2, perPage: 5 },
-    ], {
-      status: 200,
-      body: {
-        hits: {
-          total: { value: 12, relation: 'eq' },
-          hits: [{ _id: 'doc-1', _score: 1.5, _source: { title: 'Ruby', category: 'lang', price: 10 }, highlight: { title: ['<em>Ruby</em>'] } }],
+    await runEs(
+      'search_full',
+      provider,
+      'search',
+      [
+        'items',
+        {
+          text: 'Ruby',
+          filters: { category: 'lang' },
+          sort: [{ field: 'price', direction: 'asc' }],
+          highlight: true,
+          facets: ['category'],
+          page: 2,
+          perPage: 5,
         },
-        aggregations: { category: { buckets: [{ key: 'lang', doc_count: 12 }] } },
+      ],
+      {
+        status: 200,
+        body: {
+          hits: {
+            total: { value: 12, relation: 'eq' },
+            hits: [
+              {
+                _id: 'doc-1',
+                _score: 1.5,
+                _source: { title: 'Ruby', category: 'lang', price: 10 },
+                highlight: { title: ['<em>Ruby</em>'] },
+              },
+            ],
+          },
+          aggregations: { category: { buckets: [{ key: 'lang', doc_count: 12 }] } },
+        },
       },
-    })
+    )
 
-    await runEs('search_browse_mode', provider, 'search', [
-      'items',
-      { text: '   ', highlight: true },
-    ], {
-      status: 200,
-      body: { hits: { total: 1, hits: [{ _id: 'doc-1', _score: 1, _source: { title: 'Ruby' } }] } },
-    })
+    await runEs(
+      'search_browse_mode',
+      provider,
+      'search',
+      ['items', { text: '   ', highlight: true }],
+      {
+        status: 200,
+        body: {
+          hits: { total: 1, hits: [{ _id: 'doc-1', _score: 1, _source: { title: 'Ruby' } }] },
+        },
+      },
+    )
 
     await runEs('search_bad_page', provider, 'search', ['items', { text: 'x', page: 0 }])
 
-    await runEs('suggest_prefix', provider, 'suggest', ['items', 'Rub', { limit: 3, fields: ['title'] }], {
-      status: 200,
-      body: { hits: { hits: [{ _id: 'doc-1', _score: 2.0, _source: { price: 10, title: 'Ruby' } }] } },
-    })
+    await runEs(
+      'suggest_prefix',
+      provider,
+      'suggest',
+      ['items', 'Rub', { limit: 3, fields: ['title'] }],
+      {
+        status: 200,
+        body: {
+          hits: { hits: [{ _id: 'doc-1', _score: 2.0, _source: { price: 10, title: 'Ruby' } }] },
+        },
+      },
+    )
 
     await runEs('suggest_fuzzy', provider, 'suggest', ['items', 'Rby', { fuzzy: true }], {
       status: 200,
       body: { hits: { hits: [{ _id: 'doc-1', _score: 1.2, _source: { title: 'Ruby' } }] } },
     })
 
-    await runEs('delete_doc', provider, 'delete', ['items', 'doc-1'], { status: 200, body: { result: 'deleted' } })
-    await runEs('delete_index', provider, 'deleteIndex', ['items'], { status: 200, body: { acknowledged: true } })
+    await runEs('delete_doc', provider, 'delete', ['items', 'doc-1'], {
+      status: 200,
+      body: { result: 'deleted' },
+    })
+    await runEs('delete_index', provider, 'deleteIndex', ['items'], {
+      status: 200,
+      body: { acknowledged: true },
+    })
 
     await runEs('basic_auth_401', basicProvider, 'getDocument', ['items', 'doc-1'], {
       status: 401,

@@ -73,7 +73,11 @@ const chatNonStream = [
           reasoning_content: 'step 1',
           content: 'hello world',
           tool_calls: [
-            { id: 'call_1', type: 'function', function: { name: 'lookup', arguments: '{"q":"a"}' } },
+            {
+              id: 'call_1',
+              type: 'function',
+              function: { name: 'lookup', arguments: '{"q":"a"}' },
+            },
           ],
         },
         finish_reason: 'tool_calls',
@@ -140,12 +144,7 @@ for (const vendor of ['openai', 'xai', 'alibaba', 'deepseek', 'moonshot', 'zhipu
 }
 
 // Responses API on official hosts (openai default, xai/alibaba/moonshot/minimax with serverTools)
-await runCase(
-  'openai',
-  { apiKey: 'test-key' },
-  { ...baseReq, stream: true },
-  [responsesSse],
-)
+await runCase('openai', { apiKey: 'test-key' }, { ...baseReq, stream: true }, [responsesSse])
 for (const vendor of ['xai', 'alibaba', 'moonshot', 'minimax']) {
   await runCase(
     vendor,
@@ -157,34 +156,37 @@ for (const vendor of ['xai', 'alibaba', 'moonshot', 'minimax']) {
 
 // DeepSeek image token estimator
 traces.deepseekImageTokens = [
-  ['deepseek-flash', 'https://api.deepseek.com', { model: 'deepseek-flash', mediaType: 'image/png' }],
+  [
+    'deepseek-flash',
+    'https://api.deepseek.com',
+    { model: 'deepseek-flash', mediaType: 'image/png' },
+  ],
   ['deepseek-chat', 'https://api.deepseek.com', { model: 'deepseek-chat', mediaType: 'image/png' }],
-  ['deepseek-flash', 'https://custom.example.test', { model: 'deepseek-flash', mediaType: 'image/png' }],
-  ['deepseek-flash', 'https://api.deepseek.com', { model: 'deepseek-flash', mediaType: 'application/pdf' }],
+  [
+    'deepseek-flash',
+    'https://custom.example.test',
+    { model: 'deepseek-flash', mediaType: 'image/png' },
+  ],
+  [
+    'deepseek-flash',
+    'https://api.deepseek.com',
+    { model: 'deepseek-flash', mediaType: 'application/pdf' },
+  ],
 ].map(([model, baseUrl, image]) => {
   const p = deepseek.createProvider({ apiKey: 'test-key', baseUrl, defaultModel: model })
   return { model, baseUrl, image, result: p.estimateImageInputTokens(image) }
 })
 
 // 2. Local (keyless + 404 friendly message)
-await runCase(
-  'local',
-  { baseUrl: 'http://localhost:11434/v1' },
-  { ...baseReq, stream: false },
-  [chatNonStream],
-)
-await runCase(
-  'local',
-  { baseUrl: 'http://localhost:11434/v1' },
-  { ...baseReq, stream: true },
-  [chatSse],
-)
-await runCase(
-  'local',
-  { baseUrl: 'http://localhost:11434/v1' },
-  { ...baseReq, stream: false },
-  [[404, { error: { message: 'model not found' } }]],
-)
+await runCase('local', { baseUrl: 'http://localhost:11434/v1' }, { ...baseReq, stream: false }, [
+  chatNonStream,
+])
+await runCase('local', { baseUrl: 'http://localhost:11434/v1' }, { ...baseReq, stream: true }, [
+  chatSse,
+])
+await runCase('local', { baseUrl: 'http://localhost:11434/v1' }, { ...baseReq, stream: false }, [
+  [404, { error: { message: 'model not found' } }],
+])
 
 // 3. Anthropic
 const anthNonStream = [
@@ -279,7 +281,12 @@ await runCase('google', { apiKey: '' }, baseReq, [])
 await runCase(
   'google',
   { apiKey: 'test-key', baseUrl: 'https://gem.example.test' },
-  { ...baseReq, stream: false, thinking: { effort: 'high' }, serverTools: [{ type: 'google_search' }] },
+  {
+    ...baseReq,
+    stream: false,
+    thinking: { effort: 'high' },
+    serverTools: [{ type: 'google_search' }],
+  },
   [googleNonStream],
 )
 await runCase(

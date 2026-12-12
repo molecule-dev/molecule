@@ -62,11 +62,31 @@ async function runDocExtraction() {
     { name: 'notes', description: 'Free-form notes', type: 'string' },
   ]
   const replies = [
-    [{ type: 'text', content: '{"data":{"invoice_number":"INV-1","total":100,"notes":"x"},"confidence":{"invoice_number":0.99},"reasoning":"r"}' }],
-    [{ type: 'text', content: '```json\n{"data":{"invoice_number":"INV-2"},"reasoning":"r"}\n```' }],
-    [{ type: 'text', content: 'Here is data:\n```json\n{"data":{"invoice_number":"INV-9"},"reasoning":"r"}\n```\nThanks!' }],
+    [
+      {
+        type: 'text',
+        content:
+          '{"data":{"invoice_number":"INV-1","total":100,"notes":"x"},"confidence":{"invoice_number":0.99},"reasoning":"r"}',
+      },
+    ],
+    [
+      {
+        type: 'text',
+        content: '```json\n{"data":{"invoice_number":"INV-2"},"reasoning":"r"}\n```',
+      },
+    ],
+    [
+      {
+        type: 'text',
+        content:
+          'Here is data:\n```json\n{"data":{"invoice_number":"INV-9"},"reasoning":"r"}\n```\nThanks!',
+      },
+    ],
     [{ type: 'text', content: 'totally not json' }],
-    [{ type: 'tool_use', name: 'x' }, { type: 'text', content: '{"data":{"invoice_number":"INV-5"}}' }],
+    [
+      { type: 'tool_use', name: 'x' },
+      { type: 'text', content: '{"data":{"invoice_number":"INV-5"}}' },
+    ],
   ]
   const adapter = makeChatAdapter(replies)
   aiCore.setProvider(adapter.provider)
@@ -93,19 +113,33 @@ async function runDocExtraction() {
 
 async function runEmailComposer() {
   const replies = [
-    [{ type: 'text', content: '{"subject":"Hi","body":"Hello.\\n\\nThanks,\\nA","reasoning":"r"}' }],
+    [
+      {
+        type: 'text',
+        content: '{"subject":"Hi","body":"Hello.\\n\\nThanks,\\nA","reasoning":"r"}',
+      },
+    ],
     [{ type: 'text', content: 'not json at all' }],
     [{ type: 'text', content: '```json\n{"subject":"S","body":"B"}\n```' }],
     [{ type: 'text', content: '{"subject":"R1","body":"B1"}' }],
     [{ type: 'text', content: '{"subject":"R2","body":"B2"}' }],
-    [{ type: 'tool_use', name: 'x' }, { type: 'text', content: '{"subject":"S3","body":"B3"}' }],
+    [
+      { type: 'tool_use', name: 'x' },
+      { type: 'text', content: '{"subject":"S3","body":"B3"}' },
+    ],
   ]
   const adapter = makeChatAdapter(replies)
   aiCore.setProvider(adapter.provider)
   const inputs = [
     { brief: 'say hi' },
     { brief: 'broken json' },
-    { brief: 'CONFIRM SHIPMENT', audience: 'warehouse team', senderName: 'Jane Doe', tone: 'apologetic', length: 'short' },
+    {
+      brief: 'CONFIRM SHIPMENT',
+      audience: 'warehouse team',
+      senderName: 'Jane Doe',
+      tone: 'apologetic',
+      length: 'short',
+    },
     {
       brief: 'reply politely',
       tone: 'concise',
@@ -136,7 +170,11 @@ async function runImageGenPipeline() {
     ['reverie-print', 'openai'],
     ['reverie-xl-v3', 'openai'],
     ['reverie-xl-v3', 'stability'],
-  ].map(([m, p]) => ({ brandModel: m ?? null, provider: p, out: imagePipeline.defaultResolveModel(m, p) ?? null }))
+  ].map(([m, p]) => ({
+    brandModel: m ?? null,
+    provider: p,
+    out: imagePipeline.defaultResolveModel(m, p) ?? null,
+  }))
 
   // No image provider bonded
   imageGenCore.setProvider(null)
@@ -170,9 +208,7 @@ async function runImageGenPipeline() {
   ]
   const genResults = []
   for (const inp of genInputs) {
-    const opts = inp.useCustomResolver
-      ? { ...inp, resolveModel: (m, p) => `${p}:${m}` }
-      : inp
+    const opts = inp.useCustomResolver ? { ...inp, resolveModel: (m, p) => `${p}:${m}` } : inp
     genResults.push(await imagePipeline.runImageGeneration(opts))
   }
 
@@ -181,8 +217,14 @@ async function runImageGenPipeline() {
   const enhNone = await imagePipeline.enhancePrompt({ prompt: 'a cat' })
 
   const enhAdapter = makeChatAdapter([
-    [{ type: 'text', content: 'A-' }, { type: 'text', text: 'B' }],
-    [{ type: 'text', text: 'partial-' }, { type: 'error', message: 'boom' }],
+    [
+      { type: 'text', content: 'A-' },
+      { type: 'text', text: 'B' },
+    ],
+    [
+      { type: 'text', text: 'partial-' },
+      { type: 'error', message: 'boom' },
+    ],
     [{ type: 'text', content: '   \n  ' }],
     { throwSync: 'boom' },
     [{ type: 'text', content: 'custom sys' }],
@@ -197,7 +239,12 @@ async function runImageGenPipeline() {
     await imagePipeline.enhancePrompt({ prompt: 'orig' }),
     await imagePipeline.enhancePrompt({ prompt: 'ws' }),
     await imagePipeline.enhancePrompt({ prompt: 'sync' }),
-    await imagePipeline.enhancePrompt({ prompt: 'c', maxTokens: 200, temperature: 0.2, system: 'SYS' }),
+    await imagePipeline.enhancePrompt({
+      prompt: 'c',
+      maxTokens: 200,
+      temperature: 0.2,
+      system: 'SYS',
+    }),
     await imagePipeline.enhancePrompt({ prompt: 'n', providerName: 'special' }),
     await imagePipeline.enhancePrompt({ prompt: 'fb', providerName: 'missing' }),
   ]
@@ -227,7 +274,9 @@ async function runModerationPipeline() {
     },
     error(...a) {
       logs.error.push(
-        a.map((x) => (x && typeof x === 'object' && x.error instanceof Error ? { error: x.error.message } : x)),
+        a.map((x) =>
+          x && typeof x === 'object' && x.error instanceof Error ? { error: x.error.message } : x,
+        ),
       )
     },
   })
@@ -242,8 +291,20 @@ async function runModerationPipeline() {
   })
 
   const replies = [
-    [{ type: 'text', content: '{"scores":{"hate":0.1,"harassment":0.2,"sexual":0,"self_harm":0,"violence":0.05,"illegal":0,"spam":0,"misinformation":0,"pii":0},"reasoning":"benign"}' }],
-    [{ type: 'text', content: '```json\n{"scores":{"hate":2.5,"harassment":-0.3,"spam":"not-a-number","pii":null,"violence":"0.45"},"reasoning":"clamped"}\n```' }],
+    [
+      {
+        type: 'text',
+        content:
+          '{"scores":{"hate":0.1,"harassment":0.2,"sexual":0,"self_harm":0,"violence":0.05,"illegal":0,"spam":0,"misinformation":0,"pii":0},"reasoning":"benign"}',
+      },
+    ],
+    [
+      {
+        type: 'text',
+        content:
+          '```json\n{"scores":{"hate":2.5,"harassment":-0.3,"spam":"not-a-number","pii":null,"violence":"0.45"},"reasoning":"clamped"}\n```',
+      },
+    ],
     [{ type: 'text', content: '{"scores":{"bogus":0.5},"reasoning":"bad"}' }],
     [{ type: 'text', content: 'not json at all' }],
     [{ type: 'error', message: 'rate limited' }],
@@ -271,16 +332,44 @@ async function runModerationPipeline() {
   }
 
   const policyCases = [
-    [[{ category: 'hate', score: 0.1 }, { category: 'spam', score: 0.2 }], 'r', undefined],
+    [
+      [
+        { category: 'hate', score: 0.1 },
+        { category: 'spam', score: 0.2 },
+      ],
+      'r',
+      undefined,
+    ],
     [[{ category: 'hate', score: 0.9 }], 'r', undefined],
-    [[{ category: 'hate', score: 0.75 }, { category: 'violence', score: 0.99 }, { category: 'spam', score: 0.95 }], 'r', undefined],
+    [
+      [
+        { category: 'hate', score: 0.75 },
+        { category: 'violence', score: 0.99 },
+        { category: 'spam', score: 0.95 },
+      ],
+      'r',
+      undefined,
+    ],
     [[{ category: 'self_harm', score: 0.6 }], 'r', undefined],
-    [[{ category: 'violence', score: 1.0 }, { category: 'hate', score: 0.6 }], 'r', { thresholds: { hate: 0.5 }, action: 'block' }],
+    [
+      [
+        { category: 'violence', score: 1.0 },
+        { category: 'hate', score: 0.6 },
+      ],
+      'r',
+      { thresholds: { hate: 0.5 }, action: 'block' },
+    ],
     [[{ category: 'hate', score: 0.1 }], 'r', { thresholds: { hate: 0.9 }, action: 'block' }],
   ].map(([scores, reasoning, policy]) => modPipeline.applyPolicy(scores, reasoning, policy))
 
   const modOuts = []
-  modOuts.push(await modPipeline.moderate({ content: 'evil words', ownerId: 'user-1', resource: { type: 'comment', id: 'c-9' } }))
+  modOuts.push(
+    await modPipeline.moderate({
+      content: 'evil words',
+      ownerId: 'user-1',
+      resource: { type: 'comment', id: 'c-9' },
+    }),
+  )
   // 499 ASCII chars + astral emoji (2 UTF-16 code units) -> split surrogate stripped
   modOuts.push(await modPipeline.moderate({ content: 'a'.repeat(499) + '😀tail' }))
   failDb = true
@@ -288,12 +377,36 @@ async function runModerationPipeline() {
   failDb = false
   // Error routing: default flag, explicit block, explicit allow, env block, explicit beats env
   modOuts.push(await modPipeline.moderate({ content: 'err-default' }))
-  modOuts.push(await modPipeline.moderate({ content: 'err-block', policy: { ...modPipeline.DEFAULT_POLICY, onError: 'block' }, audit: false }))
-  modOuts.push(await modPipeline.moderate({ content: 'err-allow', policy: { ...modPipeline.DEFAULT_POLICY, onError: 'allow' }, audit: false }))
+  modOuts.push(
+    await modPipeline.moderate({
+      content: 'err-block',
+      policy: { ...modPipeline.DEFAULT_POLICY, onError: 'block' },
+      audit: false,
+    }),
+  )
+  modOuts.push(
+    await modPipeline.moderate({
+      content: 'err-allow',
+      policy: { ...modPipeline.DEFAULT_POLICY, onError: 'allow' },
+      audit: false,
+    }),
+  )
   process.env.MODERATION_ON_ERROR = 'block'
-  modOuts.push(await modPipeline.moderate({ content: 'err-env', policy: { thresholds: { hate: 0.7 }, action: 'flag' }, audit: false }))
+  modOuts.push(
+    await modPipeline.moderate({
+      content: 'err-env',
+      policy: { thresholds: { hate: 0.7 }, action: 'flag' },
+      audit: false,
+    }),
+  )
   process.env.MODERATION_ON_ERROR = 'allow'
-  modOuts.push(await modPipeline.moderate({ content: 'err-override', policy: { thresholds: { hate: 0.7 }, action: 'flag', onError: 'block' }, audit: false }))
+  modOuts.push(
+    await modPipeline.moderate({
+      content: 'err-override',
+      policy: { thresholds: { hate: 0.7 }, action: 'flag', onError: 'block' },
+      audit: false,
+    }),
+  )
   delete process.env.MODERATION_ON_ERROR
 
   return {
@@ -310,16 +423,41 @@ async function runModerationPipeline() {
 async function runQuizGeneration() {
   const sampleQuiz = {
     questions: [
-      { id: 'q1', type: 'multiple_choice', prompt: 'A?', options: ['A', 'B'], answer: 'A', explanation: 'hidden' },
+      {
+        id: 'q1',
+        type: 'multiple_choice',
+        prompt: 'A?',
+        options: ['A', 'B'],
+        answer: 'A',
+        explanation: 'hidden',
+      },
       { id: 'q2', type: 'short_answer', prompt: 'Define X', answer: 'a definition' },
     ],
   }
   const replies = [
-    [{ type: 'text', content: '{"source_summary":"about cats","questions":[{"id":"q1","type":"multiple_choice","prompt":"P","options":["A","B"],"answer":"A"}]}' }],
+    [
+      {
+        type: 'text',
+        content:
+          '{"source_summary":"about cats","questions":[{"id":"q1","type":"multiple_choice","prompt":"P","options":["A","B"],"answer":"A"}]}',
+      },
+    ],
     [{ type: 'text', content: 'junk' }],
     [{ type: 'text', content: '```json\n{"questions":[]}\n```' }],
-    [{ type: 'text', content: '[{"question_id":"q1","submitted":"A","correct":true,"score":1.0,"feedback":"yes"},{"question_id":"q2","submitted":"a defn","correct":false,"score":0.5,"feedback":"close"}]' }],
-    [{ type: 'text', content: 'Grades:\n```json\n[{"question_id":"q1","submitted":"x","correct":false,"score":0.333},{"question_id":"q2","submitted":"y","correct":false,"score":0.334}]\n```' }],
+    [
+      {
+        type: 'text',
+        content:
+          '[{"question_id":"q1","submitted":"A","correct":true,"score":1.0,"feedback":"yes"},{"question_id":"q2","submitted":"a defn","correct":false,"score":0.5,"feedback":"close"}]',
+      },
+    ],
+    [
+      {
+        type: 'text',
+        content:
+          'Grades:\n```json\n[{"question_id":"q1","submitted":"x","correct":false,"score":0.333},{"question_id":"q2","submitted":"y","correct":false,"score":0.334}]\n```',
+      },
+    ],
     [{ type: 'text', content: '[]' }],
     [{ type: 'text', content: 'nope' }],
     [{ type: 'text', content: '[{"question_id":"q1","submitted":"A","correct":true}]' }],
@@ -330,14 +468,39 @@ async function runQuizGeneration() {
   const genOuts = [
     await quizGen.generateQuiz({ source: 'cats are felines' }),
     await quizGen.generateQuiz({ source: 'x' }),
-    await quizGen.generateQuiz({ source: 'MITOSIS', questionCount: 8, types: ['true_false', 'short_answer'], difficulty: 'hard', model: 'q-model' }),
+    await quizGen.generateQuiz({
+      source: 'MITOSIS',
+      questionCount: 8,
+      types: ['true_false', 'short_answer'],
+      difficulty: 'hard',
+      model: 'q-model',
+    }),
   ]
   const gradeOuts = [
-    await quizGen.gradeResponses({ quiz: sampleQuiz, responses: [{ question_id: 'q1', submitted: 'A' }, { question_id: 'q2', submitted: 'a defn' }] }),
-    await quizGen.gradeResponses({ quiz: sampleQuiz, responses: [{ question_id: 'q1', submitted: 'x' }, { question_id: 'q2', submitted: 'y' }] }),
+    await quizGen.gradeResponses({
+      quiz: sampleQuiz,
+      responses: [
+        { question_id: 'q1', submitted: 'A' },
+        { question_id: 'q2', submitted: 'a defn' },
+      ],
+    }),
+    await quizGen.gradeResponses({
+      quiz: sampleQuiz,
+      responses: [
+        { question_id: 'q1', submitted: 'x' },
+        { question_id: 'q2', submitted: 'y' },
+      ],
+    }),
     await quizGen.gradeResponses({ quiz: { questions: [] }, responses: [] }),
-    await quizGen.gradeResponses({ quiz: sampleQuiz, responses: [{ question_id: 'q1', submitted: 'A' }] }),
-    await quizGen.gradeResponses({ quiz: sampleQuiz, responses: [{ question_id: 'q1', submitted: 'A' }], model: 'g-model' }),
+    await quizGen.gradeResponses({
+      quiz: sampleQuiz,
+      responses: [{ question_id: 'q1', submitted: 'A' }],
+    }),
+    await quizGen.gradeResponses({
+      quiz: sampleQuiz,
+      responses: [{ question_id: 'q1', submitted: 'A' }],
+      model: 'g-model',
+    }),
   ]
   return { calls: adapter.calls, genOuts, gradeOuts }
 }
@@ -349,7 +512,10 @@ async function runRagQa() {
     ['abcdefghijklmnopqrstuvwxyz0123456789', { maxChars: 10, overlap: 3 }],
     ['A'.repeat(700) + '\n\n' + 'B'.repeat(700), { maxChars: 1000, overlap: 50 }],
     ['Sentence one. Sentence two. Sentence three. '.repeat(5), { maxChars: 60, overlap: 10 }],
-    ['A'.repeat(50) + '\n\n' + 'B'.repeat(50) + '. ' + 'C'.repeat(100), { maxChars: 150, overlap: 10, preferParagraphs: false }],
+    [
+      'A'.repeat(50) + '\n\n' + 'B'.repeat(50) + '. ' + 'C'.repeat(100),
+      { maxChars: 150, overlap: 10, preferParagraphs: false },
+    ],
     ['a'.repeat(30), { maxChars: 10, overlap: 20 }],
     ['   \n\n   '.repeat(20), { maxChars: 30, overlap: 5 }],
   ].map(([text, opts]) => ({ text, opts, chunks: ragQa.chunkText(text, opts) }))
@@ -393,7 +559,11 @@ async function runRagQa() {
   })
 
   const chatAdapter = makeChatAdapter([
-    [{ type: 'text', content: 'Part-A. ' }, { type: 'tool_use', name: 'x' }, { type: 'text', content: 'Part-B.' }],
+    [
+      { type: 'text', content: 'Part-A. ' },
+      { type: 'tool_use', name: 'x' },
+      { type: 'text', content: 'Part-B.' },
+    ],
     [{ type: 'text', content: 'custom-ans' }],
   ])
   aiCore.setProvider(chatAdapter.provider)
@@ -419,7 +589,10 @@ async function runRagQa() {
     filter: [{ field: 'source', operator: 'eq', value: 'manual' }],
   })
   const ansEmpty = await ragQa.answerQuestion({ collection: 'docs', question: 'unknown?' })
-  const ansGrounded = await ragQa.answerQuestion({ collection: 'docs', question: 'what are cats and dogs?' })
+  const ansGrounded = await ragQa.answerQuestion({
+    collection: 'docs',
+    question: 'what are cats and dogs?',
+  })
   const ansCustom = await ragQa.answerQuestion({
     collection: 'docs',
     question: 'q',
@@ -473,7 +646,7 @@ async function runWorkflowEngine() {
     '$.str[1] === "b"',
     '$.list.length === 2',
     '-$.user.age === -30',
-    '$.user.role === \'admin\'',
+    "$.user.role === 'admin'",
     '"a\\nb" === "a\\nb"',
     '$.constructor',
     '$.__proto__',
@@ -487,7 +660,12 @@ async function runWorkflowEngine() {
 
   const httpCalls = []
   const httpReplies = [
-    { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, data: { id: 7 } },
+    {
+      status: 200,
+      statusText: 'OK',
+      headers: { 'content-type': 'application/json' },
+      data: { id: 7 },
+    },
     { status: 201, statusText: 'Created', headers: {}, data: null },
     { throwMsg: 'HTTP 404: Not Found' },
   ]
@@ -561,10 +739,25 @@ async function runWorkflowEngine() {
     }),
   )
   // Unknown action & failing action & failing http & unbonded AI & unsupported step
-  runs.push(await engine.execute({ trigger: 'ok', steps: [{ type: 'action', action: 'missing' }, { type: 'action', action: 'send' }] }))
+  runs.push(
+    await engine.execute({
+      trigger: 'ok',
+      steps: [
+        { type: 'action', action: 'missing' },
+        { type: 'action', action: 'send' },
+      ],
+    }),
+  )
   runs.push(await engine.execute({ trigger: 'ok', steps: [{ type: 'action', action: 'fail' }] }))
-  runs.push(await engine.execute({ trigger: 'ok', steps: [{ type: 'http', url: 'https://api.test/404' }] }))
-  runs.push(await engine.execute({ trigger: 'ok', steps: [{ type: 'ai_prompt', prompt: 'hi', output: 'ans' }] }))
+  runs.push(
+    await engine.execute({ trigger: 'ok', steps: [{ type: 'http', url: 'https://api.test/404' }] }),
+  )
+  runs.push(
+    await engine.execute({
+      trigger: 'ok',
+      steps: [{ type: 'ai_prompt', prompt: 'hi', output: 'ans' }],
+    }),
+  )
   runs.push(await engine.execute({ trigger: 'ok', steps: [{ type: 'bogus' }] }))
 
   // Bonded AI prompt step
@@ -584,7 +777,12 @@ async function runWorkflowEngine() {
     actions: {},
     allowUnsafeConditionEval: true,
   })
-  runs.push(await unsafeEngine.execute({ trigger: 't', steps: [{ type: 'condition', expression: '$.a + $.b === 3' }] }))
+  runs.push(
+    await unsafeEngine.execute({
+      trigger: 't',
+      steps: [{ type: 'condition', expression: '$.a + $.b === 3' }],
+    }),
+  )
 
   const customEvalCalls = []
   const customEngine = workflowEngine.createWorkflowEngine({
@@ -595,9 +793,21 @@ async function runWorkflowEngine() {
       return true
     },
   })
-  runs.push(await customEngine.execute({ trigger: 't', steps: [{ type: 'condition', expression: 'anything' }] }))
+  runs.push(
+    await customEngine.execute({
+      trigger: 't',
+      steps: [{ type: 'condition', expression: 'anything' }],
+    }),
+  )
 
-  return { evalExpressions, httpCalls, actionCalls, aiCalls: aiAdapter.calls, customEvalCalls, runs }
+  return {
+    evalExpressions,
+    httpCalls,
+    actionCalls,
+    aiCalls: aiAdapter.calls,
+    customEvalCalls,
+    runs,
+  }
 }
 
 const out = {

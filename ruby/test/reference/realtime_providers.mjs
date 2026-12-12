@@ -22,7 +22,9 @@ async function catchErr(fn) {
 }
 
 function listenEphemeral(server) {
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)))
+  return new Promise((resolve) =>
+    server.listen(0, '127.0.0.1', () => resolve(server.address().port)),
+  )
 }
 
 function closeServer(server) {
@@ -123,7 +125,8 @@ function encodeAwarenessFrame(clientId, clock, state) {
     received,
     joinHasJoined: joinPoll.includes('molecule:joined'),
     joinHasPresence: joinPoll.includes('molecule:presence'),
-    denyHasDenied: denyPoll.includes('molecule:join-denied') && denyPoll.includes('"reason":"denied"'),
+    denyHasDenied:
+      denyPoll.includes('molecule:join-denied') && denyPoll.includes('"reason":"denied"'),
     leaveHasLeft: leavePoll.includes('molecule:left'),
   }
 }
@@ -330,7 +333,9 @@ function encodeAwarenessFrame(clientId, clock, state) {
   const disconns = []
   provider.onConnection((cid) => conns.push(cid))
   provider.onDisconnection((cid, reason) => disconns.push([cid, reason]))
-  provider.onMessage((roomId, clientId, event, data) => events.push({ roomId, clientId, event, data }))
+  provider.onMessage((roomId, clientId, event, data) =>
+    events.push({ roomId, clientId, event, data }),
+  )
 
   const room = await provider.createRoom('board', { persistent: true, maxClients: 2 })
   await provider.joinRoom(room.id, 'alice')

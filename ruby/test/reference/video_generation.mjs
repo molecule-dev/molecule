@@ -266,7 +266,10 @@ await runOps(
     [200, { task_id: 'task-2' }],
     [200, { task_id: 'task-3' }],
     [200, { task_id: 'task-4' }],
-    [200, { task: { id: 'task-1', status: 'queued', model: 'MiniMax-H3', created_at: 1700000000 } }],
+    [
+      200,
+      { task: { id: 'task-1', status: 'queued', model: 'MiniMax-H3', created_at: 1700000000 } },
+    ],
     [200, { task: { id: 'task-1', status: 'running', updated_at: 1700000050 } }],
     [
       200,

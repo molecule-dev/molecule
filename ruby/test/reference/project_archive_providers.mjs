@@ -348,7 +348,9 @@ if (outIdx !== -1) {
       .createMotherduckExternalStateProvider({ databases: () => ['db1'], token: 'tok' })
       .restore({
         projectId: 'p1',
-        records: [{ kind: 'motherduck', id: 'other:schema.sql', part: 'p', detail: { database: 'other' } }],
+        records: [
+          { kind: 'motherduck', id: 'other:schema.sql', part: 'p', detail: { database: 'other' } },
+        ],
         partPath: () => '/nonexistent',
       }),
   )
@@ -454,23 +456,23 @@ appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({ cmd: 'mysql', args: 
       .capture({ projectId: 'p1', workDir: root }),
   )
   const badFormatErr = await catchErr(() =>
-    extPglite
-      .createPgliteExternalStateProvider({ dataDirs: () => [join(root, 'db')] })
-      .restore({
-        projectId: 'p1',
-        records: [
-          {
-            kind: 'pglite',
-            id: join(root, 'db'),
-            part: 'p',
-            detail: { format: 'wrong', sha256: '0'.repeat(64), bytes: 1, tables: '{}' },
-          },
-        ],
-        partPath: () => '',
-      }),
+    extPglite.createPgliteExternalStateProvider({ dataDirs: () => [join(root, 'db')] }).restore({
+      projectId: 'p1',
+      records: [
+        {
+          kind: 'pglite',
+          id: join(root, 'db'),
+          part: 'p',
+          detail: { format: 'wrong', sha256: '0'.repeat(64), bytes: 1, tables: '{}' },
+        },
+      ],
+      partPath: () => '',
+    }),
   )
   const gz = gzipSync(Buffer.from('hello pglite'))
-  const inflated = Buffer.from(await extPglite.inflateDump(new Uint8Array(gz), 100)).toString('utf8')
+  const inflated = Buffer.from(await extPglite.inflateDump(new Uint8Array(gz), 100)).toString(
+    'utf8',
+  )
   const inflateErr = await catchErr(() => extPglite.inflateDump(new Uint8Array(gz), 5))
   const joinedErr = new extPglite.JoinedInstanceError('/data/pg').message
   rmSync(root, { recursive: true, force: true })
@@ -483,7 +485,9 @@ appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({ cmd: 'mysql', args: 
     memCap,
     schemeErr,
     dupErr,
-    badFormatHasMsg: badFormatErr.includes('in format wrong; this provider reads pglite-datadir-tar-gzip'),
+    badFormatHasMsg: badFormatErr.includes(
+      'in format wrong; this provider reads pglite-datadir-tar-gzip',
+    ),
     inflated,
     inflateErr,
     joinedErr,

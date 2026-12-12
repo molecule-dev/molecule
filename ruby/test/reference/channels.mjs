@@ -17,7 +17,11 @@ function makeEd25519() {
 }
 
 function signEd25519(privateKey, body, ts = '1700000000') {
-  const sig = cryptoSign(null, Buffer.concat([Buffer.from(ts, 'utf8'), Buffer.from(body, 'utf8')]), privateKey)
+  const sig = cryptoSign(
+    null,
+    Buffer.concat([Buffer.from(ts, 'utf8'), Buffer.from(body, 'utf8')]),
+    privateKey,
+  )
   return { 'x-signature-ed25519': Buffer.from(sig).toString('hex'), 'x-signature-timestamp': ts }
 }
 
@@ -87,7 +91,10 @@ function runVerify(makeProvider, cases) {
 }
 
 function runInbound(provider, cases) {
-  return cases.map((c) => ({ ...c, outcome: normalizeOutcome(() => provider.parseInbound(c.payload)) }))
+  return cases.map((c) => ({
+    ...c,
+    outcome: normalizeOutcome(() => provider.parseInbound(c.payload)),
+  }))
 }
 
 const out = {}
@@ -171,19 +178,31 @@ const out = {}
     { headers: signEd25519(wrongKp.privateKey, '{"type":1}'), body: '{"type":1}' },
     { headers: { 'x-signature-timestamp': '1' }, body: 'b' },
     { headers: { 'x-signature-ed25519': 'aa'.repeat(64) }, body: 'b' },
-    { headers: { ...validHdr, 'x-signature-ed25519': `${validHdr['x-signature-ed25519']}zz` }, body: '{"type":1}' },
+    {
+      headers: { ...validHdr, 'x-signature-ed25519': `${validHdr['x-signature-ed25519']}zz` },
+      body: '{"type":1}',
+    },
     { headers: { ...validHdr, 'x-signature-ed25519': 'ab'.repeat(10) }, body: '{"type":1}' },
     { config: {}, headers: validHdr, body: '{"type":1}' },
   ])
   const inbound = runInbound(p, [
-    { payload: { type: 2, channel_id: 'C1', member: { user: { id: 'U1' } }, data: { name: 'help' } } },
+    {
+      payload: {
+        type: 2,
+        channel_id: 'C1',
+        member: { user: { id: 'U1' } },
+        data: { name: 'help' },
+      },
+    },
     {
       payload: {
         type: 3,
         channel: { id: 'C2' },
         user: { id: 'U2' },
         data: { custom_id: 'btn-yes' },
-        message: { attachments: [{ filename: 'a.png', content_type: 'image/png', url: 'https://cdn/a.png' }] },
+        message: {
+          attachments: [{ filename: 'a.png', content_type: 'image/png', url: 'https://cdn/a.png' }],
+        },
       },
     },
     { payload: { type: 9, author: { id: 'U3' }, content: 'raw relay' } },
@@ -191,7 +210,14 @@ const out = {}
     { payload: null },
     { payload: 'str' },
   ])
-  out.discord = { config: baseCfg, name: p.name, features: p.listSupportedFeatures(), send, verify, inbound }
+  out.discord = {
+    config: baseCfg,
+    name: p.name,
+    features: p.listSupportedFeatures(),
+    send,
+    verify,
+    inbound,
+  }
 }
 
 // 2. Messenger
@@ -242,12 +268,18 @@ const out = {}
     },
     {
       to: '100',
-      message: { kind: 'media', attachments: [{ url: 'https://ex/a.png', contentType: 'image/png' }] },
+      message: {
+        kind: 'media',
+        attachments: [{ url: 'https://ex/a.png', contentType: 'image/png' }],
+      },
       reply: { raw: okRaw },
     },
     {
       to: '100',
-      message: { kind: 'media', attachments: [{ url: 'https://ex/clip.mp4', filename: 'clip.mp4' }] },
+      message: {
+        kind: 'media',
+        attachments: [{ url: 'https://ex/clip.mp4', filename: 'clip.mp4' }],
+      },
       reply: { raw: okRaw },
     },
     {
@@ -257,13 +289,24 @@ const out = {}
     },
     {
       to: '100',
-      message: { kind: 'media', attachments: [{ url: 'https://ex/a.pdf', contentType: 'application/pdf' }] },
+      message: {
+        kind: 'media',
+        attachments: [{ url: 'https://ex/a.pdf', contentType: 'application/pdf' }],
+      },
       reply: { raw: okRaw },
     },
     { to: '', message: { kind: 'text', text: 'x' }, reply: { raw: okRaw } },
     { to: '100', config: {}, message: { kind: 'text', text: 'x' }, reply: { raw: okRaw } },
-    { to: '100', message: { kind: 'text', text: 'x' }, reply: { status: 400, raw: '{"error":{"code":190}}' } },
-    { to: '100', message: { kind: 'text', text: 'x' }, reply: { status: 200, raw: '{"error":{"message":"no"}}' } },
+    {
+      to: '100',
+      message: { kind: 'text', text: 'x' },
+      reply: { status: 400, raw: '{"error":{"code":190}}' },
+    },
+    {
+      to: '100',
+      message: { kind: 'text', text: 'x' },
+      reply: { status: 200, raw: '{"error":{"message":"no"}}' },
+    },
     { to: '100', message: { kind: 'text', text: 'x' }, reply: { status: 200, raw: 'bad-json' } },
     { to: '100', message: { kind: 'text', text: 'x' }, reply: { status: 200, raw: '[]' } },
     { to: '100', message: { kind: 'text', text: 'x' }, reply: { throwError: true } },
@@ -274,7 +317,11 @@ const out = {}
   const sig = `sha256=${hmacHex(baseCfg.appSecret, vBody)}`
   const verify = runVerify(make, [
     { headers: { 'x-hub-signature-256': sig }, body: vBody },
-    { headers: { 'X-Hub-Signature-256': sig.toUpperCase().replace('SHA256=', 'sha256=') }, body: vBody, binary: true },
+    {
+      headers: { 'X-Hub-Signature-256': sig.toUpperCase().replace('SHA256=', 'sha256=') },
+      body: vBody,
+      binary: true,
+    },
     { headers: { 'x-hub-signature-256': `sha256=${hmacHex('wrong', vBody)}` }, body: vBody },
     { headers: {}, body: vBody },
     { headers: { 'x-hub-signature-256': 'sha1=abcd' }, body: vBody },
@@ -283,7 +330,11 @@ const out = {}
   const wrap = (m) => ({ object: 'page', entry: [{ messaging: [m] }] })
   const inbound = runInbound(p, [
     {
-      payload: wrap({ sender: { id: 'U1' }, timestamp: 1700000000000, message: { mid: 'm1', text: 'hello' } }),
+      payload: wrap({
+        sender: { id: 'U1' },
+        timestamp: 1700000000000,
+        message: { mid: 'm1', text: 'hello' },
+      }),
       fixedTime: true,
     },
     {
@@ -310,11 +361,19 @@ const out = {}
       fixedTime: true,
     },
     {
-      payload: wrap({ sender: { id: 'U1' }, timestamp: 1700000000000, postback: { title: 'Go', payload: 'GO' } }),
+      payload: wrap({
+        sender: { id: 'U1' },
+        timestamp: 1700000000000,
+        postback: { title: 'Go', payload: 'GO' },
+      }),
       fixedTime: true,
     },
     {
-      payload: wrap({ sender: { id: 'U1' }, timestamp: 1700000000000, postback: { title: 'OnlyTitle' } }),
+      payload: wrap({
+        sender: { id: 'U1' },
+        timestamp: 1700000000000,
+        postback: { title: 'OnlyTitle' },
+      }),
       fixedTime: true,
     },
     {
@@ -330,17 +389,34 @@ const out = {}
     { payload: { object: 'page', entry: [] } },
     { payload: wrap({ sender: { id: 'U1' } }) },
   ])
-  out.messenger = { config: baseCfg, name: p.name, features: p.listSupportedFeatures(), send, verify, inbound }
+  out.messenger = {
+    config: baseCfg,
+    name: p.name,
+    features: p.listSupportedFeatures(),
+    send,
+    verify,
+    inbound,
+  }
 }
 
 // 3. Slack
 {
-  const baseCfg = { botToken: 'xoxb-test', signingSecret: 'slack-secret', signatureToleranceSeconds: 300 }
+  const baseCfg = {
+    botToken: 'xoxb-test',
+    signingSecret: 'slack-secret',
+    signatureToleranceSeconds: 300,
+  }
   const make = (ovr) => slack.createProvider(ovr === undefined ? baseCfg : ovr)
   const p = make()
   const okRaw = JSON.stringify({ ok: true, ts: '1700000000.000100' })
   const sendSpecs = [
-    { to: 'C1', message: { kind: 'text', text: 'hello' }, useWebClient: true, reply: { raw: okRaw }, fixedTime: true },
+    {
+      to: 'C1',
+      message: { kind: 'text', text: 'hello' },
+      useWebClient: true,
+      reply: { raw: okRaw },
+      fixedTime: true,
+    },
     {
       to: 'C1',
       message: {
@@ -377,8 +453,18 @@ const out = {}
       reply: { raw: okRaw },
       fixedTime: true,
     },
-    { to: 'C1', message: { kind: 'text', text: 'hi' }, useWebClient: true, reply: { raw: '{"ok":false}' } },
-    { to: 'C1', message: { kind: 'text', text: 'hi' }, useWebClient: true, reply: { raw: '{"ok":true}' } },
+    {
+      to: 'C1',
+      message: { kind: 'text', text: 'hi' },
+      useWebClient: true,
+      reply: { raw: '{"ok":false}' },
+    },
+    {
+      to: 'C1',
+      message: { kind: 'text', text: 'hi' },
+      useWebClient: true,
+      reply: { raw: '{"ok":true}' },
+    },
     {
       to: 'C1',
       message: { kind: 'text', text: 'hi' },
@@ -411,26 +497,48 @@ const out = {}
   const signSlack = (ts, secret = baseCfg.signingSecret) =>
     `v0=${hmacHex(secret, `v0:${ts}:${sBody}`)}`
   const verify = runVerify(make, [
-    { headers: { 'X-Slack-Signature': signSlack(now), 'X-Slack-Request-Timestamp': String(now) }, body: sBody },
+    {
+      headers: { 'X-Slack-Signature': signSlack(now), 'X-Slack-Request-Timestamp': String(now) },
+      body: sBody,
+    },
     {
       headers: { 'x-slack-signature': signSlack(now), 'x-slack-request-timestamp': String(now) },
       body: sBody,
       binary: true,
     },
-    { headers: { 'x-slack-signature': 'v0=deadbeef', 'x-slack-request-timestamp': String(now) }, body: sBody },
     {
-      headers: { 'x-slack-signature': signSlack(now - 600), 'x-slack-request-timestamp': String(now - 600) },
+      headers: { 'x-slack-signature': 'v0=deadbeef', 'x-slack-request-timestamp': String(now) },
       body: sBody,
     },
-    { headers: { 'x-slack-signature': signSlack(now), 'x-slack-request-timestamp': 'abc' }, body: sBody },
+    {
+      headers: {
+        'x-slack-signature': signSlack(now - 600),
+        'x-slack-request-timestamp': String(now - 600),
+      },
+      body: sBody,
+    },
+    {
+      headers: { 'x-slack-signature': signSlack(now), 'x-slack-request-timestamp': 'abc' },
+      body: sBody,
+    },
     { headers: {}, body: sBody },
-    { config: {}, headers: { 'x-slack-signature': signSlack(now), 'x-slack-request-timestamp': String(now) }, body: sBody },
+    {
+      config: {},
+      headers: { 'x-slack-signature': signSlack(now), 'x-slack-request-timestamp': String(now) },
+      body: sBody,
+    },
   ])
   const inbound = runInbound(p, [
     {
       payload: {
         type: 'event_callback',
-        event: { type: 'message', channel: 'C1', user: 'U1', text: 'hello', ts: '1700000000.000100' },
+        event: {
+          type: 'message',
+          channel: 'C1',
+          user: 'U1',
+          text: 'hello',
+          ts: '1700000000.000100',
+        },
       },
       fixedTime: true,
     },
@@ -454,7 +562,14 @@ const out = {}
     { payload: null },
     { payload: 42 },
   ])
-  out.slack = { config: baseCfg, name: p.name, features: p.listSupportedFeatures(), send, verify, inbound }
+  out.slack = {
+    config: baseCfg,
+    name: p.name,
+    features: p.listSupportedFeatures(),
+    send,
+    verify,
+    inbound,
+  }
 }
 
 // 4. Telegram
@@ -510,14 +625,24 @@ const out = {}
       to: '100',
       message: {
         kind: 'media',
-        attachments: [{ url: 'https://ex/a.pdf', contentType: 'application/pdf', caption: 'doc cap' }],
+        attachments: [
+          { url: 'https://ex/a.pdf', contentType: 'application/pdf', caption: 'doc cap' },
+        ],
       },
       reply: { raw: okRaw },
       fixedTime: true,
     },
     { to: '100', config: {}, message: { kind: 'text', text: 'x' }, reply: { raw: okRaw } },
-    { to: '100', message: { kind: 'text', text: 'x' }, reply: { status: 400, raw: '{"ok":false}' } },
-    { to: '100', message: { kind: 'text', text: 'x' }, reply: { status: 200, raw: '{"ok":false}' } },
+    {
+      to: '100',
+      message: { kind: 'text', text: 'x' },
+      reply: { status: 400, raw: '{"ok":false}' },
+    },
+    {
+      to: '100',
+      message: { kind: 'text', text: 'x' },
+      reply: { status: 200, raw: '{"ok":false}' },
+    },
     { to: '100', message: { kind: 'text', text: 'x' }, reply: { status: 200, raw: 'bad' } },
     { to: '100', message: { kind: 'text', text: 'x' }, reply: { status: 200, raw: '[]' } },
     { to: '100', message: { kind: 'text', text: 'x' }, reply: { throwError: true } },
@@ -535,7 +660,13 @@ const out = {}
     {
       payload: {
         update_id: 1,
-        message: { message_id: 5, date: 1700000000, from: { id: 99 }, chat: { id: 99 }, text: 'hello' },
+        message: {
+          message_id: 5,
+          date: 1700000000,
+          from: { id: 99 },
+          chat: { id: 99 },
+          text: 'hello',
+        },
       },
       fixedTime: true,
     },
@@ -568,7 +699,12 @@ const out = {}
     {
       payload: {
         update_id: 4,
-        callback_query: { id: 'cb1', from: { id: 42 }, data: 'yes', message: { message_id: 1, chat: { id: 1 }, message_thread_id: 7 } },
+        callback_query: {
+          id: 'cb1',
+          from: { id: 42 },
+          data: 'yes',
+          message: { message_id: 1, chat: { id: 1 }, message_thread_id: 7 },
+        },
       },
     },
     { payload: { update_id: 5, inline_query: { id: 'iq1', from: { id: 7 }, query: 'cats' } } },
@@ -577,7 +713,14 @@ const out = {}
     { payload: [] },
     { payload: { update_id: 9 } },
   ])
-  out.telegram = { config: baseCfg, name: p.name, features: p.listSupportedFeatures(), send, verify, inbound }
+  out.telegram = {
+    config: baseCfg,
+    name: p.name,
+    features: p.listSupportedFeatures(),
+    send,
+    verify,
+    inbound,
+  }
 }
 
 // 5. WhatsApp
@@ -619,31 +762,47 @@ const out = {}
       to: '15551234567',
       message: {
         kind: 'rich',
-        payload: { template: { name: 'order_ok', language: 'en_US', bodyParameters: ['Ada', '#1'] } },
+        payload: {
+          template: { name: 'order_ok', language: 'en_US', bodyParameters: ['Ada', '#1'] },
+        },
       },
-      reply: { raw: okRaw },
-    },
-    {
-      to: '15551234567',
-      message: { kind: 'media', text: 'cap', attachments: [{ url: 'https://ex/x.png', contentType: 'image/png' }] },
       reply: { raw: okRaw },
     },
     {
       to: '15551234567',
       message: {
         kind: 'media',
-        attachments: [{ url: 'https://ex/x.pdf', contentType: 'application/pdf', filename: 'inv.pdf' }],
+        text: 'cap',
+        attachments: [{ url: 'https://ex/x.png', contentType: 'image/png' }],
       },
       reply: { raw: okRaw },
     },
     {
       to: '15551234567',
-      message: { kind: 'media', text: 'ignored', attachments: [{ url: 'https://ex/x.webp', contentType: 'image/webp' }] },
+      message: {
+        kind: 'media',
+        attachments: [
+          { url: 'https://ex/x.pdf', contentType: 'application/pdf', filename: 'inv.pdf' },
+        ],
+      },
       reply: { raw: okRaw },
     },
     {
       to: '15551234567',
-      message: { kind: 'media', text: 'ignored', attachments: [{ url: 'https://ex/x.mp3', filename: 'x.mp3' }] },
+      message: {
+        kind: 'media',
+        text: 'ignored',
+        attachments: [{ url: 'https://ex/x.webp', contentType: 'image/webp' }],
+      },
+      reply: { raw: okRaw },
+    },
+    {
+      to: '15551234567',
+      message: {
+        kind: 'media',
+        text: 'ignored',
+        attachments: [{ url: 'https://ex/x.mp3', filename: 'x.mp3' }],
+      },
       reply: { raw: okRaw },
     },
     {
@@ -651,8 +810,18 @@ const out = {}
       message: { kind: 'media', text: 'no url', attachments: [{ contentType: 'image/png' }] },
       reply: { raw: okRaw },
     },
-    { to: '15551234567', config: { phoneNumberId: '1' }, message: { kind: 'text', text: 'x' }, reply: { raw: okRaw } },
-    { to: '15551234567', config: { accessToken: 't' }, message: { kind: 'text', text: 'x' }, reply: { raw: okRaw } },
+    {
+      to: '15551234567',
+      config: { phoneNumberId: '1' },
+      message: { kind: 'text', text: 'x' },
+      reply: { raw: okRaw },
+    },
+    {
+      to: '15551234567',
+      config: { accessToken: 't' },
+      message: { kind: 'text', text: 'x' },
+      reply: { raw: okRaw },
+    },
     { to: '15551234567', message: { kind: 'text', text: 'x' }, reply: { raw: '{"messages":[]}' } },
     { to: '15551234567', message: { kind: 'text', text: 'x' }, reply: { status: 401, raw: '{}' } },
     { to: '15551234567', message: { kind: 'text', text: 'x' }, reply: { status: 200, raw: 'bad' } },
@@ -665,7 +834,13 @@ const out = {}
   const waSig = `sha256=${hmacHex(baseCfg.appSecret, waBody)}`
   const verify = runVerify(make, [
     { headers: { 'x-hub-signature-256': waSig }, body: waBody },
-    { headers: { 'X-Hub-Signature-256': `  sha256=${hmacHex(baseCfg.appSecret, waBody).toUpperCase()}  ` }, body: waBody, binary: true },
+    {
+      headers: {
+        'X-Hub-Signature-256': `  sha256=${hmacHex(baseCfg.appSecret, waBody).toUpperCase()}  `,
+      },
+      body: waBody,
+      binary: true,
+    },
     { headers: { 'x-hub-signature-256': `sha256=${hmacHex('other', waBody)}` }, body: waBody },
     { headers: {}, body: waBody },
     { headers: { 'x-hub-signature-256': 'deadbeef' }, body: waBody },
@@ -677,7 +852,13 @@ const out = {}
   })
   const inbound = runInbound(p, [
     {
-      payload: env({ id: 'w1', from: '1555', timestamp: '1700000000', type: 'text', text: { body: 'hi' } }),
+      payload: env({
+        id: 'w1',
+        from: '1555',
+        timestamp: '1700000000',
+        type: 'text',
+        text: { body: 'hi' },
+      }),
       fixedTime: true,
     },
     {
@@ -743,14 +924,27 @@ const out = {}
     {
       payload: {
         object: 'whatsapp_business_account',
-        entry: [{ changes: [{ value: { metadata: { display_phone_number: '+1555' }, statuses: [{ id: 'x' }] } }] }],
+        entry: [
+          {
+            changes: [
+              { value: { metadata: { display_phone_number: '+1555' }, statuses: [{ id: 'x' }] } },
+            ],
+          },
+        ],
       },
     },
     { payload: null },
     { payload: [] },
     { payload: { object: 'whatsapp_business_account' } },
   ])
-  out.whatsapp = { config: baseCfg, name: p.name, features: p.listSupportedFeatures(), send, verify, inbound }
+  out.whatsapp = {
+    config: baseCfg,
+    name: p.name,
+    features: p.listSupportedFeatures(),
+    send,
+    verify,
+    inbound,
+  }
 }
 
 console.log(JSON.stringify(out))

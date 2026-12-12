@@ -134,16 +134,19 @@ const crOut = {
     await capture(() => cloudRun.parseServiceAccountKey('{bad')),
     await capture(() => cloudRun.parseServiceAccountKey('{"client_email":"a"}')),
   ],
-  jwt: cloudRun.signServiceAccountJwt(saKey, { scope: 's' }, 'https://oauth.test/token', 1700000000),
+  jwt: cloudRun.signServiceAccountJwt(
+    saKey,
+    { scope: 's' },
+    'https://oauth.test/token',
+    1700000000,
+  ),
   toServiceCpu: cloudRun.toRunService(cpuSpec, 'run@proj-1.iam.gserviceaccount.com'),
   toServiceGpu: cloudRun.toRunService(gpuSpec),
   fromFailed: cloudRun.fromRunService({
     name: 'projects/p/locations/us-central1/services/bad',
     terminalCondition: { state: 'CONDITION_FAILED', message: 'boom' },
   }),
-  badGpuRegion: await capture(() =>
-    crProv.deploy({ ...gpuSpec, region: 'us-west99' }),
-  ),
+  badGpuRegion: await capture(() => crProv.deploy({ ...gpuSpec, region: 'us-west99' })),
   deployed: crDeployed,
   authPrivate: crAuthPrivate,
   listed: crListed,
@@ -178,7 +181,9 @@ const dockerTransport = async (method, path, body) => {
       Config: { Labels: body.Labels, Image: body.Image },
       HostConfig: body.HostConfig,
       State: { Status: 'created', Running: false },
-      NetworkSettings: { Ports: { [`${body.Labels['molecule.model-hosting.port']}/tcp`]: [{ HostPort: '49152' }] } },
+      NetworkSettings: {
+        Ports: { [`${body.Labels['molecule.model-hosting.port']}/tcp`]: [{ HostPort: '49152' }] },
+      },
     })
     return { status: 201, body: JSON.stringify({ Id: `cid-${name}` }) }
   }
@@ -209,7 +214,11 @@ const dockerTransport = async (method, path, body) => {
 }
 
 globalThis.fetch = async () => new Response('ok', { status: 200 })
-const dockerSpec = { ...cpuSpec, region: 'local', scaling: { minInstances: 1, maxInstances: 1, idleTimeoutSeconds: 0 } }
+const dockerSpec = {
+  ...cpuSpec,
+  region: 'local',
+  scaling: { minInstances: 1, maxInstances: 1, idleTimeoutSeconds: 0 },
+}
 const dockerProv = docker.createProvider({
   publicHost: 'models.local',
   bindAddress: '0.0.0.0',
@@ -219,7 +228,11 @@ const dockerProv = docker.createProvider({
 })
 const dkDeployed = await dockerProv.deploy(dockerSpec)
 const dkListed = await dockerProv.list()
-const dkStopped = await dockerProv.scale(dkDeployed.id, { minInstances: 0, maxInstances: 1, idleTimeoutSeconds: 0 })
+const dkStopped = await dockerProv.scale(dkDeployed.id, {
+  minInstances: 0,
+  maxInstances: 1,
+  idleTimeoutSeconds: 0,
+})
 const dkAuth = await dockerProv.authHeaders(dkDeployed.id)
 await dockerProv.remove(dkDeployed.id)
 const dkAfter = await dockerProv.get(dkDeployed.id)
@@ -258,7 +271,11 @@ globalThis.fetch = async (url, opts = {}) => {
     return Response.json({ apps })
   }
   if (method === 'POST' && u.pathname === '/v1/apps') {
-    const app = { id: `app-${kyApps.size + 1}`, name: body.name, domains: [{ name: `${body.name}.koyeb.app` }] }
+    const app = {
+      id: `app-${kyApps.size + 1}`,
+      name: body.name,
+      domains: [{ name: `${body.name}.koyeb.app` }],
+    }
     kyApps.set(app.id, app)
     return Response.json({ app })
   }
@@ -308,12 +325,18 @@ globalThis.fetch = async (url, opts = {}) => {
   }
   if (method === 'GET' && u.pathname.startsWith('/v1/deployments/')) {
     const def = kyDefs.get(u.pathname.split('/').pop())
-    return def ? Response.json({ deployment: { definition: def } }) : new Response('{}', { status: 404 })
+    return def
+      ? Response.json({ deployment: { definition: def } })
+      : new Response('{}', { status: 404 })
   }
   return Response.json({ code: 'not_found' }, { status: 404 })
 }
 
-const kyProv = koyeb.createProvider({ apiToken: 'ky-tok', apiBaseUrl: 'https://koyeb.test', pollIntervalMs: 0 })
+const kyProv = koyeb.createProvider({
+  apiToken: 'ky-tok',
+  apiBaseUrl: 'https://koyeb.test',
+  pollIntervalMs: 0,
+})
 const kyDeployed = await kyProv.deploy(cpuSpec)
 const kyGot = await kyProv.get(kyDeployed.id)
 const kyListed = await kyProv.list()
@@ -332,10 +355,14 @@ const koyebOut = {
   instanceTypes: [
     koyeb.instanceTypeFor(cpuSpec, 'large'),
     koyeb.instanceTypeFor(gpuSpec, 'large'),
-    await capture(() => koyeb.instanceTypeFor({ ...gpuSpec, accelerator: { kind: 'gpu', minVramGb: 500 } }, 'large')),
+    await capture(() =>
+      koyeb.instanceTypeFor({ ...gpuSpec, accelerator: { kind: 'gpu', minVramGb: 500 } }, 'large'),
+    ),
   ],
   definition: koyeb.toDefinition(cpuSpec, 'was', 'large'),
-  statuses: ['HEALTHY', 'PAUSED', 'UNHEALTHY', 'DELETING', 'DELETED', 'STARTING'].map(koyeb.statusOf),
+  statuses: ['HEALTHY', 'PAUSED', 'UNHEALTHY', 'DELETING', 'DELETED', 'STARTING'].map(
+    koyeb.statusOf,
+  ),
   deployed: kyDeployed,
   got: kyGot,
   listed: kyListed,
@@ -350,7 +377,12 @@ const modalApps = new Map()
 const modalRunner = async (bin, args, opts) => {
   modalCalls.push({ bin, args, env: opts.env })
   if (args[0] === 'deploy') {
-    modalApps.set('laya', { app_id: 'ap-1', description: 'laya', state: 'deployed', created_at: '2026-01-01T00:00:00Z' })
+    modalApps.set('laya', {
+      app_id: 'ap-1',
+      description: 'laya',
+      state: 'deployed',
+      created_at: '2026-01-01T00:00:00Z',
+    })
     return { code: 0, stdout: 'deployed', stderr: '' }
   }
   if (args[0] === 'app' && args[1] === 'list') {
@@ -378,14 +410,26 @@ const mdDeployed = await modalProv.deploy(cpuSpec)
 const mdAuth = await modalProv.authHeaders(mdDeployed.id)
 const mdGot = await modalProv.get(mdDeployed.id)
 const mdListed = await modalProv.list()
-const mdScaled = await modalProv.scale(mdDeployed.id, { minInstances: 1, maxInstances: 4, idleTimeoutSeconds: 120 })
+const mdScaled = await modalProv.scale(mdDeployed.id, {
+  minInstances: 1,
+  maxInstances: 4,
+  idleTimeoutSeconds: 120,
+})
 const mdScaleConcErr = await capture(() =>
-  modalProv.scale(mdDeployed.id, { minInstances: 0, maxInstances: 2, idleTimeoutSeconds: 60, concurrency: 2 }),
+  modalProv.scale(mdDeployed.id, {
+    minInstances: 0,
+    maxInstances: 2,
+    idleTimeoutSeconds: 60,
+    concurrency: 2,
+  }),
 )
 const mdEstCpu = await modalProv.estimate(cpuSpec, { requestsPerDay: 1000, busyMsPerRequest: 250 })
 const mdEstGpu = await modalProv.estimate(gpuSpec, { requestsPerDay: 1000, busyMsPerRequest: 250 })
 const mdEstErr = await capture(() =>
-  modalProv.estimate({ ...gpuSpec, accelerator: { kind: 'gpu', minVramGb: 80, model: 'H100' } }, { requestsPerDay: 10, busyMsPerRequest: 100 }),
+  modalProv.estimate(
+    { ...gpuSpec, accelerator: { kind: 'gpu', minVramGb: 80, model: 'H100' } },
+    { requestsPerDay: 10, busyMsPerRequest: 100 },
+  ),
 )
 await modalProv.remove(mdDeployed.id)
 const mdAfter = await modalProv.get(mdDeployed.id)
@@ -400,7 +444,9 @@ const modalOut = {
     modal.endpointUrl({ workspace: 'acme', environmentSuffix: 'dev' }, 'laya'),
     await capture(() => modal.endpointUrl({ workspace: 'bad_ws' }, 'laya')),
   ],
-  noCmdErr: await capture(() => modal.appSource({ ...cpuSpec, command: [] }, { startupTimeoutSeconds: 600 })),
+  noCmdErr: await capture(() =>
+    modal.appSource({ ...cpuSpec, command: [] }, { startupTimeoutSeconds: 600 }),
+  ),
   deployed: mdDeployed,
   auth: mdAuth,
   got: mdGot,
@@ -441,7 +487,8 @@ globalThis.fetch = async (url, opts = {}) => {
     rpEndpoints.set(id, ep)
     return Response.json({ data: { saveEndpoint: { id, name: ep.name } } })
   }
-  if (u.pathname === '/v1/templates' && method === 'GET') return Response.json([...rpTemplates.values()])
+  if (u.pathname === '/v1/templates' && method === 'GET')
+    return Response.json([...rpTemplates.values()])
   if (u.pathname === '/v1/templates' && method === 'POST') {
     const tpl = { id: `tpl-${rpTemplates.size + 1}`, name: body.name }
     rpTemplates.set(tpl.id, tpl)
@@ -452,7 +499,8 @@ globalThis.fetch = async (url, opts = {}) => {
     rpTemplates.delete(u.pathname.split('/').pop())
     return new Response(null, { status: 204 })
   }
-  if (u.pathname === '/v1/endpoints' && method === 'GET') return Response.json([...rpEndpoints.values()])
+  if (u.pathname === '/v1/endpoints' && method === 'GET')
+    return Response.json([...rpEndpoints.values()])
   if (u.pathname.startsWith('/v1/endpoints/') && method === 'GET') {
     const ep = rpEndpoints.get(u.pathname.split('/').pop())
     return ep ? Response.json(ep) : new Response('', { status: 404 })
@@ -499,7 +547,9 @@ const runpodOut = {
     runpod.gpuIdsFor(gpuSpec),
     runpod.gpuIdsFor({ ...gpuSpec, accelerator: { kind: 'gpu', minVramGb: 16 } }),
     await capture(() => runpod.gpuIdsFor(cpuSpec)),
-    await capture(() => runpod.gpuIdsFor({ ...gpuSpec, accelerator: { kind: 'gpu', minVramGb: 999 } })),
+    await capture(() =>
+      runpod.gpuIdsFor({ ...gpuSpec, accelerator: { kind: 'gpu', minVramGb: 999 } }),
+    ),
   ],
   template: runpod.toTemplate(gpuSpec, 20),
   deployed: rpDeployed,

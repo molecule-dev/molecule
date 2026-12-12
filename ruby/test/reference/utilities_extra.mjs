@@ -93,7 +93,10 @@ sheet.setFormula('B1', '=SUM(A1:A3)')
 sheet.setFormula('B2', '=AVERAGE(A1:A3)')
 sheet.setFormula('B3', '=IF(B1>50, "high", "low")')
 sheet.setFormula('C1', '=CONCAT("val=", B1, "-", LOWER("OK"))')
-sheet.setFormula('C2', '=ROUND(3.5, 0) + FLOOR(2.9) + CEILING(2.1) + ABS(-4) + SQRT(9) + POWER(2, 3) + MOD(10, 3)')
+sheet.setFormula(
+  'C2',
+  '=ROUND(3.5, 0) + FLOOR(2.9) + CEILING(2.1) + ABS(-4) + SQRT(9) + POWER(2, 3) + MOD(10, 3)',
+)
 sheet.setFormula('C3', '=DATEDIFF(DATE(2026, 1, 1), DATE(2026, 4, 1), "D")')
 sheet.setFormula('D1', '=MIN(A1:A3) + MAX(A1:A3)')
 sheet.setFormula('D2', '=COUNT(A1:A3) + COUNTA(A1:A3, "x")')
@@ -170,8 +173,26 @@ const formulaEngine = {
   directEval: evaluate(parseFormula('=10+2*3-4/2'), () => null),
   cells: Object.fromEntries(
     [
-      'B1', 'B2', 'B3', 'C1', 'C2', 'C3', 'D1', 'D2', 'D3', 'E1', 'E2', 'E3',
-      'F1', 'F2', 'G1', 'G2', 'G3', 'H1', 'H2', 'H3',
+      'B1',
+      'B2',
+      'B3',
+      'C1',
+      'C2',
+      'C3',
+      'D1',
+      'D2',
+      'D3',
+      'E1',
+      'E2',
+      'E3',
+      'F1',
+      'F2',
+      'G1',
+      'G2',
+      'G3',
+      'H1',
+      'H2',
+      'H3',
     ].map((ref) => [ref, sheet.getValue(ref)]),
   ),
   customEval,
@@ -188,7 +209,11 @@ const svgOut = await generateQrCode('https://molecule.dev', {
   bgColor: '#fff',
 })
 const pngOut = await generateQrCode('https://molecule.dev', { format: 'png', size: 120, margin: 2 })
-const dataUrlOut = await generateQrCode('https://molecule.dev', { format: 'dataUrl', size: 160, margin: 1 })
+const dataUrlOut = await generateQrCode('https://molecule.dev', {
+  format: 'dataUrl',
+  size: 160,
+  margin: 1,
+})
 
 async function runQrHandler(handler, req) {
   const out = { status: null, headers: {}, body: null }
@@ -223,10 +248,16 @@ const qrHandler = createQrCodeHandler({ defaultFormat: 'svg', defaultSize: 180, 
 const qrCode = {
   contentTypes: { svg: SVG_CONTENT_TYPE, png: PNG_CONTENT_TYPE },
   colors: [parseColor('#f0a'), parseColor('#112233'), badColorErr],
-  matrixInfo: { moduleCount: matrix.moduleCount, margin: matrix.margin, pathLen: buildSvgPath(matrix).length },
+  matrixInfo: {
+    moduleCount: matrix.moduleCount,
+    margin: matrix.margin,
+    pathLen: buildSvgPath(matrix).length,
+  },
   svgMeta: {
     startsSvg: svgOut.startsWith('<svg '),
-    hasViewBox: svgOut.includes(`viewBox="0 0 ${matrix.moduleCount + 4} ${matrix.moduleCount + 4}"`),
+    hasViewBox: svgOut.includes(
+      `viewBox="0 0 ${matrix.moduleCount + 4} ${matrix.moduleCount + 4}"`,
+    ),
     hasFg: svgOut.includes('fill="#112233"'),
     hasBg: svgOut.includes('fill="#fff"'),
   },
@@ -237,11 +268,27 @@ const qrCode = {
   },
   dataUrlPrefix: dataUrlOut.slice(0, 26),
   handlerMissing: await runQrHandler(qrHandler, { params: { value: '' }, query: {} }),
-  handlerSvg: await runQrHandler(qrHandler, { params: { value: 'hello' }, query: { format: 'svg', size: '150' } }),
-  handlerPng: await runQrHandler(qrHandler, { params: { value: 'hello' }, query: { format: 'png', size: '100' } }),
-  handlerBadSize: await runQrHandler(qrHandler, { params: { value: 'hello' }, query: { size: '9999' } }),
-  handlerBadFormat: await runQrHandler(qrHandler, { params: { value: 'hello' }, query: { format: 'bmp' } }),
-  renderDirectWidth: renderPng(matrix, { size: 100, fgColor: '#000', bgColor: '#fff' }).readUInt32BE(16),
+  handlerSvg: await runQrHandler(qrHandler, {
+    params: { value: 'hello' },
+    query: { format: 'svg', size: '150' },
+  }),
+  handlerPng: await runQrHandler(qrHandler, {
+    params: { value: 'hello' },
+    query: { format: 'png', size: '100' },
+  }),
+  handlerBadSize: await runQrHandler(qrHandler, {
+    params: { value: 'hello' },
+    query: { size: '9999' },
+  }),
+  handlerBadFormat: await runQrHandler(qrHandler, {
+    params: { value: 'hello' },
+    query: { format: 'bmp' },
+  }),
+  renderDirectWidth: renderPng(matrix, {
+    size: 100,
+    fgColor: '#000',
+    bgColor: '#fff',
+  }).readUInt32BE(16),
   renderDirectSvgLen: renderSvg(matrix, { size: 100, fgColor: '#000', bgColor: '#fff' }).length,
 }
 
@@ -283,7 +330,10 @@ const postRoute = {
     },
     query: {
       type: 'object',
-      properties: { limit: { type: 'integer', minimum: 1, maximum: 50 }, dryRun: { type: 'boolean' } },
+      properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 50 },
+        dryRun: { type: 'boolean' },
+      },
     },
     body: itemJsonSchema,
   },
@@ -295,7 +345,12 @@ const postRoute = {
 const postOp = routeToOperation(postRoute)
 annotateOperation(postRoute, postOp, doc)
 addRouteToDoc(doc, postRoute, postOp)
-const extraRoute = { method: 'get', path: '/health', summary: 'Health', response: { 200: { description: 'OK' } } }
+const extraRoute = {
+  method: 'get',
+  path: '/health',
+  summary: 'Health',
+  response: { 200: { description: 'OK' } },
+}
 addRouteToDoc(doc, extraRoute, routeToOperation(extraRoute))
 const openApiHandler = createOpenApiHandler(doc, { pretty: true })
 const handlerCapture = { status: null, headers: {}, body: null }
@@ -355,7 +410,10 @@ const fakeLpFetch = async (url) => {
   if (url === 'https://example.com/old') {
     return new Response('', { status: 301, headers: { location: '/article' } })
   }
-  return new Response(sampleHtml, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
+  return new Response(sampleHtml, {
+    status: 200,
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  })
 }
 const lpCacheMap = new Map()
 const lpCache = {
@@ -379,8 +437,22 @@ try {
 const linkPreview = {
   userAgent: LP_UA,
   ssrf: {
-    v4Private: ['127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '93.184.216.34'].map(isPrivateIPv4),
-    v6Private: ['::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1', '2606:2800:220:1:248:1893:25c8:1946'].map(isPrivateIPv6),
+    v4Private: [
+      '127.0.0.1',
+      '10.0.0.1',
+      '172.16.0.1',
+      '192.168.1.1',
+      '169.254.169.254',
+      '100.64.0.1',
+      '93.184.216.34',
+    ].map(isPrivateIPv4),
+    v6Private: [
+      '::1',
+      'fc00::1',
+      'fe80::1',
+      '::ffff:127.0.0.1',
+      '2606:2800:220:1:248:1893:25c8:1946',
+    ].map(isPrivateIPv6),
     addrPrivate: ['127.0.0.1', '::1', '93.184.216.34'].map(isPrivateAddress),
     hostPrivate: ['localhost', 'foo.local', 'bar.internal', 'example.com'].map(isPrivateHost),
     ipLiteral: ['127.0.0.1', '[::1]', 'example.com'].map(isIpLiteral),
@@ -393,7 +465,10 @@ const linkPreview = {
     resolveUrl('https://cdn.example.com/a.png', 'https://example.com/'),
   ],
   parsed: parseHtml(sampleHtml, 'https://example.com/article'),
-  fetched: await fetchHtml('https://example.com/old', { fetch: fakeLpFetch, allowPrivateNetworks: true }),
+  fetched: await fetchHtml('https://example.com/old', {
+    fetch: fakeLpFetch,
+    allowPrivateNetworks: true,
+  }),
   preview: await getLinkPreview('https://example.com/old', {
     fetch: fakeLpFetch,
     allowPrivateNetworks: true,
@@ -425,7 +500,12 @@ const fakeOembedFetch = async (url) => {
   }
   if (url.startsWith('https://blog.example.com/api/oembed.json')) {
     return new Response(
-      JSON.stringify({ type: 'rich', version: '1.0', title: 'Discovered Card', html: '<p>Hello <a href="javascript:bad()">x</a></p>' }),
+      JSON.stringify({
+        type: 'rich',
+        version: '1.0',
+        title: 'Discovered Card',
+        html: '<p>Hello <a href="javascript:bad()">x</a></p>',
+      }),
       { status: 200, headers: { 'content-type': 'application/json' } },
     )
   }
@@ -445,10 +525,14 @@ const oembedOut = {
     'https://codepen.io/a/pen/b',
     'https://example.com/nothing',
   ].map((u) => findProvider(u)?.name ?? null),
-  builtEndpoint: ytProv ? buildProviderEndpoint(ytProv, 'https://www.youtube.com/watch?v=abc', 640, 360) : null,
+  builtEndpoint: ytProv
+    ? buildProviderEndpoint(ytProv, 'https://www.youtube.com/watch?v=abc', 640, 360)
+    : null,
   discovered: discoverOembedUrl(sampleHtml, 'https://example.com/article'),
   sanitized: [
-    sanitizeHtml('<iframe src="https://player.vimeo.com/video/1" width="640" onclick="x()"></iframe><script>evil()</script>'),
+    sanitizeHtml(
+      '<iframe src="https://player.vimeo.com/video/1" width="640" onclick="x()"></iframe><script>evil()</script>',
+    ),
     sanitizeHtml('<iframe src="javascript:alert(1)"></iframe>'),
     sanitizeHtml('<a href="https://example.com" onmouseover="bad()">ok</a>'),
   ],
@@ -465,7 +549,8 @@ const oembedOut = {
 }
 
 // --- 6. imap ---
-const rawHeaders = 'From: Alice <alice@example.com>\r\nSubject: =?UTF-8?B?SGVsbG8gV29ybGQ=?=\r\n folded line\r\nX-Custom: one\r\nX-Custom: two\r\n\r\n'
+const rawHeaders =
+  'From: Alice <alice@example.com>\r\nSubject: =?UTF-8?B?SGVsbG8gV29ybGQ=?=\r\n folded line\r\nX-Custom: one\r\nX-Custom: two\r\n\r\n'
 const bodyTree = {
   type: 'multipart/mixed',
   childNodes: [
@@ -502,7 +587,15 @@ const mockDriver = {
   async connect() {},
   async logout() {},
   async list() {
-    return [{ path: 'INBOX', name: 'INBOX', delimiter: '/', flags: new Set(['\\HasNoChildren']), specialUse: '\\Inbox' }]
+    return [
+      {
+        path: 'INBOX',
+        name: 'INBOX',
+        delimiter: '/',
+        flags: new Set(['\\HasNoChildren']),
+        specialUse: '\\Inbox',
+      },
+    ]
   },
   async mailboxOpen() {},
   async search() {
@@ -516,9 +609,18 @@ const mockDriver = {
   },
   async downloadMany() {
     return {
-      '1.1.1': { content: Buffer.from('Hi Bob!'), meta: { contentType: 'text/plain', charset: 'utf-8' } },
-      '1.1.2': { content: Buffer.from('<p>Hi Bob!</p>'), meta: { contentType: 'text/html', charset: 'utf-8' } },
-      '1.2': { content: Buffer.from('%PDF-1.4'), meta: { contentType: 'application/pdf', filename: 'report.pdf' } },
+      '1.1.1': {
+        content: Buffer.from('Hi Bob!'),
+        meta: { contentType: 'text/plain', charset: 'utf-8' },
+      },
+      '1.1.2': {
+        content: Buffer.from('<p>Hi Bob!</p>'),
+        meta: { contentType: 'text/html', charset: 'utf-8' },
+      },
+      1.2: {
+        content: Buffer.from('%PDF-1.4'),
+        meta: { contentType: 'application/pdf', filename: 'report.pdf' },
+      },
     }
   },
   async messageFlagsAdd() {},
@@ -538,14 +640,26 @@ await client.disconnect()
 const imap = {
   headers: parseHeaders(rawHeaders),
   flatParts,
-  classifications: flatParts.map((p) => ({ part: p.part, text: classifyTextPart(p) ?? null, attach: isAttachmentPart(p) })),
+  classifications: flatParts.map((p) => ({
+    part: p.part,
+    text: classifyTextPart(p) ?? null,
+    attach: isAttachmentPart(p),
+  })),
   hasAttachments: detectHasAttachments(bodyTree),
   normalized: {
-    addresses: normalizeAddresses([{ name: 'Alice', address: 'alice@example.com' }, { name: 'NoAddr' }]),
+    addresses: normalizeAddresses([
+      { name: 'Alice', address: 'alice@example.com' },
+      { name: 'NoAddr' },
+    ]),
     date: normalizeDate('2026-04-01T12:00:00Z'),
     flags: normalizeFlags(new Set(['\\Seen', '\\Flagged'])),
     subject: normalizeSubject('  Re: Test  '),
-    folder: normalizeFolder({ path: 'INBOX/Sub', name: 'Sub', delimiter: '/', flags: new Set(['\\NoInferiors']) }),
+    folder: normalizeFolder({
+      path: 'INBOX/Sub',
+      name: 'Sub',
+      delimiter: '/',
+      flags: new Set(['\\NoInferiors']),
+    }),
     envelope: normalizeEnvelope({
       messageId: '<1@x>',
       subject: 'Hi',
@@ -558,9 +672,14 @@ const imap = {
     messages,
     fullMsg: {
       ...fullMsg,
-      attachments: fullMsg.attachments.map((a) => ({ ...a, content: Buffer.from(a.content).toString('utf8') })),
+      attachments: fullMsg.attachments.map((a) => ({
+        ...a,
+        content: Buffer.from(a.content).toString('utf8'),
+      })),
     },
   },
 }
 
-console.log(JSON.stringify({ formulaEngine, qrCode, openapi, linkPreview, oembed: oembedOut, imap }))
+console.log(
+  JSON.stringify({ formulaEngine, qrCode, openapi, linkPreview, oembed: oembedOut, imap }),
+)

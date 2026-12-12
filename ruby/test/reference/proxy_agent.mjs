@@ -24,7 +24,10 @@ const scenarios = [
   { name: 'none', env: {}, urls: ['https://api.stripe.com/v1', 'http://example.test/x'] },
   {
     name: 'https-and-http',
-    env: { HTTPS_PROXY: 'http://proxy.internal:8080', HTTP_PROXY: 'http://http-proxy.internal:3128' },
+    env: {
+      HTTPS_PROXY: 'http://proxy.internal:8080',
+      HTTP_PROXY: 'http://http-proxy.internal:3128',
+    },
     urls: ['https://api.stripe.com/v1', 'http://example.test/x'],
   },
   {

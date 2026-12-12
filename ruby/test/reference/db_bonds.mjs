@@ -362,8 +362,18 @@ const out = {}
     const rotDir = join(dir, 'rot')
     mkdirSync(rotDir)
     const rot = auditFile.createProvider({ directory: rotDir, maxFileSize: 120, filePrefix: 'sec' })
-    await rot.log({ actor: 'a', action: 'x', resource: 'r', details: { pad: '0123456789'.repeat(8) } })
-    await rot.log({ actor: 'b', action: 'y', resource: 'r', details: { pad: '0123456789'.repeat(8) } })
+    await rot.log({
+      actor: 'a',
+      action: 'x',
+      resource: 'r',
+      details: { pad: '0123456789'.repeat(8) },
+    })
+    await rot.log({
+      actor: 'b',
+      action: 'y',
+      resource: 'r',
+      details: { pad: '0123456789'.repeat(8) },
+    })
     const rotFiles = readdirSync(rotDir).filter((f) => f.startsWith('sec') && f.endsWith('.ndjson'))
     const rotCount = (await rot.query({})).total
 
@@ -413,7 +423,11 @@ const out = {}
     ],
   })
   await p.setFlag({ name: 'rollout', enabled: true, percentage: 37 })
-  await p.setFlag({ name: 'badop', enabled: true, rules: [{ attribute: 'x', operator: 'regex', value: '.*' }] })
+  await p.setFlag({
+    name: 'badop',
+    enabled: true,
+    rules: [{ attribute: 'x', operator: 'regex', value: '.*' }],
+  })
   await p.setFlag({ name: 'off', enabled: false, description: 'Still disabled' })
 
   const rulePass = await p.isEnabled('beta', {
@@ -429,7 +443,12 @@ const out = {}
   const rolloutResults = {}
   for (const u of users) rolloutResults[u] = await p.isEnabled('rollout', { userId: u })
 
-  const allNames = (await p.getAllFlags()).map((f) => [f.name, f.enabled, f.description ?? null, f.percentage ?? null])
+  const allNames = (await p.getAllFlags()).map((f) => [
+    f.name,
+    f.enabled,
+    f.description ?? null,
+    f.percentage ?? null,
+  ])
   const evalAll = await p.evaluateForUser('user-3')
   const evalSubset = await p.evaluateForUser('user-3', ['off', 'rollout'])
   await p.deleteFlag('badop')
@@ -522,8 +541,14 @@ const out = {}
   const dueNow = new Date('2026-01-05T09:00:30.000Z')
   const dueCases = [
     reportingDb.isScheduleDue({ schedule: '0 9 * * *', lastRunAt: null }, dueNow),
-    reportingDb.isScheduleDue({ schedule: '0 9 * * *', lastRunAt: '2026-01-05T09:00:05.000Z' }, dueNow),
-    reportingDb.isScheduleDue({ schedule: '0 9 * * *', lastRunAt: '2026-01-05T08:59:59.000Z' }, dueNow),
+    reportingDb.isScheduleDue(
+      { schedule: '0 9 * * *', lastRunAt: '2026-01-05T09:00:05.000Z' },
+      dueNow,
+    ),
+    reportingDb.isScheduleDue(
+      { schedule: '0 9 * * *', lastRunAt: '2026-01-05T08:59:59.000Z' },
+      dueNow,
+    ),
   ]
 
   const sqlLog = []
@@ -554,7 +579,8 @@ const out = {}
         })
         return { rows: [], rowCount: 1 }
       }
-      if (sql.includes('SELECT "id", "name"')) return { rows: schedules.map((s) => ({ ...s })), rowCount: schedules.length }
+      if (sql.includes('SELECT "id", "name"'))
+        return { rows: schedules.map((s) => ({ ...s })), rowCount: schedules.length }
       if (sql.includes('UPDATE "_rep_schedules"')) {
         const s = schedules.find((x) => x.id === params[1])
         if (s) s.last_run_at = params[0]
@@ -596,13 +622,37 @@ const out = {}
   const csvOut = (await rp.export(aggQuery, 'csv')).toString('utf8')
   const jsonOut = (await rp.export(aggQuery, 'json')).toString('utf8')
   const xlsxOut = (await rp.export(aggQuery, 'xlsx')).toString('utf8')
-  const emptyXlsx = (await rp.export({ table: 'empty_tbl', measures: [{ field: '*', function: 'count' }] }, 'xlsx')).toString('utf8')
+  const emptyXlsx = (
+    await rp.export({ table: 'empty_tbl', measures: [{ field: '*', function: 'count' }] }, 'xlsx')
+  ).toString('utf8')
   const tsCsv = (await rp.export(tsQuery, 'csv')).toString('utf8')
 
-  await rp.schedule({ name: 'Daily', query: aggQuery, format: 'csv', schedule: '0 9 * * *', recipients: ['a@b.c'] })
-  const sSkip = await rp.schedule({ name: 'Weekly', query: aggQuery, format: 'json', schedule: '0 10 * * *' })
-  await rp.schedule({ name: 'Broken', query: aggQuery, format: 'csv', schedule: '0 9 * * *', recipients: ['fail@b.c'] })
-  const listed = (await rp.listSchedules()).map((s) => ({ name: s.name, format: s.format, recipients: s.recipients, lastRunAt: s.lastRunAt }))
+  await rp.schedule({
+    name: 'Daily',
+    query: aggQuery,
+    format: 'csv',
+    schedule: '0 9 * * *',
+    recipients: ['a@b.c'],
+  })
+  const sSkip = await rp.schedule({
+    name: 'Weekly',
+    query: aggQuery,
+    format: 'json',
+    schedule: '0 10 * * *',
+  })
+  await rp.schedule({
+    name: 'Broken',
+    query: aggQuery,
+    format: 'csv',
+    schedule: '0 9 * * *',
+    recipients: ['fail@b.c'],
+  })
+  const listed = (await rp.listSchedules()).map((s) => ({
+    name: s.name,
+    format: s.format,
+    recipients: s.recipients,
+    lastRunAt: s.lastRunAt,
+  }))
   const delivered = []
   const run1 = await rp.runDueReports(
     async (d) => {

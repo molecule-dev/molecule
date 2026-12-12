@@ -23,88 +23,109 @@ const cases = { rxnorm: [], openFoodFacts: [] }
   }
 
   await run('searchDrug', ['   '], [])
-  await run('searchDrug', ['metformin 500'], [
-    {
-      body: {
-        drugGroup: {
-          conceptGroup: [
-            {
-              tty: 'SCD',
-              conceptProperties: [
-                { rxcui: '861007', name: 'metformin 500 MG Oral Tablet', tty: 'SCD' },
-              ],
-            },
-            {
-              tty: 'BN',
-              conceptProperties: [{ rxcui: '151827', name: 'Glucophage', tty: 'BN' }],
-            },
-            { tty: 'DF', conceptProperties: [{ rxcui: '317541', name: 'Oral Tablet', tty: 'DF' }] },
-          ],
+  await run(
+    'searchDrug',
+    ['metformin 500'],
+    [
+      {
+        body: {
+          drugGroup: {
+            conceptGroup: [
+              {
+                tty: 'SCD',
+                conceptProperties: [
+                  { rxcui: '861007', name: 'metformin 500 MG Oral Tablet', tty: 'SCD' },
+                ],
+              },
+              {
+                tty: 'BN',
+                conceptProperties: [{ rxcui: '151827', name: 'Glucophage', tty: 'BN' }],
+              },
+              {
+                tty: 'DF',
+                conceptProperties: [{ rxcui: '317541', name: 'Oral Tablet', tty: 'DF' }],
+              },
+            ],
+          },
         },
       },
-    },
-  ])
+    ],
+  )
   await run('searchDrug', ['aspirin'], [{ status: 500, body: {} }])
   await run('getDrug', ['missing'], [{ body: {} }])
-  await run('getDrug', ['861007'], [
-    { body: { properties: { rxcui: '861007', name: 'metformin 500 MG', tty: 'SCD' } } },
-    {
-      body: {
-        relatedGroup: {
-          conceptGroup: [
-            { tty: 'BN', conceptProperties: [{ rxcui: '151827', name: 'Glucophage' }] },
-            { tty: 'DF', conceptProperties: [{ rxcui: '317541', name: 'Oral Tablet' }] },
-            {
-              tty: 'IN',
-              conceptProperties: [
-                { rxcui: '6809', name: 'metformin' },
-                { rxcui: '', name: 'filler' },
-              ],
-            },
-          ],
-        },
-      },
-    },
-  ])
-  await run('getDrug', ['151827'], [
-    { body: { properties: { rxcui: '151827', name: 'Glucophage', tty: 'BN' } } },
-    { status: 503, body: {} },
-  ])
-  await run('checkInteractions', [['6809']], [])
-  await run('checkInteractions', [['6809', '11289']], [
-    {
-      body: {
-        fullInteractionTypeGroup: [
-          {
-            sourceName: 'DrugBank',
-            fullInteractionType: [
+  await run(
+    'getDrug',
+    ['861007'],
+    [
+      { body: { properties: { rxcui: '861007', name: 'metformin 500 MG', tty: 'SCD' } } },
+      {
+        body: {
+          relatedGroup: {
+            conceptGroup: [
+              { tty: 'BN', conceptProperties: [{ rxcui: '151827', name: 'Glucophage' }] },
+              { tty: 'DF', conceptProperties: [{ rxcui: '317541', name: 'Oral Tablet' }] },
               {
-                minConcept: [{ rxcui: '6809' }, { rxcui: '11289' }],
-                interactionPair: [
-                  {
-                    severity: 'Severe',
-                    description: 'Monitor closely',
-                    interactionConcept: [
-                      { minConceptItem: { rxcui: '6809' } },
-                      { minConceptItem: { rxcui: '11289' } },
-                    ],
-                  },
-                  { severity: 'minor', description: 'Mild note' },
-                  { severity: 'weird', description: 'Unclassified' },
+                tty: 'IN',
+                conceptProperties: [
+                  { rxcui: '6809', name: 'metformin' },
+                  { rxcui: '', name: 'filler' },
                 ],
               },
             ],
           },
-        ],
+        },
       },
-    },
-  ])
+    ],
+  )
+  await run(
+    'getDrug',
+    ['151827'],
+    [
+      { body: { properties: { rxcui: '151827', name: 'Glucophage', tty: 'BN' } } },
+      { status: 503, body: {} },
+    ],
+  )
+  await run('checkInteractions', [['6809']], [])
+  await run(
+    'checkInteractions',
+    [['6809', '11289']],
+    [
+      {
+        body: {
+          fullInteractionTypeGroup: [
+            {
+              sourceName: 'DrugBank',
+              fullInteractionType: [
+                {
+                  minConcept: [{ rxcui: '6809' }, { rxcui: '11289' }],
+                  interactionPair: [
+                    {
+                      severity: 'Severe',
+                      description: 'Monitor closely',
+                      interactionConcept: [
+                        { minConceptItem: { rxcui: '6809' } },
+                        { minConceptItem: { rxcui: '11289' } },
+                      ],
+                    },
+                    { severity: 'minor', description: 'Mild note' },
+                    { severity: 'weird', description: 'Unclassified' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  )
   for (const status of [404, 410, 503, 500]) {
     await run('checkInteractions', [['6809', '11289']], [{ status, body: {} }])
   }
-  await run('getNDCs', ['861007'], [
-    { body: { ndcGroup: { ndcList: { ndc: ['00087-6060-05', '', '00087-6060-10'] } } } },
-  ])
+  await run(
+    'getNDCs',
+    ['861007'],
+    [{ body: { ndcGroup: { ndcList: { ndc: ['00087-6060-05', '', '00087-6060-10'] } } } }],
+  )
 }
 
 {
@@ -120,7 +141,10 @@ const cases = { rxnorm: [], openFoodFacts: [] }
     const calls = []
     globalThis.fetch = async (url, opts) => {
       calls.push([url, opts.headers])
-      return Response.json(reply.body ?? {}, { status: reply.status ?? 200, headers: reply.headers })
+      return Response.json(reply.body ?? {}, {
+        status: reply.status ?? 200,
+        headers: reply.headers,
+      })
     }
     let outcome
     try {
@@ -130,7 +154,9 @@ const cases = { rxnorm: [], openFoodFacts: [] }
         error: error.message,
         ...(error.code !== undefined ? { code: error.code } : {}),
         ...(error.status !== undefined ? { status: error.status } : {}),
-        ...(error.retryAfterSeconds !== undefined ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
+        ...(error.retryAfterSeconds !== undefined
+          ? { retryAfterSeconds: error.retryAfterSeconds }
+          : {}),
       }
     }
     cases.openFoodFacts.push({ op, args, reply, calls, outcome })

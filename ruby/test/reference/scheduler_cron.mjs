@@ -81,8 +81,21 @@ const capture = async (fn) => {
 // --- 1. scheduler-cloudflare ---
 const cf = cfMod.createProvider()
 const cfRan = []
-cf.schedule({ name: 'ok', intervalMs: 1000, handler: async () => { cfRan.push('ok') } })
-cf.schedule({ name: 'disabled', intervalMs: 1000, enabled: false, handler: async () => { cfRan.push('disabled') } })
+cf.schedule({
+  name: 'ok',
+  intervalMs: 1000,
+  handler: async () => {
+    cfRan.push('ok')
+  },
+})
+cf.schedule({
+  name: 'disabled',
+  intervalMs: 1000,
+  enabled: false,
+  handler: async () => {
+    cfRan.push('disabled')
+  },
+})
 cf.schedule({
   name: 'boom',
   intervalMs: 1000,
@@ -112,12 +125,18 @@ const cloudflareOut = { cfBeforeStart, cfRan, cfStatuses, cfUnscheduled, cfAfter
 // --- 2. scheduler-default ---
 const defErrors = [
   await capture(() => defMod.createProvider({ staggerMs: -1 })),
-  await capture(() => defMod.createProvider({ staggerMs: 0 }).schedule({ name: 'bad', intervalMs: 0, handler: async () => {} })),
+  await capture(() =>
+    defMod
+      .createProvider({ staggerMs: 0 })
+      .schedule({ name: 'bad', intervalMs: 0, handler: async () => {} }),
+  ),
 ]
 const defSched = defMod.createProvider({ staggerMs: 0 })
 let defCount = 0
 let defDone
-const defWait = new Promise((r) => { defDone = r })
+const defWait = new Promise((r) => {
+  defDone = r
+})
 defSched.schedule({
   name: 'tick',
   intervalMs: 60_000,
@@ -144,7 +163,9 @@ defSched.stop()
 const defaultOut = { defErrors, defBefore, defCount, defAfterUnschedule }
 
 // --- 3. scheduler-postgresql ---
-const advisoryKeys = ['nightly-sweep', 'billing-sync', 'cleanup', 'emoji-🚀'].map(pgMod.advisoryKeyForTask)
+const advisoryKeys = ['nightly-sweep', 'billing-sync', 'cleanup', 'emoji-🚀'].map(
+  pgMod.advisoryKeyForTask,
+)
 const pgQueries = []
 let lockGrant = true
 const fakePgClient = {
@@ -162,9 +183,13 @@ const pgLock = pgMod.createPostgresTaskRunLock({
   connect: async () => fakePgClient,
 })
 let pgRuns = 0
-const pgWon = await pgLock.runExclusive('nightly-sweep', async () => { pgRuns += 1 })
+const pgWon = await pgLock.runExclusive('nightly-sweep', async () => {
+  pgRuns += 1
+})
 lockGrant = false
-const pgSkipped = await pgLock.runExclusive('nightly-sweep', async () => { pgRuns += 1 })
+const pgSkipped = await pgLock.runExclusive('nightly-sweep', async () => {
+  pgRuns += 1
+})
 await pgLock.close()
 
 const pgMissingUrl = await capture(async () => {
@@ -180,7 +205,9 @@ const pgMissingUrl = await capture(async () => {
 
 let pgProvRuns = 0
 let pgProvDone
-const pgProvWait = new Promise((r) => { pgProvDone = r })
+const pgProvWait = new Promise((r) => {
+  pgProvDone = r
+})
 const pgProv = pgMod.createProvider({
   staggerMs: 0,
   lock: {
@@ -234,7 +261,14 @@ const ncHandler = async () => {
 const ncId = await nc.schedule('lifecycle', '0 0 1 1 *', ncHandler, { runOnInit: true, maxRuns: 3 })
 const ncSnap = async () => {
   const [j] = await nc.list()
-  return { name: j.name, cron: j.cron, status: j.status, runCount: j.runCount, hasLast: Boolean(j.lastRun), hasNext: Boolean(j.nextRun) }
+  return {
+    name: j.name,
+    cron: j.cron,
+    status: j.status,
+    runCount: j.runCount,
+    hasLast: Boolean(j.lastRun),
+    hasNext: Boolean(j.nextRun),
+  }
 }
 const ncSnaps = [await ncSnap()]
 await nc.pause(ncId)
@@ -261,7 +295,9 @@ const nodeCronOut = {
 }
 
 // --- 5. cron-bullmq ---
-const bqBadUrl = await capture(() => bullmqMod.createProvider({ connection: { url: 'http://not-redis' } }))
+const bqBadUrl = await capture(() =>
+  bullmqMod.createProvider({ connection: { url: 'http://not-redis' } }),
+)
 const bq = bullmqMod.createProvider({
   connection: { url: 'rediss://alice:s%40cret@redis.test:6380/2' },
   queueName: 'test-cron',
@@ -306,9 +342,15 @@ const bullmqOut = {
   connection: mockState.queues[0].opts.connection,
   upserts: mockState.upserts,
   bqId,
-  bqListActive: bqListActive.map(({ lastRun, ...rest }) => ({ ...rest, hasLastRun: Boolean(lastRun) })),
+  bqListActive: bqListActive.map(({ lastRun, ...rest }) => ({
+    ...rest,
+    hasLastRun: Boolean(lastRun),
+  })),
   bqPauseVal,
-  bqListPaused: bqListPaused.map(({ lastRun, ...rest }) => ({ ...rest, hasLastRun: Boolean(lastRun) })),
+  bqListPaused: bqListPaused.map(({ lastRun, ...rest }) => ({
+    ...rest,
+    hasLastRun: Boolean(lastRun),
+  })),
   bqCallsWhilePaused,
   bqCalls,
   bqWorkerFail,
