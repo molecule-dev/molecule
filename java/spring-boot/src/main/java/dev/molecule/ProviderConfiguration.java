@@ -16,8 +16,23 @@ public class ProviderConfiguration {
         Ocr.providers(registry).setProvider(new LlmOcr(registry));
       if (env.getProperty("molecule.ai-decisions.llm", Boolean.class, false))
         Decisions.providers(registry).setProvider("llm", new LlmDecisions(registry));
-      if (env.getProperty("molecule.ai-translation", "").equals("llm"))
+      var translation = env.getProperty("molecule.ai-translation", "");
+      if (translation.equals("llm"))
         Translation.providers(registry).setProvider(new LlmTranslation(registry));
+      else if (translation.equals("google") || translation.equals("deepl")) {
+        var style = MarkupTokens.Style.valueOf(translation.toUpperCase(java.util.Locale.ROOT));
+        var prefix = style == MarkupTokens.Style.GOOGLE ? "GOOGLE_TRANSLATE" : "DEEPL";
+        Translation.providers(registry)
+            .setProvider(
+                new CloudTranslation(
+                    registry,
+                    new CloudTranslation.Config(
+                        style,
+                        env.getProperty(prefix + "_API_KEY"),
+                        env.getProperty(prefix + "_BASE_URL"),
+                        env.getProperty("molecule.deepl.formality"),
+                        env.getProperty("molecule.deepl.model-type"))));
+      }
       if (env.getProperty("molecule.ai-classification.llm", Boolean.class, false))
         LlmTasks.classifiers(registry).setProvider("llm", new LlmTasks(registry).classifier());
       if (env.getProperty("molecule.ai-rag.llm", Boolean.class, false))

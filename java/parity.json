@@ -1246,14 +1246,30 @@
       "source": "packages/api/bonds/ai-translation/deepl",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviders",
+          "path": "java/core/src/test/java/dev/molecule/CloudTranslationTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/CloudTranslation.java"]
     },
     "@molecule/api-ai-translation-google": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/google",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "publishedProviders",
+          "path": "java/core/src/test/java/dev/molecule/CloudTranslationTest.java"
+        }
+      ],
+      "implementation": ["java/core/src/main/java/dev/molecule/CloudTranslation.java"]
     },
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",
@@ -6133,10 +6149,10 @@
         {
           "mode": "client-e2e",
           "case": "realtimePresence",
-          "url": "https://github.com/molecule-dev/mlcl/blob/8cb46c7fbbf990940c4ac5d6548228bfbae55265/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48984158768",
-          "runtimeCommit": "eed5b4aa6bbf85f01dceae1bc560fd66a920f90c",
-          "receipt": "java/evidence/chromium-48984158768.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+          "receipt": "java/evidence/chromium-48989397660.json"
         },
         {
           "mode": "contract",
@@ -6334,6 +6350,14 @@
           "mode": "local-live",
           "case": "postgresRoutes",
           "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+        },
+        {
+          "mode": "client-e2e",
+          "case": "bookmarkAndReaction",
+          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+          "receipt": "java/evidence/chromium-48989397660.json"
         }
       ],
       "implementation": [
@@ -6370,10 +6394,10 @@
         {
           "mode": "client-e2e",
           "case": "commentCrud",
-          "url": "https://github.com/molecule-dev/mlcl/blob/8cb46c7fbbf990940c4ac5d6548228bfbae55265/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48984158768",
-          "runtimeCommit": "eed5b4aa6bbf85f01dceae1bc560fd66a920f90c",
-          "receipt": "java/evidence/chromium-48984158768.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+          "receipt": "java/evidence/chromium-48989397660.json"
         },
         {
           "mode": "local-live",
@@ -6708,6 +6732,14 @@
           "mode": "local-live",
           "case": "postgresRoutes",
           "path": "java/spring-boot/src/test/java/dev/molecule/SocialTest.java"
+        },
+        {
+          "mode": "client-e2e",
+          "case": "bookmarkAndReaction",
+          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+          "receipt": "java/evidence/chromium-48989397660.json"
         }
       ],
       "implementation": [
@@ -6872,10 +6904,10 @@
         {
           "mode": "client-e2e",
           "case": "authJourney",
-          "url": "https://github.com/molecule-dev/mlcl/blob/8cb46c7fbbf990940c4ac5d6548228bfbae55265/scripts/verify-java-backend.mjs",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48984158768",
-          "runtimeCommit": "eed5b4aa6bbf85f01dceae1bc560fd66a920f90c",
-          "receipt": "java/evidence/chromium-48984158768.json"
+          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+          "receipt": "java/evidence/chromium-48989397660.json"
         },
         {
           "mode": "contract",
@@ -7643,6 +7675,14 @@
           "mode": "contract",
           "case": "publishedTotp",
           "path": "java/core/src/test/java/dev/molecule/TotpTest.java"
+        },
+        {
+          "mode": "client-e2e",
+          "case": "twoFactor",
+          "url": "https://github.com/molecule-dev/mlcl/blob/41aa4d4c19ca2e983a43c43afe3700b52d93be25/scripts/verify-java-backend.mjs",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48989397660",
+          "runtimeCommit": "221fb7cbe51e282203662d9df20bded7c8f3082a",
+          "receipt": "java/evidence/chromium-48989397660.json"
         }
       ],
       "implementation": ["java/core/src/main/java/dev/molecule/Totp.java"]
