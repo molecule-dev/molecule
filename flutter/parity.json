@@ -2346,9 +2346,24 @@
       "source": "packages/app/core/calendar",
       "sourceSha256": "219d0dd373e0b72786fc9741c5876e84dc86ea8b3a6058ea4dc13dbc70d84458",
       "version": "1.0.3",
-      "status": "partial",
-      "implementation": ["packages/molecule_features/lib/src/content.dart"],
+      "status": "verified",
+      "implementation": [
+        "packages/molecule_features/lib/src/calendar.dart",
+        "packages/molecule_features/lib/src/content.dart"
+      ],
       "evidence": [
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "calendar provider navigates by view and snapshots immutable event data"
+        },
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "calendar editable changes enforce overlap and minimum duration before callbacks"
+        },
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "calendar renders selected events, editable controls and week and agenda views"
+        },
         {
           "path": "packages/molecule_features/test/features_test.dart",
           "case": "calendar selection, markdown content and chart data"
@@ -2360,7 +2375,26 @@
       "source": "packages/app/bonds/calendar/fullcalendar",
       "sourceSha256": "f0e94d62e4882d28d94f07571dc2e4650263cd36403b2be3c9342a1fd574bbf5",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/calendar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "calendar provider navigates by view and snapshots immutable event data"
+        },
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "calendar editable changes enforce overlap and minimum duration before callbacks"
+        },
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "calendar renders selected events, editable controls and week and agenda views"
+        },
+        {
+          "path": "packages/molecule_features/test/features_test.dart",
+          "case": "calendar selection, markdown content and chart data"
+        }
+      ]
     },
     "@molecule/app-camera": {
       "group": "native",
@@ -11788,35 +11822,70 @@
       "source": "packages/app/features/mini-calendar-angular",
       "sourceSha256": "f0b078ea29b2ea4ad470ccc7779fa92b9cf4b6ada7cbf304e934f1da544e60fe",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/calendar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "mini calendar supports controlled month changes, disabled dates, six weeks and locale"
+        }
+      ]
     },
     "@molecule/app-mini-calendar-react": {
       "group": "features",
       "source": "packages/app/features/mini-calendar-react",
       "sourceSha256": "27f1fb1c04c312888b1ee559205d83e70b7bd2604d726198e415fe1f7e7ff8ba",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/calendar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "mini calendar supports controlled month changes, disabled dates, six weeks and locale"
+        }
+      ]
     },
     "@molecule/app-mini-calendar-solid": {
       "group": "features",
       "source": "packages/app/features/mini-calendar-solid",
       "sourceSha256": "51134fa31225204ebccbe37dc3d873a34b6bfa368df4b5aade11d62c15156dfe",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/calendar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "mini calendar supports controlled month changes, disabled dates, six weeks and locale"
+        }
+      ]
     },
     "@molecule/app-mini-calendar-svelte": {
       "group": "features",
       "source": "packages/app/features/mini-calendar-svelte",
       "sourceSha256": "d57485dd93a74bc047fd1305974d0429c435b869d07feefce176642c90b72063",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/calendar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "mini calendar supports controlled month changes, disabled dates, six weeks and locale"
+        }
+      ]
     },
     "@molecule/app-mini-calendar-vue": {
       "group": "features",
       "source": "packages/app/features/mini-calendar-vue",
       "sourceSha256": "0684c863b88a34c59e2653b30e9b5631a055650f76538f0b41c08665f3a56c0f",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/calendar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/calendar_test.dart",
+          "case": "mini calendar supports controlled month changes, disabled dates, six weeks and locale"
+        }
+      ]
     },
     "@molecule/app-moderation-queue-angular": {
       "group": "features",
