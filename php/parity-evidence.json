@@ -78,6 +78,38 @@
       }
     ]
   },
+  "@molecule/api-agent-transcript-autodetect": {
+    "implementation": ["php/packages/agent-transcript-autodetect/src/Providers/AutoTranscript.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_autodetect"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "implementation": [
+      "php/packages/agent-transcript-claude-code/src/Providers/ClaudeCodeTranscript.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_claude_code"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "implementation": ["php/packages/agent-transcript-cline/src/Providers/ClineTranscript.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_cline"
+      }
+    ]
+  },
   "@molecule/api-agent-transcript-codex": {
     "implementation": ["php/packages/agent-transcript-codex/src/Providers/CodexTranscript.php"],
     "checks": [
@@ -88,6 +120,18 @@
       }
     ]
   },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "implementation": [
+      "php/packages/agent-transcript-copilot-chat/src/Providers/CopilotTranscript.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_copilot_chat"
+      }
+    ]
+  },
   "@molecule/api-agent-transcript-cursor": {
     "implementation": ["php/packages/agent-transcript-cursor/src/Providers/CursorTranscript.php"],
     "checks": [
@@ -95,6 +139,18 @@
         "mode": "contract",
         "path": "php/tests/TranscriptTest.php",
         "case": "test_cursor"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "implementation": [
+      "php/packages/agent-transcript-gemini-cli/src/Providers/GeminiTranscript.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_gemini_cli"
       }
     ]
   },
@@ -119,6 +175,28 @@
         "mode": "contract",
         "path": "php/tests/TranscriptTest.php",
         "case": "test_ide"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "implementation": [
+      "php/packages/agent-transcript-opencode/src/Providers/OpenCodeTranscript.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_opencode"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "implementation": ["php/packages/agent-transcript-pi/src/Providers/PiTranscript.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/TranscriptTest.php",
+        "case": "test_pi"
       }
     ]
   },

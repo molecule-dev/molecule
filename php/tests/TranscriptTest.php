@@ -21,6 +21,41 @@ final class TranscriptTest extends TestCase
         $this->compare(new Providers\CodexTranscript);
     }
 
+    public function test_copilot_chat(): void
+    {
+        $this->compare(new Providers\CopilotTranscript);
+    }
+
+    public function test_opencode(): void
+    {
+        $this->compare(new Providers\OpenCodeTranscript);
+    }
+
+    public function test_claude_code(): void
+    {
+        $this->compare(new Providers\ClaudeCodeTranscript);
+    }
+
+    public function test_cline(): void
+    {
+        $this->compare(new Providers\ClineTranscript);
+    }
+
+    public function test_pi(): void
+    {
+        $this->compare(new Providers\PiTranscript);
+    }
+
+    public function test_gemini_cli(): void
+    {
+        $this->compare(new Providers\GeminiTranscript);
+    }
+
+    public function test_autodetect(): void
+    {
+        $this->compare(new Providers\AutoTranscript);
+    }
+
     public function test_cursor(): void
     {
         $this->compare(new Providers\CursorTranscript);

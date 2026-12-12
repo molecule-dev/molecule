@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8b7644dcd4079722d4d9cf40b75d42a6",
+    "content-hash": "ad7a35befce73953d319acb411320d10",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2422,6 +2422,99 @@
             }
         },
         {
+            "name": "molecule/api-agent-transcript-autodetect",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-autodetect",
+                "reference": "41c645afad12ca0b51158a0fce30c2acd767ddb8"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "molecule/api-agent-transcript-aider": "^0.1",
+                "molecule/api-agent-transcript-claude-code": "^0.1",
+                "molecule/api-agent-transcript-cline": "^0.1",
+                "molecule/api-agent-transcript-codex": "^0.1",
+                "molecule/api-agent-transcript-copilot-chat": "^0.1",
+                "molecule/api-agent-transcript-cursor": "^0.1",
+                "molecule/api-agent-transcript-gemini-cli": "^0.1",
+                "molecule/api-agent-transcript-markdown-chat": "^0.1",
+                "molecule/api-agent-transcript-molecule-ide": "^0.1",
+                "molecule/api-agent-transcript-opencode": "^0.1",
+                "molecule/api-agent-transcript-pi": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Picks the reader that recognizes a transcript and delegates to it; bundles readers for Claude Code, Codex CLI, the Molecule IDE, Gemini CLI, Cline / Roo Code, OpenCode, Pi, GitHub Copilot Chat, Cursor and Aider, plus a generic Markdown chat reader",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-claude-code",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-claude-code",
+                "reference": "bb2a2a453fd01011d5669766e9e2446d3fa1676a"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads Claude Code sessions — the /export text and the session .jsonl — into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-cline",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-cline",
+                "reference": "6b344b0decee577f3bfcb7b3c89cee86a92d4764"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads Cline and Roo Code task history (ui_messages.json) into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-agent-transcript-codex",
             "version": "0.1.0",
             "dist": {
@@ -2449,6 +2542,33 @@
             }
         },
         {
+            "name": "molecule/api-agent-transcript-copilot-chat",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-copilot-chat",
+                "reference": "0939869769e45e5655e91d9547dd3bbd09efc60b"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads VS Code GitHub Copilot Chat exports (Chat: Export Chat…) into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-agent-transcript-cursor",
             "version": "0.1.0",
             "dist": {
@@ -2470,6 +2590,33 @@
                 "Apache-2.0"
             ],
             "description": "Reads Cursor's \"Export Chat\" Markdown into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-gemini-cli",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-gemini-cli",
+                "reference": "11658a1762bdd0724ad18f51e2d0acd9f3d594fa"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads Gemini CLI sessions — the session log (.jsonl), the older session .json and /chat save checkpoints — into a normalized agent session",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -2524,6 +2671,60 @@
                 "Apache-2.0"
             ],
             "description": "Reads a Molecule IDE conversation (its stored JSON) into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-opencode",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-opencode",
+                "reference": "ddae8c932319dbebfd2eaaf16fe13836b459c731"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads OpenCode session exports (opencode export) into a normalized agent session",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-agent-transcript-pi",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/agent-transcript-pi",
+                "reference": "95276b93c132ee50e5197d2707b408853e854903"
+            },
+            "require": {
+                "molecule/api-agent-transcript": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Reads Pi coding-agent session files and pi --mode json output into a normalized agent session",
             "transport-options": {
                 "symlink": true,
                 "relative": true

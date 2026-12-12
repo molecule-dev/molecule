@@ -58,6 +58,13 @@ final class ProviderServiceProvider extends ServiceProvider
                 continue;
             }
             $binding = match ($package) {
+                '@molecule/api-agent-transcript-autodetect' => ['agent-transcript', new AutoTranscript],
+                '@molecule/api-agent-transcript-gemini-cli' => ['agent-transcript', new GeminiTranscript],
+                '@molecule/api-agent-transcript-pi' => ['agent-transcript', new PiTranscript],
+                '@molecule/api-agent-transcript-cline' => ['agent-transcript', new ClineTranscript],
+                '@molecule/api-agent-transcript-claude-code' => ['agent-transcript', new ClaudeCodeTranscript],
+                '@molecule/api-agent-transcript-opencode' => ['agent-transcript', new OpenCodeTranscript],
+                '@molecule/api-agent-transcript-copilot-chat' => ['agent-transcript', new CopilotTranscript],
                 '@molecule/api-agent-transcript-molecule-ide' => ['agent-transcript', new IdeTranscript],
                 '@molecule/api-agent-transcript-markdown-chat' => ['agent-transcript', new MarkdownTranscript],
                 '@molecule/api-agent-transcript-codex' => ['agent-transcript', new CodexTranscript],

@@ -27,6 +27,211 @@ const messages = [
   { role: 'assistant', model: 'test', content: 'ok' },
 ]
 const texts = [
+  JSON.stringify([
+    { role: 'user', parts: [{ text: '/command' }] },
+    { role: 'model', parts: [{ text: 'skipped' }] },
+    { role: 'user', parts: [{ text: 'question' }] },
+    {
+      role: 'model',
+      parts: [
+        { text: 'thought', thought: true },
+        { text: 'answer' },
+        { functionCall: { name: 'write_file', args: { file_path: 'x', content: 'hi' } } },
+      ],
+    },
+  ]),
+  JSON.stringify({
+    sessionId: 's',
+    projectHash: 'p',
+    startTime: 'day',
+    messages: [
+      { type: 'user', displayContent: 'test' },
+      {
+        type: 'gemini',
+        model: 'test',
+        content: 'response',
+        toolCalls: [
+          { name: 'replace', status: 'success', args: { file_path: 'x', new_string: 'ok' } },
+        ],
+      },
+    ],
+  }),
+  [
+    { sessionId: 's', projectHash: 'p' },
+    { $set: { startTime: 'day', messages: [{ id: 'm1', type: 'user', content: 'start' }] } },
+    { id: 'm2', type: 'gemini', content: 'skip' },
+    { $rewindTo: 'm2' },
+    { id: 'm3', type: 'gemini', content: 'again' },
+  ]
+    .map((x) => JSON.stringify(x))
+    .join('\n'),
+  ...[true, false].map((tree) => {
+    const rows = [{ type: 'session', id: 's', cwd: '/app', version: 3, timestamp: '2026-01-03' }]
+    const messages = [
+      { role: 'user', timestamp: 100, content: 'start' },
+      {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'Hi' },
+          {
+            type: 'toolCall',
+            id: 't',
+            name: 'edit',
+            arguments: { path: 'a', edits: '[{"newText":"ok"}]' },
+          },
+          { type: 'toolCall', id: 'f', name: 'write', arguments: { path: 'b', content: 'failed' } },
+        ],
+        model: 'sample',
+      },
+      { role: 'toolResult', toolCallId: 't', isError: false },
+    ]
+    messages.forEach((message, i) =>
+      rows.push(
+        tree
+          ? { id: 'm' + i, parentId: i ? 'm' + (i - 1) : null, type: 'message', message }
+          : { type: 'message_end', message },
+      ),
+    )
+    if (tree)
+      rows.splice(2, 0, {
+        id: 'branch',
+        type: 'message',
+        parentId: 'm0',
+        message: { role: 'assistant', content: 'discard' },
+      })
+    return rows.map((x) => JSON.stringify(x)).join('\n')
+  }),
+  JSON.stringify({ type: 'session', id: 's', cwd: '/app', version: 4 }),
+  JSON.stringify([
+    { ts: 1, type: 'say', say: 'task', text: 'Hi' },
+    { ts: 2, type: 'say', say: 'text', text: 'yes' },
+    { ts: 3, type: 'ask', ask: 'followup', text: JSON.stringify({ question: 'more?' }) },
+    ...['ask', 'say'].map((type) => ({
+      type,
+      ts: 4,
+      [type]: 'tool',
+      text: JSON.stringify({
+        tool: 'appliedDiff',
+        path: 'x',
+        diff: '<<<<<<< SEARCH\nold\n=======\nnew\n>>>>>>> REPLACE',
+      }),
+    })),
+    { ts: 5, type: 'say', say: 'user_feedback', text: 'again' },
+    {
+      ts: 6,
+      type: 'say',
+      say: 'tool',
+      text: JSON.stringify({ path: 'b', tool: 'newFileCreated', content: 'hi' }),
+    },
+  ]),
+  JSON.stringify([
+    { ts: 0, type: 'say', say: 'text', text: 'Start' },
+    { ts: 1, type: 'say', say: 'text', text: 'done' },
+    { ts: 2, type: 'say', say: 'completion_result', text: 'done' },
+  ]),
+  'Claude Code v1.2.3\nfixture · plan\n❯ Hi\n  there\n\n● A response\n  continued\n\n  - list\n  - two\n● Write(file.txt)\n  1 first\n  2 second\n● Update(second.txt)\n  1 -gone\n  1 +new\n  … +3 lines\n✻ finished',
+  '> question\n⏺ answer',
+  [
+    {
+      type: 'user',
+      sessionId: 'fixture',
+      version: '1.0',
+      timestamp: '2026-01-03',
+      message: { content: 'question' },
+    },
+    {
+      type: 'assistant',
+      message: {
+        model: 'sample',
+        content: [
+          { type: 'text', text: 'Hi' },
+          {
+            type: 'tool_use',
+            name: 'Write',
+            input: { file_path: 'example.txt', content: 'First' },
+          },
+        ],
+      },
+    },
+    { type: 'user', message: { content: '<system-reminder>metadata' } },
+    {
+      type: 'assistant',
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            name: 'MultiEdit',
+            input: { path: 'example.txt', edits: [{ new_string: 'a' }, { new_string: 'b' }] },
+          },
+        ],
+      },
+    },
+    { type: 'user', isSidechain: true, message: { content: 'hidden' } },
+  ]
+    .map((x) => JSON.stringify(x))
+    .join('\n'),
+  JSON.stringify({
+    responderUsername: 'Copilot',
+    requests: [
+      {
+        message: { text: 'start' },
+        timestamp: 1690000000100,
+        modelId: 'sample',
+        response: [
+          { value: 'Look at ' },
+          { kind: 'inlineReference', inlineReference: { uri: { path: '/test/app.ts' } } },
+          {
+            kind: 'textEditGroup',
+            uri: { fsPath: 'app.ts' },
+            edits: [[{ text: 'one' }, { text: 'two' }]],
+          },
+        ],
+      },
+      { message: 'more', isSystemInitiated: true, response: [{ value: 'done' }] },
+      { message: 'skip', hiddenFromTranscript: true },
+    ],
+  }),
+  JSON.stringify({
+    responderUsername: 'Custom',
+    requests: [{ message: 'question', response: null }],
+  }),
+  JSON.stringify({
+    info: { id: 's', time: { created: 123 }, version: '2' },
+    messages: [
+      {
+        info: { role: 'user', time: { created: 124 } },
+        parts: [
+          { type: 'text', text: 'Hi' },
+          { type: 'text', text: 'ignored', synthetic: true },
+        ],
+      },
+      {
+        info: { role: 'assistant', modelID: 'example' },
+        parts: [
+          { type: 'text', text: 'ok' },
+          {
+            type: 'tool',
+            tool: 'apply_patch',
+            state: {
+              status: 'completed',
+              input: { patchText: '*** Begin Patch\n*** Add File: a\n+hello\n*** End Patch' },
+            },
+          },
+        ],
+      },
+      {
+        info: { role: 'assistant' },
+        parts: [
+          {
+            type: 'tool',
+            tool: 'write',
+            state: { status: 'completed', input: { filePath: 'b', content: 'hi' } },
+          },
+        ],
+      },
+    ],
+  }),
+  JSON.stringify({ info: { id: 's', time: { created: 123 } }, messages: [] }),
   '# Codex conversation\n## User\nhello\n## Activity\n    Add: file\n    first\n    Update {x}: something\n    +line\n    -gone\n    Delete: other\n## Assistant\nDone',
   ...[false, true].map((quoted) => {
     const patch =

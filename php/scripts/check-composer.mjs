@@ -11,7 +11,10 @@ try {
     join(cwd, 'composer.json'),
     JSON.stringify({
       repositories: [{ type: 'path', url, options: { symlink: false } }],
-      require: { 'molecule/api-cache-memory': '^0.1' },
+      require: {
+        'molecule/api-cache-memory': '^0.1',
+        'molecule/api-agent-transcript-autodetect': '^0.1',
+      },
     }),
   )
   execFileSync(
@@ -25,6 +28,11 @@ try {
       '-r',
       String.raw`
     require 'vendor/autoload.php';
+    $reader = new Molecule\Providers\AutoTranscript();
+    $session = $reader->read(['text' => "User: hello\nAssistant: hi"]);
+    if ($session['format'] !== 'markdown-chat' || $session['turns'][1]['text'] !== 'hi') {
+        throw new RuntimeException('Automatic transcript detection failed in a standalone consumer.');
+    }
     $cache = new Molecule\Core\Cache(new Molecule\Bonds());
     $cache->setProvider(new Molecule\Providers\MemoryCache());
     $cache->set('key', 42);

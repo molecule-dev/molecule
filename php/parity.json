@@ -183,7 +183,18 @@
         "@molecule/api-agent-transcript-opencode",
         "@molecule/api-agent-transcript-pi"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/agent-transcript-autodetect/src/Providers/AutoTranscript.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_autodetect"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-autodetect"
     },
     "@molecule/api-agent-transcript-claude-code": {
       "group": "bonds",
@@ -191,7 +202,18 @@
       "version": "1.0.2",
       "digest": "facf027209030c5073371be7ba1919e32a35d3d4b145820af5aa9d353b82e53d",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/agent-transcript-claude-code/src/Providers/ClaudeCodeTranscript.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_claude_code"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-claude-code"
     },
     "@molecule/api-agent-transcript-cline": {
       "group": "bonds",
@@ -199,7 +221,16 @@
       "version": "1.0.3",
       "digest": "8afc73075adeb6098e21ca214f7d8da2a1f888343a28ec531dbc3769e276c58b",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/agent-transcript-cline/src/Providers/ClineTranscript.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_cline"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-cline"
     },
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",
@@ -224,7 +255,18 @@
       "version": "1.0.2",
       "digest": "105ca4a0fde79cfcb07d3daca1c253ab07c9cef97b5589aefa2abb4ff7396e74",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/agent-transcript-copilot-chat/src/Providers/CopilotTranscript.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_copilot_chat"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-copilot-chat"
     },
     "@molecule/api-agent-transcript-cursor": {
       "group": "bonds",
@@ -249,7 +291,18 @@
       "version": "1.0.3",
       "digest": "5030a2c4e9ba8d2a68354c8dfd0afa03425d19acc76d827c024a068b8419910b",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/agent-transcript-gemini-cli/src/Providers/GeminiTranscript.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_gemini_cli"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-gemini-cli"
     },
     "@molecule/api-agent-transcript-markdown-chat": {
       "group": "bonds",
@@ -295,7 +348,18 @@
       "version": "1.0.2",
       "digest": "5a52bfd6536ec9f20671e0471cb17710190ae659caa8ab56291c4c7951988570",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/agent-transcript-opencode/src/Providers/OpenCodeTranscript.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_opencode"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-opencode"
     },
     "@molecule/api-agent-transcript-pi": {
       "group": "bonds",
@@ -303,7 +367,16 @@
       "version": "1.0.2",
       "digest": "00c4cd89105b54c2ef5b09447c06c3d8832f458011b70db1eb775dbb6881976d",
       "dependencies": ["@molecule/api-agent-transcript"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/agent-transcript-pi/src/Providers/PiTranscript.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/TranscriptTest.php",
+          "case": "test_pi"
+        }
+      ],
+      "composer": "molecule/api-agent-transcript-pi"
     },
     "@molecule/api-ai": {
       "group": "core",
