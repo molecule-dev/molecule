@@ -39,7 +39,7 @@ def digest(package):
     return h.hexdigest()
 
 
-def inventory(passed):
+def inventory(passed, check):
     claims = load(HERE / "parity-evidence.json")
     packages = {}
     for pattern in load(ROOT / "package.json")["workspaces"]:
@@ -63,7 +63,7 @@ def inventory(passed):
                     if not target.is_relative_to(HERE / "src") or not target.is_file() or not target.relative_to(HERE / "src").parts[0].endswith("Main") or target.suffix != ".kt":
                         raise ValueError(f"{name}: missing implementation {path}")
                 if claim["status"] == "verified":
-                    if args.check and passed is None:
+                    if check and passed is None:
                         raise ValueError("Verified packages require --reports build/test-results/jvmTest")
                     if not claim["evidence"] or claim["sourceSha256"] != entry["sourceSha256"]:
                         raise ValueError(f"{name}: missing or outdated evidence")
@@ -86,7 +86,7 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--reports", type=Path)
     args = parser.parse_args()
-    result = inventory(passing_cases(args.reports) if args.reports else None)
+    result = inventory(passing_cases(args.reports) if args.reports else None, args.check)
     path = HERE / "parity.json"
     if args.check:
         if result != load(path):

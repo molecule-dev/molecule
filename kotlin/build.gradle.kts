@@ -1,0 +1,61 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
+plugins {
+  kotlin("multiplatform") version "2.2.21"
+  id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
+  id("org.jetbrains.compose") version "1.9.3"
+}
+
+kotlin {
+  jvmToolchain(21)
+  jvm()
+  @OptIn(ExperimentalWasmDsl::class)
+  wasmJs {
+    browser {
+      commonWebpackConfig {
+        outputFileName = "molecule.js"
+      }
+    }
+    binaries.executable()
+  }
+  compilerOptions {
+    allWarningsAsErrors.set(true)
+  }
+  sourceSets {
+    commonMain.dependencies {
+      implementation(compose.material3)
+      implementation(compose.components.resources)
+      implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+      implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+      implementation("io.ktor:ktor-client-core:3.3.2")
+      implementation("io.ktor:ktor-client-websockets:3.3.2")
+    }
+    jvmMain.dependencies {
+      implementation(compose.desktop.currentOs)
+      implementation("io.ktor:ktor-client-cio:3.3.2")
+    }
+    wasmJsMain.dependencies {
+      implementation("io.ktor:ktor-client-js:3.3.2")
+    }
+    commonTest.dependencies {
+      implementation(kotlin("test"))
+    }
+    jvmTest.dependencies {
+      implementation(compose.desktop.uiTestJUnit4)
+    }
+  }
+}
+
+compose.desktop {
+  application {
+    mainClass = "dev.molecule.DesktopKt"
+  }
+}
+
+compose.resources {
+  packageOfResClass = "dev.molecule.resources"
+}
+
+tasks.named("check") {
+  dependsOn("compileKotlinWasmJs")
+}

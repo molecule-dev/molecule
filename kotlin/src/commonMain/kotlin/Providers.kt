@@ -1,0 +1,133 @@
+package dev.molecule
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** A UI-thread store. Read synchronously in handlers and observe in composition. */
+interface MoleculeState<T> {
+  var value: T
+
+  @Composable
+  fun observe(): T
+
+  fun update(transform: (T) -> T) {
+    value = transform(value)
+  }
+
+  fun subscribe(listener: (current: T, previous: T) -> Unit): () -> Unit
+
+  fun destroy()
+}
+
+interface StateProvider {
+  fun <T> createStore(initial: T): MoleculeState<T>
+}
+
+private abstract class ObservableStore<T> : MoleculeState<T> {
+  private val listeners = mutableSetOf<(T, T) -> Unit>()
+  protected abstract var current: T
+
+  override var value: T
+    get() = current
+    set(next) {
+      val previous = current
+      if (previous == next) return
+      current = next
+      listeners.toList().forEach { it(next, previous) }
+    }
+
+  override fun subscribe(listener: (T, T) -> Unit): () -> Unit {
+    listeners.add(listener)
+    return { listeners.remove(listener) }
+  }
+
+  override fun destroy() = listeners.clear()
+}
+
+object FlowStateProvider : StateProvider {
+  override fun <T> createStore(initial: T): MoleculeState<T> =
+    object : ObservableStore<T>() {
+      private val flow = MutableStateFlow(initial)
+
+      override var current: T
+        get() = flow.value
+        set(next) {
+          flow.value = next
+        }
+
+      @Composable
+      override fun observe(): T = flow.collectAsState().value
+    }
+}
+
+object ComposeStateProvider : StateProvider {
+  override fun <T> createStore(initial: T): MoleculeState<T> =
+    object : ObservableStore<T>() {
+      private val snapshot = mutableStateOf(initial)
+
+      override var current: T
+        get() = snapshot.value
+        set(next) {
+          snapshot.value = next
+        }
+
+      @Composable
+      override fun observe(): T = current
+    }
+}
+
+fun stateFactory(name: String = STATE_PROVIDER): StateProvider =
+  when (name) {
+    "@molecule/app-state-flow" -> FlowStateProvider
+    "@molecule/app-state-compose" -> ComposeStateProvider
+    else -> error("Unknown state provider: $name")
+  }
+
+fun <T> state(initial: T): MoleculeState<T> = stateFactory().createStore(initial)
+
+interface Storage {
+  fun get(key: String): String?
+
+  fun put(
+    key: String,
+    value: String,
+  )
+
+  fun remove(key: String)
+}
+
+class MemoryStorage : Storage {
+  private val entries = mutableMapOf<String, String>()
+
+  override fun get(key: String): String? = entries[key]
+
+  override fun put(
+    key: String,
+    value: String,
+  ) {
+    entries[key] = value
+  }
+
+  override fun remove(key: String) {
+    entries.remove(key)
+  }
+}
+
+fun storage(
+  persistent: Storage,
+  name: String = STORAGE_PROVIDER,
+): Storage =
+  when (name) {
+    "@molecule/app-storage-preferences" -> persistent
+    "@molecule/app-storage-memory" -> MemoryStorage()
+    else -> error("Unknown storage provider: $name")
+  }
+
+fun isGlass(name: String = THEME_PROVIDER): Boolean =
+  when (name) {
+    "@molecule/app-theme-material" -> false
+    "@molecule/app-theme-glass" -> true
+    else -> error("Unknown theme provider: $name")
+  }

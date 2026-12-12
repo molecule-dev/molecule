@@ -3022,3 +3022,46 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Check Go module metadata
         run: go mod tidy -diff
+
+  kotlin-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: kotlin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Check Kotlin style and generated resources
+        run: |
+          curl -fsSL https://repo.maven.apache.org/maven2/com/pinterest/ktlint/ktlint-cli/1.7.1/ktlint-cli-1.7.1-all.jar -o "$RUNNER_TEMP/ktlint"
+          echo "5f3de4ee4014137b05c72ed68eb46fe686aeb11fbdef27faf77f55d51c1b2536  $RUNNER_TEMP/ktlint" | sha256sum -c
+          java -jar "$RUNNER_TEMP/ktlint" 'src/**/*.kt' '*.gradle.kts'
+          node scripts/sync-theme.mjs --check
+          node scripts/sync-locales.mjs --check
+      - name: Build the unchanged Molecule API and test Desktop and Web
+        env:
+          MOLECULE_TEST_API: http://127.0.0.1:4124/api
+          PORT: '4124'
+          SQLITE_PATH: ${{ runner.temp }}/contract.sqlite
+        run: |
+          (
+            cd "$RUNNER_TEMP"
+            npx -y mlcl@2.3.0 create api-kotlin --type api --packages @molecule/api-database-sqlite,@molecule/api-resource-user,@molecule/api-resource-device --no-interactive --json
+            cd api-kotlin
+            npm run db:setup
+            npm run build
+          )
+          (cd "$RUNNER_TEMP/api-kotlin" && exec node --env-file-if-exists=.env dist/server.js) &
+          api=$!
+          trap 'kill "$api"' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 1 -sS -o /dev/null "$MOLECULE_TEST_API"
+          ./gradlew check wasmJsBrowserDistribution
+          python3 scripts/parity.py --check --reports build/test-results/jvmTest
