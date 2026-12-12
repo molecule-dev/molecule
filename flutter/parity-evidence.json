@@ -4409,6 +4409,101 @@
     ],
     "sourceSha256": "f5554efaecf8f952c3769d28dec782efa68c46bd717bb0364bfb630e4780dc51"
   },
+  "@molecule/app-feature-piano-roll-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/piano.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll quantizes addition and movement separately and translates MIDI pitches"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll paints notes by pointer and keyboard and suppresses key repeats"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll moves and resizes independently and supports long press deletion"
+      }
+    ],
+    "sourceSha256": "84b27f3bf306eb80c8598f5c476bd944714aae361823dc9aadb413f51a3bf738"
+  },
+  "@molecule/app-feature-piano-roll-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/piano.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll quantizes addition and movement separately and translates MIDI pitches"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll paints notes by pointer and keyboard and suppresses key repeats"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll moves and resizes independently and supports long press deletion"
+      }
+    ],
+    "sourceSha256": "bb3498ac00f6c2b7ec1bb4dd50a2b795c12f3444285f89d6eaf6c1c417eb8608"
+  },
+  "@molecule/app-feature-piano-roll-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/piano.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll quantizes addition and movement separately and translates MIDI pitches"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll paints notes by pointer and keyboard and suppresses key repeats"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll moves and resizes independently and supports long press deletion"
+      }
+    ],
+    "sourceSha256": "fddcfac40cd99ee154f1e502e408dc35768f1af79a6b6b974fa4eedcc6723cab"
+  },
+  "@molecule/app-feature-piano-roll-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/piano.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll quantizes addition and movement separately and translates MIDI pitches"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll paints notes by pointer and keyboard and suppresses key repeats"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll moves and resizes independently and supports long press deletion"
+      }
+    ],
+    "sourceSha256": "90a0d3c2a88af3aa5e8555c98009d1a5833a8065ab7db1da907d78590814de30"
+  },
+  "@molecule/app-feature-piano-roll-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/piano.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll quantizes addition and movement separately and translates MIDI pitches"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll paints notes by pointer and keyboard and suppresses key repeats"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "piano roll moves and resizes independently and supports long press deletion"
+      }
+    ],
+    "sourceSha256": "d05e6690c77450cf6e6388469cb7abb9fde41ca6e86f70ebad8d826fc6804878"
+  },
   "@molecule/app-feature-track-lane-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_features/lib/src/video_timeline.dart"],
@@ -13738,6 +13833,81 @@
       }
     ],
     "sourceSha256": "2eedceffcb552eedb3941b583e7515af5c474955ca2a101b694bdf794e4bcb70"
+  },
+  "@molecule/app-video-call-controls-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/calls.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call controls delegate independent device and leave actions with state labels"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call participant prioritizes video and renders local mute and raised hand indicators"
+      }
+    ],
+    "sourceSha256": "46e12de3fb5a478e635dd0db0d61fdcbf55ca0f899af1934f66109b874da37d3"
+  },
+  "@molecule/app-video-call-controls-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/calls.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call controls delegate independent device and leave actions with state labels"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call participant prioritizes video and renders local mute and raised hand indicators"
+      }
+    ],
+    "sourceSha256": "5b0696365d18924e5233478087fbee1cdb96d775dcf294b262590d6ad2e9ec77"
+  },
+  "@molecule/app-video-call-controls-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/calls.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call controls delegate independent device and leave actions with state labels"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call participant prioritizes video and renders local mute and raised hand indicators"
+      }
+    ],
+    "sourceSha256": "b5d4f7cc99980b7614feacdc2799ec1545799e2445e75967767bc2b60059d6b6"
+  },
+  "@molecule/app-video-call-controls-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/calls.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call controls delegate independent device and leave actions with state labels"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call participant prioritizes video and renders local mute and raised hand indicators"
+      }
+    ],
+    "sourceSha256": "00d6932a803a057fe6e172a63fcbf96c7254a9202c311c75dcf31b3c7f360b31"
+  },
+  "@molecule/app-video-call-controls-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_features/lib/src/calls.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call controls delegate independent device and leave actions with state labels"
+      },
+      {
+        "path": "packages/molecule_features/test/piano_test.dart",
+        "case": "video call participant prioritizes video and renders local mute and raised hand indicators"
+      }
+    ],
+    "sourceSha256": "593b5b002fac7e6125eb593ae0e753f9ff3204291d67ad440e5531efbb74881e"
   },
   "@molecule/app-video-player-angular": {
     "status": "verified",
