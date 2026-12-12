@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5e2cf6544494fbda8373a8aa26bd2ed2",
+    "content-hash": "9facf3086f95eab18e073cfddbde22df",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4579,6 +4579,34 @@
             }
         },
         {
+            "name": "molecule/api-external-auth-supabase",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/external-auth-supabase",
+                "reference": "b9270add1e8a5fc1dacbb785380110e530d888be"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-external-auth": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Supabase external-auth provider for molecule.dev — anon-key JWT verification (no secret needed), lazy anon/PostgREST clients, and a service-role client when the user connects SUPABASE_SERVICE_ROLE_KEY.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-feature-flags",
             "version": "0.1.0",
             "dist": {
@@ -7820,9 +7848,10 @@
             "dist": {
                 "type": "path",
                 "url": "packages/sms",
-                "reference": "ceb4343c1a92197cad524c4b38355cd6fe59a2fb"
+                "reference": "3b81d319c90ce4795cb5e49c1a4450e152b7468c"
             },
             "require": {
+                "guzzlehttp/guzzle": "^8.0",
                 "molecule/api-bond": "^0.1",
                 "php": "^8.4"
             },
@@ -7864,6 +7893,60 @@
                 "Apache-2.0"
             ],
             "description": "SMS capture provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-sms-twilio",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/sms-twilio",
+                "reference": "e51805e6ce12ca67e71c39ce3a8ead303406860a"
+            },
+            "require": {
+                "molecule/api-sms": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Twilio SMS provider for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-sms-vonage",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/sms-vonage",
+                "reference": "23f3cc6fe1eee067ebdcb99922c7747604d1334a"
+            },
+            "require": {
+                "molecule/api-sms": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Vonage SMS provider for molecule.dev",
             "transport-options": {
                 "symlink": true,
                 "relative": true

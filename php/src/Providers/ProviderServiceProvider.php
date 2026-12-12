@@ -142,9 +142,12 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-jwt-jsonwebtoken' => ['jwt', new JsonWebToken],
                 '@molecule/api-jwt-webcrypto' => ['jwt', new WebCryptoJwt(env('JWT_SECRET', ''), Jwt::expiresTime())],
 
+                '@molecule/api-external-auth-supabase' => ['external-auth', new Supabase(environment: static fn (string $key) => env($key))],
                 '@molecule/api-geolocation-mapbox' => ['geolocation', new Mapbox(new Client, env('MAPBOX_ACCESS_TOKEN', ''))],
                 '@molecule/api-web-search-brave' => ['web-search', new BraveWebSearch(new Client, env('BRAVE_SEARCH_API_KEY', ''))],
                 '@molecule/api-emails-capture' => ['email', new EmailCapture($bonds)],
+                '@molecule/api-sms-twilio' => ['sms', new Twilio(['accountSid' => env('TWILIO_ACCOUNT_SID'), 'authToken' => env('TWILIO_AUTH_TOKEN'), 'defaultFrom' => env('TWILIO_FROM_NUMBER')])],
+                '@molecule/api-sms-vonage' => ['sms', new Vonage(['apiKey' => env('VONAGE_API_KEY'), 'apiSecret' => env('VONAGE_API_SECRET'), 'defaultFrom' => env('VONAGE_FROM_NUMBER')])],
                 '@molecule/api-sms-capture' => ['sms', new SmsCapture($bonds)],
                 '@molecule/api-channel-capture' => ['channel', new ChannelCapture($bonds)],
                 '@molecule/api-push-capture' => ['push-notifications', new PushCapture($bonds)],

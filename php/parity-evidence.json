@@ -977,6 +977,16 @@
       }
     ]
   },
+  "@molecule/api-external-auth-supabase": {
+    "implementation": ["php/packages/external-auth-supabase/src/Providers/Supabase.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SupabaseTest.php",
+        "case": "test_supabase"
+      }
+    ]
+  },
   "@molecule/api-feature-flags": {
     "implementation": [
       "php/packages/feature-flags/src/Core/FeatureFlags.php",
@@ -2478,6 +2488,32 @@
         "mode": "contract",
         "path": "php/tests/CaptureTest.php",
         "case": "test_interception_and_failures"
+      }
+    ]
+  },
+  "@molecule/api-sms-twilio": {
+    "implementation": [
+      "php/packages/sms-twilio/src/Providers/Twilio.php",
+      "php/packages/sms/src/Core/SmsGateway.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SmsGatewayTest.php",
+        "case": "test_twilio"
+      }
+    ]
+  },
+  "@molecule/api-sms-vonage": {
+    "implementation": [
+      "php/packages/sms-vonage/src/Providers/Vonage.php",
+      "php/packages/sms/src/Core/SmsGateway.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/SmsGatewayTest.php",
+        "case": "test_vonage"
       }
     ]
   },

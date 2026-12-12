@@ -2823,7 +2823,16 @@
       "version": "1.0.5",
       "digest": "5bdabdd50a94b3b3d08138431b2612e1094e60ffa867263fcc513410a405afd8",
       "dependencies": ["@molecule/api-external-auth"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/external-auth-supabase/src/Providers/Supabase.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SupabaseTest.php",
+          "case": "test_supabase"
+        }
+      ],
+      "composer": "molecule/api-external-auth-supabase"
     },
     "@molecule/api-feature-flags": {
       "group": "core",
@@ -6951,7 +6960,19 @@
       "version": "1.0.3",
       "digest": "f94c7cf4189d8de4e8c5f395e08e6885bb60232dbdff5b922d153d52937b9cc0",
       "dependencies": ["@molecule/api-logger", "@molecule/api-secrets", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/sms-twilio/src/Providers/Twilio.php",
+        "php/packages/sms/src/Core/SmsGateway.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SmsGatewayTest.php",
+          "case": "test_twilio"
+        }
+      ],
+      "composer": "molecule/api-sms-twilio"
     },
     "@molecule/api-sms-vonage": {
       "group": "bonds",
@@ -6959,7 +6980,19 @@
       "version": "1.0.3",
       "digest": "c2208c8a1b93bd9638f8465db42169ef4c12670ee75ff939d3cb6e33e94749d4",
       "dependencies": ["@molecule/api-secrets", "@molecule/api-sms"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/sms-vonage/src/Providers/Vonage.php",
+        "php/packages/sms/src/Core/SmsGateway.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/SmsGatewayTest.php",
+          "case": "test_vonage"
+        }
+      ],
+      "composer": "molecule/api-sms-vonage"
     },
     "@molecule/api-smtp": {
       "group": "utilities",
