@@ -13,6 +13,14 @@ Desktop registers SQLite for local records and blobs. The preferences provider k
 
 The Android host registers battery and power-saving updates, connectivity changes, and vibration patterns through `NativeServices`. Connectivity monitoring and haptic feedback use the normal Android network-state and vibration permissions.
 
+## Session state
+
+Observe `AuthClient.state` for loading, authenticated, unauthenticated and unavailable states. The session revision changes on a new login or a change of identity. Editing the same profile leaves the revision unchanged. Use `events` for transient login, registration, logout, refresh and error notifications. Late subscribers read the current snapshot from `state`.
+
+The default API uses the existing cookie or bearer token for `refresh()`. It re-reads `/users/me` and accepts a rotated bearer token from the server. An unavailable server preserves the prior profile for display. Check `state.value.authenticated` before using protected features. A rejected session clears the profile. `logout()` attempts server revocation and clears local credentials even when the request fails. `destroy()` releases in-memory session state without revoking a remembered login.
+
+Use `setSession` only with a trusted profile from a completed sign-in. Native clients require the bearer credential and cookie clients reject it. A cookie must already be set by the server.
+
 ## Lifecycle and sharing
 
 Resolve `lifecycleKey` from the host registry. Desktop reports window activation and minimization. Android reports activity transitions, new intents and memory warnings. Web reports visibility, page and hash changes. The observer methods return disposal functions. Call them when leaving the screen. The host owns the lifecycle provider. Termination events are best effort because an operating system may kill the process without a callback.
@@ -101,6 +109,18 @@ The Desktop, Android and Web hosts register `filePickerKey`. File selection retu
 Pass `webFileDrops(element)` to the `drops` parameter of `MoleculeFileDropzone` on Web. Use the dedicated viewport element for that drop target. The flow removes both drag listeners when collection stops.
 
 For multipart uploads, configure `UploadDestination` with your server’s endpoint and set `FileValidation.maxSize` to a per-file byte limit. The Ktor transport reads files into memory. Pass accepted files to `UploadQueue.add`, call `upload()` for manual uploads and render progress with `MoleculeUploadQueue`. Call `destroy()` to cancel remaining work.
+
+## Status, device events and local files
+
+Resolve `statusDashboardKey` from the application registry. The HTTP provider reads `/status`, `/status/incidents` and `/status/uptime` relative to the configured base. Supply the URL of a service implementing those endpoints. Each call to `startPolling` returns its own cancellation function. Use `stopPolling()` when closing the dashboard.
+
+Web and Android register `orientationKey`. Read `position`, `dimensions` and `capabilities` before requesting a lock. A browser can reject a supported lock, for example outside fullscreen mode. Dispose the change listener when its screen closes. Android observations follow the current activity. A rotation can recreate the activity.
+
+Desktop and Android expose `filesystemKey` for app-private data, cache, documents and temporary files. Paths are relative to the selected root. The provider rejects traversal segments and symbolic links. Keep the roots private to the application. Reads load the whole file into memory. For user-selected files, use `filePickerKey`.
+
+## Interactive lists and scheduling
+
+Pass stable item identifiers to `MoleculeReorderableList` and update your list in `onReorder`. Rows can be moved by dragging the handle or by activating the move buttons. Use `MoleculeDetailList` to keep a `MoleculeDetailHeader` visible while scrolling. When using `detailHeader` inside your own lazy list, give the list a stable width so short rows cannot clip the pinned header. `MoleculeTimeSlotPicker` uses one column for a list and two to four for a grid. The host owns the selected identifier.
 
 ## Verification
 

@@ -126,6 +126,7 @@ fun installBrowserServices(
   registry.bond(geolocationKey, WebLocation)
   registry.bond(shareKey, browserShare())
   registry.bond(deviceKey, WebDeviceInfo())
+  registry.bond(orientationKey, WebOrientation(host))
   registry.bond(badgeKey, browserBadge())
   registry.bond(NativeServices.network, WebNetwork)
   registry.bond(NativeServices.haptics, WebHaptics)

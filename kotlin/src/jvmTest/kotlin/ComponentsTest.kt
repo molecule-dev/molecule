@@ -19,16 +19,19 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -2681,5 +2684,297 @@ class ComponentsTest {
     compose.onNodeWithText("Connect").performClick()
     compose.onNodeWithText("Connecting…").assertIsDisplayed()
     compose.onNodeWithContentDescription("Connect").assertIsNotEnabled()
+  }
+
+  @Test fun reorderableRowsMoveByPointerAndAccessibleActionsWithEdgeGuards() {
+    var rows by mutableStateOf(listOf("Alpha", "Beta", "Gamma").map { ReorderableItem(it, it) })
+    val registry = registry(MemoryStorage(), Transport { _, _, _, _ -> error("unexpected") }, false)
+    screen { MoleculeReorderableList(rows, { rows = it }, provider = registry.getProvider(dragDropKey)) { row, _ -> Text(row.data) } }
+    compose.onNodeWithContentDescription("Move up, Item 1 of 3").assertIsNotEnabled()
+    compose.onNodeWithContentDescription("Move down, Item 3 of 3").assertIsNotEnabled()
+    val handles = compose.onAllNodesWithContentDescription("Drag to reorder")
+    val first = handles[0].fetchSemanticsNode().boundsInRoot.center
+    val last = handles[2].fetchSemanticsNode().boundsInRoot.center
+    handles[0].performTouchInput { swipe(center, center + (last - first), durationMillis = 400) }
+    compose.runOnIdle { assertEquals(listOf("Beta", "Gamma", "Alpha"), rows.map { it.id }) }
+    compose.onNodeWithContentDescription("Move up, Item 3 of 3").performClick()
+    compose.runOnIdle { assertEquals(listOf("Beta", "Alpha", "Gamma"), rows.map { it.id }) }
+  }
+
+  @Test fun safeLinkOnlyAddsTopForTheCurrentPath() {
+    val visits = mutableListOf<String>()
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeSafeLink("/account", "/account/", { visits.add(it) }) { Text("Back to top") }
+        MoleculeSafeLink("/account", "/account?tab=profile", { visits.add(it) }) { Text("Profile tab") }
+      }
+    }
+    compose.onNodeWithText("Back to top").performClick()
+    compose.onNodeWithText("Profile tab").performClick()
+    compose.runOnIdle { assertEquals(listOf("/account#top", "/account?tab=profile"), visits) }
+    assertEquals("#top", safeLinkTarget("/", "/"))
+    assertEquals("/settings#top", safeLinkTarget("/settings", "/settings"))
+    assertEquals("/abc", safeLinkTarget("/abc/", "/abc"))
+  }
+
+  @Test fun stickyDetailHeaderKeepsActionsAndMetadataOnScroll() {
+    var clicked = false
+    screen {
+      MoleculeDetailList("header", header = {
+        MoleculeDetailHeader("Course", subtitle = {
+          Text("June")
+        }, leading = {
+          Text("Lead")
+        }, status = {
+          Text("Active")
+        }, actions = {
+          TextButton(
+            { clicked = true },
+          ) { Text("Join now") }
+        }, meta = { Text("Unit 2") }, search = { Text("Search courses") })
+      }) {
+        items(120) { Text("Unit number " + it) }
+      }
+    }
+    compose.onNodeWithText("Unit number 0").assertExists()
+    compose.onNodeWithText("Course").assertIsDisplayed()
+    compose
+      .onNode(
+        androidx.compose.ui.test
+          .hasScrollToIndexAction(),
+      ).performScrollToIndex(80)
+    compose.onNodeWithText("Unit number 80").assertExists()
+    listOf("Course", "June", "Lead", "Active", "Unit 2", "Search courses").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+    compose.onNodeWithText("Join now").performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(clicked) }
+  }
+
+  @Test fun listRowKeepsToggleActionsAndDisabledOpenIndependent() {
+    val calls = mutableListOf<String>()
+    screen {
+      androidx.compose.foundation.layout.Column {
+        MoleculeListItemRow("Report", subtitle = {
+          Text("Summary")
+        }, metadata = {
+          Text("Today")
+        }, actions = {
+          TextButton({
+            calls.add("archive")
+          }) {
+            Text("Archive")
+          }
+        }, toggle = { TextButton({ calls.add("star") }) { Text("Star") } }, isSelected = true, onClick = { calls.add("open") })
+        MoleculeListItemRow("Private", compact = true, isDisabled = true, onClick = { calls.add("forbidden") })
+      }
+    }
+    compose.onNodeWithText("Report").assertIsSelected()
+    compose.onNodeWithText("Archive").performClick()
+    compose.onNodeWithText("Star").performClick()
+    compose.onNodeWithText("Report").performClick()
+    compose.onNodeWithText("Private").assertIsNotEnabled().performClick()
+    compose.runOnIdle { assertEquals(listOf("archive", "star", "open"), calls) }
+  }
+
+  @Test fun appointmentGridReportsOriginalSlotAndBlocksUnavailableTimes() {
+    val slots =
+      listOf(
+        AppointmentSlot("first", "8 am"),
+        AppointmentSlot("next", "9 am", {
+          Text("Online")
+        }),
+        AppointmentSlot("closed", "10 am", disabled = true),
+      )
+    var picked by mutableStateOf(slots.first())
+    screen { MoleculeTimeSlotPicker(slots, picked.id, { picked = it }, columns = 2, title = "Morning") }
+    compose.onNodeWithText("8 am").assertIsSelected()
+    compose.onNodeWithText("9 am").performClick()
+    compose.onNodeWithText("Online").assertIsSelected()
+    compose.onNodeWithText("10 am").assertIsNotEnabled().performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(slots[1] === picked) }
+  }
+
+  @Test fun kpiGridUsesAbsoluteTrendWithExplicitOverrideAndKeepsActions() {
+    var reports = 0
+    screen {
+      MoleculeKpiCardGrid(
+        listOf(
+          {
+            MoleculeKpiCard("Sales", "50", subtitle = {
+              Text("Last month")
+            }, icon = {
+              Text("S")
+            }, upperLabel = true, emphasizeValue = true, accent = AccentSide.Top, trend = {
+              MoleculeTrendChip(-12.0)
+            }, action = { TextButton({ reports++ }) { Text("Report") } })
+          },
+          { MoleculeKpiCard("Cost", "51", accent = AccentSide.Left, trend = { MoleculeTrendChip(-9.5, Trend.Up, suffix = "pp") }) },
+          { MoleculeKpiCard("Visits", "52", trend = { MoleculeTrendChip(0.0) }) },
+        ),
+        columns = 2,
+      )
+    }
+    for (label in listOf("SALES", "50", "Last month", "▼ 12%", "▲ 9.5pp", "– 0%")) compose.onNodeWithText(label).assertExists()
+    compose.onNodeWithText("Report").performClick()
+    compose.runOnIdle { assertEquals(1, reports) }
+  }
+
+  @Test fun participantPrioritizesVideoAndLabelsSpeakingLocalMutedHands() {
+    screen {
+      MoleculeParticipantTile("Rey", video = {
+        Text("Live feed")
+      }, avatar = { Text("Profile image") }, audioEnabled = false, handRaised = true, speaking = true, isLocal = true)
+    }
+    for (label in listOf("Rey (you)", "Muted", "Hand raised", "Speaking", "Live feed")) compose.onNodeWithText(label).assertExists()
+    compose.onNodeWithText("Profile image").assertDoesNotExist()
+  }
+
+  @Test fun callControlsReflectHostStateAndReportEveryAction() {
+    var mic by mutableStateOf(true)
+    var camera by mutableStateOf(true)
+    var share by mutableStateOf(false)
+    var ended = false
+    screen {
+      MoleculeVideoCallControls(mic, {
+        mic = !mic
+      }, camera, { camera = !camera }, { ended = true }, share, { share = !share }, { Text("Captions") })
+    }
+    for (label in listOf("Mute", "Stop video", "Share screen")) compose.onNodeWithText(label).performClick()
+    for (label in listOf("Unmute", "Start video", "Stop sharing")) compose.onNodeWithText(label).assertIsSelected()
+    compose.onNodeWithText("Captions").assertExists()
+    compose.onNodeWithText("Leave").performClick()
+    compose.runOnIdle { kotlin.test.assertTrue(ended && share && !camera && !mic) }
+  }
+
+  @Test fun wikiMetadataAndActionsPreserveCallerOrder() {
+    val actions = mutableListOf<String>()
+    screen {
+      MoleculeWikiPageHeader("Glossary", {
+        Text("Docs")
+      }, "v2", "May", "Pat", { Text("Guide") }, { actions.add("edit") }, { actions.add("history") }, { Text("Export") })
+    }
+    for (label in listOf("Glossary", "Docs", "v2", "Updated May", "Pat", "Guide", "Export")) compose.onNodeWithText(label).assertExists()
+    compose.onNodeWithText("History").performClick()
+    compose.onNodeWithText("Edit").performClick()
+    compose.runOnIdle { assertEquals(listOf("history", "edit"), actions) }
+  }
+
+  @Test fun newsletterRequiresEmailRetriesAfterFailureAndReplacesTheFormOnSuccess() {
+    val attempts = mutableListOf<String>()
+    val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+    screen {
+      MoleculeNewsletterSignup({
+        attempts.add(it)
+        if (attempts.size == 1) error("Retry later")
+        gate.await()
+      }, successContent = { Text("Subscribed") }, inline = false)
+    }
+    compose.onNodeWithText("Subscribe").performClick()
+    compose.onNodeWithText("Enter a valid email address").assertExists()
+    compose.onNodeWithText("Email").performTextReplacement("reader@example.org")
+    compose.onNodeWithText("Subscribe").performClick()
+    compose.onNodeWithText("Retry later").assertExists()
+    compose.onNodeWithText("Subscribe").performClick()
+    compose.onNodeWithText("Subscribing…").assertIsNotEnabled()
+    gate.complete(Unit)
+    compose.onNodeWithText("Subscribed").assertExists()
+    compose.onNodeWithText("Email").assertDoesNotExist()
+    compose.runOnIdle { assertEquals(List(2) { "reader@example.org" }, attempts) }
+  }
+
+  @Test fun conversationRendersSeparatorsAndKeepsAttachmentReactionAndThreadCallbacksIndependent() {
+    val calls = mutableListOf<String>()
+    val message =
+      ChatMessage(
+        "id",
+        "self",
+        AvatarPerson("Max"),
+        { Text("The agenda") },
+        { Text("10 am") },
+        attachments = {
+          MoleculeMessageAttachments(
+            listOf(
+              MessageAttachment("f", "notes.txt", "90 B", action = {
+                TextButton({ calls.add("save") }) { Text("Download") }
+              }),
+            ),
+          )
+        },
+        reactions = { MoleculeMessageReactions(listOf(MessageReaction("A", 3, true)), { calls.add(it) }, { calls.add("add") }) },
+        thread = { MoleculeThreadIndicator(1, { Text("Yesterday") }) { calls.add("thread") } },
+      )
+    var rows by mutableStateOf(emptyList<ChatMessage>())
+    screen {
+      MoleculeMessageList(rows, "self", { item, index -> Text(item.id + "-" + index) }, { Text("No messages") })
+    }
+    compose.onNodeWithText("No messages").assertExists()
+    compose.runOnIdle { rows = listOf(message) }
+    for (label in listOf(
+      "id-0",
+      "Max",
+      "The agenda",
+      "10 am",
+      "notes.txt",
+      "90 B",
+      "Yesterday",
+    )) {
+      compose.onNodeWithText(label).assertExists()
+    }
+    compose.onNodeWithText("Download").performClick()
+    compose.onNodeWithText("A 3").assertIsSelected().performClick()
+    compose.onNodeWithText("Add reaction").performClick()
+    compose.onNodeWithText("1 reply").performClick()
+    compose.runOnIdle { assertEquals(listOf("save", "A", "add", "thread"), calls) }
+  }
+
+  @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+  @Test
+  fun messageComposerTrimsClearsAndHonorsKeyboardAndDisabledStates() {
+    val sent = mutableListOf<String>()
+    var disabled by mutableStateOf(false)
+    screen { MoleculeMessageComposer({ sent.add(it) }, placeholder = "Compose message", disabled = disabled) }
+    val field = compose.onNodeWithText("Compose message")
+    field.performClick()
+    field.performTextReplacement("   ")
+    compose.onNodeWithText("Send").assertIsNotEnabled()
+    field.performTextReplacement("  first   ")
+    field.performKeyInput {
+      keyDown(androidx.compose.ui.input.key.Key.CtrlLeft)
+      pressKey(androidx.compose.ui.input.key.Key.Enter)
+      keyUp(androidx.compose.ui.input.key.Key.CtrlLeft)
+    }
+    compose.onNodeWithText("Send").assertIsNotEnabled()
+    field.performTextReplacement("next ")
+    compose.onNodeWithText("Send").performClick()
+    compose.runOnIdle { disabled = true }
+    field.assertIsNotEnabled()
+    compose.runOnIdle { assertEquals(listOf("first", "next"), sent) }
+  }
+
+  @Test fun oauthSignInHidesEmptyRowsAndClearsTheAlertAfterRecovery() {
+    var providers by mutableStateOf(emptyList<String>())
+    val outcomes = mutableListOf<String>()
+    screen {
+      MoleculeOAuthSignIn(
+        providers,
+        authenticate = { if (it == "google") error("private transport diagnostic") },
+        onSuccess = { outcomes.add("success") },
+        onError = { outcomes.add(it) },
+        mono = true,
+        showLabels = true,
+        dividerKey = "custom.divider",
+        dividerDefault = "Alternative sign in",
+        describeError = { "Provider declined" },
+      )
+    }
+    compose.onNodeWithText("Alternative sign in").assertDoesNotExist()
+    compose.runOnIdle { providers = listOf("google", "github") }
+    compose.waitUntil(10000) { compose.onAllNodesWithText("Continue with Google").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText("Alternative sign in").assertIsDisplayed()
+    compose.onNodeWithText("Continue with Google").performClick()
+    compose.onNodeWithText("Provider declined").assertIsDisplayed()
+    compose.onNodeWithText("private transport diagnostic").assertDoesNotExist()
+    compose.onNodeWithText("Continue with GitHub").performClick()
+    compose.onNodeWithText("Provider declined").assertDoesNotExist()
+    compose.runOnIdle { assertEquals(listOf("Provider declined", "success"), outcomes) }
   }
 }

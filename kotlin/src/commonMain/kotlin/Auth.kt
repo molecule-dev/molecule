@@ -10,8 +10,12 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -94,6 +98,27 @@ class NativeSession(
   fun clear() = encrypted.remove(key)
 }
 
+enum class AuthStatus { Loading, Authenticated, Unauthenticated, Unavailable }
+
+enum class AuthEventKind { Login, Register, Logout, Refresh, Error }
+
+data class AuthSnapshot(
+  val status: AuthStatus = AuthStatus.Loading,
+  val initialized: Boolean = false,
+  val user: Account? = null,
+  val loading: Boolean = true,
+  val error: String? = null,
+  val sessionRevision: Long = 0,
+) {
+  val authenticated get() = status == AuthStatus.Authenticated
+}
+
+data class AuthEvent(
+  val kind: AuthEventKind,
+  val revision: Long,
+  val error: String? = null,
+)
+
 class AuthClient(
   private val http: Transport,
   private val cookies: Boolean,
@@ -106,9 +131,101 @@ class AuthClient(
   private var jwt: String? = null
   private val lock = Mutex()
   private val account = MutableStateFlow<Account?>(null)
-  val user: StateFlow<Account?> = account
+  val user: StateFlow<Account?> = account.asStateFlow()
+  private val snapshots = MutableStateFlow(AuthSnapshot())
+  val state = snapshots.asStateFlow()
+  private val changes =
+    MutableSharedFlow<AuthEvent>(extraBufferCapacity = 32, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+  val events = changes.asSharedFlow()
+  private var revision = 0L
+  private var destroyed = false
+
+  private suspend fun <T> operation(
+    event: AuthEventKind? = null,
+    validating: Boolean = false,
+    block: suspend () -> T,
+  ): T =
+    lock.withLock {
+      check(!destroyed)
+      val previous = snapshots.value
+      snapshots.value = previous.copy(loading = true, error = null)
+
+      fun publish(
+        error: String? = null,
+        unavailable: Boolean = false,
+      ) {
+        val status =
+          when {
+            unavailable -> AuthStatus.Unavailable
+            account.value == null -> AuthStatus.Unauthenticated
+            else -> AuthStatus.Authenticated
+          }
+        snapshots.value = AuthSnapshot(status, true, account.value, false, error, revision)
+      }
+      try {
+        val result = block()
+        publish()
+        if (event != null && (event == AuthEventKind.Refresh || event == AuthEventKind.Logout || previous.sessionRevision != revision)) {
+          changes.tryEmit(AuthEvent(event, revision))
+        } else if (previous.user != null && account.value == null) {
+          changes.tryEmit(AuthEvent(AuthEventKind.Logout, revision))
+        }
+        result
+      } catch (cancelled: CancellationException) {
+        if (revision == previous.sessionRevision) snapshots.value = previous else publish()
+        throw cancelled
+      } catch (failure: Exception) {
+        val status = (failure as? RequestFailure)?.status
+        val rejected = status == 401 || status == 403
+        val error = if (status == null) "auth.error.requestFailed" else "HTTP " + status
+        if (validating && rejected && account.value != null) clear()
+        publish(error, validating && !rejected)
+        if (event == AuthEventKind.Logout || (previous.user != null && account.value == null)) {
+          changes.tryEmit(AuthEvent(AuthEventKind.Logout, revision))
+        }
+        changes.tryEmit(AuthEvent(AuthEventKind.Error, revision, error))
+        throw failure
+      }
+    }
+
+  suspend fun setSession(
+    profile: Account,
+    accessToken: String? = null,
+  ) = operation(AuthEventKind.Login) {
+    require(profile.id.isNotBlank())
+    val credential =
+      if (cookies) {
+        require(accessToken == null)
+        null
+      } else {
+        validateToken(requireNotNull(accessToken))
+      }
+    if (credential != null) session?.save(credential)
+    jwt = credential
+    revision++
+    account.value = profile
+  }
+
+  suspend fun refresh(): Account =
+    operation(AuthEventKind.Refresh, validating = true) {
+      check(cookies || jwt != null)
+      adopt(request("GET", "/me", authenticated = true))
+      requireNotNull(account.value)
+    }
+
+  suspend fun destroy() =
+    lock.withLock {
+      if (!destroyed) {
+        destroyed = true
+        jwt = null
+        account.value = null
+        revision++
+        snapshots.value = AuthSnapshot(AuthStatus.Unauthenticated, true, loading = false, sessionRevision = revision)
+      }
+    }
 
   private fun clear() {
+    if (jwt != null || account.value != null) revision++
     jwt = null
     account.value = null
     session?.clear()
@@ -153,12 +270,15 @@ class AuthClient(
     val profile = decode(reply.data)
     if (token != null) session?.save(token)
     jwt = token
+    revision++
     account.value = profile
     return true
   }
 
   private fun adopt(response: JsonObject) {
-    account.value = decode(response)
+    val next = decode(response)
+    if (account.value?.id != next.id) revision++
+    account.value = next
   }
 
   private fun decode(response: JsonObject): Account {
@@ -173,11 +293,11 @@ class AuthClient(
   }
 
   suspend fun restore() =
-    lock.withLock {
+    operation(validating = true) {
       if (!cookies && jwt == null && session != null) {
         jwt =
           try {
-            val existing = session.load() ?: return@withLock
+            val existing = session.load() ?: return@operation
             validateToken(existing)
           } catch (failure: Exception) {
             clear()
@@ -196,7 +316,7 @@ class AuthClient(
     username: String,
     email: String,
     password: String,
-  ) = lock.withLock {
+  ) = operation(AuthEventKind.Register) {
     establish("", fields("username" to username, "email" to email, "password" to password))
   }
 
@@ -205,13 +325,13 @@ class AuthClient(
     password: String,
     code: String? = null,
   ): Boolean =
-    lock.withLock {
+    operation(AuthEventKind.Login) {
       val field = if ('@' in identifier) "email" else "username"
       establish("/log-in", fields(field to identifier, "password" to password, "twoFactorToken" to code))
     }
 
   suspend fun logout() =
-    lock.withLock {
+    operation(AuthEventKind.Logout) {
       try {
         request("POST", "/logout", authenticated = true)
       } finally {
@@ -222,7 +342,7 @@ class AuthClient(
   private fun self() = "/" + requireNotNull(user.value).id.encodeURLParameter()
 
   suspend fun update(name: String) =
-    lock.withLock {
+    operation {
       request("PATCH", self(), fields("name" to name), true)
       adopt(request("GET", "/me", authenticated = true))
     }
@@ -230,14 +350,14 @@ class AuthClient(
   suspend fun changePassword(
     current: String,
     next: String,
-  ) = lock.withLock {
+  ) = operation {
     request("PATCH", self() + "/password", fields("currentPassword" to current, "newPassword" to next), true)
   }
 
   suspend fun twoFactor(
     action: String,
     token: String? = null,
-  ) = lock.withLock {
+  ) = operation {
     require(action in setOf("setup", "enable", "disable"))
     val profile = requireNotNull(account.value)
     val result = request("POST", self() + "/verify-two-factor", fields("action" to action, "token" to token), true)
@@ -263,19 +383,19 @@ class AuthClient(
     code: String,
     state: String,
     verifier: String? = null,
-  ) = lock.withLock {
+  ) = operation(AuthEventKind.Login) {
     establish("/log-in/oauth", fields("server" to provider, "code" to code, "state" to state, "codeVerifier" to verifier))
   }
 
   suspend fun forgot(email: String) =
-    lock.withLock {
+    operation {
       request("POST", "/forgot-password", fields("email" to email))
     }
 
   suspend fun reset(
     token: String,
     password: String,
-  ) = lock.withLock {
+  ) = operation {
     request("POST", "/reset-password", fields("token" to token, "password" to password))
   }
 }

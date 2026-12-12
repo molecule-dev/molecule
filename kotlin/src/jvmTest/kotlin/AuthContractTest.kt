@@ -30,7 +30,11 @@ class AuthContractTest {
         val id = requireNotNull(api.user.value).id
         api.restore()
         assertEquals(id, api.user.value?.id)
+        assertEquals(id, api.refresh().id)
+        assertEquals(AuthStatus.Authenticated, api.state.value.status)
+        val revision = api.state.value.sessionRevision
         api.update("Kotlin contract")
+        assertEquals(revision, api.state.value.sessionRevision)
         assertEquals("Kotlin contract", api.user.value?.name)
         api.changePassword(password, next)
         api.logout()

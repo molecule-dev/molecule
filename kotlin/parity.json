@@ -1224,6 +1224,14 @@
         {
           "case": "applicationBindsItsSelectedQueryRoutingAndTransportServices",
           "class": "dev.molecule.CoreProvidersTest"
+        },
+        {
+          "case": "refreshPreservesOwnershipAndUnavailableIsDistinctFromRejection",
+          "class": "dev.molecule.AuthStateTest"
+        },
+        {
+          "case": "cancelledValidationLeavesThePriorSnapshotAndDestroyRejectsFurtherRequests",
+          "class": "dev.molecule.AuthStateTest"
         }
       ]
     },
@@ -1502,7 +1510,7 @@
       "source": "packages/app/features/auth-ui-angular",
       "sourceSha256": "a2c65a8103fc632df3960d371bcf388d673d5ab7645f46f3d667fd7bcc059dbe",
       "version": "1.2.3",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["src/commonMain/kotlin/OAuth.kt", "src/commonMain/kotlin/AuthModal.kt"],
       "evidence": [
         {
@@ -1511,6 +1519,10 @@
         },
         {
           "case": "allProviderLogosHaveVisiblePathsAndMonochromeAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "oauthSignInHidesEmptyRowsAndClearsTheAlertAfterRecovery",
           "class": "dev.molecule.ComponentsTest"
         }
       ]
@@ -1520,7 +1532,7 @@
       "source": "packages/app/features/auth-ui-react",
       "sourceSha256": "bdb23f116c4d783540fdc0dbb8528e94d52eff2cf2526f26749a25a8f1eccb92",
       "version": "4.1.2",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["src/commonMain/kotlin/OAuth.kt", "src/commonMain/kotlin/AuthModal.kt"],
       "evidence": [
         {
@@ -1529,6 +1541,10 @@
         },
         {
           "case": "allProviderLogosHaveVisiblePathsAndMonochromeAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "oauthSignInHidesEmptyRowsAndClearsTheAlertAfterRecovery",
           "class": "dev.molecule.ComponentsTest"
         }
       ]
@@ -1538,7 +1554,7 @@
       "source": "packages/app/features/auth-ui-solid",
       "sourceSha256": "cf9aa029b217e89d9fda13188fe6777a072bc14807c5d81c124852e10531d165",
       "version": "1.1.3",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["src/commonMain/kotlin/OAuth.kt", "src/commonMain/kotlin/AuthModal.kt"],
       "evidence": [
         {
@@ -1547,6 +1563,10 @@
         },
         {
           "case": "allProviderLogosHaveVisiblePathsAndMonochromeAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "oauthSignInHidesEmptyRowsAndClearsTheAlertAfterRecovery",
           "class": "dev.molecule.ComponentsTest"
         }
       ]
@@ -1556,7 +1576,7 @@
       "source": "packages/app/features/auth-ui-svelte",
       "sourceSha256": "2429a1757319c4c719589f2c744257cb29de1efa557de85ba84501b18fc93fe2",
       "version": "1.1.2",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["src/commonMain/kotlin/OAuth.kt", "src/commonMain/kotlin/AuthModal.kt"],
       "evidence": [
         {
@@ -1565,6 +1585,10 @@
         },
         {
           "case": "allProviderLogosHaveVisiblePathsAndMonochromeAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "oauthSignInHidesEmptyRowsAndClearsTheAlertAfterRecovery",
           "class": "dev.molecule.ComponentsTest"
         }
       ]
@@ -1574,7 +1598,7 @@
       "source": "packages/app/features/auth-ui-vue",
       "sourceSha256": "149a497ca7b479b6f30221a421fc6908fd229a79f44a0103fe57948d4c4e00a0",
       "version": "1.1.2",
-      "status": "partial",
+      "status": "verified",
       "implementation": ["src/commonMain/kotlin/OAuth.kt", "src/commonMain/kotlin/AuthModal.kt"],
       "evidence": [
         {
@@ -1583,6 +1607,10 @@
         },
         {
           "case": "allProviderLogosHaveVisiblePathsAndMonochromeAlternatives",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "oauthSignInHidesEmptyRowsAndClearsTheAlertAfterRecovery",
           "class": "dev.molecule.ComponentsTest"
         }
       ]
@@ -4196,35 +4224,70 @@
       "source": "packages/app/features/detail-header-angular",
       "sourceSha256": "914d34be9a3f9354b6e9b8e34f39cf4a5e303bf77582deb1054cae3a3fa7f017",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "stickyDetailHeaderKeepsActionsAndMetadataOnScroll",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-detail-header-react": {
       "group": "features",
       "source": "packages/app/features/detail-header-react",
       "sourceSha256": "7567aefc889399236ca45b6c8a99d3a87831c342b83fab00d84dfca75f16e3e2",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "stickyDetailHeaderKeepsActionsAndMetadataOnScroll",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-detail-header-solid": {
       "group": "features",
       "source": "packages/app/features/detail-header-solid",
       "sourceSha256": "fc60d9adab01dec190ae073739565481660411d25603c069308b4b86fbc04427",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "stickyDetailHeaderKeepsActionsAndMetadataOnScroll",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-detail-header-svelte": {
       "group": "features",
       "source": "packages/app/features/detail-header-svelte",
       "sourceSha256": "1e47aca56abb72d4e62a35189838c1759cff4125b4d136b4c096fe978ad9efc6",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "stickyDetailHeaderKeepsActionsAndMetadataOnScroll",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-detail-header-vue": {
       "group": "features",
       "source": "packages/app/features/detail-header-vue",
       "sourceSha256": "ef868fa744c1a5141da6ee86406034094810476fa5fb15468f8672bf593c6d1b",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "stickyDetailHeaderKeepsActionsAndMetadataOnScroll",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-detail-page-layout-angular": {
       "group": "features",
@@ -4369,7 +4432,27 @@
       "source": "packages/app/core/drag-drop",
       "sourceSha256": "f16f164282bf19e70e7e9057856130155e35f064efc1b27149394c78ef3e22a9",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/DragDrop.kt",
+        "src/commonMain/kotlin/ReorderableList.kt",
+        "src/commonMain/kotlin/Core.kt",
+        "src/commonMain/kotlin/Bonds.kt"
+      ],
+      "evidence": [
+        {
+          "case": "droppingMatchesAcceptedSourcesAndCarriesCurrentDataOnlyOnce",
+          "class": "dev.molecule.DragDropTest"
+        },
+        {
+          "case": "sortablePreservesLatestValuesAcrossExternalChangesAndCancelsRemoval",
+          "class": "dev.molecule.DragDropTest"
+        },
+        {
+          "case": "reorderableRowsMoveByPointerAndAccessibleActionsWithEdgeGuards",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit": {
       "group": "bonds",
@@ -5849,7 +5932,28 @@
       "source": "packages/app/native/filesystem",
       "sourceSha256": "ba2925afc6cbb083802b5e40e29b6265472278444e9b63aa1dfffc712f11e443",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/AppFiles.kt",
+        "src/commonMain/kotlin/NativeShare.kt",
+        "src/jvmMain/kotlin/files/NioFiles.kt",
+        "src/jvmMain/kotlin/Desktop.kt",
+        "android/src/androidMain/kotlin/MainActivity.kt"
+      ],
+      "evidence": [
+        {
+          "case": "localFilesSupportEncodingsHiddenEntriesAndCrossDirectoryCopy",
+          "class": "dev.molecule.NioFilesTest"
+        },
+        {
+          "case": "pathsCannotEscapeTheAppRootOrTraverseSymbolicLinks",
+          "class": "dev.molecule.NioFilesTest"
+        },
+        {
+          "case": "fileHelpersNormalizeSeparatorsAndPreserveDotfiles",
+          "class": "dev.molecule.NioFilesTest"
+        }
+      ]
     },
     "@molecule/app-filter-bar-angular": {
       "group": "features",
@@ -8337,35 +8441,85 @@
       "source": "packages/app/features/kpi-card-angular",
       "sourceSha256": "2325e5946cafb23a7a3e1fe5949881794c3318db0db2f814736d4c35ffb63c26",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/KpiCards.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "kpiGridUsesAbsoluteTrendWithExplicitOverrideAndKeepsActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kpi-card-react": {
       "group": "features",
       "source": "packages/app/features/kpi-card-react",
       "sourceSha256": "c48d772b32c2a5c862252b3fb81c6a408eefd33f3e9e466ca38d2b147f6ff929",
       "version": "4.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/KpiCards.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "kpiGridUsesAbsoluteTrendWithExplicitOverrideAndKeepsActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kpi-card-solid": {
       "group": "features",
       "source": "packages/app/features/kpi-card-solid",
       "sourceSha256": "689ceb36c16626408ecf6346b8b22805b22b3ad0988b0e15bc68cfd412865ea7",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/KpiCards.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "kpiGridUsesAbsoluteTrendWithExplicitOverrideAndKeepsActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kpi-card-svelte": {
       "group": "features",
       "source": "packages/app/features/kpi-card-svelte",
       "sourceSha256": "028b1c2f27ea65a5b4a60a2810651ce6020bc5ba7761730e45ea4c6f5b077e0d",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/KpiCards.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "kpiGridUsesAbsoluteTrendWithExplicitOverrideAndKeepsActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-kpi-card-vue": {
       "group": "features",
       "source": "packages/app/features/kpi-card-vue",
       "sourceSha256": "6555213df1c21dcc8e83e6550bb362722bf81fd9aaf2f533a18c7ca9b9c70d61",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/KpiCards.kt",
+        "src/commonMain/kotlin/Indicators.kt"
+      ],
+      "evidence": [
+        {
+          "case": "kpiGridUsesAbsoluteTrendWithExplicitOverrideAndKeepsActions",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-layer-panel-angular": {
       "group": "features",
@@ -8622,35 +8776,70 @@
       "source": "packages/app/features/list-item-row-angular",
       "sourceSha256": "aa8a20be08ab0428b86a670555c0675277864691cc1ec85bbb50fcdda137886d",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "listRowKeepsToggleActionsAndDisabledOpenIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-list-item-row-react": {
       "group": "features",
       "source": "packages/app/features/list-item-row-react",
       "sourceSha256": "e2972c4a57467af74846a435dcc3350c97de3bd93efc89b841a799f0cc6a013c",
       "version": "4.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "listRowKeepsToggleActionsAndDisabledOpenIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-list-item-row-solid": {
       "group": "features",
       "source": "packages/app/features/list-item-row-solid",
       "sourceSha256": "e488cbe57e962456ea72de8891deb795c34284be9569dfe325c01ceac7cef157",
       "version": "1.2.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "listRowKeepsToggleActionsAndDisabledOpenIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-list-item-row-svelte": {
       "group": "features",
       "source": "packages/app/features/list-item-row-svelte",
       "sourceSha256": "60f8acd779b665957a48cd02c319e07021460bb8ac8621a9f27aab36e40314f8",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "listRowKeepsToggleActionsAndDisabledOpenIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-list-item-row-vue": {
       "group": "features",
       "source": "packages/app/features/list-item-row-vue",
       "sourceSha256": "9ad5091e7cd708098fc053efb24afd410b2f7b965fd192397e565fadceae575b",
       "version": "1.2.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "listRowKeepsToggleActionsAndDisabledOpenIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-listing-card-angular": {
       "group": "features",
@@ -12001,35 +12190,105 @@
       "source": "packages/app/features/message-bubble-angular",
       "sourceSha256": "ed3bbe93447c6180050a7b3fe0fd27d2c32f77247d00c5e456bf7a2aae1a6a0d",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Conversation.kt",
+        "src/commonMain/kotlin/People.kt"
+      ],
+      "evidence": [
+        {
+          "case": "conversationRendersSeparatorsAndKeepsAttachmentReactionAndThreadCallbacksIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "messageComposerTrimsClearsAndHonorsKeyboardAndDisabledStates",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-bubble-react": {
       "group": "features",
       "source": "packages/app/features/message-bubble-react",
       "sourceSha256": "b1f4a2de8f6c5e7ce748ad9aedee6638b54493cf99acbed3a0d03c50c287243e",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Conversation.kt",
+        "src/commonMain/kotlin/People.kt"
+      ],
+      "evidence": [
+        {
+          "case": "conversationRendersSeparatorsAndKeepsAttachmentReactionAndThreadCallbacksIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "messageComposerTrimsClearsAndHonorsKeyboardAndDisabledStates",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-bubble-solid": {
       "group": "features",
       "source": "packages/app/features/message-bubble-solid",
       "sourceSha256": "a7faf3266ad4556ffb332bd1e8b6b0a1b714c8b600a4822fc5603f209c741abd",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Conversation.kt",
+        "src/commonMain/kotlin/People.kt"
+      ],
+      "evidence": [
+        {
+          "case": "conversationRendersSeparatorsAndKeepsAttachmentReactionAndThreadCallbacksIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "messageComposerTrimsClearsAndHonorsKeyboardAndDisabledStates",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-bubble-svelte": {
       "group": "features",
       "source": "packages/app/features/message-bubble-svelte",
       "sourceSha256": "e70fbc95d2745930bde0912e63a41240ee54f0d44d40a5f2c47f36459bc9c904",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Conversation.kt",
+        "src/commonMain/kotlin/People.kt"
+      ],
+      "evidence": [
+        {
+          "case": "conversationRendersSeparatorsAndKeepsAttachmentReactionAndThreadCallbacksIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "messageComposerTrimsClearsAndHonorsKeyboardAndDisabledStates",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-bubble-vue": {
       "group": "features",
       "source": "packages/app/features/message-bubble-vue",
       "sourceSha256": "12ff68ec38659ac41dff106ce6ecb9de51484683f2ae523eb1b9064e153b3086",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/Conversation.kt",
+        "src/commonMain/kotlin/People.kt"
+      ],
+      "evidence": [
+        {
+          "case": "conversationRendersSeparatorsAndKeepsAttachmentReactionAndThreadCallbacksIndependent",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "messageComposerTrimsClearsAndHonorsKeyboardAndDisabledStates",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-message-preview-angular": {
       "group": "features",
@@ -12453,35 +12712,85 @@
       "source": "packages/app/features/newsletter-signup-angular",
       "sourceSha256": "8484b7302c0e0bfdb6ce6fc6436be2890cb0ef506ed5764c4c7e67a531a4a337",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "newsletterRequiresEmailRetriesAfterFailureAndReplacesTheFormOnSuccess",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-newsletter-signup-react": {
       "group": "features",
       "source": "packages/app/features/newsletter-signup-react",
       "sourceSha256": "fc5a944ba96f1401094507df0e21baa58768b1d6744cf3dcc6b9cb80da979ce0",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "newsletterRequiresEmailRetriesAfterFailureAndReplacesTheFormOnSuccess",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-newsletter-signup-solid": {
       "group": "features",
       "source": "packages/app/features/newsletter-signup-solid",
       "sourceSha256": "35181d81a543f67c89285fcb417d0f61f9ad6f420ae2712e1ff364d4f9269eea",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "newsletterRequiresEmailRetriesAfterFailureAndReplacesTheFormOnSuccess",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-newsletter-signup-svelte": {
       "group": "features",
       "source": "packages/app/features/newsletter-signup-svelte",
       "sourceSha256": "c060cb8187a26543b25e83e0960410d2fc6903b317e5aa6fd3bc5a6132986f7e",
       "version": "1.1.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "newsletterRequiresEmailRetriesAfterFailureAndReplacesTheFormOnSuccess",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-newsletter-signup-vue": {
       "group": "features",
       "source": "packages/app/features/newsletter-signup-vue",
       "sourceSha256": "f2e235bacb80cdcc938d3a414dfb0e06049ccb81b808a84bcede888d9986abfa",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "newsletterRequiresEmailRetriesAfterFailureAndReplacesTheFormOnSuccess",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-nfc": {
       "group": "native",
@@ -14980,35 +15289,85 @@
       "source": "packages/app/features/reorderable-list-angular",
       "sourceSha256": "2e745ccecfc4f6e40af313a1389e05df29035d2764ff7b232a9d19794b89bed8",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/DragDrop.kt",
+        "src/commonMain/kotlin/ReorderableList.kt"
+      ],
+      "evidence": [
+        {
+          "case": "reorderableRowsMoveByPointerAndAccessibleActionsWithEdgeGuards",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-reorderable-list-react": {
       "group": "features",
       "source": "packages/app/features/reorderable-list-react",
       "sourceSha256": "c00485d761188493cea7f8104e2f7dec030b8c924e6191f47cd46bf15c1e6be0",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/DragDrop.kt",
+        "src/commonMain/kotlin/ReorderableList.kt"
+      ],
+      "evidence": [
+        {
+          "case": "reorderableRowsMoveByPointerAndAccessibleActionsWithEdgeGuards",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-reorderable-list-solid": {
       "group": "features",
       "source": "packages/app/features/reorderable-list-solid",
       "sourceSha256": "503f5dc87b14607df4bef969c9eaafc73b7cd0666afa586c2b38ff231539e7ef",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/DragDrop.kt",
+        "src/commonMain/kotlin/ReorderableList.kt"
+      ],
+      "evidence": [
+        {
+          "case": "reorderableRowsMoveByPointerAndAccessibleActionsWithEdgeGuards",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-reorderable-list-svelte": {
       "group": "features",
       "source": "packages/app/features/reorderable-list-svelte",
       "sourceSha256": "2818cd6af6223e2c9b5085fb382fec2abef808c512d0d6016b10a09029d15047",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/DragDrop.kt",
+        "src/commonMain/kotlin/ReorderableList.kt"
+      ],
+      "evidence": [
+        {
+          "case": "reorderableRowsMoveByPointerAndAccessibleActionsWithEdgeGuards",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-reorderable-list-vue": {
       "group": "features",
       "source": "packages/app/features/reorderable-list-vue",
       "sourceSha256": "cb126e91841a524ea16fea3027197366c831125fad8278fb69ba35d4b3819f77",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/DragDrop.kt",
+        "src/commonMain/kotlin/ReorderableList.kt"
+      ],
+      "evidence": [
+        {
+          "case": "reorderableRowsMoveByPointerAndAccessibleActionsWithEdgeGuards",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-reputation-badge-angular": {
       "group": "features",
@@ -15279,42 +15638,97 @@
       "source": "packages/app/features/safe-link-angular",
       "sourceSha256": "12f68ba4fc0d9110ce8519d429fbbd3bb39d8836db135eb2f796a7e1ff9ec5eb",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "safeLinkOnlyAddsTopForTheCurrentPath",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-safe-link-react": {
       "group": "features",
       "source": "packages/app/features/safe-link-react",
       "sourceSha256": "5413e60a18634061c1de757ced7ceccdad0ea4371b10b226567f56ca87155c2b",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "safeLinkOnlyAddsTopForTheCurrentPath",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-safe-link-solid": {
       "group": "features",
       "source": "packages/app/features/safe-link-solid",
       "sourceSha256": "c07adc7b5b0f4b1e51f1d11f3b55a8bcd00adc72f7105e7017930493fdd4f8aa",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "safeLinkOnlyAddsTopForTheCurrentPath",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-safe-link-svelte": {
       "group": "features",
       "source": "packages/app/features/safe-link-svelte",
       "sourceSha256": "1d24187b22fa64a50e5137a45e42925b13bd470a0affdae1c869723253e03317",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "safeLinkOnlyAddsTopForTheCurrentPath",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-safe-link-vue": {
       "group": "features",
       "source": "packages/app/features/safe-link-vue",
       "sourceSha256": "34c759795ad21bb346e1a18adc082f0efd676082b68b649cc100b7f75f69e468",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "safeLinkOnlyAddsTopForTheCurrentPath",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-screen-orientation": {
       "group": "native",
       "source": "packages/app/native/screen-orientation",
       "sourceSha256": "ce694c797803cb0388b0285c72ab541ec4fd8c70dcfcf9057735340755f87716",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "src/commonMain/kotlin/ScreenOrientation.kt",
+        "src/wasmJsMain/kotlin/WebOrientation.kt",
+        "android/src/androidMain/kotlin/AndroidOrientation.kt"
+      ],
+      "evidence": [
+        {
+          "case": "anglesRoundTripForBothNaturalAxesAndNegativeRotations",
+          "class": "dev.molecule.ScreenOrientationTest"
+        },
+        {
+          "case": "nestedLocksRestoreAfterFailureAndChangesDetach",
+          "class": "dev.molecule.ScreenOrientationTest"
+        },
+        {
+          "case": "reportsBrowserScreenAndReadsOrientationWithoutALock",
+          "class": "dev.molecule.WebOrientationTest",
+          "target": "wasmJs"
+        }
+      ]
     },
     "@molecule/app-search-autocomplete-angular": {
       "group": "features",
@@ -16581,14 +16995,44 @@
       "source": "packages/app/core/status-dashboard",
       "sourceSha256": "8401dc0c886e2d33844f1d01a20a89666faa5df3b0483fde607a37905359b1d2",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/StatusDashboard.kt",
+        "src/commonMain/kotlin/Core.kt",
+        "src/commonMain/kotlin/Bonds.kt"
+      ],
+      "evidence": [
+        {
+          "case": "liveHttpAppliesFiltersHeaderOverridesAndEndpointErrorPolicies",
+          "class": "dev.molecule.StatusDashboardTest"
+        },
+        {
+          "case": "independentPollersRetryRecoverAndStop",
+          "class": "dev.molecule.StatusDashboardTest"
+        }
+      ]
     },
     "@molecule/app-status-dashboard-http": {
       "group": "bonds",
       "source": "packages/app/bonds/status-dashboard/http",
       "sourceSha256": "efa9780c0171a7b31228ac77f74a62339eb1d4a5229d760d443e8e551fe2b952",
       "version": "1.0.4",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/StatusDashboard.kt",
+        "src/commonMain/kotlin/Core.kt",
+        "src/commonMain/kotlin/Bonds.kt"
+      ],
+      "evidence": [
+        {
+          "case": "liveHttpAppliesFiltersHeaderOverridesAndEndpointErrorPolicies",
+          "class": "dev.molecule.StatusDashboardTest"
+        },
+        {
+          "case": "independentPollersRetryRecoverAndStop",
+          "class": "dev.molecule.StatusDashboardTest"
+        }
+      ]
     },
     "@molecule/app-status-summary-angular": {
       "group": "features",
@@ -17493,35 +17937,70 @@
       "source": "packages/app/features/time-slot-picker-angular",
       "sourceSha256": "91a0d119b578ceb22d8b89a023ac58868d4f48dcabb4097a3438128a58b3e2cf",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "appointmentGridReportsOriginalSlotAndBlocksUnavailableTimes",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-time-slot-picker-react": {
       "group": "features",
       "source": "packages/app/features/time-slot-picker-react",
       "sourceSha256": "8b7b5672df3ec08fe4663ed5f7628a3e359565e173a604e473556b7d971fd2c7",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "appointmentGridReportsOriginalSlotAndBlocksUnavailableTimes",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-time-slot-picker-solid": {
       "group": "features",
       "source": "packages/app/features/time-slot-picker-solid",
       "sourceSha256": "72896cbc143fda7828a67cf1d490a611dfbb4e66e7ecc054f7f5dfe115a48fc6",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "appointmentGridReportsOriginalSlotAndBlocksUnavailableTimes",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-time-slot-picker-svelte": {
       "group": "features",
       "source": "packages/app/features/time-slot-picker-svelte",
       "sourceSha256": "48b4528babb6677a459c48783e5dda85bd27a489c350ededa00fbba665c788b1",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "appointmentGridReportsOriginalSlotAndBlocksUnavailableTimes",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-time-slot-picker-vue": {
       "group": "features",
       "source": "packages/app/features/time-slot-picker-vue",
       "sourceSha256": "d42d550bea2a81dba966403e604302bab4c780870f3fb2056d5afc63c8c407ee",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["src/commonMain/kotlin/DetailViews.kt"],
+      "evidence": [
+        {
+          "case": "appointmentGridReportsOriginalSlotAndBlocksUnavailableTimes",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-timeline": {
       "group": "core",
@@ -18177,35 +18656,105 @@
       "source": "packages/app/features/video-call-controls-angular",
       "sourceSha256": "46e12de3fb5a478e635dd0db0d61fdcbf55ca0f899af1934f66109b874da37d3",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "participantPrioritizesVideoAndLabelsSpeakingLocalMutedHands",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "callControlsReflectHostStateAndReportEveryAction",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-video-call-controls-react": {
       "group": "features",
       "source": "packages/app/features/video-call-controls-react",
       "sourceSha256": "5b0696365d18924e5233478087fbee1cdb96d775dcf294b262590d6ad2e9ec77",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "participantPrioritizesVideoAndLabelsSpeakingLocalMutedHands",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "callControlsReflectHostStateAndReportEveryAction",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-video-call-controls-solid": {
       "group": "features",
       "source": "packages/app/features/video-call-controls-solid",
       "sourceSha256": "b5d4f7cc99980b7614feacdc2799ec1545799e2445e75967767bc2b60059d6b6",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "participantPrioritizesVideoAndLabelsSpeakingLocalMutedHands",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "callControlsReflectHostStateAndReportEveryAction",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-video-call-controls-svelte": {
       "group": "features",
       "source": "packages/app/features/video-call-controls-svelte",
       "sourceSha256": "bb5469525c7c8c498269cce00da2af3d989810be7e88589890bc05c66ec4ac96",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "participantPrioritizesVideoAndLabelsSpeakingLocalMutedHands",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "callControlsReflectHostStateAndReportEveryAction",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-video-call-controls-vue": {
       "group": "features",
       "source": "packages/app/features/video-call-controls-vue",
       "sourceSha256": "3c3d4e466bef509af41974395fed17fc3e71ac0ddbbcb7d1c4d57ebcdb99b5f8",
       "version": "1.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "participantPrioritizesVideoAndLabelsSpeakingLocalMutedHands",
+          "class": "dev.molecule.ComponentsTest"
+        },
+        {
+          "case": "callControlsReflectHostStateAndReportEveryAction",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-video-expo": {
       "group": "bonds",
@@ -18479,35 +19028,85 @@
       "source": "packages/app/features/wiki-page-header-angular",
       "sourceSha256": "74c2284959fb3ff085db12512e1a28f4ebca5429d29d3fc86804aa0bb056f8a1",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "wikiMetadataAndActionsPreserveCallerOrder",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-wiki-page-header-react": {
       "group": "features",
       "source": "packages/app/features/wiki-page-header-react",
       "sourceSha256": "733273877c98ed418de3f650a03a445298074267a9a8ce93a60d0d8e7237ddbf",
       "version": "4.1.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "wikiMetadataAndActionsPreserveCallerOrder",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-wiki-page-header-solid": {
       "group": "features",
       "source": "packages/app/features/wiki-page-header-solid",
       "sourceSha256": "e933d1128118e1593c86399205037473c9fefe10a41a63726187b7383c1ae9d3",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "wikiMetadataAndActionsPreserveCallerOrder",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-wiki-page-header-svelte": {
       "group": "features",
       "source": "packages/app/features/wiki-page-header-svelte",
       "sourceSha256": "d8ca2aa5c386a41aa4795d580014983bc30d7f8a90a7cd9c34878356d1fd08f9",
       "version": "1.1.3",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "wikiMetadataAndActionsPreserveCallerOrder",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-wiki-page-header-vue": {
       "group": "features",
       "source": "packages/app/features/wiki-page-header-vue",
       "sourceSha256": "29f8d3908a377f392023df85ef4e294c05a3d86c1f9797bcbfc0c68590421841",
       "version": "1.1.2",
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "src/commonMain/kotlin/CollaborationViews.kt",
+        "src/commonMain/kotlin/DetailViews.kt"
+      ],
+      "evidence": [
+        {
+          "case": "wikiMetadataAndActionsPreserveCallerOrder",
+          "class": "dev.molecule.ComponentsTest"
+        }
+      ]
     },
     "@molecule/app-word-cloud-angular": {
       "group": "features",

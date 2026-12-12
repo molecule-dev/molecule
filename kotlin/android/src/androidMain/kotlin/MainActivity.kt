@@ -46,6 +46,15 @@ class SessionModel(
       bond(Persistence.blobs, DatabaseBlobs(database))
       bond(Persistence.secure, secure)
       bond(platformKey, PlatformInfo(Platform.Android, BuildConfig.DEBUG, !BuildConfig.DEBUG, appVersion = BuildConfig.VERSION_NAME))
+      val fileRoots =
+        buildMap {
+          put(FileDirectory.Data, application.filesDir.toPath().resolve("data"))
+          put(FileDirectory.Documents, application.filesDir.toPath().resolve("documents"))
+          put(FileDirectory.Cache, application.cacheDir.toPath().resolve("cache"))
+          put(FileDirectory.Temp, application.cacheDir.toPath().resolve("temp"))
+          application.getExternalFilesDir(null)?.let { put(FileDirectory.External, it.toPath().resolve("files")) }
+        }
+      bond(filesystemKey, NioFiles(fileRoots))
       bond(Device.audio, AndroidAudio)
       bond(shareKey, androidShare(application))
       bond(NativeServices.battery, AndroidBattery(application))
@@ -111,6 +120,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     signals = session.lifecycleFor(intent?.dataString, savedInstanceState == null)
     session.services.setProvider(filePickerKey, AndroidFilePicker(this))
+    session.services.setProvider(orientationKey, AndroidOrientation(this))
     setContent {
       Box(Modifier.safeDrawingPadding()) {
         MoleculeApp(

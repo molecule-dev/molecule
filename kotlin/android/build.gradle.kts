@@ -28,6 +28,7 @@ kotlin {
     }
     androidMain.get().kotlin.srcDir("../src/jvmMain/kotlin/crypto")
     androidMain.get().kotlin.srcDir("../src/jvmMain/kotlin/dates")
+    androidMain.get().kotlin.srcDir("../src/jvmMain/kotlin/files")
     androidMain.dependencies {
       implementation("com.ibm.icu:icu4j:77.1")
       implementation("androidx.activity:activity-compose:1.10.1")

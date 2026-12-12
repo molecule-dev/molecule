@@ -58,6 +58,9 @@ fun main() {
     platformKey,
     PlatformInfo(desktopPlatform(System.getProperty("os.name")), appVersion = PlatformInfo::class.java.`package`.implementationVersion),
   )
+  val filesRoot = Path.of(System.getProperty("user.home"), ".molecule", "desktop", "files")
+  val fileRoots = listOf(FileDirectory.Data, FileDirectory.Cache, FileDirectory.Temp, FileDirectory.Documents)
+  services.bond(filesystemKey, NioFiles(fileRoots.associateWith { filesRoot.resolve(it.name.lowercase()) }))
   services.bond(filePickerKey, DesktopPicker)
   services.bond(Device.audio, DesktopAudio)
   services.bond(Device.clipboard, DesktopClipboard)

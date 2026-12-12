@@ -2,12 +2,14 @@ package dev.molecule
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import dev.molecule.resources.Res
@@ -205,5 +209,44 @@ fun MoleculeOAuthDivider(label: String = t("oauthButtons.divider", "or")) {
     HorizontalDivider(Modifier.weight(1f))
     Text(label)
     HorizontalDivider(Modifier.weight(1f))
+  }
+}
+
+/** Complete the provider exchange in [authenticate] before reporting a successful login. */
+@Composable
+fun MoleculeOAuthSignIn(
+  providers: List<String>,
+  authenticate: suspend (String) -> Unit,
+  onSuccess: () -> Unit = {},
+  onError: (String) -> Unit = {},
+  iconSize: Dp = LocalTokens.current.control / 2,
+  mono: Boolean = false,
+  showLabels: Boolean = false,
+  dividerKey: String = "oauth.orContinueWith",
+  dividerDefault: String = "or continue with",
+  describeError: ((Exception) -> String)? = null,
+) {
+  if (providers.isEmpty()) return
+  var error by remember(providers) { mutableStateOf<String?>(null) }
+  val fallback = t("oauth.error.signIn", "Unable to sign in")
+  Column {
+    MoleculeOAuthDivider(t(dividerKey, dividerDefault))
+    error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = MaterialTheme.colorScheme.error) }
+    MoleculeOAuthButtons(
+      providers,
+      onSelect = authenticate,
+      onSuccess = {
+        error = null
+        onSuccess()
+      },
+      onFailure = { _, failure ->
+        val message = describeError?.invoke(failure) ?: fallback
+        error = message
+        onError(message)
+      },
+      iconSize = iconSize,
+      mono = mono,
+      showLabels = showLabels,
+    )
   }
 }

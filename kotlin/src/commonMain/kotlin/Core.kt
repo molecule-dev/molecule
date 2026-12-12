@@ -33,6 +33,7 @@ fun appRegistry(
   encryptedSessionStorage: Storage? = null,
 ) = registry(persistent, KtorTransport(client, base), cookies, encryptedSessionStorage?.let { NativeSession(it, base) }).apply {
   bond(Services.realtime, bundled(REALTIME_PROVIDER, "@molecule/app-realtime-ktor", RealtimeClient(client)))
+  bond(statusDashboardKey, bundled(STATUS_DASHBOARD_PROVIDER, "@molecule/app-status-dashboard-http", HttpStatusDashboard(client, base)))
   val uploads = UploadProvider { scope, options -> UploadQueue(scope, options, KtorUploadTransport(client)) }
   bond(uploadProviderKey, bundled(FILE_UPLOAD_PROVIDER, "@molecule/app-file-upload-ktor", uploads))
 }
@@ -46,6 +47,7 @@ fun registry(
   bond(Services.storage, storage(persistent))
   bond(Services.state, stateFactory())
   bond(formKey, bundled(FORMS_PROVIDER, "@molecule/app-forms-compose", NativeForms))
+  bond(dragDropKey, bundled(DRAG_DROP_PROVIDER, "@molecule/app-drag-drop-compose", DragContext()))
   bond(calendarKey, bundled(CALENDAR_PROVIDER, "@molecule/app-calendar-compose", composeCalendar))
   bond(Services.query, bundled(QUERY_PROVIDER, "@molecule/app-query-memory", MemoryQueries))
   bond(Services.logger, bundled(LOGGER_PROVIDER, "@molecule/app-logger-compose", LogProvider()))
