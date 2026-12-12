@@ -47,6 +47,13 @@ for (const service of [
   'ai-speech',
   'geolocation',
   'web-search',
+  'screenshots',
+  'image',
+  'web-content',
+  'document-text',
+  'ocr',
+  'ai-embeddings',
+  'ai-summarization',
 ]) {
   const path = new URL(
     '../../packages/api/bonds/' + service + '/molecule/src/provider.ts',

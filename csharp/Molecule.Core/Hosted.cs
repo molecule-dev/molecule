@@ -7,10 +7,11 @@ using Molecule.Core.Delegates;
 
 namespace Molecule.Core;
 
-public sealed class HostedError(string message, int status, string? errorKey = null) : Exception(message)
+public sealed class HostedError(string message, int status, string? errorKey = null, double? retryAfterSeconds = null) : Exception(message)
 {
   public int Status => status;
   public string? ErrorKey => errorKey;
+  public double? RetryAfterSeconds => retryAfterSeconds;
 }
 public interface IWebSearch
 {

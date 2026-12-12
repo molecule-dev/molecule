@@ -113,6 +113,20 @@ public static class ProviderRegistration
         case "@molecule/api-cache-memcached":
           services.AddBond<ICache>("cache", new MemcachedCache(config["MEMCACHED_HOST"] ?? "localhost", config.GetValue("MEMCACHED_PORT", 11211)));
           break;
+        case "@molecule/api-ocr-molecule":
+          services.AddBondFactory<IOcr>("ocr", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-document-text-molecule":
+          services.AddBondFactory<Molecule.Core.Delegates.IDocumentTextProvider>("document-text", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-ai-embeddings-molecule":
+          services.AddBondFactory<IEmbeddingProvider>("ai-embeddings", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-ai-summarization-molecule":
+          services.AddBondFactory<ISummarizer>("ai-summarization", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-web-content-molecule":
+          services.AddBondFactory<Molecule.Core.Delegates.IWebContentProvider>("web-content", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-image-molecule":
+          services.AddBondFactory<IImageTransform>("image", sp => sp.GetRequiredService<Hosted>()); break;
+        case "@molecule/api-screenshots-molecule":
+          services.AddBondFactory<Molecule.Core.Delegates.IScreenshotsProvider>("screenshots", sp => sp.GetRequiredService<Hosted>()); break;
         case "@molecule/api-geolocation-molecule":
           services.AddBondFactory<Molecule.Core.Delegates.IGeolocationProvider>("geolocation", sp => sp.GetRequiredService<Hosted>());
           break;

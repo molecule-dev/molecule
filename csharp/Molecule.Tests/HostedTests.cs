@@ -14,14 +14,16 @@ public class HostedTests
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken cancel)
     {
       Requests.Add(JsonSerializer.SerializeToNode(new { url = req.RequestUri!.ToString(), method = req.Method.Method, authorization = req.Headers.Authorization!.ToString(), contentType = req.Content!.Headers.ContentType!.ToString(), body = JsonNode.Parse(await req.Content.ReadAsStringAsync(cancel)) }));
-      return new HttpResponseMessage((HttpStatusCode)row["status"]!.GetValue<int>()) { Content = new StringContent(row["text"]!.ToString()) };
+      var response = new HttpResponseMessage((HttpStatusCode)row["status"]!.GetValue<int>()) { Content = new StringContent(row["text"]!.ToString()) };
+      if ((int)response.StatusCode == 429) response.Headers.TryAddWithoutValidation("Retry-After", "3.2");
+      return response;
     }
   }
   [Fact]
   public async Task PublishedHostedOperations()
   {
     var rows = JsonNode.Parse(await Published.Run("hosted.mjs"))!.AsArray();
-    Assert.Equal(61, rows.Count);
+    Assert.Equal(178, rows.Count);
     foreach (var item in rows)
     {
       var row = item!;
@@ -31,6 +33,10 @@ public class HostedTests
       var api = new Hosted(client, config);
       var args = row["args"]!.AsObject();
       var outcome = new JsonObject();
+      var image = new ImageApi(new Bonds([]));
+      image.SetProvider(api);
+      byte[] bytes = [1, 2];
+      var opts = args["options"]?.AsObject();
       async Task<object> Synthesize()
       {
         var (bytes, contentType) = await api.Synthesize(args);
@@ -40,6 +46,24 @@ public class HostedTests
       {
         object result = row["operation"]!.ToString() switch
         {
+          "embed" => await api.EmbedBatch(args["input"] is JsonArray values ? values.Deserialize<string[]>()! : [args["input"]!.ToString()], args["model"]?.ToString() ?? "text-embedding-3-small", args["dimensions"]?.GetValue<int>()),
+          "recognize" => await api.Recognize(Convert.FromBase64String(args["data"]!.ToString()), args["mimeType"]!.ToString(), opts?["language"]?.ToString()),
+          "extract" when row["service"]!.ToString() == "document-text" => await ((Molecule.Core.Delegates.IDocumentTextProvider)api).Extract(args.Deserialize<JsonElement>(), opts?.Deserialize<JsonElement>()),
+          "summarize" => await api.Summarize(args),
+          "fetch" => await api.Fetch(args["source"]!.Deserialize<JsonElement>(), opts?.Deserialize<JsonElement>()),
+          "extract" => await api.Extract(args["source"]!.Deserialize<JsonElement>(), opts?.Deserialize<JsonElement>()),
+          "capture" => await api.Capture(args["source"]!.Deserialize<JsonElement>(), opts?.Deserialize<JsonElement>()),
+          "captureWithMeta" => await api.CaptureWithMeta(args["source"]!.Deserialize<JsonElement>(), opts?.Deserialize<JsonElement>()),
+          "transform" => await api.Transform(bytes, args["ops"]!.AsArray()),
+          "resize" => await image.Resize(bytes, opts!),
+          "crop" => await image.Crop(bytes, opts!),
+          "convert" => await image.ConvertFormat(bytes, "jpeg", 65),
+          "thumbnail" => await image.Thumbnail(bytes, 64),
+          "optimize" => await image.Optimize(bytes, opts),
+          "rotate" => await image.Rotate(bytes, opts!),
+          "flip" => await image.Flip(bytes),
+          "flop" => await image.Flop(bytes),
+          "getMetadata" => await image.GetMetadata(bytes),
           "decide" => await api.Decide(args),
           "synthesize" => await Synthesize(),
           "transcribe" => await api.Transcribe(Convert.FromBase64String(args["audio"]!.ToString()), args),
@@ -55,6 +79,7 @@ public class HostedTests
       {
         outcome["error"] = e.Message;
         outcome["status"] = e.Status;
+        if (e.RetryAfterSeconds != null) outcome["retryAfterSeconds"] = e.RetryAfterSeconds;
         if (e.ErrorKey != null) outcome["errorKey"] = e.ErrorKey;
       }
       Assert.True(JsonNode.DeepEquals(row["outcome"], outcome), $"{row["operation"]}: expected {row["outcome"]}, got {outcome}");

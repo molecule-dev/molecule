@@ -249,6 +249,17 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ai-embeddings-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedText.cs"],
+    "status": "verified"
+  },
   "@molecule/api-ai-image-generation": {
     "checks": [
       {
@@ -390,6 +401,17 @@
       }
     ],
     "implementation": ["csharp/Molecule.Core/NamedProviders.cs", "csharp/Molecule.Core/Bonds.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedText.cs"],
     "status": "verified"
   },
   "@molecule/api-ai-translation": {
@@ -798,6 +820,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-document-text-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedText.cs"],
+    "status": "verified"
+  },
   "@molecule/api-drug-database": {
     "checks": [
       {
@@ -1126,6 +1159,28 @@
     ],
     "implementation": ["csharp/Molecule.Core/Translation.cs"],
     "status": "partial"
+  },
+  "@molecule/api-image": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ImageApi.cs", "csharp/Molecule.Core/HostedMedia.cs"],
+    "status": "verified"
+  },
+  "@molecule/api-image-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedMedia.cs"],
+    "status": "verified"
   },
   "@molecule/api-import-export": {
     "checks": [
@@ -1815,6 +1870,17 @@
     "implementation": ["csharp/Molecule.Core/ProviderAccess.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-ocr-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedText.cs"],
+    "status": "verified"
+  },
   "@molecule/api-paracrine": {
     "checks": [
       {
@@ -2236,6 +2302,17 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-screenshots-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedMedia.cs"],
+    "status": "verified"
+  },
   "@molecule/api-search": {
     "checks": [
       {
@@ -2593,6 +2670,17 @@
       "csharp/Molecule.Core/Delegates.g.cs",
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
+    "status": "verified"
+  },
+  "@molecule/api-web-content-molecule": {
+    "checks": [
+      {
+        "case": "PublishedHostedOperations",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/HostedTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/Hosted.cs", "csharp/Molecule.Core/HostedMedia.cs"],
     "status": "verified"
   },
   "@molecule/api-web-search": {
