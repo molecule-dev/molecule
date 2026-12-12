@@ -1,11 +1,10 @@
 defmodule MoleculeWeb.Router do
   use Phoenix.Router
-  import MoleculeWeb.Security, only: [auth: 2, origin: 2]
+  import MoleculeWeb.Security, only: [auth: 2]
 
   pipeline :api do
     plug(:accepts, ["json"])
     plug(:put_secure_browser_headers)
-    plug(:origin)
   end
 
   pipeline :authenticated do
@@ -114,7 +113,9 @@ end
 defmodule MoleculeWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :molecule_web
   plug(Plug.RequestId)
-  plug(Plug.Parsers, parsers: [:urlencoded, :multipart, :json], json_decoder: Jason)
+  import MoleculeWeb.Security, only: [origin: 2, parse: 2]
+  plug(:origin)
+  plug(:parse, Plug.Parsers.init(parsers: [:urlencoded, :multipart, :json], json_decoder: Jason))
   plug(MoleculeWeb.TrackedRouter)
 end
 

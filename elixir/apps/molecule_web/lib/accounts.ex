@@ -9,20 +9,35 @@ defmodule MoleculeWeb.Security do
     own =
       URI.to_string(%URI{scheme: Atom.to_string(conn.scheme), host: conn.host, port: conn.port})
 
-    allowed = [own, System.get_env("MOLECULE_APP_ORIGIN")]
+    alias MoleculeWeb.Cors
+
+    env =
+      Map.new(
+        ~w(NODE_ENV CAPACITOR_ANDROID CAPACITOR_ANDROID_HOSTNAME APP_ORIGIN SITE_ORIGIN CORS_ORIGIN APP_URL APP_URL_SCHEME),
+        &{&1, System.get_env(&1)}
+      )
+
+    options = Cors.defaults(env)
+    allowed = [own, System.get_env("MOLECULE_APP_ORIGIN") | options["origin"]]
+    options = Map.put(options, "origin", allowed)
 
     cond do
-      origin == [] and get_req_header(conn, "sec-fetch-site") != ["cross-site"] ->
-        conn
+      origin == [] and get_req_header(conn, "sec-fetch-site") == ["cross-site"] -> deny(conn, 403)
+      length(origin) > 1 -> deny(conn, 403)
+      origin != [] and not Cors.allowed?(allowed, hd(origin)) -> deny(conn, 403)
+      Cors.has?() -> Cors.run(conn)
+      true -> Cors.apply_headers(conn, options)
+    end
+  end
 
-      length(origin) == 1 and hd(origin) in allowed ->
-        conn
-        |> put_resp_header("access-control-allow-origin", hd(origin))
-        |> put_resp_header("access-control-allow-credentials", "true")
-        |> put_resp_header("vary", "Origin")
+  def parse(conn, opts) do
+    alias MoleculeWeb.{CookieParser, BodyParser}
+    conn = if CookieParser.has?(), do: CookieParser.run(conn), else: fetch_cookies(conn)
 
-      true ->
-        deny(conn, 403)
+    cond do
+      conn.halted -> conn
+      BodyParser.has?() -> BodyParser.run(conn)
+      true -> Plug.Parsers.call(conn, opts)
     end
   end
 

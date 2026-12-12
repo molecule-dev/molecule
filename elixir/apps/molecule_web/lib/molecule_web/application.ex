@@ -7,6 +7,10 @@ defmodule MoleculeWeb.Application do
     Supervisor.start_link(
       [
         %{id: MoleculeWeb.Lifecycle, start: {__MODULE__, :start_lifecycle, []}},
+        %{
+          id: MoleculeWeb.UploadParsers,
+          start: {Agent, :start_link, [fn -> %{} end, [name: MoleculeWeb.UploadParsers]]}
+        },
         MoleculeWeb.Limits,
         {Registry, keys: :duplicate, name: MoleculeWeb.Rooms},
         {Phoenix.PubSub, name: MoleculeWeb.PubSub},

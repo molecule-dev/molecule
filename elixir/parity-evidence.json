@@ -1430,5 +1430,76 @@
         "path": "elixir/apps/molecule_web/test/lifecycle_test.exs"
       }
     ]
+  },
+  "@molecule/api-middleware-cors": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/middleware.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "default CORS origins, requests and preflights match published Express headers",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "Phoenix preflights precede parsing and cross-site writes still require an allowed origin",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-express": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/middleware.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "default CORS origins, requests and preflights match published Express headers",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      },
+      {
+        "mode": "contract",
+        "case": "Phoenix preflights precede parsing and cross-site writes still require an allowed origin",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/middleware.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_web/lib/middleware.ex",
+      "elixir/apps/molecule_web/lib/accounts.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+        "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+      }
+    ]
   }
 }

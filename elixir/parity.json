@@ -3153,7 +3153,18 @@
       "source": "packages/api/middleware/body-parser",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+          "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/middleware.ex",
+        "elixir/apps/molecule_web/lib/accounts.ex"
+      ]
     },
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
@@ -3179,7 +3190,18 @@
       "source": "packages/api/middleware/cookie-parser",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+          "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/middleware.ex",
+        "elixir/apps/molecule_web/lib/accounts.ex"
+      ]
     },
     "@molecule/api-middleware-cookie-parser-express": {
       "group": "bonds",
@@ -3200,14 +3222,51 @@
       "source": "packages/api/middleware/cors",
       "version": "1.2.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "default CORS origins, requests and preflights match published Express headers",
+          "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "Phoenix preflights precede parsing and cross-site writes still require an allowed origin",
+          "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "CORS, JSON and cookie parser factories, lazy uploads and field selection match npm",
+          "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/middleware.ex",
+        "elixir/apps/molecule_web/lib/accounts.ex"
+      ]
     },
     "@molecule/api-middleware-cors-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-express",
       "version": "1.0.6",
       "dependencies": ["@molecule/api-middleware-cors"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "default CORS origins, requests and preflights match published Express headers",
+          "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+        },
+        {
+          "mode": "contract",
+          "case": "Phoenix preflights precede parsing and cross-site writes still require an allowed origin",
+          "path": "elixir/apps/molecule_web/test/middleware_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_web/lib/middleware.ex",
+        "elixir/apps/molecule_web/lib/accounts.ex"
+      ]
     },
     "@molecule/api-middleware-cors-hono": {
       "group": "bonds",
