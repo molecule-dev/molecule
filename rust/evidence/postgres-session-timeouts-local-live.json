@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "27db53646a70edaaf4a7d66b7a28eea162114817",
+  "runtimeSourceTree": "f2babb737f5e68c5e97b0a63cbe7d2ab44bf3cf7",
+  "verifiedAt": "2026-12-09T13:25:09Z",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL 16 and pgvector",
+  "isolationPrefix": "rust-",
+  "result": "passed",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  },
+  "services": {
+    "postgresql": {
+      "cases": [
+        {
+          "case": "postgres_applies_session_timeouts_to_every_configured_pool_connection",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_bindings_metadata_errors_and_rollback",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_migration_open_creates_one_scoped_database_for_concurrent_boots",
+          "path": "rust/crates/sqlx/tests/postgres_provision_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Two concurrently checked-out connections applied the TypeScript session timeouts and respected the pool limit. The original TypeScript provider passed the same timeout and checkout assertions against Docker PostgreSQL. Native binding, rollback and concurrent startup provisioning also passed."
+}

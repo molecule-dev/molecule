@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "c3ab5d3eb2212c1be3c269f8db7073abbc340fa7",
+  "sourceTree": "908c0aa7f154a2bf633e7528221672c7838ade66",
+  "verifiedAt": "2026-12-11T03:36:08Z",
+  "mode": "contract",
+  "scope": "The pinned Discord provider matched loopback bot REST and injected REST requests, delivery metadata, attachment and button formatting, four redacted refusal shapes, the feature matrix, normalized inbound interactions, raw Ed25519 signature decisions, and credential setup definitions. The native channel suite and strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-channel-discord@1.0.4",
+    "node": "24.22.3"
+  },
+  "cases": [
+    "discord_matches_published_delivery_and_interactions"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0,
+    "loopbackRequestsPerRuntime": 5,
+    "inboundFixtures": 4,
+    "signatureFixtures": 4
+  }
+}

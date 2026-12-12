@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "c0a3186dbfb43464d526f113cfb1aafae3d41238",
+  "sourceTree": "752cb0a150518be3e83479237a3d583265ff12f6",
+  "mode": "vendor-live",
+  "case": "amazon_translate_live_lists_languages_and_translates_synthetic_text",
+  "environment": "saved molecule Codex Cloud",
+  "scope": "The configured AWS SDK credential chain listed supported languages and translated synthetic Rust fixture text. The resulting German text retained the protected phrase and reported the English source language. The request contained no user content.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "molecule-api-fx-rates-providers"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+http.workspace = true
+indexmap.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-http = { path = "../http", version = "=0.1.0" }
+roxmltree = "=0.21.2"
+serde.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+molecule-api-cache = { path = "../cache", version = "=0.1.0" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

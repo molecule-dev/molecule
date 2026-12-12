@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "1aefb36476573f545a05d96cd8bc60a84b7215d4",
+  "sourceTree": "3930c934ee512696aeaeda8f4d0ea025d3cb8ce4",
+  "cases": [
+    "cloudflare_scheduler_matches_published_trigger_gating_and_status",
+    "cloudflare_scheduler_only_runs_on_triggers_and_records_sequential_task_status",
+    "cloudflare_scheduler_enforces_optional_interval_without_guessing_the_next_trigger",
+    "cloudflare_scheduler_skips_overlapping_sweeps_and_releases_dropped_runs"
+  ],
+  "reference": {
+    "npm": "@molecule/api-scheduler-cloudflare@1.0.6"
+  },
+  "scope": "The exact published provider and Rust matched before start, during an overlapping trigger, after stopping an active sweep, and after restart and recovery. The native suite also verifies disabled tasks, sequential execution, registration replacement, optional interval suppression, cancellation recovery, and the empty nextRunAt field. A failed handler reports its error kind and keeps its diagnostic text private.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "openai_moderation_live_classifies_a_synthetic_image",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:52:05Z",
+  "runtimeCommit": "e4ca048dbdd2edf131269e38c59954df91d303b3",
+  "sourceTree": "f580b8eb5638c15cedca543576ca8c4f74cd44f6",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-moderation",
+    "--test",
+    "classifier_contract",
+    "openai_moderation_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "moderated a generated solid white 64 by 64 PNG",
+    "model": "omni-moderation-latest"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

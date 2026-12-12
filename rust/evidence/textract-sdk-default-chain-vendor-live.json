@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "b307da479f4e3a9b7394507e19290bc2b1c64194",
+  "sourceTree": "4a3b693c00a449a6fb74ff89c0ae3ec43a531bdf",
+  "mode": "vendor-live",
+  "case": "textract_live_recognizes_synthetic_printed_text",
+  "environment": "saved molecule Codex Cloud",
+  "scope": "AWS Textract accepted the configured signing credentials through the SDK default chain and recognized the expected text from the generated rust-ocr fixture. The response contained one page and a normalized line confidence. The run uploaded no objects and sent no real user text.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

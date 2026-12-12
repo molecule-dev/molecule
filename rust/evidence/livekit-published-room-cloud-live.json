@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "case": "livekit_live_room_and_signed_join_claims_match_the_published_provider",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runDate": "2026-12-10",
+  "runtimeCommit": "646b4ac7f35990d1df11aea106a3bae8e0f8178a",
+  "sourceTree": "89c8998309e459986119d1fa52eeabcb5581e462",
+  "environment": "molecule saved Codex Cloud",
+  "reference": {
+    "npm": "@molecule/api-video-rooms-livekit@1.0.6"
+  },
+  "command": [
+    "cargo",
+    "+stable",
+    "test",
+    "--locked",
+    "-p",
+    "molecule-api-video-rooms",
+    "--test",
+    "provider_contract",
+    "livekit_live_room_and_signed_join_claims_match_the_published_provider",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "operation": "The native and published clients found the same isolated private room on LiveKit and agreed on its participant limit, secure join transport, and empty recording list. Both verified the signatures, fixture identity, expiry, and room-scoped non-admin claims of tokens issued by their own provider.",
+    "credentialNameCount": 3,
+    "isolationPrefix": "rust-",
+    "cleanup": "Lookup after native deletion confirmed that the isolated room was absent."
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

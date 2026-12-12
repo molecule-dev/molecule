@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "aaddba2338fb355996b24e7db63b0600b958c1f8",
+  "sourceTree": "1a98a74ae467338a98acbf682c9b4646e6b00739",
+  "cases": [
+    "alibaba_matches_published_chat_controls_and_usage"
+  ],
+  "reference": {
+    "package": "@molecule/api-ai-alibaba@1.3.1",
+    "requestsPerProvider": 6,
+    "fixture": "rust/crates/ai-openai/tests/alibaba-reference.mjs"
+  },
+  "scope": "The published provider and Rust agreed on streaming and buffered chat controls, model mapping, forced tools, cached and cache-written usage, request attribution, terminal budget and context errors, overload retry observations, and secret definitions. The seeded errors contained only loopback fixture text. Native AI tests and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

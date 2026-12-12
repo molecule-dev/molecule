@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "case": "apple_live_sandbox_rejects_invalid_synthetic_receipt",
+  "mode": "vendor-live",
+  "result": "receipt-rejected",
+  "verifiedAt": "2026-12-07T22:42:20Z",
+  "runtimeCommit": "906152934f0afa4614cb8e87ee08366c874b7c8c",
+  "sourceTree": "33cf2475c2febda579dd7acf11e113ce6c1b60cd",
+  "environment": "Codex Cloud",
+  "path": "rust/crates/payments-apple/tests/apple_receipt_contract.rs",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-payments-apple",
+    "--test",
+    "apple_receipt_contract",
+    "apple_live_sandbox_rejects_invalid_synthetic_receipt",
+    "--",
+    "--ignored",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "read-only sandbox verification of an invalid synthetic receipt",
+    "fixturePrefix": "rust-",
+    "appleStatus": 21002,
+    "credentialAcceptanceConfirmed": false,
+    "entitlementsGranted": 0
+  },
+  "protocolTest": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

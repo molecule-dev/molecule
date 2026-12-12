@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "mode": "local-live",
+  "runtimeCommit": "939a816f37155fabb5ca6c4273d1af3aa44ebb26",
+  "sourceTree": "1cef281fad131734ef2b1657bbcd12e5d617a528",
+  "verifiedAt": "2026-12-11T09:49:02Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "referencePackages": {
+    "@molecule/api-realtime-rooms": "1.0.5",
+    "@molecule/api-realtime": "1.0.4",
+    "@molecule/api-database-postgresql": "1.4.5"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "rooms_share_the_native_postgresql_schema_with_the_published_service",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "On one disposable PostgreSQL schema, the Node service created a private room, Rust joined its guest, and Node read and removed the members and closed the room. Published and native membership errors matched for bad codes, capacity, and required roles. The published provider frame matched the actual Axum WebSocket event channel, body and millisecond timestamp. The native SQLite WebSocket contract and strict Clippy passed separately.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

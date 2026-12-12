@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "86431b95a7d42e5b718de1c1de0563efe5e2f4fd",
+  "sourceTree": "235a861d05c9b5cc8496b71d27744433f03ad024",
+  "cases": ["sse_http_events_match_the_published_provider"],
+  "reference": {
+    "package": "@molecule/api-realtime-sse@1.0.4",
+    "fixture": "rust/crates/realtime/tests/sse-reference.mjs"
+  },
+  "scope": "Both real loopback HTTP servers produced matching preflight and method responses, stream headers, join acknowledgments, presence, refusals, heartbeat, dispatch, repeat join, leave, and body-limit responses. The tests also matched query token and bearer credential checks and the remote address reported to the connection callback. Native SSE and WebSocket contracts and strict Clippy passed. Rust continues to require an explicit opt-in for clients without handshake credentials and for public rooms without registered guards.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

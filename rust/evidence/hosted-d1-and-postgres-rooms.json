@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "fb926a5815a3497a76b6426c99aa7bd8d679d615",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48067128403/job/147480134972",
+  "services": {
+    "Wrangler D1 emulator": {
+      "wranglerVersion": "4.171.1",
+      "cases": [
+        {
+          "case": "d1_archive_local_engine_roundtrips_rows_keys_triggers_and_indexes",
+          "path": "rust/crates/project-archive-d1/tests/d1_archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "dockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The hosted Rust job round-tripped a disposable D1 database through the Wrangler engine and checked persistent room membership and scope over real Axum WebSocket connections backed by PostgreSQL."
+}

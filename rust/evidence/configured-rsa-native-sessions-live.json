@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "6a0b5e84bae58a959506f7c93c69ef5ae416ba67",
+  "sourceTree": "1101866bf50ac70e00cac3ce31eb03bbfe3183bc",
+  "verifiedAt": "2026-12-09T03:23:28Z",
+  "environment": "molecule with isolated PostgreSQL Docker and native SQLite",
+  "isolationPrefix": "rust-",
+  "scope": "The Axum runtime bonded a generated RSA fixture through escaped configuration, derived the public key, signed a new session with RS384, and authenticated the same session after reopening the app against live data. An independently configured public verifier accepted the token. A public-only settings fixture was rejected at startup. No credential or token values are recorded.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "configured_rsa_keys_sign_and_restore_native_sqlite_sessions",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "configured_rsa_keys_sign_and_restore_native_postgres_sessions",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

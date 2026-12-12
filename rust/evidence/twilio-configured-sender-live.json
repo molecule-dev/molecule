@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "22e54d33e70eaf0479477cb3f35901369efdc6cb",
+  "sourceTree": "a321ef49842c7838b67e8258151a42530f90d0ff",
+  "verifiedAt": "2026-12-11T04:11:01Z",
+  "mode": "vendor-live",
+  "case": "twilio_live_verifies_the_configured_sms_sender",
+  "environment": "saved molecule Codex Cloud",
+  "scope": {
+    "operation": "read the configured sender from the owning Twilio account and confirm SMS capability",
+    "configuredSlots": 3,
+    "credentialSlots": 2,
+    "readOnly": true,
+    "senderBelongsToAccount": true,
+    "senderSupportsSms": true,
+    "separateLiveChecks": [
+      "account authentication",
+      "missing synthetic message status"
+    ]
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

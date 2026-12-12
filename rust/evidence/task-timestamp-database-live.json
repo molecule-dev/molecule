@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "00b631a1e772425d0d701b195bbff0737e52a596",
+  "sourceTree": "e5f3121a2a52671669daa90702b51691f900e717",
+  "verifiedAt": "2026-12-09T16:56:13Z",
+  "environment": "molecule saved Cloud with SQLite and an isolated Docker PostgreSQL 16 database",
+  "isolationPrefix": "rust-",
+  "scope": "The task resource preserved updated_at through edits and reorder operations. It set or cleared completed_at only when completion changed, kept the original value for repeated completion, and preserved a legacy timestamp on an already-incomplete record. SQLite and PostgreSQL also passed the existing route, ordering, filter, and ownership cases. The original TypeScript service passed the same timestamp assertions on its SQLite bond. Test records and connection settings are excluded.",
+  "reference": {
+    "path": "packages/api/resources/task/src/service.ts",
+    "gitBlob": "bb0e27843b947e5a812486e95251bec5bf57ede5"
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "case": "sqlite_tasks_scope_ordering_filters_completion_and_reorder",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

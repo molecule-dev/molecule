@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "6f58c79097f13b2b3c802d75b77613a8785dd6d8",
+  "sourceTree": "d8ce4954e9f1a968abbc9946bb22e4c0fb1589e8",
+  "reference": {
+    "npm": ["@molecule/api-resource-readings@1.1.0", "@molecule/api-database-postgresql@1.4.5"]
+  },
+  "services": {
+    "PostgreSQL and SQLite": {
+      "cases": [
+        {
+          "case": "readings_lifecycle_matches_published_express_on_live_databases",
+          "path": "rust/crates/readings/tests/readings_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Published Express on Docker PostgreSQL and native Axum on Docker PostgreSQL and SQLite returned matching status codes, JSON and owner-scoped counts for ten requests. Coverage includes single and bulk creation, raw time filters, 5-minute, hourly and daily aggregates, isolation, empty results and unauthorized requests. The fixture checked generated IDs and owner identities before normalizing those volatile values. Requests used isolated fixture accounts, and all inserted rows were removed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

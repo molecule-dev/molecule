@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "scope": {
+    "browser": "The generated React application ran its own Chromium suite through Vite and Axum against SQLite and live PostgreSQL. Chromium exercised signup, authenticated hard reload, profile and password changes, session renewal, sign-out, private-route redirects, invalid and valid login, Redis-backed comments, and realtime presence.",
+    "scaffold": "Four standalone and React configurations passed the unchanged published client, package injection, PostgreSQL provisioning and migrations, SQLite-to-PostgreSQL swap, and mlcl check. The generated React unit check passed in its isolated test environment.",
+    "oauth": "Injected Discord, Facebook, and LinkedIn providers passed authorization URL and PKCE checks against local protocol fixtures in both scaffold forms on both databases.",
+    "search": "Generated native applications exercised Docker Meilisearch and Typesense before and after swapping search providers."
+  },
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, Meilisearch, and Typesense",
+  "isolationPrefix": "rust-",
+  "result": "passed",
+  "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
+  "runtimeSourceTree": "d9e464b741b59715c4b2a2bd4c69453c04d7576f",
+  "cliCommit": "115ae1ce1f08ce6e2151182f858f9a363818fe8d",
+  "cliSourceTree": "7fb95cdec568ddba8667e5a6518b8ccded3afbf1",
+  "verifiedAt": "2026-12-09T13:15:18Z",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f"
+}

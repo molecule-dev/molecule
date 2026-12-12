@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "isolationPrefix": "rust-",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs",
+          "case": "postgres_workflow_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "runtimeCommit": "bf86c3b21fd406e729933b429017c559292f7d53",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48202104694/job/147956744836",
+  "hostedStep": "Run PostgreSQL resource contracts",
+  "localRechecks": [
+    "rust/evidence/workflow-postgresql-scoped-live.json"
+  ]
+}

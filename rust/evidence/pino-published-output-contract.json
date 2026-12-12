@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "1a6148480bf402bb92b3165ce38c27952b240d9f",
+  "sourceTree": "d6a36f4e0c638269fa004ef99c6ddd759295f282",
+  "reference": {
+    "npm": "@molecule/api-logger-pino@1.0.5",
+    "fixture": "rust/crates/logger-providers/tests/pino-stream-reference.mjs"
+  },
+  "cases": ["pino_matches_published_json_records_and_destination_precedence"],
+  "scope": "Native records matched the published Pino logger for destination precedence, minimum level, default pass-through logging, scalar argument formatting, context, and the structured error fields. Both runtimes validated dynamic process and clock fields separately. The published transport and native pretty formatter matched color output and UTC timestamps with the reference process in Asia/Kolkata. Strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

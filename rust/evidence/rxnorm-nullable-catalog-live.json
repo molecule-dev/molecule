@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+  "result": "passed",
+  "runtimeCommit": "c9c9ce44697685cf3ff575c6d90114a60712ca1d",
+  "environment": "molecule",
+  "credentialsRequired": 0,
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-drug-database-rxnorm",
+    "--test",
+    "rxnorm_contract",
+    "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "coverage": "Registered Rust provider searched the public NIH NLM RxNav catalog, looked up an established identifier with dosage forms and ingredients, listed its NDC values, and returned the documented empty report for the retired interactions endpoint.",
+  "sourceTree": "e3e44277e9da899303f0a94d90f2d3f104d21700",
+  "verifiedAt": "2026-12-09T01:11:07Z"
+}

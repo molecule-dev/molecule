@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "f82405844d270d72deb2dbb45b9d74820bc76436",
+  "sourceTree": "56aedfccd9bc7b823a2d5257bfb2d354dcae9766",
+  "mode": "contract",
+  "cases": [
+    "extraction_preserves_the_typescript_result_shape_and_required_field_order"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-document-extraction@1.0.5",
+    "path": "packages/api/ai/document-extraction/src/pipeline.ts",
+    "gitBlob": "70f70a1d8cc5887bc6b27cdc98d226c61295be62"
+  },
+  "scope": "The unchanged published TypeScript utility matched the Rust prompt, missing provider handling, streamed fenced result, absent fields, confidence, malformed result, and required field order.",
+  "typescriptFixtureCases": 2
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "0e3051d2c726955426c2b2aba19185645339397d",
+  "sourceTree": "9b77ce5ebc599dd9979979f11316551a4ab19154",
+  "cases": [
+    "animation_handlers_match_published_http_responses",
+    "animation_sampling_matches_published_nested_transforms"
+  ],
+  "reference": {
+    "npm": "@molecule/api-animation-renderer@1.0.7",
+    "fixtures": [
+      "rust/crates/utilities/tests/animation-handler-reference.mjs",
+      "rust/crates/utilities/tests/lottie-reference.mjs"
+    ]
+  },
+  "scope": "Published and Rust implementations matched six nested keyframe snapshots and the submission, validation, status, download, and terminal cancellation responses. The live queue's Lottie download used the same attachment fallback for an unsafe ID. Prior pinned comparisons cover rendering options, complete Lottie output, MP4 and GIF adapter calls, and queue states. Rust configures a bounded queue per application and exposes explicit result retention. All twelve focused tests and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

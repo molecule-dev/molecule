@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "4ed45019e4c1503cf8713df38a0dda1f74a8eb11",
+  "sourceTree": "0a9c185016c36fca5ddbf9b1e7faa97e709ca5f3",
+  "cases": [
+    "optional_xai_reports_only_a_local_configuration_error_when_used"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-xai@1.1.0"
+  },
+  "scope": "The published xAI factory rejects a missing key at explicit construction and its default provider constructs on first use. Rust explicit construction stays strict. The optional scaffold entry point registers a provider without a key and emits one actionable local configuration event on use. A configured provider with an invalid endpoint still fails at startup. Existing xAI wire contracts also passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 2
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "8225aeb24e46944e48d5fd94960f7b88dd1b74ed",
+  "sourceTree": "c9c9f59fa0f7ae321f9d23019ce8f99311970be2",
+  "cases": [
+    "handlebars_initial_bindings_and_escape_options_preserve_compiled_templates",
+    "handlebars_matches_published_provider_for_config_and_rendering",
+    "dynamic_partial_selection_checks_all_registered_render_branches"
+  ],
+  "reference": {
+    "npm": "@molecule/api-templating-handlebars@1.0.5"
+  },
+  "scope": "Both providers selected a registered partial with the lookup subexpression, applied a per-render override without altering the registered partial, and reused the compiled template after replacing that registered partial. The native test also verifies that the render budget rejects a cyclic branch reachable through dynamic selection and allows the same render after that branch is replaced.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

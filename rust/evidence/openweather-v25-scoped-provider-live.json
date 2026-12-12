@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "6f936cf64c02868e8bfffd784793256e8db8c92b",
+  "sourceTree": "718936f510cb629d8ba59ae1b3e96c84efa56134",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "case": "openweather_live_current_v25_accepts_configured_key",
+  "mode": "vendor-live",
+  "verifiedAt": "2026-12-10T18:25:02Z",
+  "environment": "molecule",
+  "scope": {
+    "operation": "Read-only metric current observation through the authenticated OpenWeather v2.5 public endpoint.",
+    "oneCallV3": {
+      "nativeCase": "openweather_live_current_hourly_and_forecast_return_metric_weather",
+      "httpStatus": 401,
+      "result": "access-denied",
+      "scope": "Configured credentials reached the One Call v3 endpoint. Full live One Call access remains unverified; all three operations ran successfully against the published protocol fixture."
+    }
+  },
+  "credentialNameCount": 1
+}

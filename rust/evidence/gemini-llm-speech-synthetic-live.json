@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "case": "gemini_live_llm_speech_transcribes_a_synthetic_recording",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T10:38:27Z",
+  "runtimeCommit": "ff41b5eb787da51b970b66fe4810478d7b49be17",
+  "sourceTree": "74ec90f16d7fea533802c6639085e9fc418997f0",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-speech-llm",
+    "--test",
+    "speech_llm_contract",
+    "gemini_live_llm_speech_transcribes_a_synthetic_recording",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "transport": "gemini-stream-generate-content",
+    "input": "One locally generated synthetic mono WAV fixture with no personal data",
+    "checks": [
+      "live audio modality",
+      "transcribed expected phrase",
+      "language hint"
+    ]
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

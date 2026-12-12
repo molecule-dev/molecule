@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "30393345502ffd4fb7c30319b8af1996a91cd484",
+  "sourceTree": "77584ca324f9d0f5fd49baf15551cbed5dd72075",
+  "reference": {
+    "database": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/sqlx/tests/postgres-transaction-reference.mjs"
+  },
+  "scope": "On the saved Molecule Cloud Docker instance, both runtimes rejected manual transaction commands on an unleased pool, preserved dollar-quoted text, discarded uncommitted writes after releasing a manual connection even after a unique violation, and kept explicitly committed writes. Rust reproduced the leaked transaction before the fix with a one-connection pool. Six live native PostgreSQL pool tests, seven environment-independent PostgreSQL and SQLite tests, and all-features strict Clippy passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_abandoned_manual_transactions_are_not_reused",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_applies_session_timeouts_to_every_configured_pool_connection",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_bindings_metadata_errors_and_rollback",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_configured_default_recovers_readiness_and_releases_the_shared_pool",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_rejects_commit_after_an_aborted_transaction",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_setup_applies_scoped_files_and_continues_after_a_failed_file",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}

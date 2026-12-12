@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d1ce17f9c22ca8a7f69e36585202306b9dbe8ac2",
+  "sourceTree": "ebc0e42f50a60c5ee47933f650a409dd0b579559",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_messages_scope_threads_and_emit_authenticated_realtime_events",
+          "path": "rust/crates/message/tests/message_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "package": "@molecule/api-resource-message@1.0.13",
+    "fixture": "rust/crates/message/tests/message-reference.mjs",
+    "realtimeTransport": "In-process provider capturing published broadcast calls"
+  },
+  "scope": "The published Express and native Axum applications passed all nine HTTP routes, concurrent thread creation, canonical participant UUID aliases, participant access, message and attachment validation, repeated query parameters, ISO cursors, unread counts, sender-only edits and soft deletion. The native tests used an authenticated WebSocket client and passed on SQLite and isolated Docker PostgreSQL. Strict Clippy passed.",
+  "referenceDifference": "Published attachment validation accepts valid absolute URLs outside HTTP and HTTPS. The Rust resource maintains its HTTP and HTTPS allowlist.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

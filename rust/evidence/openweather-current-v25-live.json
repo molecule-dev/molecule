@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "case": "openweather_live_current_v25_accepts_configured_key",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:23:45Z",
+  "runtimeCommit": "0efa338583fafd550ac0205b352e2a78cecbac1d",
+  "sourceTree": "72346d5cb93f25d18850cc188ceb8beb856c6820",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-weather",
+    "--test",
+    "openweather_contract",
+    "openweather_live_current_v25_accepts_configured_key",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated metric current observation from the OpenWeather v2.5 public-weather endpoint"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "recheck": {
+    "runtimeCommit": "987918407c8977cb4273c55511312a8cbae2be5f",
+    "verifiedAt": "2026-12-09T00:24:46Z",
+    "credentialNameCount": 1,
+    "result": "passed"
+  }
+}

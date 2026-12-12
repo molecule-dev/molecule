@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "0f86becc1720edf66b820a015d059cb0fdd997c8",
+  "sourceTree": "6813f922f270cf51b376c62eccf11ce0fa638213",
+  "cases": [
+    "ses_matches_the_published_provider_for_mime_and_delivery_envelopes"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-emails-ses@1.0.12",
+      "@molecule/api-emails@1.0.4",
+      "@molecule/api-bond@1.0.5",
+      "@molecule/api-secrets@1.0.2"
+    ],
+    "fixture": "rust/crates/aws-services/tests/ses-reference.mjs"
+  },
+  "scope": "Rust and the pinned SES provider sent signed SESv2 requests for the same envelope to an isolated loopback server. The published and Rust results matched including the us-east-1 Message-ID domain. Both preserved the display sender, all three envelope recipients, reply address, HTML and text, and the decoded attachment bytes while keeping Bcc out of the MIME. Only synthetic credentials and addresses were used.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

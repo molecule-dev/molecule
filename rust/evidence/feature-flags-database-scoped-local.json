@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c6f7c0c82b1a00d7b98686eddd57ebb58bc3ed48",
+  "sourceTree": "bbec26da434bc06c39f14d59962a93138233773e",
+  "verifiedAt": "2026-12-09T06:00:48Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both databases exercised registry-selected storage, concurrent upserts, targeting, list order, and deletion. SQLite used the default table. PostgreSQL used a scoped application table and round-tripped a fractional rollout before cleanup.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_flag_provider_contract",
+          "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_flag_provider_contract",
+          "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

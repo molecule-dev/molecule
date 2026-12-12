@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud",
+  "runtimeCommit": "aa29fac1e4d105c62cb278c7f6de6474a360150d",
+  "cliCommit": "2879d124cd41a67468854f1d22879877a316a0e9",
+  "matrix": [
+    "standalone SQLite",
+    "standalone PostgreSQL",
+    "React SQLite",
+    "React PostgreSQL"
+  ],
+  "commands": [
+    "mlcl add --inject",
+    "mlcl swap",
+    "mlcl check",
+    "npm run test:e2e"
+  ],
+  "browserReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "browserReport": {
+    "schemaVersion": 1,
+    "mode": "client-e2e",
+    "framework": "react",
+    "appServer": "vite",
+    "apiServer": "axum",
+    "playwrightVersion": "1.64.1",
+    "meilisearchHealth": "passed",
+    "cases": [
+      {
+        "database": "sqlite",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      },
+      {
+        "database": "postgresql",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      }
+    ]
+  },
+  "scope": "Both generated project shapes passed on SQLite and Docker PostgreSQL. The live FFmpeg worker completed a local video fixture, and the verifier confirmed that a second account could neither read nor cancel the job. The generated React suite exercised account creation, reload and session renewal, successful and rejected login, private route guards, profile update, OAuth fixture, Redis comments, and realtime presence. The browser report matched the verified archive for the preceding hosted pair byte for byte."
+}

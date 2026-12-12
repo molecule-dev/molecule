@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "9bd362c07a1597d724ebc638ff80f6ab183dca85",
+  "sourceTree": "97047b0658262c0e5160b73cc9fd31cb3910d529",
+  "mode": "local-live",
+  "isolationPrefix": "rust-",
+  "scope": "The default runtime initialized its account, device, and payment routes on both database engines. Tests exercised live signup and cookie restoration, verified that an unconfigured payment provider returned 503, checked the owned free-plan route and application-local capture of a password reset, and kept the raw webhook route unparsed.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud",
+  "runtimeCommit": "c171ca592f3f789a523108ddd8776af40da10357",
+  "sourceTree": "f004f2a38e77c0ddeefca5044a29d1d9257e93c1",
+  "reference": {
+    "npm": "@molecule/api-media-streaming-hls@1.1.3",
+    "fixture": "rust/crates/media-streaming/tests/hls-reference.mjs"
+  },
+  "services": {
+    "FFmpeg": {
+      "version": "7.1.5-0+deb13u1",
+      "cases": [
+        {
+          "case": "hls_live_ffmpeg_segments_and_transcodes_local_media",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published HLS provider and Rust ran the same locally generated video through real FFmpeg, using byte input for segmentation and scoped file input for two adaptive transcode profiles. With generated stream IDs normalized, public manifests, variant metadata, VOD and event playlists, configured versions, and six-decimal duration precision matched exactly. All original transport-stream segment bytes matched, and FFmpeg decoded the generated media. Rust path confinement and invalid-input tests, workflow sync, and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

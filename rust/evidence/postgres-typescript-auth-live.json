@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "42f286be47dc4d19c492786c4839a3403296699d",
+  "sourceTree": "4ba95c889705de2a47902876b29207e6192f7e32",
+  "environment": "Molecule Codex Cloud",
+  "verifiedAt": "2026-12-08T20:48:24Z",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48159245664/job/147806977912",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-auth",
+    "--test",
+    "auth_contract",
+    "postgres_auth_opens_existing_typescript_user_and_device_tables",
+    "--",
+    "--ignored",
+    "--exact",
+    "--test-threads=1"
+  ],
+  "services": {
+    "PostgreSQL": {
+      "version": "16",
+      "fixtureDatabasePrefix": "rust-legacy-auth-",
+      "databaseCleanup": "passed",
+      "cases": [
+        {
+          "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Applied the existing TypeScript user, secret, and device migrations to a disposable native database. Verified an existing account and nameless device, repeated sign-in, JSONB push settings, scoped API key issuance and revocation, account deletion, and registration with sign-in after a runtime restart.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

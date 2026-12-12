@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "992056e621d204f04d92891535bba1176d759405",
+  "sourceTree": "2d2f6ec185a85407ffa5626ac4276694685391dc",
+  "reference": {
+    "npm": "@molecule/api-resource-journal-entry@1.1.0",
+    "drivers": ["@molecule/api-database-sqlite@1.5.0", "@molecule/api-database-postgresql@1.4.5"],
+    "fixture": "rust/crates/journal-entry/tests/journal-reference.mjs"
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_journal_matches_published_http_lifecycle_and_exports",
+          "path": "rust/crates/journal-entry/tests/journal_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_journal_matches_published_http_lifecycle_and_exports",
+          "path": "rust/crates/journal-entry/tests/journal_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published Express and native Axum journal ran as separate loopback servers sharing a SQLite database file and then a disposable Docker PostgreSQL database. The same requests compared authentication and owner checks, create and update, list query coercion, streaks, deletion, and JSON, CSV, and text attachments. The comparison normalized generated entry IDs and export timestamps. Strict Clippy passed on the exact source.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

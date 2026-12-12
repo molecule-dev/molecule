@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "caebf3e4630c383ce8ac44797ea8db966b532287",
+  "sourceTree": "fe41a80eeafb8f869a6312af37df47c3f76a1c81",
+  "verifiedAt": "2026-12-09T11:56:56Z",
+  "environment": "molecule saved Cloud with isolated Docker MinIO",
+  "isolationPrefix": "rust-",
+  "scope": "The upload contract read versioning and object-lock metadata on ordinary and protected disposable buckets. A seven-day governance rule met the matching requirement and produced the public diagnostics for a stricter compliance requirement. The upload, download, delete, and bucket cleanup also passed under the isolated namespace.",
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "case": "minio_live_upload_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

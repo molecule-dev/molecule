@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "4b77b0d795a0f531cad117d9992cd6d31d643b60",
+  "sourceTree": "637789780ac67e652f35a28c4cb3be78e8a87158",
+  "cases": [
+    "scheduler_bond_preserves_registration_order_disabled_status_and_restart",
+    "replaced_and_unscheduled_staggers_never_create_orphan_timers",
+    "tasks_never_overlap_and_finished_failures_are_reflected_in_status"
+  ],
+  "reference": {
+    "npm": "@molecule/api-scheduler-default@1.0.4"
+  },
+  "scope": "The published provider and Rust exercised every scheduler method using controlled clocks. Both preserved the exact status fields, registration order, disabled tasks, start and stop idempotence, restart, bounded stagger, replacements, one-off cancellation, no overlap across replacement, and failed and recovered run counters and timestamps. Rust uses its typed task constructor and an explicit Tokio runtime.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

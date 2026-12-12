@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "case": "google_play_live_reads_the_configured_subscription_catalog",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-10T21:45:57Z",
+  "runtimeCommit": "19fadbfca8454fc0a08c5fd8cf57fe3ed99feee0",
+  "sourceTree": "f0b1c8e3f6a3592ae33593dd956243ce5152af61",
+  "environment": "Molecule Codex Cloud",
+  "path": "rust/crates/payments-google/tests/google_play_contract.rs",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-payments-google",
+    "--test",
+    "google_play_contract",
+    "google_play_live_reads_the_configured_subscription_catalog",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "operation": "one read-only subscription catalog request with pageSize=1",
+    "configuredCredentialBindings": 1,
+    "configuredApplicationBindings": 1,
+    "usedScope": "androidpublisher",
+    "mutatingPublisherRequests": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

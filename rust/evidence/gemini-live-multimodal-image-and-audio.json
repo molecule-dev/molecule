@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "53263a5a4206db7c310fb86b51a206097ce21e5f",
+  "sourceTree": "52bc9d765daaa271f0ca8d0e9d8a304ce2778e05",
+  "environment": "saved molecule Codex Cloud",
+  "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+  "case": "gemini_embeddings_live_accepts_synthetic_image_and_audio",
+  "scope": {
+    "configuredCredentialBindings": 1,
+    "model": "gemini-embedding-2",
+    "fixturePrefix": "rust-",
+    "inputs": ["Synthetic image with text", "Synthetic audio with text"],
+    "embeddingCount": 2,
+    "dimensions": 128,
+    "validation": "Both vectors were finite, nonzero, and distinct."
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

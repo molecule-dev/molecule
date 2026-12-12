@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "dd23a4aa6f3c5be3a55230b7178aa7cd9368d295",
+  "sourceTree": "2034951cd0e5279acf58ee33fbc528c814d0e659",
+  "reference": {
+    "npm": "@molecule/api-project-archive-external-state-sqlite@1.0.4",
+    "cli": "sqlite3 3.46.1",
+    "fixture": "rust/crates/project-archive-sqlite/tests/sqlite-state-reference.mjs"
+  },
+  "scope": "The published package restored an actual dump from Rust and Rust restored the published package's dump. The same rust-prefixed database was round-tripped through both native implementations. The archive part and record matched. Both restores preserved a quoted string, binary bytes, an index and a sequence advanced by a previously deleted row. Two additional native archive cases and strict Clippy passed.",
+  "services": {
+    "Local SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_archives_round_trip_with_the_published_provider",
+          "path": "rust/crates/project-archive-sqlite/tests/sqlite_state_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "88c783fae67c2ece050956a03302e1aa9290d614",
+  "sourceTree": "feca7eb2147c00c36bf267768001f105ef0c9d4a",
+  "verifiedAt": "2026-12-09T12:04:06Z",
+  "environment": "molecule saved Cloud with isolated Docker MinIO",
+  "isolationPrefix": "rust-",
+  "scope": "A bounded multipart upload accepted a six MiB fixture across two parts. The object length and downloaded bytes matched exactly, and the test removed the object. A one-byte oversized stream was rejected after multipart upload began, and listing the fixture prefix verified that it had no unfinished multipart uploads.",
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "case": "minio_live_upload_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

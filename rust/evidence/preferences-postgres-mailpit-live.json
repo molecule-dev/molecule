@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "945df8b72dd161ffa002b2bdb72a59c741859ec1",
+  "sourceTree": "b9ff170bc96a635519b498927610c660604140f6",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--offline",
+    "--locked",
+    "-p",
+    "molecule-api-notification-preferences",
+    "--test",
+    "preferences_contract",
+    "mailpit_delivery_applies_preferences_and_keeps_critical_email_enabled",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "services": {
+    "PostgreSQL": {
+      "version": "16",
+      "fixtureDatabase": "rust-conformance"
+    },
+    "Mailpit": {
+      "transport": "SMTP and inbox HTTP",
+      "isolatedSyntheticMessages": 2,
+      "messageCleanup": true
+    }
+  },
+  "checks": [
+    {
+      "case": "mailpit_delivery_applies_preferences_and_keeps_critical_email_enabled",
+      "path": "rust/crates/notification-preferences/tests/preferences_contract.rs",
+      "result": "passed"
+    }
+  ],
+  "coverage": "Sent ordinary email before the authenticated opt-out, confirmed the opt-out prevented the next ordinary email, retained in-app delivery through PostgreSQL and sent critical email. The actual Mailpit inbox contained only the two expected rust-prefixed fixtures, which were deleted by ID.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

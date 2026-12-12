@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "0b187b97261f1b1bb75ea1a9b3d1b422e57f39e7",
+  "sourceTree": "12fc60c74d634f9ed90cc22ead931c7b0bbc4a06",
+  "cases": ["formula_criteria_matches_the_published_sheet_and_utf16_wildcards"],
+  "reference": {
+    "npm": "@molecule/api-formula-engine@1.0.4",
+    "fixture": "rust/crates/formula-engine/tests/criteria-reference.mjs"
+  },
+  "scope": "The Rust and published sheets agreed on ten COUNTIF and SUMIF cases covering hexadecimal, binary and BOM-prefixed octal criteria, Unicode boolean coercion, case handling, emoji counted as two UTF-16 units and line terminators. Nine additional native formula contract tests and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

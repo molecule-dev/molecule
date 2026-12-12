@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "82f6c2980aaa95fb008e2dbaa69118179a189dfe",
+  "sourceTree": "755bd79b42cf341454c9f011d06b300e25519d28",
+  "reference": {
+    "npm": "@molecule/api-resource-event-type@1.1.0",
+    "fixture": "rust/crates/event-type/tests/event-type-date-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published Express availability route on Docker PostgreSQL and the native Axum route on SQLite and Docker PostgreSQL returned the same UTC slot after a short-month rollover and an empty slot list for impossible month or day components. Malformed dates still returned the validation envelope. The native catalog, publication, and atomic replacement contracts and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

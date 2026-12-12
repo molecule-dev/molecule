@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "b47f637f0d5c969bb0d46117da9d3d0035336554",
+  "sourceTree": "a4a710203946ab266633637b0ee86b38def0cee8",
+  "cases": [
+    "deepseek_projects_native_search_tools_and_keeps_the_usage_split",
+    "deepseek_reports_the_scheduled_retry_without_provider_response_text"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "The published TypeScript provider and Rust select the native web search tool, preserve explicit thinking effort, omit web search when thinking is off and function tools are present, and meter searches separately from cached and uncached tokens. The two rate-limit callbacks receive the upstream type and bounded reason. Rust requires explicit exposure of the reason and skips it in serialization.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

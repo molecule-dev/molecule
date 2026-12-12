@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "mode": "contract",
+  "runtimeCommit": "024d3c696b7009b3f9225cb4fb906b46fe52d7d3",
+  "sourceTree": "cf56aec9f90462a9cd7870d25809534ea5910755",
+  "cases": [
+    "formula_unknown_functions_never_resolve_arguments",
+    "formula_unknown_function_errors_match_the_published_sheet"
+  ],
+  "reference": {
+    "npm": "@molecule/api-formula-engine@1.0.4",
+    "fixture": "rust/crates/formula-engine/tests/criteria-reference.mjs"
+  },
+  "scope": "Native evaluation resolved an unknown function before touching any cell argument, including when the range spans the whole spreadsheet. The same published Sheet API returned #NAME? at the call and inside SUM, returned the fallback inside IFERROR, and retained the selected IF branch. The original published criteria comparison and strict Clippy passed on the same source.",
+  "tests": {
+    "passed": 12,
+    "failed": 0,
+    "ignored": 0
+  }
+}

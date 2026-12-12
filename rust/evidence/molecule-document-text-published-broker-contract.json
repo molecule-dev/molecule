@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "4c06ac8c0c60a7e5296f0329018d8e4d92d47836",
+  "sourceTree": "fe99e5cba2dc38b20777efd7d5ff7836e645d317",
+  "cases": ["hosted_document_text_matches_published_requests_refusals_and_metadata"],
+  "reference": {
+    "package": "@molecule/api-document-text-molecule@1.1.1",
+    "fixture": "rust/crates/document-text/tests/molecule-reference.mjs"
+  },
+  "scope": "Both providers made twelve matching HTTP requests to an isolated fixture. Coverage includes default and password-protected extraction, page inclusion and omission, metadata, bounded success and error bodies, missing credentials, invalid inputs, redirect refusal, timeouts, public error keys, retry delays and eleven URL setup cases. Rust also checks that returned page counts and numbering match the request. Native tests and strict Clippy passed.",
+  "configuredCredentialBindings": 0,
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

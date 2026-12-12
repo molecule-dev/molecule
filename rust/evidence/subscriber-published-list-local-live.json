@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "8ce1c650f5e542a35a3db989586091e8513e14e4",
+  "sourceTree": "e28bdea6890338adc1d88569feabd90b2bd86dd2",
+  "reference": {
+    "npm": "@molecule/api-resource-subscriber@1.0.9",
+    "fixture": "rust/crates/subscriber/tests/subscriber-list-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published Express subscriber list on Docker PostgreSQL and the native Axum resource on SQLite and Docker PostgreSQL agreed on HTTP status and list responses for repeated channel, status and pagination parameters, and on bounded pagination using hexadecimal and whitespace-padded scientific number notation. The native runs also covered protected CRUD and replay-safe capabilities. Strict subscriber Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

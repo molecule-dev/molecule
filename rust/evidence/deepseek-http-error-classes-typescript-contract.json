@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "6c910766447c2de2034538db78e448ec4c11fd73",
+  "sourceTree": "aaa50c665129f7ecaafa584df7666ac7cd5c2b3e",
+  "cases": [
+    "deepseek_distinguishes_terminal_http_error_classes_without_revealing_details",
+    "deepseek_retains_only_explicit_access_to_bounded_rejection_details"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "The published TypeScript provider and Rust produced the same public message and error key for authentication, invalid requests, context limits, provider credit, outages, and an otherwise unclassified HTTP 422. All six cases made one loopback request and reported the status to the scoped diagnostic observer.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

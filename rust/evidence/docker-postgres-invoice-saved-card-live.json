@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "b00c0cc522e1bf60ce78bc1146e4c6ac6b9a9c35",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47975928264/job/147173296475",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_invoices_scope_records_and_accumulate_payments_without_lost_updates",
+          "result": "passed",
+          "path": "rust/crates/invoice/tests/invoice_contract.rs"
+        },
+        {
+          "case": "postgres_payment_methods_keep_account_ownership_and_default_selection_atomic",
+          "result": "passed",
+          "path": "rust/crates/payment-method/tests/payment_method_contract.rs"
+        }
+      ]
+    }
+  },
+  "coverage": "Account isolation, atomic saved-card default selection and concurrent invoice payment accounting on hosted Docker PostgreSQL.",
+  "localRechecks": [
+    "rust/evidence/invoice-decimal-local-live.json",
+    "rust/evidence/invoice-due-date-pagination-local-live.json"
+  ]
+}

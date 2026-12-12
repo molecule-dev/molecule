@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "2ef1c4dce0a8d45aad717526cc453c980413042e",
+  "sourceTree": "515cbfbec640ee3457b3913bf0faed1e3fa420bf",
+  "reference": {
+    "npm": "@molecule/api-templating-mjml@1.0.6",
+    "fixture": "rust/crates/templating/tests/mjml-reference.mjs"
+  },
+  "cases": ["mjml_matches_published_constructor_bindings_and_compiled_validation"],
+  "scope": "Rust and the published provider matched the responsive content, button link, initial Handlebars bindings, isolated per-render overrides, and escaping. Both rejected an invalid attribute during strict direct rendering and produced responsive HTML for the same compiled template. The comparison evaluated rendered behavior across the two HTML engines. Eight native tests, both published template comparisons, workflow sync, and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

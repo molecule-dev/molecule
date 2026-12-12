@@ -1,0 +1,27 @@
+[package]
+name = "molecule-api-entitlements"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+axum.workspace = true
+chrono.workspace = true
+hashlink = "=0.10.0"
+http.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-auth = { path = "../auth", version = "=0.1.0" }
+serde_json.workspace = true
+
+[dev-dependencies]
+molecule-api-password-bcrypt = { path = "../password-bcrypt", version = "=0.1.0" }
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+indexmap.workspace = true
+tokio.workspace = true
+tower.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

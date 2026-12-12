@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "9bd362c07a1597d724ebc638ff80f6ab183dca85",
+  "sourceTree": "97047b0658262c0e5160b73cc9fd31cb3910d529",
+  "mode": "contract",
+  "cases": [
+    "portable_default_bonds_and_routes_match_the_published_hono_inventory"
+  ],
+  "reference": {
+    "npm": "@molecule/api-bonds-default-hono@1.0.0",
+    "fixture": "rust/crates/runtime-defaults/tests/default-hono-reference.mjs"
+  },
+  "scope": "The published setup rejected missing JWT credentials and an unpaired database. The native profile verified the same default capabilities and identity-preserving email and rate-limit overrides. All 23 published routes responded through Axum with the intended public or authenticated guard, including explicit unknown-provider errors for optional OAuth and push.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

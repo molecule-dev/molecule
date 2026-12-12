@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "e2b_live_creates_describes_lists_and_removes_an_isolated_sandbox",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T17:12:58Z",
+  "runtimeCommit": "114b05b3007e01c5275afa7a2b0f7ea7876b3cda",
+  "sourceTree": "f77427dea4337e6fd77f9cf1005113f7f18b4303",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-code-sandbox-e2b",
+    "--test",
+    "e2b_contract",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "created, passively described, and listed a sandbox filtered by an isolated rust-prefixed project ID",
+    "cleanup": "deleted the same sandbox and confirmed the describe endpoint returned not found"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

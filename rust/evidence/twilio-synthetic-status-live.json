@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "case": "twilio_live_status_returns_unknown_for_a_synthetic_message_sid",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "91e4185c996669a7ff9c7382375de4e62e45c429",
+  "sourceTree": "7b59ed253cb5e3a9dbf08f2e8c7a6d4bed939bed",
+  "environment": "Molecule Codex Cloud",
+  "scope": {
+    "operation": "The configured Twilio account and token authenticated a read of the account. The native provider requested delivery status for a fresh synthetic message SID and returned its typed UnknownMessage error. Both vendor calls were read-only.",
+    "configuredCredentialsUsed": 2,
+    "messagesCreated": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

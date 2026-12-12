@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "35dcfc4291f928621b121f50f898fd17f38122a3",
+  "sourceTree": "2a9c51806889dd8a6dba6e347e27355850a7ac0b",
+  "cases": [
+    "mirror_streams_to_disks_and_preserves_preference_locate_and_legacy_ids",
+    "mirror_required_failures_roll_back_and_optional_failures_keep_complete_objects",
+    "mirror_reports_target_failures_during_read_fallback_and_deletion",
+    "mirror_propagates_cancellation_and_validates_node_compatible_ids"
+  ],
+  "reference": {
+    "npm": "@molecule/api-uploads-mirror@1.1.8"
+  },
+  "scope": "Published and Rust mirrors matched ID encoding, streamed copies, preference order, legacy reads, presence, required failure rollback, optional upload and deletion handling, read fallback, and in-flight cancellation. The published comparator used isolated in-memory targets, and Rust used disposable filesystem paths. Rust exposes cleanup failure as a typed error and uses cancellation tokens for in-flight uploads.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

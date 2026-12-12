@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "f72b9ae81ec033dfb31919481da32029dff6b0e5",
+  "sourceTree": "d55acd6b8e3db5b3528de106fb155eb22e711b0f",
+  "cases": [
+    "deepseek_stream_errors_keep_partial_output_and_stop_before_done",
+    "deepseek_registers_an_actionable_value_free_credential_definition"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b",
+    "locale": "packages/api/locales/ai/src/en.ts",
+    "localeGitBlob": "73f4a96f305a2cc2249c336fa60b9373843b812f"
+  },
+  "scope": "Native Rust and the published TypeScript provider with the repository English locale agreed on rate, authentication, context, credit, overload, unknown, and foreign-request stream errors. Each used one loopback request, preserved the preceding text, then emitted the same public error key and message. Both register the public key setup metadata and name the missing configuration key.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

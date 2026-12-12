@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "case": "openai_live_renders_one_synthetic_image",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T18:57:21Z",
+  "runtimeCommit": "d0b0ab3b04e401f1e193199341438352bcba39ee",
+  "sourceTree": "f7081d8920d2b050ffe5177753bc86ad250e4755",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-image-generation",
+    "--test",
+    "openai_contract",
+    "openai_live_renders_one_synthetic_image",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "generated one synthetic shape and validated the decoded image format without saving provider output",
+    "model": "gpt-image-2",
+    "fixturePrefix": "rust-",
+    "imagesVerified": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "a8b6f374131d5593c2ef8aac9ea0d21a1a4dc7e6",
+  "sourceTree": "b6c298fe544e708ec1becc46b98f3cf40ce192d3",
+  "reference": {
+    "article": "@molecule/api-resource-article@1.10.1",
+    "database": "@molecule/api-database-postgresql@1.4.5",
+    "server": "express@5.3.0",
+    "fixture": "rust/crates/article/tests/article-scaffold-reference.mjs"
+  },
+  "scope": "The published Express scaffold and native Axum agreed on the invalid status error body, repeated status and author selectors, authenticated draft filtering, BOM-prefixed text and numbers, repeated offset and limit parsing, and the published tag leaderboard. Repeated status values preserved the public-list default for signed-out readers and owners. Native SQLite, Docker PostgreSQL, and strict Clippy passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_article_contract",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_article_contract",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

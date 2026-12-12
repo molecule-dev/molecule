@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "case": "injected_queue_provider_delivers_and_acknowledges_a_message",
+  "runtimeCommit": "da55e3b6c5b48166c2b8f7573462d1e184a35960",
+  "sourceTree": "e40ad3e0592cc6f630d82d4e7d395a48033444dc",
+  "environment": "Saved molecule Codex Cloud",
+  "scaffold": {
+    "commit": "38f0405e1916e2e786a097bc5b7af6a078bf3383",
+    "tree": "ba2d1a118764100ad4b30c3668d8cd613b0a1411",
+    "source": "https://github.com/molecule-dev/mlcl/blob/38f0405e1916e2e786a097bc5b7af6a078bf3383/src/lib/rust-project.ts",
+    "commands": ["mlcl create --language rust --type api", "mlcl add @molecule/api-queue-sqs --inject", "mlcl check --steps unit"]
+  },
+  "scope": {
+    "endpoint": "AWS SQS",
+    "requiredCredentialBindingCount": 2,
+    "credentialProvider": "AWS SDK default credential chain",
+    "queuePrefix": "codex-test-rust-",
+    "standardQueuesCreated": 1,
+    "messagesDeliveredAndAcknowledged": 1,
+    "queuesDeleted": 1,
+    "cleanupVerified": "An independent AWS lookup reported that the exact fixture queue no longer existed."
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

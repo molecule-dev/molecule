@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "67b67d8db4a61d3a50a52076c26904f52f536ef9",
+  "sourceTree": "a60c538b00ad94c5e2ef459e1e813e86716d34d3",
+  "mode": "local-live",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_nested_value_arrays_match_the_published_driver",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published PostgreSQL driver and Rust returned the same nested arrays and field metadata for 12 boolean, signed integer, floating-point, text, UUID, JSON and JSONB columns. The comparison covered null elements, lower-bound offsets, nonfinite floating-point values, lossless bigint representation, and Rust queries with and without bound parameters. A disposable rust-prefixed Docker PostgreSQL database hosted all six published-driver comparisons. Strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-database-postgresql@1.4.5",
+    "node": "24.22.3"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

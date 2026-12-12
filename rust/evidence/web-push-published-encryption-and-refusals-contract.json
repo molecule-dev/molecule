@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "17055c5dd5d327c1fde612b3c5f9bdd7586540c4",
+  "sourceTree": "3c462067a5b54937977ce38a2795d186834082c8",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "contract",
+  "cases": [
+    "vapid_push_signs_encrypts_and_preserves_batch_results"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-push-notifications-web-push@1.1.0",
+      "web-push@3.6.7"
+    ],
+    "fixture": "rust/crates/web-push/tests/web-push-reference.mjs"
+  },
+  "scope": "The pinned JavaScript provider sent three real loopback HTTPS requests. The Rust receiver decrypted the published ciphertext and matched notification JSON and the TTL, urgency, topic, encoding, and media type. Both providers preserved acceptance data and returned the same gone and redirect statuses, with one request per subscription. Generated and configured key operations, the Rust origin and topic guards, and strict Clippy passed."
+}

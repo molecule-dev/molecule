@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "a3acde3b37e4a6dadef882f6472e30a5aee3e328",
+  "sourceTree": "e0ece05531b0d8b11b41a195c5216072af498ad0",
+  "cases": ["slack_matches_the_typescript_provider_against_loopback"],
+  "reference": {
+    "package": "@molecule/api-oauth-slack@1.0.0",
+    "upstreamCommit": "b913fff9a33ee958e4a0d58e96fdb3c7066583dd",
+    "fixture": "rust/crates/oauth-external/tests/slack-reference.mjs",
+    "requestCasesPerProvider": 10
+  },
+  "configuredOAuthCredentialBindings": 0,
+  "scope": "Native Rust and the upstream TypeScript source agreed on the authorize endpoint and PKCE parameters, form-encoded code exchange, OIDC subject, verified email, display name and avatar fallbacks, rejected and reused grants, credential misconfiguration, invalid bearer responses, and redirect refusal. Native strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

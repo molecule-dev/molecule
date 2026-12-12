@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "07028dcd0311e2c78a6fbd4c8f7bc9311d78b34c",
+  "sourceTree": "7f93e54f9c9228b2dc6021c45cdb4495f44e95df",
+  "verifiedAt": "2026-12-09T08:45:03Z",
+  "environment": "molecule saved Cloud with native SQLite FTS5 and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "A borrowed SQLite caller transaction created an index, wrote searchable entries, and removed an existing entry. Its search and suggestion queries saw those changes. The caller rollback restored the prior index and removed the new schema and contents. SQLite FTS also verified combining marks and private-use code points in literal search and suggestion prefixes. PostgreSQL and SQLite bulk regressions passed in the same run.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transaction",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_search_can_share_and_roll_back_the_callers_transaction",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_search_keeps_combining_marks_and_private_use_letters_in_prefixes",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_preserves_legacy_metadata_and_optional_text_index",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_bulk_upserts_once_and_retries_failed_batches_in_order",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0
+  }
+}

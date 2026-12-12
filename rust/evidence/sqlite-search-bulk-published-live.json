@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d3fca6f52c622c15ff60e266b072070fc12cb528",
+  "sourceTree": "58567c76e0717f6782215c5312fef4407a8a3633",
+  "scope": "The Rust and pinned published providers ran the same ordered bulk write against a shared on-disk SQLite index with a real rejection trigger. Both reported three successful writes and one rejected row with the same per-document error text. Both recovered the empty legacy identifier, kept the last duplicate-ID update, and excluded the rejected row. Native SQLite transaction tests, three Docker PostgreSQL search tests, and strict Clippy also passed.",
+  "services": {
+    "SQLite FTS5": {
+      "cases": [
+        {
+          "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

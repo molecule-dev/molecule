@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "2bad4cf25f052428711d4af09c052ff835cc5cb9",
+  "sourceTree": "0ed1a2b4cc296326b1ab1731368ef6178ac05cc4",
+  "verifiedAt": "2026-12-11T09:03:30Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "stub-server",
+  "cases": [
+    "social_oauth_matches_published_providers_against_loopback"
+  ],
+  "referencePackages": {
+    "@molecule/api-oauth-google": "1.2.4",
+    "@molecule/api-http-fetch": "1.0.4"
+  },
+  "scope": "The published Google provider and native Rust matched setup metadata, authorization URL, confidential PKCE forms, verified email, name and avatar fallback, HTTP and successful-response grant rejection, and secret-free failure telemetry. The Rust verifier rejected incomplete local setup before sending an exchange."
+}

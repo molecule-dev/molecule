@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
+  "sourceTree": "09127f9cf89ff6b97c0e5bfe5029269aa40ffa0a",
+  "verifiedAt": "2026-12-09T22:27:59Z",
+  "environment": "molecule saved Cloud, Docker PostgreSQL 16 with pgvector",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "gitBlob": "91d5bb8c575ef718f926b2f3e138bea3756f3ea8"
+  },
+  "scope": "Both drivers preserved native numbered parameters and named, typed columns on empty queries before and after rolling back a schema change. The Rust and published pools did not leave prepared statements behind. PostgreSQL conformance, migrations, store operations, timeout configuration, readiness, and lease handling also passed on isolated databases.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "postgres_bindings_metadata_errors_and_rollback",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "postgres_rejects_commit_after_an_aborted_transaction",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "postgres_configured_default_recovers_readiness_and_releases_the_shared_pool",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "postgres_applies_session_timeouts_to_every_configured_pool_connection",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "case": "postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "case": "postgres_migrations_preserve_referential_actions_and_partial_indexes",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "case": "postgres_migrations_report_all_failed_files_and_keep_independent_work",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "case": "postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/store_contract.rs",
+          "case": "postgres_store_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/sql_capabilities_contract.rs",
+          "case": "postgres_enforces_declared_sql_features",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 10,
+    "failed": 0,
+    "ignored": 0
+  }
+}

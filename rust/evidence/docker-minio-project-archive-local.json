@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "db16449348f59978be745b4c34f3049239a843ba",
+  "services": {
+    "MinIO": {
+      "dockerImage": "rust-molecule-minio:2025-10-15",
+      "cases": [
+        {
+          "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
+          "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "A loopback Docker MinIO fixture stored a version 3 project archive in a dedicated rust-archive bucket and key prefix. Rust verified the download, restored the original bytes, and removed the object and empty bucket."
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "case": "mixpanel_live_rust_sandbox_event",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "222c249f81847107ff7735b19091307a8331e242",
+  "sourceTree": "6a7bada165811dc2bcd816d50bbb2970006bcb85",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "molecule-api-analytics-mixpanel",
+    "--locked",
+    "--test",
+    "mixpanel_contract",
+    "mixpanel_live_rust_sandbox_event",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "eventName": "rust-runtime-conformance",
+    "anonymousIdPrefix": "rust-",
+    "eventsAccepted": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

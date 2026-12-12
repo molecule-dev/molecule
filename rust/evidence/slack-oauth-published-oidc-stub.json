@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "0c2c44e6bbbf2ebd8e20cedaef04b9fb5bb00ef6",
+  "sourceTree": "770fa4b80f0c0162b39d7cb0f850d802bf794527",
+  "cases": [
+    "slack_matches_the_typescript_provider_against_loopback"
+  ],
+  "reference": {
+    "npm": "@molecule/api-oauth-slack@1.0.0",
+    "fixture": "rust/crates/oauth-external/tests/slack-reference.mjs"
+  },
+  "scope": "The published package and Rust matched the authorization parameters and ten callback outcomes over a local Slack protocol fixture. Both used the expected PKCE request and redirect fallback, recognized grants and invalid credentials, resolved verified identity details, rejected malformed profile or bearer data, and refused redirects. The native fixture also passed with strict Clippy. The fixture uses synthetic credentials.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

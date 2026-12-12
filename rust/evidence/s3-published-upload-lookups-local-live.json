@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "588bec88e03d971df12976445770303b7cfd6866",
+  "sourceTree": "ce7916f60a76f66b7ee981554fac5652d939d0b9",
+  "reference": {
+    "npm": "@molecule/api-uploads-s3@1.3.3",
+    "fixture": "rust/crates/s3/tests/uploads-s3-reference.mjs"
+  },
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "case": "minio_live_published_upload_lookup_and_file_ids",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Rust and the published provider exchanged object reads and deletes using a new rust-prefixed bucket and namespace. Both returned the same size, ETag and modification time, distinguished a missing object from a missing bucket, and left the seeded non-RFC UUID object intact. The fixture deleted its own objects and bucket. All seven live MinIO contracts and strict S3 Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

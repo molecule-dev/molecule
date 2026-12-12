@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "bdd9863ab640651cbfa68444f42f7e914e98c380",
+  "sourceTree": "7a3d23a5da9928b86be994ec2c3913f807ae4e91",
+  "cases": [
+    "standard_animation_runner_matches_published_adapter_protocol",
+    "standard_animation_runner_orders_frames_and_observes_cancellation"
+  ],
+  "reference": {
+    "npm": "@molecule/api-animation-renderer@1.0.7",
+    "fixture": "rust/crates/utilities/tests/lottie-reference.mjs"
+  },
+  "scope": "Synthetic MP4 and GIF adapters received the same ordered frame samples, dimensions and FPS from Rust and the published renderer. Their returned bytes, progress, frame count, MIME type and extension matched. Native tests covered adapter requirements, adapter-free Lottie, and cancellation after one frame. All six focused tests and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

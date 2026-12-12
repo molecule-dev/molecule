@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "c0a3186dbfb43464d526f113cfb1aafae3d41238",
+  "sourceTree": "752cb0a150518be3e83479237a3d583265ff12f6",
+  "mode": "contract",
+  "cases": [
+    "amazon_translate_preserves_order_placeholders_settings_and_usage",
+    "amazon_translate_matches_published_payloads_usage_and_errors"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-translation-amazon@1.1.1",
+    "fixture": "rust/crates/aws-services/tests/amazon-translate-reference.mjs"
+  },
+  "scope": "The pinned published SDK and Rust sent the same five signed operation payloads. They agreed on English language listings, ordered protected-text translation, explicit and automatic source languages, both formality settings, glossary selection, UTF-16 usage accounting, and rejection of oversized input before networking. A loopback permission refusal produced a fixed analytics classification without response details.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

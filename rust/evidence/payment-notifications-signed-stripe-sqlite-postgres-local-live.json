@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "f3b1fbcea726acd6752a4de8e6e834dacac372f2",
+  "sourceTree": "36188b3ac83b920ebbec1bbd48eec0fcd9b08e40",
+  "verifiedAt": "2026-12-10T21:34:10Z",
+  "environment": "molecule with isolated PostgreSQL Docker and native SQLite",
+  "isolationPrefix": "rust-",
+  "scope": "Axum processed synthetic Stripe signatures and shared-secret header and query requests. Both databases preserved ownership, rejected forged and stale events, serialized concurrent updates, and invalidated primed entitlements after commit. A shared-secret provider fixture verified signed-notice handling without a card customer ID, acknowledged malformed notices, and returned retryable 503 for transient verification failure. Checkout and receipt regressions passed on both engines. Provider proof was synthetic.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_receipt_verification_grants_one_account",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_verification_binds_customer_and_grants_verified_prices",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_receipt_verification_grants_one_account",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_verification_binds_customer_and_grants_verified_prices",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}

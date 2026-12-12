@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "case": "amazon_translate_live_lists_languages_and_translates_synthetic_text",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T17:30:40Z",
+  "runtimeCommit": "33cd0423dfe568bc3ac6e3070c02496ff97e66b0",
+  "sourceTree": "b9d01364f9cbdc5406fa9d721e82a8c3d8a1c298",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-aws-services",
+    "--test",
+    "aws_contract",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "listed supported languages and translated a synthetic English phrase to German with a preserved placeholder"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

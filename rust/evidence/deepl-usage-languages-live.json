@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "case": "deepl_live_reads_supported_languages_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:12:52Z",
+  "runtimeCommit": "3799abdf34a4aff461053631ddf01483d6e64916",
+  "sourceTree": "4cdf4dcd536d5dd6802226434392bf045cc0ab88",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-translation-deepl",
+    "--test",
+    "deepl_contract",
+    "deepl_live_reads_supported_languages_and_usage",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated usage and supported target-language reads"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "recheck": {
+    "runtimeCommit": "60c4625b4f9630b6bc946b42e2b636142d6911ea",
+    "sourceTree": "f198ccad3a412ea90021002a7d210786fab6fa23",
+    "environment": "molecule",
+    "verifiedAt": "2026-12-09T04:35:42Z",
+    "credentialNameCount": 1,
+    "result": "passed",
+    "relatedQuotaRefusal": "rust/evidence/deepl-translation-configured-quota-refusal.json"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "960265651305f119391ad0f974af84cdb621d0da",
+  "sourceTree": "8dba7c3bafb7f78193e073c9d3b38b552800d94b",
+  "verifiedAt": "2026-12-09T08:27:55Z",
+  "environment": "molecule saved Cloud with native SQLite FTS5 and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "SQLite verified ordered duplicate updates and atomic rollback of document rows and their FTS entries after an actual deferred foreign-key commit failure. Native PostgreSQL search also passed its contract, legacy storage compatibility, and bulk statement fallback checks.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transaction",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_preserves_legacy_metadata_and_optional_text_index",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_bulk_upserts_once_and_retries_failed_batches_in_order",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

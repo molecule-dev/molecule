@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "39028e97100fbf9d046345227c162368d866bd1f",
+  "sourceTree": "efaa5361232feaea4b2593883fe6d260591338d0",
+  "case": "minimax_live_edits_a_synthetic_image",
+  "environment": "saved molecule Codex Cloud",
+  "path": "rust/crates/image-generation/tests/minimax_contract.rs",
+  "scope": {
+    "configuredCredentialBindings": 1,
+    "model": "MiniMax-H3-Image-Highspeed",
+    "fixturePrefix": "rust-",
+    "operation": "Edited one synthetic PNG and validated the returned inline image format without saving provider output.",
+    "imagesVerified": 1
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

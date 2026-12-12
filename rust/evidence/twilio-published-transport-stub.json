@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "a76b20140a9a7e4fcc69f7967bab17ad8eb6a828",
+  "sourceTree": "f757e57f61f54b69ea8fed7e22fa5bb16c88bbe4",
+  "cases": [
+    "twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery",
+    "twilio_registers_credentials_and_defers_missing_settings_to_first_use"
+  ],
+  "reference": {
+    "npm": "@molecule/api-sms-twilio@1.0.3",
+    "sdk": "twilio@6.2.0",
+    "fixture": "rust/crates/sms-twilio/tests/twilio-reference.mjs"
+  },
+  "scope": "The published SDK used a loopback HTTP server that checked its serialized Basic-authenticated request forms. The native bond matched whole-second UTC scheduling, absent empty callbacks, ordered bulk outcomes, terminal cancellation, delivery timestamps, failed-message diagnostics, and a missing-message response. Both native tests and strict Clippy passed. Independent configured read-only account and synthetic missing-message checks also passed without sending an SMS.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

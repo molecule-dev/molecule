@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "dfe54f427ebb859879b96624fb7dcc63c735e938",
+  "sourceTree": "476bc442fd666b5b9934daaaaa0e09f9adee2d6e",
+  "environment": "molecule saved Cloud",
+  "engine": {
+    "name": "Cactus Needle WebAssembly",
+    "revision": "d6c7d6a2e9655505e0f8e23339356dd1705900eb",
+    "modelRevision": "88cb00eeb8928ddbcd410b491584f938ba030b07",
+    "audio": "synthetic FFmpeg flite speech"
+  },
+  "scope": "The checksummed local engine streamed split PCM through the shared SpeechProvider trait, emitted append-only deltas and a final transcript, and released its input stream on cancellation. Batch synthetic input also returned ordered word timestamps.",
+  "services": {
+    "Whistle": {
+      "cases": [
+        {
+          "case": "whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts",
+          "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "whistle_live_transcribes_synthetic_speech_with_word_timestamps",
+          "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

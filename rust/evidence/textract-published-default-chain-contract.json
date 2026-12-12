@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "b307da479f4e3a9b7394507e19290bc2b1c64194",
+  "sourceTree": "4a3b693c00a449a6fb74ff89c0ae3ec43a531bdf",
+  "mode": "contract",
+  "cases": [
+    "textract_uses_document_bytes_and_only_line_confidence",
+    "textract_default_chain_loads_a_shared_profile_after_construction",
+    "textract_matches_published_document_and_line_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ocr-textract@1.1.0",
+    "fixture": "rust/crates/aws-services/tests/textract-reference.mjs"
+  },
+  "scope": "The published SDK and native bond sent matching signed operation payloads for PNG and JPEG aliases. They matched line order, confidence, and empty responses, rejected non-image types before contacting the service, and surfaced a scoped permission refusal. Rust loaded a shared profile only after construction and used the configured regional override. The isolated fixture verified that failure analytics contained only fixed classifications.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

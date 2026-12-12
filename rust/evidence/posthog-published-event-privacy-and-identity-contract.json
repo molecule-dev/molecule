@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "ac5d778dd15a6ae77c6cf4174597988122b21332",
+  "sourceTree": "4d45fa8e2d7b64996380e44997bd0018d8fa607f",
+  "verifiedAt": "2026-12-11T08:28:15Z",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "contract",
+  "cases": [
+    "posthog_buffered_provider_matches_published_event_privacy_and_identity"
+  ],
+  "referencePackages": {
+    "@molecule/api-analytics-posthog": "1.0.4",
+    "posthog-node": "5.57.1"
+  },
+  "scope": "Both buffered providers produced the same four identity, tracking, page, and group events with matching privacy flags and claims. Both kept a UUIDv7 and enqueue time stable across retry in separate passing checks. Each identified its actual implementation in the client metadata."
+}

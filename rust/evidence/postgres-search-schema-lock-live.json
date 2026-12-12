@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c7261f17c47cdef46612b6150c35e66a6a7fdf31",
+  "sourceTree": "cc1fb425c597e5711ad0bf3ef5d5ea5c6c973e10",
+  "scope": "On isolated Docker PostgreSQL, index creation and deletion both waited behind another transaction holding the same two-key advisory lock defined by the published provider. The test observed each ungranted lock in pg_locks before releasing it and checked that both operations then completed. All four native PostgreSQL search cases and strict Clippy passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_index_schema_changes_use_the_published_advisory_lock",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

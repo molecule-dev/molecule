@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "abcf0ed3702eed8abdc1ca984f75e0c34a423a44",
+  "sourceTree": "a9d4a4526c95f6478fa7f474e562f43f765ae346",
+  "cases": [
+    "cron_matches_published_provider_for_timezones_and_lifecycle",
+    "manual_cron_run_and_init_share_a_concurrent_execution_cap"
+  ],
+  "reference": {
+    "npm": "@molecule/api-cron-node-cron@1.0.5"
+  },
+  "scope": "Compared the published provider and Rust on default IANA timezone, an uppercase month abbreviation, initialization, handler failure, the run cap, pausing a completed job, resuming at the cap, cancellation, missing jobs, and invalid expressions. The Rust suite also covered live ticks, overlap prevention, and the application facade. The published comparison covers the sampled timezone expression and lifecycle.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}

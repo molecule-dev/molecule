@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "cdd5cd994b79cac3f201c60af96d6abddeb06350",
+  "sourceTree": "31a5b46cf132a32648327d3dbc4a3e1be285c157",
+  "cases": ["molecule_hosted_embedding_contract_matches_the_published_provider"],
+  "reference": {
+    "package": "@molecule/api-ai-embeddings-molecule@1.1.4",
+    "fixture": "rust/crates/embeddings/tests/molecule-embeddings-reference.mjs"
+  },
+  "scope": "The published and Rust providers each made 15 matching requests to an isolated local HTTP fixture. The tests covered public batching by count and UTF-16 size, the query and document helpers, model and usage fallbacks, malformed response validation, supported error keys, Retry-After hints, bounded error bodies, secure URL rules, and credential setup metadata. Native embedding contracts and strict Clippy passed.",
+  "configuredCredentialBindings": 0,
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

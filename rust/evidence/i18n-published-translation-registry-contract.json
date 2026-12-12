@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "5a009bfbd77b8faab5c2c7196c8ca936fcd58108",
+  "sourceTree": "b059b6f41d0adbfdf90f3b4bdadb02b67baa1823",
+  "cases": [
+    "translation_registry_matches_published_provider_contract",
+    "calendar_and_list_formats_match_published_intl",
+    "special_numbers_match_published_intl_formatting"
+  ],
+  "reference": {
+    "core": "@molecule/api-i18n@1.0.6",
+    "simple": "@molecule/api-i18n-simple@1.0.3",
+    "node": "24.22.3",
+    "fixture": "rust/crates/i18n/tests/translation-reference.mjs"
+  },
+  "scope": "The exact published packages agreed with Rust on lazy registry initialization, replacement by an explicit provider, locale module registration and zhTW aliasing, English fallback, request-local locale overrides, namespace merging, typed RTL representation, interpolation and 91 CLDR plural categories. The fixture found and verified the repair for three adjacent opening braces. Seven locales also matched in 780 calendar, list and relative-time cases. Seventeen native contract tests and strict Clippy passed.",
+  "tests": {
+    "passed": 20,
+    "failed": 0,
+    "ignored": 0
+  }
+}

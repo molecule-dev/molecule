@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "4527e5f18ca5b053e00dd03e9adef2b1e769ff80",
+  "sourceTree": "9c4085e19586bd542e2ed290b20954c4c2d0e0ec",
+  "verifiedAt": "2026-12-11T08:06:21Z",
+  "environment": "molecule saved Cloud, Rust and published HTTP fetch against the same loopback server",
+  "isolationPrefix": "rust-",
+  "configuredVendorCredentialPairs": 0,
+  "referencePackages": {
+    "@molecule/api-oauth-discord": "1.0.0",
+    "@molecule/api-oauth-facebook": "1.0.0",
+    "@molecule/api-oauth-linkedin": "1.0.0",
+    "@molecule/api-http-fetch": "1.0.4"
+  },
+  "scope": "All three pinned providers matched independently registered Rust bonds for setup metadata, authorization parameters, confidential exchange forms, normalized profiles, and secret-free failure telemetry. Discord used PKCE. Facebook and LinkedIn omitted it. The same HTTP fixture checked profile fallbacks, email verification rules, missing setup, grant refusal, HTTP status failure, malformed replies, and refusal to follow redirects. This receipt records loopback conformance.",
+  "cases": [
+    "social_oauth_matches_published_providers_against_loopback"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

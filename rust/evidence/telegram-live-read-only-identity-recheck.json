@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "89899e3f5aa27e1ab5c7bf26db5aa8ce35331ff8",
+  "sourceTree": "ee79a6fd234f6efd2328b18bae6c2fc1a0418def",
+  "environment": "saved molecule Codex Cloud",
+  "case": "telegram_live_get_me_accepts_configured_bot_credential",
+  "path": "rust/crates/channels/tests/telegram_contract.rs",
+  "scope": {
+    "configuredBotCredentialBindings": 1,
+    "operation": "Telegram getMe",
+    "mutatingRequests": 0
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

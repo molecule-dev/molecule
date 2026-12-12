@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b1b63449e730da90a1a1c096bdd2cbbc8de13457",
+  "sourceTree": "25bf28a8ddc73f830cce9863b66798cfe35633d6",
+  "reference": {
+    "npm": "@molecule/api-middleware-body-parser-express@2.1.2",
+    "express": "5.3.0",
+    "fixture": "rust/crates/molecule-api/tests/express-compressed-body-reference.mjs"
+  },
+  "cases": ["compressed_json_matches_the_published_express_provider"],
+  "scope": "Published Express and native Axum matched on the decoded JSON and raw body text for gzip, zlib deflate, Brotli, and Zstandard. Both returned matching statuses for truncated gzip, malformed Zstandard, unknown and chained codings, and a decoded body over the two MiB limit. Native form, Hono parser, and HTTP content-decoding regression tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

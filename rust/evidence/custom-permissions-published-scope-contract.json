@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b913777efb457a37b1cdfbe71a6e5a5edf6dc377",
+  "sourceTree": "b12d00634e45d8fd5df2e3087e4f0b95961da68b",
+  "cases": [
+    "scope_conditions_use_the_trusted_scope_instead_of_extra_attributes",
+    "scoped_permissions_match_the_published_role_and_condition_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-permissions-custom@1.0.5"
+  },
+  "scope": "Compared the published and native bonds on wildcard resources, explicit scope conditions, missing and mismatched context, strict numeric equality, duplicate scoped assignments, role metadata and deletion cleanup. The Rust test verified that the typed scope is authoritative for a scope condition even when extra attributes contain a different value.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

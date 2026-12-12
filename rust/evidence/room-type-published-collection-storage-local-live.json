@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9251bb48410d883042c8bd2fdfdd3db8e3854b40",
+  "sourceTree": "c686db1e0bbb645500c6b081337df1ee0c03f60a",
+  "scope": "The native and pinned published room-type resources preserved the supplied amenities and photos JSON on create and patch in isolated Docker PostgreSQL. An explicit patch null was stored as JSON null. Admin lifecycle checks passed. The published PostgreSQL handler returned empty lists for JSONB arrays after reading them. Rust returned the documented string entries. The same native storage contract passed on SQLite, and strict Clippy passed.",
+  "reference": {
+    "npm": [
+      "@molecule/api-resource-room-type@1.0.8",
+      "@molecule/api-database-postgresql@1.4.5"
+    ],
+    "fixture": "rust/crates/room-type/tests/room-type-collections-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

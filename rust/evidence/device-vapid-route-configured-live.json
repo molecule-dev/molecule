@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "configured_vapid_device_route_returns_only_the_public_key",
+  "mode": "credential-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T19:13:55Z",
+  "runtimeCommit": "691c1408c249471b8f3e08e4e964021ae2327c0f",
+  "sourceTree": "87f47a93fd93c994998ba31198fa8760e8855f3a",
+  "environment": "Molecule Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--offline",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-auth",
+    "--test",
+    "device_push_live",
+    "configured_vapid_device_route_returns_only_the_public_key",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "operation": "Loaded the configured Web Push key pair and contact, requested the unauthenticated device public-key route over loopback, and verified the response contained only the matching public key. No credential content was logged.",
+    "configuredBindings": 3,
+    "loopbackOnly": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "36c12ba17ddba70aa4fbeef46a3556487c0d4321",
+  "sourceTree": "592c39998a77dc283ae78d7c7580c9ef69f8028f",
+  "reference": {
+    "package": "@molecule/api-ai-vector-store-pgvector@1.0.5",
+    "fixture": "rust/crates/vector/tests/pgvector_reference.mjs"
+  },
+  "services": {
+    "PostgreSQL with pgvector": {
+      "cases": [
+        {
+          "case": "pgvector_live_collection_and_similarity_contract",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "pgvector_native_and_published_providers_share_live_collections",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "A held CREATE EXTENSION transaction reproduced a PostgreSQL unique-violation error from the published seed operation on a disposable database. Two concurrent native openings now passed against a fresh database. The sequential native and published CI contracts shared the live pgvector registry and collections successfully. Strict Clippy passed.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

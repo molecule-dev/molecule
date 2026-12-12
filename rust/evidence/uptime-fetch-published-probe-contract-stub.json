@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "c4314b7e4b9f7a48e7b39d3dd45f6ad2d417d10c",
+  "sourceTree": "77f2842d35d091880e8530bb8beca438d77bdf20",
+  "cases": [
+    "fetch_uptime_matches_the_published_probe_reports"
+  ],
+  "reference": {
+    "npm": "@molecule/api-uptime-fetch@1.1.1",
+    "fixture": "rust/crates/uptime/tests/fetch-reference.mjs"
+  },
+  "scope": "Native and published results matched for eleven real loopback HTTP and DNS-policy cases after excluding timestamps and measured latency. The comparison covered GET, HEAD, status and text expectations, relative redirects, HEAD-to-GET for 303, redirect limits, bounded response bytes, and the default public-address policy. The native suite also passed verified DNS pinning, whole-probe deadlines, a trusted local TLS handshake and certificate inspection, and strict Clippy.",
+  "publicTlsRecheck": {
+    "case": "fetch_uptime_live_reads_a_public_tls_certificate",
+    "result": "inconclusive",
+    "scope": "The direct public check against example.com returned a down result. A direct HTTPS control request timed out during DNS resolution in the saved Cloud environment."
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

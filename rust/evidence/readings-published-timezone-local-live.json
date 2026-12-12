@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "77155d7a3fc68eb1a275f60a5ad246db2604a978",
+  "sourceTree": "3144d869ba147db96772434154d5876519499b7a",
+  "reference": {
+    "npm": ["@molecule/api-resource-readings@1.1.0", "@molecule/api-database-postgresql@1.4.5"]
+  },
+  "services": {
+    "PostgreSQL and SQLite": {
+      "cases": [
+        {
+          "case": "readings_lifecycle_matches_published_express_on_live_databases",
+          "path": "rust/crates/readings/tests/readings_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native Axum on PostgreSQL and SQLite matched the published Express and PostgreSQL packages for ten readings requests. A second PostgreSQL session set to America/St_Johns matched all three additional requests, including exact hourly and daily bucket timestamps. The fixture explicitly checked the database session time zone before sending requests and removed its rows afterward.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

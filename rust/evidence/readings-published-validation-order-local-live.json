@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4756be2f233a3b9687e3aa59ddef365598056aa5",
+  "sourceTree": "e9a360db5ef75cebd6071767dc9822e1820aaa90",
+  "reference": {
+    "npm": ["@molecule/api-resource-readings@1.1.0", "@molecule/api-database-postgresql@1.4.5"]
+  },
+  "services": {
+    "PostgreSQL and SQLite": {
+      "cases": [
+        {
+          "case": "readings_lifecycle_matches_published_express_on_live_databases",
+          "path": "rust/crates/readings/tests/readings_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Published Express on Docker PostgreSQL and Rust Axum on SQLite and Docker PostgreSQL agreed on the validation response for three malformed unauthenticated requests, valid-request authorization, lifecycle responses, and owner-scoped counts. Native auth still verifies active device and owner credentials before any reading storage call. The PostgreSQL session time zone checks, native and published validation suites, and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

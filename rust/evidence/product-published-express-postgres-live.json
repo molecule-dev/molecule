@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "3342b14ae4aee8954963dbe5331a6e9eea872636",
+  "sourceTree": "03e7cfd0e2397659077f7486093167c3c7b7c8db",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "package": "@molecule/api-resource-product@1.0.10",
+    "fixture": "rust/crates/product/tests/product-reference.mjs"
+  },
+  "scope": "The published Express and native Axum APIs shared live PostgreSQL for all seven product and variant routes. Both populated and read the same product and variant rows. The comparison checked public catalog responses, pagination, admin-only mutations, duplicate slug allocation, integer prices and stock, invalid prices, non-mutating update failures, and disappearance after a soft delete. Native SQLite and PostgreSQL suites and strict Clippy passed.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "catalog_route_failures_keep_their_operation_specific_error_keys",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "products_share_catalog_and_variants_with_the_published_provider",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 4, "failed": 0, "ignored": 0 }
+}

@@ -1,0 +1,88 @@
+{
+  "input": {
+    "title": "Rust feed 🦀 & news",
+    "link": "https://example.org/blog?sort=desc&lang=en",
+    "description": "Assembly <guide>",
+    "feedUrl": "https://example.org/feed?type=main&locale=en",
+    "language": "en-US",
+    "updatedAt": "2026-08-31T14:44:15-04:00",
+    "authors": [
+      {
+        "name": "Léa & Uma",
+        "email": "rust@example.org",
+        "url": "https://example.org/profile",
+        "avatarUrl": "https://example.org/user.png"
+      }
+    ],
+    "copyright": "All ours <2026>",
+    "imageUrl": "https://example.org/feed.png",
+    "categories": ["Rust", "R&D"],
+    "itunes": {
+      "author": "Rust news",
+      "summary": "HTML <p>with ]]> marker</p>",
+      "imageUrl": "https://example.org/podcast.png",
+      "owner": {
+        "name": "News & Co.",
+        "email": "owner@example.org"
+      },
+      "explicit": false,
+      "type": "serial",
+      "categories": ["Technology", "News & politics"]
+    },
+    "items": [
+      {
+        "id": "https://example.org/posts/one",
+        "title": "First <launch>",
+        "link": "https://example.org/posts/one?q=a&b=2",
+        "summary": "<p>A ]]> fragment</p>",
+        "content": "<p>First\nitem</p>",
+        "publishedAt": "2026-08-31T21:00:00Z",
+        "authors": [
+          {
+            "name": "Rust contributor"
+          }
+        ],
+        "categories": ["Libraries"],
+        "enclosures": [
+          {
+            "url": "https://example.org/file.mp3?q=1&b=2",
+            "type": "audio/mpeg",
+            "length": 1024,
+            "durationSeconds": 62.5,
+            "title": "Audio & notes"
+          }
+        ],
+        "itunes": {
+          "author": "Host",
+          "durationSeconds": 3661.8,
+          "explicit": true,
+          "imageUrl": "https://example.org/episode.png",
+          "episode": 2,
+          "season": 1,
+          "summary": "The <story>"
+        }
+      },
+      {
+        "id": "urn:rust:second",
+        "title": "Second",
+        "content": "Plain & clear",
+        "contentIsHtml": false,
+        "updatedAt": "not a date",
+        "enclosures": [
+          {
+            "url": "https://example.org/attachment"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "rss": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\">\n  <channel>\n    <title>Rust feed 🦀 &amp; news</title>\n    <link>https://example.org/blog?sort=desc&amp;lang=en</link>\n    <description>Assembly &lt;guide&gt;</description>\n    <language>en-US</language>\n    <copyright>All ours &lt;2026&gt;</copyright>\n    <managingEditor>rust@example.org (Léa &amp; Uma)</managingEditor>\n    <lastBuildDate>Mon, 31 Aug 2026 18:44:15 GMT</lastBuildDate>\n    <atom:link href=\"https://example.org/feed?type=main&amp;locale=en\" rel=\"self\" type=\"application/rss+xml\"/>\n    <image>\n      <url>https://example.org/feed.png</url>\n      <title>Rust feed 🦀 &amp; news</title>\n      <link>https://example.org/blog?sort=desc&amp;lang=en</link>\n    </image>\n    <category>Rust</category>\n    <category>R&amp;D</category>\n    <itunes:author>Rust news</itunes:author>\n    <itunes:summary><![CDATA[HTML <p>with ]]]]><![CDATA[> marker</p>]]></itunes:summary>\n    <itunes:explicit>false</itunes:explicit>\n    <itunes:image href=\"https://example.org/podcast.png\"/>\n    <itunes:type>serial</itunes:type>\n    <itunes:owner>\n      <itunes:name>News &amp; Co.</itunes:name>\n      <itunes:email>owner@example.org</itunes:email>\n    </itunes:owner>\n    <itunes:category text=\"Technology\"/>\n    <itunes:category text=\"News &amp; politics\"/>\n    <item>\n      <title>First &lt;launch&gt;</title>\n      <link>https://example.org/posts/one?q=a&amp;b=2</link>\n      <guid isPermaLink=\"true\">https://example.org/posts/one</guid>\n      <pubDate>Mon, 31 Aug 2026 21:00:00 GMT</pubDate>\n      <dc:creator>Rust contributor</dc:creator>\n      <category>Libraries</category>\n      <description><![CDATA[<p>A ]]]]><![CDATA[> fragment</p>]]></description>\n      <content:encoded><![CDATA[<p>First\n      item</p>]]></content:encoded>\n      <enclosure url=\"https://example.org/file.mp3?q=1&amp;b=2\" length=\"1024\" type=\"audio/mpeg\"/>\n      <itunes:author>Host</itunes:author>\n      <itunes:duration>01:01:01</itunes:duration>\n      <itunes:explicit>true</itunes:explicit>\n      <itunes:image href=\"https://example.org/episode.png\"/>\n      <itunes:episode>2</itunes:episode>\n      <itunes:season>1</itunes:season>\n      <itunes:summary><![CDATA[The <story>]]></itunes:summary>\n    </item>\n    <item>\n      <title>Second</title>\n      <guid isPermaLink=\"false\">urn:rust:second</guid>\n      <content:encoded><![CDATA[Plain & clear]]></content:encoded>\n      <enclosure url=\"https://example.org/attachment\" length=\"0\" type=\"application/octet-stream\"/>\n    </item>\n  </channel>\n</rss>",
+    "rssCompact": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\"><channel><title>Rust feed 🦀 &amp; news</title><link>https://example.org/blog?sort=desc&amp;lang=en</link><description>Assembly &lt;guide&gt;</description><language>en-US</language><copyright>All ours &lt;2026&gt;</copyright><managingEditor>rust@example.org (Léa &amp; Uma)</managingEditor><lastBuildDate>Mon, 31 Aug 2026 18:44:15 GMT</lastBuildDate><atom:link href=\"https://example.org/feed?type=main&amp;locale=en\" rel=\"self\" type=\"application/rss+xml\"/><image><url>https://example.org/feed.png</url><title>Rust feed 🦀 &amp; news</title><link>https://example.org/blog?sort=desc&amp;lang=en</link></image><category>Rust</category><category>R&amp;D</category><itunes:author>Rust news</itunes:author><itunes:summary><![CDATA[HTML <p>with ]]]]><![CDATA[> marker</p>]]></itunes:summary><itunes:explicit>false</itunes:explicit><itunes:image href=\"https://example.org/podcast.png\"/><itunes:type>serial</itunes:type><itunes:owner><itunes:name>News &amp; Co.</itunes:name><itunes:email>owner@example.org</itunes:email></itunes:owner><itunes:category text=\"Technology\"/><itunes:category text=\"News &amp; politics\"/><item><title>First &lt;launch&gt;</title><link>https://example.org/posts/one?q=a&amp;b=2</link><guid isPermaLink=\"true\">https://example.org/posts/one</guid><pubDate>Mon, 31 Aug 2026 21:00:00 GMT</pubDate><dc:creator>Rust contributor</dc:creator><category>Libraries</category><description><![CDATA[<p>A ]]]]><![CDATA[> fragment</p>]]></description><content:encoded><![CDATA[<p>First\nitem</p>]]></content:encoded><enclosure url=\"https://example.org/file.mp3?q=1&amp;b=2\" length=\"1024\" type=\"audio/mpeg\"/><itunes:author>Host</itunes:author><itunes:duration>01:01:01</itunes:duration><itunes:explicit>true</itunes:explicit><itunes:image href=\"https://example.org/episode.png\"/><itunes:episode>2</itunes:episode><itunes:season>1</itunes:season><itunes:summary><![CDATA[The <story>]]></itunes:summary></item><item><title>Second</title><guid isPermaLink=\"false\">urn:rust:second</guid><content:encoded><![CDATA[Plain & clear]]></content:encoded><enclosure url=\"https://example.org/attachment\" length=\"0\" type=\"application/octet-stream\"/></item></channel></rss>",
+    "atom": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"en-US\">\n  <id>https://example.org/feed?type=main&amp;locale=en</id>\n  <title>Rust feed 🦀 &amp; news</title>\n  <subtitle>Assembly &lt;guide&gt;</subtitle>\n  <updated>2026-08-31T18:44:15.000Z</updated>\n  <link rel=\"alternate\" href=\"https://example.org/blog?sort=desc&amp;lang=en\"/>\n  <link rel=\"self\" href=\"https://example.org/feed?type=main&amp;locale=en\" type=\"application/atom+xml\"/>\n  <logo>https://example.org/feed.png</logo>\n  <icon>https://example.org/feed.png</icon>\n  <rights>All ours &lt;2026&gt;</rights>\n  <author>\n    <name>Léa &amp; Uma</name>\n    <email>rust@example.org</email>\n    <uri>https://example.org/profile</uri>\n  </author>\n  <entry>\n    <id>https://example.org/posts/one</id>\n    <title>First &lt;launch&gt;</title>\n    <link rel=\"alternate\" href=\"https://example.org/posts/one?q=a&amp;b=2\"/>\n    <updated>2026-08-31T21:00:00.000Z</updated>\n    <published>2026-08-31T21:00:00.000Z</published>\n    <author>\n      <name>Rust contributor</name>\n    </author>\n    <category term=\"Libraries\"/>\n    <summary type=\"html\"><![CDATA[<p>A ]]]]><![CDATA[> fragment</p>]]></summary>\n    <content type=\"html\"><![CDATA[<p>First\n    item</p>]]></content>\n    <link rel=\"enclosure\" href=\"https://example.org/file.mp3?q=1&amp;b=2\" type=\"audio/mpeg\" length=\"1024\" title=\"Audio &amp; notes\"/>\n  </entry>\n  <entry>\n    <id>urn:rust:second</id>\n    <title>Second</title>\n    <updated>2026-08-31T18:44:15.000Z</updated>\n    <content type=\"text\">Plain &amp; clear</content>\n    <link rel=\"enclosure\" href=\"https://example.org/attachment\" type=\"application/octet-stream\"/>\n  </entry>\n</feed>",
+    "atomCompact": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"en-US\"><id>https://example.org/feed?type=main&amp;locale=en</id><title>Rust feed 🦀 &amp; news</title><subtitle>Assembly &lt;guide&gt;</subtitle><updated>2026-08-31T18:44:15.000Z</updated><link rel=\"alternate\" href=\"https://example.org/blog?sort=desc&amp;lang=en\"/><link rel=\"self\" href=\"https://example.org/feed?type=main&amp;locale=en\" type=\"application/atom+xml\"/><logo>https://example.org/feed.png</logo><icon>https://example.org/feed.png</icon><rights>All ours &lt;2026&gt;</rights><author><name>Léa &amp; Uma</name><email>rust@example.org</email><uri>https://example.org/profile</uri></author><entry><id>https://example.org/posts/one</id><title>First &lt;launch&gt;</title><link rel=\"alternate\" href=\"https://example.org/posts/one?q=a&amp;b=2\"/><updated>2026-08-31T21:00:00.000Z</updated><published>2026-08-31T21:00:00.000Z</published><author><name>Rust contributor</name></author><category term=\"Libraries\"/><summary type=\"html\"><![CDATA[<p>A ]]]]><![CDATA[> fragment</p>]]></summary><content type=\"html\"><![CDATA[<p>First\nitem</p>]]></content><link rel=\"enclosure\" href=\"https://example.org/file.mp3?q=1&amp;b=2\" type=\"audio/mpeg\" length=\"1024\" title=\"Audio &amp; notes\"/></entry><entry><id>urn:rust:second</id><title>Second</title><updated>2026-08-31T18:44:15.000Z</updated><content type=\"text\">Plain &amp; clear</content><link rel=\"enclosure\" href=\"https://example.org/attachment\" type=\"application/octet-stream\"/></entry></feed>",
+    "json": "{\"version\":\"https://jsonfeed.org/version/1.1\",\"title\":\"Rust feed 🦀 & news\",\"home_page_url\":\"https://example.org/blog?sort=desc&lang=en\",\"feed_url\":\"https://example.org/feed?type=main&locale=en\",\"description\":\"Assembly <guide>\",\"language\":\"en-US\",\"icon\":\"https://example.org/feed.png\",\"favicon\":\"https://example.org/feed.png\",\"authors\":[{\"name\":\"Léa & Uma\",\"url\":\"https://example.org/profile\",\"avatar\":\"https://example.org/user.png\"}],\"items\":[{\"id\":\"https://example.org/posts/one\",\"title\":\"First <launch>\",\"url\":\"https://example.org/posts/one?q=a&b=2\",\"external_url\":\"https://example.org/posts/one?q=a&b=2\",\"summary\":\"<p>A ]]> fragment</p>\",\"content_html\":\"<p>First\\nitem</p>\",\"date_published\":\"2026-08-31T21:00:00.000Z\",\"authors\":[{\"name\":\"Rust contributor\"}],\"tags\":[\"Libraries\"],\"attachments\":[{\"url\":\"https://example.org/file.mp3?q=1&b=2\",\"mime_type\":\"audio/mpeg\",\"size_in_bytes\":1024,\"duration_in_seconds\":62.5,\"title\":\"Audio & notes\"}]},{\"id\":\"urn:rust:second\",\"title\":\"Second\",\"content_text\":\"Plain & clear\",\"attachments\":[{\"url\":\"https://example.org/attachment\",\"mime_type\":\"application/octet-stream\"}]}]}",
+    "jsonPretty": "{\n  \"version\": \"https://jsonfeed.org/version/1.1\",\n  \"title\": \"Rust feed 🦀 & news\",\n  \"home_page_url\": \"https://example.org/blog?sort=desc&lang=en\",\n  \"feed_url\": \"https://example.org/feed?type=main&locale=en\",\n  \"description\": \"Assembly <guide>\",\n  \"language\": \"en-US\",\n  \"icon\": \"https://example.org/feed.png\",\n  \"favicon\": \"https://example.org/feed.png\",\n  \"authors\": [\n    {\n      \"name\": \"Léa & Uma\",\n      \"url\": \"https://example.org/profile\",\n      \"avatar\": \"https://example.org/user.png\"\n    }\n  ],\n  \"items\": [\n    {\n      \"id\": \"https://example.org/posts/one\",\n      \"title\": \"First <launch>\",\n      \"url\": \"https://example.org/posts/one?q=a&b=2\",\n      \"external_url\": \"https://example.org/posts/one?q=a&b=2\",\n      \"summary\": \"<p>A ]]> fragment</p>\",\n      \"content_html\": \"<p>First\\nitem</p>\",\n      \"date_published\": \"2026-08-31T21:00:00.000Z\",\n      \"authors\": [\n        {\n          \"name\": \"Rust contributor\"\n        }\n      ],\n      \"tags\": [\n        \"Libraries\"\n      ],\n      \"attachments\": [\n        {\n          \"url\": \"https://example.org/file.mp3?q=1&b=2\",\n          \"mime_type\": \"audio/mpeg\",\n          \"size_in_bytes\": 1024,\n          \"duration_in_seconds\": 62.5,\n          \"title\": \"Audio & notes\"\n        }\n      ]\n    },\n    {\n      \"id\": \"urn:rust:second\",\n      \"title\": \"Second\",\n      \"content_text\": \"Plain & clear\",\n      \"attachments\": [\n        {\n          \"url\": \"https://example.org/attachment\",\n          \"mime_type\": \"application/octet-stream\"\n        }\n      ]\n    }\n  ]\n}",
+    "etag": "\"14jrfrn\""
+  }
+}

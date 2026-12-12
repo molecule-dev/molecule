@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "case": "axiom_live_rust_sandbox_event",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "d488ec54aada76ca9104edc7c018bd9ea7cf285d",
+  "sourceTree": "49042407db5389c33dff1e458f21135efec8ca2f",
+  "runDate": "2026-12-10",
+  "environment": "Saved molecule Codex Cloud",
+  "scope": {
+    "eventName": "rust-runtime-conformance",
+    "anonymousIdPrefix": "rust-",
+    "eventsAccepted": 1,
+    "delivery": "The configured dataset accepted one synthetic analytics event through the shared ingestion queue"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

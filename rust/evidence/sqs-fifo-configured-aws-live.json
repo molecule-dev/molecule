@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "case": "sqs_live_fifo_orders_a_group_and_suppresses_retries",
+  "runtimeCommit": "4fc175605e0cf5a273ad5c5890db503d3cb47339",
+  "sourceTree": "a1f267e5767f51b5a88797f5c92728dfe3e7e277",
+  "environment": "Saved molecule Codex Cloud",
+  "scope": {
+    "endpoint": "AWS SQS",
+    "requiredCredentialBindingCount": 2,
+    "queuePrefix": "codex-test-rust-",
+    "fifoQueuesCreated": 1,
+    "fifoQueuesDeleted": 1,
+    "sendRequests": 3,
+    "duplicateAcceptedWithOriginalId": true,
+    "orderedDeliveriesAcknowledged": 2,
+    "groupBlockedWhileFirstDeliveryWasLeased": true,
+    "emptyAfterAcknowledgment": true
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

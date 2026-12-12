@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f1e296b15c5543242913d641596c6fc3121a3312",
+  "sourceTree": "be3227bebd36d0e2e05a5fe3247e8310dd34804e",
+  "verifiedAt": "2026-12-11T02:15:44Z",
+  "scope": "Synthetic Azure, AWS, CloudFront, and Google signed URL parameters were masked in runtime logs. Ordinary query fields, fragments, source text, and repeated redaction were checked. All three Rust redaction tests and strict Clippy passed.",
+  "cases": ["ai_tools_redact_signed_download_urls_in_runtime_output"],
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

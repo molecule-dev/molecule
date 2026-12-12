@@ -1,0 +1,23 @@
+[package]
+name = "molecule-api-database-pglite"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+flate2 = "=1.1.11"
+hex.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+percent-encoding.workspace = true
+rustix = { version = "=1.1.6", features = ["fs"] }
+serde_json.workspace = true
+sha2.workspace = true
+tar = "=0.4.46"
+tempfile = "=3.27.0"
+tokio = { workspace = true, features = ["fs", "process"] }
+
+[lints]
+workspace = true

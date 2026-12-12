@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud, SQLite and Docker PostgreSQL 16",
+  "runtimeCommit": "03f46438888e76530bb31e2891580a0d3bf34dc4",
+  "sourceTree": "53c10d756373fa870d2017c254f13c3e676133e8",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "package": "@molecule/api-resource-room-type@1.0.8",
+    "fixture": "rust/crates/room-type/tests/room-type-collections-reference.mjs"
+  },
+  "scope": "Public reads of inactive records, minimum capacity, repeated and empty filters, zero and maximum page sizes, capacity ordering, and admin validation returned matching status, errors and list data. Rejected updates left inventory unchanged. Both persisted the original collections, while Rust decoded PostgreSQL JSONB collections in returned room records. The published fixture passed after the native resource initialized the table. Native SQLite and PostgreSQL tests and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

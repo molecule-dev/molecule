@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "17055c5dd5d327c1fde612b3c5f9bdd7586540c4",
+  "sourceTree": "3c462067a5b54937977ce38a2795d186834082c8",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "credential-live",
+  "case": "configured_vapid_keys_sign_and_encrypt_to_isolated_receiver",
+  "scope": "The current Rust provider signed and encrypted a synthetic notification with the configured VAPID key pair. The isolated loopback recipient independently verified the signature, audience, public key and plaintext. The test sent the message only to that loopback recipient."
+}

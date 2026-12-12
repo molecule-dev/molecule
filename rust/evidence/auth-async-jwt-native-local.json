@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ad2cd7c527f298c92603fc8b45486ddc06ef4804",
+  "verifiedAt": "2026-12-09T02:41:35Z",
+  "environment": "molecule local Docker Compose",
+  "isolationPrefix": "rust-",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "sqlite_auth_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_auth_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  },
+  "scope": "Native auth and device-backed sessions on both databases. Runtime routes awaited an asynchronous replacement provider, rejected the earlier session, and accepted the new bearer token. The PostgreSQL suite also opened an existing TypeScript user and device schema."
+}

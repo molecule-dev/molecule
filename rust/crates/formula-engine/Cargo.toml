@@ -1,0 +1,18 @@
+[package]
+name = "molecule-api-formula-engine"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+regex-lite.workspace = true
+ryu-js = "=1.0.2"
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

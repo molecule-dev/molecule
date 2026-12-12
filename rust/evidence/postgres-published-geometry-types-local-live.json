@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "d516c4bb829c9271adb3ccc220f0db609720c1b8",
+  "sourceTree": "4a4c6f1ddf0f06f86caed8ceac7d1fcd227c0431",
+  "mode": "local-live",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_geometry_matches_published_objects_and_opaque_text",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Rust and the pinned published driver agreed on point and circle objects, line, segment, box, path and polygon text, bounded arrays, box delimiters, field metadata and nonfinite coordinates on Docker PostgreSQL under default float rendering settings. Both plain and parameterized queries passed. All twelve PostgreSQL driver comparisons and strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-database-postgresql@1.4.5",
+    "node": "24.22.3"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "440f34f4743c1f4236a9ffbfd24e540886f72a30",
+  "sourceTree": "a9c81388c007be16cc9381abca738dd2df7ba89a",
+  "cases": [
+    "sqlite_inventory_keeps_reservations_and_stock_ledger_consistent",
+    "postgres_inventory_keeps_reservations_and_stock_ledger_consistent"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-inventory@1.0.9",
+    "path": "packages/api/resources/inventory/src/routes.ts",
+    "gitBlob": "fdb498bc2c021b667c861546cdd44fcdd63fbfe0",
+    "transport": "Published Express package with the PostgreSQL bond on loopback"
+  },
+  "scope": "The published Express handlers on PostgreSQL and Rust on SQLite and PostgreSQL passed all eight routes, owner and administrator authorization, stock bounds, validation precedence, simultaneous reservations and confirmations, alerts, and the committed movement ledger. Rust also upgraded a pre-ownership schema on both databases. Every PostgreSQL test used an isolated rust-prefixed database.",
+  "referenceDifferences": [
+    {
+      "input": "Malformed UUID for reservation release or confirmation",
+      "typescriptStatus": 500,
+      "rustStatus": 400,
+      "rustErrorKey": "inventory.error.invalidReservationId"
+    }
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

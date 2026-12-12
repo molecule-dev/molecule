@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4e8356ca51373b61e51256002dc88df2116710be",
+  "sourceTree": "9f951032b9f7353443bdff5e15b2766adff979c3",
+  "verifiedAt": "2026-12-09T03:34:24Z",
+  "environment": "molecule with isolated PostgreSQL Docker and native SQLite",
+  "isolationPrefix": "rust-",
+  "scope": "Both native drivers passed the Follow and Tag route suites. Follow checked repeated pagination parameters, a signed response offset, localized failures and viewer isolation. Tag checked untrimmed supplied names, rollback after a rejected null name, unchanged slugs, admin taxonomy and owner-authorized associations.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/follow/tests/follow_contract.rs",
+          "case": "sqlite_follow_idempotence_pagination_and_viewer_scope",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/tag/tests/tag_contract.rs",
+          "case": "sqlite_tag_routes_cover_admin_taxonomy_and_owner_associations",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/follow/tests/follow_contract.rs",
+          "case": "postgres_follow_idempotence_pagination_and_viewer_scope",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/tag/tests/tag_contract.rs",
+          "case": "postgres_tag_routes_cover_admin_taxonomy_and_owner_associations",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

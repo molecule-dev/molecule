@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "c8a218b507c27aa455ecf7199dbb951dc2d17add",
+  "sourceTree": "22396e35bae36cd72038eb0a7419a5dbd8adae10",
+  "cases": ["fetch_wire_matches_published_query_header_and_text_decoding"],
+  "reference": {
+    "npm": "@molecule/api-http-fetch@1.0.4"
+  },
+  "scope": "The native and published Fetch clients received identical loopback responses and produced matching JSON after UTF-8 replacement, matching canonical and custom HTTP/1 reason phrases, and matching request headers, redirect status, response encodings and decoded bodies. The native client exposes the peer's custom phrase through response metadata and keeps its error diagnostic independent of the peer's text.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

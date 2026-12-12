@@ -122,6 +122,27 @@ jobs:
       - run: node python/scripts/sync-locales.mjs --check
       - run: node python/scripts/sync-email-templates.mjs --check
       - run: node python/scripts/sync-ai-models.mjs --check
+      - name: Use locked AWS SDK credential provider versions in npm fixtures
+        run: |
+          node --input-type=module <<'NODE'
+          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+          import { join } from 'node:path'
+
+          const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8'))
+          const overrides = Object.fromEntries(
+            Object.entries(packages)
+              .filter(([path]) => /^node_modules\/@aws-sdk\/credential-provider-[a-z-]+$/.test(path))
+              .map(([path, entry]) => [path.slice('node_modules/'.length), entry.version]),
+          )
+          if (!overrides['@aws-sdk/credential-provider-node']) {
+            throw new Error('Expected locked AWS SDK credential providers')
+          }
+          for (const name of ['native-tools', 'mail-transport', 'ocr', 'utility']) {
+            const folder = join(process.env.RUNNER_TEMP, `molecule-${name}-test`)
+            mkdirSync(folder, { recursive: true })
+            writeFileSync(join(folder, 'package.json'), JSON.stringify({ private: true, overrides }))
+          }
+          NODE
       - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 socket.io@4.8.4 engine.io@6.6.13 socket.io-adapter@2.5.8 @molecule/api-bond@1.0.5 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 pdfjs-dist@6.5.438 fast-xml-parser@5.12.1 mixpanel@0.23.0 posthog-node@5.57.1 @posthog/core@1.60.1 @molecule/api-qr-code@1.0.4 @molecule/api-staging-state@1.0.3 node-cron@4.6.0 pg@8.23.1 bullmq@5.81.3 ws@8.23.1 casbin@5.51.1 @supabase/supabase-js@2.118.0 livekit-server-sdk@2.19.2
       - run: >-
           npm install --prefix "$RUNNER_TEMP/molecule-notification-test" --package-lock=false --ignore-scripts --no-audit --no-fund
@@ -176,26 +197,11 @@ jobs:
         timeout-minutes: 10
         run: bash scripts/download-embeddinggemma-onnx.sh "$RUNNER_TEMP/molecule-models"
       - name: Install Tesseract OCR and English traineddata
-        run: |
-          if ! command -v tesseract >/dev/null || ! tesseract --list-langs | rg -qx eng; then
-            sudo apt-get update
-            sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
-          fi
+        timeout-minutes: 5
+        run: bash scripts/install-tesseract-ci.sh
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
-        run: |
-          ffmpeg_dir="$RUNNER_TEMP/molecule-ffmpeg"
-          archive="$ffmpeg_dir/ffmpeg.tar.xz"
-          mkdir -p "$ffmpeg_dir"
-          curl --fail --silent --show-error --location --connect-timeout 15 --max-time 90 \
-            --retry 2 --retry-max-time 135 --output "$archive" \
-            https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v8.1.3-2/jellyfin-ffmpeg_8.1.3-2_portable_linux64-gpl.tar.xz
-          printf '%s  %s\n' 1df84d04c4322902dba81c290508cdf3d89524d210b9fe03154bea6c4e3bfbb6 "$archive" | sha256sum --check --status
-          tar -xJf "$archive" -C "$ffmpeg_dir" ffmpeg ffprobe
-          printf '%s\n' "$ffmpeg_dir" >> "$GITHUB_PATH"
-          export PATH="$ffmpeg_dir:$PATH"
-          ffmpeg -version | sed -n '1p'
-          ffprobe -version | sed -n '1p'
+        run: bash scripts/prepare-ci-ffmpeg.sh
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           version: '0.13.9'
@@ -704,6 +710,1439 @@ jobs:
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest
           detect --source=/repo --no-git --redact --verbose
 
+  rust-parity:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      memcached-secondary:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: rust-conformance
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_MASTER_KEY: rust-conformance
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: rust-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: rust-conformance
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Rust package inventory and evidence
+        run: python3 rust/scripts/parity.py --check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - run: node rust/scripts/sync-locales.mjs --check
+      - run: node rust/scripts/sync-ai-models.mjs --check
+      - run: node rust/scripts/sync-madlad-languages.mjs --check
+      - run: node rust/scripts/sync-email-templates.mjs --check
+      - run: node rust/scripts/sync-utility-contracts.mjs --check
+      - run: node rust/scripts/sync-payroll-tax-fixture.mjs --check
+      - run: node rust/scripts/sync-ci-workflows.mjs --check
+      - name: Install Rust toolchain components
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Install the pinned native DuckDB library
+        run: |
+          tools="$RUNNER_TEMP/rust-duckdb-native"
+          mkdir -p "$tools"
+          npm pack --silent --pack-destination "$tools" @duckdb/node-bindings-linux-x64@1.4.4-r.1
+          tar -xf "$tools/duckdb-node-bindings-linux-x64-1.4.4-r.1.tgz" --strip-components=1 -C "$tools" package/libduckdb.so
+          printf 'DUCKDB_LIB_DIR=%s\nLD_LIBRARY_PATH=%s\n' "$tools" "$tools" >> "$GITHUB_ENV"
+      - name: Format, lint and run Rust contracts
+        working-directory: rust
+        run: |
+          cargo +stable fmt --all --check
+          cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings
+          cargo +stable test --workspace --all-features --locked
+      - name: Compare localized formats with the published i18n providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-i18n@1.0.6 @molecule/api-i18n-simple@1.0.3
+          export MOLECULE_TEST_I18N_CORE_JS_MODULE="$fixture/node_modules/@molecule/api-i18n/dist/index.js"
+          export MOLECULE_TEST_I18N_SIMPLE_JS_MODULE="$fixture/node_modules/@molecule/api-i18n-simple/dist/index.js"
+          cargo +stable test -p molecule-api-i18n-simple --locked --test i18n_contract special_numbers_match_published_intl_formatting -- --exact --ignored
+          TZ=Etc/UTC cargo +stable test -p molecule-api-i18n-simple --locked --test i18n_contract calendar_and_list_formats_match_published_intl -- --exact --ignored
+          cargo +stable test -p molecule-api-i18n-simple --locked --test i18n_contract translation_registry_matches_published_provider_contract -- --exact --ignored
+      - name: Compare the MADLAD sidecar protocol with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-translation-madlad@1.1.2
+          export MOLECULE_TEST_MADLAD_JS_MODULE="$fixture/node_modules/@molecule/api-ai-translation-madlad/dist/index.js"
+          cargo +stable test -p molecule-api-ai-translation-madlad --locked --test madlad_contract madlad_matches_published_language_catalog_batches_and_unicode_protection -- --exact --ignored
+      - name: Compare hosted uptime with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-uptime-molecule@1.2.0 @molecule/api-uptime@1.1.0 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_UPTIME_HOSTED_JS_MODULE="$fixture/node_modules/@molecule/api-uptime-molecule/dist/index.js"
+          cargo +stable test -p molecule-api-uptime-providers --locked --test uptime_contract hosted_uptime_matches_published_monitor_and_service_error_contracts -- --exact --ignored
+      - name: Compare in-process uptime reports with the published provider
+        working-directory: rust
+        timeout-minutes: 3
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-uptime-fetch@1.1.1 @molecule/api-uptime@1.1.0
+          export MOLECULE_TEST_UPTIME_FETCH_JS_MODULE="$fixture/node_modules/@molecule/api-uptime-fetch/dist/index.js"
+          cargo +stable test -p molecule-api-uptime-providers --locked --test uptime_contract fetch_uptime_matches_the_published_probe_reports -- --exact --ignored
+      - name: Compare push capture with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-push-capture@1.2.1 @molecule/api-activity@1.0.2
+          export MOLECULE_TEST_PUSH_CAPTURE_JS_MODULE="$fixture/node_modules/@molecule/api-push-capture/dist/index.js"
+          cargo +stable test -p molecule-api-activity-capture --locked --test push_capture_published -- --ignored
+      - name: Compare Handlebars and MJML rendering with the published providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-templating-handlebars@1.0.5 @molecule/api-templating-mjml@1.0.6
+          export MOLECULE_TEST_HANDLEBARS_JS_MODULE="$fixture/node_modules/@molecule/api-templating-handlebars/dist/index.js"
+          export MOLECULE_TEST_MJML_JS_MODULE="$fixture/node_modules/@molecule/api-templating-mjml/dist/index.js"
+          cargo +stable test -p molecule-api-templating-providers --locked --test templating_contract handlebars_matches_published_provider_for_config_and_rendering -- --exact --ignored
+          cargo +stable test -p molecule-api-templating-providers --locked --test templating_contract mjml_matches_published_constructor_bindings_and_compiled_validation -- --exact --ignored
+      - name: Compare exhausted deliveries with the published memory queue
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-queue-memory@1.0.6 @molecule/api-queue@1.1.2 @molecule/api-logger@1.0.3
+          node crates/queue/tests/memory-dead-letter-reference.mjs "$fixture"
+          MOLECULE_TEST_MEMORY_QUEUE_JS_MODULE="$fixture/node_modules/@molecule/api-queue-memory/dist/index.js" cargo +stable test -p molecule-api-queue --locked --test queue_contract memory_batch_fifo_operations_match_the_published_queue -- --exact --ignored
+      - name: Compare Google Maps and Nominatim with the published providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-geolocation-google@1.0.3 @molecule/api-geolocation-nominatim@1.0.3 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_GOOGLE_MAPS_JS_MODULE="$fixture/node_modules/@molecule/api-geolocation-google/dist/index.js"
+          cargo +stable test -p molecule-api-geolocation-google --locked --test google_contract google_maps_matches_published_queries_and_response_shapes -- --exact --ignored
+          export MOLECULE_TEST_NOMINATIM_JS_MODULE="$fixture/node_modules/@molecule/api-geolocation-nominatim/dist/index.js"
+          cargo +stable test -p molecule-api-geolocation-open --locked --test open_geolocation_contract nominatim_matches_the_published_provider_against_loopback -- --exact --ignored
+      - name: Compare the published OpenWeather provider against loopback
+        working-directory: rust
+        timeout-minutes: 3
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-weather-openweather@1.0.3 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_OPENWEATHER_JS_MODULE="$fixture/node_modules/@molecule/api-weather-openweather/dist/index.js"
+          cargo +stable test -p molecule-api-weather --locked --test openweather_contract openweather_matches_the_published_one_call_contract_and_setup_metadata -- --exact --ignored
+      - name: Compare the published GitHub and GitLab OAuth providers against loopback
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-github@1.2.5 @molecule/api-oauth-gitlab@1.2.4 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-oauth@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_GITHUB_OAUTH_JS_MODULE="$fixture/node_modules/@molecule/api-oauth-github/dist/index.js"
+          export MOLECULE_TEST_GITLAB_OAUTH_JS_MODULE="$fixture/node_modules/@molecule/api-oauth-gitlab/dist/index.js"
+          cargo +stable test -p molecule-api-oauth-external --locked --test github_contract github_matches_published_profiles_grant_errors_and_setup_metadata -- --exact --ignored
+          cargo +stable test -p molecule-api-oauth-gitlab --locked --test oauth_contract gitlab_matches_the_published_oauth_provider_against_loopback -- --exact --ignored
+      - name: Compare Slack OpenID Connect with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-slack@1.0.0 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_SLACK_OAUTH_JS_MODULE="$fixture/node_modules/@molecule/api-oauth-slack/dist/index.js"
+          cargo +stable test -p molecule-api-oauth-external --locked --test slack_contract slack_matches_the_typescript_provider_against_loopback -- --exact --ignored
+      - name: Compare published Apple OAuth exchange, refresh, and key rotation
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-apple@1.0.8 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4 @molecule/api-oauth@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_APPLE_OAUTH_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-oauth-apple --locked --test apple_oauth_contract apple_matches_published_form_post_exchange_refresh_and_key_rotation -- --exact --ignored
+      - name: Compare published Discord, Facebook, Google, LinkedIn, and X OAuth providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-discord@1.0.0 @molecule/api-oauth-facebook@1.0.0 @molecule/api-oauth-google@1.2.4 @molecule/api-oauth-linkedin@1.0.0 @molecule/api-oauth-twitter@1.2.4 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4 @molecule/api-oauth@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_SOCIAL_OAUTH_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-oauth-external --locked --test oauth_contract social_oauth_matches_published_providers_against_loopback -- --exact --ignored
+      - name: Compare Microsoft OAuth token refresh and Graph profiles with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-microsoft@1.0.6 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4 @molecule/api-oauth@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_MICROSOFT_OAUTH_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-oauth-external --locked --test oauth_contract microsoft_matches_published_token_refresh_and_graph_profiles -- --exact --ignored
+      - name: Compare the published generic OAuth client against loopback
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-client-generic@1.0.4 @molecule/api-oauth-client@1.0.2
+          export MOLECULE_TEST_GENERIC_OAUTH_JS_MODULE="$fixture/node_modules/@molecule/api-oauth-client-generic/dist/index.js"
+          cargo +stable test -p molecule-api-oauth-external --locked --test generic_contract generic_oauth_matches_published_authorization_exchange_and_resource_contracts -- --exact --ignored
+      - name: Compare MIME and delivery envelopes with the published SES provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-emails-ses@1.0.12 @molecule/api-emails@1.0.4 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_SES_JS_MODULE="$fixture/node_modules/@molecule/api-emails-ses/dist/index.js"
+          cargo +stable test -p molecule-api-aws-services --locked --test ses_contract ses_matches_the_published_provider_for_mime_and_delivery_envelopes -- --exact --ignored
+      - name: Compare Textract request bytes, line results, and failures with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-textract@1.1.0 @molecule/api-ocr@1.1.1 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_TEXTRACT_JS_MODULE="$fixture/node_modules/@molecule/api-ocr-textract/dist/index.js"
+          cargo +stable test -p molecule-api-aws-services --locked --test aws_contract textract_matches_published_document_and_line_contract -- --exact --ignored
+      - name: Compare Amazon Translate payloads and usage with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-translation-amazon@1.1.1 @molecule/api-ai-translation@1.1.1 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_AMAZON_TRANSLATE_JS_MODULE="$fixture/node_modules/@molecule/api-ai-translation-amazon/dist/index.js"
+          cargo +stable test -p molecule-api-aws-services --locked --test aws_contract amazon_translate_matches_published_payloads_usage_and_errors -- --exact --ignored
+      - name: Compare Mailgun delivery and sandbox outcomes with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-emails-mailgun@1.0.12 @molecule/api-emails@1.0.4 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_MAILGUN_JS_MODULE="$fixture/node_modules/@molecule/api-emails-mailgun/dist/index.js"
+          cargo +stable test -p molecule-api-email --locked --test http_email_contract mailgun_matches_published_acceptance_and_sandbox_behavior -- --exact --ignored
+      - name: Compare Mixpanel events and profiles with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-mixpanel@1.0.5 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_MIXPANEL_JS_MODULE="$fixture/node_modules/@molecule/api-analytics-mixpanel/dist/index.js"
+          cargo +stable test -p molecule-api-analytics-mixpanel --locked --test mixpanel_contract mixpanel_matches_published_event_and_profile_operations -- --exact --ignored
+      - name: Compare retry identity with the published PostHog provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-posthog@1.0.4 posthog-node@5.57.1 @posthog/core@1.72.1 @molecule/api-analytics@1.1.2 @molecule/api-secrets@1.0.2
+          timeout 25s node crates/analytics-posthog/tests/posthog-retry-reference.mjs "$fixture/node_modules/@molecule/api-analytics-posthog/dist/index.js"
+      - name: Compare Molecule vault behavior with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-secrets-molecule@1.0.5
+          export MOLECULE_TEST_PUBLISHED_VAULT_MODULE="$fixture/node_modules/@molecule/api-secrets-molecule/dist/index.js"
+          cargo +stable test -p molecule-api-secrets-molecule --locked --test vault_contract -- --ignored
+      - name: Compare QR encoding with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-qr-code@1.0.4
+          export MOLECULE_TEST_QR_CODE_JS_MODULE="$fixture/node_modules/@molecule/api-qr-code/dist/index.js"
+          cargo +stable test -p molecule-api-qr-code --locked --test published_encoding -- --ignored
+      - name: Compare RGBA pixels and HTTP with the published image compositor
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-image-compositor@1.0.5
+          MOLECULE_TEST_COMPOSITOR_PACKAGE_DIR="$fixture" cargo +stable test -p molecule-api-image-compositor --locked --test compositor_contract -- --ignored
+      - name: Compare formula criteria and function resolution with the published sheet engine
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-formula-engine@1.0.4
+          MOLECULE_TEST_FORMULA_JS_DIR="$fixture" cargo +stable test -p molecule-api-formula-engine --locked --test formula_contract -- --ignored
+      - name: Compare rendering and job state with the published animation renderer
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-animation-renderer@1.0.7
+          export MOLECULE_TEST_ANIMATION_JS_MODULE="$fixture/node_modules/@molecule/api-animation-renderer/dist/index.js"
+          cargo +stable test -p molecule-api-utilities --locked --test lottie_contract -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test animation_queue_contract -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test animation_handler_contract -- --ignored
+      - name: Compare canvas rendering and HTTP behavior with the published renderer
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-canvas-render@1.0.6
+          export MOLECULE_TEST_CANVAS_RENDER_JS_MODULE="$fixture/node_modules/@molecule/api-canvas-render/dist/index.js"
+          cargo +stable test -p molecule-api-canvas-render --locked --test raster_contract --test vector_contract -- --ignored
+      - name: Compare metadata and links with the published Readability provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-web-content-readability@1.2.0 @molecule/api-web-content@1.1.1
+          export MOLECULE_TEST_READABILITY_JS_MODULE="$fixture/node_modules/@molecule/api-web-content-readability/dist/index.js"
+          cargo +stable test -p molecule-api-web-content-readability --locked --test readability_contract readability_matches_published_metadata_and_link_whitespace -- --exact --ignored
+      - name: Compare Axum CORS with the published Hono and Express providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-middleware-cors@1.1.0 @molecule/api-middleware-cors-hono@1.0.0 @molecule/api-middleware-cors-express@1.0.6
+          export MOLECULE_TEST_CORS_JS_PACKAGES="$fixture/node_modules/@molecule"
+          cargo +stable test -p molecule-api --locked --test cors_contract cors_matches_published_providers_over_the_axum_adapter -- --exact --ignored
+      - name: Compare JSON, form, and multipart parsing with the published Express body parser
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-middleware-body-parser-express@2.1.2 express@5.3.0
+          export MOLECULE_TEST_EXPRESS_BODY_JS_MODULE="$fixture/node_modules/@molecule/api-middleware-body-parser-express/dist/index.js"
+          cargo +stable test -p molecule-api --locked --test compressed_body_contract -- --ignored
+          cargo +stable test -p molecule-api --locked --test form_contract forms_and_json_factory_match_the_published_express_provider -- --exact --ignored
+          cargo +stable test -p molecule-api --locked --test upload_contract multipart_contract_matches_the_published_express_provider -- --exact --ignored
+      - name: Compare vision OCR responses with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-llm@1.1.2 @molecule/api-ai@1.6.3 @molecule/api-ocr@1.1.1
+          export MOLECULE_TEST_LLM_OCR_JS_MODULE="$fixture/node_modules/@molecule/api-ocr-llm/dist/index.js"
+          cargo +stable test -p molecule-api-ai-text --locked --test ocr_contract llm_ocr_matches_published_transcription_and_safe_model_errors -- --exact --ignored
+      - name: Compare streamed TeleOCR and structured output with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-teleocr@1.0.2 @molecule/api-ai-local@1.0.11 @molecule/api-ai@1.6.3 @molecule/api-ocr@1.1.1
+          export MOLECULE_TEST_TELEOCR_JS_MODULES="$fixture/node_modules"
+          TELEOCR_MODEL= cargo +stable test -p molecule-api-ai-text --locked --test teleocr_contract teleocr_matches_published_streaming_transcription_and_structured_outputs -- --exact --ignored
+          TELEOCR_MODEL=rust-configured-vllm-model cargo +stable test -p molecule-api-ai-text --locked --test teleocr_contract teleocr_matches_published_streaming_transcription_and_structured_outputs -- --exact --ignored
+      - name: Compare SMS request and delivery handling with the published providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-sms-vonage@1.0.3 @molecule/api-sms-twilio@1.0.3 nock@14.0.12
+          timeout 30s node crates/sms-vonage/tests/vonage-reference.mjs "$fixture/node_modules/@molecule/api-sms-vonage/dist/index.js"
+          timeout 30s node crates/sms-twilio/tests/twilio-reference.mjs "$fixture/node_modules/@molecule/api-sms-twilio/dist/index.js"
+      - name: Compare readings validation and live routes with the published resource
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-readings@1.1.0 @molecule/api-database-postgresql@1.4.5
+          export MOLECULE_TEST_READINGS_JS_MODULE="$fixture/node_modules/@molecule/api-resource-readings/dist/index.js"
+          export MOLECULE_TEST_READINGS_PG_JS_MODULE="$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          cargo +stable test -p molecule-api-readings --locked --test readings_contract readings_http_validation_matches_the_published_schemas -- --exact --ignored
+          cargo +stable test -p molecule-api-readings --locked --test readings_contract readings_lifecycle_matches_published_express_on_live_databases -- --exact --ignored
+          cargo +stable test -p molecule-api-readings --locked --test readings_contract postgres_readings_interoperate_with_published_service_in_one_schema -- --exact --ignored
+      - name: Compare live SSE events with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-realtime-sse@1.0.4
+          export MOLECULE_TEST_SSE_JS_MODULE="$fixture/node_modules/@molecule/api-realtime-sse/dist/index.js"
+          cargo +stable test -p molecule-api-realtime --locked --test sse_contract sse_http_events_match_the_published_provider -- --exact --ignored
+      - name: Compare cron lifecycle with the published node-cron provider
+        working-directory: rust
+        env:
+          TZ: America/New_York
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-cron-node-cron@1.0.5
+          export MOLECULE_TEST_NODE_CRON_JS_MODULE="$fixture/node_modules/@molecule/api-cron-node-cron/dist/index.js"
+          cargo +stable test -p molecule-api-cron-tokio --locked --test cron_contract cron_matches_published_provider_for_timezones_and_lifecycle -- --exact --ignored
+      - name: Compare Cloudflare trigger gating with the published scheduler
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-scheduler-cloudflare@1.0.6
+          export MOLECULE_TEST_CLOUDFLARE_SCHEDULER_JS_MODULE="$fixture/node_modules/@molecule/api-scheduler-cloudflare/dist/index.js"
+          cargo +stable test -p molecule-api-scheduler-default --locked --test cloudflare_contract cloudflare_scheduler_matches_published_trigger_gating_and_status -- --exact --ignored
+      - name: Compare Rust HTTP with the published core and fetch provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4
+          export MOLECULE_TEST_FETCH_JS_MODULE="$fixture/node_modules/@molecule/api-http-fetch/dist/index.js"
+          cargo +stable test -p molecule-api-http --locked --test http_contract fetch_wire_matches_published_query_header_and_text_decoding -- --exact --ignored
+          export MOLECULE_TEST_CORE_HTTP_JS_MODULE="$fixture/node_modules/@molecule/api-http/dist/index.js"
+          cargo +stable test -p molecule-api-http --locked --test http_contract application_fallback_matches_published_core_content_decoding -- --exact --ignored
+      - name: Compare console activity output with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-activity-console@1.0.3 @molecule/api-logger@1.0.3
+          export MOLECULE_TEST_ACTIVITY_JS_PACKAGES="$fixture/node_modules/@molecule"
+          cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract console_activity_matches_the_published_metadata_contract -- --exact --ignored
+      - name: Compare scoped permissions with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-permissions-custom@1.0.5
+          export MOLECULE_TEST_PERMISSIONS_JS_MODULE="$fixture/node_modules/@molecule/api-permissions-custom/dist/index.js"
+          cargo +stable test -p molecule-api-permissions-custom --locked --test permissions_contract scoped_permissions_match_the_published_role_and_condition_contract -- --exact --ignored
+      - name: Compare Casbin roles and file policies with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-permissions-casbin@1.0.5
+          export MOLECULE_TEST_CASBIN_JS_MODULE="$fixture/node_modules/@molecule/api-permissions-casbin/dist/index.js"
+          cargo +stable test -p molecule-api-permissions-casbin --locked --test permissions_contract casbin_matches_published_role_lifecycle_and_file_model_precedence -- --exact --ignored
+      - name: Compare Axiom ingest acknowledgments with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-axiom@1.0.4 @molecule/api-logger-axiom@1.0.5
+          export MOLECULE_TEST_AXIOM_JS_MODULE="$fixture/node_modules/@molecule/api-analytics-axiom/dist/index.js"
+          export MOLECULE_TEST_AXIOM_PROVIDERS_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_matches_published_rejected_record_counts_on_loopback -- --exact --ignored
+          cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_raw_ingest_matches_published_stamping_filter_and_counters -- --exact --ignored
+          cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_analytics_and_logger_match_published_event_shapes -- --exact --ignored
+      - name: Compare PostHog event identity, privacy, and retries with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-posthog@1.0.4 @molecule/api-analytics@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_POSTHOG_JS_MODULE="$fixture/node_modules/@molecule/api-analytics-posthog/dist/index.js"
+          cargo +stable test -p molecule-api-analytics-posthog --locked --test posthog_contract posthog_buffered_provider_matches_published_event_privacy_and_identity -- --exact --ignored
+          node crates/analytics-posthog/tests/posthog-retry-reference.mjs "$MOLECULE_TEST_POSTHOG_JS_MODULE"
+      - name: Compare Sentry event delivery with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-error-tracking-sentry@1.0.3
+          export MOLECULE_TEST_SENTRY_JS_MODULE="$fixture/node_modules/@molecule/api-error-tracking-sentry/dist/index.js"
+          cargo +stable test -p molecule-api-error-tracking --locked --test tracking_contract sentry_events_match_the_published_application_contract -- --exact --ignored
+      - name: Compare lifecycle readiness routing with the published Express provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-process-lifecycle-express@1.3.5 express@5.2.1
+          export MOLECULE_TEST_EXPRESS_LIFECYCLE_JS_MODULE="$fixture/node_modules/@molecule/api-process-lifecycle-express/dist/index.js"
+          cargo +stable test -p molecule-api-process-lifecycle-axum --locked --test lifecycle_contract draining_readiness_headers_match_the_published_express_routes -- --exact --ignored
+      - name: Compare native testing fixtures and HTTP dispatch with the published packages
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-testing@1.0.4 @molecule/api-mock-server@1.2.2
+          export MOLECULE_TEST_FIXTURES_JS_MODULE="$fixture/node_modules/@molecule/api-testing/dist/index.js"
+          export MOLECULE_TEST_MOCK_SERVER_JS_MODULE="$fixture/node_modules/@molecule/api-mock-server/dist/index.js"
+          cargo +stable test -p molecule-api-testing --locked --test testing_contract fixtures_and_database_mocks_match_the_published_testing_contract -- --exact --ignored
+          cargo +stable test -p molecule-api-testing --locked --test testing_contract helpers_and_mock_providers_match_the_published_testing_contract -- --exact --ignored
+          cargo +stable test -p molecule-api-testing --locked --test mock_server_contract -- --ignored
+      - name: Compare the file audit bond with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-audit-file@1.0.4
+          export MOLECULE_TEST_AUDIT_FILE_JS_MODULE="$fixture/node_modules/@molecule/api-audit-file/dist/index.js"
+          cargo +stable test -p molecule-api-audit-providers --locked --test audit_contract file_audit_and_published_provider_share_ndjson_and_exports -- --exact --ignored
+      - name: Compare queued webhook scheduling with the published provider
+        working-directory: rust
+        timeout-minutes: 3
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-webhook-queue@1.0.5
+          timeout 15s node crates/webhook-dispatch/tests/queue-reference.mjs \
+            "$fixture/node_modules/@molecule/api-webhook-queue/dist/index.js"
+      - name: Compare the Elasticsearch wire contract with the published provider
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-search-elasticsearch@1.0.7 @elastic/elasticsearch@9.5.1
+          export MOLECULE_TEST_ELASTICSEARCH_JS_MODULE="$fixture/node_modules/@molecule/api-search-elasticsearch/dist/index.js"
+          cargo +stable test -p molecule-api-search --locked --test elasticsearch_contract elasticsearch_published_provider_uses_the_same_search_and_index_protocol -- --ignored --exact
+      - name: Compare shared SQLite search indexes with the published provider
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --no-audit --no-fund --no-package-lock @molecule/api-search-sqlite@1.0.2 @molecule/api-database-sqlite@1.5.0 @molecule/api-database@1.4.0 better-sqlite3@13.0.3
+          export MOLECULE_TEST_SEARCH_SQLITE_PACKAGE_DIR="$fixture"
+          cargo +stable test -p molecule-api-search --locked --test database_search_contract sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider -- --exact --ignored
+      - name: Exchange SQLite archives with the published provider
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          if ! command -v sqlite3 >/dev/null; then
+            sudo apt-get -o APT::Update::Error-Mode=any update
+            sudo apt-get install -y sqlite3
+          fi
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-project-archive-external-state-sqlite@1.0.4
+          export MOLECULE_TEST_SQLITE_ARCHIVE_JS_MODULE="$fixture/node_modules/@molecule/api-project-archive-external-state-sqlite/dist/index.js"
+          cargo +stable test -p molecule-api-project-archive-external-state-sqlite --locked --test sqlite_state_contract sqlite_archives_round_trip_with_the_published_provider -- --ignored --exact
+      - name: Compare firmware report cache headers with the published resource
+        working-directory: rust
+        timeout-minutes: 3
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-firmware@1.1.1 express@5.3.0
+          timeout 15s node crates/firmware/tests/firmware-http-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-firmware/dist/index.js"
+      - name: Compare Markdown front matter and directories with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-content-markdown@1.0.3
+          export MOLECULE_TEST_MARKDOWN_JS_MODULE="$fixture/node_modules/@molecule/api-content-markdown/dist/index.js"
+          cargo +stable test -p molecule-api-content-markdown --locked --test content_contract front_matter_calendar_and_whitespace_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-content-markdown --locked --test content_contract directory_scan_matches_published_unicode_extensions_and_duplicate_paths -- --exact --ignored
+      - name: Compare filesystem uploads with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-uploads-filesystem@1.2.2
+          export MOLECULE_TEST_UPLOADS_FILESYSTEM_JS_MODULE="$fixture/node_modules/@molecule/api-uploads-filesystem/dist/index.js"
+          cargo +stable test -p molecule-api-uploads-filesystem --locked --test filesystem_contract disk_uploads_match_published_file_metadata_and_lifecycle -- --exact --ignored
+      - name: Compare LLM classification and summarization with the published providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-classification-llm@1.0.5 @molecule/api-ai-classification@1.0.4 @molecule/api-ai-summarization-llm@1.1.4 @molecule/api-ai-summarization@1.1.2 @molecule/api-ai@1.6.3 @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6
+          export MOLECULE_TEST_CLASSIFICATION_LLM_JS_MODULE="$fixture/node_modules/@molecule/api-ai-classification-llm/dist/index.js"
+          export MOLECULE_TEST_SUMMARIZATION_LLM_JS_MODULE="$fixture/node_modules/@molecule/api-ai-summarization-llm/dist/index.js"
+          cargo +stable test -p molecule-api-ai-text --locked --test text_contract classifier_matches_published_prompt_routing_and_score_contracts -- --exact --ignored
+          cargo +stable test -p molecule-api-ai-text --locked --test text_contract summarizer_matches_published_text_and_prompt_contracts -- --exact --ignored
+      - name: Compare hosted summarization with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-summarization-molecule@1.1.2 @molecule/api-ai-summarization@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_HOSTED_SUMMARIZATION_JS_MODULE="$fixture/node_modules/@molecule/api-ai-summarization-molecule/dist/index.js"
+          cargo +stable test -p molecule-api-ai-text --locked --test hosted_contract hosted_summarization_matches_the_published_gateway -- --exact --ignored
+      - name: Compare ElevenLabs speech and streaming with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-speech-elevenlabs@1.0.4 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_ELEVENLABS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-speech-elevenlabs/dist/index.js"
+          cargo +stable test -p molecule-api-ai-speech-elevenlabs --locked --test elevenlabs_contract elevenlabs_matches_published_speech_streaming_and_voice_contracts -- --exact --ignored
+      - name: Compare OpenAI image generation and editing with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-image-generation-openai@1.0.4 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_OPENAI_IMAGE_JS_MODULE="$fixture/node_modules/@molecule/api-ai-image-generation-openai/dist/index.js"
+          cargo +stable test -p molecule-api-image-generation --locked --test openai_contract openai_images_match_published_generation_edit_and_retry_contracts -- --exact --ignored
+      - name: Compare MiniMax image generation and editing with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-image-generation-minimax@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_MINIMAX_IMAGE_JS_MODULE="$fixture/node_modules/@molecule/api-ai-image-generation-minimax/dist/index.js"
+          cargo +stable test -p molecule-api-image-generation --locked --test minimax_contract minimax_images_match_published_requests_and_failure_statuses -- --exact --ignored
+      - name: Compare DeepL translation and metadata with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-translation-deepl@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_DEEPL_JS_MODULE="$fixture/node_modules/@molecule/api-ai-translation-deepl/dist/index.js"
+          cargo +stable test -p molecule-api-translation-deepl --locked --test deepl_contract deepl_matches_published_batches_options_retries_and_metadata -- --exact --ignored
+      - name: Compare LLM translation with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-translation-llm@1.1.3 @molecule/api-ai@1.6.3 @molecule/api-ai-translation@1.1.1
+          export MOLECULE_TEST_LLM_TRANSLATION_JS_MODULE="$fixture/node_modules/@molecule/api-ai-translation-llm/dist/index.js"
+          cargo +stable test -p molecule-api-ai-text --locked --test translation_contract llm_translation_matches_published_batch_routing_prompts_and_catalog -- --exact --ignored
+      - name: Compare Alibaba chat controls and usage with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-alibaba@1.3.1 @molecule/api-ai@1.6.3 @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_ALIBABA_JS_MODULE="$fixture/node_modules/@molecule/api-ai-alibaba/dist/index.js"
+          cargo +stable test -p molecule-api-ai-openai --locked --test alibaba_contract alibaba_matches_published_chat_controls_and_usage -- --exact --ignored
+          cargo +stable test -p molecule-api-ai-openai --locked --lib alibaba::tests::alibaba_responses_matches_published_usage_and_replay -- --exact --ignored
+      - name: Compare embeddings with the published OpenAI, Gemini and Molecule providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-embeddings-openai@1.0.7 @molecule/api-ai-embeddings-gemini@1.0.4 @molecule/api-ai-embeddings-molecule@1.1.4
+          export MOLECULE_TEST_OPENAI_EMBEDDINGS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-embeddings-openai/dist/index.js"
+          export MOLECULE_TEST_GEMINI_EMBEDDINGS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-embeddings-gemini/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_EMBEDDINGS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-embeddings-molecule/dist/index.js"
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract openai_gateway_matches_the_published_embedding_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract openai_keyless_batches_and_refusals_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_multimodal_payload_and_usage_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_bounded_vendor_errors_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_gateway_controls_and_task_prefixes_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract molecule_hosted_embedding_contract_matches_the_published_provider -- --exact --ignored
+      - name: Compare hosted search, moderation, geocoding and rendering with the published providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock \
+            @molecule/api-web-search-molecule@1.1.3 @molecule/api-content-moderation-molecule@1.1.4 \
+            @molecule/api-geolocation-molecule@1.1.2 @molecule/api-document-text-molecule@1.1.1 \
+            @molecule/api-pdf-molecule@1.1.2 @molecule/api-screenshots-molecule@1.1.3 \
+            @molecule/api-image-molecule@1.1.1
+          export MOLECULE_TEST_MOLECULE_WEB_SEARCH_JS_MODULE="$fixture/node_modules/@molecule/api-web-search-molecule/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_MODERATION_JS_MODULE="$fixture/node_modules/@molecule/api-content-moderation-molecule/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_GEOLOCATION_JS_MODULE="$fixture/node_modules/@molecule/api-geolocation-molecule/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_DOCUMENT_TEXT_JS_MODULE="$fixture/node_modules/@molecule/api-document-text-molecule/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_PDF_JS_MODULE="$fixture/node_modules/@molecule/api-pdf-molecule/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_SCREENSHOTS_JS_MODULE="$fixture/node_modules/@molecule/api-screenshots-molecule/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_IMAGE_JS_MODULE="$fixture/node_modules/@molecule/api-image-molecule/dist/index.js"
+          cargo +stable test -p molecule-api-web-search --locked --test web_search_contract hosted_search_matches_the_published_wire_and_setup_contract -- --exact --ignored
+          cargo +stable test -p molecule-api-moderation --locked --test classifier_contract hosted_classifier_matches_published_wire_failures_and_setup -- --exact --ignored
+          cargo +stable test -p molecule-api-geolocation-open --locked --test molecule_contract hosted_geocoding_matches_published_wire_coordinates_distance_and_setup -- --exact --ignored
+          cargo +stable test -p molecule-api-document-text-providers --locked --test document_contract hosted_document_text_matches_published_requests_refusals_and_metadata -- --exact --ignored
+          cargo +stable test -p molecule-api-render-hosted --locked --test hosted_contract hosted_pdf_matches_published_operations_limits_and_local_metadata -- --exact --ignored
+          cargo +stable test -p molecule-api-render-hosted --locked --test hosted_contract hosted_screenshot_matches_published_sources_formats_limits_and_refusals -- --exact --ignored
+          cargo +stable test -p molecule-api-render-hosted --locked --test hosted_contract hosted_image_operations_match_the_published_gateway -- --exact --ignored
+      - name: Compare Polygon equity prices with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-equity-prices-polygon@1.0.5
+          export MOLECULE_TEST_POLYGON_JS_MODULE="$fixture/node_modules/@molecule/api-equity-prices-polygon/dist/index.js"
+          cargo +stable test -p molecule-api-equity-prices --locked --test equity_contract polygon_matches_published_market_data_and_rate_limit_hints -- --exact --ignored
+      - name: Compare Pino and Winston transport formats with the published providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-logger-winston@1.0.5 @molecule/api-logger-pino@1.0.5
+          export MOLECULE_TEST_WINSTON_JS_MODULE="$fixture/node_modules/@molecule/api-logger-winston/dist/index.js"
+          export MOLECULE_TEST_PINO_JS_MODULE="$fixture/node_modules/@molecule/api-logger-pino/dist/index.js"
+          cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract winston -- --ignored
+          cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract pino_matches_published -- --ignored
+      - name: Compare environment validation with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-config-env@1.1.0
+          export MOLECULE_TEST_CONFIG_ENV_JS_MODULE="$fixture/node_modules/@molecule/api-config-env/dist/index.js"
+          cargo +stable test -p molecule-api-config-env --locked --test config_contract env_config_pattern_checks_match_published_lookarounds_and_backreferences -- --exact --ignored
+          cargo +stable test -p molecule-api-config-env --locked --test config_contract env_config_numeric_constraints_match_published_radix_and_decimal_coercion -- --exact --ignored
+      - name: Compare Doppler write and cache behavior with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-secrets-doppler@1.0.4
+          timeout 30s node crates/secrets-doppler/tests/doppler-write-cache-reference.mjs \
+            "$fixture/node_modules/@molecule/api-secrets-doppler/dist/index.js"
+      - name: Compare intercepted HTTP requests with the published Axios bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-http-axios@1.0.6
+          export MOLECULE_TEST_AXIOS_JS_MODULE="$fixture/node_modules/@molecule/api-http-axios/dist/index.js"
+          cargo +stable test -p molecule-api-http --locked --test interceptors_contract intercepted_client_matches_published_axios_hooks_and_same_origin_redirects -- --exact --ignored
+      - name: Compare JWT restrictions and signatures with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-jwt@1.1.0 @molecule/api-jwt-jsonwebtoken@1.0.6 @molecule/api-bond@1.0.5
+          export MOLECULE_TEST_CORE_JWT_JS_SESSION="$fixture/node_modules/@molecule/api-jwt/dist/session.js"
+          export MOLECULE_TEST_JWT_JS_MODULE="$fixture/node_modules/@molecule/api-jwt-jsonwebtoken/dist/index.js"
+          cargo +stable test -p molecule-api-jwt-jsonwebtoken --locked --test jwt_contract -- --ignored
+      - name: Compare legacy TOTP verification with the TypeScript provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock otplib@13.5.0 qrcode@1.5.4
+          cp ../packages/api/bonds/two-factor/otplib/src/provider.ts "$fixture/provider.mts"
+          export MOLECULE_TEST_LEGACY_TOTP_JS_MODULE="$fixture/provider.mts"
+          cargo +stable test -p molecule-api-two-factor --locked --test totp_contract totp_legacy_verification_matches_the_upstream_provider -- --exact --ignored
+      - name: Compare Stripe billing and Connect contracts with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-payments-stripe@1.2.14
+          export MOLECULE_TEST_STRIPE_JS_MODULE="$fixture/node_modules/@molecule/api-payments-stripe/dist/index.js"
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_usage_overage_matches_published_idempotent_invoice_items -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_off_session_charge_matches_published_settlement_and_declines -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_subscription_updates_match_published_seat_and_proration_options -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_account_status_matches_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_onboarding_matches_published_http_payloads -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_money_requests_match_published_account_scoping -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_signed_event_normalization_matches_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_subscription_webhooks_match_published_entitlement_projection -- --exact --ignored
+      - name: Compare proxy resolution with the published proxy-agent utility
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-proxy-agent@1.1.2
+          export MOLECULE_TEST_PROXY_AGENT_JS_MODULE="$fixture/node_modules/@molecule/api-proxy-agent/dist/index.js"
+          cargo +stable test -p molecule-api-http --locked --test proxy_agent_contract proxy_resolution_and_pool_options_match_the_published_provider -- --exact --ignored
+      - name: Compare Git discovery and restoration checks with the published workspace utility
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-git-workspace@1.0.4
+          export MOLECULE_TEST_GIT_WORKSPACE_JS_MODULE="$fixture/node_modules/@molecule/api-git-workspace/dist/index.js"
+          cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_discovery_matches_published_partial_mirror_and_link_reporting -- --exact --ignored
+          cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_bundle_integrity_matches_published_restore_verification -- --exact --ignored
+          cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_restore_matches_published_branches_detached_head_and_unborn_head -- --exact --ignored
+          cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract remote_head_checks_match_live_offsite_and_workspace_mirror_behavior -- --exact --ignored
+          cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_reconstruction_matches_published_gate -- --exact --ignored
+      - name: Prepare FFmpeg for media streaming tests
+        timeout-minutes: 5
+        run: bash scripts/prepare-ci-ffmpeg.sh
+      - name: Run live FFmpeg media streaming contract
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-media-streaming-hls@1.1.3
+          export MOLECULE_TEST_HLS_JS_MODULE="$fixture/node_modules/@molecule/api-media-streaming-hls/dist/index.js"
+          cargo +stable test -p molecule-api-media-streaming --locked --test streaming_contract hls_live_ffmpeg_segments_and_transcodes_local_media -- --exact --ignored
+          export MOLECULE_TEST_FFMPEG="$(command -v ffmpeg)"
+          cargo +stable test -p molecule-api-video-render --locked --test video_contract video_ffmpeg_renders_local_fixture_and_preserves_completed_output -- --exact --ignored
+      - name: Compare MiniMax video tasks with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-video-generation-minimax@1.1.0
+          export MOLECULE_TEST_MINIMAX_VIDEO_JS_MODULE="$fixture/node_modules/@molecule/api-ai-video-generation-minimax/dist/index.js"
+          cargo +stable test -p molecule-api-video-generation --locked --test minimax_contract minimax_video_matches_published_tasks_and_safe_diagnostics -- --exact --ignored
+      - name: Compare video render HTTP handlers with the published package
+        working-directory: rust
+        run: |
+          video_fixture="$(mktemp -d)"
+          trap 'rm -rf "$video_fixture"' EXIT
+          npm install --prefix "$video_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-video-render@2.0.4 @molecule/api-queue-memory@1.0.6
+          export MOLECULE_TEST_VIDEO_RENDER_JS_MODULE="$video_fixture/node_modules/@molecule/api-video-render/dist/index.js"
+          cargo +stable test -p molecule-api-video-render --locked --test video_web_contract video_http_confines_inputs_and_matches_the_status_contract -- --exact
+      - name: Compare default Hono bonds and server with the published packages
+        working-directory: rust
+        run: |
+          defaults_fixture="$(mktemp -d)"
+          trap 'rm -rf "$defaults_fixture"' EXIT
+          npm install --prefix "$defaults_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-bonds-default-hono@1.0.0 @molecule/api-server-default-hono@1.0.1
+          export MOLECULE_TEST_DEFAULT_HONO_JS_MODULE="$defaults_fixture/node_modules/@molecule/api-bonds-default-hono/dist/index.js"
+          export MOLECULE_TEST_SERVER_HONO_JS_MODULE="$defaults_fixture/node_modules/@molecule/api-server-default-hono/dist/index.js"
+          cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract portable_default_bonds_and_routes_match_the_published_hono_inventory -- --ignored --exact
+          cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract portable_server_matches_published_before_parser_and_fetch_responses -- --ignored --exact
+      - name: Compare audio render with the published package
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-audio-render@2.0.5
+          export MOLECULE_TEST_AUDIO_RENDER_JS_MODULE="$fixture/node_modules/@molecule/api-audio-render/dist/index.js"
+          cargo +stable test -p molecule-api-audio-render --locked --test audio_render_contract -- --ignored
+      - name: Transcribe synthetic speech with the pinned Whistle engine
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          engine=https://huggingface.co/Cactus-Compute/needle3/resolve/d6c7d6a2e9655505e0f8e23339356dd1705900eb/wasm
+          weights=https://huggingface.co/Cactus-Compute/whistle/resolve/88cb00eeb8928ddbcd410b491584f938ba030b07
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 "$engine/needle.js" -o "$fixture/needle.js"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 "$engine/needle.wasm" -o "$fixture/needle.wasm"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 "$weights/whistle.cact" -o "$fixture/whistle.cact"
+          (
+            cd "$fixture"
+            sha256sum --check <<'CHECKSUMS'
+          a675c66f506a1b6f922d852c0cc0b82a843ce9d0fab6a80a408106f516df126f  needle.js
+          7b73d09c17923bf81d6bdb82e19b3c343b8994f83d512ddec52eec9f6b029802  needle.wasm
+          b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb  whistle.cact
+          CHECKSUMS
+          )
+          export MOLECULE_TEST_WHISTLE_ASSETS="$fixture"
+          export MOLECULE_TEST_WHISTLE_NODE="$(command -v node)"
+          cargo +stable test -p molecule-api-ai-speech-whistle --locked --test whistle_contract -- --ignored
+      - name: Render PDF and screenshots with pinned Chromium
+        working-directory: rust
+        timeout-minutes: 8
+        run: |
+          browser_fixture="$(mktemp -d)"
+          trap 'rm -rf "$browser_fixture"' EXIT
+          export PLAYWRIGHT_BROWSERS_PATH="$browser_fixture/browsers"
+          npm install --prefix "$browser_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock playwright@1.64.1
+          node "$browser_fixture/node_modules/playwright/cli.js" install --only-shell chromium
+          shell_path="$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)"
+          test -x "$shell_path"
+          export MOLECULE_TEST_CHROMIUM="$browser_fixture/fixture-chromium"
+          # This wrapper runs only the isolated, synthetic test fixtures on the hosted runner.
+          printf '#!/bin/sh\nexec "%s" --no-sandbox "$@"\n' "$shell_path" > "$MOLECULE_TEST_CHROMIUM"
+          chmod 700 "$MOLECULE_TEST_CHROMIUM"
+          cargo +stable test -p molecule-api-render-hosted --locked --test chromium_pdf_contract --test chromium_screenshot_contract -- --ignored
+      - name: Compare native PDF extraction with the published PDF.js provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-document-text-pdfjs@1.1.2
+          export MOLECULE_TEST_DOCUMENT_TEXT_PDFJS_JS_MODULE="$fixture/node_modules/@molecule/api-document-text-pdfjs/dist/index.js"
+          cargo +stable test -p molecule-api-document-text-pdfjs --locked --test pdf_text_contract native_pdf_text_matches_published_extraction_and_password_handling -- --exact --ignored
+      - name: Run native Tesseract OCR contract
+        working-directory: rust
+        run: |
+          bash ../scripts/install-tesseract-ci.sh
+          cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_recognizes_a_real_local_png -- --exact --ignored
+          ocr_fixture="$(mktemp -d)"
+          trap 'rm -rf "$ocr_fixture"' EXIT
+          npm install --prefix "$ocr_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-tesseract@1.1.2
+          traineddata="$(find /usr/share/tesseract-ocr -type f -name eng.traineddata -print -quit)"
+          test -f "$traineddata"
+          export MOLECULE_TEST_TESSERACT_DATA="$(dirname "$traineddata")"
+          export MOLECULE_TEST_TESSERACT_JS_MODULE="$ocr_fixture/node_modules/@molecule/api-ocr-tesseract/dist/index.js"
+          cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_matches_published_wasm_for_the_shared_png_and_restarts -- --exact --ignored
+          cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_downloads_gzip_and_plain_models_and_reuses_the_cache -- --exact --ignored
+      - name: Run PostgreSQL database bond contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          cargo +stable test -p molecule-api-sqlx --locked --test database_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-sqlx --locked --test sql_capabilities_contract postgres_enforces_declared_sql_features -- --ignored --exact
+          cargo +stable test -p molecule-api-sqlx --locked --test postgres_provision_contract -- --ignored
+          cargo +stable test -p molecule-api-sqlx --locked --test migration_contract postgres_migrations -- --ignored
+          cargo +stable test -p molecule-api-sqlx --locked --test store_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-feature-flags-database --locked --test feature_flag_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-search --locked --test database_search_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-import-export-csv --locked --test import_export_contract postgres_import_export_and_limits -- --ignored --exact
+          postgres_fixture="$(mktemp -d)"
+          trap 'rm -rf "$postgres_fixture"' EXIT
+          npm install --prefix "$postgres_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-import-export-csv@1.0.5 @molecule/api-database-postgresql@1.4.5 @molecule/api-instance-leadership-postgresql@1.1.3 @molecule/api-scheduler-postgresql@1.1.5 @molecule/api-ai-vector-store-pgvector@1.0.5 @molecule/api-search-postgres@1.0.5 @molecule/api-database@1.4.0
+          MOLECULE_TEST_SEARCH_POSTGRES_PACKAGE_DIR="$postgres_fixture" cargo +stable test -p molecule-api-search --locked --test database_search_contract searches_existing_indexes_with_the_published_pg_provider -- --exact --ignored
+          timeout 30s node crates/import-export-csv/tests/csv-export-reference.mjs \
+            "$postgres_fixture/node_modules/@molecule/api-import-export-csv/dist/index.js" \
+            "$postgres_fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          export MOLECULE_TEST_POSTGRES_LEADERSHIP_JS_MODULE="$postgres_fixture/node_modules/@molecule/api-instance-leadership-postgresql/dist/index.js"
+          export MOLECULE_TEST_POSTGRES_SCHEDULER_JS_MODULE="$postgres_fixture/node_modules/@molecule/api-scheduler-postgresql/dist/index.js"
+          export MOLECULE_TEST_PGVECTOR_JS_MODULE="$postgres_fixture/node_modules/@molecule/api-ai-vector-store-pgvector/dist/index.js"
+          # The published provider does not lock CREATE EXTENSION on a fresh database.
+          cargo +stable test -p molecule-api-vector --locked --test pgvector_contract -- --ignored --test-threads=1
+          DATABASE_URL="$MOLECULE_TEST_POSTGRESQL_URL" cargo +stable test -p molecule-api-instance-leadership-postgresql --locked --test leadership_contract -- --ignored
+          cargo +stable test -p molecule-api-scheduler-postgresql --locked --test postgres_contract -- --ignored
+      - name: Compare live PostgreSQL result values and fields with the published driver
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-database-postgresql@1.4.5
+          export MOLECULE_TEST_POSTGRES_ARRAY_JS_MODULE="$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          cargo +stable test -p molecule-api-sqlx --locked --test postgres_array_contract -- --ignored
+          timeout 30s node crates/sqlx/tests/postgres-transaction-reference.mjs "$MOLECULE_TEST_POSTGRES_ARRAY_JS_MODULE"
+      - name: Verify live PostgreSQL remote inspection
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-database-remote@1.1.0 pg@8.16.3
+          export MOLECULE_TEST_POSTGRES_REMOTE_JS_MODULE="$fixture/node_modules/@molecule/api-database-remote/dist/index.js"
+          cp crates/database-remote/tests/sqlite-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_SQLITE_REMOTE_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-database-remote --locked --test sqlite_contract
+          cargo +stable test -p molecule-api-database-remote --locked --test postgres_contract -- --ignored
+      - name: Read encrypted uploads across Rust and published Node providers
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-uploads-encrypted@1.1.4 @molecule/api-uploads-filesystem@1.2.2 @molecule/api-encryption-aes@1.1.2
+          export MOLECULE_TEST_ENCRYPTED_UPLOADS_NODE_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-uploads-encrypted --locked --test encrypted_contract encrypted_objects_are_readable_in_both_native_and_published_providers -- --exact --ignored
+      - name: Verify the configured private CA against live PostgreSQL
+        working-directory: rust
+        run: bash scripts/test-postgres-tls.sh
+      - name: Run the live PostgreSQL reporting contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          cargo +stable test -p molecule-api-reporting-database --locked --test reporting_contract postgres_reporting_contract -- --ignored --exact
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-reporting-database@1.0.6 @molecule/api-database-postgresql@1.4.5 @molecule/api-database@1.4.0
+          export MOLECULE_TEST_REPORTING_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-reporting-database --locked --test reporting_interop postgres_reporting_schedules_are_interoperable_with_the_published_provider -- --ignored --exact
+      - name: Run live PostgreSQL external archive contract
+        working-directory: rust
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+          MOLECULE_TEST_PG_ARCHIVE_URL: postgres://postgres@127.0.0.1:5432/rust-conformance?sslmode=disable
+        run: |
+          tools="$(mktemp -d)"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker exec -i -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e PGSSLMODE %s %s "$@"\n' \
+              "$POSTGRES_CONTAINER_ID" "$tool" > "$tools/$tool"
+            chmod 700 "$tools/$tool"
+          done
+          export MOLECULE_TEST_PG_DUMP="$tools/pg_dump"
+          export MOLECULE_TEST_PG_RESTORE="$tools/pg_restore"
+          cargo +stable test -p molecule-api-project-archive-external-state-postgresql --locked --test postgres_archive_contract postgres_archive_live_preserves_schema_identity_foreign_keys_and_binary_rows -- --exact --ignored
+      - name: Run the Wrangler local D1 archive contract
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          tools="$(mktemp -d)"
+          trap 'rm -rf "$tools"' EXIT
+          npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund --no-package-lock wrangler@4.171.1 miniflare@5.20261203.0-beta @molecule/api-database-d1@1.1.7 @molecule/api-database@1.4.0 @molecule/api-database-sqlite@1.5.0 @molecule/api-notification-center-database@1.0.4
+          export MOLECULE_TEST_WRANGLER="$tools/node_modules/.bin/wrangler"
+          cargo +stable test -p molecule-api-project-archive-external-state-d1 --locked --test d1_archive_contract d1_archive_local_engine_roundtrips_rows_keys_triggers_and_indexes -- --exact --ignored
+          export MOLECULE_TEST_D1_WORKER_MODULES="$tools/node_modules"
+          cargo +stable test -p molecule-api-database-d1 --locked --test workerd_contract d1_workerd_shares_sql_and_notifications_with_the_published_providers -- --exact --ignored
+      - name: Reopen a restored DuckDB archive with the pinned DuckDB engine
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          duckdb_fixture="$(mktemp -d)"
+          trap 'rm -rf "$duckdb_fixture"' EXIT
+          npm install --prefix "$duckdb_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @duckdb/node-api@2.0.0-r.1 @molecule/api-project-archive-external-state-duckdb@1.1.0
+          export MOLECULE_TEST_DUCKDB_NODE="$(command -v node)"
+          export MOLECULE_TEST_DUCKDB_NODE_DIR="$duckdb_fixture"
+          cargo +stable test -p molecule-api-project-archive-external-state-duckdb --locked --test duckdb_state_contract duckdb_archive_reopens_with_the_real_pinned_engine -- --exact --ignored
+      - name: Exercise SQLx against the pinned PGlite WebAssembly engine
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          pglite_fixture="$(mktemp -d)"
+          trap 'rm -rf "$pglite_fixture"' EXIT
+          npm install --prefix "$pglite_fixture" --legacy-peer-deps --ignore-scripts --no-audit --no-fund --no-package-lock @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
+          export MOLECULE_TEST_PGLITE_NODE="$(command -v node)"
+          export MOLECULE_TEST_PGLITE_ENGINE="$pglite_fixture"
+          cargo +stable test -p molecule-api-database-pglite --locked --test pglite_contract pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent_rows -- --exact --ignored
+          cargo +stable test -p molecule-api-database-pglite --locked --test pglite_archive_contract pglite_archive_roundtrips_native_rows_and_sequences_with_the_original_engine -- --exact --ignored
+      - name: Run PostgreSQL resource contracts
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          cargo +stable test -p molecule-api-audit-providers --locked --test audit_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-activity-feed --locked --test activity_feed_contract postgres_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions -- --exact --ignored
+          cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored --skip postgres_api_keys_share_rust_generated_tables_with_the_published_service
+          cargo +stable test -p molecule-api-auth --locked --test concurrent_schema_contract simultaneous_auth_startups_share_one_postgres_schema -- --exact --ignored
+          cargo +stable test -p molecule-api-auth --locked --test oauth_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-address --locked --test address_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-ai-conversation --locked --test conversation_contract postgres_conversation_scopes_history_and_orders_sse_turns -- --ignored --exact
+          cargo +stable test -p molecule-api-ai-pipelines --locked --test pipeline_contract moderation_writes_the_scoped_audit_contract_in_postgres -- --ignored --exact
+          cargo +stable test -p molecule-api-article --locked --test article_contract postgres_article_contract -- --ignored --exact
+          cargo +stable test -p molecule-api-billing-routes --locked --test billing_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-booking --locked --test booking_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-bookmark --locked --test bookmark_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-cart --locked --test cart_contract postgres_cart_contract -- --ignored --exact
+          cargo +stable test -p molecule-api-comment --locked --test comment_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-course --locked --test course_contract postgres_course_hierarchy_and_access -- --ignored --exact
+          cargo +stable test -p molecule-api-device-auth-token --locked --test device_token_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-entitlements --locked --test entitlement_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-event-type --locked --test event_type_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-feature-flag-resource --locked --test feature_flag_resource_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-firmware --locked --test firmware_contract postgres_firmware_owner_scopes_commands_and_idempotent_reports -- --ignored --exact
+          cargo +stable test -p molecule-api-follow --locked --test follow_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-forum-thread --locked --test forum_contract postgres_forum_preserves_moderation_replies_votes_and_views -- --ignored --exact
+          cargo +stable test -p molecule-api-grade --locked --test grade_contract postgres_grades_scope_records_and_preserve_academic_wire_shapes -- --ignored --exact
+          cargo +stable test -p molecule-api-inventory --locked --test inventory_contract postgres_inventory_keeps_reservations_and_stock_ledger_consistent -- --ignored --exact
+          cargo +stable test -p molecule-api-invoice --locked --test invoice_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-journal-entry --locked --test journal_contract postgres_journal_scopes_crud_and_preserves_encryption_mood_streaks_and_exports -- --exact --ignored
+          journal_fixture="$(mktemp -d)"
+          trap 'rm -rf "$journal_fixture"' EXIT
+          npm install --prefix "$journal_fixture" --no-audit --no-fund --no-package-lock @molecule/api-resource-journal-entry@1.1.0 @molecule/api-database-postgresql@1.4.5 @molecule/api-database-sqlite@1.5.0 express@5.3.0
+          export MOLECULE_TEST_JOURNAL_JS_MODULE="$journal_fixture/node_modules/@molecule/api-resource-journal-entry/dist/index.js"
+          export MOLECULE_TEST_JOURNAL_PG_JS_MODULE="$journal_fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          export MOLECULE_TEST_JOURNAL_SQLITE_JS_MODULE="$journal_fixture/node_modules/@molecule/api-database-sqlite/dist/index.js"
+          cargo +stable test -p molecule-api-journal-entry --locked --test journal_contract postgres_journal_matches_published_http_lifecycle_and_exports -- --exact --ignored
+          cargo +stable test -p molecule-api-journal-entry --locked --test journal_contract sqlite_journal_matches_published_http_lifecycle_and_exports -- --exact --ignored
+          cargo +stable test -p molecule-api-medication --locked --test medication_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-meeting --locked --test meeting_contract postgres_meetings_scope_records_and_action_items -- --exact --ignored
+          (
+            fixture="$(mktemp -d)"
+            trap 'rm -rf "$fixture"' EXIT
+            npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-meeting@1.1.1 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 express@5.3.0
+            MOLECULE_TEST_MEETING_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-meeting --locked --test meeting_contract meetings_share_http_contract_and_database_with_the_published_provider -- --exact --ignored
+          )
+          cargo +stable test -p molecule-api-message --locked --test message_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-notification-resource --locked --test notification_contract postgres -- --ignored
+          (
+            fixture="$(mktemp -d)"
+            trap 'rm -rf "$fixture"' EXIT
+            npm install --prefix "$fixture" --no-audit --no-fund --no-package-lock @molecule/api-notification-center-database@1.0.4 @molecule/api-database-postgresql@1.4.5 @molecule/api-database-sqlite@1.5.0 @molecule/api-database@1.4.0
+            MOLECULE_TEST_NOTIFICATION_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-notification-resource --locked --test notification_provider_interop -- --ignored
+          )
+          cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-order --locked --test order_contract postgres_orders_reprice_and_serialize_owned_lifecycle -- --ignored --exact
+          cargo +stable test -p molecule-api-payment-method --locked --test payment_method_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-payment-resource --locked --test payment_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-payment-resource --locked --test verification_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-product --locked --test product_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-project --locked --test project_contract postgres_projects_preserve_owner_isolation_and_merge_configuration -- --exact --ignored
+          cargo +stable test -p molecule-api-property --locked --test property_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-reaction --locked --test reaction_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-readings --locked --test readings_contract postgres -- --ignored --skip postgres_readings_interoperate_with_published_service_in_one_schema
+          cargo +stable test -p molecule-api-reputation --locked --test reputation_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-resource-share --locked --test share_contract postgres_share_policy_scopes_grants_links_and_effective_roles -- --ignored --exact
+          cargo +stable test -p molecule-api-resource-template --locked --test template_contract postgres_templates_isolate_visibility_and_version_changes -- --ignored --exact
+          cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks -- --ignored --exact
+          cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract postgres_configured_es512_keys_sign_and_restore_sessions -- --ignored --exact
+          cargo +stable test -p molecule-api-review --locked --test review_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-realtime --locked --test rooms_contract postgres_rooms_guard_the_real_websocket_and_serialize_membership -- --exact --ignored
+          (
+            fixture="$(mktemp -d)"
+            trap 'rm -rf "$fixture"' EXIT
+            npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-realtime-rooms@1.0.5 @molecule/api-realtime@1.0.4 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5
+            MOLECULE_TEST_ROOMS_PACKAGE_DIR="$fixture" cargo +stable test -p molecule-api-realtime --locked --test rooms_contract rooms_share_the_native_postgresql_schema_with_the_published_service -- --exact --ignored
+          )
+          cargo +stable test -p molecule-api-room-type --locked --test room_type_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-status-page --locked --test status_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-streak --locked --test streak_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-subscriber --locked --test subscriber_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-tag --locked --test tag_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-thread --locked --test thread_contract postgres_thread_contract -- --ignored --exact
+          cargo +stable test -p molecule-api-trash --locked --test trash_contract postgres_trash_covers_restore_rollback_and_ownership -- --ignored --exact
+          cargo +stable test -p molecule-api-version-history --locked --test version_history_contract postgres_history_ -- --ignored
+          (
+            fixture="$(mktemp -d)"
+            trap 'rm -rf "$fixture"' EXIT
+            npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-version-history@1.0.11 @molecule/api-database@1.3.0 @molecule/api-database-postgresql@1.4.5 express@5.3.0
+            cp crates/version-history/tests/version-history-reference.mjs "$fixture/reference.mjs"
+            timeout 30s node "$fixture/reference.mjs"
+          )
+          cargo +stable test -p molecule-api-task --locked --test task_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test leaderboard_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test utilities_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-workflow-database --locked --test workflow_contract postgres_workflow_contract -- --ignored --exact
+          cargo +stable test -p molecule-api-wiki-page --locked --test wiki_contract postgres_wiki_enforces_space_access_and_acyclic_hierarchy -- --ignored --exact
+          cargo +stable test -p molecule-api-workspace --locked --test workspace_contract postgres -- --ignored
+      - name: Verify devices and API keys across PostgreSQL and the published services
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-api-key@1.0.7 @molecule/api-resource-device@1.3.0 @molecule/api-resource@1.6.0 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 express@5.3.0
+          cp crates/auth/tests/api-key-postgres-reference.mjs "$fixture/reference.mjs"
+          cp crates/auth/tests/device-postgres-reference.mjs "$fixture/device-reference.mjs"
+          MOLECULE_TEST_API_KEY_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres_api_keys_share_rust_generated_tables_with_the_published_service -- --ignored --exact
+          MOLECULE_TEST_DEVICE_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres_auth_opens_existing_typescript_user_and_device_tables -- --ignored --exact
+      - name: Compare Mailgun inbound forms and replies with the published bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-emails-inbound-mailgun@1.0.5 @molecule/api-emails@1.0.4
+          cp crates/email-inbound/tests/mailgun-inbound-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_MAILGUN_INBOUND_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-email-inbound-mailgun --locked --test mailgun_inbound_contract mailgun_inbound_matches_published_form_and_threaded_reply_contract -- --ignored --exact
+      - name: Compare Slack message and webhook contracts with the published bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-channel-slack@1.0.4
+          cp crates/channels/tests/slack-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_SLACK_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-channels --locked --test slack_contract
+      - name: Compare Discord REST and interactions with the published bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-channel-discord@1.0.4 @molecule/api-channel@1.0.4 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_DISCORD_JS_MODULE="$fixture/node_modules/@molecule/api-channel-discord/dist/index.js"
+          cargo +stable test -p molecule-api-channels --locked --test discord_contract discord_matches_published_delivery_and_interactions -- --ignored --exact
+      - name: Compare Telegram delivery and inbound updates with the published bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-channel-telegram@1.0.5 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_TELEGRAM_JS_MODULE="$fixture/node_modules/@molecule/api-channel-telegram/dist/index.js"
+          cargo +stable test -p molecule-api-channels --locked --test telegram_contract telegram_matches_published_delivery_and_inbound_normalization -- --ignored --exact
+      - name: Compare encrypted Web Push requests and refusals with the published bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-push-notifications-web-push@1.1.0 web-push@3.6.7
+          openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 1 -subj /CN=rust-web-push-fixture -addext 'subjectAltName=IP:127.0.0.1' -addext 'basicConstraints=critical,CA:TRUE' -keyout "$fixture/key.pem" -out "$fixture/cert.pem"
+          cp crates/web-push/tests/web-push-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_WEB_PUSH_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-push-notifications-web-push --locked --test web_push_contract
+      - name: Compare link previews with the published HTTP utility
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-link-preview@1.0.6
+          cp crates/page-metadata/tests/link-preview-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_LINK_PREVIEW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-page-metadata --locked --test link_preview_contract --test oembed_contract
+      - name: Compare safe workflow conditions and templates with the published engine
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-workflow-engine@1.0.4
+          cp crates/ai-workflow-engine/tests/workflow-safe-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_WORKFLOW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-ai-workflow-engine --locked --test workflow_engine_contract workflow_safe_numeric_and_template_coercion_matches_the_published_engine -- --ignored --exact
+          MOLECULE_TEST_WORKFLOW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-ai-workflow-engine --locked --test workflow_engine_contract workflow_http_bodies_match_the_published_engine -- --ignored --exact
+      - name: Compare activity feed routes and seen markers with the published service
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-activity-feed@1.0.8 @molecule/api-resource@1.6.0 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 @molecule/api-bond@1.0.5 express@5.3.0
+          export MOLECULE_TEST_ACTIVITY_FEED_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-activity-feed --locked --test activity_feed_contract activity_feed_matches_published_routes_on_live_postgres -- --exact --ignored
+      - name: Compare shared PostgreSQL project routes with the published service
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-project@1.0.15 @molecule/api-resource@1.6.0 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 @molecule/api-bond@1.0.5 express@5.3.0
+          export MOLECULE_TEST_PROJECT_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-project --locked --test project_contract projects_share_rust_initialized_postgres_with_the_published_service -- --exact --ignored
+      - name: Compare resource throttling with the published Express adapter
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource@1.6.0 @molecule/api-bond@1.0.5 express@5.3.0
+          export MOLECULE_TEST_RESOURCE_RATE_LIMIT_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract resource_scope_matches_the_published_actor_and_address_throttle -- --exact --ignored
+      - name: Compare resource HTTP contracts with published Express packages
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-medication@1.1.0 @molecule/api-resource-subscriber@1.0.9 @molecule/api-resource-event-type@1.1.0 @molecule/api-resource-booking@1.0.9 @molecule/api-resource-workspace@1.0.12 @molecule/api-resource-order@1.1.10 @molecule/api-resource-product@1.0.10 @molecule/api-resource-wiki-page@1.1.1 @molecule/api-resource-review@1.0.9 @molecule/api-resource-room-type@1.0.8 @molecule/api-resource-article@1.10.1 @molecule/api-resource-feature-flag@1.1.0 @molecule/api-resource-template@1.1.1 @molecule/api-resource-thread@1.0.10 @molecule/api-resource-message@1.0.13 @molecule/api-resource-inventory@1.0.9 @molecule/api-resource-share@1.0.12 @molecule/api-rate-limit-memory@1.1.1 @molecule/api-resource-property@1.0.8 @molecule/api-resource-firmware@1.1.1 @molecule/api-realtime@1.0.4 @molecule/api-trash@1.0.10 @molecule/api-database-postgresql@1.4.5 @molecule/api-search@1.0.5 express@5.3.0 zod@4.6.7
+          node crates/medication/tests/medication-owner-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-medication/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/subscriber/tests/subscriber-list-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-subscriber/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/resource-template/tests/template-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-template/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/thread/tests/thread-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-thread/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/message/tests/message-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-message/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/inventory/tests/inventory-query-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-inventory/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/resource-share/tests/share-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-share/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/property/tests/property-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-property/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/firmware/tests/firmware-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-firmware/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/event-type/tests/event-type-date-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-event-type/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/booking/tests/booking-availability-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-booking/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          MOLECULE_TEST_EVENT_TYPES_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-event-type --locked --test event_type_contract event_types_share_http_and_availability_with_the_published_provider -- --exact --ignored
+          MOLECULE_TEST_BOOKING_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-booking --locked --test booking_contract bookings_share_http_contract_and_database_with_the_published_provider -- --exact --ignored
+          MOLECULE_TEST_WORKSPACE_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-workspace --locked --test workspace_contract workspaces_share_http_contract_and_invites_with_the_published_provider -- --exact --ignored
+          MOLECULE_TEST_ORDER_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-order --locked --test order_contract orders_share_catalog_and_lifecycle_with_the_published_provider -- --exact --ignored
+          MOLECULE_TEST_PRODUCT_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-product --locked --test product_contract products_share_catalog_and_variants_with_the_published_provider -- --exact --ignored
+          MOLECULE_TEST_WIKI_JS_MODULES="$fixture/node_modules" cargo +stable test -p molecule-api-wiki-page --locked --test wiki_contract wiki_pages_share_http_and_hierarchy_with_the_published_provider -- --exact --ignored
+          timeout 30s node crates/review/tests/review-pagination-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-review/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/room-type/tests/room-type-collections-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-room-type/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/article/tests/article-scaffold-reference.mjs "$fixture" postgresql
+          timeout 30s node crates/feature-flag-resource/tests/feature-flag-reference.mjs "$fixture"
+          cp crates/trash/tests/trash-reference.mjs "$fixture/trash-reference.mjs"
+          timeout 30s node "$fixture/trash-reference.mjs"
+      - name: Probe PostgreSQL and Redis through the monitoring bond
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+        run: cargo +stable test -p molecule-api-monitoring-default --locked --test monitoring_contract monitoring_live_checks_rust_postgres_and_redis -- --exact --ignored
+      - name: Run live MySQL database bond contract
+        working-directory: rust
+        env:
+          MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
+        run: |
+          cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql_environment_opens_the_configured_isolated_database -- --exact --ignored
+          cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql_migration_preflight_reports_only_unsupported_real_constraints -- --exact
+          cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
+          cargo +stable test -p molecule-api-utilities --features mysql --locked --test leaderboard_contract mysql -- --ignored
+          cargo +stable test -p molecule-api-device-auth-token --features mysql --locked --test device_token_contract mysql -- --ignored
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-notification-center-database@1.0.4 @molecule/api-database-mysql@1.6.0 @molecule/api-database@1.4.0
+          export MOLECULE_TEST_NOTIFICATION_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-notification-resource --features mysql --locked --test notification_mysql_interop mysql_notifications_are_shared_with_the_published_database_provider -- --exact --ignored
+      - name: Compare the live MySQL inspection catalog with the published utility
+        working-directory: rust
+        env:
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-database-remote@1.1.0 mysql2@3.24.6
+          cp crates/database-remote/tests/mysql-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_MYSQL_REMOTE_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-database-remote --features mysql --locked --test mysql_contract -- --ignored --exact mysql_catalog_matches_the_published_inspector
+      - name: Run live MySQL external archive contract
+        working-directory: rust
+        env:
+          MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+          MOLECULE_TEST_MYSQL_ADMIN_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
+          MOLECULE_TEST_MYSQL_ARCHIVE_URL: mysql://root@127.0.0.1:3306/rust-conformance?ssl-mode=DISABLED
+        run: |
+          tools="$(mktemp -d)"
+          for tool in mysql mysqldump; do
+            printf '#!/bin/sh\nexec docker exec -i -e MYSQL_PWD %s %s "$@"\n' \
+              "$MYSQL_CONTAINER_ID" "$tool" > "$tools/$tool"
+            chmod 700 "$tools/$tool"
+          done
+          export MOLECULE_TEST_MYSQL_TOOL="$tools/mysql"
+          export MOLECULE_TEST_MYSQLDUMP="$tools/mysqldump"
+          cargo +stable test -p molecule-api-project-archive-external-state-mysql --locked --test mysql_archive_contract mysql_archive_live_preserves_binary_rows_keys_and_stored_programs -- --exact --ignored
+      - name: Check staging plans and isolated lifecycle with Docker Compose
+        working-directory: rust
+        run: cargo +stable test -p molecule-api-staging-docker-compose --locked --test staging_compose_contract staging_compose_live -- --ignored
+      - name: Run live cache contracts
+        working-directory: rust
+        env:
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          MOLECULE_TEST_MEMCACHED_SECONDARY: 127.0.0.1:${{ job.services.memcached-secondary.ports[11211] }}
+        run: |
+          cache_fixture="$(mktemp -d)"
+          trap 'rm -rf "$cache_fixture"' EXIT
+          npm install --prefix "$cache_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-cache-memcached@1.1.3 @molecule/api-cache-redis@1.1.3 @molecule/api-queue-redis@1.1.4
+          export MOLECULE_TEST_MEMCACHED_JS_MODULE="$cache_fixture/node_modules/@molecule/api-cache-memcached/dist/index.js"
+          export MOLECULE_TEST_REDIS_JS_MODULE="$cache_fixture/node_modules/@molecule/api-cache-redis/dist/index.js"
+          cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
+          cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract redis -- --ignored
+          cargo +stable test -p molecule-api-queue --locked --test queue_contract redis -- --ignored
+          timeout 30s node crates/queue/tests/redis-batch-reference.mjs "$cache_fixture/node_modules/@molecule/api-queue-redis/dist/index.js"
+          cargo +stable test -p molecule-api-cron-bullmq --locked --test redis_contract bullmq_live_redis_schedules_pauses_across_workers_and_cancels_after_restart -- --exact --ignored
+      - name: Run the pinned Socket.IO client against Axum
+        working-directory: rust
+        run: |
+          socketio_fixture="$(mktemp -d)"
+          trap 'rm -rf "$socketio_fixture"' EXIT
+          npm install --prefix "$socketio_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock socket.io-client@4.8.4
+          export MOLECULE_TEST_SOCKETIO_CLIENT="$socketio_fixture/node_modules/socket.io-client"
+          cargo +stable test -p molecule-api-realtime-socketio --locked --test socketio_contract socketio_live_javascript_client_connects_to_axum_and_receives_guarded_fanout -- --exact --ignored
+      - name: Run SMTP and Mailpit contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+          MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MOLECULE_TEST_MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
+          MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
+        run: |
+          smtp_fixture="$(mktemp -d)"
+          trap 'rm -rf "$smtp_fixture"' EXIT
+          npm install --prefix "$smtp_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-smtp@1.0.7
+          export MOLECULE_TEST_SMTP_JS_MODULE="$smtp_fixture/node_modules/@molecule/api-smtp/dist/index.js"
+          cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
+          cargo +stable test -p molecule-api-email --locked --test email_contract smtp_delivers_once_to_accepted_recipients_and_preserves_refusals -- --exact
+          cargo +stable test -p molecule-api-auth --locked --test password_reset_contract postgres_and_mailpit_deliver_password_reset_and_revoke_the_live_session -- --ignored --exact
+          cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract mailpit_delivery_applies_preferences_and_keeps_critical_email_enabled -- --ignored --exact
+          cat > "$RUNNER_TEMP/rust-mailpit-sendmail" <<'SH'
+          #!/bin/sh
+          exec docker exec -i "$MOLECULE_TEST_MAILPIT_CONTAINER" /mailpit sendmail -S 127.0.0.1:1025 "$@"
+          SH
+          chmod 700 "$RUNNER_TEMP/rust-mailpit-sendmail"
+          export MOLECULE_TEST_SENDMAIL_PATH="$RUNNER_TEMP/rust-mailpit-sendmail"
+          cargo +stable test -p molecule-api-email --locked --test sendmail_contract sendmail_submits_real_mime_to_isolated_mailpit -- --ignored --exact
+      - name: Run live Docker model hosting contract
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-model-hosting-docker@1.0.4
+          export MOLECULE_TEST_DOCKER_HOSTING_JS_MODULE="$fixture/node_modules/@molecule/api-model-hosting-docker/dist/index.js"
+          cargo +stable test -p molecule-api-model-hosting-docker --locked --test docker_hosting_contract docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container -- --exact --ignored
+      - name: Inspect a managed sandbox on the live Docker daemon
+        working-directory: rust
+        run: |
+          export MOLECULE_TEST_DOCKER="$(command -v docker)"
+          cargo +stable test -p molecule-api-model-hosting-docker --locked --test sandbox_inventory_contract docker_sandbox_inventory_reads_real_managed_container_without_mutation -- --exact --ignored
+      - name: Run live RabbitMQ contract
+        working-directory: rust
+        env:
+          RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/%2f
+        run: cargo +stable test -p molecule-api-queue --locked --test queue_contract rabbitmq -- --ignored
+      - name: Run live search contracts
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MEILISEARCH_API_KEY: rust-conformance
+          TYPESENSE_URL: http://127.0.0.1:${{ job.services.typesense.ports[8108] }}
+          TYPESENSE_API_KEY: rust-conformance
+        run: |
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$MEILISEARCH_URL/health" > /dev/null
+          cargo +stable test -p molecule-api-article --locked --test article_contract articles_index_and_filter_visibility_with_live_meilisearch -- --exact --ignored
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$TYPESENSE_URL/health" > /dev/null
+          cargo +stable test -p molecule-api-search --locked --test search_contract -- --ignored
+      - name: Run live Chroma contract
+        working-directory: rust
+        env:
+          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+        run: |
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$CHROMA_URL/api/v2/heartbeat" > /dev/null
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-vector-store-chroma@1.0.3
+          export MOLECULE_TEST_CHROMA_JS_MODULE="$fixture/node_modules/@molecule/api-ai-vector-store-chroma/dist/index.js"
+          cargo +stable test -p molecule-api-vector --locked --test vector_contract -- --ignored
+      - name: Compare Pinecone providers on loopback
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-vector-store-pinecone@1.0.3
+          export MOLECULE_TEST_PINECONE_JS_MODULE="$fixture/node_modules/@molecule/api-ai-vector-store-pinecone/dist/index.js"
+          cargo +stable test -p molecule-api-vector --locked --test pinecone_contract -- --ignored
+      - name: Run live MinIO upload and deployment contracts
+        working-directory: rust
+        env:
+          MOLECULE_TEST_MINIO_URL: http://127.0.0.1:19000
+          MINIO_BINARY_URL: https://github.com/minio/minio/releases/download/RELEASE.2025-09-07T16-13-09Z/minio.linux-amd64.RELEASE.2025-09-07T16-13-09Z
+          MINIO_BINARY_SHA256: 7c5bd8512c6e966455b1d198209358b2d191c77a83ab377c4073281065fb855f
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/rust-minio.XXXXXX")
+          curl --fail --silent --show-error --location --retry 3 "$MINIO_BINARY_URL" --output "$fixture/minio"
+          echo "$MINIO_BINARY_SHA256  $fixture/minio" | sha256sum --check --status
+          chmod +x "$fixture/minio"
+          export MINIO_ROOT_USER=rust-conformance
+          MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
+          export MINIO_ROOT_PASSWORD
+          export MOLECULE_TEST_MINIO_ACCESS_KEY="$MINIO_ROOT_USER" MOLECULE_TEST_MINIO_SECRET_KEY="$MINIO_ROOT_PASSWORD"
+          npm install --prefix "$fixture/reference" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-deploy-target-s3@1.1.3 @molecule/api-uploads-s3@1.3.3
+          export MOLECULE_TEST_S3_DEPLOY_NODE="$(command -v node)"
+          export MOLECULE_TEST_S3_DEPLOY_JS_MODULE="$fixture/reference/node_modules/@molecule/api-deploy-target-s3/dist/index.js"
+          export MOLECULE_TEST_S3_UPLOADS_NODE="$MOLECULE_TEST_S3_DEPLOY_NODE"
+          export MOLECULE_TEST_S3_UPLOADS_JS_MODULE="$fixture/reference/node_modules/@molecule/api-uploads-s3/dist/index.js"
+          "$fixture/minio" server "$fixture/data" --address 127.0.0.1:19000 --console-address 127.0.0.1:19001 >/dev/null 2>&1 &
+          minio_pid=$!
+          trap 'kill "$minio_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "$MOLECULE_TEST_MINIO_URL/minio/health/ready" >/dev/null
+          cargo +stable test -p molecule-api-s3 --locked --test s3_contract minio_live_ -- --ignored
+          cargo +stable test -p molecule-api-project-archive-object-storage --locked --test archive_contract archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive -- --ignored --exact
+
   go-parity:
     runs-on: ubuntu-latest
     steps:
@@ -897,7 +2336,7 @@ jobs:
       - name: Install the published OCR providers and shared English model
         run: |
           if ! command -v tesseract >/dev/null || ! dpkg-query -L tesseract-ocr-eng 2>/dev/null | rg -q '/eng\.traineddata$'; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
           fi
           data=$(dpkg-query -L tesseract-ocr-eng | sed -n 's,/eng\.traineddata$,,p')
@@ -912,7 +2351,7 @@ jobs:
       - name: Prepare FFmpeg and the published audio and video references
         run: |
           if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
           fixture="$RUNNER_TEMP/go-video-reference"
@@ -1243,7 +2682,7 @@ jobs:
           printf 'MOLECULE_TEST_PDFKIT_NODE_DIR=%s\n' "$fixture/pdfkit" >> "$GITHUB_ENV"
           PLAYWRIGHT_BROWSERS_PATH="$fixture/browsers" "$fixture/node_modules/.bin/playwright" install chromium --only-shell
           if ! command -v pdftoppm >/dev/null || ! command -v pdftotext >/dev/null; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y --no-install-recommends poppler-utils
           fi
           chromium=$(find "$fixture/browsers" -type f -name chrome-headless-shell -print -quit)
@@ -1504,7 +2943,7 @@ jobs:
       - name: Install ImageMagick, libavif and the TypeScript Sharp reference
         run: |
           if ! command -v avifenc >/dev/null; then
-            sudo apt-get update
+            sudo apt-get -o APT::Update::Error-Mode=any update
             sudo apt-get install -y --no-install-recommends libavif-bin
           fi
           fixture="$RUNNER_TEMP/go-typescript-sharp-reference"

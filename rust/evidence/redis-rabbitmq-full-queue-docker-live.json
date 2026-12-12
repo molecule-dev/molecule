@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "8db26dce207425ffa1cda1e324ed99e33d4892bf",
+  "sourceTree": "903b126907f604d173a81208fe1290c9d2bac8f1",
+  "scope": "The saved Molecule Cloud environment ran the full Rust queue contract suite with real Docker RabbitMQ 3 and Redis 7. Redis exercised independent leases, atomic validation for batch writes, and bounded retry scheduling. RabbitMQ exercised real message delivery and restored an existing handle and subscription after a TCP drop. The suite used rust-prefixed queue names or namespaces. The eleven additional native contracts passed in the same run.",
+  "services": {
+    "RabbitMQ": {
+      "cases": [
+        {
+          "case": "rabbitmq_live_queue_contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "rabbitmq_live_queue_contract_recovers_existing_handles_after_transport_drop",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Redis": {
+      "cases": [
+        {
+          "case": "redis_live_queue_contract_and_independent_client_leases",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_batch_validates_every_message_before_writing_and_keeps_order",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_subscriber_backs_off_twice_then_stops_retrying",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "ff64f8992bd8215ba5b0aa08f6be2221a81a9ca8",
+  "runtimeSourceTree": "abeff4a74031b06132022679bdd9d67c529ee6d1",
+  "verifiedAt": "2026-12-09T13:27:11Z",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL 16 and pgvector",
+  "isolationPrefix": "rust-",
+  "result": "passed",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "services": {
+    "postgresql": {
+      "cases": [
+        {
+          "case": "postgres_rejects_commit_after_an_aborted_transaction",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "An aborted outer commit returned SQLSTATE 25P02 and rolled back its writes. A failed nested commit rolled back its savepoint so the outer transaction could commit. Sanitized telemetry recorded both failures. The original TypeScript provider also rejected aborted commit and recovered its single-connection pool."
+}

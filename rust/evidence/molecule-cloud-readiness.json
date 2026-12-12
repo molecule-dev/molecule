@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "configuration",
+  "environment": "molecule Codex Cloud",
+  "observedAt": "2026-12-09T02:42:54Z",
+  "configuredRuntimeSlots": 97,
+  "readyRuntimeSlots": 97,
+  "observationsCurrent": true,
+  "localDockerServicesRunning": 10,
+  "startupHelperAvailable": false,
+  "startup": "Isolated Docker Compose",
+  "fixtureIsolation": {
+    "resourcePrefix": "rust-",
+    "queuePattern": "codex-test-rust-*",
+    "excludedSharedQueueBindings": 1
+  }
+}

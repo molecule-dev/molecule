@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "mode": "native-engine-fixture",
+  "result": "passed",
+  "runtimeCommit": "8db896c179e11671be320626e62c8f64a3a7d45f",
+  "sourceTree": "6e926c4bc7ded209cce4e3b7bbd219d6b0dfdae3",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "packages": [
+    "@molecule/api-database-motherduck",
+    "@molecule/api-project-archive-external-state-motherduck"
+  ],
+  "checks": [
+    {
+      "case": "motherduck_names_do_not_accept_options_or_local_paths",
+      "path": "rust/crates/database-motherduck/tests/motherduck_contract.rs",
+      "result": "passed"
+    },
+    {
+      "case": "motherduck_rejects_invalid_configuration_before_connection",
+      "path": "rust/crates/database-motherduck/tests/motherduck_contract.rs",
+      "result": "passed"
+    },
+    {
+      "case": "motherduck_archive_mount_limits_file_access_to_its_scratch_directory",
+      "path": "rust/crates/database-motherduck/src/lib.rs",
+      "result": "passed"
+    },
+    {
+      "case": "motherduck_archive_roundtrips_native_parquet_and_rejects_other_scopes",
+      "path": "rust/crates/project-archive-motherduck/tests/archive_contract.rs",
+      "result": "passed"
+    }
+  ],
+  "fixture": {
+    "engine": "DuckDB 1.4.4",
+    "data": "disposable rust- database and native Parquet",
+    "configuredMotherDuckTokenBindings": 0,
+    "hostedAuthentication": "not-exercised",
+    "extensionBootstrap": "downloaded signed public extension; version lookup unavailable to the native client"
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0
+  },
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-database-motherduck",
+    "-p",
+    "molecule-api-project-archive-external-state-motherduck"
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "b1806948afc3e7cb3cba43fae0b67ca7d7bbacf1",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48210250993/job/147984326722",
+  "services": {
+    "PostgreSQL": {
+      "workflowStep": "Run PostgreSQL resource contracts",
+      "cases": [
+        {
+          "path": "rust/crates/address/tests/address_contract.rs",
+          "case": "postgres_address_routes_and_owner_isolation",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "case": "postgres_flag_resource_owner_rules_and_wire_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "case": "postgres_meetings_scope_records_and_action_items",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/reaction/tests/reaction_contract.rs",
+          "case": "postgres_reaction_policy_counts_and_owner_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_auth_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "result": "passed"
+        }
+      ]
+    },
+    "MySQL": {
+      "workflowStep": "Run live MySQL database bond contract",
+      "cases": [
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "mysql_environment_opens_the_configured_isolated_database",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "mysql_bindings_session_modes_errors_and_rollback",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "localRechecks": [
+    "rust/evidence/resource-zod-unicode-local-live.json",
+    "rust/evidence/mysql-configured-database-local.json",
+    "rust/evidence/auth-async-jwt-native-local.json",
+    "rust/evidence/configured-rsa-native-sessions-live.json",
+    "rust/evidence/jwt-session-lifetime-native-live.json",
+    "rust/evidence/auth-typescript-api-key-table-local.json"
+  ]
+}

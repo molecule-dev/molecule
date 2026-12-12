@@ -1,0 +1,19 @@
+[package]
+name = "molecule-api-media-streaming"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+serde.workspace = true
+tokio = { workspace = true, features = ["fs", "process"] }
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "case": "classifier_live_openai_returns_only_scoped_candidate_labels",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "769b3f0811ed77f8927b146eb2fe572a8bfb14d3",
+  "sourceTree": "57de1714a41c5a89d95a15a00c357a7cc7ff567f",
+  "verifiedAt": "2026-12-11T03:15:57Z",
+  "environment": "saved molecule Codex Cloud",
+  "scope": {
+    "operation": "classified one synthetic invoice request using a named OpenAI chat provider",
+    "model": "gpt-4.1-mini",
+    "credentialSlots": 1,
+    "candidateLabels": 2,
+    "fixturePrefix": "rust-",
+    "selectedExpectedLabel": true,
+    "tokenUsageReported": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

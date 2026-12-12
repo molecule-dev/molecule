@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ce04c7537f4ef4c29fa9ea97885ecffed0c3564c",
+  "sourceTree": "bf7b67a6685c01ca3fe8b74a3d82a300f2839473",
+  "reference": {
+    "npm": ["@molecule/api-resource-booking@1.0.9", "@molecule/api-resource-event-type@1.1.0"],
+    "fixtures": [
+      "rust/crates/booking/tests/booking-availability-reference.mjs",
+      "rust/crates/event-type/tests/event-type-date-reference.mjs"
+    ]
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The two published availability implementations ran on isolated Docker PostgreSQL databases. Native Axum matched the short-month rollover on SQLite and Docker PostgreSQL, retained each route's distinct status and body for impossible dates, and preserved booking duration parsing. The native resource suites and strict Clippy passed.",
+  "tests": { "passed": 4, "failed": 0, "ignored": 0 }
+}

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "84a49ce62f6c6398aba3072077b5212bf05c2b7d",
+  "sourceTree": "ca44f64e92b07d2abe22d89c4e33870197b7f7f3",
+  "cases": [
+    "sqlite_history_serializes_appends_and_enforces_parent_ownership",
+    "postgres_history_serializes_appends_and_enforces_parent_ownership"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-version-history@1.0.11",
+    "gitBlob": "7bcfdce45c526a4e2f5fce2c58a835d98c8fab21",
+    "serviceGitBlob": "a29e557e2a2eb26fc72c3fda4032770264dae652"
+  },
+  "scope": "The published Express package and Rust matched the seven routes for owner and opt-in admin authorization, validation, pagination and counts, ordered diffs, immutable restores, and resource-scoped reads. Concurrent appends reproduced a difference in the published PostgreSQL service. All PostgreSQL tests used independent rust-prefixed databases.",
+  "referenceDifferences": [
+    {
+      "operation": "Concurrent appends to one resource",
+      "typescriptError": "PostgreSQL 23505 for colliding version numbers",
+      "rustBehavior": "Every concurrent append receives one unique sequential version"
+    }
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

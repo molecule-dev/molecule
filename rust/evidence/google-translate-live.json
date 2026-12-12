@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "google_translate_live_lists_languages_and_translates_a_protected_synthetic_phrase",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T18:05:20Z",
+  "runtimeCommit": "4388a2c03a0951b02eef8fbdba2796268aa520eb",
+  "sourceTree": "56e13fdba3f1dcdf0d0d8416bd68139b2f45aa63",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-translation-google",
+    "--test",
+    "google_contract",
+    "google_translate_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "listed supported languages and translated a synthetic phrase with its protected literal preserved"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

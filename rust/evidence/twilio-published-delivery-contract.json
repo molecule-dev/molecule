@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "22e54d33e70eaf0479477cb3f35901369efdc6cb",
+  "sourceTree": "a321ef49842c7838b67e8258151a42530f90d0ff",
+  "verifiedAt": "2026-12-11T04:11:01Z",
+  "mode": "contract",
+  "scope": "The pinned Twilio provider and native tests matched form-encoded scheduling, callbacks, partial bulk success, terminal and unknown status mapping, and delivery-time output across all eleven provider states. The pinned comparison suppressed the synthetic refusal stack while asserting its warning. Rust also verified the exact sender lookup query and rejected another account’s sender. The native tests and strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-sms-twilio@1.0.3",
+    "path": "rust/crates/sms-twilio/tests/twilio-reference.mjs"
+  },
+  "cases": [
+    "twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0,
+    "providerStates": 11
+  }
+}

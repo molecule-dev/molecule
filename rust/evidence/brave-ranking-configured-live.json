@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "case": "brave_live_search_returns_ranked_public_documentation",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T05:53:23Z",
+  "runtimeCommit": "d6e5d6f68276e91f479d6ad18ce32c47a4e8c628",
+  "sourceTree": "233b03e311c27c35b31aac0fee3cbf9e6098caf7",
+  "environment": "molecule saved Codex Cloud",
+  "scope": {
+    "operation": "One authenticated search over public language documentation returned a ranked result on the official documentation domain.",
+    "configuredCredentials": 1,
+    "companionContracts": "Three loopback contracts passed for count, localization, project scope, malformed responses, timeouts, and redacted vendor refusals."
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

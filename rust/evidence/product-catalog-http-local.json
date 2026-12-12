@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "6ca7a287954cf5a96d904c4820926afda8d7dccb",
+  "sourceTree": "20eb2c6b4e60f5753b4654e988d1cf95569e3782",
+  "verifiedAt": "2026-12-09T08:38:02Z",
+  "environment": "molecule saved Cloud with native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both Product routers verified signed admin claims, public catalog and variant reads, decimal JSON representations of integer prices and stock, name and price error ordering, repeated numeric query parameters, unchanged slugs on name updates, missing parent precedence, and atomic catalog deletion.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

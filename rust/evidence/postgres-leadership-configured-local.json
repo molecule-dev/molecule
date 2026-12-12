@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "f7fef467ec84b60a8e6e235b95322822e3090c77",
+  "sourceTree": "7d5bc762705d23151e084a04709ac12709e1f5e6",
+  "verifiedAt": "2026-12-09T06:05:18Z",
+  "environment": "molecule isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "The environment-backed factory and an exclusively owned host connection contended for a fixture lock. Repeated acquisition kept a single hold. Voluntary release let a waiting session acquire, and the existing failover test confirmed demotion after its isolated session ended.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_environment_factory_contends_with_a_host_owned_session",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_leadership_fails_over_after_only_the_isolated_owner_session_ends",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

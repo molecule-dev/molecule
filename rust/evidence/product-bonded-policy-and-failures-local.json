@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "18c5517532545e1f9278552264fc35071b14efbd",
+  "sourceTree": "a4b1925c53fa6424e4dcc03a37bc4a3611fbdf94",
+  "verifiedAt": "2026-12-09T08:47:15Z",
+  "environment": "molecule saved Cloud with native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both databases authorize catalog administration through the application-bonded permissions provider. Closing the independent native SQLite catalog connection pool verified all seven operation-specific HTTP 500 error keys while the live auth database remained available.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "catalog_route_failures_keep_their_operation_specific_error_keys",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

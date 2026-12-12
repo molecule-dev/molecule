@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "4a66f30158f676504eafdbfd5790a90096e6846d",
+  "sourceTree": "f738b4dadf5d8f9b530f8df6d157e677b05dc8d3",
+  "cases": ["llm_translation_matches_published_batch_routing_prompts_and_catalog"],
+  "reference": {
+    "package": "@molecule/api-ai-translation-llm@1.1.3",
+    "fixture": "rust/crates/ai-text/tests/llm-translation-reference.mjs"
+  },
+  "scope": "The published and native providers matched the translation prompt rules, model, temperature, token budget, four-call batch splitting, valid translations, usage, and all 80 language names. Rust appends an instruction to treat the input strings as data and returns the original protected source when the model keeps dropping its placeholders. The published provider returns its last attempt in that case. Native tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

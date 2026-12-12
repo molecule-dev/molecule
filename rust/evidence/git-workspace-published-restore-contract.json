@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d4a628f2a8906388d7ecc3f5ad9e6d1ef149c701",
+  "sourceTree": "aeb702487c7e09cc1d458b476248df10291ed6d7",
+  "reference": {
+    "npm": "@molecule/api-git-workspace@1.0.4",
+    "fixture": "rust/crates/git-workspace/tests/discovery-reference.mjs"
+  },
+  "cases": [
+    "workspace_restore_matches_published_branches_detached_head_and_unborn_head",
+    "workspace_bundle_integrity_matches_published_restore_verification",
+    "workspace_restores_all_refs_and_explicit_head_states_without_overwriting_files",
+    "workspace_bundle_restores_sha256_object_format"
+  ],
+  "scope": "The published and native Git workspace utilities restored the same refs, HEAD metadata, tracked index and empty remotes for explicitly attached, detached at a branch tip, and unborn HEAD states. Native tests checked file materialization, SHA-256 archives, clean tracked trees, preservation of a preexisting destination, and no destination after an invalid branch choice. The staged mirror verifies every advertised ref and each standalone pack. Both implementations distinguished truncated pack failures from header verification and rejected missing prerequisites. Four native tests, three published comparisons and strict Clippy passed.",
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0
+  }
+}

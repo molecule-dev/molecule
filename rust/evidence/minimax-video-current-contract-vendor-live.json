@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "case": "minimax_live_generates_one_short_synthetic_video",
+  "result": "passed",
+  "runtimeCommit": "ca323984eaccaccd102804bdbe428d1d15705ecc",
+  "sourceTree": "5fefa411cc77f8140a841c7b6c54636004affef3",
+  "environment": "saved molecule Codex Cloud",
+  "configuredCredentialBindings": 1,
+  "scope": {
+    "operation": "Submit a synthetic video, poll until completion, and verify a bounded MP4 signature from the delivery server",
+    "model": "MiniMax-H3-Lite",
+    "durationSeconds": 4,
+    "fixturePrefix": "rust-",
+    "videosVerified": 1
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

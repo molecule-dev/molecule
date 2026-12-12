@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "brave_live_search_returns_ranked_public_documentation",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:07:42Z",
+  "runtimeCommit": "1ff02b991d193d011d0e144ec315ef918194911b",
+  "sourceTree": "e84676d6fbaf236a05480c2c2b56add1259d44f3",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-web-search",
+    "--test",
+    "web_search_contract",
+    "brave_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "one authenticated search over public language documentation"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

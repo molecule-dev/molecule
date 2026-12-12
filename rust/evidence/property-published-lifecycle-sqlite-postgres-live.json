@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "66a06d631886043d8a5a786169192b71c1597e56",
+  "sourceTree": "2f451888e108755b7b3897e8a4ed9b70b2c63aa2",
+  "reference": {
+    "package": "@molecule/api-resource-property@1.0.8",
+    "fixture": "rust/crates/property/tests/property-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_properties_scope_drafts_mutations_and_transactional_child_writes",
+          "path": "rust/crates/property/tests/property_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published Express handlers and Rust resource passed each of the 11 property routes on isolated Docker PostgreSQL. Synthetic owners exercised private drafts, listing and repeated pagination, validation keys, units, amenities, photo ordering, publication and durable soft deletion. Native tests also passed concurrent child writes, the SQLite legacy ownership upgrade, and strict Clippy.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

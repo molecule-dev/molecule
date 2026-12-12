@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "ac5d778dd15a6ae77c6cf4174597988122b21332",
+  "sourceTree": "4d45fa8e2d7b64996380e44997bd0018d8fa607f",
+  "verifiedAt": "2026-12-11T08:28:15Z",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "vendor-live",
+  "case": "posthog_live_rust_sandbox_event",
+  "scope": "The configured PostHog project accepted one isolated synthetic event with geolocation enrichment disabled."
+}

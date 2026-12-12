@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "6ec0d1c091f64242ebfc2e7888a6371e7cac82a6",
+  "sourceTree": "632dcc45cf6beb3b462fdfe4a1993498f5985c77",
+  "reference": {
+    "rooms": "@molecule/api-realtime-rooms@1.0.5",
+    "database": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/realtime/tests/rooms-reference.mjs"
+  },
+  "scope": "Rust initialized a disposable Docker PostgreSQL schema, and the installed published service created a room using its generated ID. Rust read the published host, admitted a guest and retrieved both memberships. The published service read both members and closed the room. Both providers confirmed the removal. Native rooms also passed real WebSocket checks against SQLite and PostgreSQL and strict Clippy.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "rooms_share_the_native_postgresql_schema_with_the_published_service",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

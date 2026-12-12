@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "8cab095aaf3796752996f3c5742eebd8d73b8850",
+  "sourceTree": "48074ce79ca4887eb13795a4c645551f12564fa6",
+  "verifiedAt": "2026-12-09T12:58:22Z",
+  "environment": "molecule saved Cloud with isolated Docker MinIO",
+  "isolationPrefix": "rust-",
+  "scope": "MinIO accepted one single-object upload and one multipart upload into an Object Lock-enabled bucket with no default retention period. A live metadata read confirmed one day of GOVERNANCE retention on both exact objects. The multipart upload completed with CRC32 checksums, and the test removed its own object versions and the disposable bucket.",
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "case": "minio_live_retention_is_applied_to_single_and_multipart_uploads",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

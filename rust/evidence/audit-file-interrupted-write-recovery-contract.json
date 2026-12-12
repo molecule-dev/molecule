@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f4d58b5b96479d44e963f7a264fe6e31ea8081ae",
+  "sourceTree": "be85183434b66a6dc8b0ca5e8cc6292ae5c3900a",
+  "cases": [
+    "file_audit_recovers_appends_after_an_unterminated_legacy_record"
+  ],
+  "reference": {
+    "npm": "@molecule/api-audit-file@1.0.4"
+  },
+  "scope": "The file provider preserved a complete final record without a newline and recovered from a malformed final line before appending a valid record. The native suite passed four file audit cases. A separate run passed NDJSON interoperability with the exact published TypeScript provider and strict Clippy passed.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

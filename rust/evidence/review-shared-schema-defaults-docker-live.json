@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "a6595bb53b28525e7e46e9f3e9c18c5da9450ddc",
+  "sourceTree": "5bf40c5a74a0886e5c0e81ae3ec4035b22e6863c",
+  "scope": "The native review resource created or upgraded the tables in a disposable rust-prefixed Docker PostgreSQL database. Rows and helpful votes inserted without IDs or timestamps received PostgreSQL defaults. The pinned Express review fixture then passed against the same database and Rust-created schema. The SQLite route suite and strict Clippy passed separately.",
+  "reference": {
+    "npm": [
+      "@molecule/api-resource-review@1.0.9",
+      "@molecule/api-database-postgresql@1.4.5"
+    ],
+    "fixture": "rust/crates/review/tests/review-pagination-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+          "path": "rust/crates/review/tests/review_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d70b61149d5a95cae9bd2215ae224e76bb85ccb5",
+  "sourceTree": "029a5813db00156ecd15f1d8fea85e51599a25aa",
+  "cases": [
+    "render_options_match_published_defaults_and_rejections",
+    "animation_render_options_validate_geometry_and_bound_raster_frames"
+  ],
+  "reference": {
+    "npm": "@molecule/api-animation-renderer@1.0.7",
+    "fixture": "rust/crates/utilities/tests/lottie-reference.mjs"
+  },
+  "scope": "Seven cases agreed on defaults, overrides, output format, frame counts, job identifiers, and exact option rejection messages. They cover nonpositive FPS, raster dimension and frame limits, and a nonfinite frame count. Both published comparisons, the two native focused tests, and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

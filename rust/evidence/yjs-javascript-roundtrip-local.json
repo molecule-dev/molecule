@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "e69e1954fd92496791d5b621ff16461bad4c5467",
+  "services": {
+    "Yjs JavaScript": {
+      "version": "13.6.33",
+      "cases": [
+        {
+          "case": "yjs_merges_real_javascript_updates_and_sends_room_snapshots",
+          "path": "rust/crates/realtime-yjs/tests/yjs_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "snapshotSha256": "863eaf4e8bb1cd1985870a0d181c718eacc86e0715d3462c98b5c57345ad47e2",
+  "coverage": "The pinned JavaScript Yjs module authored a base update and two concurrent edits. The Rust provider applied them in reverse edit order and exported the room snapshot. The original JavaScript module decoded that snapshot, matched the document text and recovered the state vector of all three clients."
+}

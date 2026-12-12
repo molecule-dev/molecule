@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "7fc51602553ff9c599b6c5cf33525c73b7f47946",
+  "sourceTree": "ab77b5144ca01e0cc633bbd1fe1412f30f88fef2",
+  "cases": ["winston_matches_published_stream_formats_and_level_overrides"],
+  "reference": {
+    "npm": "@molecule/api-logger-winston@1.0.5"
+  },
+  "scope": "The published and Rust stream transports received the same messages, severity names and fields in timestamped JSON and colored console output. With a warn-level logger, one transport inherited the threshold and another accepted debug. An explicit silent logger disabled output even for a trace-level transport. The fixture covers in-process stream output.",
+  "tests": {
+    "passed": 14,
+    "failed": 0,
+    "ignored": 0
+  }
+}

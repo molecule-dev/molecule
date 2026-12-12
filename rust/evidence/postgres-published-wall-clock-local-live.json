@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "dfd7da8711a07cf11e67cd3a22fe902411cb2a8b",
+  "sourceTree": "c40db93637420e3a20df7d17ed8e48da63a2efda",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/sqlx/tests/postgres-array-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_wall_clock_values_match_published_time_fields",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_enums_match_published_labels_nulls_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_arrays_match_published_nullable_values_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native SQLx and the published PostgreSQL driver returned identical wall-clock strings, column order, and field OIDs for midnight, a fraction with trailing zeroes, microsecond precision, PostgreSQL's 24:00:00 end-of-day value, and a null TIME. The existing live enum and built-in array comparisons and strict SQLx Clippy passed on the same revision.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

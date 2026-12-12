@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "mode": "local-live",
+  "runtimeCommit": "f30624c51c82027101fec3f1c36d887125c0dea5",
+  "sourceTree": "ed2a1a132bc1a200c384d7a41b2c955bfc0d3dc7",
+  "verifiedAt": "2026-12-11T09:47:16Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "referencePackages": { "@molecule/api-instance-leadership-postgresql": "1.1.3" },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_leadership_hands_off_to_and_from_the_published_node_provider",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_environment_factory_contends_with_a_host_owned_session",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_leadership_fails_over_after_only_the_isolated_owner_session_ends",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native Rust and the published Node provider both passed lazy host-provided connection selection and a bidirectional leadership handoff on one advisory lock in a disposable database. The native default lock provider waited for the dedicated holder and then acquired and released leadership. Native failover after connection loss, ordinary local contracts, and strict Clippy also passed.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

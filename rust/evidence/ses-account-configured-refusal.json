@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "refused",
+  "case": "ses_live_authenticates_the_configured_region_without_sending_email",
+  "runtimeCommit": "cf1a46f81afa17ef2414a32ff9bbdcaa79e5f14e",
+  "environment": "molecule",
+  "verifiedAt": "2026-12-09T01:58:00Z",
+  "credentialNameCount": 2,
+  "httpStatus": 403,
+  "scope": {
+    "operation": "Signed read-only SES GetAccount request to the configured AWS region.",
+    "outcome": "The request returned HTTP 403 before any account flags were read.",
+    "outboundEmails": 0
+  }
+}

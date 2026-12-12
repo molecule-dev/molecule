@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "a5622f2d0a221ba58c19efb0b2f28e958b893053",
+  "sourceTree": "8c048be52608b9051847cfa7d8029d0af635276b",
+  "reference": {
+    "npm": ["@molecule/api-resource-readings@1.1.0", "@molecule/api-database-postgresql@1.4.5"],
+    "fixture": "rust/crates/readings/tests/readings-express-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_readings_interoperate_with_published_service_in_one_schema",
+          "path": "rust/crates/readings/tests/readings_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Rust and the pinned TypeScript resource wrote to an isolated schema in a disposable rust-prefixed Docker PostgreSQL database. Rust restored the missing ID default on the simulated legacy table. Both implementations read the same original and newly inserted readings, including inclusive fractional timestamp boundaries, owner isolation, null units, counts, and exact five-minute aggregates. The fixture preserved the original ID and nested JSON metadata and removed its schema. The complete five-test native and published readings matrix and strict Clippy also passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

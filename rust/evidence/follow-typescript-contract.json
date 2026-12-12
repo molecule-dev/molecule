@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "3fd56a47a6a49a2a3416ea5f191ebb04d9ecd350",
+  "sourceTree": "9677712fc47535158206caf044cc00cd68075eb0",
+  "cases": [
+    "sqlite_follow_idempotence_pagination_and_viewer_scope",
+    "postgres_follow_idempotence_pagination_and_viewer_scope"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-follow@1.1.4",
+    "path": "packages/api/resources/follow/src/routes.ts",
+    "gitBlob": "68c22e774baa985409e15788cc63450a8403867a",
+    "serviceGitBlob": "74ee21ae2965d7bd6e50ed316311afb91529bf05",
+    "transport": "Express 5 on loopback with the published PostgreSQL provider and schema"
+  },
+  "scope": "All five routes plus follower and following counts, wide batch lookups, anonymous viewer handling, and localized database errors agreed with the published TypeScript resource. Both enforce the session actor even with conflicting body fields. Rust also verified concurrent duplicate requests return one relationship. Both live PostgreSQL runs used disposable rust-prefixed databases.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

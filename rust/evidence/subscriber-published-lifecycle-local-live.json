@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "a838ddeb57f630b928878760a91de755f4678e19",
+  "sourceTree": "f04853bbe6b51294b54ccf9d062b8bf17fb3fbbe",
+  "reference": {
+    "npm": "@molecule/api-resource-subscriber@1.0.9",
+    "fixture": "rust/crates/subscriber/tests/subscriber-list-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published Express handler and native Axum routes passed their HTTP lifecycle checks against isolated Docker PostgreSQL. The checks covered admin access, one-time token issuance, duplicate refusal, public confirmation and unsubscribe, idempotent timestamps, confirmation after unsubscribe, deletion, metadata arrays and private token fields. Native SQLite, typed random capabilities and strict Clippy passed. No generated capability values were printed or stored in this receipt.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

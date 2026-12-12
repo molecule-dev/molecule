@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "local-live",
+  "runtimeCommit": "5c45a212d7e87e2aa6b7cf5b8575d6236570d629",
+  "sourceTree": "bc66d216bfe7b2efc7feab51295da2115326279c",
+  "reference": {
+    "npm": [
+      "@molecule/api-database-remote@1.1.0",
+      "mysql2@3.24.6"
+    ],
+    "fixture": "rust/crates/database-remote/tests/mysql-reference.mjs"
+  },
+  "services": {
+    "MySQL 8.4": {
+      "cases": [
+        {
+          "case": "mysql_catalog_matches_the_published_inspector",
+          "path": "rust/crates/database-remote/tests/mysql_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The pinned inspector and native Rust shared an isolated rust-prefixed Docker MySQL database. They matched catalog, view, index, compound key, default value, typed query result, capped rows, and the column schema for an empty result. The native checks also verified the read-only policy, timeout, opt-in writes, and disconnects. Six live SQLx MySQL regressions and strict Clippy passed."
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "19fadbfca8454fc0a08c5fd8cf57fe3ed99feee0",
+  "sourceTree": "f0b1c8e3f6a3592ae33593dd956243ce5152af61",
+  "cases": [
+    "google_play_rtdn_rechecks_subscription_and_product_against_the_publisher",
+    "google_play_catalog_check_uses_one_scoped_read",
+    "google_play_protocol_verifies_receipts_refreshes_auth_and_acknowledges"
+  ],
+  "scope": "The native provider used an ephemeral RSA grant and rechecked subscriptions, one-time purchases, and paginated voided purchases over loopback HTTP. It matched authoritative order, item, and expiry, refused mismatched packages and tokens, ignored partial refunds, and distinguished paid-through periods from expiry. The callback proof used synthetic purchases and no live purchase mutations.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

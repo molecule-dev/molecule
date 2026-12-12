@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "ff42a21d6cf906d65777b3dc1f52ed0e05dc2af6",
+  "sourceTree": "6d43ea028cb3e1a3c403d91ddaf70e9d0e942e40",
+  "mode": "stub-server",
+  "cases": [
+    "stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links"
+  ],
+  "scope": "An actual loopback HTTP fixture observed four seats in hosted checkout and three in a verified in-place price update. Checkout quantities separated idempotency keys. Existing same-origin redirect, ownership, failed subscription, cancellation and portal requests were also checked. No vendor payments were created.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

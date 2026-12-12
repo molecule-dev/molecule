@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "mode": "contract",
+  "runtimeCommit": "47abb59f4a12d50a70a37d5ac7d46bc886e2031e",
+  "sourceTree": "4dfad53d9ac042805d50618be7f604c6c38e3454",
+  "referencePackages": {
+    "@molecule/api-analytics-posthog": "1.0.4",
+    "posthog-node": "5.57.1",
+    "@posthog/core": "1.72.1"
+  },
+  "cases": [
+    "buffered_posthog_delivers_threshold_tick_flush_and_shutdown_events",
+    "posthog_buffered_provider_matches_published_event_privacy_and_identity"
+  ],
+  "scope": "The native timer passed an idle-before-enqueue check and delivered after the configured window elapsed. The published and Rust providers both accepted a disabled timer, preserved queued events through reset, and sent matching identity, tracking, page, and group records on explicit flush to loopback servers. The native retry and shutdown tests and strict Clippy also passed.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

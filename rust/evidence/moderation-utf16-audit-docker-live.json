@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "24c9afd33723b82d508fe89c3de2d13371d25807",
+  "sourceTree": "cf8aab11cf85f770ffdc9f07b9d707f078df2642",
+  "verifiedAt": "2026-12-09T18:47:00Z",
+  "environment": "molecule saved Cloud with SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both databases persisted a 500 UTF-16 code unit excerpt boundary without a split surrogate, with the expected ownership, action, matched category, scores, and resource metadata. The application-scoped error policy passed its separate contract.",
+  "references": [
+    {
+      "path": "packages/api/ai/moderation-pipeline/src/pipeline.ts",
+      "gitBlob": "b45882cf888b0b2f9890e1872eacaae086d306ec"
+    }
+  ],
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "moderation_writes_the_scoped_audit_contract_in_sqlite",
+          "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "moderation_writes_the_scoped_audit_contract_in_postgres",
+          "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "gemini_embeddings_live_rust_inputs",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "39a6348318f0b1e733aa4503a05da47e84788266",
+  "sourceTree": "98eb70fe1a5b51cc208ea3a51f983a063bf18f9c",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "molecule-api-embeddings",
+    "--locked",
+    "--test",
+    "embedding_contract",
+    "gemini_embeddings_live_rust_inputs",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "inputCount": 2,
+    "dimensions": 128,
+    "inputPrefix": "rust-",
+    "publicFixture": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

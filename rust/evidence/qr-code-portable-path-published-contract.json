@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "0fd8405f04176b2651500477534256bec4932448",
+  "sourceTree": "e60dea5a094cd253a7dd77ff8e3fe9da6fd4c176",
+  "mode": "contract",
+  "cases": [
+    "legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route",
+    "qr_handler_validates_route_values_and_keeps_response_formats_and_bounds",
+    "rendered_qr_codes_round_trip_ascii_and_utf8_with_an_independent_decoder"
+  ],
+  "reference": {
+    "npm": "@molecule/api-qr-code@1.0.4",
+    "fixture": "rust/crates/qr-code/tests/published_encoding_reference.mjs"
+  },
+  "scope": "Six published encoding samples compared modules, SVG, decoded PNG pixels, and the nested Axum data URL route. Cases included UTF-16 byte mode, encoded slashes, literal percent escapes, malformed escapes, repeated query options, and a trailing-slash original URI after portable router normalization. The public bounds and independent UTF-8 scanner select the native safe encoding or the published legacy byte encoding.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

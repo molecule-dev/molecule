@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ede20df64c35e8e54bf257b5a6cf271865cdd8db",
+  "sourceTree": "969ef0e9ba9baece6e027065631fb26c86cd7d1f",
+  "verifiedAt": "2026-12-09T10:06:45Z",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL and native SQLite",
+  "isolationPrefix": "rust-",
+  "scope": "The suite applied the unmodified TypeScript user, device, and API key migrations in a disposable PostgreSQL database. Rust verified a pre-existing key, wrote a native last-use timestamp, rotated while preserving its scope and expiry, revoked the old key, and left no usable keys after account deletion overlapped issuance. The standard SQLite and PostgreSQL auth contracts also passed.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "sqlite_auth_contract",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_auth_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

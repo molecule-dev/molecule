@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "refused",
+  "observedAt": "2026-12-08T03:29:20Z",
+  "runtimeCommit": "b6a7016b281500c9332328547aa77b7813c172a4",
+  "sourceTree": "43dcedf1711b6fd5eb144db8250d934eb7015fca",
+  "environment": "Codex Cloud",
+  "scope": {
+    "configuredCredentialSlots": 1,
+    "mutatingRequests": 0
+  },
+  "results": [
+    {
+      "operation": "Geocoding",
+      "httpStatus": 403
+    },
+    {
+      "operation": "Places autocomplete",
+      "httpStatus": 403
+    },
+    {
+      "operation": "Time Zone",
+      "httpStatus": 403
+    }
+  ]
+}

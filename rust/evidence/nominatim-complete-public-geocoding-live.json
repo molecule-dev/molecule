@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "case": "nominatim_live_locates_public_city",
+  "runtimeCommit": "56c27fad1ee4ebeb8a13d69fc808cee16e4049df",
+  "sourceTree": "b23757d3db54bb5a7c665f623225823db97a2f43",
+  "environment": "molecule saved Cloud",
+  "scope": {
+    "operations": ["Public city search", "Reverse geocoding of the returned public coordinates"],
+    "requests": 2,
+    "writes": 0,
+    "configuredBindingNames": 0,
+    "expectedCountry": "EE",
+    "autocomplete": "Self-hosted protocol fixture"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "04f1dd0cbdf98019f3b9db9f088bb703c46c717a",
+  "sourceTree": "0da8c7214801a16af4c73c5af572b007a8dca2fd",
+  "verifiedAt": "2026-12-09T17:30:00Z",
+  "environment": "molecule saved Cloud, SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Rust installed the tables concurrently and tested database-generated defaults. The original TypeScript service created a flag and rule on those tables with its SQLite and PostgreSQL bonds. Rust read and updated both rows, including plain legacy SQLite strings, and TypeScript read the Rust update and removed the fixture on both databases.",
+  "reference": {
+    "path": "packages/api/resources/feature-flag/src/service.ts",
+    "gitBlob": "d4b19ad22c010e20f1937350df655e995728fe0f"
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "case": "sqlite_flag_resource_owner_rules_and_wire_contract",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "case": "postgres_flag_resource_owner_rules_and_wire_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b7fcd6ffb7d7aa3c3b48fe38fcd19ad71f8ad71d",
+  "sourceTree": "15b2241d44b7152057fb7b8668f26bada4f8cef1",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48183380956/job/147891958817",
+  "hostedCompletedAt": "2026-12-08T23:44:07Z",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_billing_status_reads_existing_typescript_users_with_native_uuid_keys",
+          "path": "rust/crates/billing-routes/tests/billing_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "pgvector": {
+      "cases": [
+        {
+          "case": "pgvector_live_collection_and_similarity_contract",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Chroma": {
+      "cases": [
+        {
+          "case": "chroma_live_vector_contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Docker Compose": {
+      "cases": [
+        {
+          "case": "staging_compose_live_cli_validates_standalone_and_react_plans",
+          "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "staging_compose_live_status_logs_and_teardown_of_an_isolated_project",
+          "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Native PostgreSQL billing with UUID keys, mixed vector metadata filters and similarity against Chroma and pgvector, and isolated Docker Compose plan validation, status, log retrieval and teardown.",
+  "localRechecks": [
+    "rust/evidence/chroma-sparse-results-local.json"
+  ]
+}

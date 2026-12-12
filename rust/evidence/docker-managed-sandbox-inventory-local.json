@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "e1c371095aa8fcc218a057321210356a8f33aad2",
+  "sourceTree": "67e1eb5934c099782e3d5fc11bcf0f937e56888b",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "local-live",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-model-hosting-docker",
+    "--locked",
+    "--test",
+    "sandbox_inventory_contract",
+    "docker_sandbox_inventory_reads_real_managed_container_without_mutation",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "services": {
+    "Docker": {
+      "version": "29.9.2",
+      "fixtureImage": "axllent/mailpit:v1.24.0",
+      "cases": [
+        {
+          "case": "docker_sandbox_inventory_reads_real_managed_container_without_mutation",
+          "path": "rust/crates/model-hosting-docker/tests/sandbox_inventory_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "An isolated disposable container with a Rust-prefixed namespace was observed before and after starting. The read-only provider filtered by label, project and running status, parsed creation and start timestamps and excluded the fixture under another namespace."
+}

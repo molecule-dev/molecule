@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "fc87d5f3d8bd7dfdc8407761703c93a7aa96b875",
+  "sourceTree": "12de9de5ead4ec2468124c3ead6275a32d4397df",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/sqlx/tests/postgres-array-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_enums_match_published_labels_nulls_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_arrays_match_published_nullable_values_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native SQLx and the published driver matched text representations and field metadata for one-dimensional custom enum arrays with standard bounds, including labels containing commas or quotes, the literal label NULL, an actual null element, an empty array, and a null array. The same live Docker PostgreSQL fixture compared scalar enum metadata, a bound scalar query, and the existing built-in array contract. It dropped its own custom type after the checks. Strict SQLx Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

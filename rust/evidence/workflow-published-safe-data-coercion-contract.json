@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b3cd967c91ca869193455205d2859bea76a443ce",
+  "sourceTree": "f086112ce7735e29960b6fe67c3216dd57bf50b1",
+  "cases": [
+    "workflow_safe_numeric_and_template_coercion_matches_the_published_engine"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-workflow-engine@1.0.4",
+    "fixture": "rust/crates/ai-workflow-engine/tests/workflow-safe-reference.mjs"
+  },
+  "scope": "The native safe evaluator matched the published interpreter on 24 conditions covering numeric literals and coercion, NaN, infinities, nested arrays, string comparisons, root and container identity, and refused syntax. The native run matched the published engine\u2019s action template values, nested output, context, and trace. The three existing native engine cases and strict Clippy also passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

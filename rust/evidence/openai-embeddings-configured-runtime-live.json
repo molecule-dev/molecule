@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "f0ea6a8a72bacbeb14e1707ef06a6272ba940139",
+  "sourceTree": "127f46dd1e4eca40592254a10f7537349129815b",
+  "case": "openai_embeddings_live_rust_inputs",
+  "environment": "saved molecule Codex Cloud",
+  "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+  "scope": {
+    "configuredCredentialBindings": 1,
+    "endpoint": "OpenAI embeddings",
+    "syntheticInputCount": 2,
+    "returnedEmbeddingCount": 2,
+    "dimensions": 32,
+    "usageReported": true,
+    "mutatingRequests": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

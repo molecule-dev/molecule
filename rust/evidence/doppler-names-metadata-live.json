@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "doppler_live_authenticates_metadata_without_retrieving_secret_values",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:47:28Z",
+  "runtimeCommit": "ad337e1b9b43a7e9d5f884e46ea5a68e4f1b517d",
+  "sourceTree": "6ad1b3018943dec55a80fbc1ce023d1886cea953",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-secrets-doppler",
+    "--test",
+    "doppler_contract",
+    "doppler_live_authenticates_metadata_without_retrieving_secret_values",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated names-only metadata listing; test retained only the count"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "credential-live",
+  "result": "denied",
+  "runtimeCommit": "6bd57dfddf32d426785fbc6f22d2cd5118cffd64",
+  "sourceTree": "b184ff6ca4fac14e1ed4b6c05fa706dbe95190f3",
+  "environment": "saved molecule Codex Cloud",
+  "path": "rust/crates/translation-deepl/tests/deepl_contract.rs",
+  "case": "deepl_live_translates_and_preserves_literal_placeholder",
+  "configuredCredentialBindings": 1,
+  "httpStatus": 456,
+  "operation": "Translate one synthetic sentence containing a literal placeholder",
+  "providerOutcome": "Translation quota exhausted"
+}

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "96d881fb6f9f5c68a6fde1c0440e89c4cc207126",
+  "sourceTree": "924c0e43bf0566ae063c1f3775d94985a13f375d",
+  "verifiedAt": "2026-12-09T08:01:26Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16 and MySQL 8.4",
+  "isolationPrefix": "rust-",
+  "scope": "All three databases preserved legacy hashes, scopes, and last-use metadata and replaced the old device lookup index. PostgreSQL also serialized two concurrent starts, and MySQL applied its column renames in one ALTER TABLE. The regular lifecycle checked one-time issuance, scoped storage, expiry and atomic rotation. Unit checks covered masking and the storage schema. Public token serialization excluded the stored digest.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_legacy_device_tokens_keep_their_hash_scopes_and_metadata_after_upgrade",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_token_rotation_rolls_back_when_the_new_insert_fails",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "device_tokens_expose_the_canonical_storage_schema",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "device_token_utilities_match_typescript_hashes_and_never_infer_a_random_prefix",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_legacy_device_tokens_preserve_rows_and_replace_the_lookup_index",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "MySQL": {
+      "cases": [
+        {
+          "case": "mysql_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "mysql_legacy_device_tokens_preserve_rows_and_replace_the_lookup_index",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 9,
+    "failed": 0,
+    "ignored": 0
+  }
+}

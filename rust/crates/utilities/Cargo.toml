@@ -1,0 +1,37 @@
+[package]
+name = "molecule-api-utilities"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+chrono = { workspace = true, features = ["serde"] }
+fs2.workspace = true
+http.workspace = true
+indexmap.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+regex-lite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+sha1.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+molecule-api-cache = { path = "../cache", version = "=0.1.0" }
+molecule-api-http = { path = "../http", version = "=0.1.0" }
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+molecule-api-vector = { path = "../vector", version = "=0.1.0" }
+
+[features]
+mysql = ["molecule-api-sqlx/mysql"]
+
+[lints]
+workspace = true

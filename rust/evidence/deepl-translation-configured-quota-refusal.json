@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "refused",
+  "case": "deepl_live_translates_and_preserves_literal_placeholder",
+  "runtimeCommit": "60c4625b4f9630b6bc946b42e2b636142d6911ea",
+  "sourceTree": "f198ccad3a412ea90021002a7d210786fab6fa23",
+  "environment": "molecule",
+  "verifiedAt": "2026-12-09T04:35:42Z",
+  "credentialNameCount": 1,
+  "httpStatus": 456,
+  "scope": {
+    "operation": "Translate one synthetic phrase containing a literal fixture placeholder.",
+    "outcome": "The configured account reported exhausted translation quota and returned no translation.",
+    "relatedPassingCase": "deepl_live_reads_supported_languages_and_usage"
+  }
+}

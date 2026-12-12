@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "17ee441bb0311f2c0a60a2af196ca7229658e81b",
+  "sourceTree": "eeb8ca4638a06d814bdf699474581a189437662e",
+  "cases": ["disk_uploads_match_published_file_metadata_and_lifecycle"],
+  "reference": { "npm": "@molecule/api-uploads-filesystem@1.2.2" },
+  "scope": "The published filesystem provider and Rust matched the file metadata and UTF-16 truncation after conversion to valid UTF-8, streamed bytes, strict reads, deletion visibility, invalid ID and symlink refusal, active type refusal, and aborted transfer cleanup. The fixtures used only isolated temporary directories. The other native filesystem tests and strict Clippy passed.",
+  "referenceDifferences": [
+    {
+      "operation": "Removing an already deleted file with a canonical upload ID",
+      "typescriptError": "ENOENT",
+      "rustBehavior": "Idempotent success"
+    }
+  ],
+  "tests": { "passed": 4, "failed": 0, "ignored": 0 }
+}

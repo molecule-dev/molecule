@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "a448c2f1859bca8fa457c94f607b7c65c1d9fe62",
+  "sourceTree": "fc309d3cb8281be4c4ff481f5895a1ce4e5863a8",
+  "cases": ["proxy_resolution_and_pool_options_match_the_published_provider"],
+  "reference": {
+    "npm": "@molecule/api-proxy-agent@1.1.2"
+  },
+  "scope": "The published and Rust utilities agreed on 20 HTTP and HTTPS cases covering proxy precedence and fallback, case and whitespace normalization, wildcard and explicit-port exclusions, IPv6 exclusions, direct SDK defaults, and matching transport choices. Both reused lookups for the same options, selected separate pools for different keep-alive settings, and returned a fresh agent on lookup after reset.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

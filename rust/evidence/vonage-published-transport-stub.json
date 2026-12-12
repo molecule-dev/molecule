@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "4360073596e850d824da041b041518e446280f0e",
+  "sourceTree": "463178c8214001c094a1d7b3065f88f1145d8e0f",
+  "cases": [
+    "vonage_sends_ordered_json_messages_and_preserves_both_provider_id_shapes",
+    "vonage_missing_credentials_and_unsupported_operations_fail_before_any_request",
+    "vonage_registers_portable_secret_setup_metadata"
+  ],
+  "reference": {
+    "npm": "@molecule/api-sms-vonage@1.0.3",
+    "sdk": "@vonage/server-sdk@3.30.1",
+    "fixture": "rust/crates/sms-vonage/tests/vonage-reference.mjs"
+  },
+  "scope": "The pinned published provider and the native bond passed stubbed Basic-authenticated JSON sends, callback options, Unicode text, both message identifier formats, missing identifiers, split-message refusals, and ordered bulk success and failure. Native contract checks also passed for the secret setup metadata, deferred configuration failures, rejected scheduling, and unsupported status polling. The native refusal returns a typed numeric provider code and excludes vendor diagnostics and recipient data. The fixture disabled outbound network access. The saved environment had no configured Vonage bindings. Both SMS core cases and strict Vonage Clippy passed.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

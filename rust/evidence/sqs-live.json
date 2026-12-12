@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "sqs_live_dedicated_queue_and_receipts",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T09:29:02Z",
+  "runtimeCommit": "4be6b66ad9a0c58f2da30cab036d68bd3651a23c",
+  "sourceTree": "aeb9a3ab8e6171f6d3301533a8603c193a156809",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-sqs",
+    "--locked",
+    "--test",
+    "sqs_contract",
+    "sqs_live_dedicated_queue_and_receipts",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "queuePrefix": "codex-test-rust-",
+    "queuesCreated": 1,
+    "queuesDeleted": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

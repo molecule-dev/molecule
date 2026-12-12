@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "1725a43c02c4840f784ed9e7e308573bfd32635b",
+  "sourceTree": "f43be776eb72a3071031472bdf11bfdfd9047891",
+  "verifiedAt": "2026-12-09T05:45:21Z",
+  "environment": "molecule isolated Docker Redis 7 and Memcached 1.6",
+  "isolationPrefix": "rust-",
+  "scope": "Live Redis rejected an unsupported expiry and kept the previous value removable by its original tag. The same suite checked the optional Redis URL definition, application readiness registered before the lifecycle provider, scoped shutdown, and unchanged Memcached readiness and namespace isolation.",
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "case": "redis_live_contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_rejected_expiration_preserves_value_and_tag_membership",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Memcached": {
+      "cases": [
+        {
+          "case": "memcached_live_contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 4, "failed": 0, "ignored": 0 }
+}

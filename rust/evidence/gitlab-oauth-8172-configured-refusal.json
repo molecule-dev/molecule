@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "result": "refused",
+  "runtimeCommit": "8172c1dc5d5d69952478f64ca3ecec775e3d508c",
+  "sourceTree": "95628fdb5b4a459589c3fa132a61a438da561c92",
+  "verifiedAt": "2026-12-11T09:39:11Z",
+  "environment": "saved molecule Codex Cloud",
+  "case": "gitlab_live_accepts_application_credentials_and_rejects_a_synthetic_grant",
+  "mode": "vendor-live",
+  "scope": {
+    "operation": "submitted one synthetic authorization grant with the configured application on GitLab.com",
+    "configuredKeyCount": 2,
+    "isolationPrefix": "rust-",
+    "httpStatus": 401,
+    "accessTokensIssued": 0
+  },
+  "tests": {
+    "passed": 0,
+    "failed": 1,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f689ff29f99fc9273e1f5605335d46d7aded32a1",
+  "sourceTree": "f444d594ecf48c05a8481d603bb028c33bdcfd9a",
+  "cases": [
+    "handlebars_matches_published_provider_for_config_and_rendering",
+    "inline_partial_recursion_stops_before_rendering"
+  ],
+  "reference": {
+    "npm": "@molecule/api-templating-handlebars@1.0.5",
+    "fixture": "rust/crates/templating/tests/handlebars-reference.mjs"
+  },
+  "scope": "The pinned provider and Rust rendered identical output for an inline partial overriding a registered partial, a compiled layout with an inline partial inside a partial block, the per-render escape policy, and changes to registered partials. Rust also rejected a recursive chain involving an inline partial before rendering. Eight native tests, one exact published comparison, and strict Clippy passed.",
+  "tests": {
+    "passed": 9,
+    "failed": 0,
+    "ignored": 0
+  }
+}

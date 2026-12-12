@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "stripe_identity_live_creates_reads_and_cancels_one_isolated_session",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T18:05:25Z",
+  "runtimeCommit": "4388a2c03a0951b02eef8fbdba2796268aa520eb",
+  "sourceTree": "56e13fdba3f1dcdf0d0d8416bd68139b2f45aa63",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-kyc-stripe-identity",
+    "--test",
+    "stripe_identity_contract",
+    "stripe_identity_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "created and read one test-mode verification session with rust-prefixed test metadata",
+    "cleanup": "canceled the same session and confirmed its terminal status"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

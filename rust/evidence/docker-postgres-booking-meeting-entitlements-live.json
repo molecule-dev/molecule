@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "43a27a595820245547475bf6b0ea95ef407055e1",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47953751047/job/147098276026",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_meetings_scope_records_and_action_items",
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_plan_reader_refreshes_real_billing_fields",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Isolated HTTPS server": {
+      "cases": [
+        {
+          "case": "uptime_reports_certificate_fields_from_a_real_trusted_tls_connection",
+          "path": "rust/crates/uptime/src/fetch.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "PostgreSQL booking overlap, meeting action items and billing entitlements, plus the uptime probe\u2019s loopback TLS certificate contract.",
+  "localRechecks": [
+    "rust/evidence/payment-entitlement-cache-local-live.json",
+    "rust/evidence/entitlements-calendar-expiry-local.json"
+  ]
+}

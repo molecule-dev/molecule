@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "scope": {
+    "browser": "The generated React scaffold drove six Chromium journeys through Vite and Axum on live SQLite and PostgreSQL. The browser saw no uncaught errors or unexpected API 5xx responses.",
+    "scaffold": "The published client verified HS256 on SQLite, inline RS384 on standalone PostgreSQL, and mounted ES512 on React PostgreSQL. The verifier checked the session signatures with Node and the configured cookie lifetimes, ran both frontend unit tests, and exercised mlcl check and the PostgreSQL and search swaps.",
+    "search": "The generated bundles exercised Meilisearch and Typesense. Live Redis continued to gate comment mutations."
+  },
+  "environment": "molecule saved Cloud with SQLite and isolated Docker PostgreSQL, Redis, Meilisearch, and Typesense",
+  "isolationPrefix": "rust-",
+  "result": "passed",
+  "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
+  "runtimeSourceTree": "c891216c35ef31cfc1b83f85ea183cb1685279f3",
+  "cliCommit": "7dd90d97070761ed4c5717ea4b24b0f58a455f3a",
+  "cliSourceTree": "a6614075dd8278ba41d5a91f09ef0e86fa83a201",
+  "verifiedAt": "2026-12-09T16:27:04Z",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f"
+}

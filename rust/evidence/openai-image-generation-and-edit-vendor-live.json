@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "case": "openai_live_renders_one_synthetic_image",
+  "runtimeCommit": "7cab28afcedd22211786d9ff3bcb8949b287adfe",
+  "sourceTree": "c436512446b60c4cd9adfa518dc5b5ae0b25c0f7",
+  "environment": "molecule saved Cloud",
+  "scope": {
+    "operations": ["Generate a synthetic shape", "Edit the generated image with multipart upload"],
+    "model": "gpt-image-2",
+    "credentialBindingsUsed": 1,
+    "fixturePrefix": "rust-",
+    "imagesVerified": 2,
+    "retainedProviderImages": 0
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

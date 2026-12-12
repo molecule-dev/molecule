@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "4760f7f60b21c5c429f60719b6d14f63e8ae863e",
+  "sourceTree": "7d523303e77891b1c6acf8f6cdaab49f4e2f7f0f",
+  "reference": {
+    "npm": "@molecule/api-logger-pino@1.0.5",
+    "fixture": "rust/crates/logger-providers/tests/pino-stream-reference.mjs"
+  },
+  "cases": [
+    "pino_matches_published_file_targets_and_initialized_children",
+    "pino_matches_published_json_records_and_destination_precedence"
+  ],
+  "scope": "Actual published Pino worker transports and native Rust file destinations agreed on records sent to trace and error targets. The initialized production provider and its child also produced the same record shapes after the application mode changed. The exact JSON and pretty-print output comparisons and strict Clippy passed.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

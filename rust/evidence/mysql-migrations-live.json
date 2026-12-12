@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d53062335f87b9f7909a288daca5fb6dba8020b3",
+  "sourceTree": "572d6d527eda1e999346317059e5bd8ba9d82e1f",
+  "environment": "Molecule Codex Cloud",
+  "verifiedAt": "2026-12-08T21:40:43Z",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48168229138/job/147838820810",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-sqlx",
+    "--features",
+    "mysql",
+    "--test",
+    "database_contract",
+    "mysql_migrator_translates_constraints_and_resumes_after_a_known_failure",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "services": {
+    "MySQL": {
+      "version": "8.4",
+      "fixtureDatabasePrefix": "rust-migrate-",
+      "databaseCleanup": "passed",
+      "cases": [
+        {
+          "case": "mysql_migrator_translates_constraints_and_resumes_after_a_known_failure",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Refused a unique partial index before any SQL was executed. Verified native UUID, timestamp, JSON and text defaults, non-unique partial index translation, duplicate guarded DDL, inline foreign key enforcement with CASCADE and SET NULL, concurrent serialization, and recovery after a known statement failure without replaying completed statements.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

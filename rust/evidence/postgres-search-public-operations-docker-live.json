@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ea13b3507d2d358749ff7a0bf1b0e8ee31f4a856",
+  "sourceTree": "02de89106afeaa84adbfd3c45eaf93100c2fb6a1",
+  "reference": {
+    "search": "@molecule/api-search-postgres@1.0.5",
+    "database": "@molecule/api-database-postgresql@1.4.5",
+    "databaseCore": "@molecule/api-database@1.4.0",
+    "fixture": "rust/crates/search/tests/postgres-search-reference.mjs"
+  },
+  "scope": "Rust and the pinned published package shared two indexes on an isolated Docker PostgreSQL instance. They agreed on legacy empty document IDs, batch fallback and row failures, duplicate input IDs, use of the last supplied write, real deletes in each direction, 2,500-result page requests, oversized search terms, and autocomplete using JSONB key order and ECMAScript numeric keys. The live comparison also covered highlights, mixed-type filter and sort values, facets, schema adoption, and index removal. Six native SQLite regression tests and strict Clippy passed separately.",
+  "referenceDifference": "The published PostgreSQL provider ignores the optional suggestion fields. Rust honors field selection as specified by the shared core interface. The differential fixture verifies both behaviors.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_bulk_upserts_once_and_retries_failed_batches_in_order",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_index_schema_changes_use_the_published_advisory_lock",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_preserves_legacy_metadata_and_optional_text_index",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "searches_existing_indexes_with_the_published_pg_provider",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

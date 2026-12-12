@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "case": "xai_live_responses_reports_web_search_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "c080e2c518ad109f94d694bbeadb0dd190886ac7",
+  "sourceTree": "b035f135ff739f8e21a0aa4900a8fee8dd83ae95",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-ai-openai",
+    "--locked",
+    "--test",
+    "xai_contract",
+    "xai_live_responses_reports_web_search_usage",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "endpoint": "Responses",
+    "requests": 1,
+    "model": "grok-4.3",
+    "outputTokenLimit": 96,
+    "requestIdPrefix": "rust-",
+    "webSearchFixture": "example.com",
+    "publicFixture": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

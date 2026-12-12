@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "26393c962de6eb6f2c3c5921e41b14f96ac8b4f3",
+  "services": {
+    "Redis": {
+      "dockerImage": "redis:7-alpine",
+      "cases": [
+        {
+          "case": "bullmq_live_redis_schedules_pauses_across_workers_and_cancels_after_restart",
+          "path": "rust/crates/cron-bullmq/tests/redis_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Two native BullMQ workers executed scheduled jobs against isolated Redis 7, coordinated a pause and resume across workers, ran an explicit trigger, and removed the persisted scheduler after restart. Fixture queue and job names began with rust-."
+}

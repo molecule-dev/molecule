@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "b144205d049230bf3b33674d753743814683f668",
+  "sourceTree": "b45655501fee0d91dd1e66253af3cae126aee28d",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "local-live",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "The native routes preserve calendar dates and wire timestamps across SQLite and PostgreSQL. The fixtures also exercise owner-scoped updates, path aliases, dose history windows, adherence, and deletion cascades.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

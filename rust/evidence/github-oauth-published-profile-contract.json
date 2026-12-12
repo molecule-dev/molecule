@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "6756e3b7bcf650a032d1c2b51c27bdf0f8a79404",
+  "sourceTree": "12e47b0343406b8595e3fe25ba7bed0745286f61",
+  "verifiedAt": "2026-12-11T02:40:13Z",
+  "scope": "The pinned published provider and Rust agreed across eleven loopback flows on PKCE forms and callback origin fallback, custom endpoint query fields, profile ID and username resolution, first verified primary and public email fallback, rejected grants, invalid bearer and identity fields, and refusal to follow a token redirect. The registered GitHub secret metadata also matched. The Rust OAuth suite and strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-oauth-github@1.2.5",
+    "node": "24.22.3"
+  },
+  "cases": [
+    "github_matches_published_profiles_grant_errors_and_setup_metadata",
+    "github_prefers_verified_email_and_falls_back_to_the_profile_identity"
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0,
+    "differentialCases": 11
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "d61a556aaa7ec4adc632d7b9d701474a4b539047",
+  "sourceTree": "400add1fe70e2b3bf965bcba86a14b75b2f6f957",
+  "verifiedAt": "2026-12-11T03:32:24Z",
+  "case": "summarizer_live_openai_returns_a_capped_synthetic_summary",
+  "mode": "vendor-live",
+  "environment": "saved molecule Codex Cloud",
+  "scope": {
+    "operation": "summarized one synthetic workshop request through the OpenAI chat provider",
+    "model": "gpt-4.1-mini",
+    "credentialSlots": 1,
+    "sentenceCap": true,
+    "wordCap": 20,
+    "topicPreserved": true,
+    "tokenUsageReported": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "case": "mailgun_live_rust_sandbox_test_mode",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "9612895d964807059ca2dc0ef0276fc15a6215b6",
+  "sourceTree": "34984f47e6a5297a07f74219de8a5c59b53778ec",
+  "environment": "Saved molecule Cloud, configured Mailgun sandbox",
+  "isolationPrefix": "rust-",
+  "recipientDomain": "example.test",
+  "outcome": "sandbox-recipient-restricted",
+  "providerStatus": 403,
+  "deliveryAccepted": false,
+  "scope": "The official HTTPS Mailgun sandbox received one request with provider-enforced test mode and an isolated address in a reserved domain. Mailgun returned its sandbox recipient restriction and the Rust provider returned the expected sandbox-test-mode result. The existing domain-read receipt records successful credential verification.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

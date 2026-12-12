@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "36fa06723583b2c742c863cf9f489f68590301a1",
+  "sourceTree": "e6ec4465e7a009f01aa22b6497c3340cc1f4ab4e",
+  "cases": [
+    "deepseek_nonstreaming_validates_terminal_tools_and_preserves_partial_text",
+    "deepseek_preserves_the_configured_completion_path_on_the_wire"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "Native Rust and the published TypeScript provider preserved adjacent and trailing slashes in the configured POST target. Both returned reasoning, text, validated tool arguments, and the same usage counters on a successful JSON completion. Both kept partial text and ended with the same public error when the finish reason was missing, the output reached its cap, or tool calls were missing or malformed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

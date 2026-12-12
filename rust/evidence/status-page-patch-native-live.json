@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "0226f4e9b00d63462842b27bdbc4f2ed31f2d0e0",
+  "sourceTree": "35dce0c9014943796b6530cdd4837ae080756f0b",
+  "verifiedAt": "2026-12-09T04:00:15Z",
+  "environment": "molecule with native SQLite and a dedicated PostgreSQL Docker database",
+  "isolationPrefix": "rust-",
+  "scope": "The status page routes applied the TypeScript schema defaults to service PATCH requests. The test first persisted nondefault method, status code, timeout, interval, and disabled values, then reset them through a name-only PATCH and preserved the existing group. The full native suite also exercised permissions, status summaries, incidents, uptime, and cascading deletion.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "case": "sqlite_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "case": "postgres_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

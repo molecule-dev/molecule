@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c02980a765809874ad1dd1e6b37906cb474e0df4",
+  "sourceTree": "ae4f57ad01b181d33ab63d8c9f319854cb7c520f",
+  "verifiedAt": "2026-12-09T16:39:52Z",
+  "environment": "molecule saved Cloud with isolated Docker Redis 7 and a loopback test relay",
+  "isolationPrefix": "rust-",
+  "scope": "Construction deferred dialing until the first decision. An isolated relay made the live Redis service unreachable to two Rust limiter instances, which honored open and closed decisions and logged both failures. After the relay allowed connections, the same instances recovered, shared a single bucket, and reset it. The native and original TypeScript providers both verified concurrent spending, refunds, resets, and failure policies against Docker Redis. Connection settings and test record identifiers are excluded.",
+  "reference": {
+    "path": "packages/api/bonds/rate-limit/redis/src/provider.ts",
+    "gitBlob": "813d04a926f19ee6e6290fa938f50aba4c06c717"
+  },
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
+          "case": "redis_lazy_limiter_applies_startup_failure_policy_and_recovers_live",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
+          "case": "redis_live_sliding_window_is_atomic_and_honors_failure_policy",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

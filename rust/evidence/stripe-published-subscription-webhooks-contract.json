@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "6920f63b215107fde20ece1cbbcabddd8185b466",
+  "sourceTree": "bae94eab4b804dcca475c88497b0ae50c971b30b",
+  "cases": [
+    "stripe_subscription_webhooks_match_published_entitlement_projection"
+  ],
+  "reference": {
+    "npm": "@molecule/api-payments-stripe@1.2.14",
+    "fixture": "rust/crates/payments-stripe/tests/connect-events-reference.mjs"
+  },
+  "signedFixtures": 5,
+  "scope": "Both providers authenticated five signed synthetic events and emitted the same subscription projections. The comparison covered identifier extraction, item and legacy period expiry, active versus past-due eligibility, cancellation and paused renewal state, and a non-subscription event. The separate Connect webhook fixtures, native tests, and strict Clippy passed.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

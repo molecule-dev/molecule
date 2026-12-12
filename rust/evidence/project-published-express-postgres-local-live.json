@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "f68b0ead3e26306f4baa2fef18ed5580f64cab62",
+  "sourceTree": "f29a27c5389c89f4342e7b7abe870170da231e68",
+  "environment": "saved molecule Codex Cloud, Docker PostgreSQL",
+  "isolationPrefix": "rust-",
+  "scope": "The published Express package and native Rust shared a Rust-initialized PostgreSQL schema. Both could create, list, read, update and delete each other\u2019s records. The test covered an identical slug sequence, owner filtering and forbidden access, patch preservation for settings and environment variables, template and branding fields, and the persisted response shape. Native SQLite and strict Clippy also passed.",
+  "referencePackages": {
+    "@molecule/api-resource-project": "1.0.15",
+    "@molecule/api-database-postgresql": "1.4.5",
+    "express": "5.3.0"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_projects_preserve_owner_isolation_and_merge_configuration",
+          "path": "rust/crates/project/tests/project_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "projects_share_rust_initialized_postgres_with_the_published_service",
+          "path": "rust/crates/project/tests/project_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud",
+  "runtimeCommit": "edf918c630ccd75a6ad05e76127049ad10ca1ccb",
+  "cliCommit": "c6211a1c0d6da26b6d7b900eafce4af6371eb4be",
+  "matrix": [
+    "standalone SQLite",
+    "standalone PostgreSQL",
+    "React SQLite",
+    "React PostgreSQL"
+  ],
+  "commands": [
+    "mlcl add --inject",
+    "mlcl swap",
+    "mlcl check",
+    "npm run test:e2e"
+  ],
+  "browserReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "browserReport": {
+    "schemaVersion": 1,
+    "mode": "client-e2e",
+    "framework": "react",
+    "appServer": "vite",
+    "apiServer": "axum",
+    "playwrightVersion": "1.64.1",
+    "meilisearchHealth": "passed",
+    "cases": [
+      {
+        "database": "sqlite",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      },
+      {
+        "database": "postgresql",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      }
+    ]
+  },
+  "scope": "The saved Cloud replay included the injected video worker with real FFmpeg and verified owned output in the SQLite and PostgreSQL scaffold checks. Chromium drove the separately generated React authentication, OAuth fixture, and realtime and Redis-backed comment flows through Vite and Axum. The browser JSON matched the previous hosted pair after comparing the downloaded artifact."
+}

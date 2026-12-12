@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "7a758d89da1af584d3e8425f18f71fb5364a380b",
+  "sourceTree": "db71e21276f2e0d3d59dc32f0965451595c0c2b3",
+  "cases": [
+    "deepseek_observes_retry_exhaustion_and_waits_for_credit_only_when_enabled"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "Published TypeScript and Rust returned a credit error by default, retried the unchanged request after an opt-in HTTP 402, and reported three planned retries plus the terminal HTTP 429. The provider observer received all four rate-limit events. The request observer received only waits. Rust retains the request cancellation and whole-call deadline.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

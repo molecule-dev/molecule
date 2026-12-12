@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "2487e76150e8c1c83274ee5acd10dd6e53e5c518",
+  "sourceTree": "cd15f271e62b85c4084bdc32c59dc9debd40aed6",
+  "runDate": "2026-12-09",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "vendor-live",
+  "case": "rag_qa_live_openai_embeddings_chat_and_pgvector",
+  "environment": "molecule saved Cloud with the configured OpenAI binding and Docker PostgreSQL 16",
+  "scope": {
+    "embeddingModel": "text-embedding-3-small",
+    "embeddingDimensions": 32,
+    "chatEndpoint": "OpenAI Responses",
+    "chatModel": "gpt-4o-mini",
+    "onlySyntheticInputs": true,
+    "filteredGroundedAnswer": true,
+    "inlineCitationVerified": true,
+    "namedRagAndAiBonds": true,
+    "finalInputUsageReported": true
+  }
+}

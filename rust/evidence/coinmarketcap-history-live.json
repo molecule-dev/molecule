@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "coinmarketcap_live_history_returns_public_price_points",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:29:58Z",
+  "runtimeCommit": "05c1c52417cb4a71420db6f083f0222217bb1bc6",
+  "sourceTree": "1ac083dbb0199d897c78d5299b076603cabafab9",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-crypto-prices",
+    "--test",
+    "coinmarketcap_contract",
+    "coinmarketcap_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated historical public coin price samples"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

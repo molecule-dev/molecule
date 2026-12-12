@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48026868034/job/147341615712",
+  "services": {
+    "Mailpit": {
+      "hostedDockerImage": "axllent/mailpit:v1.24.0",
+      "cases": [
+        {
+          "case": "sendmail_submits_real_mime_to_isolated_mailpit",
+          "path": "rust/crates/email/tests/sendmail_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "A sendmail subprocess delivered three rust-scoped envelope recipients to isolated Mailpit, which returned the queued message, message ID, and MIME attachment."
+}

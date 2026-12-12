@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "010cf180cb99bc5109a192e8a12d4c3293d2e747",
+  "sourceTree": "2205c8928aa0636f1bd7afdde7172649396b4dd6",
+  "cases": ["casbin_matches_published_role_lifecycle_and_file_model_precedence"],
+  "reference": {
+    "package": "@molecule/api-permissions-casbin@1.0.5",
+    "fixture": "rust/crates/permissions-casbin/tests/casbin-reference.mjs"
+  },
+  "scope": "Published and native Casbin matched role creation, assignment, enforcement, permission changes, revocation, and deletion in memory. Inline model text took precedence over the configured file path. With a policy file, a temporary role assignment changed current enforcement and left the file unchanged on reopening. Native tests also verified rejection of unsupported conditions and safe removal of duplicate grants by ID. Strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

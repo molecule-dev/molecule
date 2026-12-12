@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "ee086a82e686723a4ac0e4f31da3334155a35723",
+  "sourceTree": "7c043a3f46c2a4556e80f17ec8c8290e1bea17c4",
+  "mode": "contract",
+  "scope": "The unchanged published package matched chunk sizing, UTF-16 measurements, paragraph and sentence boundary preference, metadata and chunk ID derivation, retrieval filtering and defaults, prompt substitution, streamed text, named provider ambiguity, and deterministic deletion. Rust keeps character boundaries valid UTF-8 and bounds document, chunk, and prompt sizes.",
+  "cases": [
+    "rag_chunks_respect_overlap_paragraphs_and_unicode_boundaries",
+    "rag_qa_indexes_document_chunks_retrieves_ranking_and_declines_after_delete",
+    "rag_qa_preserves_filtered_source_json_prompt_slots_and_text_after_in_band_errors"
+  ],
+  "references": [
+    {
+      "npm": "@molecule/api-ai-rag-qa@1.0.4",
+      "path": "packages/api/ai/rag-qa/src/chunker.ts",
+      "gitBlob": "0fc3456c3dfea9081c4c2d4f79493821b89f6d25"
+    },
+    {
+      "npm": "@molecule/api-ai-rag-qa@1.0.4",
+      "path": "packages/api/ai/rag-qa/src/pipeline.ts",
+      "gitBlob": "3c31103b6ee2f18ced8a87d64ca17ee805cbd5b8"
+    }
+  ],
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

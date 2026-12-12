@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "404f1ad4e2934e0c269d535e1ef8d300f7957c7e",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47828290219/job/146660198444",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_bindings_metadata_errors_and_rollback",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "pgvector": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "pgvector_live_collection_and_similarity_contract",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "MySQL": {
+      "hostedDockerImage": "mysql:8.4",
+      "cases": [
+        {
+          "case": "mysql_bindings_session_modes_errors_and_rollback",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Redis": {
+      "hostedDockerImage": "redis:7-alpine",
+      "cases": [
+        {
+          "case": "redis_live_contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_sliding_window_is_atomic_and_honors_failure_policy",
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Memcached": {
+      "hostedDockerImage": "memcached:1.6-alpine",
+      "cases": [
+        {
+          "case": "memcached_live_contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Mailpit": {
+      "hostedDockerImage": "axllent/mailpit:v1.24.0",
+      "cases": [
+        {
+          "case": "mailpit_captures_smtp_delivery_with_mime_and_recipients",
+          "path": "rust/crates/email/tests/email_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "RabbitMQ": {
+      "hostedDockerImage": "rabbitmq:3-alpine",
+      "cases": [
+        {
+          "case": "rabbitmq_live_queue_contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Meilisearch": {
+      "hostedDockerImage": "getmeili/meilisearch:v1.13",
+      "cases": [
+        {
+          "case": "meilisearch_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Typesense": {
+      "hostedDockerImage": "typesense/typesense:28.0",
+      "cases": [
+        {
+          "case": "typesense_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Chroma": {
+      "hostedDockerImage": "chromadb/chroma:1.0.20",
+      "cases": [
+        {
+          "case": "chroma_live_vector_contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "MinIO": {
+      "hostedBinary": "RELEASE.2025-09-07T16-13-09Z",
+      "localDockerImage": "rust-molecule-minio:2025-10-15",
+      "localDocker": {
+        "result": "passed",
+        "passed": 2,
+        "failed": 0,
+        "verifiedAt": "2026-12-07T14:29:58Z"
+      },
+      "cases": [
+        {
+          "case": "minio_live_static_release_contract",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "minio_live_upload_contract",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "localRechecks": [
+    "rust/evidence/queue-concurrent-subscriber-docker-live.json",
+    "rust/evidence/native-queue-brokers-live.json",
+    "rust/evidence/mysql-configured-database-local.json",
+    "rust/evidence/memcached-settings-lifecycle-local-live.json",
+    "rust/evidence/memcached-batched-reads-local-live.json",
+    "rust/evidence/redis-rate-limit-window-local-live.json",
+    "rust/evidence/redis-rate-limit-config-local-live.json",
+    "rust/evidence/minio-upload-bucket-protection-local-live.json",
+    "rust/evidence/minio-multipart-upload-local-live.json",
+    "rust/evidence/minio-upload-part-size-storage-class-local.json",
+    "rust/evidence/minio-upload-object-retention-local.json",
+    "rust/evidence/session-renewal-after-revocation-local.json",
+    "rust/evidence/minio-upload-download-stream-local.json",
+    "rust/evidence/redis-cache-expiry-lifecycle-local.json",
+    "rust/evidence/postgres-session-timeouts-local-live.json",
+    "rust/evidence/postgres-aborted-commit-local-live.json"
+  ]
+}

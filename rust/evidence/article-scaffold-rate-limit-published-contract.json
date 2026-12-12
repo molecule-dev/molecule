@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "a297a1ea9b824efa6a199497cbea60bd87a66d34",
+  "sourceTree": "269cc4a1cb75faa8aecefb4c87362ac0b225a01b",
+  "verifiedAt": "2026-12-11T03:59:14Z",
+  "scope": "The pinned Express scaffold and native Axum route shared a write bucket across create, update, and delete for a verified actor. Both preserved independent actor and connection buckets, set standard rate-limit headers, returned the exact 429 error key, and preserved the public read and first unauthenticated refusal. The native SQLite, PostgreSQL, Meilisearch and strict Clippy stages passed.",
+  "reference": {
+    "package": "@molecule/api-resource-article@1.10.1",
+    "path": "rust/crates/article/tests/article-scaffold-reference.mjs",
+    "result": "passed"
+  },
+  "cases": [
+    "scaffold_limits_article_writes_by_verified_actor_and_connection"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "53263a5a4206db7c310fb86b51a206097ce21e5f",
+  "sourceTree": "52bc9d765daaa271f0ca8d0e9d8a304ce2778e05",
+  "cases": ["gemini_multimodal_payload_and_usage_match_the_published_provider"],
+  "reference": {
+    "package": "@molecule/api-ai-embeddings-gemini@1.0.4",
+    "fixture": "rust/crates/embeddings/tests/gemini-embeddings-reference.mjs"
+  },
+  "scope": "Three requests from each implementation matched text prefixes, media parts, dimensions, usage, and ECMAScript whitespace at media markers. The credential declaration matched the published package metadata. Default native tests, the published rejection comparator, and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

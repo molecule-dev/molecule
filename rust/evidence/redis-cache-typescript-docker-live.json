@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "284c4afa5b64bbd4f0b1de8934d9eb07ae396d67",
+  "sourceTree": "23d6bf0db59343132eaba6d71155cc2c998dc13d",
+  "verifiedAt": "2026-12-09T17:16:00Z",
+  "environment": "molecule saved Cloud with isolated Docker Redis 7",
+  "isolationPrefix": "rust-",
+  "scope": "The exact Rust cache implementation passed its live wire, tag bookkeeping, scoped clear and redacted read-error assertions. The original TypeScript provider then exchanged values and invalidations with the Rust provider in both directions using the same live Redis keys.",
+  "reference": {
+    "path": "packages/api/bonds/cache/redis/src/provider.ts",
+    "gitBlob": "960cf902236fee2da6411fb1ec8c883ffe26d77d"
+  },
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "case": "redis_typescript_cache_keys_and_tag_index_remain_interoperable",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

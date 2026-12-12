@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "56c27fad1ee4ebeb8a13d69fc808cee16e4049df",
+  "sourceTree": "b23757d3db54bb5a7c665f623225823db97a2f43",
+  "cases": ["nominatim_matches_the_published_provider_against_loopback"],
+  "reference": {
+    "package": "@molecule/api-geolocation-nominatim@1.0.3",
+    "fixture": "rust/crates/geolocation-open/tests/nominatim-reference.mjs",
+    "requestCasesPerProvider": 11
+  },
+  "scope": "Both providers agreed on forward and reverse geocoding, self-hosted autocomplete, address and bounds normalization, language and country overrides, dateline bias, explicit and default result limits, missing addresses, distance units, and rate limit, malformed JSON and timeout failures. Native public autocomplete is disabled under the official usage policy. Strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "coingecko_live_reads_public_bitcoin_market_data",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "7622c5c037de4fbdbc053b68c003ad77445c45a4",
+  "sourceTree": "e9abac1010b832b54a0a0e9cc5ddabfa2b2d7223",
+  "verifiedAt": "2026-12-09T09:19:56Z",
+  "environment": "molecule",
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "molecule-api-crypto-prices",
+    "--test",
+    "coingecko_contract",
+    "--",
+    "--include-ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "service": "CoinGecko public v3",
+    "operation": "read a two-asset listing, two days of BTC prices, and BTC market statistics in USD",
+    "configuredCredentialSlots": 0
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  },
+  "coverage": "The application registry resolved the Rust adapter for the public market operations. The same run verified public spot, typed rate-limit responses, token scope and safe endpoint configuration in protocol fixtures."
+}

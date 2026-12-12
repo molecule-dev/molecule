@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "045b46c3687b8c0ab056b574ec8a21ca90160a1c",
+  "sourceTree": "14c6c39a7f4767902c812a7ab7e749a136d1611c",
+  "mode": "contract",
+  "cases": [
+    "portable_server_matches_published_before_parser_and_fetch_responses"
+  ],
+  "reference": {
+    "npm": "@molecule/api-server-default-hono@1.0.1",
+    "fixture": "rust/crates/runtime-defaults/tests/default-server-reference.mjs"
+  },
+  "scope": "The exact published Fetch server and Rust Axum matched sixteen response cases for raw callbacks, JSON, repeated queries, CORS, security headers, trailing slashes, HEAD, streaming, health, client addresses, and typed and redacted failures. Ruled-out credential headers were absent and the Rust error tracker received method-only fixed diagnostics.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "e01a6d1e02a5e98a63e5e6ca8d3033699cd56ed3",
+  "services": {
+    "PostgreSQL": {
+      "dockerImage": "pgvector/pgvector:pg16",
+      "serverVersion": "16.16",
+      "cases": [
+        {
+          "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "A disposable rust-prefixed PostgreSQL database and the real Axum WebSocket server exercised concurrent capacity checks, private admission, role checks, membership persistence, a WebSocket join refusal for an outsider, broadcast delivery and room cleanup."
+}

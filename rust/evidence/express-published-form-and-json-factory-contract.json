@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d3d70a6cd94353b56b590c5074ddd9e19af091a0",
+  "sourceTree": "1b71303cb2a2afc6fb308fed07410ab73cb6eceb",
+  "reference": {
+    "npm": "@molecule/api-middleware-body-parser-express@2.1.2",
+    "express": "5.3.0",
+    "fixture": "rust/crates/molecule-api/tests/express-form-and-json-factory-reference.mjs"
+  },
+  "cases": ["forms_and_json_factory_match_the_published_express_provider"],
+  "scope": "Published Express and native Axum matched thirteen HTTP cases and seven content-type checks. The comparison covered typed form values, repeated and empty names, Latin-1 decoding, malformed form rejection, field name limits, strict and lenient JSON, custom media patterns and parser limits, and distinct global and route defaults. Native Standard and Portable runtime profiles passed their bonded route-default test. Strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

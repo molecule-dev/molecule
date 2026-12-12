@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "ad59cd3fa7195c114be8780ba52dab42f11cf0e0",
+  "sourceTree": "ab49c08570e15caa7a28c7c1203d234158a02db3",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "local-live",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Each native database enforced duplicate detection and persisted exactly one grade when two concurrent authorized requests tried to assign the same enrollment to different synthetic students.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_grades_scope_records_and_preserve_academic_wire_shapes",
+          "path": "rust/crates/grade/tests/grade_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_grades_scope_records_and_preserve_academic_wire_shapes",
+          "path": "rust/crates/grade/tests/grade_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

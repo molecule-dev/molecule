@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "jev_live_classifies_one_synthetic_statement",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T23:00:04Z",
+  "runtimeCommit": "98057eddefdfbfd18caa59a9354e0ea83f9b37ff",
+  "sourceTree": "22bd1e52aa4856cd8e16faa1f260c822db327647",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-decisions-providers",
+    "--test",
+    "decisions_contract",
+    "jev_live_classifies_one_synthetic_statement",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "one authenticated synthetic TypeSafe Jev decision resolved through the application registry",
+    "configuredCredentialNames": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

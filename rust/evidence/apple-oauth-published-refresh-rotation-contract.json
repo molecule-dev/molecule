@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "70d505e87c97e5d33c8df5866a84feec03868e82",
+  "sourceTree": "8d71220bf113ff05f5cd08ae946385b5af25b50f",
+  "verifiedAt": "2026-12-11T09:29:50Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "stub-server",
+  "cases": ["apple_matches_published_form_post_exchange_refresh_and_key_rotation"],
+  "referencePackages": {
+    "@molecule/api-oauth-apple": "1.0.8",
+    "@molecule/api-http-fetch": "1.0.4"
+  },
+  "scope": "Native Rust and published Apple OAuth matched setup metadata, fallback and rich redirects, form-encoded signed ES256 assertions, successful sign-in, code refusal, incomplete token handling, refresh and refusal, RS256 key rotation, reset, PEM, and secret-free token failure events. Rust removes unexpected credential claims before exposing the profile. The direct token-error representation and signing-key failure events remain outside this comparison."
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "6b40c3e84492c8202312c37a7404bc605f12b791",
+  "sourceTree": "528388e5e02ab6a7b41ff70e953c6dfabe4646f4",
+  "verifiedAt": "2026-12-11T04:04:54Z",
+  "mode": "contract",
+  "scope": "The pinned provider and Rust matched across twelve synthesis format and MIME cases, streamed byte delivery with encoded voice IDs, audio settings, stable voice metadata, retries on 429 and 503, and the credential setup definition. The signed request refusal returned a typed status without forwarding private details. The native suite and strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-ai-speech-elevenlabs@1.0.4",
+    "node": "24.22.3"
+  },
+  "cases": [
+    "elevenlabs_matches_published_speech_streaming_and_voice_contracts"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0,
+    "loopbackRequestsPerRuntime": 18,
+    "formatCases": 12
+  }
+}

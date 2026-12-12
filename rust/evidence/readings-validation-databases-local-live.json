@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "3bf95c764f749de5d9c6d5d146d0788827e8b15d",
+  "sourceTree": "5a3da6ed1887d5cb8f3aa9aa1a7a1e2b25424dff",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "local-live",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both databases persisted authenticated readings and accepted complete Unicode names at the schema limits. The fixture also checked raw filters, aggregation, ownership, and atomic rollback.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_readings_persist_scoped_batches_and_compute_time_buckets",
+          "path": "rust/crates/readings/tests/readings_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_readings_persist_scoped_batches_and_compute_time_buckets",
+          "path": "rust/crates/readings/tests/readings_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

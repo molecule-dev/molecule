@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "5a25cab2a760181e26b85c77af373f48d60d6aca",
+  "sourceTree": "cf1e303d2a1e0c293fe0c6a1b66daca1d9d1920c",
+  "reference": {
+    "npm": "@molecule/api-resource-wiki-page@1.1.1",
+    "fixture": "rust/crates/wiki-page/tests/wiki-reference.mjs"
+  },
+  "scope": "The published Express router and Axum shared one isolated Docker PostgreSQL database and compared 21 HTTP outcomes across the seven wiki routes. Both accepted each other’s writes, read the same records and timestamps, enforced owner and viewer access, returned the same compound validation and localized error envelopes, and deleted page hierarchies. Native SQLite and PostgreSQL covered concurrent hierarchy writes, search schema initialization, publication, and unpublication. The legacy cross-space deletion regression and strict Clippy passed.",
+  "referenceDifference": "Rust limits the shared search index to published pages in public spaces. The published provider also indexes private pages and drafts. This receipt covers HTTP and database parity and leaves search behavior Partial.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_wiki_enforces_space_access_and_acyclic_hierarchy",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "wiki_pages_share_http_and_hierarchy_with_the_published_provider",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_wiki_enforces_space_access_and_acyclic_hierarchy",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_wiki_delete_preserves_legacy_foreign_space_children",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

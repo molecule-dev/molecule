@@ -1,0 +1,31 @@
+[package]
+name = "molecule-api-s3"
+version = "0.1.0"
+edition.workspace = true
+rust-version = "1.94.1"
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+aws-config.workspace = true
+aws-credential-types.workspace = true
+aws-sdk-s3.workspace = true
+aws-smithy-http-client.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+percent-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+tokio-util.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b2e3cca2b1905a593e8a5b32206e66db7d0479da",
+  "sourceTree": "e70a1d63c569c5d3f4cadf80016e0f710c18b989",
+  "cases": [
+    "cors_matches_published_providers_over_the_axum_adapter",
+    "cors_factory_does_not_apply_headers_when_the_origin_predicate_fails",
+    "portable_server_matches_published_before_parser_and_fetch_responses"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-middleware-cors@1.1.0",
+      "@molecule/api-middleware-cors-hono@1.0.0",
+      "@molecule/api-middleware-cors-express@1.0.6",
+      "@molecule/api-server-default-hono@1.0.1"
+    ],
+    "requestCasesPerProvider": 120
+  },
+  "scope": "The published Hono default server and Axum both returned sanitized JSON 500 responses with no allowed origin when a custom predicate failed. The factory comparison passed 120 request cases per provider covering default, fixed, wildcard, reflected, credentialed, configurable preflight, pattern, and synchronous and asynchronous origin selection. Rust protects shared cache variance for denied predicates and rejects unrestricted credential policies at construction.",
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0
+  }
+}

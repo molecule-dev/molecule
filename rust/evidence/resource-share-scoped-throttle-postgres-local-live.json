@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "37e415b475f58b2d73b398db87e9e6800be47191",
+  "sourceTree": "1057df2dd815a3fe9907ad2e120bb9c783579b8d",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "mode": "local-live",
+  "scope": "Resource Share permissions, public link resolution, and route throttling passed in a dedicated Docker PostgreSQL database.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+          "path": "rust/crates/resource-share/tests/share_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

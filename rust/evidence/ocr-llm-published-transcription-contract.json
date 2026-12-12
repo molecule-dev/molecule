@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "ad86e5b33730578cac02f4c5291205bec9ee13c9",
+  "sourceTree": "bfc05a812d892f0ede5f92361b7f8a8cbebb96ff",
+  "cases": [
+    "llm_ocr_sends_image_language_and_model_without_tools_or_inferred_confidence",
+    "llm_ocr_matches_published_transcription_and_safe_model_errors",
+    "classifier_uses_javascript_numeric_coercion_and_preserves_tie_order",
+    "classifier_resolves_chat_lazily_and_normalizes_only_requested_labels",
+    "summarizer_enforces_caps_retries_complete_sentences_and_aggregates_usage",
+    "summary_cache_matches_node_keys_and_merges_independent_writes"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ocr-llm@1.1.2",
+    "fixture": "rust/crates/ai-text/tests/ocr-reference.mjs",
+    "transport": "Deterministic in-process vision-provider event stream"
+  },
+  "scope": "The native and published vision OCR bonds agreed on two exact page responses and the public error key for an interrupted transcription. The fixture checked split Markdown fences, BOM trimming, retained next-line control characters, base64 image and language inputs, and model omission. The detailed native error excluded the provider diagnostic. Both native OCR cases, four shared text regressions, and strict AI text Clippy passed.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}

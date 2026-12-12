@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "518cbc3ab23b3a22754744eb02fe0cde860e1143",
+  "sourceTree": "f7a0196e90764d67e91eb79cb8b41b1716395057",
+  "cases": [
+    "deepseek_usage_snapshots_distinguish_omitted_null_and_zero_counters"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "With an ending usage frame that omitted a nested counter, both providers kept the preceding value. Both accepted an explicit null reset and an explicit zero while maintaining the uncached input and total output accounting.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

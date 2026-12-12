@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "d61a556aaa7ec4adc632d7b9d701474a4b539047",
+  "sourceTree": "400add1fe70e2b3bf965bcba86a14b75b2f6f957",
+  "verifiedAt": "2026-12-11T03:32:24Z",
+  "mode": "contract",
+  "scope": "The Rust summarizer matched the published provider in 15 utility cases and nine complete prompt, provider routing, retry, fallback, cap, token usage, and error cases. Both runtimes read and wrote the same on-disk cache, sharing keys and record format. The ordinary classifier and summarizer contracts and strict Clippy also passed.",
+  "reference": {
+    "package": "@molecule/api-ai-summarization-llm@1.1.4",
+    "node": "24.22.3"
+  },
+  "cases": [
+    "summarizer_matches_published_text_and_prompt_contracts"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0,
+    "utilityCases": 15,
+    "providerCases": 9,
+    "cacheInterop": "bidirectional"
+  }
+}

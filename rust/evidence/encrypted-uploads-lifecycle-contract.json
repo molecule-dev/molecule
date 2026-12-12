@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f18c60ad3413e49e0680e7528a59051a95b7c6ae",
+  "sourceTree": "735f1e1d9db5b8ebc845ad90c4c0b78669b3a418",
+  "cases": [
+    "encrypted_uploads_stream_through_aes_and_validate_context_and_tampering",
+    "encrypted_uploads_refuse_invalid_providers_and_cancel_partial_ciphertext",
+    "encrypted_uploads_emit_only_safe_failure_classifications",
+    "encrypted_multipart_limits_and_incomplete_requests_discard_staged_files",
+    "encrypted_objects_are_readable_in_both_native_and_published_providers"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-uploads-encrypted@1.1.4",
+      "@molecule/api-uploads-filesystem@1.2.2",
+      "@molecule/api-encryption-aes@1.1.2"
+    ]
+  },
+  "scope": "Five cases verified encrypted storage, ciphertext size and file metadata, context and identifier handling, tampering, truncation, plaintext migration, abort cleanup, and cross-runtime reads and deletes. Live Axum multipart tests checked 413 for oversized transfers, 400 for an incomplete request, and zero staged objects on both failures. A valid request persisted the encrypted object. Failure analytics exposed static operation and error classes. The published provider's interrupted stream rejected and left no readable file. The full suite passed with the configured key, the synthetic-key interoperability case passed separately, and strict Clippy passed.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

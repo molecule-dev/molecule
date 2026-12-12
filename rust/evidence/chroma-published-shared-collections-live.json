@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "e03359eb8cb001d2bc2d9be958bcdd24ba4198f4",
+  "sourceTree": "549901bc8b5fc79faa91cdc2fc25d7e5cfb995c9",
+  "environment": "Saved molecule Codex Cloud with the local ChromaDB container",
+  "isolationPrefix": "rust-chroma-",
+  "reference": {
+    "package": "@molecule/api-ai-vector-store-chroma@1.0.3",
+    "fixture": "rust/crates/vector/tests/chroma-reference.mjs"
+  },
+  "scope": "The published SDK provider and Rust shared two Chroma collections. Each fetched vectors written by the other. Cosine and Euclidean queries agreed on records, metadata, content, and scores. The fixture verified filtered queries, missing IDs, deletion, and collection namespace isolation. The native shared vector-store contract verified idempotent creation and mismatched dimensions, and strict Clippy passed.",
+  "referenceDifference": "The published Chroma provider rejects duplicate collection creation. Rust follows the shared vector-store interface, which specifies idempotent creation at the same dimension.",
+  "services": {
+    "Chroma": {
+      "cases": [
+        {
+          "case": "chroma_live_vector_contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "chroma_shares_collections_with_the_published_provider",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

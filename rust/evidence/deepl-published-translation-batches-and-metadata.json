@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "1a07aa05c60c729f168d11a4980608df3827a496",
+  "sourceTree": "ced0a81f5fef11351c861687927b209adcd664fc",
+  "cases": ["deepl_matches_published_batches_options_retries_and_metadata"],
+  "reference": {
+    "package": "@molecule/api-ai-translation-deepl@1.1.2",
+    "fixture": "rust/crates/translation-deepl/tests/deepl-reference.mjs"
+  },
+  "scope": "The published and Rust providers each made nine matching HTTP requests covering empty inputs, 52 texts in two batches, placeholder and HTML preservation, translation options, a retry after 429, a terminal 456, default and target language queries, usage, and declared credential metadata. The native order and protection tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

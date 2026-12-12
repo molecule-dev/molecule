@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "360534e8451d56fe7d81f12eff5206fc4548bf89",
+  "sourceTree": "154d8fc711688c58daa53e2c3ed800f4b12a28f1",
+  "cases": [
+    "fetch_wire_matches_published_query_header_and_text_decoding",
+    "fetch_decodes_within_the_body_limit_and_preserves_other_transports"
+  ],
+  "reference": {
+    "npm": "@molecule/api-http-fetch@1.0.4",
+    "node": "24.22.3"
+  },
+  "scope": "The published and native fetch clients used the same HTTP server to compare the decoded body and original encoding and length headers for gzip, wrapped and raw deflate, Brotli, Zstandard, combined codings, and an unknown coding. They also matched default and range-request negotiation, query encoding, text and JSON decoding, error metadata and redirects. A native regression verified that expanded data stayed within the application limit and that the generic HTTP client still returned the original representation.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}

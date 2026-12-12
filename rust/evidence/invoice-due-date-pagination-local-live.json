@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "32a7b74649f24601ceda1418ebfa32e0abbe6384",
+  "sourceTree": "14aa58da435b5c35a3a30d89cf0826fff699d287",
+  "verifiedAt": "2026-12-09T11:03:17Z",
+  "environment": "molecule saved Cloud with in-memory SQLite and isolated Docker PostgreSQL",
+  "isolationPrefix": "rust-",
+  "scope": "The HTTP contract accepted valid due dates from timestamp prefixes, rejected invalid calendar dates with the public error key, sorted ties by ID, and recorded the recalculated total as paid on a tax-only update. Both databases honored numeric page and limit bounds and used the defaults for repeated query parameters.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/invoice/tests/invoice_contract.rs",
+          "case": "sqlite_invoices_scope_records_and_accumulate_payments_without_lost_updates",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/invoice/tests/invoice_contract.rs",
+          "case": "postgres_invoices_scope_records_and_accumulate_payments_without_lost_updates",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "193e0a5816faf5566e19635898e6018f15670892",
+  "sourceTree": "d9f7739af5910c4f491112ac309fca1a01f76d0d",
+  "verifiedAt": "2026-12-09T06:21:29Z",
+  "environment": "molecule native SQLite, isolated Docker PostgreSQL 16 and MySQL 8.4",
+  "isolationPrefix": "rust-",
+  "scope": "The registered database-backed leaderboard was opened twice on each engine. Tests checked custom and all-time UTC windows, scoped and global events, pagination, and atomic replacement by two concurrent rollup calls. The fixtures removed only their unique rust-prefixed metric records.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "leaderboard_sqlite_events_and_concurrent_rollup_contract",
+          "path": "rust/crates/utilities/tests/leaderboard_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "leaderboard_postgres_events_and_concurrent_rollup_contract",
+          "path": "rust/crates/utilities/tests/leaderboard_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "MySQL": {
+      "cases": [
+        {
+          "case": "leaderboard_mysql_events_and_concurrent_rollup_contract",
+          "path": "rust/crates/utilities/tests/leaderboard_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

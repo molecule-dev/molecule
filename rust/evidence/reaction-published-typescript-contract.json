@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "3dc3cdaccaab027c3f797b9599d95e9f863d17da",
+  "sourceTree": "8c75397078bc869dfd21b742b251834330a6b57a",
+  "cases": [
+    "sqlite_reaction_policy_counts_and_owner_contract",
+    "postgres_reaction_policy_counts_and_owner_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-reaction@1.1.2",
+    "path": "packages/api/resources/reaction/src/routes.ts",
+    "gitBlob": "4238d675bd6002d4e968ac1dd37cc9b49f538eb7",
+    "serviceGitBlob": "8d542cd9a56dfdacd0d4ec75c03e764fc41da6b0",
+    "transport": "Published Express package and PostgreSQL bond on loopback"
+  },
+  "scope": "The published Express package on PostgreSQL and Axum on SQLite and PostgreSQL agreed on all three routes, Unicode validation, duplicate identity, public counts, viewer records, owner-only removal, and private-parent policy. Rust also applies parent policy to direct service reads. PostgreSQL ran in isolated rust-prefixed databases.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

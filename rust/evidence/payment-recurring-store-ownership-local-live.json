@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "2d1dadfd5a8742f3977faf367644a37178c5bee8",
+  "sourceTree": "c04d55c2213c3bda2e88211d7646facf68b3db42",
+  "environment": "Molecule Codex Cloud with native SQLite and isolated Docker PostgreSQL",
+  "isolationPrefix": "rust-",
+  "scope": "A verified renewal with a new order number found the original buyer in both databases. A different receipt fingerprint made no entitlement changes, another signed-in account could not claim the renewed purchase, and deleting the rightful buyer’s records removed the stable purchase binding. Native provider cases also verified recurring order identities and refunds through loopback.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

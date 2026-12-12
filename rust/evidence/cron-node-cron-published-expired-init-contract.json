@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f7d5216b6daae6f534d2d962725292e861af043b",
+  "sourceTree": "37aa7901db41ea0cdf00e6bf2dbab7902ecfa9f2",
+  "cases": ["cron_matches_published_provider_for_timezones_and_lifecycle"],
+  "reference": { "npm": "@molecule/api-cron-node-cron@1.0.5" },
+  "scope": "The published and native providers exposed an already expired job as complete as soon as run-on-init scheduling returned. Both recorded zero executions, no next run, and no last run. The existing time zone and lifecycle comparisons, all six cron integration cases, and strict Clippy passed.",
+  "tests": { "passed": 6, "failed": 0, "ignored": 0 }
+}

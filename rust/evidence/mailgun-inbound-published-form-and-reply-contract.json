@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "07e251bee239e81d64a4aa162f4f895e2dbd6f8b",
+  "sourceTree": "3f8f72c38f5b84688b330d5a069548f88ec605c9",
+  "cases": ["mailgun_inbound_matches_published_form_and_threaded_reply_contract"],
+  "reference": {
+    "npm": ["@molecule/api-emails-inbound-mailgun@1.0.5", "@molecule/api-emails@1.0.4"],
+    "fixture": "rust/crates/email-inbound/tests/mailgun-inbound-reference.mjs"
+  },
+  "scope": "The pinned TypeScript and Rust providers matched raw and pre-parsed form normalization, repeated field selection, fallback ID inputs, address and header handling, sparse attachment ordering, valid and forged or stale signatures, missing configuration, reply support, caller-supplied threading overrides, and both reply result shapes. Decoded standard and wrapped URL-safe attachments matched byte for byte. Native HMAC verification also refuses duplicate signing fields. Four native cases and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

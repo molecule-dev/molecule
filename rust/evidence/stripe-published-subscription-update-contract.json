@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "c4ac121067048b71c27d7c7c1c038d746501a831",
+  "sourceTree": "e41c0dd9c4f4c94d739b3be35548acd7c69a5d53",
+  "cases": [
+    "stripe_subscription_updates_match_published_seat_and_proration_options"
+  ],
+  "reference": {
+    "npm": "@molecule/api-payments-stripe@1.2.14",
+    "fixture": "rust/crates/payments-stripe/tests/subscription-update-reference.mjs"
+  },
+  "scope": "Both providers sent identical form values to an isolated loopback gateway for a subscription with a seven-seat line, a line retaining its quantity, explicit renewal, proration and payment behavior. The response identifiers, status, cancellation state and quantity matched. The native transport honored its separate optional retry key. Existing scoped billing flows and strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "c534f2f34c1daec15afe77c03a3fd88126ac73d4",
+  "sourceTree": "5437c68c26e37a16d70d6f87de2ae0ae17750d61",
+  "cases": ["env_config_numeric_constraints_match_published_radix_and_decimal_coercion"],
+  "reference": {
+    "npm": "@molecule/api-config-env@1.1.0",
+    "matchedNumericCases": 18
+  },
+  "scope": "The published provider and Rust matched numeric validation and float bits across decimal exponents, radix-prefixed numbers, rounding ties, overflow, whitespace, and malformed input. Published lookup, empty-value presence, defaults, required errors, snapshots, and stringified writes also matched the application-scoped fixture. Rust keeps overrides private to the application and passes declared values to its child commands. The pinned regex comparison, native validation and formula suites, and strict Clippy passed.",
+  "tests": { "passed": 8, "failed": 0, "ignored": 0 }
+}

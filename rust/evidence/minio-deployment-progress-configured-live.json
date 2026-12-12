@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "s3_configured_loopback_uses_deployment_credentials",
+  "mode": "credential-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T02:33:36Z",
+  "runtimeCommit": "34afb2b8967e17b262e6595420f6fb209c9890a1",
+  "sourceTree": "b7f6d5ee5be1f6b07660616f0c8a6c1c4bc4a92e",
+  "environment": "molecule local Docker Compose",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--offline",
+    "--locked",
+    "-p",
+    "molecule-api-s3",
+    "--test",
+    "s3_contract",
+    "s3_configured_loopback_uses_deployment_credentials",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "A fresh loopback MinIO used both configured deployment credentials for a disposable, immutable release. The Rust provider emitted publishing progress, rejected a duplicate, and removed its fixtures.",
+    "credentialNameCount": 2,
+    "isolationPrefix": "rust-",
+    "externalRequests": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

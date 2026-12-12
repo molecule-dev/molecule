@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud",
+  "runtimeCommit": "6bbc821d871c05583f8b4e295516c18e27c22836",
+  "cliCommit": "408fed576becd8c6f2a333b47504fb8fb72ac031",
+  "matrix": [
+    "standalone SQLite",
+    "standalone PostgreSQL",
+    "React SQLite",
+    "React PostgreSQL"
+  ],
+  "commands": [
+    "mlcl add --inject",
+    "mlcl swap",
+    "mlcl check",
+    "npm run test:e2e"
+  ],
+  "browserReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "browserReport": {
+    "schemaVersion": 1,
+    "mode": "client-e2e",
+    "framework": "react",
+    "appServer": "vite",
+    "apiServer": "axum",
+    "playwrightVersion": "1.64.1",
+    "meilisearchHealth": "passed",
+    "cases": [
+      {
+        "database": "sqlite",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      },
+      {
+        "database": "postgresql",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      }
+    ]
+  },
+  "scope": "The audited CLI and runtime passed the unchanged client and scaffold checks on SQLite and Docker PostgreSQL, including injection, database swap, mlcl check, and the generated Playwright suite through Vite, live Axum, Redis and Meilisearch. The standalone scaffold also passed Docker Memcached and isolated SQS checks. Six browser tests passed and their report matched the preceding hosted artifact byte for byte.",
+  "matchingPreviousArtifact": "https://github.com/molecule-dev/mlcl/actions/runs/48715023900/artifacts/16488397309"
+}

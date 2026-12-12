@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "56629be43b9cf8ed0fe5e5ed097cfd30ac2801de",
+  "sourceTree": "3d09ad2ee10ef279a2937824be14b3e41e728831",
+  "cases": [
+    "mixpanel_normalizes_events_profiles_and_groups"
+  ],
+  "reference": {
+    "npm": "@molecule/api-analytics-mixpanel@1.0.5"
+  },
+  "scope": "The published provider and Rust matched the business fields for identify, track, page, and group, numeric timestamp normalization, profile modifiers, credential metadata, processing rejection, flush, and a missing-token no-op. The Node SDK uses GET and adds its own SDK metadata, while Rust sends the vendor-supported JSON POST with the credential inside the body. SDK debug logging is outside this receipt.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "0ab4f85b0e9522630129efa5c2356e25e909bbe5",
+  "sourceTree": "06a3e808c697d966a8267ae3ea433d05423badb9",
+  "cases": ["winston_http_matches_the_published_transport_on_loopback"],
+  "reference": {
+    "npm": "@molecule/api-logger-winston@1.0.5"
+  },
+  "scope": "The published and native Winston providers posted the same unbatched JSON event fields to a live Axum loopback receiver with the same synthetic bearer header and content type. The native case also checked receiver failure reporting, later successful delivery, rejection of non-JSON output and refusal of plaintext remote endpoints.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

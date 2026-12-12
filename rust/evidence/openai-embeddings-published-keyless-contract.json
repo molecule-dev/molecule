@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "f0ea6a8a72bacbeb14e1707ef06a6272ba940139",
+  "sourceTree": "127f46dd1e4eca40592254a10f7537349129815b",
+  "cases": [
+    "openai_keyless_batches_and_refusals_match_the_published_provider",
+    "openai_gateway_matches_the_published_embedding_provider",
+    "openai_orders_batches_retries_and_checks_vector_shape"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-embeddings-openai@1.0.7",
+    "fixture": "rust/crates/embeddings/tests/openai-embeddings-reference.mjs"
+  },
+  "scope": "The native and published providers sent the same JSON for query and document embeddings and a single 2,050-input batch to a keyless gateway. Both returned the same vectors, handled omitted response metadata, accepted a 17 MiB fixture below the documented body limit, and reported 302 and 401 at the same request count. Native verification also covered retries, vector order, and invalid indexes. The native default requires a credential on OpenAI's endpoint and checks response dimensions.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

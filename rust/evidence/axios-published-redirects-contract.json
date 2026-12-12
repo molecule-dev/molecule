@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "988465a2957a656cd1fa5320d14d71f25b1a79a6",
+  "sourceTree": "c804b1979c959e54cb3fa976b26be11592bf5900",
+  "cases": ["intercepted_client_matches_published_axios_hooks_and_same_origin_redirects"],
+  "reference": {
+    "npm": "@molecule/api-http-axios@1.0.6"
+  },
+  "scope": "The published Axios and native clients agreed on default headers, ordered and removable request hooks, response hooks, a followed redirect within the configured origin and the status and location of a manual redirect. The native test also verified that a redirect to an unrelated loopback origin stopped before making a request there.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

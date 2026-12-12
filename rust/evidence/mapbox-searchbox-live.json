@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "mapbox_live_search_box_returns_public_suggestions",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T23:24:14Z",
+  "runtimeCommit": "5c24edbac3caccb8566cd158680468949ecf9f65",
+  "sourceTree": "6e4437cfa1ee99be50aa8f04ba6d41a296b363f5",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-geolocation-mapbox",
+    "--test",
+    "mapbox_contract",
+    "mapbox_live",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated public Search Box autocomplete through the application registry",
+    "configuredCredentialNames": 1
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "workingDirectory": "rust"
+}

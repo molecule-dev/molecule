@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "52ba3e5bad22541f24ea655ddb1257d80ae38981",
+  "sourceTree": "297ddecb81e76368b07b27e7904966b72314ef36",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/sqlx/tests/postgres-array-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_intervals_match_the_published_driver_including_fractional_units",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "On an isolated Docker PostgreSQL database, native queries with and without positional parameters matched the installed published provider for signed mixed-unit intervals, fractional milliseconds, sparse JSON properties, NULL, and empty, bounded, and multidimensional interval arrays. Native and published field type OIDs matched. All five array and scalar comparison cases and all-feature strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

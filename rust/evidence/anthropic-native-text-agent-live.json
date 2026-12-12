@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "e1c371095aa8fcc218a057321210356a8f33aad2",
+  "sourceTree": "67e1eb5934c099782e3d5fc11bcf0f937e56888b",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "case": "llm_agent_completes_a_live_anthropic_text_turn_and_reports_billed_usage",
+  "mode": "vendor-live",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-ai-agents-llm",
+    "--locked",
+    "--test",
+    "llm_contract",
+    "llm_agent_completes_a_live_anthropic_text_turn_and_reports_billed_usage",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "provider": "Anthropic",
+    "model": "claude-haiku-4-5-20251001",
+    "requests": 1,
+    "toolsEnabled": false,
+    "usageReported": true,
+    "syntheticPrompt": true
+  }
+}

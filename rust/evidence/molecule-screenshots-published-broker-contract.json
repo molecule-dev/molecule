@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "be5ca2ed2febe312df72a74e1eaf07d2eae726ac",
+  "sourceTree": "f8acdd4b80533aab64011ed17d912b589e53d176",
+  "cases": ["hosted_screenshot_matches_published_sources_formats_limits_and_refusals"],
+  "reference": {
+    "package": "@molecule/api-screenshots-molecule@1.1.3",
+    "fixture": "rust/crates/render-hosted/tests/molecule-screenshots-reference.mjs"
+  },
+  "scope": "Both providers made four matching requests to an isolated HTTP fixture. Coverage includes HTML and URL sources, PNG and JPEG results, capture metadata, all published limits, missing credentials, format and viewport options, stable refusals, and eleven gateway URL cases. Rust also verified the image bytes against the declared format and size. Native renderer contracts, the PDF comparison, and strict Clippy passed.",
+  "configuredCredentialBindings": 0,
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

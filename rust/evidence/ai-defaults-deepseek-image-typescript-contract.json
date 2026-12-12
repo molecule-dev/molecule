@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "be7014a3471f73247ea83b95dbbaad8e8fa79bee",
+  "sourceTree": "a65ba545384deab444dde7278a205c67e0146dfe",
+  "scope": "The unchanged published TypeScript packages and the Rust contracts passed equivalent cases for default and named AI selection, ambiguous selection, image token ceiling validation, and DeepSeek model, MIME type, alias, and HTTPS endpoint eligibility. Token estimation is local and sent no vendor request.",
+  "references": [
+    {
+      "npm": "@molecule/api-ai@1.6.3",
+      "path": "packages/api/core/ai/src/provider.ts",
+      "gitBlob": "54853ff6aaadff402cd48fb2b842af06d949a346"
+    },
+    {
+      "npm": "@molecule/api-ai-deepseek@1.2.6",
+      "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+      "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+    }
+  ],
+  "cases": [
+    "ai_core_distinguishes_missing_and_ambiguous_defaults_in_each_application",
+    "ai_core_accepts_only_finite_nonnegative_image_token_ceilings",
+    "deepseek_prices_supported_images_only_on_native_endpoints_after_alias_resolution"
+  ],
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

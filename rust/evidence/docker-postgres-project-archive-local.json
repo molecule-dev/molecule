@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "bfc4637857bcdfa52105e127e0a45a1734c558c5",
+  "services": {
+    "PostgreSQL": {
+      "dockerImage": "pgvector/pgvector:pg16",
+      "clientVersion": "16.16",
+      "cases": [
+        {
+          "case": "postgres_archive_live_preserves_schema_identity_foreign_keys_and_binary_rows",
+          "path": "rust/crates/project-archive-postgresql/tests/postgres_archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "A disposable rust-archive database on the Molecule Cloud Docker service passed real pg_dump and pg_restore with schema, identity sequence, foreign key, enum, array, and binary data checks. An invalid archive was refused before the live row changed."
+}

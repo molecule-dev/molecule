@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "livekit_live_creates_reads_lists_and_removes_an_isolated_room",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T17:06:06Z",
+  "runtimeCommit": "e3ae3d81610d0e4805d0759a737be1808173ffff",
+  "sourceTree": "00e9be434929cf9d2c7e0cff4621250e3c925f07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-video-rooms",
+    "--test",
+    "provider_contract",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "created, read, and removed a private rust-prefixed room; issued a scoped meeting token and checked its empty recording list",
+    "cleanup": "read confirmed the isolated room was absent after deletion"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

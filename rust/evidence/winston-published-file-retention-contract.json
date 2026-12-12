@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "4ec6cbcce22c336834cb36e20efc79dfe9f06879",
+  "sourceTree": "f098c6f9a832e1a0604d779fabfcf163e512f019",
+  "cases": [
+    "winston_tailable_file_preserves_records_and_bounds_retention",
+    "winston_tailable_retention_matches_the_published_file_transport"
+  ],
+  "reference": {
+    "npm": "@molecule/api-logger-winston@1.0.5"
+  },
+  "scope": "Both providers placed the new record in the active file, moved the oversized record and previous archive into descending recency order, and discarded the oldest record at the configured three-file limit. The native check also preserved complete records and retried rotation after an obstructing directory was removed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c370fd75351def64ba59407d8b6a108d56389a7b",
+  "sourceTree": "f59edf360c966eabeafb6f393b8ceda9b4932d4a",
+  "verifiedAt": "2026-12-09T10:21:23Z",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL and native SQLite",
+  "isolationPrefix": "rust-",
+  "scope": "The suite checked that an authorized request to create an incident for a missing service returns HTTP 404 with the TypeScript error key. Both database layouts also passed administrator checks, incident lifecycle, and cascading deletion.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "case": "sqlite_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "case": "postgres_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

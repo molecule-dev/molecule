@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "8af4d1d07b293ed65579fff2224a9acda347a3ae",
+  "sourceTree": "936a1f84c8ea4f5c0688a6a4d98f576d50d6a33b",
+  "cases": [
+    "handlebars_initial_bindings_and_escape_options_preserve_compiled_templates",
+    "handlebars_matches_published_provider_for_config_and_rendering",
+    "cyclic_partials_stop_before_rendering"
+  ],
+  "reference": {
+    "npm": "@molecule/api-templating-handlebars@1.0.5"
+  },
+  "scope": "Matched the exact published provider on initialized helpers and partials, escape defaults and local escape overrides, all HTML escape characters, array blocks, compile metadata, per-render bindings, and registered partial updates after compilation. Native checks also exercise a cyclic partial inside the body passed to a registered layout. Dynamic partials and JavaScript object and array string coercion require separate coverage.",
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0
+  }
+}

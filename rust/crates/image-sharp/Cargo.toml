@@ -1,0 +1,21 @@
+[package]
+name = "molecule-api-image-sharp"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+image = { version = "=0.25.9", default-features = false, features = ["png"] }
+ravif = { version = "=0.12.0", default-features = false }
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+tempfile = "=3.27.0"
+tokio = { workspace = true, features = ["process", "sync"] }
+
+[dev-dependencies]
+image = { version = "=0.25.9", default-features = false, features = ["jpeg", "png", "webp"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

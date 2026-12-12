@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "08034981b2857d0b36354aac38599946752c12ca",
+  "sourceTree": "541a11849b8d1d59cbf50a4f2f19ad876486bf77",
+  "cases": [
+    "embeddinggemma_defaults_bound_batches_and_register_text_first"
+  ],
+  "scope": "The loopback inference worker observed 16 texts in the first batch and one in the next. It observed no pooling for the model's already pooled output. Text was present first in the advertised capabilities, and each additional configured modality appeared once.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

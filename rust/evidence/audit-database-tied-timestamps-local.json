@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "fa8b7fc65f0f044053ae41e1760512b078691cb0",
+  "sourceTree": "2e7fa2046685de9c5f611847269b3bee21e8d10a",
+  "verifiedAt": "2026-12-09T10:24:38Z",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL and native SQLite",
+  "isolationPrefix": "rust-",
+  "scope": "Both databases returned equally timestamped records in descending identifier order and passed the existing filters, pagination, scoped table cleanup, and CSV quoting for carriage returns and newlines.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/audit/tests/audit_contract.rs",
+          "case": "sqlite_audit_bond_persists_and_filters_legacy_record_shape",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/audit/tests/audit_contract.rs",
+          "case": "postgres_audit_bond_persists_and_filters_legacy_record_shape",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "769b3f0811ed77f8927b146eb2fe572a8bfb14d3",
+  "sourceTree": "57de1714a41c5a89d95a15a00c357a7cc7ff567f",
+  "verifiedAt": "2026-12-11T03:15:57Z",
+  "scope": "The pinned published classifier and Rust matched across thirteen synthetic cases covering named and default chat providers, prompt and model options, fenced and malformed scores, duplicate keys, numeric coercion, stable ties, and final token usage. Error paths preserved the candidate boundary and kept model output private. The Rust classifier and summarizer contracts and strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-ai-classification-llm@1.0.5",
+    "node": "24.22.3"
+  },
+  "cases": ["classifier_matches_published_prompt_routing_and_score_contracts"],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0,
+    "differentialCases": 13
+  }
+}

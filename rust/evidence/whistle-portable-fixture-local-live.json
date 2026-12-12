@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "6eee94a3eccfa380ffd956be67d0bfaa8abd5f98",
+  "sourceTree": "30bc8eb66207733dd6593dd5271445e30e9bcb6d",
+  "environment": "Saved molecule Codex Cloud, local Cactus Needle WebAssembly and Whistle model",
+  "scope": "The checksum-verified Cactus engine and Whistle weights transcribed the checked-in synthetic speech and passed word timestamp and streaming flush assertions. The synthetic PCM reproduces the original FFmpeg flite input on CI runners.",
+  "fixtureSha256": "b1ebbdce06262aa6573dbcf889cefa7e7be7152ed0f233c122637b6d7f83af35",
+  "services": {
+    "Whistle": {
+      "cases": [
+        {
+          "case": "whistle_live_transcribes_synthetic_speech_with_word_timestamps",
+          "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts",
+          "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

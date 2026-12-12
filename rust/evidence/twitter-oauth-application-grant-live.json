@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "72135b8425878cc8511479770d2e795182d981ff",
+  "sourceTree": "51d9cb44458b907b911fbbaf69f48b108829dcdf",
+  "verifiedAt": "2026-12-11T09:23:27Z",
+  "environment": "saved molecule Codex Cloud",
+  "case": "twitter_live_accepts_configured_application_and_rejects_synthetic_code",
+  "mode": "vendor-live",
+  "scope": {
+    "operation": "submitted one synthetic invalid authorization code with the configured OAuth application and PKCE",
+    "configuredKeyCount": 2,
+    "isolationPrefix": "rust-",
+    "outcome": "authorization code rejected",
+    "accessTokensIssued": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

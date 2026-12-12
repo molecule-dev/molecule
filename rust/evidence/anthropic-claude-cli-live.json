@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "case": "claude_cli_live_returns_structured_usage_from_anthropic_with_tools_disabled",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "dba7136dd414d2c1313b616fd4146db1f4c2ac5c",
+  "sourceTree": "be30298caecf6bda043d92d2d3828033fed63ed5",
+  "runDate": "2026-12-08",
+  "environment": "Molecule Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-agent-runtime-claude-code",
+    "--locked",
+    "--test",
+    "claude_cli_contract",
+    "claude_cli_live_returns_structured_usage_from_anthropic_with_tools_disabled",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "provider": "Anthropic",
+    "claudeCodeVersion": "2.1.289",
+    "model": "claude-haiku-4-5",
+    "requests": 1,
+    "toolsEnabled": false,
+    "usageReported": true,
+    "syntheticPrompt": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

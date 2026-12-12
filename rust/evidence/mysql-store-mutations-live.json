@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b8f27f0e7cc64484efe7dabbc62a8e7d33c225fc",
+  "sourceTree": "70ee95173cb7cd132da51b825c481e381a671db5",
+  "environment": "Molecule Codex Cloud",
+  "verifiedAt": "2026-12-08T22:07:22Z",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-sqlx",
+    "--features",
+    "mysql",
+    "--test",
+    "database_contract",
+    "mysql_data_store_returns_inserted_updated_and_deleted_rows_in_one_transaction",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "services": {
+    "MySQL": {
+      "version": "8.4",
+      "fixtureDatabasePrefix": "rust-mutations-",
+      "databaseCleanup": "passed",
+      "cases": [
+        {
+          "case": "mysql_data_store_returns_inserted_updated_and_deleted_rows_in_one_transaction",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Verified returned inserts with generated UUIDs and automatic integer IDs, scoped unique conflict handling, updates that change the selected predicate or composite identity, returned deleted rows, refusal of an unscoped delete, and rollback under the caller's transaction.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48183380956/job/147891958817",
+  "hostedRuntimeCommit": "b7fcd6ffb7d7aa3c3b48fe38fcd19ad71f8ad71d"
+}

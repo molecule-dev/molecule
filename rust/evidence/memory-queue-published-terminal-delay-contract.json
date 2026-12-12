@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "8db26dce207425ffa1cda1e324ed99e33d4892bf",
+  "sourceTree": "903b126907f604d173a81208fe1290c9d2bac8f1",
+  "cases": [
+    "memory_queue_preserves_creation_options_retention_and_delivery_counts",
+    "memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_delivery",
+    "memory_reports_routed_and_discarded_exhausted_deliveries_without_message_data",
+    "memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-queue-memory@1.0.6",
+      "@molecule/api-queue@1.1.2",
+      "@molecule/api-logger@1.0.3"
+    ],
+    "fixture": "rust/crates/queue/tests/memory-dead-letter-reference.mjs"
+  },
+  "scope": "Rust and the published in-memory queue delayed exhausted explicit retries until their configured visibility time, then routed or discarded them with the same logger severity. Rust subscribers also preserved the final failure delay and never disclosed queue payloads in terminal-delivery events. Strict Clippy passed. The five separate broker-backed tests were outside this contract run.",
+  "tests": {
+    "passed": 12,
+    "failed": 0,
+    "ignored": 5
+  }
+}

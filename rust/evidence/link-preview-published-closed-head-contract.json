@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "71b7cd2d7ebcd93ee828b36a1d5f0fee8da97e1e",
+  "sourceTree": "d8fc174b23028d5d3ce240c279268f35db7708b4",
+  "cases": [
+    "preview_follows_a_checked_redirect_caps_bodies_and_caches_successes"
+  ],
+  "reference": {
+    "npm": "@molecule/api-link-preview@1.0.6",
+    "fixture": "rust/crates/page-metadata/tests/link-preview-reference.mjs"
+  },
+  "scope": "The published TypeScript link preview and Rust resolved the same redirects and relative images, found metadata after the 256 KiB threshold in a closed HTML head, and agreed on cache TTL, cache reuse, content type rejection, redirect limit, and HTTP errors. Native tests also covered the incomplete-head cap, URL policy, HTML parsing, and oEmbed discovery. All nine native cases and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "molecule-api-deploy-rollout-sandbox"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+http.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-http = { path = "../http", version = "=0.1.0" }
+tokio.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+molecule-api-deploy-rollout-default = { path = "../deploy-rollout-default", version = "=0.1.0" }
+
+[lints]
+workspace = true

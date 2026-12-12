@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "989fa80a2dc5cee739f6438bf614d4e71e0e3892",
+  "services": {
+    "FFmpeg": {
+      "version": "7.1.5-0+deb13u1",
+      "cases": [
+        {
+          "case": "audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output",
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Real FFmpeg rendered generated PCM through the mixdown. The test checked silence before and after the clip, panning, exact output frame count, atomic output, and refusal to overwrite an existing file."
+}

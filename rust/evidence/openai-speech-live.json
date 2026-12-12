@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "case": "openai_live_speech_synthesizes_transcribes_and_translates_one_synthetic_sample",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T01:01:48Z",
+  "runtimeCommit": "e660f9b9709cb7356d40cbd25c7865ff1e95f6cd",
+  "sourceTree": "6071005afa44eed05ed6b344bf97f7da624d8720",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--offline",
+    "--locked",
+    "-p",
+    "molecule-api-ai-speech-openai",
+    "--test",
+    "openai_speech_contract",
+    "openai_live_speech_synthesizes_transcribes_and_translates_one_synthetic_sample",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "Synthesize one short synthetic Spanish sample with tts-1, verify its WAV headers, transcribe it with Whisper word and segment timestamps, and verify its English translation.",
+    "syntheticSamples": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "328645ebd0a4849d48cd3516abd2a00d9870a28d",
+  "sourceTree": "c4286cf1f12bbcf3ef0d26cc914d8f6870b99576",
+  "verifiedAt": "2026-12-09T09:34:58Z",
+  "environment": "molecule saved Cloud with isolated Docker Chroma and native Axum loopback",
+  "isolationPrefix": "rust-",
+  "scope": "Docker Chroma verified collection creation, mixed filter queries, embedding and metadata round trips, dimension checks, and fixture cleanup. Native loopback verified alignment after missing embeddings or distances and typed auth configuration rejection.",
+  "services": {
+    "Chroma": {
+      "cases": [
+        {
+          "case": "chroma_live_vector_contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "HTTP loopback": {
+      "cases": [
+        {
+          "case": "chroma_requires_a_secure_endpoint_for_authentication",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "chroma_sparse_responses_keep_embeddings_scores_and_metadata_aligned",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Native": {
+      "cases": [
+        {
+          "case": "memory_vector_contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "vector_core_exposes_the_scoped_bond_and_public_filter_shapes",
+          "path": "rust/crates/vector/tests/vector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

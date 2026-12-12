@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "0aa582e2142d005161494090670f7cc51124f65d",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48047803379/job/147413558848",
+  "services": {
+    "PostgreSQL": {
+      "dockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "moderation_writes_the_scoped_audit_contract_in_postgres",
+          "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "MinIO": {
+      "cases": [
+        {
+          "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
+          "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The hosted Rust job passed the scoped audit contract on Docker PostgreSQL and the version 3 project archive round trip on Docker MinIO."
+}

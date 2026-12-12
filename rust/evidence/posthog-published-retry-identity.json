@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "46c2efc7be837c9fb14bd344d2cc373fbb2f5ae0",
+  "sourceTree": "8bf0a7ac961a92c9054f00544845da83cfd9b21c",
+  "cases": [
+    "buffered_retry_preserves_event_id_and_enqueue_time"
+  ],
+  "reference": {
+    "npm": "@molecule/api-analytics-posthog@1.0.4",
+    "sdk": ["posthog-node@5.57.1", "@posthog/core@1.72.1"],
+    "fixture": "rust/crates/analytics-posthog/tests/posthog-retry-reference.mjs"
+  },
+  "scope": "Independent loopback runs sent an event through each provider, returned HTTP 503 and then accepted the retry. Both providers preserved a version 7 event UUID and the original enqueue time on their second request. Existing tests confirmed permanent request rejection and bounded batch lifecycle. Strict Rust Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

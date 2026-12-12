@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "google_play_live_authenticates_scoped_service_account",
+  "mode": "credential-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-10T21:45:57Z",
+  "runtimeCommit": "19fadbfca8454fc0a08c5fd8cf57fe3ed99feee0",
+  "sourceTree": "f0b1c8e3f6a3592ae33593dd956243ce5152af61",
+  "environment": "Molecule Codex Cloud",
+  "path": "rust/crates/payments-google/tests/google_play_contract.rs",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-payments-google",
+    "--test",
+    "google_play_contract",
+    "google_play_live_authenticates_scoped_service_account",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "operation": "exchanged a signed service-account assertion for the Android Publisher OAuth scope",
+    "configuredSlotsChecked": 2,
+    "usedScope": "androidpublisher",
+    "tokenIssued": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

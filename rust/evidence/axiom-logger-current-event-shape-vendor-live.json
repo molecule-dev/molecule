@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "1594676f6c36025a0d93181493e12e7c629cb93e",
+  "sourceTree": "51da9e98d8e2f736bb12c4bc9a66ff3be2884edf",
+  "verifiedAt": "2026-12-11T08:22:45Z",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "case": "axiom_log_live_rust_sandbox_record",
+  "mode": "vendor-live",
+  "scope": "The configured dataset accepted one synthetic rust-prefixed log and the worker drained it before shutdown."
+}

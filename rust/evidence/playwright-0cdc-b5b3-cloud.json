@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud",
+  "runtimeCommit": "0cdcf4319486c4816a53b5ada4211145aef1bab2",
+  "cliCommit": "b5b35cf85d327240927a09dfb9d65685cdb4e02d",
+  "matrix": [
+    "standalone SQLite",
+    "standalone PostgreSQL",
+    "React SQLite",
+    "React PostgreSQL"
+  ],
+  "commands": [
+    "mlcl add --inject",
+    "mlcl swap",
+    "mlcl check",
+    "npm run test:e2e"
+  ],
+  "browserReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "browserReport": {
+    "schemaVersion": 1,
+    "mode": "client-e2e",
+    "framework": "react",
+    "appServer": "vite",
+    "apiServer": "axum",
+    "playwrightVersion": "1.64.1",
+    "meilisearchHealth": "passed",
+    "cases": [
+      {
+        "database": "sqlite",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      },
+      {
+        "database": "postgresql",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      }
+    ]
+  },
+  "scope": "The exact audited CLI and runtime passed the unchanged client and scaffold checks on SQLite and Docker PostgreSQL. Injection, the SQLite-to-PostgreSQL swap, mlcl check, live Redis and Memcached, isolated SQS, and authenticated FFmpeg output passed. The generated React apps ran their own Playwright suite through Vite, live Axum, Redis, and Meilisearch. Six browser tests passed, and their report matched the preceding hosted artifact byte for byte.",
+  "matchingPreviousArtifact": "https://github.com/molecule-dev/mlcl/actions/runs/48704530589/artifacts/16482873452"
+}

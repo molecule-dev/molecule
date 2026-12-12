@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "b3db7576bcb8d4edb85d0af0235a5d9485cdfa0b",
+  "sourceTree": "1e195a7d34e2a75a9fbb151852ff94438eb003c0",
+  "mode": "contract",
+  "cases": [
+    "totp_legacy_verification_matches_the_upstream_provider",
+    "totp_legacy_verification_accepts_ten_bytes_with_replay_protection"
+  ],
+  "reference": {
+    "commit": "7214877f6e063a93ef5d1bba94a0bdc2910aae15",
+    "source": "packages/api/bonds/two-factor/otplib/src/provider.ts",
+    "blob": "a722d5c5ddfaa43c0137f7d604b6eca1ab7a2dd0",
+    "dependencies": [
+      "otplib@13.5.0",
+      "qrcode@1.5.4"
+    ]
+  },
+  "scope": "The checked-out TypeScript bond and Rust agreed on an existing 80-bit fixture at a fixed epoch, wrong and malformed tokens, replay rejection, and rejection of a truncated stored secret. New secrets retained 160 bits. Rust enrollment and bounded-tolerance contracts and strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "118db85de1f6e96dad82d96e7c2beb84470aee1d",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47939520242/job/147049002829",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_verification_binds_customer_and_grants_verified_prices",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_receipt_verification_grants_one_account",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Account-scoped entitlement writes with synthetic provider responses and a live PostgreSQL database.",
+  "localRechecks": [
+    "rust/evidence/payment-entitlement-cache-local-live.json"
+  ]
+}

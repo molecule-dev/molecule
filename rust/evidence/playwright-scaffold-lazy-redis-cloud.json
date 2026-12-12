@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "scope": {
+    "browser": "The generated React scaffold drove six Chromium cases through Vite and Axum. The report recorded zero uncaught page errors and zero unexpected API 5xx responses.",
+    "scaffold": "Both databases passed the published client journeys and frontend unit cases after Redis startup moved to the scoped, deferred provider. Live Redis enforced comment limits and Meilisearch and Typesense health were exercised. The source retains mounted ES512 and the database swap."
+  },
+  "environment": "molecule saved Cloud with SQLite and isolated Docker PostgreSQL, Redis, Meilisearch, and Typesense",
+  "isolationPrefix": "rust-",
+  "result": "passed",
+  "runtimeCommit": "c02980a765809874ad1dd1e6b37906cb474e0df4",
+  "runtimeSourceTree": "ae4f57ad01b181d33ab63d8c9f319854cb7c520f",
+  "cliCommit": "de67d1f9d90ab26492b4556eab5348222d77303d",
+  "cliSourceTree": "7215ad46b211841a5d7d320291a0fd0a72700b43",
+  "verifiedAt": "2026-12-09T17:01:21Z",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f"
+}

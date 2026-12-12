@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "cliCommit": "3ba575499e22e082454e6e4d5a65cb5c78f6971e",
+  "runtimeCommit": "08de1c6f2c3ddea29c5c7f8b8e04d6d8de3c4777",
+  "run": "https://github.com/molecule-dev/mlcl/actions/runs/48664746914/job/149574726550",
+  "artifact": "https://github.com/molecule-dev/mlcl/actions/runs/48664746914/artifacts/16464643818",
+  "archiveSha256": "697ed889a95cc65b807d25cd5601a36603fce848f8189849b3613ab0808f09b8",
+  "independentCloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "independentCloudRuntimeCommit": "d1683f1ff431c43159e3be0a2277cc013a2b81e6",
+  "independentCloudCliCommit": "aa29c0079c197522663e2b9306fe498702fd6688"
+}

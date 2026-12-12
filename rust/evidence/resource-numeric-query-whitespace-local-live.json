@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9bebc041d3da1210f99b0953c1707ac70e3dea05",
+  "sourceTree": "8fabf675a326deae38bef581487217ecd4831d50",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "references": ["@molecule/api-resource-booking@1.0.9", "@molecule/api-resource-review@1.0.9"],
+  "scope": "Published Express and native Axum accepted a BOM before a decimal request parameter and treated U+0085 before the number as an invalid prefix. The exact results passed in booking availability and review pagination on live PostgreSQL. The same native tests passed on SQLite and strict Clippy passed for the shared parser and both resources.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+          "path": "rust/crates/review/tests/review_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

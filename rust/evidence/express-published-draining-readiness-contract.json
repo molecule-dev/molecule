@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "9c7a69b28d2194a77fe3eb96482cbedaeed85ff8",
+  "sourceTree": "246c744e2db594eef17466b748b12c21d9f87b48",
+  "reference": {
+    "npm": "@molecule/api-process-lifecycle-express@1.3.5",
+    "express": "5.2.1",
+    "fixture": "rust/crates/process-lifecycle/tests/express-lifecycle-reference.mjs"
+  },
+  "cases": ["draining_readiness_headers_match_the_published_express_routes"],
+  "scope": "Published Express and native Axum matched the HTTP status, JSON, cache headers, and connection behavior during startup, readiness gating, and draining. A custom handoff header was evaluated only for the refused readiness probes and excluded from liveness and handled application requests. All five native lifecycle tests, workflow sync, and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

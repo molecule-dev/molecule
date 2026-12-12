@@ -1,0 +1,22 @@
+[package]
+name = "molecule-api-project-archive-external-state-postgresql"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-project-archive-process = { path = "../project-archive-process", version = "=0.1.0" }
+percent-encoding.workspace = true
+tokio = { workspace = true, features = ["fs", "process"] }
+url.workspace = true
+
+[dev-dependencies]
+sqlx = { workspace = true, features = ["postgres"] }
+tempfile = "=3.27.0"
+uuid.workspace = true
+
+[lints]
+workspace = true

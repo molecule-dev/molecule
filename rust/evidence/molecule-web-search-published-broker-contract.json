@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "c8f1552b92bdb9c15dbac112b2ffd5cc495a7a8d",
+  "sourceTree": "349009971e08d1c5ff494eb0a1cdb828b254f439",
+  "cases": ["hosted_search_matches_the_published_wire_and_setup_contract"],
+  "reference": {
+    "package": "@molecule/api-web-search-molecule@1.1.3",
+    "fixture": "rust/crates/web-search/tests/molecule-reference.mjs"
+  },
+  "scope": "Both providers made ten identical requests to an isolated HTTP fixture. Coverage includes query and result shape, option omission and forwarding, the UTF-16 size limit, no-request refusals, one request per service failure, timeouts, eleven setup URL cases, and project configuration metadata. Rust discards nonservice error keys and untrusted server text. Native tests and strict Clippy passed.",
+  "configuredCredentialBindings": 0,
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "53c525bb5117f7ead80e438bf5ea436c08d9365d",
+  "sourceTree": "54639f59aa0fbe5a5108bad409ad60b0e3997695",
+  "cases": [
+    "mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions"
+  ],
+  "reference": {
+    "npm": "@molecule/api-geolocation-mapbox@1.0.3",
+    "gitBlob": "e2880290be9a3fdadc0e39f52ceff5c4faf22ee3",
+    "metadataGitBlob": "c38eeb99046405988ca21f068882cd9ba92ebd34"
+  },
+  "scope": "The published provider and Rust matched forward and reverse Geocoding v6 and Search Box requests, address normalization, bounds, coordinate ordering, suggestion fallbacks, distance in kilometers and miles, public credential metadata, and a redacted 403. The independent comparator used a loopback server with synthetic inputs.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

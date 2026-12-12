@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "2893c1177a347349282331ab2475ba773a486b8a",
+  "sourceTree": "4032af8cea35b960cdb417deb3290398a3e319ce",
+  "verifiedAt": "2026-12-09T17:46:00Z",
+  "scope": "The exact Rust implementation and the original Node TypeScript provider passed the same number and nested-array stringification fixtures and accepted or rejected the same raw JSON, including enormous exponents, lone escaped UTF-16 surrogates, malformed escapes and trailing commas.",
+  "reference": {
+    "path": "packages/api/bonds/config/env/src/provider.ts",
+    "gitBlob": "c053241223d832c44767a2d95a840ad69d1dbadf"
+  },
+  "cases": [
+    "env_config_coerces_json_values_and_validates_raw_json_like_typescript"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

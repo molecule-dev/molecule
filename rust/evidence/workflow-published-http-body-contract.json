@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "6e7a4d44f02d5e03049c194bbfc38afc26251828",
+  "sourceTree": "2ba863b58b0504c6ac95200843ff7199fc679744",
+  "cases": ["workflow_http_bodies_match_the_published_engine"],
+  "reference": {
+    "npm": "@molecule/api-ai-workflow-engine@1.0.4",
+    "path": "rust/crates/ai-workflow-engine/tests/workflow-safe-reference.mjs"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "scope": "The native and published engines made real loopback HTTP requests. The echo service returned the exact request body and Content-Type for a templated Unicode string, an explicitly typed plain-text request, a JSON object and a numeric input that the default client omits. The public trace and echoed values matched."
+}

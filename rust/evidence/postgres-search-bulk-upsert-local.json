@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "64696ecc476ac97429bdb3f9967308d878d3af63",
+  "sourceTree": "ba51220bd4da1575f4c47f94fbeb95ac1d444863",
+  "verifiedAt": "2026-12-09T07:23:09Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "A PostgreSQL statement trigger observed two inserted search documents in one statement using a schema-qualified text configuration. A later batch included a row rejected by a PostgreSQL constraint and a repeated document ID. The retry reported the rejected row and kept the last successful write to the repeated ID. The shared SQLite contract and PostgreSQL search and legacy-schema contracts passed in the same run.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_bulk_upserts_once_and_retries_failed_batches_in_order",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_preserves_legacy_metadata_and_optional_text_index",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

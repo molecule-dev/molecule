@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "59133e9c68aef924de6bd37dca07498fe64fde64",
+  "sourceTree": "17e22b007db27ff6826822d95a9c165a90dac8a2",
+  "mode": "vendor-live",
+  "case": "stripe_connect_reads_the_configured_sandbox_account_without_mutations",
+  "verifiedAt": "2026-12-10T20:37:15Z",
+  "environment": "Codex Cloud",
+  "scope": {
+    "sandbox": true,
+    "credentialBindings": 1,
+    "apiReads": 2,
+    "writes": 0,
+    "chargesCreated": 0
+  },
+  "observation": "The configured test-mode key read its Stripe account through both the platform and account-ID endpoints. Both returned the same projected eligibility and current requirements. The receipt retains no account ID or requirement values.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

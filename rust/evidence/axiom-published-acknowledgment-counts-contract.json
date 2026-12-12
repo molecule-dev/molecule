@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d6dc981c8099689d61dc6d32ad0dc85108fa3f51",
+  "sourceTree": "e395cc12b7e45087f5b3f695651d321253060752",
+  "cases": ["axiom_matches_published_rejected_record_counts_on_loopback"],
+  "reference": { "npm": "@molecule/api-analytics-axiom@1.0.4" },
+  "scope": "The published ingestion client and Rust logger sent the same isolated NDJSON batches to a loopback edge endpoint. Both counted accepted and rejected records the same way for hexadecimal strings, single-element arrays, and fractional strings in acknowledged responses. All eight exercised native and published tests and strict Clippy passed.",
+  "tests": { "passed": 8, "failed": 0, "ignored": 0 }
+}

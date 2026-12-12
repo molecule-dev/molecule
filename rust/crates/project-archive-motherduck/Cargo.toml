@@ -1,0 +1,21 @@
+[package]
+name = "molecule-api-project-archive-external-state-motherduck"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-database-motherduck = { path = "../database-motherduck", version = "=0.1.0" }
+sqlparser = { version = "=0.58.0", features = ["visitor"] }
+tempfile = "=3.27.0"
+tokio.workspace = true
+
+[dev-dependencies]
+duckdb = { version = "=1.4.4", default-features = false }
+molecule-api-database-duckdb = { path = "../database-duckdb", version = "=0.1.0" }
+
+[lints]
+workspace = true

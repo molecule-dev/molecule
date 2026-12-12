@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "c3ab5d3eb2212c1be3c269f8db7073abbc340fa7",
+  "sourceTree": "908c0aa7f154a2bf633e7528221672c7838ade66",
+  "verifiedAt": "2026-12-11T03:36:08Z",
+  "case": "discord_live_application_accepts_configured_bot_and_public_key",
+  "mode": "vendor-live",
+  "environment": "saved molecule Codex Cloud",
+  "scope": {
+    "operation": "read the authenticated Discord application and compare its registered interaction key",
+    "credentialSlots": 2,
+    "fixturePrefix": "rust-",
+    "externalChannelWrites": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

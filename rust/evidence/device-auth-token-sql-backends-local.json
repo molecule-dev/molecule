@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d4477e33f1959764e3fb9035d11b7dcabd36d2ff",
+  "sourceTree": "019ab824a398933d6dba42a53361d7d982658910",
+  "verifiedAt": "2026-12-09T06:50:53Z",
+  "environment": "molecule native SQLite, isolated Docker PostgreSQL 16 and MySQL 8.4",
+  "isolationPrefix": "rust-",
+  "scope": "The device token service selected the bonded database and verified hash-only issuance, revocation, expiry, usage metadata, and concurrent atomic rotation on each engine. MySQL reports the binary-collated digest column as bytes for raw reads; the test required a valid 64-character hexadecimal digest. Fixtures were cleaned by their isolated device ID.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "MySQL": {
+      "cases": [
+        {
+          "case": "mysql_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

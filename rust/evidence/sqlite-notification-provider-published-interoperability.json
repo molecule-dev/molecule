@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "8bddc89dbb44b8c705bb1a12df758e183ecf148f",
+  "sourceTree": "6e3767083b03cbb083342b82c21d46412ec4382a",
+  "environment": "Saved molecule Codex Cloud, on-disk SQLite",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-notification-center-database@1.0.4",
+    "databaseNpm": "@molecule/api-database-sqlite@1.5.0",
+    "path": "rust/crates/notification-resource/tests/notification-provider-reference.mjs"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_notifications_are_shared_with_the_published_database_provider",
+          "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published Node provider and Rust shared the same on-disk SQLite file created by Rust. The comparison exercised creation and reads in both directions, the published transaction-backed batch, owner scoping, read markers, unread counts, paging, preferences, timestamp defaults, and deletion. SQLite JSON text and boolean storage decoded to the same public notification JSON. The isolated database was removed."
+}

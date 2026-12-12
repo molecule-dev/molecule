@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d6cf3d5b51735dd5ad59a93b184a80b108e9ceba",
+  "sourceTree": "e8882621f2ac515ec199bc8738af86b6ace12e16",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "package": "@molecule/api-resource-subscriber@1.0.9",
+    "resourcePackage": "@molecule/api-resource@1.6.0",
+    "fixture": "rust/crates/subscriber/tests/subscriber-list-reference.mjs"
+  },
+  "scope": "The published Express routes and native Axum routes passed subscriber creation, reads, pagination, deletion, confirmation, unsubscribe and replay checks on isolated Docker PostgreSQL. The published fixture mounted the declared route middleware and rendered authorizer errors through a fixture error adapter. Both implementations isolated creation by verified actor and public operations by client IP and route, with matching 429 status, headers and error key. The native suite also passed on SQLite and strict Clippy passed. Fixtures delivered no messages.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

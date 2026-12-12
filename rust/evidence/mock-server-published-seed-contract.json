@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "1e0a08c72fdf6a7f62f339a60253f44b24401020",
+  "sourceTree": "c8b8485aed278f64f97076e6092c81003445a1ed",
+  "cases": [
+    "mock_seed_matches_published_deterministic_fixture_primitives",
+    "mock_seed_default_values_are_bounded_and_repeatable"
+  ],
+  "reference": {
+    "npm": "@molecule/api-mock-server@1.2.2",
+    "fixture": "rust/crates/testing/tests/mock-seed-reference.mjs"
+  },
+  "seedsCompared": 8,
+  "unitSamplesCompared": 256,
+  "scope": "The published fixture helpers and Rust produced identical path hashes, Mulberry32 samples, picks, integers, cent values, fixture dates, and UUID strings. The comparison covered explicit zero, high-bit, and maximum seeds, Unicode paths, and the fixed clock. The mock-server tests and strict Clippy passed.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}

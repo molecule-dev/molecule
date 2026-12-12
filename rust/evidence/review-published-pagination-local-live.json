@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "bdbc4fb7ecf445a7e80c61368328f303be692959",
+  "sourceTree": "40bebadd9f9c68a5a90190bd2db2107d93a2123c",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-resource-review@1.0.9",
+    "databaseNpm": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/review/tests/review-pagination-reference.mjs"
+  },
+  "scope": "Published Express and native Axum matched on the review list envelope, decimal-prefix limits, repeated limit and offset values, negative offsets with bounded database reads, unambiguous sorting, and integer and Unicode validation errors. Native SQLite passed the same assertions. Native PostgreSQL also passed ownership, aggregate ratings, duplicate review rejection, and atomic helpful votes.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+          "path": "rust/crates/review/tests/review_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

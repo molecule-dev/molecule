@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "f0598eedb59d44b1c13eeec8949a06f0e39c114c",
+  "sourceTree": "dd7794e9befc176501d05a84cb9d54417ecdcf83",
+  "cases": [
+    "hosted_uptime_posts_the_contract_and_filters_untrusted_errors",
+    "hosted_uptime_matches_published_monitor_and_service_error_contracts"
+  ],
+  "reference": {
+    "npm": "@molecule/api-uptime-molecule@1.2.0",
+    "fixture": "rust/crates/uptime/tests/hosted-reference.mjs"
+  },
+  "scope": "The isolated gateway captured ten matching wire requests from the native and published providers. Both returned the same probe verdict, monitor scheduling and pause state, push subscription attachment and removal, list, history, delete, and empty results. The failure cases matched status and public error keys for local validation, missing credentials, rate limiting, a non-JSON response, and a missing verdict. The native test also rejected untrusted error keys. Setup metadata and limits matched the published definitions. Five native uptime cases and strict Clippy for uptime and the hosted image bond passed. The gateway used a synthetic project key.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

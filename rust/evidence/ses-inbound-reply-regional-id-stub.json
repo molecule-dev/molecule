@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "0f86becc1720edf66b820a015d059cb0fdd997c8",
+  "sourceTree": "6813f922f270cf51b376c62eccf11ce0fa638213",
+  "cases": [
+    "ses_inbound_reply_retains_threading_in_signed_outbound_ses_request"
+  ],
+  "scope": "The isolated Rust SES inbound reply transport signed and sent the reply to an Axum stub, carrying the original threading headers and returning the same regional Message-ID form as the published outbound package. The inbound MIME and RSA signature contracts also passed separately. No actual email was sent.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

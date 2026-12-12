@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "a2f23c694bdea7492483b3cf4a9918e52a3da49c",
+  "sourceTree": "13f686957ba5af2ca70e1ffbf7485411f58368c1",
+  "reference": {
+    "npm": "@molecule/api-smtp@1.0.7",
+    "nodemailer": "10.2.1",
+    "fixture": "rust/crates/email/tests/smtp-reference.mjs"
+  },
+  "cases": ["smtp_delivers_once_to_accepted_recipients_and_preserves_refusals"],
+  "scope": "Both providers sent one SMTP message with two accepted recipients and reported the two refusals in order, including permanent 550 and temporary 450 replies. The controlled loopback server saw one DATA per successful transaction. Native Rust sent no DATA when every recipient was refused and reported the final numeric status. Addresses, messages, and server replies were synthetic. Strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

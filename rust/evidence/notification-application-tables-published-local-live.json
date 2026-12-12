@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b9ff3cd60c66cc3ceae6cbe67139fe19c3ce6289",
+  "sourceTree": "dbb88b07ef4d2d998df7f6b13bac3abbc27fe547",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-notification-center-database@1.0.4",
+    "driversNpm": ["@molecule/api-database-sqlite@1.5.0", "@molecule/api-database-postgresql@1.4.5"],
+    "path": "rust/crates/notification-resource/tests/notification-provider-reference.mjs"
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_notifications_are_shared_with_the_published_database_provider",
+          "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_notifications_are_shared_with_the_published_database_provider",
+          "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Rust and the published Node provider shared user-configured notification and preference tables with only the fields the published provider requires. Both runtimes wrote and read notifications and applied preference patches without requiring audit timestamp columns on app-managed tables. The same runs exercised the default schemas and cleaned both temporary databases."
+}

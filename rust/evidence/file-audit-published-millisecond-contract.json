@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b917df0a2c16143824f60d2962038a791b0616c9",
+  "sourceTree": "f1c55b71d8c8da780dc617149e4ec5ec109fc23e",
+  "cases": ["file_audit_and_published_provider_share_ndjson_and_exports"],
+  "reference": {
+    "package": "@molecule/api-audit-file@1.0.4",
+    "fixture": "rust/crates/audit/tests/file-audit-reference.mjs"
+  },
+  "scope": "The published provider and Rust appended to and queried the same isolated rotating NDJSON directory. Both agreed on actor, action, resource, resource ID and inclusive date filters, timestamp precision and tie order, pagination, structured JSON and CSV bytes. Legacy date-only and offset timestamps read back at JavaScript millisecond precision. Native tests also passed concurrent append, interrupted writes, invalid paths and inert spreadsheet exports. Strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

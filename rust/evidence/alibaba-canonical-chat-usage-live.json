@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "0d0f0e29d999299ce61de6e0176cb587cf8ffd44",
+  "sourceTree": "284faf357fd15d264d587c80e5e036d565e1acd9",
+  "environment": "molecule saved Cloud",
+  "case": "alibaba_live_chat_reports_text_and_usage",
+  "scope": {
+    "credentialBindingsUsed": 1,
+    "model": "qwen4-max",
+    "operation": "Stream chat text and native completion usage on the canonical Model Studio endpoint",
+    "fixturePrefix": "rust-"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "2bd12a8dec61ef003f3d590de14c56917f6abeb3",
+  "sourceTree": "017ccf5256a9580c3644a69434ee5d0f2fd6958c",
+  "cases": [
+    "legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route"
+  ],
+  "reference": {
+    "npm": "@molecule/api-qr-code@1.0.4",
+    "fixture": "rust/crates/qr-code/tests/published_encoding_reference.mjs"
+  },
+  "scope": "Four samples with accented Latin, Japanese, surrogate pairs, combining characters and NUL matched the installed TypeScript provider at every correction level. The comparison covered QR module bits, exact SVG, decoded RGB pixels and the percent-encoded route data URL. Native UTF-8 QR round trips continued to pass with an independent decoder, and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9004d4302165abe65ea45088c1cb25ce1cd711fe",
+  "sourceTree": "a3fb40194673be5bd58c5ac91a59b04efa9d8f4b",
+  "verifiedAt": "2026-12-09T08:18:30Z",
+  "environment": "molecule isolated Docker Typesense 28 and Meilisearch and native Axum loopback",
+  "isolationPrefix": "rust-",
+  "scope": "The application-bonded Typesense provider ran the native search lifecycle against Docker. A real partial bulk import preserved the valid document and identified the rejected row. Two Axum loopback nodes verified scope-specific authentication, failover on reads and idempotent upserts, and single attempts for collection creation. A separate repeat run covered the Meilisearch no-deadline and native Docker checks.",
+  "services": {
+    "Typesense": {
+      "cases": [
+        {
+          "case": "typesense_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Meilisearch": {
+      "cases": [
+        {
+          "case": "meilisearch_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "HTTP loopback": {
+      "cases": [
+        {
+          "case": "typesense_fails_over_for_reads_and_upserts_with_scoped_credentials",
+          "path": "rust/crates/search/tests/typesense_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "meilisearch_honors_application_options_and_waits_without_a_zero_deadline",
+          "path": "rust/crates/search/tests/meilisearch_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

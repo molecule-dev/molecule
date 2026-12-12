@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "case": "sqs_live_configured_queue_limits_through_application_bond",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T23:19:49Z",
+  "runtimeCommit": "4498f8925beb6812c575b9d799309d4803bb2de9",
+  "sourceTree": "b335871410c7e182ea8021543173a9c1e5e1514e",
+  "environment": "Codex Cloud",
+  "workingDirectory": "rust",
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-sqs",
+    "--test",
+    "sqs_contract",
+    "sqs_live_configured_queue_limits_through_application_bond",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "configuredCredentialNames": 2,
+    "queuePrefix": "codex-test-rust-",
+    "queuesCreated": 1,
+    "queuesDeleted": 1,
+    "providerResolvedFromApplicationRegistry": true,
+    "idempotentProvisioning": true,
+    "oversizedMessageRejected": true,
+    "visibilityLeaseObserved": true,
+    "deliveryAcknowledged": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

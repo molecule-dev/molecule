@@ -1,0 +1,22 @@
+[package]
+name = "molecule-api-openapi"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+axum.workspace = true
+jsonschema = { version = "=0.65.0", default-features = false }
+regex-lite.workspace = true
+schemars = "=1.2.3"
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true

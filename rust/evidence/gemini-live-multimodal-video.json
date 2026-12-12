@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "02276ecab768feadee6e538df5194a37402e0516",
+  "sourceTree": "a2fc86872cc4fec4984041f528e515bfe39b143b",
+  "environment": "saved molecule Codex Cloud",
+  "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+  "case": "gemini_embeddings_live_accepts_synthetic_video",
+  "scope": {
+    "configuredCredentialBindings": 1,
+    "model": "gemini-embedding-2",
+    "fixturePrefix": "rust-",
+    "input": "Two seconds of a synthetic H.264 video with a text caption",
+    "embeddingCount": 1,
+    "dimensions": 128,
+    "validation": "The returned vector was finite and nonzero."
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

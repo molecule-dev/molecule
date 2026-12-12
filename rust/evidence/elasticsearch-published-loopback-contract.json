@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "ef62e4867950ab4344361461fc5ad04d1b3a97a0",
+  "sourceTree": "64aab954bb0253bea79d36f6505bcf6a9b4fbe5e",
+  "cases": [
+    "elasticsearch_index_protocol_scopes_mapping_crud_and_partial_bulk_outcomes",
+    "elasticsearch_search_protocol_preserves_browse_facets_highlights_and_autocomplete",
+    "elasticsearch_published_provider_uses_the_same_search_and_index_protocol"
+  ],
+  "reference": {
+    "npm": ["@molecule/api-search-elasticsearch@1.0.7", "@elastic/elasticsearch@9.5.1"],
+    "fixture": "rust/crates/search/tests/elasticsearch-reference.mjs"
+  },
+  "scope": "Both providers exercised all public search operations against the same Elasticsearch protocol fixture using a synthetic API key. The runs matched idempotent scoped index creation, mapped fields, NDJSON bulk results, sanitized item errors, CRUD, search retry, exact hit counts, filters, pagination, sorting, facets, HTML-encoded highlights, browse queries, and autocomplete including ECMAScript numeric property order. No Elasticsearch credential names were configured in the saved Cloud environment. Strict Clippy passed.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

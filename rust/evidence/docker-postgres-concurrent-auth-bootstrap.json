@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c7c488750f2c1e538a20bb61579a02323b80a0b6",
+  "sourceTree": "1f05e36beb4eb6955706c93e484c6f5bc1ce846d",
+  "services": {
+    "PostgreSQL": {
+      "version": "16",
+      "cases": [
+        {
+          "case": "simultaneous_auth_startups_share_one_postgres_schema",
+          "path": "rust/crates/auth/tests/concurrent_schema_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Four concurrent Rust authentication runtimes initialized the same initially empty rust-prefixed schema on real Docker PostgreSQL. All four started and the database contained the five expected auth tables, including API keys. The fixture removed its isolated schema and existing SQLite, PostgreSQL, OAuth and Readings contracts also passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

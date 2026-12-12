@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "64f428179ad6ef9475f7552c5b09eb7a2d79f9b5",
+  "sourceTree": "d46621dd5d1b918490754174ab87680ab6de2a11",
+  "cases": ["nominatim_matches_the_published_provider_against_loopback"],
+  "reference": {
+    "package": "@molecule/api-geolocation-nominatim@1.0.3",
+    "fixture": "rust/crates/geolocation-open/tests/nominatim-reference.mjs",
+    "requestCasesPerProvider": 8
+  },
+  "scope": "Both providers issued the same geocode, reverse-geocode and self-hosted autocomplete requests and matched results for address normalization, bounds, language and country overrides, result limits, and missing addresses. Both surfaced HTTP 429 and returned the same distance in kilometers and miles. The native public endpoint keeps autocomplete disabled and throttles requests to comply with the public service policy.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

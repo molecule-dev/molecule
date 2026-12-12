@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "case": "moonshot_live_chat_reports_text_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "3b1c0f28d7003322a8f6ef815d1225b768a1dc4b",
+  "sourceTree": "d3df2a42ee48b5b08c83f987e1d7a92709d18549",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-ai-openai",
+    "--locked",
+    "--test",
+    "moonshot_contract",
+    "moonshot_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "endpoint": "Chat Completions",
+    "fixtureRequests": 1,
+    "model": "kimi-k2.6",
+    "outputTokenLimit": 256,
+    "requestIdPrefix": "rust-",
+    "publicFixture": true
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

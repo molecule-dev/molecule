@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "ff42a21d6cf906d65777b3dc1f52ed0e05dc2af6",
+  "sourceTree": "6d43ea028cb3e1a3c403d91ddaf70e9d0e942e40",
+  "mode": "local-live",
+  "environment": "Molecule Codex Cloud with SQLite and isolated Docker PostgreSQL",
+  "isolationPrefix": "rust-",
+  "scope": "A bodyless GET matched the checkout reference from the account’s session cookie on both databases. Guests and an unrelated account were rejected. PATCH protected paid activation, exercised checkout and an in-place update with clamped seats, retained a canceled but paid-through entitlement, and refreshed the account’s warmed cache. Provider replies were synthetic.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_verification_binds_customer_and_grants_verified_prices",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_verification_binds_customer_and_grants_verified_prices",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

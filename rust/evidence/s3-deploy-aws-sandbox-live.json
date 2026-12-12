@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "0695bde1035bb49227bb0d11ed9156231f5d0016",
+  "sourceTree": "e1a7315f501fa292fbc2a41c1cd70213a6480422",
+  "case": "s3_aws_sandbox_publishes_and_removes_a_scoped_static_release",
+  "recordedAt": "2026-12-10T06:54:38Z",
+  "environment": "Saved molecule Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-s3",
+    "--test",
+    "s3_contract",
+    "s3_aws_sandbox_publishes_and_removes_a_scoped_static_release",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "credentialBindingCount": 3,
+    "endpoint": "AWS S3 uploads sandbox",
+    "objectPrefix": "rust-static-",
+    "assetsPublished": 2,
+    "operations": [
+      "verify the new prefix is empty",
+      "check cleanup permission within the prefix",
+      "publish two assets and a manifest",
+      "observe publishing progress",
+      "reject duplicate publication",
+      "remove the release",
+      "verify the prefix has no visible objects"
+    ]
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

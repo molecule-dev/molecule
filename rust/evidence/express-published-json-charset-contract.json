@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d2d176c06e0fc0b55333d25ed957eb02cd1f0291",
+  "sourceTree": "597228fa8cb3830b49f8e7152da927d4d0a27715",
+  "reference": {
+    "npm": "@molecule/api-middleware-body-parser-express@2.1.2",
+    "express": "5.3.0",
+    "fixture": "rust/crates/molecule-api/tests/express-json-charset-reference.mjs"
+  },
+  "cases": ["json_charset_matches_the_published_express_provider"],
+  "scope": "Published Express and native Axum matched twelve global or factory parser cases for JSON charsets. The cases checked UTF-8 BOM preservation in raw text, invalid UTF-8 replacement, quoted UTF-16LE, UTF-16 and UTF-32 decoding with the route factory, and status codes for raw-body verification and unsupported charsets. Compression, Hono and form regression tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

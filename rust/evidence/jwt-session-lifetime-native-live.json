@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "65461cd0eff464a59351d8d336f793e833676870",
+  "sourceTree": "2d372142496cb1eec385deeb5d4b6aae93026dfb",
+  "verifiedAt": "2026-12-09T04:27:49Z",
+  "environment": "molecule with native SQLite and isolated PostgreSQL Docker",
+  "isolationPrefix": "rust-",
+  "scope": "Axum account routes set session cookies and signed RS384 JWTs to the configured lifetime on each database. The sessions worked after reopening the application. On SQLite, the portable WebCrypto signer had a 60-second default and issued a 900-second session with matching cookie expiry as requested by the application. Fixtures, tokens, and connection settings are excluded.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "configured_rsa_keys_sign_and_restore_native_sqlite_sessions",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "portable_session_expiry_overrides_the_bonded_jwt_default",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "configured_rsa_keys_sign_and_restore_native_postgres_sessions",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

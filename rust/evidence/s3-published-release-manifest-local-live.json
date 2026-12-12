@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "99e3b68b6c6b1323ed446fe4e18e925b55aabd7d",
+  "sourceTree": "d4fc3efcaedb5c63d7eb204af00b790c25f2e040",
+  "reference": {
+    "npm": "@molecule/api-deploy-target-s3@1.1.3",
+    "fixture": "rust/crates/s3/tests/deploy-s3-reference.mjs"
+  },
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "case": "minio_live_static_deployment_origin_matches_published_bond",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "minio_live_static_release_contract",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The Rust release ran against Docker MinIO and matched the published S3 target's origin URLs and manifest entries. The comparison covered repeated outer slashes, a slash-terminated public path, Unicode and punctuation within namespace segments, the complete known extension table, MIME overrides, and fallback paths. The native fixture removed all of its objects and bucket, and strict S3 Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

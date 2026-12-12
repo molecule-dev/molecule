@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "459da6bd859142d5ffb447a4426a67113875d23a",
+  "sourceTree": "5e006b4c66410d732484dc147a2379a590df8d8e",
+  "reference": {
+    "npm": "@molecule/api-git-workspace@1.0.4",
+    "fixture": "rust/crates/git-workspace/tests/discovery-reference.mjs"
+  },
+  "cases": [
+    "remote_head_checks_match_live_offsite_and_workspace_mirror_behavior"
+  ],
+  "scope": "Both implementations queried real, isolated Git mirrors. They agreed on a relative offsite remote, a percent-encoded file URL, a direct workspace-local mirror, a symlink resolving into the workspace, a stale tracking ref without an advertised remote tip, and a missing remote. Native checks also covered a symlinked workspace root. Four native Git tests, four published comparisons and strict Clippy passed. No external remote credentials were used.",
+  "tests": {
+    "passed": 8,
+    "failed": 0,
+    "ignored": 0
+  }
+}

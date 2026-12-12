@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f0055493f0c6f453c0f4bf43ae16f639e9cc0a93",
+  "sourceTree": "f8cbaa102dd1a12ae807fc21d4e18a3d882e3a44",
+  "cases": ["cron_matches_published_provider_for_timezones_and_lifecycle"],
+  "reference": {
+    "npm": "@molecule/api-cron-node-cron@1.0.5"
+  },
+  "scope": "The exact published and Rust providers calculated the same next occurrence for lowercase IANA names, aliases, positive short and compact offsets, and positive and negative half-hour offsets. Both rejected the same six malformed timezone names and offsets. The same comparison also exercised initialization, manual errors, execution caps, pause, resume, cancel and status reporting. The native suite exercised live periodic ticks and overlap prevention.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}

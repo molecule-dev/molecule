@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "72092950b28581fce9407600b43cdb05e2cd74f3",
+  "sourceTree": "39c1605b82de81953fbe656c0ec6d5590b893248",
+  "verifiedAt": "2026-12-09T16:10:19Z",
+  "environment": "molecule Cloud with Rust 1.100.1 and Node 24.22.3",
+  "reference": {
+    "path": "packages/api/bonds/jwt/webcrypto/src/provider.ts",
+    "gitBlob": "475a9eb8340b2a63e93b3b521ed8b3aa32eb26bc",
+    "joseVersion": "6.3.0"
+  },
+  "scope": "The original TypeScript provider and the Rust provider were each run with an independent Node Web Crypto HMAC cross-check. They preserved nested Unicode claims, applied the seven-day default and explicit expiry, measured the minimum key size in UTF-8 bytes, overwrote caller-supplied session timestamps when signing, required a JWT type and numeric issued-at and expiry claims, and preserved fractional NumericDate inputs. Both rejected expired tokens and future or null not-before values. Rust also checked that unsigned payload inspection cannot yield an authenticated token. Test keys and tokens are excluded.",
+  "cases": [
+    "webcrypto_hs256_and_rust_verify_each_others_tokens",
+    "webcrypto_requires_the_hs256_type_issued_at_and_expiry",
+    "webcrypto_defaults_to_seven_days_and_measures_signing_keys_as_utf8_bytes",
+    "webcrypto_preserves_fractional_numeric_dates_and_checks_time_restrictions",
+    "webcrypto_payload_inspection_never_authenticates_an_unsigned_token"
+  ],
+  "nativeSuite": { "passed": 13, "failed": 0, "ignored": 0 },
+  "typescriptDifferential": "passed"
+}

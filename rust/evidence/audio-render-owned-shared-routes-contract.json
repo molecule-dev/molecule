@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "19d40a9d50de59a7ca4b13e7f9a3b57fcf0da874",
+  "sourceTree": "998f6f068fb164309763e7a0d488ea47f4b2c058",
+  "cases": [
+    "audio_jobs_require_ownership_in_standalone_and_shared_render_routes",
+    "video_http_confines_inputs_and_matches_the_status_contract"
+  ],
+  "reference": {
+    "audio": "@molecule/api-audio-render@2.0.5",
+    "video": "@molecule/api-video-render@2.0.4",
+    "ffmpeg": "7.1.5"
+  },
+  "scope": "Real SQLite-backed Axum sessions gate the standalone audio router and the shared audio and video job routes. Both reject anonymous requests and hide jobs from other accounts. Owners read and cancel queued jobs and get a conflict on repeat cancellation. The installed published handlers still match the supported audio validation and video routing contracts. The local FFmpeg audio and video cases and strict Clippy passed on the same source.",
+  "tests": {
+    "passed": 12,
+    "failed": 0,
+    "ignored": 0
+  }
+}

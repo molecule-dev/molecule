@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "microsoft_calendar_live_rejects_synthetic_refresh_grant",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T03:32:53Z",
+  "runtimeCommit": "741cf0ccd1e8ea2fa6f315bf61a698b8adddca09",
+  "sourceTree": "29a09d1d16736179414069d242616eacdee11f33",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-calendar-providers",
+    "--test",
+    "calendar_contract",
+    "calendar_live_rejects_synthetic_refresh_grant",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "Microsoft Graph OAuth token endpoint",
+    "fixturePrefix": "rust-",
+    "grant": "synthetic expired refresh",
+    "expectedHttpStatus": 400,
+    "accessTokensIssued": 0,
+    "calendarResourcesAccessed": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

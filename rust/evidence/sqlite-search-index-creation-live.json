@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "238de09b8c26884b7f3d5a23eaeeaee90a7d1a7c",
+  "sourceTree": "42c801b654e6369cf25ac86b99d75189d143a791",
+  "scope": "A live SQLite pool with a counted transaction boundary retried after one injected connection error, coalesced two overlapping create calls through cloned providers, and re-created the same index after deletion. Five native SQLite cases, the pinned published SQLite shared-file comparison, and strict Clippy passed.",
+  "services": {
+    "SQLite FTS5": {
+      "cases": [
+        {
+          "case": "sqlite_search_coalesces_index_creation_and_retries_after_failures",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud, Docker PostgreSQL 16",
+  "runtimeCommit": "a877b87fbf770b01e8259d3c078d7e0246a3af42",
+  "sourceTree": "4781aa2cc3fb56bc8d1edd0f473cdfda96d3abfb",
+  "isolationPrefix": "rust-",
+  "scope": "The older Rust-created template schema reproduced PostgreSQL SQLSTATE 23502 for omitted createdAt. The repaired startup supplied missing published UUID, timestamp and inventory defaults. Native resource contracts initialized one isolated Docker PostgreSQL database, then all fifteen pinned published Express fixtures passed on that database. The template test also inserted a row while omitting its ID and timestamps. SQLite contracts and strict Clippy passed.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_article_contract",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
+          "path": "rust/crates/inventory/tests/inventory_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_messages_scope_threads_and_emit_authenticated_realtime_events",
+          "path": "rust/crates/message/tests/message_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+          "path": "rust/crates/resource-share/tests/share_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_templates_isolate_visibility_and_version_changes",
+          "path": "rust/crates/resource-template/tests/template_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_thread_contract",
+          "path": "rust/crates/thread/tests/thread_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "bd342c946709e3bd442eb87d67f586e9446e7f04",
+  "sourceTree": "aee6a4661a0c216d95d38947bee8ba684335a365",
+  "reference": {
+    "npm": "@molecule/api-content-markdown@1.0.3",
+    "fixture": "rust/crates/content-markdown/tests/markdown-calendar-reference.mjs"
+  },
+  "cases": ["front_matter_calendar_and_whitespace_match_the_published_provider"],
+  "scope": "Published and native providers returned matching records or validation envelopes for eleven inputs in Europe/Tallinn. The cases cover Unicode front-matter fences and required fields, short-month rollover and impossible dates, legacy local decimal dates, and the four-digit ISO year rule. All native Markdown tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

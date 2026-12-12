@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b24e7045b199920e82c51a96e191b9ef2a0b6026",
+  "sourceTree": "8c0fa8080d6e1f66c2df610d4aa01db78048ac4f",
+  "cases": ["formula_scalar_coercion_uses_published_number_and_text_rules"],
+  "reference": {
+    "npm": "@molecule/api-formula-engine@1.0.4",
+    "matchedCases": 21
+  },
+  "scope": "Published scalar coercion and Rust matched hexadecimal, octal, and binary numeric text, decimal exponents, JavaScript whitespace boundaries, invalid numbers, exponent notation thresholds, negative zero, and Unicode uppercase boolean coercion. Strict Clippy also passed.",
+  "tests": { "passed": 8, "failed": 0, "ignored": 0 }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "53cbd32a3cd8f645284d1b52fdfcaaea0a0af444",
+  "sourceTree": "edd3845b60239e5291720515bf4f9b617c55cd66",
+  "reference": {
+    "npm": "@molecule/api-resource-booking@1.0.9",
+    "fixture": "rust/crates/booking/tests/booking-availability-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published Express availability handler on Docker PostgreSQL and the Axum handler on SQLite and Docker PostgreSQL returned twelve UTC slots with matching durations for five signed, fractional, suffixed, negative or unparseable query inputs. The Rust ownership, booking conflict and transition checks and strict Clippy also passed.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

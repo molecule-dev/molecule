@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "39028e97100fbf9d046345227c162368d866bd1f",
+  "sourceTree": "efaa5361232feaea4b2593883fe6d260591338d0",
+  "cases": ["minimax_images_match_published_requests_and_failure_statuses"],
+  "reference": {
+    "package": "@molecule/api-ai-image-generation-minimax@1.1.2",
+    "fixture": "rust/crates/image-generation/tests/minimax-reference.mjs"
+  },
+  "scope": "The native and published clients produced matching generation and edit results through a local HTTP server. Each made exactly five requests with matching fields, including ordered references, fallback model, prompt enhancement, base64 generation, per-item failure filtering, and terminal upstream statuses without retry. The native package tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

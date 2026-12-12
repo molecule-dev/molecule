@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "59296a86c3dccca89afd2390bf790e25236bf8f9",
+  "sourceTree": "3330e22dba23dc8e01ea262cbff61aa916a64be1",
+  "verifiedAt": "2026-12-11T09:57:35Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "cases": ["llm_ocr_matches_published_transcription_and_safe_model_errors"],
+  "referencePackages": {
+    "@molecule/api-ocr-llm": "1.1.2",
+    "@molecule/api-ai": "1.6.3",
+    "@molecule/api-ocr": "1.1.1"
+  },
+  "scope": "Published and native OCR matched prompt text, base64 over the requested byte range, provider resolution with missing and ambiguous named bonds, explicit provider and language options, defaults for model and temperature, streamed text and safe model errors, derived and explicit token ceilings, empty transcription, and the single-page result without inferred confidence. Rust enforces bounded image input and preserves the documented option types. The native test and strict Clippy also passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

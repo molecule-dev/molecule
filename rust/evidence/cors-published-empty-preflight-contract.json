@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "c6208d49498437c1a1af037ac2be6abd1332affa",
+  "sourceTree": "653da969f60e23ec80b02402d96b28ca1fe9d071",
+  "cases": [
+    "cors_matches_published_providers_over_the_axum_adapter"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-middleware-cors@1.1.0",
+      "@molecule/api-middleware-cors-hono@1.0.0",
+      "@molecule/api-middleware-cors-express@1.0.6"
+    ],
+    "requestCasesPerProvider": 120
+  },
+  "scope": "Axum matched both pinned CORS providers for empty configured lists, empty or missing request header lists, and zero max age. The fixture also reran disabled, wildcard, fixed, reflected, allowlisted, regex, continuation, predicate, asynchronous and default policies. Rust preserves Origin variance for denied predicates. The five unignored native integration tests and strict Clippy passed.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}

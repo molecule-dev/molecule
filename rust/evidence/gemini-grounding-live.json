@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "case": "gemini_live_search_reports_grounding_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T14:53:23Z",
+  "runtimeCommit": "d059bc193f9e2f0a064a0681691072d3cb5580f4",
+  "sourceTree": "9c5690c6d68e87322555127860a4a8d004cb5186",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-google",
+    "--test",
+    "google_contract",
+    "gemini_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "transport": "gemini-stream-generate-content",
+    "model": "gemini-3.8-flash",
+    "checks": [
+      "live streamed text",
+      "native token usage",
+      "positive metered public search grounding"
+    ]
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

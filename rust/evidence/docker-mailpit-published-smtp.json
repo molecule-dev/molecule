@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c831a09bc0218e071e67d996dfcfb8f48a0e810c",
+  "sourceTree": "71140776f3d1b8c73b5f1c95b6d88c4efbf21874",
+  "reference": {
+    "npm": "@molecule/api-smtp@1.0.7"
+  },
+  "services": {
+    "Mailpit": {
+      "image": "axllent/mailpit:v1.24.0",
+      "cases": [
+        {
+          "case": "live_smtp_delivery_matches_published_mailbox_and_mime_shapes",
+          "path": "rust/crates/email/tests/email_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "mailpit_captures_smtp_delivery_with_mime_and_recipients",
+          "path": "rust/crates/email/tests/email_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The Rust and published clients verified the same loopback relay and delivered five rust-prefixed messages each. The live inbox matched plain, HTML, alternative, mixed, and attachment-only MIME roots, decoded bodies, envelope and reply addresses, custom headers, attachment counts, and successful SMTP results. Both clients returned the same error code after a repeated disconnect. The existing native live test also checked threading headers.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

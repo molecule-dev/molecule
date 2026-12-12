@@ -1,0 +1,29 @@
+[package]
+name = "molecule-api-realtime"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+axum = { workspace = true, features = ["ws"] }
+chrono.workspace = true
+futures-util.workspace = true
+indexmap.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+serde.workspace = true
+serde_json.workspace = true
+subtle.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tokio-util.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+reqwest = { workspace = true, features = ["stream"] }
+tokio-tungstenite = "=0.28.0"

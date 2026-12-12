@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "result": "passed",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, and Meilisearch",
+  "runtimeCommit": "4c4066b27a45f2e1bbc545e1badfae63197f761e",
+  "cliCommit": "a327553554556b6db6e6f2935ed8c76d8233cd19",
+  "verifiedAt": "2026-12-09T05:47:58Z",
+  "isolationPrefix": "rust-",
+  "cloudReportSha256": "ed7d5a41c22b02153fdf7cde8fe7793eb8106d84a59fb462a9589cb004ef115d",
+  "scope": {
+    "runner": "Independent Cloud verifier running the generated React application’s own Playwright suite.",
+    "filesystemUploads": "All four standalone and React app configurations resolved the requested storage and parser bonds and created the isolated absolute upload directory with its local Git exclusion during server startup. The CLI verified repeated injection and preserved the selection across the database swap.",
+    "browser": "Both live Chromium journeys checked signup, reload with a persisted session, profile and password updates, sign-out and sign-in, invalid credentials, Redis comments, and WebSocket presence through the Vite proxy."
+  }
+}

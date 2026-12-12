@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "b7553e35c84ed73245fc75b2d8304d1e43994b34",
+  "sourceTree": "e6d0b6cbfb330c56d0c51949e0ebf8d5c7eb8b5e",
+  "verifiedAt": "2026-12-11T09:00:49Z",
+  "environment": "saved molecule Codex Cloud and a loopback Slack OpenID Connect fixture",
+  "isolationPrefix": "rust-",
+  "configuredVendorCredentialPairs": 0,
+  "referencePackages": {
+    "@molecule/api-oauth-slack": "1.0.0",
+    "@molecule/api-analytics": "1.1.2"
+  },
+  "scope": "The published package and native Rust matched authorization parameters, scoped token and profile requests, verified email and avatar fallbacks, grant rejection, invalid configuration, rate-limited profiles, and six secret-free analytics failure classes. Both refused to follow a token redirect.",
+  "cases": [
+    "slack_oauth_uses_scoped_oidc_claims_and_rejects_invalid_callbacks",
+    "slack_matches_the_typescript_provider_against_loopback"
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

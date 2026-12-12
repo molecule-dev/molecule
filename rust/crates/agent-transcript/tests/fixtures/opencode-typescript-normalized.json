@@ -1,0 +1,55 @@
+{
+  "format": "opencode",
+  "harness": "OpenCode",
+  "startedAt": "2026-09-28T08:00:00.000Z",
+  "turns": [
+    {
+      "role": "user",
+      "text": "Create @notes.md with a heading and one sentence about logs.",
+      "timestamp": "2026-09-28T08:00:01.000Z",
+      "files": []
+    },
+    {
+      "role": "assistant",
+      "text": "Creating `notes.md` now.\n\nDone.",
+      "timestamp": "2026-09-28T08:00:02.000Z",
+      "model": "claude-sonnet-4-5",
+      "files": [
+        {
+          "path": "/home/user/demo/notes.md",
+          "kind": "create",
+          "text": "# Notes\n\nLogs show what happened first.",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "text": "Rename the heading to Field notes, and add a changelog.",
+      "timestamp": "2026-09-28T08:00:20.000Z",
+      "files": []
+    },
+    {
+      "role": "assistant",
+      "text": "Renamed it and added CHANGELOG.md.",
+      "timestamp": "2026-09-28T08:00:21.000Z",
+      "model": "claude-sonnet-4-5",
+      "files": [
+        {
+          "path": "/home/user/demo/notes.md",
+          "kind": "edit",
+          "text": "# Field notes",
+          "complete": true
+        },
+        {
+          "path": "CHANGELOG.md",
+          "kind": "create",
+          "text": "# Changelog\n\n- Renamed the notes heading.",
+          "complete": true
+        }
+      ]
+    }
+  ],
+  "harnessVersion": "1.14.2",
+  "model": "claude-sonnet-4-5"
+}

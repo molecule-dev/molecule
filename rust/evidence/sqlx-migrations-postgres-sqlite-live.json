@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b53f74293ecbf1a2506bb4e45775987cf3006186",
+  "sourceTree": "6b313448556e8bb1855a1298ab97a5c1757ed5a7",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "services": {
+    "SQLite": {
+      "transport": "native SQLx file and memory connections",
+      "cases": [
+        {
+          "case": "sqlite_migrations_adopt_typescript_ledger_with_explicit_directory_evidence",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_migrations_apply_conditional_columns_in_statement_order",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_migrations_serialize_file_replay_and_roll_back_a_failed_script",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "version": "16",
+      "fixtureDatabase": "rust-conformance",
+      "cases": [
+        {
+          "case": "postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Ran the immutable commit archive against native SQLite and the isolated PostgreSQL Compose service. Both engines preserved existing migration history, required explicit evidence for ambiguous legacy basenames, serialized concurrent applications and rolled back failed files. SQLite also respected conditional column changes in SQL statement order.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

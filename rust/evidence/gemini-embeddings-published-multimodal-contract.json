@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "2f44eba3f9537c32340efbeeb58edc0751d7736c",
+  "sourceTree": "05ed7ff0c4eae308f54a5f04274c5e72db00be0f",
+  "cases": [
+    "gemini_multimodal_payload_and_usage_match_the_published_provider"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-embeddings-gemini@1.0.4",
+    "fixture": "rust/crates/embeddings/tests/gemini-embeddings-reference.mjs"
+  },
+  "scope": "The same isolated gateway observed identical JSON requests from native and published providers for split query batches and one content input with inline image bytes and an audio URI. Vector values, the requested model, and usage matched for both clients. The provider retained whole decimal usage, ignored a negative count, and used the server's embedding limit. The broader native suite, the published OpenAI comparison, and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

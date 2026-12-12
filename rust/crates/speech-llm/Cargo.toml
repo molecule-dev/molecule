@@ -1,0 +1,20 @@
+[package]
+name = "molecule-api-ai-speech-llm"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+futures-util.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+regex-lite.workspace = true
+
+[dev-dependencies]
+molecule-api-ai-google = { path = "../ai-google", version = "=0.1.0" }
+tokio.workspace = true
+
+[lints]
+workspace = true

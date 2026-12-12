@@ -1,0 +1,111 @@
+[package]
+name = "molecule-api-runtime-defaults"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+default = []
+concrete-bonds = [
+    "dep:molecule-api-activity-capture",
+    "dep:molecule-api-ai-anthropic",
+    "dep:molecule-api-ai-openai",
+    "dep:molecule-api-ai-speech-openai",
+    "dep:molecule-api-analytics-http",
+    "dep:molecule-api-audit-providers",
+    "dep:molecule-api-cache",
+    "dep:molecule-api-cron-tokio",
+    "dep:molecule-api-database-pglite",
+    "dep:molecule-api-embeddings",
+    "dep:molecule-api-error-tracking",
+    "dep:molecule-api-geolocation-google",
+    "dep:molecule-api-geolocation-mapbox",
+    "dep:molecule-api-geolocation-open",
+    "dep:molecule-api-http",
+    "dep:molecule-api-image-sharp",
+    "dep:molecule-api-import-export-csv",
+    "dep:molecule-api-media-streaming",
+    "dep:molecule-api-notifications",
+    "dep:molecule-api-payments-capture",
+    "dep:molecule-api-payments-stripe",
+    "dep:molecule-api-permissions-custom",
+    "dep:molecule-api-push-notifications-web-push",
+    "dep:molecule-api-queue",
+    "dep:molecule-api-realtime",
+    "dep:molecule-api-realtime-socketio",
+    "dep:molecule-api-render-hosted",
+    "dep:molecule-api-reporting-database",
+    "dep:molecule-api-s3",
+    "dep:molecule-api-search",
+    "dep:molecule-api-sqlx",
+    "dep:molecule-api-uploads-filesystem",
+    "dep:molecule-api-vector",
+    "dep:molecule-api-webhook-dispatch",
+    "dep:molecule-api-workflow-database",
+    "dep:molecule-encryption-aes",
+]
+
+[dependencies]
+axum.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-auth = { path = "../auth", version = "=0.1.0" }
+molecule-api-config-env = { path = "../config-env", version = "=0.1.0" }
+molecule-api-email = { path = "../email", version = "=0.1.0" }
+molecule-api-jwt-jsonwebtoken = { path = "../jwt", version = "=0.1.0" }
+molecule-api-payment-resource = { path = "../payment-resource", version = "=0.1.0" }
+molecule-api-password-bcrypt = { path = "../password-bcrypt", version = "=0.1.0" }
+molecule-api-password-scrypt = { path = "../password-scrypt", version = "=0.1.0" }
+molecule-api-rate-limit = { path = "../rate-limit", version = "=0.1.0" }
+molecule-api-secrets-env = { path = "../secrets-env", version = "=0.1.0" }
+molecule-api-two-factor = { path = "../two-factor", version = "=0.1.0" }
+molecule-api-activity-capture = { path = "../activity-capture", version = "=0.1.0", optional = true }
+molecule-api-ai-anthropic = { path = "../ai-anthropic", version = "=0.1.0", optional = true }
+molecule-api-ai-openai = { path = "../ai-openai", version = "=0.1.0", optional = true }
+molecule-api-ai-speech-openai = { path = "../speech-openai", version = "=0.1.0", optional = true }
+molecule-api-analytics-http = { path = "../analytics-http", version = "=0.1.0", optional = true }
+molecule-api-audit-providers = { path = "../audit", version = "=0.1.0", optional = true }
+molecule-api-cache = { path = "../cache", version = "=0.1.0", optional = true }
+molecule-api-cron-tokio = { path = "../cron", version = "=0.1.0", optional = true }
+molecule-api-database-pglite = { path = "../database-pglite", version = "=0.1.0", optional = true }
+molecule-api-embeddings = { path = "../embeddings", version = "=0.1.0", optional = true }
+molecule-api-error-tracking = { path = "../error-tracking", version = "=0.1.0", optional = true }
+molecule-api-geolocation-google = { path = "../geolocation-google", version = "=0.1.0", optional = true }
+molecule-api-geolocation-mapbox = { path = "../geolocation-mapbox", version = "=0.1.0", optional = true }
+molecule-api-geolocation-open = { path = "../geolocation-open", version = "=0.1.0", optional = true }
+molecule-api-http = { path = "../http", version = "=0.1.0", optional = true }
+molecule-api-image-sharp = { path = "../image-sharp", version = "=0.1.0", optional = true }
+molecule-api-import-export-csv = { path = "../import-export-csv", version = "=0.1.0", optional = true }
+molecule-api-media-streaming = { path = "../media-streaming", version = "=0.1.0", optional = true }
+molecule-api-notifications = { path = "../notifications", version = "=0.1.0", optional = true }
+molecule-api-payments-capture = { path = "../payments-capture", version = "=0.1.0", optional = true }
+molecule-api-payments-stripe = { path = "../payments-stripe", version = "=0.1.0", optional = true }
+molecule-api-permissions-custom = { path = "../permissions-custom", version = "=0.1.0", optional = true }
+molecule-api-push-notifications-web-push = { path = "../web-push", version = "=0.1.0", optional = true }
+molecule-api-queue = { path = "../queue", version = "=0.1.0", optional = true }
+molecule-api-realtime = { path = "../realtime", version = "=0.1.0", optional = true }
+molecule-api-realtime-socketio = { path = "../realtime-socketio", version = "=0.1.0", optional = true }
+molecule-api-render-hosted = { path = "../render-hosted", version = "=0.1.0", optional = true }
+molecule-api-reporting-database = { path = "../reporting-database", version = "=0.1.0", optional = true }
+molecule-api-s3 = { path = "../s3", version = "=0.1.0", optional = true }
+molecule-api-search = { path = "../search", version = "=0.1.0", optional = true }
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0", optional = true }
+molecule-api-uploads-filesystem = { path = "../uploads-filesystem", version = "=0.1.0", optional = true }
+molecule-api-vector = { path = "../vector", version = "=0.1.0", optional = true }
+molecule-api-webhook-dispatch = { path = "../webhook-dispatch", version = "=0.1.0", optional = true }
+molecule-api-workflow-database = { path = "../workflow-database", version = "=0.1.0", optional = true }
+molecule-encryption-aes = { path = "../encryption-aes", version = "=0.1.0", optional = true }
+
+[dev-dependencies]
+async-trait.workspace = true
+futures-util.workspace = true
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+p521 = "=0.13.3"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

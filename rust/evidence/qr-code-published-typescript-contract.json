@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "bd4a412ffb99bb305335c4a02d60f2ded7fde42e",
+  "sourceTree": "5d84cec1b50814228d81c4c4f9505c161971ef2b",
+  "cases": [
+    "qr_matrix_svg_data_url_and_png_preserve_geometry_and_color",
+    "qr_handler_validates_route_values_and_keeps_response_formats_and_bounds"
+  ],
+  "reference": {
+    "npm": "@molecule/api-qr-code@1.0.4"
+  },
+  "scope": "The exact published package produced the same SVG markup, decoded PNG pixels, fractional-size SVG and margin geometry, and SVG data URL as Rust. The comparison covered RFC-style percent escapes, repeated format parameters, numeric query syntax, callback rejection, content types and PNG content length. Rust uses bounded integer geometry for PNG and verifies Unicode round trips with an independent decoder.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

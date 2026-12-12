@@ -1,0 +1,25 @@
+[package]
+name = "molecule-encryption-aes"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+hex.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+indexmap.workspace = true
+molecule-api = { path = "../molecule-api" }
+ring.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tokio.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

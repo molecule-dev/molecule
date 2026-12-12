@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "5b3da82d1b717176b0268ab956ec09c68ae58d53",
+  "sourceTree": "a74483a72ffd9a168d8a8ed3ff091e9926d90774",
+  "environment": "Saved molecule Codex Cloud, Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-notification-center-database@1.0.4",
+    "databaseNpm": "@molecule/api-database-postgresql@1.4.5",
+    "path": "rust/crates/notification-resource/tests/notification-provider-reference.mjs"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_notifications_are_shared_with_the_published_database_provider",
+          "path": "rust/crates/notification-resource/tests/notification_provider_interop.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Rust repaired missing defaults in a disposable legacy PostgreSQL schema and preserved its pre-existing notification. The published Node provider read and marked that notification, inserted and paginated a cross-user batch, and created a preference row. Rust read identical notification JSON, validated persisted timestamps, maintained ownership isolation, patched preferences and exercised mark-all and delete. The fixture database was removed."
+}

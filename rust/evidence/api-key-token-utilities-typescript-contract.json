@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "07b986933efc5e1ba870654666347bd300ca367b",
+  "sourceTree": "315a0e2cc435a3897e5e635a50741dc27360e790",
+  "cases": [
+    "api_key_utilities_follow_the_published_token_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-api-key@1.0.7",
+    "path": "packages/api/resources/api-key/src/utilities.ts",
+    "gitBlob": "2db6d7f88b30b3c00161e4d5f4d406963033a3d0"
+  },
+  "scope": "The unchanged published API-key utilities and Rust passed equivalent checks for cryptographic token length and encoding, custom and inferred prefixes, UTF-8 SHA-256, display masks, and comparison across equal and unequal byte lengths. The complete auth contracts also passed on SQLite and an isolated Docker PostgreSQL database.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

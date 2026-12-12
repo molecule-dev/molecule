@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "12d2ef0a639bd6f56bf36a7f8eab2cc6fa856275",
+  "sourceTree": "1635ad0a70f2735fef11ab4d8bb2eb2894ef2fe2",
+  "environment": "Saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-model-hosting-docker@1.0.4",
+    "path": "rust/crates/model-hosting-docker/tests/docker-hosting-reference.mjs"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "services": {
+    "Docker Engine": {
+      "version": "29.9.2",
+      "fixtureImage": "axllent/mailpit:v1.24.0",
+      "fixtureImageDigest": "sha256:06cf27fde6ea653c68b5c80f7d5d7280d56d17248e34de4b4ef15f9f4f86662c",
+      "cases": [
+        {
+          "case": "docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container",
+          "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The published Node provider and the native Rust provider each deployed a distinct rust-prefixed CPU fixture on the real Docker daemon and used its live loopback health endpoint. The comparison covered provider capabilities, endpoint accelerator and region, deployment and discovery, scale to zero and restart, empty platform auth, and removal. The Rust case additionally verified scope isolation and preserved the healthy endpoint through a failed replacement."
+}

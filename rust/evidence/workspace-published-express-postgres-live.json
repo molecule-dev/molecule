@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "1b7d3de8f30649958044bcf3eebc8f867197dea7",
+  "sourceTree": "c5ba9c6ecfd8b2fa804f3cc1178f2e6b187ee745",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "package": "@molecule/api-resource-workspace@1.0.12",
+    "fixture": "rust/crates/workspace/tests/workspace-reference.mjs"
+  },
+  "scope": "The published Express and native Axum APIs shared live PostgreSQL for all twelve workspace, membership, and invitation routes. Each runtime accepted a single-use invitation issued by the other. The comparison covered denied and replayed invitations, no-store response headers, authorization and role changes, last-owner protection, collision errors, validation response bodies, repeated pagination fields, and soft deletion. Native SQLite and PostgreSQL suites and strict Clippy passed.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_workspaces_enforce_membership_and_consume_invites_once",
+          "path": "rust/crates/workspace/tests/workspace_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_workspaces_enforce_membership_and_consume_invites_once",
+          "path": "rust/crates/workspace/tests/workspace_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "workspaces_share_http_contract_and_invites_with_the_published_provider",
+          "path": "rust/crates/workspace/tests/workspace_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 3, "failed": 0, "ignored": 0 }
+}

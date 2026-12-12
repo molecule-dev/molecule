@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "services": {
+    "Mailpit": {
+      "dockerImage": "axllent/mailpit:v1.24.0",
+      "cases": [
+        {
+          "case": "sendmail_submits_real_mime_to_isolated_mailpit",
+          "path": "rust/crates/email/tests/sendmail_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "A sendmail subprocess delivered three rust-scoped envelope recipients to isolated Mailpit, which returned the queued message, message ID, and MIME attachment."
+}

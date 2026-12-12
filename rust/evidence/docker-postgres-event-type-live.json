@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "12ad82d7b7a95e808afa25f46820f2413198b041",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47946640119/job/147073732251",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Owner scoping, buffered weekly availability, and atomic rule replacement during concurrent authenticated writes."
+}

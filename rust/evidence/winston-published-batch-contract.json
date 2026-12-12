@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "34c8dad9d22d1cfaddb33d0d9f15f0c64eaab694",
+  "sourceTree": "f7279ae2740b67cf407311de91afe403666ad0b7",
+  "cases": ["winston_http_batches_match_published_arrays_and_flush_on_deadline"],
+  "reference": {
+    "npm": "@molecule/api-logger-winston@1.0.5"
+  },
+  "scope": "The published and native providers posted the same ordered JSON array to the loopback HTTP receiver when two records met the configured batch size. The native test also sent a partially filled batch on an explicit flush and another at its configured timer while the destination remained open.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

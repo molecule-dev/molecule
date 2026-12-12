@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4d297a095be044c384632939201b368db54d67cf",
+  "sourceTree": "908c66734ba12e488ded20fd6fbae68748360dcb",
+  "environment": "Saved molecule Codex Cloud with isolated Docker Redis 7 and Memcached 1.6",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-cache-redis@1.1.3"
+  },
+  "scope": "The pinned published provider and Rust exchanged cached values in both directions over Docker Redis. The same cache keys supported TypeScript bulk writes, Rust bulk deletion, TypeScript tag invalidation and a cached null. The exact local cache suite passed all eleven tests. A separate published-provider run exercised its full operation list and showed stale invalidation deleting a replacement after the index expired. Rust uses the current tag index to preserve the replacement. Rust connection settings have separate connect and response bounds.",
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "case": "redis_live_contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_typescript_cache_keys_and_tag_index_remain_interoperable",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_typescript_published_package_interoperates",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_rejected_expiration_preserves_value_and_tag_membership",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

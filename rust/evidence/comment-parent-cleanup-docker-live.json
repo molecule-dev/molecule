@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
+  "runtimeSourceTree": "04b562c619f1d4ce7caf450521fd28c70adcdfef",
+  "verifiedAt": "2026-12-09T15:35:03Z",
+  "environment": "molecule saved Cloud and isolated Docker backing services",
+  "isolationPrefix": "rust-",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_comments_threading_numbering_and_access_contract",
+          "path": "rust/crates/comment/tests/comment_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_comments_threading_numbering_and_access_contract",
+          "path": "rust/crates/comment/tests/comment_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "scope": "The runtime installed and replayed the namespaced cleanup migrations, rolled back a test user deletion, removed the deleted users and articles threads and integer mappings, and retained an unrelated comment and number with a cleared author.",
+  "additionalSqlChecks": {
+    "PostgreSQL UUID account compatibility": "passed",
+    "MySQL existing schema and cascading article trigger": "passed"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "24cbb9c47128755dd6a75ce4c44af527e5341c98",
+  "sourceTree": "03e050d1df59c18639c358df58ed50e4944957e5",
+  "cases": ["special_numbers_match_published_intl_formatting"],
+  "reference": {
+    "npm": ["@molecule/api-i18n@1.0.6", "@molecule/api-i18n-simple@1.0.3"],
+    "fixture": "rust/crates/i18n/tests/number-reference.mjs"
+  },
+  "scope": "The native formatter matched 14,364 comparison cases from both published providers across 84 locales. Cases covered NaN and signed infinity for decimal and percent values, six currencies, every standard standalone unit, and four common compound units. Locale currency spacing, right-to-left sign ordering, and localized unit and percentage labels matched. The locale sync drift check, native contract suite, and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

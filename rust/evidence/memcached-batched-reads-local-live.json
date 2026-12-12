@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c110ce15fc802997b2774d3541da3de0e63e865a",
+  "sourceTree": "75930d92e27bf21ea5bbb753b198bf516a75a8bb",
+  "verifiedAt": "2026-12-09T10:41:41Z",
+  "environment": "molecule saved Cloud with isolated Docker Memcached",
+  "isolationPrefix": "rust-",
+  "scope": "Native cache reads returned the expected entries across bounded batches of 134 requested keys, including multiple misses and a duplicate. Per-tag invalidation removed only the tagged entry and namespace clearing invalidated the remaining entries. The configured lifecycle also warmed and closed only its own cache.",
+  "services": {
+    "Memcached": {
+      "cases": [
+        {
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "case": "memcached_live_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

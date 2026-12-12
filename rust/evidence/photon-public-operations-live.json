@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "case": "photon_live_locates_public_landmark",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T09:14:51Z",
+  "runtimeCommit": "3e46ba65b47bbd2bee7b0294c5abac92f66433fa",
+  "sourceTree": "4d04c752e8a0db1cd2142c1be8d1fbbead51ef63",
+  "environment": "molecule",
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "molecule-api-geolocation-open",
+    "--test",
+    "open_geolocation_contract",
+    "photon_live_locates_public_landmark",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "operation": "one keyless public geocoding request",
+    "query": "Tallinn Town Hall, Tallinn, Estonia",
+    "expectedCountry": "EE",
+    "writes": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "coverage": "The Rust application registry resolved Photon for geocoding, reverse geocoding, and autocomplete on a public landmark. The loopback fixture verified inherited country filters, explicit empty filters, language fallback, invalid coordinates, formatting, and result bounds."
+}

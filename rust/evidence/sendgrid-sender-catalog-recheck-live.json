@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "case": "sendgrid_live_account_confirms_sender_catalogs_and_sandbox_refusal",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T06:27:22Z",
+  "runtimeCommit": "1dd4ab307797776082173dc82e1ffb85e4fcb217",
+  "sourceTree": "3e406f6061984f9944643c608a487ed7cbd77ea1",
+  "environment": "Molecule Codex Cloud",
+  "command": [
+    "cargo",
+    "+stable",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-email",
+    "--test",
+    "http_email_contract",
+    "sendgrid_live_account_confirms_sender_catalogs_and_sandbox_refusal",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "operation": "Confirmed the configured key's mail.send scope and two successful sender-catalog reads. Both catalogs were empty. A separate provider-sandbox submission with rust-prefixed example.test addresses was refused by the authenticated delivery endpoint and delivered no email.",
+    "catalogHttpStatuses": [
+      200,
+      200
+    ],
+    "configuredSenderCount": 0,
+    "sandboxSubmission": "authentication refused",
+    "mailDelivered": false
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
