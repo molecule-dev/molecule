@@ -1,0 +1,21 @@
+namespace Molecule.Core.Delegates;
+
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class PublishedPackageAttribute(string name) : Attribute
+{
+  public string Name { get; } = name;
+}
+
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class PublishedExportAttribute(string name) : Attribute
+{
+  public string Name { get; } = name;
+}
+
+public abstract class ProviderFacade<T>(Bonds registry, string category, string error) where T : class
+{
+  private readonly ProviderAccess<T> access = new(registry, category, error);
+  public void SetProvider(T provider) => access.SetProvider(provider);
+  public T GetProvider() => access.RequireProvider();
+  public bool HasProvider() => access.HasProvider();
+}

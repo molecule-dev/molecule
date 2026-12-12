@@ -1,0 +1,104 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Molecule.Core;
+using Molecule.Core.Delegates;
+
+namespace Molecule.Tests;
+
+public class RecordingProvider : DispatchProxy
+{
+  public Exception? Failure { get; set; }
+  public string? Called { get; private set; }
+  public object?[]? Arguments { get; private set; }
+  public object? Result { get; set; }
+  protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+  {
+    if (Failure != null) throw Failure;
+    Called = targetMethod!.Name;
+    Arguments = args;
+    var type = targetMethod.ReturnType;
+    if (type == typeof(Task)) return Task.CompletedTask;
+    if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
+      return typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(type.GenericTypeArguments).Invoke(null, [Result]);
+    return Result;
+  }
+}
+
+public sealed class DelegationTests
+{
+  private static object? Example(Type type, int index)
+  {
+    type = Nullable.GetUnderlyingType(type) ?? type;
+    if (type == typeof(Task)) return null;
+    if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>)) return Example(type.GenericTypeArguments[0], index);
+    if (type == typeof(bool)) return true;
+    if (type == typeof(double)) return 1.5 + index;
+    if (type == typeof(string)) return "text-" + index;
+    if (type == typeof(byte[])) return new byte[] { 1, 2, 3 };
+    if (type == typeof(DateTimeOffset)) return DateTimeOffset.UnixEpoch;
+    if (type == typeof(string[])) return new[] { "hello", "world" };
+    if (type == typeof(JsonElement[])) return new[] { JsonSerializer.SerializeToElement(new { index }) };
+    Assert.Equal(typeof(JsonElement), type);
+    return JsonSerializer.SerializeToElement(new { index });
+  }
+
+  private static async Task<object?> Call(MethodInfo method, object facade, object?[] args)
+  {
+    var value = method.Invoke(facade, args);
+    if (value is not Task task) return value;
+    await task;
+    return method.ReturnType.IsGenericType ? method.ReturnType.GetProperty("Result")!.GetValue(task) : null;
+  }
+
+  [Fact]
+  public async Task EveryDelegatedExportMatchesPublishedCalls()
+  {
+    var requests = new Dictionary<string, List<object>>();
+    var actual = new Dictionary<string, object>();
+    var registry = new Bonds([]);
+    foreach (var type in typeof(Bonds).Assembly.GetTypes())
+    {
+      var package = type.GetCustomAttribute<PublishedPackageAttribute>()?.Name;
+      if (package is null) continue;
+      var instance = Activator.CreateInstance(type, registry)!;
+      var get = type.GetMethod("GetProvider")!;
+      var set = type.GetMethod("SetProvider")!;
+      var has = type.GetMethod("HasProvider")!;
+      Assert.Equal(false, has.Invoke(instance, null));
+      var missing = Assert.Throws<TargetInvocationException>(() => get.Invoke(instance, null)).InnerException!.Message;
+      var provider = (RecordingProvider)DispatchProxy.Create(get.ReturnType, typeof(RecordingProvider));
+      List<object> calls = [];
+      var cases = requests[package] = [];
+      foreach (var method in type.GetMethods())
+      {
+        var name = method.GetCustomAttribute<PublishedExportAttribute>()?.Name;
+        if (name == null) continue;
+        var parameters = method.GetParameters();
+        foreach (var omit in parameters.Any(p => p.IsOptional) ? new[] { false, true } : new[] { false })
+        {
+          var args = parameters.Select((p, i) => omit && p.IsOptional ? null : Example(p.ParameterType, i)).ToArray();
+          provider.Result = Example(method.ReturnType, 99);
+          set.Invoke(instance, [provider]);
+          Assert.Same(provider, get.Invoke(instance, null));
+          Assert.Equal(true, has.Invoke(instance, null));
+          var returned = await Call(method, instance, args);
+          var target = provider.Called!;
+          calls.Add(new object?[] { char.ToLowerInvariant(target[0]) + target[1..], provider.Arguments, returned });
+          cases.Add(new { name, args = omit ? args.TakeWhile(a => a != null).ToArray() : args, result = provider.Result });
+          provider.Failure = new InvalidOperationException(name);
+          var failure = await Assert.ThrowsAsync<TargetInvocationException>(() => Call(method, instance, args));
+          Assert.Same(provider.Failure, failure.InnerException);
+          provider.Failure = null;
+          Assert.True(registry.Unbond(package["@molecule/api-".Length..]));
+          Assert.Equal(false, has.Invoke(instance, null));
+        }
+      }
+      actual[package] = new { missing, calls };
+    }
+    Assert.Equal(23, requests.Count);
+    var expected = JsonNode.Parse(await Published.Run("delegates.mjs", JsonSerializer.Serialize(requests)))!;
+    foreach (var (name, observed) in actual)
+      Assert.True(JsonNode.DeepEquals(expected[name], JsonSerializer.SerializeToNode(observed)), name);
+  }
+}
