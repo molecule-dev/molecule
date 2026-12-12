@@ -256,4 +256,30 @@ defmodule MoleculeWeb.WaveAWebParityTest do
              [{"x-payment-notification-secret", "top-secret-123"}]
            ).status == 200
   end
+
+  test "cookie-only session renewal renews HttpOnly cookies without emitting Authorization header" do
+    prev = System.get_env("JWT_REFRESH_TIME")
+    System.put_env("JWT_REFRESH_TIME", "1")
+
+    on_exit(fn ->
+      if prev,
+        do: System.put_env("JWT_REFRESH_TIME", prev),
+        else: System.delete_env("JWT_REFRESH_TIME")
+    end)
+
+    email = "renew_" <> Ecto.UUID.generate() <> "@example.test"
+    pw = "SuperSecret123!"
+    reg = req(:post, "/api/users", %{email: email, name: "Ada", password: pw})
+    assert reg.status == 201
+    token = reg.resp_cookies["token"].value
+    assert ["Bearer " <> ^token] = get_resp_header(reg, "authorization")
+
+    Process.sleep(1100)
+    refreshed = req(:get, "/api/users/me", %{}, token)
+    assert refreshed.status == 200
+    assert get_resp_header(refreshed, "authorization") == []
+    refute Map.has_key?(Jason.decode!(refreshed.resp_body), "accessToken")
+    assert %{http_only: true, value: next_token} = refreshed.resp_cookies["token"]
+    assert next_token != token
+  end
 end

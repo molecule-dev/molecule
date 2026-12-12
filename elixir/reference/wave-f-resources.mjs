@@ -36,17 +36,20 @@ import * as versionHistory from '@molecule/api-resource-version-history'
 import * as wikiPage from '@molecule/api-resource-wiki-page'
 import * as workspace from '@molecule/api-resource-workspace'
 import * as trash from '@molecule/api-trash'
-import * as bondsHono from '@molecule/api-bonds-default-hono'
-import * as serverExpress from '@molecule/api-server-default-express'
-import * as serverHono from '@molecule/api-server-default-hono'
 
 process.env.FILE_UPLOAD_PATH ||= '/tmp/molecule-ref-uploads'
 const origLog = console.log
+const origInfo = console.info
 const origWarn = console.warn
 console.log = () => {}
+console.info = () => {}
 console.warn = () => {}
 const bondsExpress = await import('@molecule/api-bonds-default-express')
+const bondsHono = await import('@molecule/api-bonds-default-hono')
+const serverExpress = await import('@molecule/api-server-default-express')
+const serverHono = await import('@molecule/api-server-default-hono')
 console.log = origLog
+console.info = origInfo
 console.warn = origWarn
 
 const out = {}

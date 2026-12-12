@@ -67,12 +67,18 @@ defmodule MoleculeWeb.Security do
     end
   end
 
-  def cookies(conn, token) do
+  def cookies(conn, token, opts \\ []) do
     %JOSE.JWT{fields: %{"deviceId" => id}} = JOSE.JWT.peek_payload(token)
     session = if secure?(conn), do: "__Host-sessionId", else: "sessionId"
 
+    conn =
+      if Keyword.get(opts, :include_header, true) do
+        put_resp_header(conn, "authorization", "#{auth_scheme()} #{token}")
+      else
+        conn
+      end
+
     conn
-    |> put_resp_header("authorization", "#{auth_scheme()} #{token}")
     |> put_resp_cookie(session, id, [max_age: Session.lifetime()] ++ cookie_opts(conn))
     |> put_resp_cookie(
       cookie(conn),
@@ -145,7 +151,7 @@ defmodule MoleculeWeb.Security do
 
           conn =
             if is_nil(header) and conn.method == "GET" and refresh > 0 and age > refresh do
-              cookies(conn, Session.issue(user.id, device.id))
+              cookies(conn, Session.issue(user.id, device.id), include_header: false)
             else
               conn
             end
