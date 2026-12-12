@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "32401e566743cc57e317b4d6acebbc0e",
+    "content-hash": "70cf8ccd2d52c96cfd87d79581aad73f",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -8967,6 +8967,37 @@
             }
         },
         {
+            "name": "molecule/api-resource-bookmark",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-bookmark",
+                "reference": "4fb97742440b883314fbd9a25c903faea3f6c79e"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-middleware-validation": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Bookmark/favorite any resource with folder organization",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-resource-comment",
             "version": "0.1.0",
             "dist": {
@@ -9019,6 +9050,68 @@
                 "Apache-2.0"
             ],
             "description": "Device resource types and schema for molecule.dev.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-follow",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-follow",
+                "reference": "6d49f0697d38f627e9db9f9c5702fb73b160b712"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-middleware-validation": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Follow/unfollow users or any resource with polymorphic targeting",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-resource-reaction",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/resource-reaction",
+                "reference": "13f407d946b1e9c2a277f778ef272d991e7c2b98"
+            },
+            "require": {
+                "ext-mbstring": "*",
+                "laravel/framework": "^13.0",
+                "molecule/api-bond": "^0.1",
+                "molecule/api-middleware-validation": "^0.1",
+                "molecule/api-resource-user": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Like/emoji reactions on any resource with polymorphic attachment",
             "transport-options": {
                 "symlink": true,
                 "relative": true

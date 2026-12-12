@@ -6539,7 +6539,16 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-bookmark/src/Bookmarks.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_bookmarks"
+        }
+      ],
+      "composer": "molecule/api-resource-bookmark"
     },
     "@molecule/api-resource-cart": {
       "group": "resources",
@@ -6684,7 +6693,16 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-follow/src/Follows.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_follows"
+        }
+      ],
+      "composer": "molecule/api-resource-follow"
     },
     "@molecule/api-resource-forum-thread": {
       "group": "resources",
@@ -6907,7 +6925,16 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/resource-reaction/src/Reactions.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/UsersTest.php",
+          "case": "test_reactions"
+        }
+      ],
+      "composer": "molecule/api-resource-reaction"
     },
     "@molecule/api-resource-readings": {
       "group": "resources",

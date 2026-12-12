@@ -313,6 +313,83 @@ final class UsersTest extends TestCase
         }
     }
 
+    public function test_bookmarks(): void
+    {
+        $this->social('bookmark', 19);
+    }
+
+    public function test_follows(): void
+    {
+        $this->social('follow', 14);
+    }
+
+    public function test_reactions(): void
+    {
+        $this->social('reaction', 21);
+    }
+
+    private function social(string $kind, int $count): void
+    {
+        if (! is_dir(__DIR__.'/../integration/published/node_modules')) {
+            self::markTestSkipped('Requires published SQLite contracts');
+        }
+        $node = new Process(['node', __DIR__.'/../integration/published/social.mjs'], null, ['LOG_LEVEL' => 'silent']);
+        $cases = json_decode($node->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR)[$kind];
+        self::assertCount($count, $cases);
+        $cookies = $map = $times = [];
+        $a = '11111111-1234-4234-8234-111111111111';
+        $b = '22222222-1234-4234-8234-222222222222';
+        foreach ([$a, $b] as $who) {
+            $account = $this->send('POST', '', ['email' => $who.'@example.test', 'password' => bin2hex(random_bytes(16))])->assertCreated();
+            $cookies[$who] = ['token' => $account->json('accessToken')];
+            $map[$who] = $account->json('user.id');
+            self::assertNotEmpty($map[$who]);
+        }
+        foreach ($cases as $i => $case) {
+            if ($kind === 'follow' && $i === 3) {
+                DB::table('follows')->update(['createdAt' => '2020-01-01 00:00:00']);
+                $times = [];
+            }
+            if ($case['policy']) {
+                config(['reactions.policies' => ['article' => static fn ($context) => $context['viewerId'] === $map[$b]]]);
+            }
+            $url = '/api/'.$case['path'].'?'.http_build_query($case['query']);
+            $request = Request::create($url, strtoupper($case['method']), [], $cookies[$case['who']] ?? [], [], ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://localhost'], json_encode((object) $case['body'], JSON_THROW_ON_ERROR));
+            $res = TestResponse::fromBaseResponse($this->kernel->handle($request), $request);
+            $res->assertStatus($case['status']);
+            if ($case['status'] === 204) {
+                $res->assertNoContent();
+
+                continue;
+            }
+            $actual = $res->json();
+            $expected = $case['response'];
+            if (isset($expected['id']) || isset($expected['data'])) {
+                $one = isset($expected['id']);
+                $rows = $one ? [$expected] : $expected['data'];
+                $got = $one ? [$actual] : $actual['data'];
+                self::assertCount(count($rows), $got);
+                foreach ($rows as $index => $row) {
+                    $id = $row['id'];
+                    self::assertTrue(Str::isUuid($got[$index]['id']));
+                    if (! isset($map[$id])) {
+                        self::assertNotContains($got[$index]['id'], $map);
+                    }
+                    $map[$id] ??= $got[$index]['id'];
+                    self::assertEqualsWithDelta(strtotime($row['createdAt']), strtotime($got[$index]['createdAt']), 60);
+                    $times[$id] ??= $got[$index]['createdAt'];
+                    $rows[$index]['createdAt'] = $times[$id];
+                }
+                if ($one) {
+                    $expected = $rows[0];
+                } else {
+                    $expected['data'] = $rows;
+                }
+            }
+            self::assertSame(json_decode(strtr(json_encode($expected, JSON_THROW_ON_ERROR), $map), true, flags: JSON_THROW_ON_ERROR), $actual, "$kind $i");
+        }
+    }
+
     public function test_tasks(): void
     {
         if (! is_dir(__DIR__.'/../integration/published/node_modules')) {

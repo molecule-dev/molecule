@@ -6,10 +6,13 @@ use Illuminate\Support\Facades\Route;
 use Molecule\AuthLimit;
 use Molecule\Billing;
 use Molecule\Bonds;
+use Molecule\Bookmarks;
 use Molecule\Catalogs\ModelController;
 use Molecule\Comments;
 use Molecule\Devices;
+use Molecule\Follows;
 use Molecule\OAuthLogin;
+use Molecule\Reactions;
 use Molecule\Session;
 use Molecule\Tasks;
 use Molecule\Users;
@@ -64,4 +67,28 @@ if (in_array('@molecule/api-resource-task', config('bonds'), true)) {
     Route::post('tasks', [Tasks::class, 'handle']);
     Route::put('tasks/{id}', [Tasks::class, 'handle']);
     Route::delete('tasks/{id}', [Tasks::class, 'handle']);
+}
+
+if (in_array('@molecule/api-resource-bookmark', config('bonds'), true)) {
+    Route::middleware(Session::class)->group(static function (): void {
+        Route::get('bookmarks', [Bookmarks::class, 'handle']);
+        Route::post('bookmarks', [Bookmarks::class, 'handle']);
+        Route::get('bookmarks/folders', [Bookmarks::class, 'handle']);
+        Route::get('bookmarks/check/{resourceType}/{resourceId}', [Bookmarks::class, 'handle']);
+        Route::delete('bookmarks/{resourceType}/{resourceId}', [Bookmarks::class, 'handle']);
+    });
+}
+if (in_array('@molecule/api-resource-follow', config('bonds'), true)) {
+    Route::middleware(Session::class)->group(static function (): void {
+        Route::post('follow/{targetType}/{targetId}', [Follows::class, 'handle']);
+        Route::delete('follow/{targetType}/{targetId}', [Follows::class, 'handle']);
+        Route::get('following', [Follows::class, 'handle']);
+        Route::get('follow/check/{targetType}/{targetId}', [Follows::class, 'handle']);
+    });
+    Route::get('{targetType}/{targetId}/followers', [Follows::class, 'handle']);
+}
+if (in_array('@molecule/api-resource-reaction', config('bonds'), true)) {
+    Route::post('{resourceType}/{resourceId}/reactions', [Reactions::class, 'handle'])->middleware(Session::class);
+    Route::delete('{resourceType}/{resourceId}/reactions', [Reactions::class, 'handle'])->middleware(Session::class);
+    Route::get('{resourceType}/{resourceId}/reactions', [Reactions::class, 'handle']);
 }

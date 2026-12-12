@@ -143,3 +143,36 @@ if (! Schema::hasTable('tasks')) {
         $table->index(['owner_id', 'is_completed', 'position']);
     });
 }
+
+if (! Schema::hasTable('bookmarks')) {
+    Schema::create('bookmarks', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->uuid('userId');
+        $table->string('resourceType');
+        $table->string('resourceId');
+        $table->string('folder')->nullable();
+        $table->timestamp('createdAt')->useCurrent();
+        $table->unique(['userId', 'resourceType', 'resourceId']);
+    });
+}
+if (! Schema::hasTable('follows')) {
+    Schema::create('follows', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->uuid('followerId');
+        $table->string('targetType');
+        $table->string('targetId');
+        $table->timestamp('createdAt')->useCurrent();
+        $table->unique(['followerId', 'targetType', 'targetId']);
+    });
+}
+if (! Schema::hasTable('reactions')) {
+    Schema::create('reactions', static function (Blueprint $table): void {
+        $table->uuid('id')->primary();
+        $table->string('resourceType');
+        $table->string('resourceId');
+        $table->uuid('userId');
+        $table->string('type', 50);
+        $table->timestamp('createdAt')->useCurrent();
+        $table->unique(['resourceType', 'resourceId', 'userId', 'type']);
+    });
+}

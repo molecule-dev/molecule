@@ -102,3 +102,11 @@ tools=$(mktemp -d)
 bash integration/archive-tools.sh "$tools"
 PATH="$tools:$PATH" vendor/bin/phpunit integration/ArchiveLiveTest.php
 ```
+
+## Password migration and provider tests
+
+For scrypt password migration, enable the PHP scrypt extension on every worker when available. The portable Composer implementation takes substantially longer. Benchmark the configured cost before enabling migration on login routes.
+
+The development payment capture ledger lasts for the lifetime of the provider instance. Use a persistent payment provider for production. The Amazon SES, Translate and Textract contract tests run against fixture transports and send no customer messages or documents.
+
+The SQLite reference suite compares bookmark folders, follow lists and reaction counts with the published resource handlers. Install the dependencies under `integration/published` before running the suite. Configure reaction access policies under `reactions.policies` for private resource types.

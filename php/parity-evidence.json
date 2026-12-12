@@ -2853,6 +2853,16 @@
       }
     ]
   },
+  "@molecule/api-resource-bookmark": {
+    "implementation": ["php/packages/resource-bookmark/src/Bookmarks.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_bookmarks"
+      }
+    ]
+  },
   "@molecule/api-resource-comment": {
     "implementation": [
       "php/packages/resource-comment/src/CommentResourceAccessError.php",
@@ -2882,6 +2892,26 @@
         "mode": "contract",
         "path": "php/tests/UsersTest.php",
         "case": "test_devices_and_ownership"
+      }
+    ]
+  },
+  "@molecule/api-resource-follow": {
+    "implementation": ["php/packages/resource-follow/src/Follows.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_follows"
+      }
+    ]
+  },
+  "@molecule/api-resource-reaction": {
+    "implementation": ["php/packages/resource-reaction/src/Reactions.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/UsersTest.php",
+        "case": "test_reactions"
       }
     ]
   },
