@@ -112,6 +112,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         switch (type) {
+          case ChartType.polar:
+            final painter = tester
+                .widgetList<CustomPaint>(find.byType(CustomPaint))
+                .map((w) => w.painter)
+                .whereType<PolarChartPainter>()
+                .single;
+            expect(painter.radiusAt(2, const Size(200, 200)), 100);
+            expect(
+              painter.pointAt(const Offset(105, 95), const Size(200, 200)),
+              0,
+            );
+            expect(
+              painter.pointAt(const Offset(100, 190), const Size(200, 200)),
+              isNull,
+            );
           case ChartType.line || ChartType.area:
             final lines = tester
                 .widget<LineChart>(find.byType(LineChart))

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -146,7 +147,7 @@ class ChartLegend extends StatelessWidget {
   }
 }
 
-enum ChartType { line, area, bar, pie, doughnut, scatter, bubble, radar }
+enum ChartType { line, area, bar, pie, doughnut, scatter, bubble, radar, polar }
 
 class ChartPoint {
   const ChartPoint(
@@ -383,6 +384,36 @@ class MoleculeChart extends StatelessWidget {
           final first = chart.datasets[visible.first].points;
           final series = chart.datasets;
           switch (config.type) {
+            case ChartType.polar:
+              final painter = PolarChartPainter(
+                [for (final p in first) p.y],
+                [
+                  for (final (i, p) in first.indexed)
+                    p.color ??
+                        series[visible.first].color ??
+                        chartColor(i, palette: config.palette),
+                ],
+                min: config.minY ?? 0,
+                max: config.maxY,
+              );
+              return LayoutBuilder(
+                builder: (context, constraints) => GestureDetector(
+                  onTapUp: config.onPoint == null
+                      ? null
+                      : (event) {
+                          final index = painter.pointAt(
+                            event.localPosition,
+                            constraints.biggest,
+                          );
+                          if (index != null)
+                            config.onPoint!(visible.first, index);
+                        },
+                  child: CustomPaint(
+                    painter: painter,
+                    size: constraints.biggest,
+                  ),
+                ),
+              );
             case ChartType.line || ChartType.area:
               return LineChart(
                 LineChartData(
@@ -599,4 +630,48 @@ class MoleculeChart extends StatelessWidget {
       },
     ),
   );
+}
+
+/// Equal-angle radial bars. The radius reflects the value within the visible range.
+class PolarChartPainter extends CustomPainter {
+  PolarChartPainter(this.values, this.colors, {this.min = 0, double? max})
+    : max = max ?? values.fold<double>(min, math.max);
+  final List<double> values;
+  final List<Color> colors;
+  final double min, max;
+  double radiusAt(int i, Size size) => max <= min
+      ? 0
+      : size.shortestSide / 2 * ((values[i] - min) / (max - min)).clamp(0, 1);
+  int? pointAt(Offset position, Size size) {
+    if (values.isEmpty) return null;
+    final delta = position - size.center(Offset.zero);
+    final index =
+        (((delta.direction + math.pi / 2) % (2 * math.pi)) /
+                (2 * math.pi) *
+                values.length)
+            .floor() %
+        values.length;
+    return delta.distance <= radiusAt(index, size) ? index : null;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final step = 2 * math.pi / values.length;
+    for (var i = 0; i < values.length; i++) {
+      canvas.drawArc(
+        Rect.fromCircle(
+          center: size.center(Offset.zero),
+          radius: radiusAt(i, size),
+        ),
+        i * step - math.pi / 2,
+        step,
+        true,
+        Paint()..color = colors[i],
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(PolarChartPainter oldDelegate) => true;
 }

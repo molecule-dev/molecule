@@ -3570,7 +3570,25 @@
       "source": "packages/app/bonds/charts/chartjs",
       "sourceSha256": "f24db53e6e0f944bf97c76a4d9829da92047ffa17e90e464514fe12df0967509",
       "version": "1.0.3",
-      "status": "unported"
+      "status": "verified",
+      "browserEvidence": [
+        {
+          "path": "packages/molecule_features/test/chart_js_chrome.dart",
+          "case": "Chart.js draws all plot types, updates series, exports pixels and releases the canvas"
+        }
+      ],
+      "implementation": [
+        "packages/molecule_features/lib/src/charts.dart",
+        "packages/molecule_features/lib/src/chart_js.dart",
+        "packages/molecule_features/lib/src/chart_tokens.dart",
+        "packages/molecule_features/lib/web_charts.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/chart_js_test.dart",
+          "case": "Chart.js preserves series options, point radii and isolated updates"
+        }
+      ]
     },
     "@molecule/app-chatbot-tester-angular": {
       "group": "features",

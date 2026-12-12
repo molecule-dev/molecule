@@ -10,6 +10,13 @@ const dir = process.argv[2]
 const hls = JSON.parse(readFileSync('../../../packages/app/bonds/video/hls/package.json'))
   .dependencies['hls.js']
 assert.equal(JSON.parse(readFileSync(join(dir, 'package.json'))).version, hls)
+const chartDir = process.argv[4]
+assert.equal(
+  JSON.parse(readFileSync(join(chartDir, 'package.json'))).version,
+  JSON.parse(readFileSync('../../../packages/app/bonds/charts/chartjs/package.json')).dependencies[
+    'chart.js'
+  ],
+)
 const howlerDir = process.argv[3]
 const howler = JSON.parse(readFileSync('../../../packages/app/bonds/audio/howler/package.json'))
   .dependencies.howler
@@ -29,6 +36,7 @@ wav.writeUInt16LE(16, 34)
 wav.write('data', 36)
 wav.writeUInt32LE(wav.length - 44, 40)
 const routes = new Map([
+  ['/chart.js', ['application/javascript', readFileSync(join(chartDir, 'dist/chart.umd.min.js'))]],
   ['/howler.js', ['application/javascript', readFileSync(join(howlerDir, 'dist/howler.min.js'))]],
   ['/audio.wav', ['audio/wav', wav]],
   ['/hls.js', ['application/javascript', readFileSync(join(dir, 'dist/hls.min.js'))]],
@@ -71,6 +79,7 @@ try {
       'chrome',
       '--dart-define=HLS_TEST_ORIGIN=' + origin,
       'test/hls_chrome.dart',
+      'test/chart_js_chrome.dart',
       'test/howler_chrome.dart',
       'test/recording_chrome.dart',
     ],

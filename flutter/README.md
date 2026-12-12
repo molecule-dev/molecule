@@ -42,10 +42,11 @@ browser_reports="$(mktemp -d)"
 (
   cd packages/molecule_features
   version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
+  charts=$(node -p "require('../../../packages/app/bonds/charts/chartjs/package.json').dependencies['chart.js']")
   howler=$(node -p "require('../../../packages/app/bonds/audio/howler/package.json').dependencies.howler")
   tmp=$(mktemp -d)
-  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler"
-  MEDIA_REPORT="$browser_reports/media.jsonl" node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler"
+  npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts"
+  MEDIA_REPORT="$browser_reports/media.jsonl" node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler" "$tmp/node_modules/chart.js"
 )
 python3 scripts/parity.py --check --browser-reports "$browser_reports"
 ```
@@ -306,8 +307,19 @@ microphone access. Run it with the upstream dependency versions.
 ```sh
 cd packages/molecule_features
 version=$(node -p "require('../../../packages/app/bonds/video/hls/package.json').dependencies['hls.js']")
+charts=$(node -p "require('../../../packages/app/bonds/charts/chartjs/package.json').dependencies['chart.js']")
 howler=$(node -p "require('../../../packages/app/bonds/audio/howler/package.json').dependencies.howler")
 tmp=$(mktemp -d)
-npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler"
-node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler"
+npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund "hls.js@$version" "howler@$howler" "chart.js@$charts"
+node test/media.mjs "$tmp/node_modules/hls.js" "$tmp/node_modules/howler" "$tmp/node_modules/chart.js"
 ```
+
+### Chart.js on Flutter Web
+
+Import `package:molecule_features/web_charts.dart` on web and load the
+Chart.js UMD bundle in the host. Bind `ChartJsProvider(container)` to
+`chartBond` for a dedicated HTML element or canvas. The provider reuses an
+existing canvas and removes only canvases it created. Dispose the chart when
+the view unmounts. The Chrome suite checks pixel output, all nine plot types,
+updates, PNG export and disposal. Native `FlutterCharts` renders polar plots
+with equal angles and a value-dependent radius.

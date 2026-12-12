@@ -2986,6 +2986,28 @@
     ],
     "sourceSha256": "f76d42fc8912885a1701f34ce11f0a4d213b8d862fb8a5571e18caeb5b183ba7"
   },
+  "@molecule/app-charts-chartjs": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_features/lib/src/charts.dart",
+      "packages/molecule_features/lib/src/chart_js.dart",
+      "packages/molecule_features/lib/src/chart_tokens.dart",
+      "packages/molecule_features/lib/web_charts.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_features/test/chart_js_test.dart",
+        "case": "Chart.js preserves series options, point radii and isolated updates"
+      }
+    ],
+    "sourceSha256": "f24db53e6e0f944bf97c76a4d9829da92047ffa17e90e464514fe12df0967509",
+    "browserEvidence": [
+      {
+        "path": "packages/molecule_features/test/chart_js_chrome.dart",
+        "case": "Chart.js draws all plot types, updates series, exports pixels and releases the canvas"
+      }
+    ]
+  },
   "@molecule/app-chatbot-tester-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/chatbot.dart"],
