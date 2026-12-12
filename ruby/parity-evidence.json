@@ -2705,5 +2705,52 @@
         "case": "BodyTest#test_bounded"
       }
     ]
+  },
+  "@molecule/api-uploads": {
+    "status": "verified",
+    "implementation": ["lib/molecule/uploads.rb", "lib/molecule/middleware/body.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/uploads_test.rb",
+        "case": "UploadsTest#test_registry"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/uploads_test.rb",
+        "case": "UploadsTest#test_types"
+      },
+      {
+        "mode": "published-npm",
+        "path": "test/uploads_test.rb",
+        "case": "UploadsTest#test_downloads"
+      },
+      {
+        "mode": "contract",
+        "path": "test/uploads_test.rb",
+        "case": "UploadsTest#test_receive"
+      }
+    ]
+  },
+  "@molecule/api-uploads-filesystem": {
+    "status": "verified",
+    "implementation": ["lib/molecule/providers/uploads/filesystem.rb", "lib/molecule/uploads.rb"],
+    "checks": [
+      {
+        "mode": "published-npm",
+        "path": "test/uploads_test.rb",
+        "case": "UploadsTest#test_filesystem"
+      },
+      {
+        "mode": "contract",
+        "path": "test/uploads_test.rb",
+        "case": "UploadsTest#test_links"
+      },
+      {
+        "mode": "contract",
+        "path": "test/uploads_test.rb",
+        "case": "UploadsTest#test_interrupted"
+      }
+    ]
   }
 }

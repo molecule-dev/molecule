@@ -2494,7 +2494,7 @@
     "version": "1.2.2",
     "sha256": "a5c32dbe175beac998f7c2c1c1a98dfc80dfc42d9202903a732cdc7acd5e2be7",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-uploads"],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-uploads-mirror": {
     "group": "bonds",
@@ -3422,7 +3422,7 @@
       "@molecule/api-i18n",
       "@molecule/api-middleware-body-parser"
     ],
-    "status": "unported"
+    "status": "verified"
   },
   "@molecule/api-upstream-balancer": {
     "group": "core",
