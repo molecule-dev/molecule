@@ -11899,6 +11899,166 @@
     ],
     "sourceSha256": "11fa0a4c400e72c8f9d4afffe80ca93efdcbf868f9e0143fe0f977d683dd4185"
   },
+  "@molecule/app-pricing-page-angular": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page switches periods, falls back to monthly for free tiers and serializes checkout"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page distinguishes a failed load from an empty tier response"
+      }
+    ],
+    "sourceSha256": "d2ea060069b3e75dcc5b3451333f258268293643b37f2565bd6807f2c19718b2"
+  },
+  "@molecule/app-pricing-page-react": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page switches periods, falls back to monthly for free tiers and serializes checkout"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page distinguishes a failed load from an empty tier response"
+      }
+    ],
+    "sourceSha256": "898dd5f7b82e473d8d68787b26779de512e8b2154325f5c5a8abf4ba686fae27"
+  },
+  "@molecule/app-pricing-page-solid": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page switches periods, falls back to monthly for free tiers and serializes checkout"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page distinguishes a failed load from an empty tier response"
+      }
+    ],
+    "sourceSha256": "a30da26a32ccd92370aead19b7f666bbcacbca95c455b4a4803f18c787d4dc05"
+  },
+  "@molecule/app-pricing-page-svelte": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page switches periods, falls back to monthly for free tiers and serializes checkout"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page distinguishes a failed load from an empty tier response"
+      }
+    ],
+    "sourceSha256": "cc53feb276b0793b42afb2cf11b64c32362fdea3b6097058f2098a02b31e2d78"
+  },
+  "@molecule/app-pricing-page-vue": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page switches periods, falls back to monthly for free tiers and serializes checkout"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing page distinguishes a failed load from an empty tier response"
+      }
+    ],
+    "sourceSha256": "e3490a51f7733090cade0bd6baf860d45fc6ea4861283b2ab48df14669ffc8e5"
+  },
+  "@molecule/app-pricing-table-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing table compares grouped boolean, numeric, widget and omitted values and invokes the chosen plan"
+      }
+    ],
+    "sourceSha256": "7ad983d96b6eee21ed9155f9e5ac308c870f5d9fd5ec8ab55d8c1c3a10b5942d"
+  },
+  "@molecule/app-pricing-table-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing table compares grouped boolean, numeric, widget and omitted values and invokes the chosen plan"
+      }
+    ],
+    "sourceSha256": "f3598ca1d18f9bcd1e035e47de628a003fc5e4d9fa2b28009a11a1cd7ec6392d"
+  },
+  "@molecule/app-pricing-table-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing table compares grouped boolean, numeric, widget and omitted values and invokes the chosen plan"
+      }
+    ],
+    "sourceSha256": "970fbf8602ef2fa69305c26191e70ef6146516a8b416a5719737b468448dcb91"
+  },
+  "@molecule/app-pricing-table-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing table compares grouped boolean, numeric, widget and omitted values and invokes the chosen plan"
+      }
+    ],
+    "sourceSha256": "58951994c7e5eceb3d8f141a2c389fb7e5ce60f9e3d8eb086c7e1dc5f70d2356"
+  },
+  "@molecule/app-pricing-table-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "pricing table compares grouped boolean, numeric, widget and omitted values and invokes the chosen plan"
+      }
+    ],
+    "sourceSha256": "09671cd5ce1b23ecbfb4977ae8e759a3315723684ce9d4ed2699b736b306aabe"
+  },
   "@molecule/app-progress-bar-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/summary.dart"],
@@ -14387,6 +14547,76 @@
     ],
     "sourceSha256": "eae369e0af4327fc9dc32503c7dfa6e5b2573bdfb4369525ab0d2a2bc24922dc"
   },
+  "@molecule/app-subscription-plan-card-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "subscription plan card presents the recommended tier, custom badge, features and CTA"
+      }
+    ],
+    "sourceSha256": "baa138d6c30d08a8f06585b7477434a293bf2e872fa1e765238f308e44df3cee"
+  },
+  "@molecule/app-subscription-plan-card-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "subscription plan card presents the recommended tier, custom badge, features and CTA"
+      }
+    ],
+    "sourceSha256": "f8082bae5bb3b7f5b7ca5f32ef4206b7feb96d653414815d548560e277b50b77"
+  },
+  "@molecule/app-subscription-plan-card-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "subscription plan card presents the recommended tier, custom badge, features and CTA"
+      }
+    ],
+    "sourceSha256": "039ad131bace7da39939799287ba8ed682fcb73b7d1a2857215a6403e86833c9"
+  },
+  "@molecule/app-subscription-plan-card-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "subscription plan card presents the recommended tier, custom badge, features and CTA"
+      }
+    ],
+    "sourceSha256": "9b49f9e60cb649992136fcfc40a8ca6093526c0089a1bba6cac4eb4be5c44774"
+  },
+  "@molecule/app-subscription-plan-card-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/pricing.dart",
+      "packages/molecule_ui/lib/src/grids.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "subscription plan card presents the recommended tier, custom badge, features and CTA"
+      }
+    ],
+    "sourceSha256": "cae330790c09bf1931f87f62db51b832753a573d5f88f8621e01a27da60611bd"
+  },
   "@molecule/app-tab-filter-angular": {
     "status": "verified",
     "implementation": ["packages/molecule_ui/lib/src/actions.dart"],
@@ -14890,6 +15120,96 @@
       }
     ],
     "sourceSha256": "5b8c83ebc8f86785516178f0bd07bac9b4c6bd9af516f105ecb6801acf7a598c"
+  },
+  "@molecule/app-transactions-table-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/transactions.dart",
+      "packages/molecule_ui/lib/src/table_card.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table formats signed amounts, local dates, categories and row callbacks"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table prioritizes loading then errors, retry and empty content"
+      }
+    ],
+    "sourceSha256": "20ca6f0cb4eb31a57b557582f9745014c89a242a4f230f563e8278382ad956b5"
+  },
+  "@molecule/app-transactions-table-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/transactions.dart",
+      "packages/molecule_ui/lib/src/table_card.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table formats signed amounts, local dates, categories and row callbacks"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table prioritizes loading then errors, retry and empty content"
+      }
+    ],
+    "sourceSha256": "a10ba93209ccb97200d62c51b00ff6362d045059d1c2496aad50d020fb01dfce"
+  },
+  "@molecule/app-transactions-table-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/transactions.dart",
+      "packages/molecule_ui/lib/src/table_card.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table formats signed amounts, local dates, categories and row callbacks"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table prioritizes loading then errors, retry and empty content"
+      }
+    ],
+    "sourceSha256": "783c6c634e32bae9930c5e2fb30078b78f0244d1d0efe58b0f270ea358b64a9b"
+  },
+  "@molecule/app-transactions-table-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/transactions.dart",
+      "packages/molecule_ui/lib/src/table_card.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table formats signed amounts, local dates, categories and row callbacks"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table prioritizes loading then errors, retry and empty content"
+      }
+    ],
+    "sourceSha256": "b170797801c32de7b7638ba8fd25cb6a5717007d38469d7172d9ffea6101a055"
+  },
+  "@molecule/app-transactions-table-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_ui/lib/src/transactions.dart",
+      "packages/molecule_ui/lib/src/table_card.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table formats signed amounts, local dates, categories and row callbacks"
+      },
+      {
+        "path": "packages/molecule_ui/test/pricing_test.dart",
+        "case": "transactions table prioritizes loading then errors, retry and empty content"
+      }
+    ],
+    "sourceSha256": "7efd797a72821e735afeede5c1a39b77cf0d2af337c03df5ee302201e3b09342"
   },
   "@molecule/app-tree-view": {
     "status": "verified",
