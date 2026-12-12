@@ -32,6 +32,7 @@ defmodule Molecule.ProvidersTest do
   for {type, contract} <- Provider.contracts() do
     @type_name type
     @api Provider.module(type)
+    @not_required !!contract["notRequired"]
     @optional !!contract["optional"]
     @methods contract["methods"]
     test "published #{@type_name} core dispatch, replacement, optional arguments and failures", %{
@@ -51,8 +52,10 @@ defmodule Molecule.ProvidersTest do
         assert is_nil(apply(@api, :get_optional_provider, []))
         assert :ok = Bond.validate!()
       else
-        apply(@api, :expect, [])
-        assert_raise ArgumentError, ~r/Missing required bond providers/, &Bond.validate!/0
+        unless @not_required do
+          apply(@api, :expect, [])
+          assert_raise ArgumentError, ~r/Missing required bond providers/, &Bond.validate!/0
+        end
       end
 
       assert_raise ArgumentError, ref["missing"], &@api.provider!/0
@@ -66,7 +69,8 @@ defmodule Molecule.ProvidersTest do
         end
       end
 
-      assert length(@api.behaviour_info(:callbacks)) == length(@methods)
+      assert length(@api.behaviour_info(:callbacks)) ==
+               length(@methods) + if(@type_name == "cron", do: 1, else: 0)
 
       for id <- ["one", "two"] do
         :ok = @api.set_provider(Recorder, id)
@@ -94,8 +98,30 @@ defmodule Molecule.ProvidersTest do
         end
       end
 
+      extra(type, @api, ref["extra"])
       assert Bond.unbond(type)
       refute @api.has_provider?()
     end
   end
+
+  def close(:fail), do: raise("close failed")
+  def close(pid), do: send(pid, :closed)
+
+  defp extra("cron", api, ref) do
+    api.set_provider(Recorder)
+    assert :ok = api.close()
+    api.set_provider(__MODULE__, self())
+    assert :ok = api.close()
+    assert_received :closed
+    refute_received :closed
+    assert ref["count"] == 1
+    api.set_provider(__MODULE__, :fail)
+    assert_raise RuntimeError, "close failed", &api.close/0
+  end
+
+  defp extra("content", api, ref) do
+    for [v, expected] <- ref["values"], do: assert(api.content_validation_error?(v) == expected)
+  end
+
+  defp extra(_, _, _), do: :ok
 end

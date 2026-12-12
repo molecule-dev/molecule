@@ -1462,7 +1462,19 @@
       "source": "packages/api/core/channel",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published channel provider resolution and public exports",
+          "path": "elixir/apps/molecule_core/test/registries_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider_registry.ex",
+        "elixir/apps/molecule_core/lib/registries.ex",
+        "elixir/apps/molecule_core/priv/registries.json"
+      ]
     },
     "@molecule/api-channel-capture": {
       "group": "bonds",
@@ -1610,7 +1622,19 @@
       "source": "packages/api/core/content",
       "version": "1.0.5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published content core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-content-markdown": {
       "group": "bonds",
@@ -1657,7 +1681,19 @@
       "source": "packages/api/core/cron",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published cron core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
@@ -1824,7 +1860,19 @@
       "source": "packages/api/core/deploy-rollout",
       "version": "1.1.2",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published deploy-rollout core dispatch, replacement, optional arguments and failures",
+          "path": "elixir/apps/molecule_core/test/providers_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/provider.ex",
+        "elixir/apps/molecule_core/lib/providers.ex",
+        "elixir/apps/molecule_core/priv/provider-contracts.json"
+      ]
     },
     "@molecule/api-deploy-rollout-default": {
       "group": "bonds",
@@ -1967,7 +2015,18 @@
       "source": "packages/api/core/emails-inbound",
       "version": "1.0.7",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published inbound email payload, signatures and reply capabilities",
+          "path": "elixir/apps/molecule_core/test/named_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/named.ex",
+        "elixir/apps/molecule_core/lib/bond.ex"
+      ]
     },
     "@molecule/api-emails-inbound-agentmail": {
       "group": "bonds",
@@ -2630,7 +2689,18 @@
       "source": "packages/api/core/instance-leadership",
       "version": "1.1.1",
       "dependencies": ["@molecule/api-bond"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published leadership defaults and acquisition lifecycle",
+          "path": "elixir/apps/molecule_core/test/named_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/named.ex",
+        "elixir/apps/molecule_core/lib/bond.ex"
+      ]
     },
     "@molecule/api-instance-leadership-postgresql": {
       "group": "bonds",
@@ -3802,7 +3872,18 @@
       "source": "packages/api/core/notifications",
       "version": "1.0.3",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published notification fanout preserves ordering, shared time and isolated failures",
+          "path": "elixir/apps/molecule_core/test/named_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/named.ex",
+        "elixir/apps/molecule_core/lib/bond.ex"
+      ]
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -6179,7 +6260,18 @@
       "source": "packages/api/core/wearable",
       "version": "1.0.4",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "published wearable named lookup, replacement, removal and insertion order",
+          "path": "elixir/apps/molecule_core/test/named_test.exs"
+        }
+      ],
+      "implementation": [
+        "elixir/apps/molecule_core/lib/named.ex",
+        "elixir/apps/molecule_core/lib/bond.ex"
+      ]
     },
     "@molecule/api-wearable-fitbit": {
       "group": "bonds",

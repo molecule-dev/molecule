@@ -11,6 +11,8 @@ for (const [type, { methods, optional }] of Object.entries(contracts)) {
     Object.keys(api).sort(),
     [
       ...(optional ? ['getOptionalProvider'] : []),
+      ...(type === 'content' ? ['isContentValidationError'] : []),
+      ...(type === 'cron' ? ['close'] : []),
       'setProvider',
       'getProvider',
       'hasProvider',
@@ -37,6 +39,35 @@ for (const [type, { methods, optional }] of Object.entries(contracts)) {
         return err.message === m.unsupported
       },
     )
+  }
+  const extra = {}
+  if (type === 'cron') {
+    await api.close()
+    let count = 0
+    api.setProvider({
+      close() {
+        count++
+      },
+    })
+    await api.close()
+    extra.count = count
+    api.setProvider({
+      close() {
+        throw Error('close failed')
+      },
+    })
+    await assert.rejects(api.close(), /close failed/)
+  }
+  if (type === 'content') {
+    extra.values = [
+      null,
+      {},
+      'error',
+      { code: 'CONTENT_VALIDATION' },
+      { code: 'invalid', path: 'x' },
+      { code: 'CONTENT_VALIDATION', path: 1 },
+      { code: 'CONTENT_VALIDATION', path: '' },
+    ].map((e) => [e, api.isContentValidationError(e)])
   }
   const rows = []
   let observed
@@ -78,6 +109,6 @@ for (const [type, { methods, optional }] of Object.entries(contracts)) {
     )
   bond.unbond(type)
   assert.equal(api.hasProvider(), false)
-  results[type] = { missing, rows, unsupported }
+  results[type] = { missing, rows, unsupported, extra }
 }
 console.log(JSON.stringify(results))

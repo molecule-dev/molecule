@@ -22,6 +22,7 @@ defmodule Molecule.Bond do
     for {type, name, provider} <- Keyword.get(opts, :named, []) do
       true = is_binary(name) and name != ""
       true = :ets.insert_new(__MODULE__, {{type, name}, provider})
+      remember(type, name)
 
       if :ets.insert_new(__MODULE__, {{type, nil}, provider}),
         do: :ets.insert(__MODULE__, {{type, :promoted}, true})
@@ -122,6 +123,14 @@ defmodule Molecule.Bond do
   def get(type, name \\ nil), do: :ets.lookup_element(__MODULE__, {type, name}, 2, nil)
   def bonded?(type, name \\ nil), do: :ets.member(__MODULE__, {type, name})
 
+  @doc "Take a consistent snapshot in registration order, including replacements."
+  def entries(type), do: GenServer.call(__MODULE__, {:entries, type})
+
+  defp remember(type, name) do
+    names = get(type, :order) || []
+    unless name in names, do: :ets.insert(__MODULE__, {{type, :order}, names ++ [name]})
+  end
+
   def get_all(type) do
     for {{^type, name}, provider} <- :ets.tab2list(__MODULE__),
         is_binary(name),
@@ -149,6 +158,11 @@ defmodule Molecule.Bond do
   def reset, do: GenServer.call(__MODULE__, :reset)
 
   @impl true
+  def handle_call({:entries, type}, _, state) do
+    pairs = Enum.map(get(type, :order) || [], fn name -> {name, get(type, name)} end)
+    {:reply, pairs, state}
+  end
+
   def handle_call({:configure, opts}, _, state), do: {:reply, :ok, Map.merge(state, opts)}
   def handle_call(:config, _, state), do: {:reply, Map.delete(state, :expected), state}
 
@@ -202,12 +216,17 @@ defmodule Molecule.Bond do
         do: :ets.insert_new(__MODULE__, {key, provider}),
         else: :ets.insert(__MODULE__, {key, provider})
 
+    if inserted and is_binary(elem(key, 1)), do: remember(elem(key, 0), elem(key, 1))
     if inserted and is_nil(elem(key, 1)), do: :ets.delete(__MODULE__, {elem(key, 0), :promoted})
     {:reply, if(inserted, do: :ok, else: :duplicate), state}
   end
 
   def handle_call({:delete, {type, name} = key}, _, state) do
     if is_nil(name), do: :ets.delete(__MODULE__, {type, :promoted})
+
+    if is_binary(name) and bonded?(type, name),
+      do: :ets.insert(__MODULE__, {{type, :order}, List.delete(get(type, :order) || [], name)})
+
     {:reply, :ets.take(__MODULE__, key) != [], state}
   end
 

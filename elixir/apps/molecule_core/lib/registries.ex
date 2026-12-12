@@ -108,3 +108,12 @@ defmodule Molecule.Staging do
     slug |> String.slice(0, n) |> String.trim_trailing("-")
   end
 end
+
+defmodule Molecule.Channel do
+  use Molecule.ProviderRegistry, "channel"
+
+  def provider!(name),
+    do:
+      by_name(name) ||
+        raise(ArgumentError, ~s(Channel provider "#{name}" not configured. Bond it first.))
+end

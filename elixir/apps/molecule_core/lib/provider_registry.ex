@@ -46,7 +46,7 @@ defmodule Molecule.ProviderRegistry do
             ambiguous?() ->
               nil
 
-            Bond.bonded?(@category) ->
+            Bond.bonded?(@category) or @category == "channel" ->
               Bond.get(@category)
 
             true ->

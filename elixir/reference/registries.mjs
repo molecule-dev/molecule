@@ -52,6 +52,11 @@ for (const [dir, { name, type, named, required }] of Object.entries(profiles)) {
   assert.equal(bond.get(type).id, 4)
   api.setProvider({ id: 5 })
   capture()
+  if (dir === 'channel') {
+    methods.push('requireProviderByName')
+    extra.missing = failure(() => api.requireProviderByName('missing'))
+    extra.found = api.requireProviderByName('second')
+  }
   if (dir === 'ai') {
     methods.push('estimateImageInputTokens')
     const image = { width: 400, height: 300 }

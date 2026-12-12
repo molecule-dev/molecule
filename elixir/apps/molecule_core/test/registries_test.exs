@@ -90,6 +90,11 @@ defmodule Molecule.RegistriesTest do
   def estimate_image_input_tokens(result, %{width: 400, height: 300}), do: result
   defp json(value), do: value |> Jason.encode!() |> Jason.decode!()
 
+  defp extra("channel", api, ref) do
+    assert_raise ArgumentError, ref["missing"], fn -> api.provider!("missing") end
+    assert api.provider!("second") == ref["found"]
+  end
+
   defp extra("ai", api, ref) do
     image = %{width: 400, height: 300}
 

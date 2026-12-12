@@ -157,3 +157,31 @@ end
 defmodule Molecule.Scheduler do
   use Molecule.Provider, "scheduler"
 end
+
+defmodule Molecule.Content do
+  use Molecule.Provider, "content"
+
+  def content_validation_error?(%{"code" => "CONTENT_VALIDATION", "path" => path})
+      when is_binary(path),
+      do: true
+
+  def content_validation_error?(%{code: "CONTENT_VALIDATION", path: path}) when is_binary(path),
+    do: true
+
+  def content_validation_error?(_), do: false
+end
+
+defmodule Molecule.Cron do
+  use Molecule.Provider, "cron"
+  @callback close(term()) :: term()
+  @optional_callbacks close: 1
+  def close do
+    {mod, opts} = provider!()
+    if Code.ensure_loaded?(mod) and function_exported?(mod, :close, 1), do: mod.close(opts)
+    :ok
+  end
+end
+
+defmodule Molecule.DeployRollout do
+  use Molecule.Provider, "deploy-rollout"
+end

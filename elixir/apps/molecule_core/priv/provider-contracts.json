@@ -1034,5 +1034,51 @@
         "required": 2
       }
     ]
+  },
+  "content": {
+    "error": "Content provider not configured. Bond one first using bond('content', provider).",
+    "methods": [
+      {
+        "name": "parseContent",
+        "operation": "parse",
+        "params": ["input", "options"],
+        "required": 1
+      },
+      {
+        "name": "readContentDirectory",
+        "operation": "readDirectory",
+        "params": ["dir", "options"],
+        "required": 1
+      }
+    ]
+  },
+  "cron": {
+    "error": "Cron provider not configured. Bond one first using bond('cron', provider).",
+    "methods": [
+      {
+        "name": "schedule",
+        "operation": "schedule",
+        "params": ["name", "cron", "handler", "options"],
+        "required": 3
+      },
+      { "name": "cancel", "operation": "cancel", "params": ["jobId"], "required": 1 },
+      { "name": "list", "operation": "list", "params": [], "required": 0 },
+      { "name": "pause", "operation": "pause", "params": ["jobId"], "required": 1 },
+      { "name": "resume", "operation": "resume", "params": ["jobId"], "required": 1 },
+      { "name": "runNow", "operation": "runNow", "params": ["jobId"], "required": 1 }
+    ]
+  },
+  "deploy-rollout": {
+    "error": "No deploy-rollout provider set. Bond one (e.g. @molecule/api-deploy-rollout-default) at startup.",
+    "methods": [
+      { "name": "runRollout", "operation": "run", "params": ["options"], "required": 1 },
+      {
+        "name": "runInPlaceRollout",
+        "operation": "runInPlace",
+        "params": ["options"],
+        "required": 1
+      }
+    ],
+    "notRequired": true
   }
 }

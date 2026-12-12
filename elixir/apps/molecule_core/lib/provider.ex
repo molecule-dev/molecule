@@ -55,7 +55,7 @@ defmodule Molecule.Provider do
       if unquote(!!contract["optional"]) do
         def get_optional_provider, do: Bond.get(@type_name)
       else
-        def expect, do: Bond.expect(@type_name)
+        unless unquote(!!contract["notRequired"]), do: def(expect, do: Bond.expect(@type_name))
       end
 
       def set_provider(module, opts \\ []) when is_atom(module),

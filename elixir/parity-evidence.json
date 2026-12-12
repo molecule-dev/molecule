@@ -2322,5 +2322,121 @@
       }
     ],
     "status": "verified"
+  },
+  "@molecule/api-notifications": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/named.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published notification fanout preserves ordering, shared time and isolated failures",
+        "path": "elixir/apps/molecule_core/test/named_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-wearable": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/named.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published wearable named lookup, replacement, removal and insertion order",
+        "path": "elixir/apps/molecule_core/test/named_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-instance-leadership": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/named.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published leadership defaults and acquisition lifecycle",
+        "path": "elixir/apps/molecule_core/test/named_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-emails-inbound": {
+    "implementation": [
+      "elixir/apps/molecule_core/lib/named.ex",
+      "elixir/apps/molecule_core/lib/bond.ex"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published inbound email payload, signatures and reply capabilities",
+        "path": "elixir/apps/molecule_core/test/named_test.exs"
+      }
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-cron": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published cron core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-content": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published content core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider.ex",
+      "elixir/apps/molecule_core/lib/providers.ex",
+      "elixir/apps/molecule_core/priv/provider-contracts.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published deploy-rollout core dispatch, replacement, optional arguments and failures",
+        "path": "elixir/apps/molecule_core/test/providers_test.exs"
+      }
+    ]
+  },
+  "@molecule/api-channel": {
+    "status": "verified",
+    "implementation": [
+      "elixir/apps/molecule_core/lib/provider_registry.ex",
+      "elixir/apps/molecule_core/lib/registries.ex",
+      "elixir/apps/molecule_core/priv/registries.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "published channel provider resolution and public exports",
+        "path": "elixir/apps/molecule_core/test/registries_test.exs"
+      }
+    ]
   }
 }

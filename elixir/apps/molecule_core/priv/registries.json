@@ -139,6 +139,19 @@
     "named": false,
     "required": true
   },
+  "channel": {
+    "name": "@molecule/api-channel",
+    "type": "channel",
+    "methods": [
+      { "name": "sendMessage", "arity": 2, "optional": false },
+      { "name": "verifyWebhookSignature", "arity": 2, "optional": false },
+      { "name": "parseInbound", "arity": 1, "optional": false },
+      { "name": "listSupportedFeatures", "arity": 0, "optional": false }
+    ],
+    "missing": "Channel provider not configured. Bond a channel provider first.",
+    "named": true,
+    "required": true
+  },
   "ai": {
     "name": "@molecule/api-ai",
     "type": "ai",
