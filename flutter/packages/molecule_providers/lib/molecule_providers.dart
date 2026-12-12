@@ -19,3 +19,4 @@ export 'src/shortcuts.dart';
 export 'src/theme_controller.dart';
 export 'src/routes.dart';
 export 'src/list_route.dart';
+export 'src/analytics_listener.dart';

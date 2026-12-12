@@ -275,13 +275,20 @@
     "sourceSha256": "1214bcad34eb2c0482c46c6b96813371f533d6c7154e17411fc97867194d293e"
   },
   "@molecule/app-analytics": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "packages/molecule_providers/lib/src/telemetry.dart",
       "packages/molecule_providers/lib/src/auto_tracking.dart"
     ],
-    "sourceSha256": "7ac601a3701a1b8698dfe5aa06d84c530561b86b0ad9b585618e7043e8a6178f",
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/logging_test.dart",
+        "case": "credential snapshots protect headers, JSON, embedded URLs and encoded keys"
+      },
+      {
+        "path": "packages/molecule_providers/test/logging_test.dart",
+        "case": "analytics preserves event overrides without replacing the session identity"
+      },
       {
         "path": "packages/molecule_providers/test/analytics_test.dart",
         "case": "analytics captures auth, page, lifecycle, HTTP and push events across provider swaps"
@@ -294,7 +301,98 @@
         "path": "packages/molecule_providers/test/services_test.dart",
         "case": "telemetry gates analytics, isolates identities, and redacts recursive credentials"
       }
-    ]
+    ],
+    "sourceSha256": "7ac601a3701a1b8698dfe5aa06d84c530561b86b0ad9b585618e7043e8a6178f"
+  },
+  "@molecule/app-analytics-angular": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/analytics_listener.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener tracks mount, search and path once and detaches old sources"
+      },
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener observes a live GoRouter and handles failed page delivery"
+      }
+    ],
+    "sourceSha256": "21dd3aa2b3a074f0862afac1a850edff98b45124f758eda21479dce27a50329d"
+  },
+  "@molecule/app-analytics-react": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/analytics_listener.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener tracks mount, search and path once and detaches old sources"
+      },
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener observes a live GoRouter and handles failed page delivery"
+      }
+    ],
+    "sourceSha256": "31481cccddefeb301c9242e1537c36da3880cbff9ef2942f41a7f8eda5a4bd14"
+  },
+  "@molecule/app-analytics-solid": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/analytics_listener.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener tracks mount, search and path once and detaches old sources"
+      },
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener observes a live GoRouter and handles failed page delivery"
+      }
+    ],
+    "sourceSha256": "3b670301820542aac3f69f16f83a536ded94f69b1a2d5c36c08379106c541129"
+  },
+  "@molecule/app-analytics-svelte": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/analytics_listener.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener tracks mount, search and path once and detaches old sources"
+      },
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener observes a live GoRouter and handles failed page delivery"
+      }
+    ],
+    "sourceSha256": "20a75ecf52fbbdea4bf9801c1058c5f0b6158a403091e918ea9068b3427e6a7b"
+  },
+  "@molecule/app-analytics-vue": {
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/analytics_listener.dart",
+      "packages/molecule_providers/lib/src/telemetry.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener tracks mount, search and path once and detaches old sources"
+      },
+      {
+        "path": "packages/molecule_providers/test/analytics_listener_test.dart",
+        "case": "route listener observes a live GoRouter and handles failed page delivery"
+      }
+    ],
+    "sourceSha256": "a42b34430b3d11b9be121839ee05d31026f57068f0408f7d0eef51458228c50a"
   },
   "@molecule/app-auth": {
     "status": "partial",
@@ -5435,15 +5533,38 @@
     ]
   },
   "@molecule/app-logger": {
-    "status": "partial",
-    "implementation": ["packages/molecule_providers/lib/src/telemetry.dart"],
-    "sourceSha256": "e8116eccbbf19cf7715a8d6828ae6a41f96636aaa9b2eaa3a19ca223ebf70fbd",
+    "status": "verified",
+    "implementation": [
+      "packages/molecule_providers/lib/src/telemetry.dart",
+      "packages/molecule_providers/lib/src/logging.dart"
+    ],
     "evidence": [
+      {
+        "path": "packages/molecule_providers/test/logging_test.dart",
+        "case": "named loggers cache levels, disable output and isolate child context"
+      },
+      {
+        "path": "packages/molecule_providers/test/logging_test.dart",
+        "case": "transports receive separate snapshots and flush waits through failure and removal"
+      },
+      {
+        "path": "packages/molecule_providers/test/logging_test.dart",
+        "case": "credential snapshots protect headers, JSON, embedded URLs and encoded keys"
+      },
+      {
+        "path": "packages/molecule_providers/test/logging_test.dart",
+        "case": "remote logging filters, batches, drains after a failed delivery and closes"
+      },
+      {
+        "path": "packages/molecule_providers/test/logging_test.dart",
+        "case": "remote logging sends sparse batches on the interval"
+      },
       {
         "path": "packages/molecule_providers/test/services_test.dart",
         "case": "telemetry gates analytics, isolates identities, and redacts recursive credentials"
       }
-    ]
+    ],
+    "sourceSha256": "e8116eccbbf19cf7715a8d6828ae6a41f96636aaa9b2eaa3a19ca223ebf70fbd"
   },
   "@molecule/app-markdown": {
     "status": "partial",
