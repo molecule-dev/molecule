@@ -1799,6 +1799,81 @@
     ],
     "sourceSha256": "2fac4ba8c476e9ebc23e2f17ca1a468e9940e31f86d4112df710c13a1e57d6c8"
   },
+  "@molecule/app-billing-angular": {
+    "status": "partial",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing loads typed tiers, validates malformed plans, and rejects unsafe checkout destinations"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing status suppresses free cancellation and only confirms successful cancellation"
+      }
+    ],
+    "sourceSha256": "e60fd043881c4117353893890ef9c4fcaa5aee7209cb35e1ac647990fa38bd8f"
+  },
+  "@molecule/app-billing-react": {
+    "status": "partial",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing loads typed tiers, validates malformed plans, and rejects unsafe checkout destinations"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing status suppresses free cancellation and only confirms successful cancellation"
+      }
+    ],
+    "sourceSha256": "a671353aec3c2f70be0d704939d43f6e7bb2f144efdc2390587f6a5fb5132015"
+  },
+  "@molecule/app-billing-solid": {
+    "status": "partial",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing loads typed tiers, validates malformed plans, and rejects unsafe checkout destinations"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing status suppresses free cancellation and only confirms successful cancellation"
+      }
+    ],
+    "sourceSha256": "95c93e1e13c2ece5719b642d6417e206aa90789e7a6327081160f5844c85abc4"
+  },
+  "@molecule/app-billing-svelte": {
+    "status": "partial",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing loads typed tiers, validates malformed plans, and rejects unsafe checkout destinations"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing status suppresses free cancellation and only confirms successful cancellation"
+      }
+    ],
+    "sourceSha256": "1cdedbcec06c567c62c3c4256802195c1ba7499ee42b1f0839690bdf7e5ac241"
+  },
+  "@molecule/app-billing-vue": {
+    "status": "partial",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing loads typed tiers, validates malformed plans, and rejects unsafe checkout destinations"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "billing status suppresses free cancellation and only confirms successful cancellation"
+      }
+    ],
+    "sourceSha256": "2410139f029d216b32d8dcd684e51730e96cffb8d504ced86ffa25f007b0c8c5"
+  },
   "@molecule/app-biometrics": {
     "status": "partial",
     "implementation": ["packages/molecule_device/lib/src/biometrics.dart"],
@@ -11766,6 +11841,81 @@
       }
     ],
     "sourceSha256": "a4135f512f7f06eff2b95b7eadeac89a1a35a5a425728fec24d23e2b564d223b"
+  },
+  "@molecule/app-plan-updated-page-angular": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated waits for identity, verifies the payment return and removes only transaction parameters"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated handles retry, provider fallback, optional receipts and opt-out"
+      }
+    ],
+    "sourceSha256": "072e05b0fdcbf798d0857de976eafafac68b40b3152bde2aa66c4a838afe23d9"
+  },
+  "@molecule/app-plan-updated-page-react": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated waits for identity, verifies the payment return and removes only transaction parameters"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated handles retry, provider fallback, optional receipts and opt-out"
+      }
+    ],
+    "sourceSha256": "fa14b1d56f034d9675f2a64b2ea9cfa93bdb559c79f0d5d4b3123503c02d819e"
+  },
+  "@molecule/app-plan-updated-page-solid": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated waits for identity, verifies the payment return and removes only transaction parameters"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated handles retry, provider fallback, optional receipts and opt-out"
+      }
+    ],
+    "sourceSha256": "8562044a465cab648717dfe0ee164e2fda6282c25886e304e219b74fddb0b030"
+  },
+  "@molecule/app-plan-updated-page-svelte": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated waits for identity, verifies the payment return and removes only transaction parameters"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated handles retry, provider fallback, optional receipts and opt-out"
+      }
+    ],
+    "sourceSha256": "6aa61e8a39160bd1c44cb333ffe216daab31f3545a1051bc5024ef62f170f634"
+  },
+  "@molecule/app-plan-updated-page-vue": {
+    "status": "verified",
+    "implementation": ["packages/molecule_providers/lib/src/billing.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated waits for identity, verifies the payment return and removes only transaction parameters"
+      },
+      {
+        "path": "packages/molecule_providers/test/billing_test.dart",
+        "case": "plan updated handles retry, provider fallback, optional receipts and opt-out"
+      }
+    ],
+    "sourceSha256": "79128cea279c86cb250184854414a80a27b2dfa944135578f7cd456fad5cd9d7"
   },
   "@molecule/app-platform": {
     "status": "verified",

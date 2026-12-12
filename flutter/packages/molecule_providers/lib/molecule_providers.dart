@@ -26,3 +26,4 @@ export 'src/status_dashboard.dart';
 export 'src/autocomplete.dart';
 export 'src/search_session.dart';
 export 'src/preferences.dart';
+export 'src/billing.dart';
