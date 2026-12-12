@@ -2685,7 +2685,16 @@
       "version": "1.0.4",
       "digest": "01f5831e9862896b1e3a2582e4457d05147aa3c8f179c3c7d3c19a8824c8a9c8",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/error-tracking/src/Core/ErrorTracking.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EventProvidersTest.php",
+          "case": "test_tracking"
+        }
+      ],
+      "composer": "molecule/api-error-tracking"
     },
     "@molecule/api-error-tracking-console": {
       "group": "bonds",
@@ -2693,7 +2702,16 @@
       "version": "1.0.3",
       "digest": "88bea82f630209503edcc0873e7f2f063b8c4bbc9b97cc4fc4ffa511a0ec0df5",
       "dependencies": ["@molecule/api-bond", "@molecule/api-error-tracking"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["php/packages/error-tracking-console/src/Providers/ConsoleTracker.php"],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EventProvidersTest.php",
+          "case": "test_console"
+        }
+      ],
+      "composer": "molecule/api-error-tracking-console"
     },
     "@molecule/api-error-tracking-sentry": {
       "group": "bonds",
@@ -4573,7 +4591,19 @@
       "version": "1.0.3",
       "digest": "a66c1e8aa3d3366c2c4c8571a4456c1533aa826f81117e9909d8cfdc66f0a35a",
       "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/notifications-slack/src/Providers/SlackNotifications.php",
+        "php/packages/notifications-webhook/src/Providers/WebhookNotifications.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EventProvidersTest.php",
+          "case": "test_slack"
+        }
+      ],
+      "composer": "molecule/api-notifications-slack"
     },
     "@molecule/api-notifications-webhook": {
       "group": "bonds",
@@ -4581,7 +4611,18 @@
       "version": "1.0.3",
       "digest": "46b83aba4953a11796bdbe54c6c52d3570493011bc5f9776841e4d4f31f19436",
       "dependencies": ["@molecule/api-notifications", "@molecule/api-secrets"],
-      "status": "unported"
+      "status": "verified",
+      "implementation": [
+        "php/packages/notifications-webhook/src/Providers/WebhookNotifications.php"
+      ],
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "php/tests/EventProvidersTest.php",
+          "case": "test_webhook"
+        }
+      ],
+      "composer": "molecule/api-notifications-webhook"
     },
     "@molecule/api-nutrition-database": {
       "group": "core",

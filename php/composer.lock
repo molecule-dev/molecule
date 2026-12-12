@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b0a5436eca8bf3e3d17c2b30e05597ac",
+    "content-hash": "b6be2e97f7efbdf39f7b18d21ecc3ae8",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -4413,6 +4413,61 @@
             }
         },
         {
+            "name": "molecule/api-error-tracking",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/error-tracking",
+                "reference": "014fb3841bc311a41a8e24183e3c2a548d2c55d6"
+            },
+            "require": {
+                "molecule/api-bond": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Error tracking core interface for molecule.dev",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-error-tracking-console",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/error-tracking-console",
+                "reference": "544e2199f0a14a9429c3cfd0ce3f2dd446edbc73"
+            },
+            "require": {
+                "molecule/api-error-tracking": "^0.1",
+                "php": "^8.4",
+                "ramsey/uuid": "^4.7"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Console (logger-based) error tracking provider for molecule.dev — zero-credential development default.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "molecule/api-esign",
             "version": "0.1.0",
             "dist": {
@@ -6340,6 +6395,62 @@
                 "Apache-2.0"
             ],
             "description": "Multi-channel notification delivery",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-notifications-slack",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/notifications-slack",
+                "reference": "323515f5805887bbf9f7f7c9e788a885676a1889"
+            },
+            "require": {
+                "molecule/api-notifications": "^0.1",
+                "molecule/api-notifications-webhook": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "Slack notification provider",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "molecule/api-notifications-webhook",
+            "version": "0.1.0",
+            "dist": {
+                "type": "path",
+                "url": "packages/notifications-webhook",
+                "reference": "b9f02010e088feed62d20d8a5b1d271c77aad9b0"
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^8.0",
+                "molecule/api-notifications": "^0.1",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Molecule\\": "src/"
+                }
+            },
+            "license": [
+                "Apache-2.0"
+            ],
+            "description": "HTTP webhook notification provider",
             "transport-options": {
                 "symlink": true,
                 "relative": true

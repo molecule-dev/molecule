@@ -891,6 +891,26 @@
       }
     ]
   },
+  "@molecule/api-error-tracking": {
+    "implementation": ["php/packages/error-tracking/src/Core/ErrorTracking.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EventProvidersTest.php",
+        "case": "test_tracking"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking-console": {
+    "implementation": ["php/packages/error-tracking-console/src/Providers/ConsoleTracker.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EventProvidersTest.php",
+        "case": "test_console"
+      }
+    ]
+  },
   "@molecule/api-esign": {
     "implementation": [
       "php/packages/esign/src/Core/Esign.php",
@@ -1754,6 +1774,29 @@
         "mode": "contract",
         "path": "php/tests/NamedTest.php",
         "case": "test_named_providers"
+      }
+    ]
+  },
+  "@molecule/api-notifications-slack": {
+    "implementation": [
+      "php/packages/notifications-slack/src/Providers/SlackNotifications.php",
+      "php/packages/notifications-webhook/src/Providers/WebhookNotifications.php"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EventProvidersTest.php",
+        "case": "test_slack"
+      }
+    ]
+  },
+  "@molecule/api-notifications-webhook": {
+    "implementation": ["php/packages/notifications-webhook/src/Providers/WebhookNotifications.php"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "php/tests/EventProvidersTest.php",
+        "case": "test_webhook"
       }
     ]
   },

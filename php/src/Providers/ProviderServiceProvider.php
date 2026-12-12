@@ -47,6 +47,18 @@ final class ProviderServiceProvider extends ServiceProvider
             $bonds->bond('password', new Bcrypt);
         }
         foreach ($this->app->make('config')->get('bonds', []) as $package) {
+            $notification = match ($package) {
+                '@molecule/api-notifications-webhook' => new WebhookNotifications(env('NOTIFICATIONS_WEBHOOK_URL'), env('NOTIFICATIONS_WEBHOOK_SECRET')),
+                '@molecule/api-notifications-slack' => new SlackNotifications(env('NOTIFICATIONS_SLACK_WEBHOOK_URL')),
+                default => null,
+            };
+            if ($notification !== null) {
+                $bonds->bond('notifications', $notification->name, $notification);
+                $this->app->instance('molecule.notifications.'.$notification->name, $notification);
+                $this->app->instance($notification::class, $notification);
+
+                continue;
+            }
             $host = match ($package) {
                 '@molecule/api-git-provider-github' => new GitHubHost($http),
                 '@molecule/api-git-provider-gitea' => new GiteaHost($http),
@@ -140,6 +152,7 @@ final class ProviderServiceProvider extends ServiceProvider
                 '@molecule/api-password-bcrypt' => ['password', new Bcrypt],
                 '@molecule/api-logger-console' => ['logger', new ConsoleLogger],
                 '@molecule/api-activity-console' => ['activity-sink', new ConsoleActivity($this->app->make(Logger::class))],
+                '@molecule/api-error-tracking-console' => ['error-tracking', new ConsoleTracker($bonds->getLogger())],
                 '@molecule/api-http-fetch' => ['http-client', new FetchClient],
                 '@molecule/api-http-axios' => ['http-client', new AxiosClient],
                 '@molecule/api-activity-http' => ['activity-sink', new HttpActivity($http, $this->app->make(Logger::class))],
