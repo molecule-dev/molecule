@@ -3664,7 +3664,15 @@
       "version": "1.2.0",
       "sourceSha256": "f6c207d67c6fd9cb5a95f548fb0126be8bb61511ed54bf464a5f6e745ec78421",
       "dependencies": ["@molecule/api-i18n", "@molecule/api-resource"],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "PublishedValidationAndPagination",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ValidationTests.cs"
+        }
+      ],
+      "implementation": ["csharp/Molecule.Core/ValidationMiddleware.cs"]
     },
     "@molecule/api-mock-server": {
       "group": "testing",
@@ -4864,7 +4872,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "PublishedCommentHandlerResponses",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/CommentTests.cs"
+        },
+        {
+          "case": "CommentsAndPresenceUseAuthenticatedSessions",
+          "mode": "contract",
+          "path": "csharp/Molecule.Tests/ResourceTests.cs"
+        }
+      ],
+      "implementation": [
+        "csharp/Molecule.Api/Comments.cs",
+        "csharp/Molecule.Api/CommentContracts.cs",
+        "csharp/Molecule.Api/Store.cs"
+      ]
     },
     "@molecule/api-resource-course": {
       "group": "resources",

@@ -1226,6 +1226,17 @@
     "implementation": ["csharp/Molecule.Core/RequestTelemetry.cs", "csharp/Molecule.Core/Bonds.cs"],
     "status": "verified"
   },
+  "@molecule/api-middleware-validation": {
+    "checks": [
+      {
+        "case": "PublishedValidationAndPagination",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ValidationTests.cs"
+      }
+    ],
+    "implementation": ["csharp/Molecule.Core/ValidationMiddleware.cs"],
+    "status": "verified"
+  },
   "@molecule/api-notifications": {
     "checks": [
       {
@@ -1386,6 +1397,26 @@
       "csharp/Molecule.Core/ProviderFacade.cs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-resource-comment": {
+    "checks": [
+      {
+        "case": "PublishedCommentHandlerResponses",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/CommentTests.cs"
+      },
+      {
+        "case": "CommentsAndPresenceUseAuthenticatedSessions",
+        "mode": "contract",
+        "path": "csharp/Molecule.Tests/ResourceTests.cs"
+      }
+    ],
+    "implementation": [
+      "csharp/Molecule.Api/Comments.cs",
+      "csharp/Molecule.Api/CommentContracts.cs",
+      "csharp/Molecule.Api/Store.cs"
+    ],
+    "status": "partial"
   },
   "@molecule/api-resource-user": {
     "checks": [

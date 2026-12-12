@@ -7,6 +7,7 @@ if (builder.Configuration["urls"] is null) builder.WebHost.UseUrls($"http://{add
 builder.Services.AddMolecule().AddProviders(builder.Configuration).AddDatabase(builder.Configuration);
 builder.Services.AddBondFactory<ISessionTokens>("jwt", sp => ActivatorUtilities.CreateInstance<RsaSessionTokens>(sp));
 builder.Services.AddSingleton<SessionPolicy>();
+builder.Services.AddSingleton<CommentPolicies>();
 builder.Services.AddScoped<Sessions>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RequestTelemetry>();
@@ -15,12 +16,12 @@ var cors = new CorsDefaults(corsConfig);
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.SetIsOriginAllowed(cors.Allows).AllowCredentials().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(cors.ExposedHeaders.Split(", "))));
 var app = builder.Build();
 _ = app.Services.GetRequiredKeyedService<ISessionTokens>(new BondKey("jwt"));
+var injected = builder.Configuration.GetSection("injected").Get<string[]>() ?? [];
 app.UseCors();
 using (var scope = app.Services.CreateScope())
-  await scope.ServiceProvider.GetRequiredService<Store>().Database.EnsureCreatedAsync();
+  await scope.ServiceProvider.GetRequiredService<Store>().InitializeAsync(injected.Contains("@molecule/api-resource-comment"));
 app.MapGet("/health", () => new { status = "ok" });
 app.MapUsers();
-var injected = builder.Configuration.GetSection("injected").Get<string[]>() ?? [];
 if (injected.Contains("@molecule/api-middleware-request-logging"))
   app.Use(app.Services.GetRequiredService<RequestTelemetry>().CreateRequestLoggingMiddleware().Invoke);
 if (injected.Contains("@molecule/api-middleware-analytics"))
