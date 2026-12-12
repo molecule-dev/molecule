@@ -10963,6 +10963,21 @@
       }
     ]
   },
+  "@molecule/app-keyboard-react-native": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/src/keyboard.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "mobile keyboard measures remaining viewport and dismisses without forcing focus"
+      },
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "keyboard reports logical opening, resizing and closing once"
+      }
+    ],
+    "sourceSha256": "cf067a46e3fa51594af52e2500e02f2b049bee7cc7b3f093cdc59966d980cf3d"
+  },
   "@molecule/app-keyboard-shortcuts": {
     "status": "verified",
     "implementation": ["packages/molecule_providers/lib/src/shortcuts.dart"],
@@ -11451,6 +11466,10 @@
     "evidence": [
       {
         "path": "packages/molecule_device/test/lifecycle_test.dart",
+        "case": "mobile lifecycle honors tracking flags and times out an unreachable probe"
+      },
+      {
+        "path": "packages/molecule_device/test/lifecycle_test.dart",
         "case": "lifecycle delivers transitions, launch route, memory and termination once per subscription"
       },
       {
@@ -11482,6 +11501,29 @@
         "case": "Browser lifecycle reads launch URL and online status, releases pagehide events on close"
       }
     ]
+  },
+  "@molecule/app-lifecycle-react-native": {
+    "status": "partial",
+    "implementation": [
+      "packages/molecule_device/lib/src/lifecycle.dart",
+      "packages/molecule_device/lib/src/power.dart",
+      "packages/molecule_device/lib/src/device.dart"
+    ],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/lifecycle_test.dart",
+        "case": "mobile lifecycle honors tracking flags and times out an unreachable probe"
+      },
+      {
+        "path": "packages/molecule_device/test/lifecycle_test.dart",
+        "case": "lifecycle delivers transitions, launch route, memory and termination once per subscription"
+      },
+      {
+        "path": "packages/molecule_device/test/lifecycle_test.dart",
+        "case": "network and battery streams deduplicate transports and release subscriptions"
+      }
+    ],
+    "sourceSha256": "2c5cc69ea8b65d3771dbcdc3e8410486b7038f6bc232afcbfb707639ba50e400"
   },
   "@molecule/app-list-item-row-angular": {
     "status": "verified",
@@ -20946,6 +20988,25 @@
       }
     ],
     "sourceSha256": "eb7635cb8e25b9a6cde87de0a84abe3aa33b5284044191d127b561018120d75c"
+  },
+  "@molecule/app-status-bar-react-native": {
+    "status": "partial",
+    "implementation": ["packages/molecule_device/lib/src/status_bar.dart"],
+    "evidence": [
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "mobile status bar applies initial platform style and limits background to Android (variant: TargetPlatform.android)"
+      },
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "mobile status bar applies initial platform style and limits background to Android (variant: TargetPlatform.iOS)"
+      },
+      {
+        "path": "packages/molecule_device/test/system_test.dart",
+        "case": "status bar sends system overlays, matches contrast and reserves safe area"
+      }
+    ],
+    "sourceSha256": "77e32692cbd81b70f5c4bbedb9e3957c8dfb50be4314ef25b5ead1db136b8d75"
   },
   "@molecule/app-status-dashboard": {
     "status": "verified",

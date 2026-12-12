@@ -12924,7 +12924,18 @@
       "source": "packages/app/bonds/native/keyboard/react-native",
       "sourceSha256": "cf067a46e3fa51594af52e2500e02f2b049bee7cc7b3f093cdc59966d980cf3d",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/keyboard.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "mobile keyboard measures remaining viewport and dismisses without forcing focus"
+        },
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "keyboard reports logical opening, resizing and closing once"
+        }
+      ]
     },
     "@molecule/app-keyboard-shortcuts": {
       "group": "core",
@@ -13514,6 +13525,10 @@
       "evidence": [
         {
           "path": "packages/molecule_device/test/lifecycle_test.dart",
+          "case": "mobile lifecycle honors tracking flags and times out an unreachable probe"
+        },
+        {
+          "path": "packages/molecule_device/test/lifecycle_test.dart",
           "case": "lifecycle delivers transitions, launch route, memory and termination once per subscription"
         },
         {
@@ -13553,7 +13568,26 @@
       "source": "packages/app/bonds/native/lifecycle/react-native",
       "sourceSha256": "2c5cc69ea8b65d3771dbcdc3e8410486b7038f6bc232afcbfb707639ba50e400",
       "version": "1.0.5",
-      "status": "unported"
+      "status": "partial",
+      "implementation": [
+        "packages/molecule_device/lib/src/lifecycle.dart",
+        "packages/molecule_device/lib/src/power.dart",
+        "packages/molecule_device/lib/src/device.dart"
+      ],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/lifecycle_test.dart",
+          "case": "mobile lifecycle honors tracking flags and times out an unreachable probe"
+        },
+        {
+          "path": "packages/molecule_device/test/lifecycle_test.dart",
+          "case": "lifecycle delivers transitions, launch route, memory and termination once per subscription"
+        },
+        {
+          "path": "packages/molecule_device/test/lifecycle_test.dart",
+          "case": "network and battery streams deduplicate transports and release subscriptions"
+        }
+      ]
     },
     "@molecule/app-list-item-row-angular": {
       "group": "features",
@@ -24836,7 +24870,22 @@
       "source": "packages/app/bonds/native/status-bar/react-native",
       "sourceSha256": "77e32692cbd81b70f5c4bbedb9e3957c8dfb50be4314ef25b5ead1db136b8d75",
       "version": "1.0.6",
-      "status": "unported"
+      "status": "partial",
+      "implementation": ["packages/molecule_device/lib/src/status_bar.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "mobile status bar applies initial platform style and limits background to Android (variant: TargetPlatform.android)"
+        },
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "mobile status bar applies initial platform style and limits background to Android (variant: TargetPlatform.iOS)"
+        },
+        {
+          "path": "packages/molecule_device/test/system_test.dart",
+          "case": "status bar sends system overlays, matches contrast and reserves safe area"
+        }
+      ]
     },
     "@molecule/app-status-dashboard": {
       "group": "core",

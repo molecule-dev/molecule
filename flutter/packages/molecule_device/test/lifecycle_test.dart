@@ -25,6 +25,48 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(reset);
   testWidgets(
+    'mobile lifecycle honors tracking flags and times out an unreachable probe',
+    (tester) async {
+      final network = Network();
+      addTearDown(network.events.close);
+      final pending = Completer<bool>();
+      var calls = 0;
+      final observer = FlutterLifecycle(
+        network: network,
+        trackMemoryWarnings: false,
+        trackUrlOpen: false,
+        connectivityCheck: () async {
+          if (++calls == 1) return true;
+          if (calls == 2) throw TimeoutException('offline');
+          return pending.future;
+        },
+        connectivityCheckTimeout: const Duration(milliseconds: 20),
+      );
+      addTearDown(observer.destroy);
+      final events = <Object>[];
+      observer.onUrlOpen(events.add);
+      observer.onMemoryWarning(() => events.add('warning'));
+      tester.binding.handleMemoryPressure();
+      expect(
+        await observer.didPushRouteInformation(
+          RouteInformation(uri: Uri.parse('/profile')),
+        ),
+        isFalse,
+      );
+      expect(events, isEmpty);
+      expect(await observer.getNetworkState(), (
+        connected: true,
+        connectionType: ConnectionType.unknown,
+        isExpensive: null,
+      ));
+      expect((await observer.getNetworkState()).connected, isFalse);
+      final slow = observer.getNetworkState();
+      await tester.pump(const Duration(milliseconds: 20));
+      expect((await slow).connected, isFalse);
+      pending.complete(true);
+    },
+  );
+  testWidgets(
     'lifecycle delivers transitions, launch route, memory and termination once per subscription',
     (tester) async {
       final network = Network();

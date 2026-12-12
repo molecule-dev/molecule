@@ -41,35 +41,55 @@ abstract interface class KeyboardProvider implements Listenable {
 class NativeKeyboard extends ChangeNotifier
     with WidgetsBindingObserver
     implements KeyboardProvider {
-  NativeKeyboard(this.view) {
+  NativeKeyboard(this.view, {this.focusDriven = false}) {
     _previous = state;
     WidgetsBinding.instance.addObserver(this);
   }
+
+  /// Use focus-driven behavior when an embedded host owns text input.
+  final bool focusDriven;
   final FlutterView view;
   late KeyboardState _previous;
   @override
   KeyboardState get state => (
     isVisible: view.viewInsets.bottom > 0,
     height: view.viewInsets.bottom / view.devicePixelRatio,
-    screenHeight: view.physicalSize.height / view.devicePixelRatio,
+    screenHeight:
+        (view.physicalSize.height - (focusDriven ? view.viewInsets.bottom : 0))
+            .clamp(0, double.infinity) /
+        view.devicePixelRatio,
   );
   @override
   KeyboardCapabilities get capabilities => (
     supported: true,
-    canShowHide: !kIsWeb,
+    canShowHide: !kIsWeb && !focusDriven,
     canSetResizeMode: true,
     canSetStyle: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
     canControlAccessoryBar: true,
     canControlScroll: true,
   );
   @override
-  Future<void> show() =>
-      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+  Future<void> show() async {
+    if (focusDriven) {
+      final focus = FocusManager.instance.primaryFocus;
+      if (focus == null || focus is FocusScopeNode)
+        throw StateError('Focus an editable field to show the keyboard');
+    }
+    await SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+  }
+
   @override
   Future<void> hide() =>
       SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
   @override
-  Future<void> toggle() => state.isVisible ? hide() : show();
+  Future<void> toggle() async {
+    if (state.isVisible) {
+      await hide();
+    } else if (!focusDriven) {
+      await show();
+    }
+  }
+
   @override
   KeyboardResizeMode get resizeMode => _resize;
   KeyboardResizeMode _resize = KeyboardResizeMode.native;

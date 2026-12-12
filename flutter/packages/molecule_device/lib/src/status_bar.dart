@@ -74,7 +74,19 @@ bool isLightColor(Color color) =>
 class NativeStatusBar extends ChangeNotifier
     with WidgetsBindingObserver
     implements StatusBarProvider {
-  NativeStatusBar(this.view, {this.navigationVisible = true}) {
+  NativeStatusBar(
+    this.view, {
+    this.navigationVisible = true,
+    Brightness? initialStyle,
+    Color? initialBackground,
+  }) {
+    if (initialStyle != null) _style = initialStyle;
+    if (initialBackground != null && capabilities.canSetBackgroundColor)
+      _background = initialBackground;
+    if (capabilities.canSetStyle &&
+        (initialStyle != null ||
+            (initialBackground != null && capabilities.canSetBackgroundColor)))
+      SystemChrome.setSystemUIOverlayStyle(statusOverlayStyle(state));
     WidgetsBinding.instance.addObserver(this);
   }
   final FlutterView view;
@@ -100,10 +112,11 @@ class NativeStatusBar extends ChangeNotifier
         }.contains(defaultTargetPlatform);
     return (
       supported: mobile,
-      canSetBackgroundColor: mobile,
+      canSetBackgroundColor:
+          mobile && defaultTargetPlatform == TargetPlatform.android,
       canSetStyle: mobile,
       canSetVisibility: mobile,
-      canSetOverlay: mobile,
+      canSetOverlay: mobile && defaultTargetPlatform == TargetPlatform.android,
       supportsAnimation: false,
     );
   }

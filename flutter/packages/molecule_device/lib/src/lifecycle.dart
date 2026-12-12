@@ -86,6 +86,10 @@ class FlutterLifecycle
     implements LifecycleProvider {
   FlutterLifecycle({
     DeviceProvider? network,
+    this.trackUrlOpen = true,
+    this.trackMemoryWarnings = true,
+    this.connectivityCheck,
+    this.connectivityCheckTimeout = const Duration(seconds: 5),
     PowerProvider? power,
     LaunchInfo? launch,
     DateTime Function()? clock,
@@ -103,6 +107,9 @@ class FlutterLifecycle
            ) {
     WidgetsBinding.instance.addObserver(this);
   }
+  final bool trackUrlOpen, trackMemoryWarnings;
+  final Future<bool> Function()? connectivityCheck;
+  final Duration connectivityCheckTimeout;
   final DeviceProvider _networkProvider;
   final PowerProvider? _power;
   final DateTime Function() _clock;
@@ -128,8 +135,22 @@ class FlutterLifecycle
   @override
   AppState getAppState() => _state;
   @override
-  Future<NetworkState> getNetworkState() async =>
-      _network(await _networkProvider.network());
+  Future<NetworkState> getNetworkState() async {
+    final probe = connectivityCheck;
+    if (probe == null) return _network(await _networkProvider.network());
+    var online = false;
+    try {
+      online = await probe().timeout(connectivityCheckTimeout);
+    } on Exception {
+      online = false;
+    }
+    return (
+      connected: online,
+      connectionType: ConnectionType.unknown,
+      isExpensive: null,
+    );
+  }
+
   @override
   Future<PowerStatus?> getBatteryState() async {
     try {
@@ -166,14 +187,14 @@ class FlutterLifecycle
       _subscribe(_warnings.stream, (_) => listener());
   @override
   void didHaveMemoryPressure() {
-    if (!_closed) _warnings.add(null);
+    if (!_closed && trackMemoryWarnings) _warnings.add(null);
   }
 
   @override
   Future<bool> didPushRouteInformation(
     RouteInformation routeInformation,
   ) async {
-    if (!_closed) _urls.add(routeInformation.uri);
+    if (!_closed && trackUrlOpen) _urls.add(routeInformation.uri);
     return false;
   }
 

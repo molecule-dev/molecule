@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,75 @@ import 'package:molecule_device/molecule_device.dart';
 Widget host(Widget child) =>
     MaterialApp(theme: MoleculeTheme.light(), home: child);
 void main() {
+  testWidgets(
+    'mobile keyboard measures remaining viewport and dismisses without forcing focus',
+    (tester) async {
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final keyboard = NativeKeyboard(tester.view, focusDriven: true);
+      addTearDown(keyboard.dispose);
+      final calls = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.textInput, (
+        call,
+      ) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(
+        () =>
+            messenger.setMockMethodCallHandler(SystemChannels.textInput, null),
+      );
+      expect(keyboard.capabilities.canShowHide, isFalse);
+      await keyboard.toggle();
+      expect(calls, isEmpty);
+      final total = keyboard.state.screenHeight;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      expect(keyboard.state.screenHeight, total - 150);
+      await keyboard.toggle();
+      expect(calls, ['TextInput.hide']);
+    },
+  );
+  testWidgets(
+    'mobile status bar applies initial platform style and limits background to Android',
+    (tester) async {
+      final calls = <MethodCall>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        calls.add(call);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final android = defaultTargetPlatform == TargetPlatform.android;
+      final color = MoleculeTheme.dark().colorScheme.surface;
+      final style = android ? Brightness.light : Brightness.dark;
+      final bar = NativeStatusBar(
+        tester.view,
+        initialStyle: style,
+        initialBackground: color,
+      );
+      addTearDown(bar.dispose);
+      await tester.idle();
+      expect(bar.capabilities.canSetBackgroundColor, android);
+      expect(bar.capabilities.canSetOverlay, android);
+      expect(bar.state.background, android ? color : Colors.transparent);
+      expect(bar.state.style, style);
+      expect(
+        calls
+            .where((c) => c.method == 'SystemChrome.setSystemUIOverlayStyle')
+            .last
+            .arguments['statusBarIconBrightness'],
+        style.toString(),
+      );
+    },
+    variant: const TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
   testWidgets('keyboard reports logical opening, resizing and closing once', (
     tester,
   ) async {
