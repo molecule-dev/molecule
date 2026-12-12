@@ -3019,49 +3019,210 @@
       "source": "packages/app/core/drag-drop",
       "sourceSha256": "f16f164282bf19e70e7e9057856130155e35f064efc1b27149394c78ef3e22a9",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/drag.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable isolates input, rejects duplicate keys, cancels stale moves and preserves callback order"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "source and target track hover, filter types, and recheck disabled and changed payload on drop"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable keyboard pickup, localised movement, escape, commit and unmount"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable holds activation until threshold and reorders by handle"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable grid respects disabled items, row stride and tab completion"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit",
       "sourceSha256": "168442817ad74d9706a36514cf9357b656372bc952ea3b4fa57fcac2d7c34257",
       "version": "2.0.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/drag.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable isolates input, rejects duplicate keys, cancels stale moves and preserves callback order"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "source and target track hover, filter types, and recheck disabled and changed payload on drop"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable keyboard pickup, localised movement, escape, commit and unmount"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable holds activation until threshold and reorders by handle"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable grid respects disabled items, row stride and tab completion"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-angular": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-angular",
       "sourceSha256": "a5507a1ba3633c51ba8a2273c703c0452156b19e7e6fd9397433ab14f4c2722b",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/drag.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable isolates input, rejects duplicate keys, cancels stale moves and preserves callback order"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "source and target track hover, filter types, and recheck disabled and changed payload on drop"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable keyboard pickup, localised movement, escape, commit and unmount"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable holds activation until threshold and reorders by handle"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable grid respects disabled items, row stride and tab completion"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-react": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-react",
       "sourceSha256": "be11449d8a79bface142df24eeb3a4abf9195e46900d7a1d079950d52db9d465",
       "version": "1.2.1",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/drag.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable isolates input, rejects duplicate keys, cancels stale moves and preserves callback order"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "source and target track hover, filter types, and recheck disabled and changed payload on drop"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable keyboard pickup, localised movement, escape, commit and unmount"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable holds activation until threshold and reorders by handle"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable grid respects disabled items, row stride and tab completion"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-solid": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-solid",
       "sourceSha256": "ced82028c761ca76d81ef6b67f9ab48a224adadc37a4cf70ee1fa69c7c600c9c",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/drag.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable isolates input, rejects duplicate keys, cancels stale moves and preserves callback order"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "source and target track hover, filter types, and recheck disabled and changed payload on drop"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable keyboard pickup, localised movement, escape, commit and unmount"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable holds activation until threshold and reorders by handle"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable grid respects disabled items, row stride and tab completion"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-svelte": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-svelte",
       "sourceSha256": "4373884966ef49bace865624994d1fca0c5d8bb8976c56f2350c27485eb88790",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/drag.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable isolates input, rejects duplicate keys, cancels stale moves and preserves callback order"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "source and target track hover, filter types, and recheck disabled and changed payload on drop"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable keyboard pickup, localised movement, escape, commit and unmount"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable holds activation until threshold and reorders by handle"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable grid respects disabled items, row stride and tab completion"
+        }
+      ]
     },
     "@molecule/app-drag-drop-dndkit-vue": {
       "group": "bonds",
       "source": "packages/app/bonds/drag-drop/dndkit-vue",
       "sourceSha256": "8894fd5ae32d0ee9375b9afab7e76443cc063482bd6476e58028da0caa97f7e9",
       "version": "1.1.0",
-      "status": "unported"
+      "status": "verified",
+      "implementation": ["packages/molecule_features/lib/src/drag.dart"],
+      "evidence": [
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable isolates input, rejects duplicate keys, cancels stale moves and preserves callback order"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "source and target track hover, filter types, and recheck disabled and changed payload on drop"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable keyboard pickup, localised movement, escape, commit and unmount"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable holds activation until threshold and reorders by handle"
+        },
+        {
+          "path": "packages/molecule_features/test/drag_test.dart",
+          "case": "sortable grid respects disabled items, row stride and tab completion"
+        }
+      ]
     },
     "@molecule/app-drawing-toolbar-angular": {
       "group": "features",
